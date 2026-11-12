@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { FileCog, Play } from "lucide-react";
@@ -73,9 +73,14 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
         ? tr("Escribí qué hay que construir o indicá la especificación.")
         : null;
 
+  // El formulario se manda una sola vez. `busy` deshabilita el botón recién en el próximo dibujo: un segundo envío que
+  // llega antes (doble clic, Enter y clic a la vez) pasaba igual y lanzaba dos sesiones; la segunda quedaba rechazada
+  // («ya hay una sesión trabajando») y era la que se terminaba mostrando. Esta marca corta en el momento.
+  const sending = useRef(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (blockedReason) return;
+    if (blockedReason || sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       const value = specKind === "file" ? specFileList(specValue).join("\n") : specValue.trim();
@@ -88,6 +93,7 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
       if (message.startsWith("Faltan datos del proyecto")) setProjectData(true);
       else toast.error(message);
       setBusy(false);
+      sending.current = false;
     }
   }
   return (

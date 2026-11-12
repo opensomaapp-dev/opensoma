@@ -424,6 +424,29 @@ export function currentStart(): { branch: string | null; runId: string | null } 
   return { branch, runId };
 }
 
+/** Cuánto se espera a que una sesión recién lanzada escriba su estado antes de dejar lanzar otra. */
+const STARTING_MS = 30_000;
+
+/**
+ * Una sesión que se lanzó hace instantes y todavía no arrancó (tiene su `launch.json` y no su `state.json`, ni se
+ * frenó antes de empezar): su id, o `null`.
+ */
+function startingRun(): string | null {
+  const dir = runsDir();
+  if (!fs.existsSync(dir)) return null;
+  for (const id of fs.readdirSync(dir)) {
+    if (!RUN_ID.test(id)) continue;
+    const launch = path.join(dir, id, "launch.json");
+    try {
+      if (fs.existsSync(path.join(dir, id, "state.json")) || !fs.existsSync(launch)) continue;
+      if (Date.now() - fs.statSync(launch).mtimeMs < STARTING_MS && !startFailure(id)) return id;
+    } catch {
+      /* se borró mientras se miraba */
+    }
+  }
+  return null;
+}
+
 /**
  * Empieza una sesión. `from`: la sesión anterior cuyo trabajo es el punto de partida (ej. el equipo de front sobre lo
  * que construyó el de backend); sin elegir, parte de donde esté la carpeta del proyecto.
@@ -459,6 +482,10 @@ export function startRun(order: string, spec: SpecInput = null, team: string | n
   if (team && !listTeams(getProjectRoot()).some((t: { name: string }) => t.name === team)) throw new ApiError(tr("No hay un equipo \"{team}\" instalado", { team }), 400);
   if (from && !fs.existsSync(path.join(runDir(from), "state.json"))) throw new ApiError(tr("No existe la sesión {from}", { from }), 400);
   assertProjectFree(null, tr("empezar otra"));
+  // Otra que se lanzó recién y todavía no escribió su estado: `assertProjectFree` no la ve (mira las que ya
+  // trabajan). Sin esto, dos pedidos casi juntos lanzaban dos: la segunda la frenaba el motor, pero su carpeta quedaba
+  // como una sesión que «no pudo arrancar»
+  if (startingRun()) throw new ApiError(tr("Ya se está arrancando una sesión: esperá un momento."), 409);
   const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
   const env = {
     OPENSOMA_RUN_ID: id,

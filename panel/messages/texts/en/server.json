@@ -165,5 +165,6 @@
   "\"{name}\" no se conecta con login": "\"{name}\" doesn't connect with login",
   "{role} está trabajando en la sesión: escribile cuando termine su paso": "{role} is working on the session: write to it when its step finishes",
   "Sesión inválida": "Invalid session",
-  "No se pudieron leer las cartas del equipo": "Could not read the team's cards"
+  "No se pudieron leer las cartas del equipo": "Could not read the team's cards",
+  "Ya se está arrancando una sesión: esperá un momento.": "A session is already starting: wait a moment."
 }
