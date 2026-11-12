@@ -1,0 +1,2714 @@
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { basename, dirname, join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { createHash, randomBytes } from "node:crypto";
+import { loadRunTeam, loadTeam, runRoleOverrides, untrackSomaFiles } from "../team/build.mjs";
+import { agentName } from "../team/render.mjs";
+import { assertCleanProject, chooseKind, createWorkspace } from "./workspace/index.mjs";
+import { listSpecs, setSpecStatus } from "../specs/store.mjs";
+import { runStep as defaultRunStep, usableTools } from "./runners.mjs";
+import { LOGIN_HINT, clearAuthFailure, detectAuthFailure, detectConfigFailure, detectUsageLimit, exhaustedTools, limitKey, markAuthFailure, markExhausted } from "./limits.mjs";
+import { FAILOVER_ORDER, TOOLS, isLocalModel, toolChain } from "../team/spec.mjs";
+import { BOARD_MCP, boardServer, createBoard as defaultCreateBoard, runLabel } from "./board.mjs";
+import { changeImpact, formatImpact } from "../map/impact.mjs";
+import { deleteTask, listTasks as listBoardTasks } from "../board/store.mjs";
+import { currentBranch, ensureRunExcludes, git as runGit } from "./git.mjs";
+import { CATALOG } from "../tools/catalog.mjs";
+
+/** Archivos de MCP del proyecto de las herramientas del catálogo (se copian a las copias de trabajo). */
+const GENERIC_MCP_FILES = CATALOG.filter((t) => t.mcp?.file).map((t) => ({ file: t.mcp.file, format: t.mcp.format ?? null }));
+import { runVerify as defaultRunVerify } from "./verify.mjs";
+import { assignedSkills, skillUsage, skillUsageMarkdown } from "./skill-usage.mjs";
+import { createConsumptionWatch } from "./consumption-alerts.mjs";
+import { getAccessToken, oauthEnvVar } from "../lib/mcp-oauth.mjs";
+import { PERSON, askPerson, markUsed, openQuestionFor, waitAnswer } from "./questions.mjs";
+import { isInternalActivity } from "./activity-filter.mjs";
+import { DISPATCH_LABEL, dispatchPrompt, dispatcherAgent, readDispatch, readRouteCheck, routeCheckPrompt, routeFromLabels, routeLabel, validateRoute } from "./dispatch.mjs";
+import { readPreferences } from "../lib/preferences.mjs";
+import { loadPrReview, pullRequestReview } from "./pr-review.mjs";
+import {
+  RESULT_BLOCKED,
+  RESULT_NOTHING,
+  arbitrationPrompt,
+  deliveryArbitrationPrompt,
+  testExcerpt,
+  failingTests,
+  verifySummary,
+  finalFixPrompt,
+  RESULT_OK,
+  RESULT_QUESTION,
+  answerPrompt,
+  closePrompt,
+  publishPrompt,
+  deliveryFixPrompt,
+  parseDeliverables,
+  parseQuestion,
+  parseResult,
+  runLevelPrompt,
+  specInline,
+  taskPrompt,
+} from "./prompts.mjs";
+
+/**
+ * Orquestador de una corrida (`opensoma run`). Trabaja como un equipo humano:
+ *
+ * 1. Planificación — analista, tech lead… en orden, en el worktree de integración (rama feature/<id>).
+ *    El que produce `tasks` las crea en el tablero.
+ * 2. Tareas — cada tarea recorre el flujo (dev → tester → reviewer…) en su propio worktree.
+ *    `reviewer -> dev: { when: changes_requested }` vuelve atrás con la devolución.
+ *    Al terminar se integra en la rama de la corrida y se corre `verify` (los tests del proyecto):
+ *    si fallan, se deshace la integración y la tarea vuelve al dev con el error.
+ * 3. Cierre — DevOps, documentación… trabajan sobre todo lo integrado.
+ * 4. Entrega — verificación final + informe ENTREGA.md.
+ *
+ * Cualquier rol puede consultar a los roles de planificación (`RESULTADO: pregunta` + `PARA: <rol>`):
+ * el orquestador le lleva la pregunta, trae la respuesta y el rol sigue. Con `PARA: persona` le pregunta a la persona:
+ * esa parte de la corrida espera su respuesta (panel, celular o CLI) y el resto del equipo sigue trabajando.
+ * Aprobaciones (gates): la corrida se frena hasta `approve` / `reject`.
+ * El estado vive en .opensoma/runs/<id>/state.json: se puede cortar y retomar.
+ */
+
+/**
+ * Tope de un paso (minutos) si el team.yaml no dice otro (limits.step_minutes): los que trabajan las tareas pueden
+ * compilar y probar; planificar, cerrar y entregar no deberían tardar tanto. Pasado el tope, el paso sigue en otra
+ * herramienta del rol (no se reintenta con la que se demoró).
+ */
+const STEP_MINUTES = { task: 30, other: 15 };
+const MAX_QUESTIONS_PER_STEP = 3;
+
+export function runsDir(projectRoot) {
+  return join(projectRoot, ".opensoma", "runs");
+}
+
+function statePath(projectRoot, id) {
+  return join(runsDir(projectRoot), id, "state.json");
+}
+
+export function loadRun(projectRoot, id) {
+  const p = statePath(projectRoot, id);
+  if (!existsSync(p)) throw new Error(`No existe la corrida ${id}`);
+  return JSON.parse(readFileSync(p, "utf8"));
+}
+
+/**
+ * La sesión que está trabajando ahora en el proyecto, o esperando una aprobación tuya (las dos tienen la carpeta del
+ * proyecto en su rama). Una sola a la vez: dos sesiones en la misma carpeta se cambian la rama entre ellas y mezclan
+ * su trabajo. Una sesión detenida, bloqueada, terminada o cuyo proceso se cortó no cuenta.
+ * @returns {object|null}
+ */
+export function activeRun(projectRoot, exceptId = null) {
+  return (
+    listRuns(projectRoot).find((s) => s.id !== exceptId && ((s.status === "running" && isAlive(s.pid)) || s.status === "waiting_approval")) ?? null
+  );
+}
+
+/** Corta si otra sesión está trabajando en el proyecto (para empezar, retomar o aprobar). */
+export function assertNoOtherActiveRun(projectRoot, exceptId, what) {
+  const a = activeRun(projectRoot, exceptId);
+  if (!a) return;
+  const order = String(a.order ?? "").split("\n")[0].slice(0, 80);
+  throw new Error(
+    `Ya hay una sesión trabajando en este proyecto: «${order}» (${a.id}${a.status === "waiting_approval" ? ", esperando tu aprobación" : ""}). ` +
+      `Una sesión a la vez: esperá a que termine, o detenela, antes de ${what}.`,
+  );
+}
+
+/**
+ * Lo que la sesión nueva necesita saber de la anterior a la que continúa (orden, equipo, estado y el resumen de su
+ * entrega). Agnóstico: es lo que la sesión anterior dejó escrito, sea código, un escrito o una campaña.
+ */
+function previousRunInfo(projectRoot, prev) {
+  let report = null;
+  try {
+    report = readFileSync(join(runsDir(projectRoot), prev.id, "ENTREGA.md"), "utf8").slice(0, 8000);
+  } catch {
+    /* sin informe todavía (sesión detenida o bloqueada) */
+  }
+  return { id: prev.id, order: prev.order, team: prev.team ?? null, status: prev.status, branch: prev.branch ?? null, report };
+}
+
+export function listRuns(projectRoot) {
+  const dir = runsDir(projectRoot);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((id) => existsSync(statePath(projectRoot, id)))
+    .map((id) => loadRun(projectRoot, id))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+function save(state) {
+  const p = statePath(state.projectRoot, state.id);
+  mkdirSync(dirname(p), { recursive: true });
+  state.updatedAt = new Date().toISOString();
+  writeFileSync(p, `${JSON.stringify(state, null, 2)}\n`);
+}
+
+export { assertCleanProject };
+
+/** Carpeta de worktrees (modo worktrees): al lado del proyecto, para que tests/linters del proyecto no los vean. */
+function worktreesRoot(projectRoot, runId) {
+  return join(dirname(projectRoot), `${basename(projectRoot)}-opensoma`, runId);
+}
+
+/**
+ * Modo proyecto con varios devs a la vez: cada uno escribe en una copia de trabajo temporal fuera
+ * del proyecto (en ~/.opensoma/work) y su tarea se integra al proyecto apenas se aprueba.
+ * Se borra sola al integrarse: el usuario solo ve el código en su carpeta.
+ */
+function parallelWorkRoot(projectRoot, runId) {
+  const hash = createHash("sha1").update(projectRoot).digest("hex").slice(0, 8);
+  return join(process.env.OPENSOMA_WORK_DIR || join(homedir(), ".opensoma", "work"), `${basename(projectRoot)}-${hash}`, runId);
+}
+
+/** Cuántos agentes pueden trabajar a la vez en tareas: réplicas de cada dev, con el tope del equipo. */
+function parallelism(team, plan) {
+  const replicas = plan.taskRoles.reduce((n, id) => n + (plan.byId.get(id).replicas ?? 1), 0);
+  return Math.max(1, Math.min(team.limits.maxParallel, replicas));
+}
+
+/** Orden topológico de `ids` según las aristas sin condición; empate = orden del YAML. */
+function topo(ids, flow) {
+  const set = new Set(ids);
+  const edges = flow.filter((e) => !e.when && set.has(e.from) && set.has(e.to));
+  const indeg = new Map(ids.map((id) => [id, 0]));
+  for (const e of edges) indeg.set(e.to, indeg.get(e.to) + 1);
+  const order = [];
+  const pending = [...ids];
+  while (pending.length) {
+    const i = pending.findIndex((id) => indeg.get(id) === 0);
+    const id = pending.splice(i === -1 ? 0 : i, 1)[0];
+    order.push(id);
+    for (const e of edges) if (e.from === id) indeg.set(e.to, indeg.get(e.to) - 1);
+  }
+  return order;
+}
+
+/**
+ * Estructura del equipo para el orquestador: qué roles planifican, cuáles trabajan por tarea
+ * y cuáles cierran. `stage` explícito manda; si no, se deduce del flujo.
+ */
+export function planTeam(team) {
+  const byId = new Map(team.roles.map((r) => [r.id, r]));
+  const stageOf = (id) => byId.get(id)?.stage ?? null;
+  // Quienes reciben tareas del tablero: uno o varios devs (por ejemplo backend y frontend, o uno por servicio)
+  let taskRoles = team.roles.filter((r) => !["plan", "close", "publish"].includes(r.stage) && r.consumes.includes("tasks")).map((r) => r.id);
+  if (!taskRoles.length) {
+    const first = team.roles.find((r) => r.stage === "task")?.id;
+    taskRoles = first ? [first] : [];
+  }
+  const taskRole = taskRoles[0] ?? null;
+
+  // Por tarea: alcanzables desde los devs (sin cruzar a roles de planificación o cierre) + los marcados "task"
+  const reached = new Set();
+  if (taskRole) {
+    const stack = [...taskRoles];
+    while (stack.length) {
+      const id = stack.pop();
+      if (reached.has(id) || ["plan", "close", "publish"].includes(stageOf(id))) continue;
+      reached.add(id);
+      for (const e of team.flow) if (e.from === id) stack.push(e.to);
+    }
+    for (const r of team.roles) if (r.stage === "task") reached.add(r.id);
+  }
+  // Los que reciben las tareas van primero; el resto (tester, reviewer…) en orden de flujo
+  const pipeline = new Set(taskRole ? [...taskRoles, ...topo([...reached].filter((id) => !taskRoles.includes(id)), team.flow)] : []);
+
+  const close = topo(team.roles.filter((r) => r.stage === "close").map((r) => r.id), team.flow);
+  // Entrega: al final, con todo terminado y verificado (publicar, enviar…)
+  const publish = topo(team.roles.filter((r) => r.stage === "publish").map((r) => r.id), team.flow);
+  const runLevel = topo(
+    team.roles.map((r) => r.id).filter((id) => !pipeline.has(id) && !close.includes(id) && !publish.includes(id)),
+    team.flow,
+  );
+  const taskProducer = runLevel.find((id) => byId.get(id).produces.includes("tasks")) ?? null;
+
+  /**
+   * A quién puede consultar un rol. `consult:` del rol manda; si no, a los de planificación (los anteriores,
+   * si él mismo planifica) y, si trabaja por tarea, a sus compañeros de etapa (dev ↔ tester ↔ reviewer, back ↔ front).
+   */
+  const askable = (id) => {
+    const own = byId.get(id)?.consult;
+    if (own) return own.filter((x) => x !== id && byId.has(x));
+    const i = runLevel.indexOf(id);
+    if (i !== -1) return runLevel.slice(0, i);
+    const peers = pipeline.has(id) ? [...pipeline].filter((x) => x !== id) : [];
+    return [...runLevel, ...peers];
+  };
+  return { byId, taskRole, taskRoles, pipeline, runLevel, close, publish, taskProducer, askable };
+}
+
+/** Devolución al desarrollador de la tarea: siempre posible para los roles que la trabajan después de él. */
+const RETURN_TO_OWNER = "changes_requested";
+
+/**
+ * Resultados posibles de un rol = condiciones de sus caminos salientes. Además, los roles que trabajan una tarea
+ * después del dev (tester, reviewer…) siempre pueden devolvérsela (changes_requested), aunque el flujo no lo diga:
+ * si encuentran un defecto en código que no les toca, el equipo lo resuelve solo en vez de trabarse.
+ */
+/**
+ * Rama de cada sesión: `feature/<id>`. Antes era `opensoma/<id>` y el nombre de la herramienta quedaba en cada PR; las
+ * sesiones viejas se siguen reconociendo.
+ */
+export const RUN_BRANCH_PREFIX = "feature/";
+export const RUN_BRANCH = /^(?:feature|opensoma)\/([\w-]+)$/;
+
+/** Rama que pide integrar una tarea (etiqueta `integrar:<rama>`), o null. */
+export function integrateRef(labels) {
+  const l = (labels ?? []).find((x) => /^integrar:\S+$/.test(x));
+  return l ? l.slice("integrar:".length) : null;
+}
+
+// Archivos de texto (documentación, contratos, briefs): un conflicto que se resolvió juntando las dos versiones no
+// necesita verificación del proyecto para confiar en el resultado
+const TEXT_DOC = /\.(md|mdx|markdown|txt|rst|adoc)$/i;
+const CONTAINER_TEXT = /\b(docker|podman|kubectl|minikube|helm|nerdctl)\b/i;
+
+/** Herramientas que encierran al agente en un sandbox (puede no dejarle llegar a Docker, al .git o a la red). */
+const SANDBOXED_TOOLS = ["codex"];
+/** Lo que dice un agente cuando el sandbox le bloqueó algo (ej. "Permission denied al crear .git/index.lock"). */
+const SANDBOX_BLOCK_TEXT =
+  /sandbox|index\.lock|cannot connect to the docker daemon|docker daemon|dockerDesktopLinuxEngine|docker_engine|npipe|permission denied|access (is )?denied|operation not permitted|\bEPERM\b|\bEACCES\b|signal pipe|solo lectura de \.git|no (tengo|tiene) acceso a docker/i;
+
+/**
+ * El agente terminó "bien", pero contando que el sandbox no le dejó llegar a Docker. Pasó con el equipo de QA de
+ * wa-banking-channel: Codex probó el canal sin poder levantar el entorno ("permiso denegado al pipe
+ * dockerDesktopLinuxEngine"), salteó lo que lo necesitaba y el informe salió NO_APTO sin haber probado nada de verdad.
+ */
+const DOCKER_SANDBOX_TEXT =
+  /dockerDesktopLinuxEngine|docker_engine|cannot connect to the docker daemon|(docker|npipe)[^\n]{0,80}(permission denied|access (is )?denied|acceso denegado|permiso denegado)/i;
+
+/**
+ * ¿El rol necesita la máquina completa? Escribe y el equipo trabaja con contenedores: su verificación los usa, o el rol
+ * es de devops/plataforma o habla de ellos. Con Codex, el sandbox no deja llegar al daemon de Docker: estos pasos van sin
+ * sandbox, como los de entrega (y como Claude Code). Agnóstico: lo dice el equipo, no un lenguaje.
+ */
+export function needsHostAccess(team, role) {
+  if (role.access !== "write" || role.virtual) return false;
+  if (CONTAINER_TEXT.test(String(team.verify?.command ?? ""))) return true;
+  if (/^(devops|plataforma|platform|infra)/i.test(String(role.area ?? ""))) return true;
+  return CONTAINER_TEXT.test(`${role.description ?? ""} ${role.id}`);
+}
+
+/**
+ * ¿El paso usó alguna herramienta de ese servidor MCP? Se mira el registro tal cual de la herramienta: cada una
+ * nombra distinto las herramientas MCP (mcp__notion__fetch, notion_notion-fetch, notion-search…), pero todas llevan
+ * el nombre del servidor en el campo de la herramienta.
+ */
+function usedMcp(logFile, server) {
+  try {
+    const log = readFileSync(logFile, "utf8");
+    const name = server.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`"(tool|name|tool_name|toolName)"\\s*:\\s*"[^"]*${name}`, "i").test(log);
+  } catch {
+    return true; // sin registro no se puede saber: no se traba la sesión por eso
+  }
+}
+
+function outcomesFor(team, roleId) {
+  const out = new Set(team.flow.filter((e) => e.from === roleId && e.when).map((e) => e.when));
+  const plan = planTeam(team);
+  if (plan.pipeline.has(roleId) && !plan.taskRoles.includes(roleId)) out.add(RETURN_TO_OWNER);
+  return [...out];
+}
+
+/**
+ * @param {object} deps  inyectables para tests: runStep, createBoard, runVerify, log
+ */
+export function createEngine(projectRootIn, deps = {}) {
+  // Siempre la misma forma de la ruta (C:/x y C:\x son la misma carpeta): las carpetas se comparan como texto
+  const projectRoot = resolve(projectRootIn);
+  const runStep = deps.runStep ?? defaultRunStep;
+  const runVerify = deps.runVerify ?? defaultRunVerify;
+  const board = (deps.createBoard ?? defaultCreateBoard)(projectRoot);
+  const log = deps.log ?? (() => {});
+  // Qué herramientas hay en esta PC (null = no se mira: tests con runStep falso)
+  let toolsCache;
+  const toolsAvailable = deps.availableTools ?? (deps.runStep ? () => null : () => (toolsCache ??= usableTools()));
+  const sleepMs = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  // IA por defecto de la persona (la usa el despachador de pedidos)
+  const preferences = deps.readPreferences ?? readPreferences;
+
+  // Espacio de trabajo de cada corrida (git o carpeta): el motor no llama a git, le pide al proveedor
+  const workspaces = {};
+  /** Proveedor de la corrida (las corridas de antes de los proveedores son git). */
+  const W = (state) => (workspaces[state.versioning ?? "git"] ??= createWorkspace(projectRoot, state.versioning ?? "git"));
+
+  // Integrar + verificar de a una tarea por vez (git y los tests no se pisan)
+  let integrationLock = Promise.resolve();
+  const withIntegrationLock = (fn) => {
+    const p = integrationLock.then(fn);
+    integrationLock = p.catch(() => {});
+    return p;
+  };
+
+  function newRun(order, { id, spec, team: teamName = null, from = null } = {}) {
+    assertNoOtherActiveRun(projectRoot, null, "empezar otra");
+    const team = loadTeam(projectRoot, teamName);
+    const versioning = chooseKind(projectRoot, team.versioning ?? null);
+    const ws = (workspaces[versioning] ??= createWorkspace(projectRoot, versioning));
+    ws.check();
+    // Continuar lo que hizo otra sesión (ej. el equipo de front sobre lo que construyó el de backend): se parte de su rama
+    let prev = null;
+    if (from) {
+      if (!existsSync(statePath(projectRoot, from))) throw new Error(`No existe la sesión ${from} en este proyecto`);
+      prev = loadRun(projectRoot, from);
+      if (versioning === "git" && prev.branch && prev.branch !== ws.currentRef()) ws.ensureOn(prev.branch);
+    }
+    const plan = planTeam(team);
+    if (!plan.runLevel.length && !plan.taskRole) throw new Error("El equipo no tiene roles para ejecutar");
+    if (plan.taskRole && !plan.taskProducer) {
+      throw new Error(`El rol ${plan.taskRole} consume "tasks" pero ningún rol de planificación las produce`);
+    }
+    const runId = id ?? `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
+    const baseBranch = ws.currentRef();
+    // Sin elegir: si la carpeta quedó en la rama de otra sesión, esta continúa ese trabajo (se dice, no pasa a escondidas)
+    if (!prev && versioning === "git") {
+      const m = String(baseBranch ?? "").match(RUN_BRANCH);
+      if (m && existsSync(statePath(projectRoot, m[1]))) prev = loadRun(projectRoot, m[1]);
+    }
+    // project (por defecto): el equipo escribe en la carpeta del proyecto.
+    // worktrees (opcional, solo git): cada tarea en una copia aislada.
+    const mode = team.workspace ?? "project";
+    if (mode === "worktrees" && !ws.supportsCopies) throw new Error('workspace: worktrees necesita git (versioning: git); sin git el equipo trabaja en la carpeta del proyecto.');
+    // Con git, la corrida trabaja en su propia rama, en la misma carpeta (main queda intacta)
+    const runBranch = versioning === "git" && mode === "project" && team.runBranch !== false ? `${RUN_BRANCH_PREFIX}${runId}` : null;
+    if (runBranch) ws.startBranch(runBranch);
+    // Compilados y cachés de dependencias que creen los agentes no entran en los commits de la sesión
+    if (versioning === "git") ensureRunExcludes(projectRoot);
+    // Lo que había sin guardar en la carpeta es el punto de partida de la corrida: opensoma lo guarda solo (en la rama
+    // de la corrida). Nadie tiene que hacer commits a mano, y el trabajo del equipo se ve aparte de lo que ya había.
+    const pendingSaved = ws.savePending(`Punto de partida de la sesión ${runId} (cambios que había sin guardar)`);
+    if (pendingSaved) log(`· ${pendingSaved} cambio(s) sin guardar: quedan como punto de partida de la corrida`);
+    // Archivos de los agentes que quedaron commiteados de antes (ej. los de Copilot, antes de estar en el .gitignore):
+    // salen del repositorio en la rama de la sesión (siguen en la carpeta). Las exclusiones (.git/info/exclude) ya las escribió team build.
+    if (versioning === "git") {
+      const untracked = untrackSomaFiles(projectRoot);
+      if (untracked) log(`· ${untracked} archivo(s) de los agentes o de trabajo local salen del repositorio (siguen en la carpeta; no se suben)`);
+    }
+    // Varias tareas a la vez necesitan copias aparte (git); sin git, de a una
+    const parallel = plan.taskRole && ws.supportsCopies ? parallelism(team, plan) : 1;
+    const wt = mode === "worktrees" ? worktreesRoot(projectRoot, runId) : parallel > 1 ? parallelWorkRoot(projectRoot, runId) : null;
+    const state = {
+      id: runId,
+      order,
+      spec: spec ?? null,
+      projectRoot,
+      mode,
+      versioning,
+      team: team.name,
+      baseBranch,
+      branch: mode === "project" ? (runBranch ?? baseBranch) : `${RUN_BRANCH_PREFIX}${runId}`,
+      startSha: ws.head(projectRoot),
+      pendingSaved,
+      integrationDir: mode === "project" ? projectRoot : ws.cwdIn(join(wt, "integration")),
+      worktrees: wt,
+      parallel,
+      status: "running",
+      reason: null,
+      costUsd: 0,
+      runLevel: { index: 0 },
+      closeIndex: 0,
+      approvedGates: [],
+      gate: null,
+      feedback: {},
+      tasks: {},
+      steps: [],
+      stepSeq: 0,
+      questions: 0,
+      verify: null,
+      report: null,
+      // El equipo con el que trabaja esta sesión (puede haber varios instalados) y su foto para el panel
+      team: team.name,
+      // La sesión anterior que esta continúa (su trabajo es el punto de partida)
+      continuesFrom: prev ? previousRunInfo(projectRoot, prev) : null,
+      teamSnapshot: {
+        roles: team.roles.map((r) => ({
+          id: r.id,
+          tool: r.tool,
+          model: r.model,
+          replicas: r.replicas,
+          access: r.access,
+          description: r.description,
+          mcp: r.mcp,
+        })),
+        flow: team.flow,
+        gates: team.gates,
+        limits: team.limits,
+        runLevel: plan.runLevel,
+        taskRoles: plan.taskRoles,
+        pipeline: [...plan.pipeline],
+        close: plan.close,
+        publish: plan.publish,
+        verify: team.verify?.command ?? null,
+      },
+      createdAt: new Date().toISOString(),
+    };
+    // La orden nombra pull requests ("resolver los comentarios del PR #2"): lo pendiente de su revisión es parte de
+    // lo que hay que hacer, y al entregar se responden y se cierran sus hilos
+    if (versioning === "git") {
+      try {
+        const review = loadPrReview(projectRoot, runId, order, deps.pullRequestReview ?? pullRequestReview);
+        if (review) {
+          state.prReview = review;
+          for (const e of review.errors) log(`! revisión de PRs: ${e}`);
+          log(`· revisión de PRs: ${review.pending} pendiente(s) en ${review.prs.map((p) => `#${p.number}`).join(", ") || "ningún PR"} → ${review.file}`);
+        }
+      } catch (err) {
+        log(`! no se pudo leer la revisión de los PRs: ${err.message}`);
+      }
+    }
+    save(state);
+    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}) });
+    if (state.prReview) emit(state, { type: "pr_review_loaded", prs: state.prReview.prs, pending: state.prReview.pending, file: state.prReview.file, errors: state.prReview.errors });
+    return state;
+  }
+
+  // Avisos de consumo raro (salidas gigantes, una tarea o la sesión muy por encima de lo de siempre): uno por sesión
+  const consumptionWatches = new Map();
+  function consumptionAlerts(state, stepInfo) {
+    if (!consumptionWatches.has(state.id)) consumptionWatches.set(state.id, createConsumptionWatch(projectRoot, { runId: state.id, team: state.team ?? null }));
+    for (const a of consumptionWatches.get(state.id).afterStep(stepInfo)) {
+      emit(state, { type: "consumption_alert", ...a });
+      log(`⚠ consumo: ${a.text}`);
+    }
+  }
+
+  /** Evento para el panel en vivo: una línea JSON en .opensoma/runs/<id>/events.jsonl */
+  function emit(state, event) {
+    try {
+      const p = join(runsDir(projectRoot), state.id, "events.jsonl");
+      mkdirSync(dirname(p), { recursive: true });
+      appendFileSync(p, `${JSON.stringify({ at: new Date().toISOString(), ...event })}\n`);
+    } catch {
+      /* el panel es informativo: nunca corta la corrida */
+    }
+  }
+
+  function prepareWorktree(state, dir, branch, from) {
+    // Modo proyecto: se trabaja en la carpeta del usuario tal cual (ya tiene su config y su MCP)
+    if (dir === projectRoot) return;
+    W(state).prepareCopy(W(state).rootOf(dir), branch, from);
+    syncToolConfig(dir);
+  }
+
+  /** Copia a una copia de trabajo la config de herramientas del proyecto (agentes, skills, MCP) apuntando al tablero. */
+  function syncToolConfig(dir) {
+    if (dir === projectRoot) return;
+    // Config de herramientas (puede no estar commiteada) + MCP apuntando al tablero principal
+    // Con el .gitignore de soma estos no viajan por git: se copian para que el agente tenga su rol, skills y proyecto
+    // .opensoma/library: las reglas que los agentes con modelo local leen por archivo
+    for (const p of [".claude", ".cursor", ".kiro", ".codex", ".agents", ".opencode", ".github/agents", ".github/skills", ".opensoma/library", ".mcp.json", "opencode.json", "AGENTS.md", "team.yaml", "project.yaml"]) {
+      const src = join(projectRoot, p);
+      if (existsSync(src)) cpSync(src, join(dir, p), { recursive: true, force: true });
+    }
+    rewriteJson(join(dir, "opencode.json"), (cfg) => {
+      cfg.mcp = cfg.mcp ?? {};
+      const s = boardServer(projectRoot);
+      delete cfg.mcp.backlog;
+      cfg.mcp[BOARD_MCP] = { type: "local", command: [s.command, ...s.args], enabled: true };
+    });
+    // Kiro: el tablero va dentro de cada agente; en la copia tiene que apuntar al tablero del proyecto
+    const kiroAgents = join(dir, ".kiro", "agents");
+    if (existsSync(kiroAgents)) {
+      for (const f of readdirSync(kiroAgents).filter((x) => x.endsWith(".json"))) {
+        rewriteJson(join(kiroAgents, f), (cfg) => {
+          if (cfg.mcpServers?.[BOARD_MCP]) cfg.mcpServers[BOARD_MCP] = boardServer(projectRoot);
+        });
+      }
+    }
+    rewriteJson(join(dir, ".cursor", "mcp.json"), (cfg) => {
+      cfg.mcpServers = cfg.mcpServers ?? {};
+      cfg.mcpServers[BOARD_MCP] = boardServer(projectRoot);
+    });
+    // Herramientas del catálogo con MCP en un archivo del proyecto (Gemini, Droid, Qwen…)
+    for (const { file, format } of GENERIC_MCP_FILES) {
+      const src = join(projectRoot, file);
+      if (!existsSync(src)) continue;
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      cpSync(src, join(dir, file), { force: true });
+      rewriteJson(join(dir, file), (cfg) => {
+        const s = boardServer(projectRoot);
+        if (format === "opencode") {
+          // Variantes de OpenCode (Kilo): su formato "mcp"
+          cfg.mcp = cfg.mcp ?? {};
+          cfg.mcp[BOARD_MCP] = { type: "local", command: [s.command, ...s.args], enabled: true };
+        } else {
+          cfg.mcpServers = cfg.mcpServers ?? {};
+          cfg.mcpServers[BOARD_MCP] = s;
+        }
+      });
+    }
+  }
+
+  async function step(state, { role, cwd, prompt, label, taskId, access }) {
+    const team = loadRunTeam(projectRoot, state);
+    // Con la sesión andando, la persona puede cambiarle la herramienta a un rol que no está trabajando: el próximo
+    // paso de ese rol ya va con la nueva (el rol que llega es de cuando arrancó la etapa)
+    // (salvo que el motor lo haya pasado a propósito a una más capaz: escalada)
+    const fresh = role.strengthened ? null : team.roles.find((r) => r.id === role.id);
+    if (fresh && (fresh.tool !== role.tool || fresh.model !== role.model)) {
+      // Su agente en la herramienta nueva se compiló al cambiarla (en el proyecto): que llegue a la copia de trabajo
+      if (fresh.tool !== role.tool && cwd) syncToolConfig(cwd);
+      role = { ...role, tool: fresh.tool, model: fresh.model, fallback: fresh.fallback };
+    }
+    // Sin tope en dólares: con planes (Claude Pro, ChatGPT Plus…) el "costo" que informan algunas herramientas es un
+    // equivalente que no se paga, y frenaba sesiones por plata que nadie gasta. El freno es max_steps (pasos) y el
+    // límite de cada plan. limits.max_cost_usd se sigue aceptando en el team.yaml, pero no se usa.
+    const maxSteps = team.limits.maxSteps ?? 150;
+    if (state.steps.length >= maxSteps) {
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de ${maxSteps} pasos de agentes en esta corrida (limits.max_steps): se frena para no gastar de más`,
+        budget: true,
+      };
+    }
+    // Herramientas con login (OAuth): token vigente en el entorno del agente, renovado si hace falta.
+    // Las del rol son obligatorias; las demás se intentan porque OpenCode/Cursor las cargan para todos.
+    for (const m of team.mcp.filter((x) => x.auth === "oauth")) {
+      try {
+        process.env[oauthEnvVar(m.name)] = await getAccessToken(projectRoot, m.name);
+      } catch (err) {
+        if (role.mcp?.includes(m.name)) return { ok: false, text: "", costUsd: 0, error: err.message };
+      }
+    }
+
+    // Ollama del equipo (esta PC o un servidor): el CLI de ollama y OpenCode lo toman de OLLAMA_HOST
+    if (team.ollama?.url) process.env.OLLAMA_HOST = team.ollama.url;
+    // Balanceo entre planes: la herramienta del rol y, si se quedó sin uso, la siguiente instalada de su cadena.
+    // Si todas están agotadas, se espera a que se renueve la primera (la corrida no se traba ni se pierde nada).
+    const avail = toolsAvailable();
+    let chain = toolChain(team, role).filter((t) => avail === null || avail[t]);
+    // Las que ya se demoraron o colgaron con este rol en esta sesión van al final (si hay otras)
+    const slow = state.slowTools?.[role.id] ?? [];
+    if (slow.length) chain = [...chain.filter((t) => !slow.includes(t)), ...chain.filter((t) => slow.includes(t))];
+    if (!chain.length) {
+      return { ok: false, text: "", costUsd: 0, error: `ninguna herramienta de ${role.id} está instalada (${toolChain(team, role).join(", ")})` };
+    }
+    // Rescate: herramientas fuera de la cadena del rol que se suman si la cadena se queda sin opciones, con el modelo
+    // con el que anduvieron (ver rescue)
+    const rescueModel = {};
+    // Con qué modelo trabaja cada herramienta de la cadena, y qué se marca agotado (la herramienta o el modelo)
+    const modelFor = (tool) =>
+      tool === role.tool ? role.model : tool in rescueModel ? rescueModel[tool] : tool === "cursor" || tool === "kiro" || tool === "copilot" ? "auto" : null;
+    const keyOf = (tool) => limitKey(tool, modelFor(tool));
+    // Modelo local (Ollama): no hay plan que se agote. Si no logra terminar su parte (falla o no contesta con
+    // la línea RESULTADO), el paso pasa a la herramienta de respaldo del rol, si tiene (escalado de calidad).
+    if (isLocalModel(role.model) && chain[0] === role.tool) {
+      const res = await runOn(chain[0]);
+      if (res.ok && parseResult(res.text, outcomesFor(team, role.id)) !== null) return res;
+      const why = res.ok ? `${role.model} no terminó su parte (no respondió con la línea RESULTADO)` : `${role.model} falló: ${res.error}`;
+      if (chain.length === 1) return { ...res, ok: false, error: why };
+      emit(state, { type: "local_escalated", role: role.id, task: taskId ?? null, model: role.model, next: chain[1], reason: why });
+      log(`⚠ ${role.id}: ${why} → sigue en ${chain[1]}`);
+      chain = chain.slice(1);
+    }
+    let transientRetries = 0;
+    // Herramientas que se colgaron en este paso (el vigilante las cortó): el paso sigue en otra de la cadena
+    const hung = new Set();
+    let lastHung = null;
+    // Herramientas que fallaron con un error que no se arregla reintentando (ej. su modelo no acepta herramientas)
+    const broken = new Set();
+    // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
+    const failures = {};
+    let rescued = false;
+    /**
+     * Una falla de la herramienta o del modelo (modelo retirado, sin créditos, sin sesión, colgada) no frena la sesión:
+     * si la cadena del rol se quedó sin opciones, se suman las herramientas que vienen andando bien en esta sesión, con
+     * el modelo con el que anduvieron (las más recientes primero). Si ninguna anduvo todavía, las instaladas en el
+     * orden de respaldo. Devuelve la primera que se puede usar ya, o null.
+     */
+    const rescue = (why) => {
+      if (rescued) return null;
+      rescued = true;
+      const proven = [];
+      for (const s of [...state.steps].reverse()) {
+        if (!s.ok || !s.tool || s.tool === "ollama" || isLocalModel(s.model) || proven.includes(s.tool)) continue;
+        proven.push(s.tool);
+        if (s.tool !== role.tool && "model" in s) rescueModel[s.tool] = s.model ?? null;
+      }
+      const ok = (t) => !chain.includes(t) && (avail === null || avail[t]) && !(state.noSession ?? {})[t];
+      const extra = [...proven.filter(ok), ...FAILOVER_ORDER.filter((t) => ok(t) && !proven.includes(t))];
+      if (!extra.length) return null;
+      chain = [...chain, ...extra];
+      const first = extra.find((t) => !exhaustedTools()[keyOf(t)]) ?? null;
+      emit(state, { type: "tool_rescue", role: role.id, task: taskId ?? null, reason: why, tools: extra, next: first, model: first ? modelFor(first) : null, proven: first ? proven.includes(first) : false });
+      log(`↪ ${role.id}: ${why} → sigue con ${extra.join(", ")}${proven.length ? " (las que vienen andando en esta sesión primero)" : ""}`);
+      return first;
+    };
+    for (;;) {
+      // Herramientas sin sesión (login vencido): no se usan más en esta corrida hasta retomarla
+      const noSession = state.noSession ?? {};
+      const usable = chain.filter((t) => !noSession[t] && !hung.has(t) && !broken.has(t));
+      if (!usable.length && !rescued) {
+        rescue(lastHung ? "sus herramientas se colgaron o tardaron demasiado" : "ninguna de sus herramientas pudo");
+        if (chain.some((t) => !(state.noSession ?? {})[t] && !hung.has(t) && !broken.has(t))) continue;
+      }
+      if (!usable.length && lastHung) return lastHung;
+      if (!usable.length) {
+        return {
+          ok: false,
+          text: "",
+          costUsd: 0,
+          noSession: true,
+          error:
+            `ninguna herramienta de ${role.id} tiene sesión iniciada: ` +
+            chain.map((t) => `${t} → ${LOGIN_HINT[t] ?? "iniciá sesión"}`).join("; ") +
+            ". Iniciá sesión y retomá la corrida.",
+        };
+      }
+      const busy = exhaustedTools();
+      const tool = usable.find((t) => !busy[keyOf(t)]);
+      // Todas sin uso: antes de esperar horas a que se renueve un plan, otra que venga andando en la sesión
+      if (!tool && rescue("todas sus herramientas están sin uso")) continue;
+      if (!tool) {
+        const until = Math.min(...usable.map((t) => busy[keyOf(t)].until));
+        const when = new Date(until);
+        emit(state, { type: "waiting_limit", role: role.id, task: taskId ?? null, tools: chain, until: when.toISOString() });
+        log(`⏳ ${role.id}: ${chain.join(", ")} sin uso; sigue a las ${when.toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}`);
+        await sleepMs(Math.max(1000, until - Date.now()));
+        continue;
+      }
+      const res = await runOn(tool);
+      // Terminó, pero el sandbox no le dejó usar Docker: lo que hizo no probó nada de verdad. Desde ahora ese rol va sin
+      // sandbox (como los que trabajan con contenedores) y el paso se repite una vez.
+      if (res.ok && res.result !== RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && !state.hostAccess?.[role.id] && role.access === "write" && DOCKER_SANDBOX_TEXT.test(res.text ?? "")) {
+        state.hostAccess = { ...(state.hostAccess ?? {}), [role.id]: true };
+        save(state);
+        const line = String(res.text).split(/\r?\n/).find((l) => DOCKER_SANDBOX_TEXT.test(l))?.trim().slice(0, 240) ?? "";
+        emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `su sandbox no le dejó usar Docker (se repite sin sandbox): ${line}`, next: tool });
+        log(`⚠ ${tool}: su sandbox no le dejó usar Docker → ${role.id} sigue sin sandbox y se repite el paso`);
+        continue;
+      }
+      // Red de seguridad: el agente se frenó porque el sandbox de su herramienta no le dejó hacer algo (Docker, .git,
+      // la red). No es un bloqueo del trabajo: otra herramienta del rol, sin ese sandbox, puede seguir.
+      const sandboxed = res.ok && res.result === RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && SANDBOX_BLOCK_TEXT.test(res.text ?? "");
+      if (sandboxed) {
+        broken.add(tool);
+        state.slowTools = { ...(state.slowTools ?? {}), [role.id]: [...new Set([...(state.slowTools?.[role.id] ?? []), tool])] };
+        const next = usable.find((t) => t !== tool && !broken.has(t) && !SANDBOXED_TOOLS.includes(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool}: su sandbox no le dejó seguir`);
+        const line = String(res.text).split(/\r?\n/).find((l) => SANDBOX_BLOCK_TEXT.test(l))?.trim().slice(0, 240) ?? "";
+        emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `su sandbox no le dejó seguir: ${line}`, next });
+        log(`⚠ ${tool}: su sandbox no le dejó seguir${next ? ` → sigue ${next}` : ""}`);
+        if (next) continue;
+        return res;
+      }
+      if (res.idle || res.timedOut) {
+        // Para los pasos que siguen de este rol, esa herramienta va al final de su cadena
+        state.slowTools = { ...(state.slowTools ?? {}), [role.id]: [...new Set([...(state.slowTools?.[role.id] ?? []), tool])] };
+        // Colgada (sin ninguna actividad): se corta y el paso sigue en la siguiente de la cadena, si hay
+        hung.add(tool);
+        lastHung = res;
+        const next = usable.find((t) => !hung.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} se colgó o tardó demasiado`);
+        if (res.timedOut && !res.consoleStorm) {
+          const minutes = Math.round(stepTimeoutMs(team, role) / 60000);
+          emit(state, { type: "tool_slow", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, minutes, next });
+          log(`⚠ ${tool} tardó más de ${minutes} min sin terminar${next ? ` → sigue ${next}` : ""}`);
+        } else if (res.consoleStorm) {
+          // El guardián lo cortó porque abría ventanas de consola: sigue otra herramienta (esa no se reintenta acá)
+          emit(state, { type: "console_storm", tool, role: role.id, task: taskId ?? null, count: res.consoleStorm.count, programs: res.consoleStorm.programs.slice(0, 30), next });
+          log(`⚠ ${tool} abría ventanas de consola (${res.consoleStorm.count}) → se cortó${next ? `; sigue ${next}` : ""}`);
+        } else {
+          emit(state, { type: "tool_idle", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, minutes: Math.round((team.limits.idleMinutes ?? 10)), next });
+          log(`⚠ ${tool} colgado (sin actividad)${next ? ` → sigue ${next}` : " → se reintenta"}`);
+        }
+        if (next) continue;
+        return res;
+      }
+      const auth = detectAuthFailure(res);
+      if (auth) {
+        // Login vencido: reintentar no sirve; el paso sigue en la herramienta de respaldo
+        state.noSession = { ...(state.noSession ?? {}), [tool]: auth.message };
+        save(state);
+        markAuthFailure(tool, auth.message);
+        const next = usable.find((t) => t !== tool && !exhaustedTools()[keyOf(t)]) ?? null;
+        emit(state, { type: "tool_no_session", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: auth.message, hint: LOGIN_HINT[tool] ?? null, next });
+        log(`⚠ ${tool} sin sesión (${LOGIN_HINT[tool] ?? "iniciá sesión"})${next ? ` → sigue ${next}` : ""}`);
+        continue;
+      }
+      const lim = detectUsageLimit(res);
+      if (res.ok) clearAuthFailure(tool);
+      const bad = !lim ? detectConfigFailure(res) : null;
+      if (bad) {
+        // Reintentar con la misma da el mismo error: sigue la siguiente del rol, y en los próximos pasos va al final
+        broken.add(tool);
+        state.slowTools = { ...(state.slowTools ?? {}), [role.id]: [...new Set([...(state.slowTools?.[role.id] ?? []), tool])] };
+        const next = usable.find((t) => t !== tool && !broken.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} no puede con este paso (${bad.message})`);
+        emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: bad.message, next });
+        log(`⚠ ${tool} no puede con este paso (${bad.message})${next ? ` → sigue ${next}` : ""}`);
+        if (next) continue;
+        return { ...res, toolFailed: true };
+      }
+      if (!lim && res.ok) return res;
+      if (!lim) {
+        // Falla de la herramienta sin causa conocida (se cayó, error interno, "Unexpected server error"): una vez más con
+        // la misma por si fue algo del momento; si se repite, sigue otra (las del rol y, si no quedan, el rescate)
+        failures[tool] = (failures[tool] ?? 0) + 1;
+        if (failures[tool] < 2) continue;
+        broken.add(tool);
+        state.slowTools = { ...(state.slowTools ?? {}), [role.id]: [...new Set([...(state.slowTools?.[role.id] ?? []), tool])] };
+        const message = String(res.error ?? "falló sin decir por qué").slice(0, 300);
+        const next = usable.find((t) => t !== tool && !broken.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} falló dos veces (${message})`);
+        emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message, next });
+        log(`⚠ ${tool} falló dos veces en este paso${next ? ` → sigue ${next}` : ""}`);
+        if (next) continue;
+        return { ...res, toolFailed: true };
+      }
+      // Límite momentáneo del proveedor: se espera un par de minutos y se reintenta con el mismo (hasta 2 veces),
+      // en vez de pasar enseguida a otra herramienta (que puede ser paga)
+      if (lim.transient && transientRetries < 2) {
+        transientRetries++;
+        emit(state, { type: "waiting_limit", role: role.id, task: taskId ?? null, tools: [tool], model: modelFor(tool), until: new Date(lim.until).toISOString(), retry: transientRetries, message: lim.message });
+        log(`⏳ ${tool} (${modelFor(tool) ?? "su modelo"}): límite momentáneo; se reintenta a las ${new Date(lim.until).toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}`);
+        await sleepMs(Math.max(1000, lim.until - Date.now()));
+        continue;
+      }
+      markExhausted(keyOf(tool), lim.until, lim.message);
+      const next = chain.find((t) => t !== tool && !broken.has(t) && !hung.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} se quedó sin uso`);
+      emit(state, {
+        type: "tool_limit",
+        tool,
+        model: modelFor(tool),
+        role: role.id,
+        task: taskId ?? null,
+        until: new Date(lim.until).toISOString(),
+        message: lim.message,
+        next,
+      });
+      log(`⚠ ${tool} sin uso hasta ${new Date(lim.until).toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}${next ? ` → sigue ${next}` : " → se espera"}`);
+    }
+
+    async function runOn(tool) {
+      // De respaldo, cada herramienta con su modelo automático (el elegido es de la herramienta principal)
+      const model = modelFor(tool);
+      // Contador propio: con tareas en paralelo, steps.length no identifica el paso de forma única
+      state.stepSeq = (state.stepSeq ?? state.steps.length) + 1;
+      const n = state.stepSeq;
+      const stepDir = join(runsDir(projectRoot), state.id, "steps", `${String(n).padStart(3, "0")}-${label}`);
+      log(`▶ ${label} (${tool}${tool !== role.tool ? `, respaldo de ${role.tool}` : ""})`);
+      emit(state, { type: "step_started", step: n, role: role.id, tool, model, task: taskId ?? null, label, fallback: tool !== role.tool });
+      // Rutas relativas al worktree; el prompt del paso se muestra como "prompt del paso"
+      const shorten = (text) =>
+        text
+          .split(join(stepDir, "prompt.md")).join("(prompt del paso)")
+          .split(`${cwd}\\`).join("")
+          .split(`${cwd}/`).join("")
+          .split(`${projectRoot}\\`).join("")
+          .split(`${projectRoot}/`).join("");
+      const res = await runStep({
+        onActivity: (a) => {
+          // Cómo lee el agente las instrucciones del paso es mecánica interna: no va al registro
+          if (!isInternalActivity(a.text, join(stepDir, "prompt.md"))) emit(state, { type: "activity", step: n, role: role.id, task: taskId ?? null, kind: a.kind, text: shorten(a.text) });
+        },
+        tool,
+        agent: role.virtual ? null : agentName(role),
+        roleId: role.id,
+        prompt,
+        promptFile: join(stepDir, "prompt.md"),
+        cwd,
+        boardRoot: projectRoot,
+        model,
+        access: access ?? role.access,
+        // Rol de entrega (publicar la rama, abrir el PR, enviar): necesita git y red completos (ver runners → codex)
+        delivery: !role.virtual && planTeam(team).publish.includes(role.id),
+        // Trabaja con contenedores (Docker, Podman, Kubernetes): una herramienta con sandbox (Codex) no los alcanza
+        // …o ya se vio que la necesita (ver DOCKER_SANDBOX_TEXT)
+        hostAccess: needsHostAccess(team, role) || Boolean(state.hostAccess?.[role.id]),
+        mcp: role.mcp?.length ? team.mcp.filter((m) => role.mcp.includes(m.name)) : [],
+        budgetUsd: null,
+        timeoutMs: stepTimeoutMs(team, role),
+        idleMs: Number(process.env.OPENSOMA_IDLE_MS) || (team.limits.idleMinutes ?? 10) * 60_000,
+        logFile: join(stepDir, "output.log"),
+        // Una persona puede tomar el control del paso desde el panel o Studio (handoff.mjs)
+        stepDir,
+        onHandoff: (h) => {
+          emit(state, { type: h.status === "persona" ? "step_handoff" : "step_returned", step: n, role: role.id, task: taskId ?? null, tool, sessionId: h.sessionId });
+          log(h.status === "persona" ? `✋ ${label}: en manos de una persona` : `↩ ${label}: devuelto al equipo`);
+        },
+      });
+      const result = res.ok ? parseResult(res.text, outcomesFor(team, role.id)) ?? RESULT_OK : null;
+      state.costUsd += res.costUsd ?? 0;
+      state.steps.push({
+        n,
+        role: role.id,
+        tool,
+        // Con qué modelo: el rescate reusa el que anduvo bien en la sesión
+        model: model ?? null,
+        credits: res.credits ?? null,
+        task: taskId ?? null,
+        ok: res.ok,
+        result,
+        skills: Array.isArray(res.skillsRead) ? res.skillsRead : undefined,
+        costUsd: res.costUsd,
+        durationMs: res.durationMs,
+        error: res.error ?? null,
+        at: new Date().toISOString(),
+      });
+      save(state);
+      emit(state, {
+        type: "step_finished",
+        step: n,
+        role: role.id,
+        task: taskId ?? null,
+        ok: res.ok,
+        result,
+        costUsd: res.costUsd ?? null,
+        totalCostUsd: state.costUsd,
+        credits: res.credits ?? null,
+        durationMs: res.durationMs,
+        error: res.error ?? null,
+        summary: summary(res.text),
+        skillsRead: Array.isArray(res.skillsRead) ? res.skillsRead : null,
+      });
+      log(`${res.ok ? "✓" : "✗"} ${label} → ${result ?? res.error}`);
+      consumptionAlerts(state, { step: n, role: role.id, task: taskId ?? null, tool, logFile: join(stepDir, "output.log") });
+      return { ...res, result, logFile: join(stepDir, "output.log") };
+    }
+  }
+
+  /** Corre un paso con reintentos ante fallas del proceso (no ante resultados). */
+  async function stepWithRetries(state, args, attempts) {
+    let last;
+    for (let i = 1; i <= attempts; i++) {
+      last = await step(state, { ...args, label: i > 1 ? `${args.label}-reintento${i}` : args.label });
+      if (last.ok || last.budget || last.noSession) return last;
+      // Colgada, demorada o abriendo consolas: ya se probó el resto de la cadena; repetir lo mismo solo hace esperar
+      // (o con un error que no se arregla reintentando)
+      if (last.idle || last.timedOut || last.consoleStorm || last.toolFailed) return last;
+    }
+    return last;
+  }
+
+  /**
+   * Un paso de un rol que puede consultar a otros: si responde `pregunta`, el orquestador
+   * le lleva la pregunta al rol indicado, trae la respuesta y vuelve a correr el paso con ella.
+   */
+  async function roleTurn(state, team, plan, { role, cwd, taskId, label, feedback, buildPrompt }) {
+    // Con lo que hace cada uno, para que pregunte a quien corresponde
+    const askable = plan.askable(role.id).map((id) => ({ id, description: plan.byId.get(id)?.description ?? "" }));
+    if (team.limits.askPerson) {
+      askable.push({ id: PERSON, description: "la persona que dio la orden. Solo para decisiones que nadie del equipo puede tomar (una preferencia, un dato que no está en ningún lado, un permiso); puede tardar en responder" });
+    }
+    let extra = [];
+    for (let q = 0; ; q++) {
+      const res = await stepWithRetries(
+        state,
+        { role, cwd, taskId, label: q ? `${label}-sigue${q}` : label, prompt: buildPrompt([...(feedback ?? []), ...extra], askable) },
+        team.limits.maxAttemptsPerTask,
+      );
+      if (!res.ok || res.result !== RESULT_QUESTION) return res;
+
+      const { to, question } = parseQuestion(res.text);
+      // Un rol que trabaja la tarea después del dev le pregunta al dev: en una consulta solo se responde con texto
+      // (no se escribe código), así que va como devolución: el dev aplica lo que haga falta y la tarea sigue.
+      const owner = taskId ? (state.tasks[taskId]?.role ?? plan.taskRole) : null;
+      if (owner && to === owner && role.id !== owner && (plan.pipeline.has(role.id) || state.tasks[taskId]?.route?.includes(role.id))) {
+        emit(state, { type: "question_to_return", from: role.id, to, task: taskId });
+        return { ...res, result: RETURN_TO_OWNER, text: question };
+      }
+      if (q >= MAX_QUESTIONS_PER_STEP) {
+        return { ...res, result: RESULT_BLOCKED, text: `Hizo ${q + 1} consultas sin poder avanzar.\n\n${res.text}` };
+      }
+      if (!to || !askable.some((a) => a.id === to)) {
+        extra = [
+          ...extra,
+          {
+            from: "opensoma",
+            text: to
+              ? `No podés consultar a "${to}". Podés consultar a: ${askable.map((a) => a.id).join(", ") || "nadie (decidí vos)"}.`
+              : "Faltó la línea `PARA: <rol>` en tu consulta.",
+          },
+        ];
+        continue;
+      }
+
+      if (to === PERSON) {
+        const got = await askThePerson(state, { role, taskId, label, question });
+        if (!got) return { ...res, result: RESULT_BLOCKED, text: "La corrida se detuvo mientras esperaba la respuesta de la persona." };
+        extra = [...extra, { from: "persona (respuesta a tu consulta)", text: `Tu pregunta:
+${got.question}
+
+Respuesta:
+${got.answer}` }];
+        continue;
+      }
+
+      const target = plan.byId.get(to);
+      state.questions = (state.questions ?? 0) + 1;
+      emit(state, { type: "question", from: role.id, to, task: taskId ?? null, text: question.slice(0, 2000) });
+      const answer = await stepWithRetries(
+        state,
+        {
+          role: target,
+          cwd,
+          taskId,
+          access: "read-only",
+          label: `${label}-consulta-${to}`,
+          // Quien responde ve lo que lleva hecho el que pregunta (ej. el reviewer opina sobre el enfoque del dev)
+          prompt: answerPrompt({ run: state, target, asker: role.id, question, taskId, cwd, changes: taskChanges(state, taskId) }),
+        },
+        team.limits.maxAttemptsPerTask,
+      );
+      if (!answer.ok) {
+        return { ...res, result: RESULT_BLOCKED, text: `No se pudo obtener la respuesta de ${to}: ${answer.error}` };
+      }
+      const answerText = String(answer.text).replace(/RESULTADO:.*$/im, "").trim();
+      emit(state, { type: "answer", from: to, to: role.id, task: taskId ?? null, text: answerText.slice(0, 2000) });
+      if (taskId) note(taskId, `Consulta de ${role.id} a ${to}: ${question.slice(0, 300)}\nRespuesta: ${answerText.slice(0, 600)}`);
+      extra = [...extra, { from: `${to} (respuesta a tu consulta)`, text: `Tu pregunta:\n${question}\n\nRespuesta:\n${answerText}` }];
+    }
+  }
+
+  /**
+   * Pregunta a la persona y espera su respuesta (solo esta parte de la corrida: las otras tareas siguen).
+   * Si la corrida se había cortado esperando, se reusa la consulta de ese paso en vez de preguntar de nuevo.
+   */
+  async function askThePerson(state, { role, taskId, label, question }) {
+    let q = openQuestionFor(projectRoot, state.id, { from: role.id, label });
+    if (!q) {
+      q = askPerson(projectRoot, state.id, { from: role.id, task: taskId ?? null, label, question });
+      state.questions = (state.questions ?? 0) + 1;
+      save(state);
+    }
+    if (q.answer == null) {
+      emit(state, { type: "person_question", id: q.id, from: role.id, task: taskId ?? null, text: q.question.slice(0, 2000) });
+      log(`❓ ${role.id} le pregunta a la persona (${q.id}): ${firstLine(q.question)}`);
+    }
+    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" });
+    if (!got) return null;
+    markUsed(projectRoot, state.id, q.id);
+    emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
+    if (taskId) note(taskId, `Consulta de ${role.id} a la persona: ${got.question.slice(0, 300)}
+Respuesta: ${got.answer.slice(0, 600)}`);
+    return got;
+  }
+
+  async function advance(state) {
+    const team = loadRunTeam(projectRoot, state);
+    const plan = planTeam(team);
+    if (state.status !== "running") return state;
+
+    prepareWorktree(state, state.integrationDir, state.branch, state.baseBranch);
+
+    // ── 1. Planificación
+    while (state.runLevel.index < plan.runLevel.length) {
+      const roleId = plan.runLevel[state.runLevel.index];
+      const role = plan.byId.get(roleId);
+      const res = await roleTurn(state, team, plan, {
+        role,
+        cwd: state.integrationDir,
+        label: roleId,
+        feedback: state.feedback[roleId],
+        buildPrompt: (feedback, askable) =>
+          runLevelPrompt({
+            run: state,
+            previous: state.continuesFrom ?? null,
+            cwd: state.integrationDir,
+            role,
+            taskRole: plan.taskRole,
+            taskRoles: plan.taskRoles.map((id) => ({ id, description: plan.byId.get(id).description, replicas: plan.byId.get(id).replicas })),
+            closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description })),
+            producesTasks: roleId === plan.taskProducer,
+            earlier: plan.runLevel
+              .slice(0, state.runLevel.index)
+              .filter((id) => state.planNotes?.[id])
+              .map((id) => ({ role: id, text: state.planNotes[id] })),
+            changed: state.runLevel.index ? sessionChanges(W(state), state) : [],
+            feedback,
+            outcomes: roleId === plan.taskProducer ? [...outcomesFor(team, roleId), RESULT_NOTHING] : outcomesFor(team, roleId),
+            askable,
+          }),
+      });
+      if (!res.ok) return stop(state, res.budget ? "stopped" : "failed", `${roleId}: ${res.error}`);
+      // Revisó y no hay nada que hacer (ej. lo hizo una sesión anterior): termina bien, sin tareas ni entrega
+      if (roleId === plan.taskProducer && res.result === RESULT_NOTHING && board.listRunTasks(state.id).length === 0) {
+        // Con la especificación en Notion, "nada pendiente" solo vale si la leyó: un modelo flojo puede mirar solo el
+        // tablero y las specs locales viejas y cortar ahí. Se le devuelve una vez; si insiste sin leerla, falla.
+        const notionMcp = state.spec?.kind === "notion" ? role.mcp?.find((m) => m.startsWith("notion")) : null;
+        if (notionMcp && !usedMcp(res.logFile, notionMcp)) {
+          state.nothingUnchecked = { ...(state.nothingUnchecked ?? {}), [roleId]: (state.nothingUnchecked?.[roleId] ?? 0) + 1 };
+          if (state.nothingUnchecked[roleId] > 1) {
+            return stop(state, "failed", `${roleId} dijo que no hay nada pendiente sin leer la especificación en Notion. Probá con una herramienta más capaz para ${roleId} (Equipo) y retomá.`);
+          }
+          state.feedback[roleId] = [
+            {
+              from: "opensoma",
+              text:
+                `Respondiste nada_pendiente sin leer la especificación en Notion (${state.spec.value}). Leela completa con las ` +
+                `herramientas del MCP ${notionMcp}, comparala con lo que ya está hecho y creá las tareas de lo que falte.`,
+            },
+          ];
+          save(state);
+          emit(state, { type: "run_status", status: "running", reason: `${roleId} dijo «nada pendiente» sin leer la especificación en Notion: se le pide que la lea` });
+          log(`↺ ${roleId}: nada pendiente sin leer Notion → se le pide que la lea`);
+          continue;
+        }
+        if (role.access === "write") W(state).save(state.integrationDir, `${roleId}: ${firstLine(state.order)}`);
+        // "Ya está hecho" pero lo hizo esta misma sesión (un rol de planificación escribió el trabajo): nadie lo probó ni
+        // lo revisó, y sin tareas tampoco se entrega. Pasó en wa-banking-channel: el arquitecto escribió el
+        // docker-compose y los scripts, el tech-lead los encontró "hechos" y la sesión terminó sin probarlos ni abrir el PR.
+        const madeHere = W(state).changedSince(state.integrationDir, state.startSha).filter((f) => !/^(specs|\.opensoma)\//.test(f));
+        if (madeHere.length && !state.nothingMadeHere) {
+          state.nothingMadeHere = true;
+          state.feedback[roleId] = [
+            {
+              from: "opensoma",
+              text:
+                `Lo que encontraste hecho lo escribieron los roles anteriores **en esta misma sesión** (${madeHere.length} archivo(s): ` +
+                `${madeHere.slice(0, 12).join(", ")}${madeHere.length > 12 ? "…" : ""}). No es trabajo previo: nadie lo probó ni lo revisó, ` +
+                "y sin tareas no se entrega. Creá las tareas para comprobar que funcione de verdad (no solo que exista), completar lo " +
+                "que falte y que pase por el equipo.",
+            },
+          ];
+          save(state);
+          emit(state, { type: "run_status", status: "running", reason: `${roleId} dijo «nada pendiente», pero el trabajo lo hizo esta sesión sin probarlo: se le piden las tareas` });
+          log(`↺ ${roleId}: nada pendiente, pero ${madeHere.length} archivo(s) son de esta sesión → se le piden tareas`);
+          continue;
+        }
+        delete state.feedback[roleId];
+        state.nothingPending = true;
+        return stop(state, "done", `${roleId} revisó y no hay nada pendiente: todo lo que pide la orden ya está hecho.\n${tail(res.text)}`);
+      }
+      if (res.result === RESULT_BLOCKED) return stop(state, "blocked", `${roleId} quedó bloqueado:\n${tail(res.text)}`);
+      if (role.access === "write") W(state).save(state.integrationDir, `${roleId}: ${firstLine(state.order)}`);
+      delete state.feedback[roleId];
+      // Para el rol siguiente (ver earlierBlock en prompts.mjs)
+      state.planNotes = { ...(state.planNotes ?? {}), [roleId]: handoff(res.text) };
+
+      if (roleId === plan.taskProducer && board.listRunTasks(state.id).length === 0) {
+        state.feedback[roleId] = [
+          {
+            from: "opensoma",
+            text:
+              `No encontré tareas con la etiqueta run:${state.id}. Si hay trabajo, creálas con la herramienta task_create del MCP opensoma. ` +
+              `Si todo lo que pide la orden ya está hecho, terminá con RESULTADO: ${RESULT_NOTHING}.`,
+          },
+        ];
+        return stop(state, "failed", `${roleId} no creó tareas en el tablero (etiqueta run:${state.id})`);
+      }
+
+      state.runLevel.index += 1;
+      save(state);
+      if (needsGate(team, state, roleId)) return waitGate(state, roleId, gateMessage(roleId));
+    }
+
+    // ── 2. Tareas
+    if (plan.taskRole) {
+      const pool = new Set();
+      // Total a la vez: réplicas de los devs (tope max_parallel). Cada dev no toma más tareas que sus réplicas.
+      const parallel = state.parallel ?? 1;
+      const busy = new Map();
+      for (;;) {
+        syncTasks(state, plan, team);
+        registerCloseTasks(state, [...plan.close, ...plan.publish]);
+        const ready = readyTasks(state);
+        for (const t of ready) {
+          if (pool.size >= parallel || state.status !== "running") break;
+          const role = t.role ?? plan.taskRole;
+          if ((busy.get(role) ?? 0) >= (plan.byId.get(role)?.replicas ?? 1)) continue;
+          busy.set(role, (busy.get(role) ?? 0) + 1);
+          const p = runTaskPipeline(state, team, plan, t).finally(() => {
+            pool.delete(p);
+            busy.set(role, busy.get(role) - 1);
+          });
+          pool.add(p);
+        }
+        if (!pool.size) break;
+        await Promise.race(pool);
+      }
+      // Copias temporales de las tareas ya integradas: no quedan carpetas sueltas
+      if (state.mode !== "worktrees" && state.worktrees && Object.values(state.tasks).every((t) => t.status === "done")) {
+        rmSync(state.worktrees, { recursive: true, force: true });
+        W(state).pruneCopies();
+      }
+      if (state.status !== "running") return state;
+
+      // Nunca se cierra ni se entrega con trabajo sin terminar: bloqueadas o esperando a una bloqueada
+      const unfinished = Object.values(state.tasks).filter((t) => t.status !== "done");
+      if (unfinished.length) {
+        const lines = unfinished.map((t) =>
+          t.status === "blocked"
+            ? `  · ${t.id} ${t.title} — bloqueada: ${firstLine(t.reason)}`
+            : `  · ${t.id} ${t.title} — sin empezar: depende de una tarea que no terminó`,
+        );
+        return stop(
+          state,
+          "blocked",
+          `Quedaron ${unfinished.length} tarea(s) sin terminar; no se pasa al cierre ni a la entrega:\n${lines.join("\n")}\n` +
+            `Revisá el motivo y retomá la corrida (en la sesión → Retomar); se reintentan esas tareas.`,
+        );
+      }
+
+      // Aprobación de las tareas antes del cierre (si no hay cierre, se pide una sola vez en la entrega)
+      const gateRole = team.gates.map((g) => g.after).find((r) => plan.pipeline.has(r));
+      if (gateRole && plan.close.length && !state.approvedGates.includes(`tasks:${gateRole}`)) {
+        const tasks = Object.values(state.tasks);
+        const blocked = tasks.filter((t) => t.status === "blocked").length;
+        return waitGate(
+          state,
+          `tasks:${gateRole}`,
+          `Terminaron las tareas (${tasks.length - blocked} integradas, ${blocked} bloqueadas). ` +
+            (plan.close.length ? `Si aprobás, sigue el cierre (${plan.close.join(", ")}).` : "Si aprobás, se prepara la entrega."),
+        );
+      }
+    }
+
+    // ── 3. Cierre
+    if (plan.close.length) {
+      prepareWorktree(state, state.integrationDir, state.branch, state.baseBranch);
+      registerCloseTasks(state, [...plan.close, ...plan.publish]);
+    }
+    while ((state.closeIndex ?? 0) < plan.close.length) {
+      const roleId = plan.close[state.closeIndex ?? 0];
+      const role = plan.byId.get(roleId);
+      const closeTask = ensureCloseTask(state, role);
+      const res = await roleTurn(state, team, plan, {
+        role,
+        cwd: state.integrationDir,
+        label: `cierre-${roleId}`,
+        feedback: state.feedback[roleId],
+        buildPrompt: (feedback, askable) =>
+          closePrompt({
+            run: state,
+            role,
+            cwd: state.integrationDir,
+            feedback,
+            outcomes: outcomesFor(team, roleId),
+            askable,
+            tasks: Object.values(state.tasks),
+            verify: team.verify?.command ?? null,
+            task: closeTask ? { id: closeTask, text: boardTry(() => board.viewTask(closeTask), "") } : null,
+            changed: sessionChanges(W(state), state),
+          }),
+      });
+      if (!res.ok) {
+        if (closeTask) markStageTask(state, closeTask, "blocked", res.error);
+        return stop(state, res.budget ? "stopped" : "failed", `${roleId}: ${res.error}`);
+      }
+      if (res.result === RESULT_BLOCKED) {
+        if (closeTask) markStageTask(state, closeTask, "blocked", firstLine(tail(res.text)));
+        return stop(state, "blocked", `${roleId} quedó bloqueado:\n${tail(res.text)}`);
+      }
+      if (role.access === "write") W(state).save(state.integrationDir, `${roleId}: cierre`);
+      if (closeTask) {
+        boardTry(() => board.appendNotes(closeTask, `Hecho por ${roleId} (opensoma run ${state.id}).`));
+        boardTry(() => board.setStatus(closeTask, "done"));
+        setCloseInfo(state, closeTask, { status: "done", reason: undefined });
+        emit(state, { type: "close_task_done", role: roleId, task: closeTask });
+      }
+      delete state.feedback[roleId];
+      state.closeIndex = (state.closeIndex ?? 0) + 1;
+      save(state);
+      if (needsGate(team, state, roleId)) return waitGate(state, roleId, gateMessage(roleId));
+    }
+
+    // ── 4. Entrega: verificación final + informe; 5. roles de entrega. Si uno pide cambios, se corrige y se repite.
+    delivery: for (;;) {
+      if (team.verify && !state.verify?.final) {
+        for (;;) {
+          const { v } = await verifyWithRetry(state, team, null);
+          state.verify = { final: true, ok: v.ok, output: v.output, durationMs: v.durationMs, at: new Date().toISOString() };
+          save(state);
+          if (v.ok) break;
+          state.verify.final = false;
+          // Como en las tareas: el equipo lo corrige solo (un dev, sobre todo lo integrado) antes de frenar
+          const fixer = plan.taskRole ? plan.byId.get(plan.taskRole) : null;
+          state.finalFixes = (state.finalFixes ?? 0) + 1;
+          if (!fixer || state.finalFixes > team.limits.maxAttemptsPerTask) {
+            writeReport(state, team);
+            const tries = state.finalFixes - 1;
+            return stop(
+              state,
+              "blocked",
+              `La verificación final (\`${team.verify.command}\`) falla sobre la rama integrada${tries ? ` después de ${tries} corrección(es)` : ""}:\n${verifySummary(v.output)}`,
+            );
+          }
+          save(state);
+          emit(state, { type: "handoff", task: null, from: "verificación final", to: fixer.id, when: "tests_fallan", attempt: state.finalFixes, text: verifySummary(v.output) });
+          const res = await roleTurn(state, team, plan, {
+            role: fixer,
+            cwd: state.integrationDir,
+            label: `verificacion-final-${fixer.id}`,
+            feedback: [],
+            buildPrompt: (feedback, askable) =>
+              finalFixPrompt({ run: state, role: fixer, cwd: state.integrationDir, command: team.verify.command, output: v.output, attempt: state.finalFixes, feedback, outcomes: [], askable }),
+          });
+          if (!res.ok) return stop(state, res.budget ? "stopped" : "failed", `${fixer.id}: ${res.error}`);
+          if (res.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo corregir la verificación final:\n${tail(res.text)}`);
+          W(state).save(state.integrationDir, `${fixer.id}: corrige la verificación final`);
+        }
+      }
+      writeReport(state, team);
+
+      const finalGate = !plan.close.length && team.gates.some((g) => plan.pipeline.has(g.after));
+      if (finalGate && !state.approvedGates.includes("final")) {
+        // Con roles de entrega (publicar, enviar), la aprobación es antes de que salga: que se entienda qué falta
+        const gated = team.gates.filter((g) => plan.pipeline.has(g.after)).map((g) => g.after);
+        const why = `Tu equipo pide tu aprobación después de ${gated.join(", ")} (aprobaciones del equipo).`;
+        return waitGate(
+          state,
+          "final",
+          plan.publish.length
+            ? `El equipo terminó el trabajo y falta la entrega: ${plan.publish.join(", ")}. ${why} Revisá lo que hizo (pestaña Cambios) y aprobá para que lo entregue.`
+            : `El equipo terminó. ${why} Revisá lo que entregó (pestaña Cambios) y aprobá para cerrar la corrida.`,
+        );
+      }
+
+      // ── 5. Entrega: roles que publican el resultado (un pull request, un envío…), con todo terminado y verificado
+      while ((state.publishIndex ?? 0) < plan.publish.length) {
+        const roleId = plan.publish[state.publishIndex ?? 0];
+        const role = plan.byId.get(roleId);
+        const publishTask = ensureCloseTask(state, role, "publish");
+        // Una entrega por git (publicar la rama, abrir o revisar el pull request) sin repositorio o sin remoto no tiene
+        // adónde ir: no se lanza al agente para que se bloquee. Las demás entregas (un envío, una publicación) siguen.
+        const missing = needsGit(role) ? gitDeliveryMissing(state) : null;
+        if (missing) {
+          if (publishTask) markStageTask(state, publishTask, "skipped", missing);
+          emit(state, { type: "delivery_skipped", role: roleId, reason: missing });
+          state.publishIndex = (state.publishIndex ?? 0) + 1;
+          save(state);
+          continue;
+        }
+        const res = await roleTurn(state, team, plan, {
+          role,
+          cwd: state.integrationDir,
+          label: `entrega-${roleId}`,
+          feedback: state.feedback[roleId],
+          buildPrompt: (feedback, askable) =>
+            publishPrompt({
+              run: state,
+              role,
+              cwd: state.integrationDir,
+              feedback,
+              outcomes: outcomesFor(team, roleId),
+              askable,
+              tasks: Object.values(state.tasks),
+              verify: team.verify ? { command: team.verify.command, ok: state.verify?.ok ?? null } : null,
+              report: state.report ?? null,
+              deliverables: state.deliverables ?? [],
+              task: publishTask ? { id: publishTask, text: boardTry(() => board.viewTask(publishTask), "") } : null,
+              // La pausa antes de este rol ya la aprobó la persona: que no vuelva a preguntar (el lanzador de una release
+              // pedía "aprobación explícita" para mergear después de que la persona había aprobado en la app)
+              approvedAfter: plan.publish.slice(0, state.publishIndex ?? 0).filter((r) => team.gates.some((g) => g.after === r) && state.approvedGates.includes(r)).at(-1) ?? null,
+            }),
+        });
+        if (!res.ok) {
+          if (publishTask) markStageTask(state, publishTask, "blocked", res.error);
+          return stop(state, res.budget ? "stopped" : "failed", `${roleId}: ${res.error}`);
+        }
+        if (res.result === RESULT_BLOCKED) {
+          if (publishTask) markStageTask(state, publishTask, "blocked", firstLine(tail(res.text)));
+          return stop(state, "blocked", `${roleId} quedó bloqueado:\n${tail(res.text)}`);
+        }
+        for (const value of parseDeliverables(res.text)) {
+          state.deliverables ??= [];
+          if (!state.deliverables.some((d) => d.value === value)) {
+            state.deliverables.push({ role: roleId, value, at: new Date().toISOString() });
+            emit(state, { type: "deliverable", role: roleId, value });
+          }
+        }
+        // Pidió cambios (ej. la revisión del pull request): el trabajo vuelve a quien corresponde, se verifica de
+        // nuevo y la entrega se repite desde el principio (se actualiza lo publicado y se vuelve a revisar)
+        const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && e.to !== roleId) : null;
+        if (back && plan.byId.has(back.to)) {
+          state.deliveryReturns = (state.deliveryReturns ?? 0) + 1;
+          state.deliveryHistory = [...(state.deliveryHistory ?? []), { round: state.deliveryReturns, from: roleId, request: cleanText(res.text).slice(0, 4000) }];
+          const max = team.limits.maxAttemptsPerTask;
+          if (state.deliveryReturns > max) {
+            // Antes de trabar la entrega: una vuelta más con la herramienta más capaz del que corrige y, si igual
+            // sigue pidiendo cambios, decide el líder técnico si lo pendiente es imprescindible o queda como mejora
+            if (!state.deliveryEscalated) {
+              state.deliveryEscalated = true;
+              const strong = strongerRole(state, team, plan.byId.get(back.to));
+              if (strong) emit(state, { type: "escalated", role: back.to, task: null, from: plan.byId.get(back.to).tool, to: strong.tool, reason: `${roleId} siguió pidiendo cambios ${max} veces` });
+            } else {
+              const decision = await deliveryDecision(state, team, plan, roleId, back.to);
+              if (decision?.accept) {
+                if (publishTask) {
+                  boardTry(() => board.appendNotes(publishTask, `Decisión de ${decision.by}: se entrega así; lo pendiente queda como mejora.\n${decision.text.slice(0, 1500)}`));
+                  markStageTask(state, publishTask, "done");
+                }
+                delete state.feedback[roleId];
+                state.publishIndex = (state.publishIndex ?? 0) + 1;
+                save(state);
+                writeReport(state, team);
+                continue;
+              }
+              writeReport(state, team);
+              return stop(
+                state,
+                "blocked",
+                `${roleId} sigue pidiendo cambios después de ${state.deliveryReturns - 1} corrección(es)` +
+                  (decision ? ` y ${decision.by} decidió que lo pendiente es imprescindible:\n${decision.text.slice(0, 1500)}` : `:\n${tail(res.text)}`),
+              );
+            }
+          }
+          const fixer = state.deliveryEscalated ? (strongerRole(state, team, plan.byId.get(back.to)) ?? plan.byId.get(back.to)) : plan.byId.get(back.to);
+          emit(state, { type: "handoff", task: null, from: roleId, to: fixer.id, when: res.result, attempt: state.deliveryReturns, text: tail(res.text) });
+          const fix = await roleTurn(state, team, plan, {
+            role: fixer,
+            cwd: state.integrationDir,
+            label: `entrega-correccion-${fixer.id}`,
+            feedback: [],
+            buildPrompt: (feedback, askable) =>
+              deliveryFixPrompt({ run: state, role: fixer, cwd: state.integrationDir, from: roleId, text: res.text, attempt: state.deliveryReturns, feedback, outcomes: [], askable }),
+          });
+          if (!fix.ok) return stop(state, fix.budget ? "stopped" : "failed", `${fixer.id}: ${fix.error}`);
+          if (fix.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo aplicar los cambios que pidió ${roleId}:\n${tail(fix.text)}`);
+          W(state).save(state.integrationDir, `${fixer.id}: cambios pedidos por ${roleId}`);
+          // Lo que respondió quien corrigió: al volver a entregar se contesta en cada hilo de la revisión
+          state.deliveryHistory.at(-1).reply = cleanText(fix.text).slice(0, 4000);
+          state.deliveryHistory.at(-1).by = fixer.id;
+          delete state.feedback[roleId];
+          if (state.verify) state.verify.final = false;
+          state.publishIndex = 0;
+          // Lo publicado cambió: las aprobaciones de la entrega se vuelven a pedir
+          state.approvedGates = state.approvedGates.filter((g) => !plan.publish.includes(g));
+          save(state);
+          continue delivery;
+        }
+        if (publishTask) {
+          markStageTask(state, publishTask, "done");
+          emit(state, { type: "close_task_done", role: roleId, task: publishTask });
+        }
+        delete state.feedback[roleId];
+        state.publishIndex = (state.publishIndex ?? 0) + 1;
+        save(state);
+        writeReport(state, team);
+        // Pausa entre roles de entrega (gates: after: <rol>), ej. antes de mergear y etiquetar una release: la persona
+        // revisa lo publicado y aprueba el paso que no se deshace fácil
+        if (state.publishIndex < plan.publish.length && needsGate(team, state, roleId)) {
+          return waitGate(state, roleId, `${roleId} terminó. Revisá lo que publicó y aprobá para seguir con ${plan.publish[state.publishIndex]}.`);
+        }
+      }
+      break;
+    }
+    if (plan.taskRole && newBoardTasks(state, plan, team).length) {
+      redoAfterTasks(state);
+      emit(state, { type: "run_status", status: "running", reason: "hay tareas nuevas (correcciones de una revisión): se hacen y se vuelve a cerrar y entregar" });
+      return advance(state);
+    }
+    return stop(state, "done", state.deliverables?.length ? `Listo. Entregado: ${state.deliverables.map((d) => d.value).join(" · ")}` : "Listo. Revisá lo que entregó el equipo (pestaña Cambios).");
+  }
+
+  /**
+   * Corre la verificación; si falla, la repite una vez: si pasa, hay tests inestables (dependen del tiempo, del orden…).
+   * Se anotan para el informe y se sigue: el código no tiene un error, el test sí.
+   */
+  async function verifyWithRetry(state, team, taskId) {
+    const res = await verifyOnce(state, team, taskId);
+    if (res.v.ok) saveRegenerated(state, team, res.before);
+    return res;
+  }
+
+  /**
+   * La verificación puede regenerar archivos que están en el repositorio (un openapi.json, un lockfile, código
+   * generado). Si quedan sin guardar, el próximo merge falla ("would be overwritten"). Se guardan los que cambió ella
+   * (no los que ya estaban cambiados antes).
+   */
+  function saveRegenerated(state, team, before) {
+    try {
+      const prev = new Set(before ?? []);
+      const changed = W(state).dirty(state.integrationDir).filter((f) => !prev.has(f));
+      if (changed.length) state.regenerated = [...new Set([...(state.regenerated ?? []), ...changed])];
+      if (changed.length && W(state).saveFiles(state.integrationDir, changed, `Archivos que regeneró la verificación (${team.verify.command})`)) {
+        log(`✓ se guardaron ${changed.length} archivo(s) que regeneró la verificación: ${changed.join(", ")}`);
+        emit(state, { type: "regenerated_saved", files: changed, command: team.verify.command });
+      }
+    } catch (err) {
+      log(`! no se pudieron guardar los archivos que regeneró la verificación: ${err.message}`);
+    }
+  }
+
+  async function verifyOnce(state, team, taskId) {
+    let before = [];
+    try {
+      before = W(state).dirty(state.integrationDir);
+    } catch {
+      /* sin git */
+    }
+    const once = async () => {
+      emit(state, { type: "verify_started", task: taskId, command: team.verify.command });
+      const v = await runVerify(state.integrationDir, team.verify.command, { timeoutMin: team.verify.timeoutMin });
+      emit(state, { type: "verify", task: taskId, ok: v.ok, command: team.verify.command, output: v.output, durationMs: v.durationMs });
+      return v;
+    };
+    const first = await once();
+    if (first.ok || first.timedOut) return { v: first, before };
+    const again = await once();
+    if (!again.ok) return { v: again, before };
+    const flaky = failingTests(first.output);
+    state.flakyTests = [...new Set([...(state.flakyTests ?? []), ...(flaky.length ? flaky : ["(sin identificar)"])])];
+    save(state);
+    log(`⚠ la verificación falló y pasó al repetirla: tests inestables ${flaky.join(", ") || "(sin identificar)"}`);
+    return { v: again, flaky, before };
+  }
+
+  /** Especificaciones en borrador escritas durante la corrida → aprobadas (al aprobar un paso de planificación). */
+  function approveRunSpecs(state) {
+    const key = state.gate?.key ?? "";
+    if (key === "final" || key.startsWith("tasks:")) return [];
+    try {
+      const ids = listSpecs(state.integrationDir)
+        .filter((sp) => sp.status === "borrador" && sp.updatedAt && sp.updatedAt >= state.createdAt)
+        .map((sp) => sp.id);
+      for (const id of ids) setSpecStatus(state.integrationDir, id, "aprobada");
+      return ids;
+    } catch {
+      return [];
+    }
+  }
+
+  /** Operación del tablero que no debe frenar el cierre (el trabajo del rol vale igual). */
+  function boardTry(fn, fallback = null) {
+    try {
+      return fn();
+    } catch {
+      return fallback;
+    }
+  }
+
+  /**
+   * Tarea del tablero de un rol de cierre (DevOps, documentador…): la que creó el tech lead con `role:<rol>`;
+   * si no la creó, la crea el orquestador, para que todo el trabajo se vea en el tablero. La pasa a In Progress.
+   */
+  /**
+   * Tarea del tablero de un rol de cierre o de entrega: la que creó el tech lead (role:<rol>) o, si no la creó, una
+   * nueva. Así cada paso de cierre y de entrega queda en el tablero, y si se traba, la tarea queda bloqueada.
+   */
+  function ensureCloseTask(state, role, stage = "close") {
+    state.closeTasks ??= {};
+    let id = state.closeTasks[role.id];
+    if (!id) {
+      const label = `role:${role.id}`;
+      const found = boardTry(() => board.listRunTasks(state.id), []).find((t) => t.labels?.includes(label) && !state.tasks[t.id]);
+      const title = found?.title ?? `${stage === "publish" ? "Entrega" : "Cierre"}: ${role.description || role.id}`;
+      id =
+        found?.id ??
+        boardTry(() =>
+          board.createTask({
+            title,
+            description:
+              stage === "publish"
+                ? `Paso de entrega de ${role.id} de la corrida ${state.id}, con todo terminado y verificado ` +
+                  "(publicar o enviar el resultado, según el equipo). Alcance: lo que piden sus skills y reglas."
+                : `Paso de cierre de ${role.id} sobre el resultado integrado de la corrida ${state.id}. ` +
+                  "Alcance: lo que piden sus skills y reglas para la entrega.",
+            labels: [runLabel(state.id), label],
+            acceptance:
+              stage === "publish"
+                ? ["Entregables del rol publicados (link o ruta en la respuesta)", "Sin modificar archivos del proyecto"]
+                : ["Entregables del rol completos según sus skills y reglas", "La verificación del proyecto sigue pasando"],
+            dependsOn: Object.keys(state.tasks),
+          }),
+        );
+      if (!id) return null;
+      state.closeTasks[role.id] = id;
+      setCloseInfo(state, id, { role: role.id, title });
+      emit(state, { type: "close_task", role: role.id, task: id, created: !found });
+      save(state);
+    }
+    // Corridas anteriores a esto (o retomadas): el título sale del tablero
+    if (!state.closeTaskInfo?.[id] || state.closeTaskInfo[id].title === id) {
+      const t = boardTry(() => board.listRunTasks(state.id), []).find((x) => x.id === id);
+      setCloseInfo(state, id, { role: role.id, title: t?.title ?? id });
+    }
+    boardTry(() => board.setStatus(id, "doing"));
+    setCloseInfo(state, id, { role: role.id, status: "running", reason: undefined });
+    save(state);
+    return id;
+  }
+
+  /** Tarea de cierre o entrega terminada o trabada: en el tablero (nota) y en el panel. */
+  function markStageTask(state, id, status, reason = null) {
+    if (status === "skipped") {
+      boardTry(() => board.appendNotes(id, `No aplica: ${firstLine(String(reason ?? ""))}`));
+      boardTry(() => board.setStatus(id, "done"));
+      setCloseInfo(state, id, { status: "done", reason: `no aplica: ${firstLine(String(reason ?? ""))}` });
+    } else if (status === "blocked") {
+      boardTry(() => board.appendNotes(id, `BLOQUEADO: ${firstLine(String(reason ?? "sin detalle"))}`));
+      setCloseInfo(state, id, { status: "blocked", reason: firstLine(String(reason ?? "sin detalle")) });
+    } else {
+      boardTry(() => board.appendNotes(id, `Hecho (opensoma run ${state.id}).`));
+      boardTry(() => board.setStatus(id, "done"));
+      setCloseInfo(state, id, { status: "done", reason: undefined });
+    }
+    save(state);
+  }
+
+  /** Tareas de cierre para el panel: { [id]: { id, role, title, status } } (status como el de las tareas). */
+  function setCloseInfo(state, id, patch) {
+    state.closeTaskInfo ??= {};
+    const prev = state.closeTaskInfo[id] ?? { id, role: patch.role, title: id, status: "pending", attempts: {} };
+    state.closeTaskInfo[id] = { ...prev, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) };
+    if (patch.reason === undefined && "reason" in patch) delete state.closeTaskInfo[id].reason;
+  }
+
+  /** Las tareas que el tech lead creó para los roles de cierre (role:<rol>): pendientes hasta que llegue su paso. */
+  function registerCloseTasks(state, closeRoles) {
+    if (!closeRoles.length) return;
+    state.closeTasks ??= {};
+    for (const t of boardTry(() => board.listRunTasks(state.id), [])) {
+      const role = closeRoles.find((r) => t.labels?.includes(`role:${r}`));
+      if (!role || state.tasks[t.id] || state.closeTasks[role]) continue;
+      state.closeTasks[role] = t.id;
+      setCloseInfo(state, t.id, { role, title: t.title });
+    }
+  }
+
+  /** Ruta propia de una tarea de revisión (`ruta:a>b`), validada contra el equipo; null si no tiene o no sirve. */
+  function routeOf(t, team) {
+    return t.labels?.includes("revision") ? validateRoute(routeFromLabels(t.labels), team) : null;
+  }
+
+  function syncTasks(state, plan, team) {
+    // Solo tareas etiquetadas para un rol por tarea del equipo: si un agente crea otras por error, no se cuelan.
+    for (const t of board.listRunTasks(state.id)) {
+      // Pedido de la persona con su ruta (decidida por el despachador o elegida por ella): cualquier rol del equipo
+      const route = state.tasks[t.id]?.route ?? routeOf(t, team);
+      let role = route ? route[0] : plan.taskRoles.find((r) => t.labels?.includes(`role:${r}`));
+      // Corrección de la revisión de una persona para un rol del medio de la fila (quien escribió ese archivo): la tarea
+      // es del dev de siempre (a quien se le devuelve), pero empieza en ese rol. Solo las de revisión: si un agente
+      // crea por error una tarea para otro rol, no se ejecuta.
+      const startAt = role || route || !t.labels?.includes("revision") ? null : ([...plan.pipeline].find((r) => t.labels?.includes(`role:${r}`)) ?? null);
+      if (startAt) role = plan.taskRole;
+      if (!role) continue;
+      if (!state.tasks[t.id]) {
+        const own = Boolean(state.worktrees);
+        state.tasks[t.id] = {
+          id: t.id,
+          title: t.title,
+          role,
+          status: "pending",
+          branch: own ? `${state.mode === "worktrees" ? state.branch : `${RUN_BRANCH_PREFIX}${state.id}`}-${t.id.toLowerCase()}` : state.branch,
+          dir: own ? W(state).cwdIn(join(state.worktrees, t.id.toLowerCase())) : projectRoot,
+          attempts: {},
+          feedback: {},
+          verified: null,
+          ...(startAt ? { startAt } : {}),
+          ...(route ? { route, ...(t.labels?.includes("ruta-control") ? { routeCheck: true } : {}) } : {}),
+          // Pedido de la persona sin ruta todavía: el despachador decide antes de empezar
+          ...(!route && t.labels?.includes(DISPATCH_LABEL) ? { dispatch: true } : {}),
+          // Tarea que integra una rama (etiqueta integrar:<rama>, ej. el equipo de release juntando PRs)
+          ...(integrateRef(t.labels) ? { integrate: integrateRef(t.labels) } : {}),
+        };
+        emit(state, { type: "task", task: t.id, title: t.title, status: "pending", role: startAt ?? role });
+      }
+      state.tasks[t.id].boardReady = t.isReady !== false;
+      state.tasks[t.id].boardStatus = t.status;
+    }
+    save(state);
+  }
+
+  /** Tareas del tablero de esta corrida para un rol por tarea que el motor todavía no tomó (ej. correcciones de una revisión). */
+  function newBoardTasks(state, plan, team) {
+    return boardTry(() => board.listRunTasks(state.id), []).filter(
+      (t) =>
+        !state.tasks[t.id] &&
+        t.status !== "done" &&
+        (plan.taskRoles.some((r) => t.labels?.includes(`role:${r}`)) ||
+          (t.labels?.includes("revision") && (Boolean(routeOf(t, team)) || [...plan.pipeline].some((r) => t.labels?.includes(`role:${r}`))))),
+    );
+  }
+
+  /** Con trabajo nuevo o rehecho: el cierre, la verificación final y la entrega se hacen de nuevo sobre todo. */
+  function redoAfterTasks(state) {
+    state.closeIndex = 0;
+    state.publishIndex = 0;
+    state.deliveryReturns = 0;
+    state.report = null;
+    state.approvedGates = state.approvedGates.filter((g) => !g.startsWith("tasks:") && g !== "final");
+    if (state.verify) state.verify = null;
+    save(state);
+  }
+
+  function readyTasks(state) {
+    return Object.values(state.tasks).filter((t) => t.status === "pending" && t.boardReady);
+  }
+
+  async function runTaskPipeline(state, team, plan, task) {
+    try {
+      await taskPipeline(state, team, plan, task);
+    } catch (err) {
+      // Un error en una tarea (git, tablero…) la bloquea; no tumba la corrida entera.
+      blockTask(state, task, `error interno: ${err.message}`);
+    }
+  }
+
+  async function taskPipeline(state, team, plan, task) {
+    task.status = "running";
+    save(state);
+    emit(state, { type: "task", task: task.id, title: task.title, status: "running" });
+    // Trabajo de opensoma sin agente (puede tardar): el panel lo muestra para que no parezca que nadie trabaja
+    emit(state, { type: "task_phase", task: task.id, phase: "preparando" });
+    prepareWorktree(state, task.dir, task.branch, state.branch);
+    // Punto de partida de la tarea: sus cambios son los commits desde acá (para el reviewer y el panel)
+    task.startSha = task.startSha ?? W(state).head(task.dir);
+    save(state);
+    // Tarea que integra una rama: el merge lo hace opensoma y al rol le quedan los conflictos marcados, si los hay. Así
+    // ningún agente mergea ni commitea con git (los pasos lo tienen prohibido: opensoma guarda todo al terminar).
+    if (task.integrate && !task.integrated) {
+      const owner = task.role ?? plan.taskRole;
+      W(state).fetch(task.dir);
+      const ref = task.integrate;
+      const sync = W(state).mergeForResolution(task.dir, ref, `Merge ${ref} (${task.id})`, { regenerable: state.regenerated ?? [] });
+      task.integrated = true;
+      if (!sync.ok && !sync.conflicts?.length) return blockTask(state, task, `no se pudo integrar ${ref}:\n${tail(sync.detail)}`);
+      const files = sync.ok ? [] : sync.conflicts;
+      // Sin conflictos lo integrado ya está commiteado: los cambios de la tarea empiezan después (el diff de la rama
+      // entera, que puede ser enorme, no le sirve a quien revisa)
+      if (!files.length) task.startSha = W(state).head(task.dir);
+      task.mergeConflict = files.length ? files : null;
+      task.feedback[owner] = [
+        {
+          from: `integración de \`${ref}\``,
+          text: files.length
+            ? `Integré \`${ref}\` en la rama de la sesión y quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n` +
+              `${files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna. Que no quede ` +
+              "ningún marcador y que la verificación del proyecto pase. No uses git para terminar el merge: opensoma lo cierra al guardar."
+            : `Integré \`${ref}\` en la rama de la sesión sin conflictos. Comprobá que todo siga funcionando junto (la verificación del proyecto).`,
+        },
+      ];
+      save(state);
+      emit(state, { type: "branch_integrated", task: task.id, ref, conflicts: files });
+      note(task.id, `Se integró ${ref}${files.length ? ` con conflictos en ${files.join(", ")}` : " sin conflictos"}.`);
+    }
+    try {
+      board.setStatus(task.id, "doing");
+    } catch (err) {
+      log(`! no se pudo actualizar ${task.id} en el tablero: ${err.message}`);
+    }
+    // Pedido de la persona: el despachador decide qué roles intervienen (si no puede, recorrido completo)
+    if (task.dispatch && !task.route) await dispatchTask(state, team, task);
+    if (state.status !== "running") return;
+
+    for (;;) {
+      // Recorrido de la tarea por los roles: el del equipo o, en un pedido de la persona, su ruta
+      const route = task.route ?? null;
+      const inPath = (id) => (route ? route.includes(id) : plan.pipeline.has(id));
+      const owner = task.role ?? plan.taskRole;
+      const visited = new Set();
+      // Una tarea para un rol del medio de la fila empieza ahí (y sigue el flujo desde ese rol)
+      let current = route ? route[0] : task.startAt && plan.pipeline.has(task.startAt) ? task.startAt : owner;
+      while (current) {
+        visited.add(current);
+        const role = escalatedRole(state, team, plan, task, current);
+        const res = await roleTurn(state, team, plan, {
+          role,
+          cwd: task.dir,
+          taskId: task.id,
+          label: `${task.id.toLowerCase()}-${current}`,
+          feedback: task.feedback[current],
+          buildPrompt: (feedback, askable) => {
+            const changes = W(state).diffSince(task.dir, task.dir === projectRoot ? task.startSha : state.branch);
+            return taskPrompt({
+              run: state,
+              cwd: task.dir,
+              role,
+              task,
+              taskText: safeView(task.id),
+              diff: role.access === "read-only" ? changes : "",
+              // Qué toca lo que ya cambió la tarea (quién lo usa, qué pruebas): para no explorar el proyecto buscándolo
+              impact: impactOf(task.dir, changes),
+              feedback,
+              outcomes: taskOutcomes(team, task, current),
+              askable,
+              verify: team.verify?.command ?? null,
+            });
+          },
+        });
+        if (!res.ok) {
+          if (res.budget) return stop(state, "stopped", res.error);
+          return blockTask(state, task, `${current} falló: ${res.error}`);
+        }
+        delete task.feedback[current];
+        // Conflicto al integrar que el dev resolvió juntando las dos versiones, sin tocar nada más: lo de cada lado ya
+        // pasó por el tester y el revisor, así que no se repite el recorrido (la verificación del proyecto igual corre
+        // al integrar). Sin verificación, solo con archivos de texto; con cualquier duda, recorrido completo.
+        let combined = null;
+        if (task.mergeConflict && current === owner) {
+          const files = task.mergeConflict;
+          delete task.mergeConflict;
+          if (res.result === RESULT_OK && (team.verify || files.every((f) => TEXT_DOC.test(f))) && W(state).onlyCombined(task.dir, files)) combined = files;
+        }
+        if (role.access === "write") W(state).save(task.dir, `${current}: ${task.id} ${task.title}`);
+        // Quien había devuelto la tarea la vuelve a ver con su pedido y la respuesta de este rol:
+        // verifica eso en vez de revisar todo de cero (evita vueltas por pedidos nuevos)
+        for (const [rev, pv] of Object.entries(task.pendingVerify ?? {})) {
+          if (pv.to !== current) continue;
+          const last = (task.reviews ?? []).filter((h) => h.from === rev && h.to === current).at(-1);
+          if (last) last.reply = cleanText(res.text).slice(0, 4000);
+          task.feedback[rev] = [
+            {
+              from: `tu devolución anterior (ronda ${pv.round}) y la respuesta de ${current}`,
+              text:
+                `En la ronda ${pv.round} pediste:\n\n${last?.request ?? "(sin detalle)"}\n\n` +
+                `Respuesta de ${current}:\n\n${cleanText(res.text)}\n\n` +
+                (pv.decision ? `Decisión del líder técnico (manda sobre lo anterior):\n\n${pv.decision}\n\n` : "") +
+                "Verificá que esos puntos estén resueltos, o que la explicación sea razonable. No agregues pedidos nuevos, " +
+                "salvo un bug grave o un criterio de aceptación sin cumplir: las mejoras opcionales van como sugerencias y no bloquean.",
+            },
+          ];
+          delete task.pendingVerify[rev];
+        }
+        note(task.id, `${current}: ${res.result}. ${summary(res.text)}`);
+
+        if (res.result === RESULT_BLOCKED) return blockTask(state, task, `${current}: ${tail(res.text)}`);
+
+        const out = team.flow.filter((e) => e.from === current && inPath(e.to));
+        // Una devolución vuelve a quien hizo la tarea (con varios devs, el reviewer tiene un camino a cada uno)
+        const loops = out.filter((e) => e.when && e.when === res.result);
+        // Sin camino explícito, una devolución va al dev que hizo la tarea (ver outcomesFor)
+        if (!loops.length && res.result === RETURN_TO_OWNER && current !== owner) loops.push({ from: current, to: owner, when: RETURN_TO_OWNER });
+        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to) && !plan.taskRoles.includes(e.to)) ?? loops.find((e) => !plan.taskRoles.includes(e.to)) ?? loops[0];
+        if (loop) {
+          const max = team.limits.maxAttemptsPerTask;
+          task.attempts[loop.to] = (task.attempts[loop.to] ?? 0) + 1;
+          task.reviews = task.reviews ?? [];
+          task.reviews.push({ round: task.attempts[loop.to], from: current, to: loop.to, request: cleanText(res.text).slice(0, 4000) });
+          let decision = null;
+          if (task.attempts[loop.to] >= max) {
+            // Sin acuerdo después de todas las vueltas: decide el líder técnico, y queda una última vuelta con esa decisión
+            decision = task.arbitrated ? null : await arbitrate(state, team, plan, task, current, loop.to);
+            if (!decision) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
+            task.arbitrated = true;
+            task.attempts[loop.to] = max - 1;
+          }
+          const round = task.attempts[loop.to];
+          if (round >= max - 1) escalate(state, team, plan, task, loop.to, `${current} le devolvió la tarea ${round} veces`);
+          const earlier = task.reviews.filter((h) => h.from === current && h.to === loop.to).slice(0, -1);
+          task.feedback[loop.to] = [
+            {
+              from: current,
+              text:
+                (decision
+                  ? `Decisión del líder técnico después de ${max} vueltas (manda sobre lo que pida ${current}):\n\n${decision}\n\n---\n\n`
+                  : `Devolución ${round} de ${max - 1}${round >= max - 1 ? " — es la última: si quedan diferencias, decide el líder técnico" : ""}.\n\n`) +
+                (earlier.length
+                  ? `Lo que ya te había pedido antes:\n${earlier.map((h) => `- Ronda ${h.round}: ${firstLine(h.request)}`).join("\n")}\n\n`
+                  : "") +
+                `Pedido de ahora:\n\n${cleanText(res.text)}\n\n` +
+                "Resolvé cada punto. Si no estás de acuerdo con alguno, explicá por qué al final, en una sección " +
+                "\"Puntos que no cambié y por qué\": el revisor la va a ver.",
+            },
+          ];
+          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision } };
+          save(state);
+          emit(state, {
+            type: "handoff",
+            task: task.id,
+            from: current,
+            to: loop.to,
+            when: loop.when,
+            attempt: task.attempts[loop.to],
+            text: String(res.text).replace(/RESULTADO:.*$/im, "").trim().slice(0, 1500),
+          });
+          current = loop.to;
+          continue;
+        }
+        if (res.result !== RESULT_OK) {
+          // Respuesta que no está entre las posibles: se le pregunta una vez más antes de trabar la tarea
+          const key = `formato:${current}`;
+          task.attempts[key] = (task.attempts[key] ?? 0) + 1;
+          if (task.attempts[key] > 1) {
+            return blockTask(state, task, `${current} respondió "${res.result}" y no hay un camino para ese resultado`);
+          }
+          const valid = [RESULT_OK, ...taskOutcomes(team, task, current), RESULT_BLOCKED];
+          task.feedback[current] = [
+            {
+              from: "opensoma",
+              text:
+                `Tu paso terminó con "RESULTADO: ${res.result}", que no es una respuesta válida. ` +
+                `Revisá lo que hiciste y terminá con una línea sola, sin nada después: ${valid.map((v) => `\`RESULTADO: ${v}\``).join(", ")}.`,
+            },
+          ];
+          save(state);
+          continue;
+        }
+        if (combined) {
+          emit(state, { type: "merge_combined", task: task.id, role: current, files: combined });
+          note(task.id, `${current} resolvió el conflicto en ${combined.join(", ")} juntando las dos versiones: va directo a integrarse, sin repetir el recorrido.`);
+          save(state);
+          break;
+        }
+        if (!route) {
+          current = out.find((e) => !e.when && !plan.taskRoles.includes(e.to))?.to ?? null;
+          continue;
+        }
+        current = route[route.indexOf(current) + 1] ?? null;
+        // Ruta decidida por la IA: con el trabajo hecho, se comprueba (una vez) si hace falta sumar a alguien
+        if (!current && task.routeCheck) {
+          task.routeCheck = false;
+          save(state);
+          const extra = await checkRoute(state, team, task);
+          if (state.status !== "running") return;
+          if (extra.length) {
+            route.push(...extra);
+            current = extra[0];
+          }
+        }
+      }
+
+      // Integración + verificación (de a una tarea por vez)
+      const integ = await withIntegrationLock(async () => {
+        const before = W(state).head(state.integrationDir);
+        // Si la tarea se hizo directo en el proyecto no hay nada que mergear
+        if (task.dir !== state.integrationDir) {
+          emit(state, { type: "task_phase", task: task.id, phase: "integrando" });
+          const regenerable = { regenerable: state.regenerated ?? [] };
+          let merged = W(state).merge(state.integrationDir, task.branch, `Merge ${task.id} ${task.title}`, regenerable);
+          // No es un conflicto entre tareas: la carpeta donde se integra tiene cambios sin guardar que el merge pisaría
+          // (por ejemplo, archivos que regeneró la verificación). Se guardan (nada se pierde) y se vuelve a intentar.
+          if (!merged.ok && merged.blockers?.length) {
+            // Solo finales de línea (mismo contenido): se restauran; lo que tiene cambios de verdad se guarda
+            const restored = W(state).restoreUnchanged(state.integrationDir, merged.blockers);
+            const rest = merged.blockers.filter((f) => !restored.includes(f));
+            const saved = rest.length ? W(state).saveFiles(state.integrationDir, rest, `Guardar cambios sin commitear antes de integrar ${task.id}`) : false;
+            const fixed = restored.length > 0 || saved;
+            emit(state, { type: "integration_unblocked", task: task.id, files: merged.blockers, saved, restored });
+            note(task.id, `Antes de integrar había cambios sin guardar en ${merged.blockers.join(", ")}: ${fixed ? "se resolvió y se reintentó" : "no se pudo resolver"}.`);
+            log(`⚠ ${task.id}: cambios sin guardar en la integración (${merged.blockers.join(", ")})${fixed ? " → resuelto, se reintenta" : ""}`);
+            if (fixed) merged = W(state).merge(state.integrationDir, task.branch, `Merge ${task.id} ${task.title}`, regenerable);
+          }
+          if (merged.autoResolved?.length) {
+            emit(state, { type: "integration_autoresolved", task: task.id, files: merged.autoResolved });
+            note(task.id, `Conflicto solo en archivos que regenera la verificación (${merged.autoResolved.join(", ")}): se resolvió solo y la verificación los vuelve a generar.`);
+          }
+          if (!merged.ok && merged.blockers?.length) return { stuck: merged };
+          if (!merged.ok) return { conflict: merged.detail };
+        }
+        if (!team.verify) return { ok: true };
+        const { v } = await verifyWithRetry(state, team, task.id);
+        if (v.ok) return { ok: true, verified: true };
+        // Si vino de una copia aparte se deshace la integración; si se hizo en el proyecto, el dev lo corrige ahí
+        if (task.dir !== state.integrationDir) {
+          W(state).resetTo(state.integrationDir, before, { keepLocal: state.integrationDir === projectRoot });
+          prepareWorktree(state, state.integrationDir, state.branch, state.baseBranch);
+        }
+        return { verifyFailed: v };
+      });
+
+      if (integ.stuck) {
+        // El dev no lo puede resolver (no está en su copia): se explica qué hay que hacer
+        const files = integ.stuck.blockers.map((f) => `  ${f}`).join("\n");
+        return blockTask(
+          state,
+          task,
+          `no se pudo integrar: en la carpeta del proyecto hay cambios sin guardar que el merge pisaría:\n${files}\n` +
+            "No es un problema de la tarea. Guardá o descartá esos cambios (git commit / git restore) y retomá la sesión.",
+        );
+      }
+      if (integ.conflict) {
+        // Como en un equipo humano: el dev trae lo que ya integraron los demás y resuelve el conflicto
+        const key = `merge:${owner}`;
+        task.attempts[key] = (task.attempts[key] ?? 0) + 1;
+        if (task.attempts[key] >= team.limits.maxAttemptsPerTask) {
+          if (!escalate(state, team, plan, task, owner, "no pudo resolver los conflictos al integrar")) {
+            return blockTask(state, task, `sigue habiendo conflictos al integrar después de ${task.attempts[key]} intentos:\n${tail(integ.conflict)}`);
+          }
+          task.attempts[key] = team.limits.maxAttemptsPerTask - 1;
+        }
+        const sync = W(state).mergeForResolution(task.dir, state.branch, `Merge de lo integrado en ${task.id}`, { regenerable: state.regenerated ?? [] });
+        if (!sync.ok && !sync.conflicts.length) {
+          return blockTask(state, task, `no se pudo traer lo integrado a la tarea:\n${tail(sync.detail)}`);
+        }
+        const files = sync.ok ? [] : sync.conflicts;
+        task.mergeConflict = files.length ? files : null;
+        task.feedback[owner] = [
+          {
+            from: "integración (conflicto con lo que ya integró el equipo)",
+            text: files.length
+              ? `Otra tarea ya integró cambios en los mismos archivos que tocaste. Traje lo integrado a tu copia y quedaron ` +
+                `conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n${files.map((f) => `- ${f}`).join("\n")}\n\n` +
+                "Resolvelos combinando las dos versiones: conservá lo que hicieron los demás y lo tuyo, sin perder funcionalidad de ninguno. " +
+                "Que no quede ningún marcador, que compile y que pasen los tests."
+              : "Traje a tu copia lo que ya integró el equipo. Revisá que tu tarea siga funcionando con eso, que compile y que pasen los tests.",
+          },
+        ];
+        save(state);
+        emit(state, { type: "handoff", task: task.id, from: "integración", to: owner, when: "conflicto", attempt: task.attempts[key], text: files.join(", ") });
+        note(task.id, `Conflicto al integrar (intento ${task.attempts[key]}): ${files.join(", ") || "sin archivos en conflicto"}. Vuelve a ${owner}.`);
+        continue;
+      }
+      if (integ.verifyFailed) {
+        const key = `verify:${owner}`;
+        task.attempts[key] = (task.attempts[key] ?? 0) + 1;
+        if (task.attempts[key] >= team.limits.maxAttemptsPerTask) {
+          if (!escalate(state, team, plan, task, owner, "no logró que pase la verificación del proyecto")) {
+            return blockTask(state, task, `los tests del proyecto siguen fallando después de ${task.attempts[key]} intentos`);
+          }
+          task.attempts[key] = team.limits.maxAttemptsPerTask - 1;
+        }
+        if (task.dir !== state.integrationDir) {
+          // Traer lo que otros ya integraron, para reproducir el fallo en el worktree de la tarea
+          const sync = W(state).mergeForResolution(task.dir, state.branch, `Actualizar ${task.id} con lo integrado`, { regenerable: state.regenerated ?? [] });
+          if (!sync.ok && !sync.conflicts.length) {
+            return blockTask(state, task, `no se pudo actualizar la tarea con lo integrado:\n${tail(sync.detail)}`);
+          }
+          if (!sync.ok) {
+            integ.verifyFailed.output += `\n\nAdemás, al traer lo integrado quedaron conflictos marcados en: ${sync.conflicts.join(", ")}. Resolvelos.`;
+          }
+        }
+        task.feedback[owner] = [
+          {
+            from: "verificación del proyecto",
+            text:
+              `Después de tu tarea, \`${team.verify.command}\` falla. Corregilo (te dejo las líneas con errores y el final):\n\n` +
+              "```\n" + testExcerpt(integ.verifyFailed.output) + "\n```",
+          },
+        ];
+        save(state);
+        emit(state, { type: "handoff", task: task.id, from: "verificación", to: owner, when: "tests_fallan", attempt: task.attempts[key], text: tail(integ.verifyFailed.output) });
+        note(task.id, `Los tests del proyecto fallaron al integrar (intento ${task.attempts[key]}). Vuelve a ${owner}.`);
+        continue;
+      }
+
+      task.status = "done";
+      task.verified = integ.verified ?? null;
+      task.endSha = W(state).head(task.dir);
+      // Copia temporal de un dev en paralelo: ya está integrada en el proyecto, se borra
+      if (state.mode !== "worktrees" && task.dir !== projectRoot) {
+        W(state).removeCopy(W(state).rootOf(task.dir), task.branch);
+      }
+      save(state);
+      emit(state, { type: "task", task: task.id, title: task.title, status: "done" });
+      try {
+        board.setStatus(task.id, "done");
+      } catch {
+        /* el tablero es informativo */
+      }
+      log(`✓ ${task.id} integrada${integ.verified ? " y verificada" : ""}`);
+      return;
+    }
+  }
+
+  /**
+   * Arbitraje: el rol que planificó las tareas (tech lead) decide qué falta para cerrar una tarea en la que
+   * dev y revisor no se ponen de acuerdo. Devuelve la decisión (texto) o null si no hay quién decida.
+   */
+  /**
+   * El mismo rol con la herramienta más capaz de su cadena (Claude Code > Codex > Cursor > Copilot > OpenCode > Kiro),
+   * entre las instaladas y con sesión. null si ya usa la más capaz. Solo de su cadena: sus agentes ya están generados.
+   */
+  function strongerRole(state, team, role) {
+    if (!role) return null;
+    const avail = toolsAvailable();
+    const noSession = state.noSession ?? {};
+    const chain = toolChain(team, role).filter((t) => (avail === null || avail[t]) && !noSession[t] && !isLocalModel(t));
+    const rank = (t) => (STRENGTH.includes(t) ? STRENGTH.indexOf(t) : STRENGTH.length);
+    const best = [...chain].sort((a, b) => rank(a) - rank(b))[0];
+    if (!best || best === role.tool || rank(best) >= rank(role.tool)) return null;
+    // strengthened: el paso no lo vuelve a la herramienta del equipo (ver step)
+    return { ...role, tool: best, model: null, fallback: toolChain(team, role).filter((t) => t !== best), strengthened: true };
+  }
+
+  /** Marca que, en esta tarea, ese rol sigue con su herramienta más capaz. Devuelve false si no hay a cuál escalar. */
+  function escalate(state, team, plan, task, roleId, reason) {
+    task.escalated ??= {};
+    if (task.escalated[roleId]) return false;
+    const base = plan.byId.get(roleId) ?? null;
+    const strong = strongerRole(state, team, base);
+    if (!strong) return false;
+    task.escalated[roleId] = strong.tool;
+    emit(state, { type: "escalated", role: roleId, task: task.id, from: base.tool, to: strong.tool, reason });
+    note(task.id, `${roleId} ${reason}: sigue con ${strong.tool} (más capaz) en vez de ${base.tool}.`);
+    log(`↑ ${task.id}: ${roleId} ${reason} → sigue con ${strong.tool}`);
+    save(state);
+    return true;
+  }
+
+  function escalatedRole(state, team, plan, task, roleId) {
+    const base = plan.byId.get(roleId);
+    if (!task.escalated?.[roleId]) return base;
+    return strongerRole(state, team, base) ?? base;
+  }
+
+  /**
+   * El revisor de la entrega siguió pidiendo cambios aunque se corrigió varias veces (y una con la herramienta más
+   * capaz): decide el líder técnico si lo pendiente es imprescindible o se entrega así.
+   * @returns {Promise<{ accept: boolean, by: string, text: string }|null>}
+   */
+  async function deliveryDecision(state, team, plan, reviewer, fixer) {
+    const arbiterId = plan.taskProducer ?? plan.runLevel.at(-1) ?? null;
+    const arbiter = arbiterId ? plan.byId.get(arbiterId) : null;
+    if (!arbiter) return null;
+    emit(state, { type: "question", from: "opensoma", to: arbiterId, task: null, text: `${reviewer} sigue pidiendo cambios en la entrega después de ${state.deliveryReturns - 1} correcciones de ${fixer}: ¿se entrega así o falta algo imprescindible?` });
+    const res = await stepWithRetries(
+      state,
+      {
+        role: arbiter,
+        cwd: state.integrationDir,
+        access: "read-only",
+        label: `entrega-decision-${arbiterId}`,
+        prompt: deliveryArbitrationPrompt({ run: state, arbiter, reviewer, fixer, history: state.deliveryHistory ?? [], cwd: state.integrationDir }),
+      },
+      team.limits.maxAttemptsPerTask,
+    );
+    if (!res.ok) return null;
+    const text = cleanText(res.text);
+    const accept = parseResult(res.text, ["ok", "changes_requested"]) !== "changes_requested";
+    emit(state, { type: "answer", from: arbiterId, to: fixer, task: null, text: text.slice(0, 2000) });
+    return { accept, by: arbiterId, text };
+  }
+
+  async function arbitrate(state, team, plan, task, reviewer, owner) {
+    const arbiterId = plan.taskProducer ?? plan.runLevel.at(-1) ?? null;
+    const arbiter = arbiterId ? plan.byId.get(arbiterId) : null;
+    if (!arbiter) return null;
+    emit(state, { type: "question", from: "opensoma", to: arbiterId, task: task.id, text: `${reviewer} y ${owner} no se ponen de acuerdo en ${task.id}: ¿qué hace falta para cerrarla?` });
+    const res = await stepWithRetries(
+      state,
+      {
+        role: arbiter,
+        cwd: task.dir,
+        taskId: task.id,
+        access: "read-only",
+        label: `${task.id.toLowerCase()}-decision-${arbiterId}`,
+        prompt: arbitrationPrompt({
+          run: state,
+          arbiter,
+          task,
+          taskText: safeView(task.id),
+          reviewer,
+          owner,
+          history: (task.reviews ?? []).filter((h) => h.from === reviewer && h.to === owner),
+          changes: taskChanges(state, task.id),
+          cwd: task.dir,
+        }),
+      },
+      team.limits.maxAttemptsPerTask,
+    );
+    if (!res.ok) return null;
+    const decision = cleanText(res.text);
+    emit(state, { type: "answer", from: arbiterId, to: owner, task: task.id, text: decision.slice(0, 2000) });
+    note(task.id, `Decisión de ${arbiterId} (dev y revisor sin acuerdo): ${decision.slice(0, 600)}`);
+    return decision || null;
+  }
+
+  /** Resultados posibles de un rol dentro de una tarea (en un pedido con ruta: devolver a quien la hizo). */
+  function taskOutcomes(team, task, roleId) {
+    if (!task.route) return outcomesFor(team, roleId);
+    const owner = task.role ?? task.route[0];
+    const out = new Set(team.flow.filter((e) => e.from === roleId && e.when && task.route.includes(e.to)).map((e) => e.when));
+    if (roleId !== owner) out.add(RETURN_TO_OWNER);
+    return [...out];
+  }
+
+  /** El despachador como "rol" del paso: la IA por defecto sola (sin agente del equipo), solo lectura. */
+  function dispatcherRole(team) {
+    const agent = dispatcherAgent(team, preferences());
+    if (!agent) return null;
+    return { id: "despachador", virtual: true, tool: agent.tool, model: agent.model, fallback: null, mcp: [], access: "read-only", description: "reparte los pedidos de la persona" };
+  }
+
+  /**
+   * Pedido de la persona: la IA por defecto decide la ruta (qué roles intervienen y en qué orden). Si no responde o
+   * la respuesta no sirve, la tarea sigue con el recorrido completo del equipo (nunca queda peor que antes).
+   */
+  async function dispatchTask(state, team, task) {
+    task.dispatch = false;
+    const role = dispatcherRole(team);
+    let decided = null;
+    if (role) {
+      emit(state, { type: "dispatch_started", task: task.id });
+      const res = await step(state, {
+        role,
+        cwd: task.dir,
+        taskId: task.id,
+        access: "read-only",
+        label: `${task.id.toLowerCase()}-despacho`,
+        prompt: dispatchPrompt({ team, request: safeView(task.id), current: task.startAt ?? task.role, runId: state.id, taskId: task.id }),
+      });
+      if (res.budget) return stop(state, "stopped", res.error);
+      if (res.ok) decided = readDispatch(res.text, team);
+    }
+    if (!decided) {
+      save(state);
+      emit(state, { type: "dispatch", task: task.id, route: null, reason: "no se pudo decidir: sigue el recorrido completo del equipo" });
+      note(task.id, "Despacho: no se pudo decidir quién lo hace; sigue el recorrido completo del equipo.");
+      return;
+    }
+    task.route = decided.roles;
+    task.role = decided.roles[0];
+    task.routeReason = decided.reason || null;
+    task.routeCheck = true;
+    delete task.startAt;
+    save(state);
+    boardTry(() => {
+      board.addLabel(task.id, routeLabel(decided.roles));
+      board.removeLabel(task.id, DISPATCH_LABEL);
+    });
+    emit(state, { type: "dispatch", task: task.id, route: decided.roles, reason: decided.reason });
+    note(task.id, `Despacho: ${decided.roles.join(" → ")}${decided.reason ? `. ${decided.reason}` : ""}`);
+    log(`↪ ${task.id}: ${decided.roles.join(" → ")}`);
+  }
+
+  /** Con el trabajo hecho: ¿alcanzó la ruta corta o hay que sumar roles? (se pregunta a la misma IA). */
+  async function checkRoute(state, team, task) {
+    const role = dispatcherRole(team);
+    if (!role) return [];
+    const res = await step(state, {
+      role,
+      cwd: task.dir,
+      taskId: task.id,
+      access: "read-only",
+      label: `${task.id.toLowerCase()}-despacho-control`,
+      prompt: routeCheckPrompt({ team, request: safeView(task.id), route: task.route, changes: taskChanges(state, task.id), runId: state.id, taskId: task.id }),
+    });
+    if (res.budget) {
+      stop(state, "stopped", res.error);
+      return [];
+    }
+    const r = res.ok ? readRouteCheck(res.text, team, task.route) : null;
+    if (!r?.add.length) return [];
+    const before = routeLabel(task.route);
+    boardTry(() => {
+      board.removeLabel(task.id, before);
+      board.addLabel(task.id, routeLabel([...task.route, ...r.add]));
+    });
+    emit(state, { type: "dispatch", task: task.id, route: [...task.route, ...r.add], added: r.add, reason: r.reason });
+    note(task.id, `Despacho (control): se suma ${r.add.join(", ")}${r.reason ? `. ${r.reason}` : ""}`);
+    return r.add;
+  }
+
+  /** Cambios que lleva una tarea (para que quien responde una consulta tenga contexto). */
+  function taskChanges(state, taskId) {
+    const t = taskId ? state.tasks[taskId] : null;
+    if (!t?.dir || !existsSync(t.dir)) return "";
+    try {
+      // Lo commiteado de la tarea + lo que está escribiendo ahora (cambios y archivos nuevos sin commitear):
+      // una consulta llega a mitad del paso, antes del commit
+      const committed = W(state).diffSince(t.dir, t.dir === projectRoot ? (t.startSha ?? "HEAD") : state.branch);
+      const { working, untracked: newFiles } = W(state).pending(t.dir);
+      const untracked = newFiles
+        .slice(0, 20)
+        .map((f) => {
+          let body = "";
+          try {
+            body = readFileSync(join(t.dir, f), "utf8").slice(0, 3000);
+          } catch {
+            /* binario o borrado */
+          }
+          return `+++ ${f} (nuevo, sin commitear)\n${body}`;
+        })
+        .join("\n");
+      return [committed, working, untracked].filter((x) => x?.trim()).join("\n");
+    } catch {
+      return "";
+    }
+  }
+
+  function blockTask(state, task, reason) {
+    task.status = "blocked";
+    task.reason = reason;
+    save(state);
+    emit(state, { type: "task", task: task.id, title: task.title, status: "blocked", reason });
+    note(task.id, `BLOQUEADO (opensoma): ${reason}`);
+    log(`✗ ${task.id} bloqueada: ${firstLine(reason)}`);
+  }
+
+  function note(id, text) {
+    try {
+      board.appendNotes(id, text);
+    } catch {
+      /* informativo */
+    }
+  }
+
+  function safeView(id) {
+    try {
+      return board.viewTask(id);
+    } catch (err) {
+      return `${id} (no se pudo leer del tablero: ${err.message})`;
+    }
+  }
+
+  /** Qué toca el cambio de una tarea (map/impact.mjs). Es una ayuda: si no se puede calcular, el paso sigue sin ella. */
+  function impactOf(dir, changes) {
+    if (!changes?.trim()) return [];
+    try {
+      return formatImpact(changeImpact(dir, changes));
+    } catch {
+      return [];
+    }
+  }
+
+  function needsGate(team, state, roleId) {
+    return team.gates.some((g) => g.after === roleId) && !state.approvedGates.includes(roleId);
+  }
+
+  function waitGate(state, key, message) {
+    state.status = "waiting_approval";
+    state.gate = { key, message, at: new Date().toISOString() };
+    save(state);
+    emit(state, { type: "gate", key, message });
+    log(`⏸ esperando aprobación: ${message}`);
+    return state;
+  }
+
+  function stop(state, status, reason) {
+    state.status = status;
+    state.reason = reason;
+    save(state);
+    emit(state, { type: "run_status", status, reason, totalCostUsd: state.costUsd });
+    log(`${status === "done" ? "■" : "✗"} ${status}: ${firstLine(reason)}`);
+    return state;
+  }
+
+  /** Informe de entrega: qué se pidió, qué se hizo, cómo se verificó y cómo seguir. */
+  function writeReport(state, team) {
+    const tasks = Object.values(state.tasks);
+    const done = tasks.filter((t) => t.status === "done");
+    const blocked = tasks.filter((t) => t.status === "blocked");
+    const loops = tasks.reduce((n, t) => n + Object.entries(t.attempts ?? {}).filter(([k]) => !k.startsWith("verify:")).reduce((a, [, v]) => a + v, 0), 0);
+    const verifyFails = tasks.reduce((n, t) => n + Object.entries(t.attempts ?? {}).filter(([k]) => k.startsWith("verify:")).reduce((a, [, v]) => a + v, 0), 0);
+    const minutes = Math.round((Date.now() - Date.parse(state.createdAt)) / 60000);
+    const lines = [
+      `# Entrega — ${state.team}`,
+      "",
+      state.branch
+        ? `**Corrida:** ${state.id} · **Rama:** \`${state.branch}\` (desde \`${state.baseBranch}\`)`
+        : `**Corrida:** ${state.id} · **Carpeta:** con versiones de opensoma (en la sesión → Revisión)`,
+      `**Duración:** ${minutes} min · **Pasos de agentes:** ${state.steps.length}`,
+      "",
+      "## Pedido",
+      "",
+      state.order.trim(),
+      "",
+      ...(state.spec?.value ? [`Especificación: ${specInline(state.spec)}`, ""] : []),
+      "## Resultado",
+      "",
+      `- Tareas integradas: **${done.length} de ${tasks.length}**${blocked.length ? ` · bloqueadas: **${blocked.length}**` : ""}`,
+      `- Devoluciones del equipo (revisión → corrección): ${loops}`,
+      `- Consultas entre agentes: ${state.questions ?? 0}`,
+      ...(state.flakyTests?.length
+        ? [`- ⚠ Tests inestables (fallaron y pasaron al repetir la verificación; conviene hacerlos determinísticos): ${state.flakyTests.join(", ")}`]
+        : []),
+      ...(state.finalFixes && state.verify?.ok ? [`- La verificación final falló y el equipo la corrigió (${state.finalFixes} corrección(es))`] : []),
+      team.verify
+        ? `- Verificación \`${team.verify.command}\`: ${state.verify?.ok ? "**pasa** ✅" : state.verify ? "**falla** ❌" : "sin correr"}${verifyFails ? ` (se corrigieron ${verifyFails} integraciones que rompían los tests)` : ""}`
+        : "- Verificación: no configurada (agregá `verify:` en team.yaml para que el equipo pruebe cada integración)",
+      "",
+      "## Tareas",
+      "",
+      "| Tarea | Estado | Notas |",
+      "|---|---|---|",
+      ...tasks.map((t) => {
+        const n = Object.entries(t.attempts ?? {}).map(([k, v]) => `${k}: ${v}`).join(", ");
+        return `| ${t.id} — ${t.title.replace(/\|/g, "/")} | ${t.skipped ? "salteada" : t.status === "done" ? "integrada" : t.status} | ${(t.reason ?? n ?? "").replace(/\|/g, "/").replace(/\n/g, " ").slice(0, 200)} |`;
+      }),
+      "",
+      ...(state.verify && !state.verify.ok ? ["## Salida de la verificación", "", "```", state.verify.output, "```", ""] : []),
+      ...(state.deliverables?.length ? ["## Entregables", "", ...state.deliverables.map((d) => `- ${d.value} (${d.role})`), ""] : []),
+      ...skillUsageMarkdown(skillUsage(state.steps, assignedSkills(projectRoot, team))),
+      "## Cómo seguir",
+      "",
+      ...W(state).nextSteps(state),
+      "",
+    ];
+    const p = join(runsDir(projectRoot), state.id, "ENTREGA.md");
+    writeFileSync(p, lines.join("\n"));
+    state.report = p;
+    save(state);
+    emit(state, { type: "report", path: p });
+  }
+
+  /**
+   * Un error inesperado (git, tablero, disco…) nunca deja la corrida colgada como "trabajando":
+   * queda "failed" con el motivo y se puede retomar.
+   */
+  async function guarded(state) {
+    // Qué proceso trabaja la corrida: si muere, se sabe que está colgada y se puede retomar
+    state.pid = process.pid;
+    save(state);
+    try {
+      return await advance(state);
+    } catch (err) {
+      log(`✗ error interno: ${err.message}`);
+      for (const t of Object.values(state.tasks)) if (t.status === "running") t.status = "pending";
+      return stop(state, "failed", `Error interno del orquestador: ${firstLine(err.message)}
+Retomá la corrida (panel → Retomar) cuando esté resuelto.`);
+    }
+  }
+
+  /** Antes de seguir una corrida en modo proyecto: volver a su rama si el usuario se cambió de rama. */
+  function onRunBranch(state) {
+    if (state.mode !== "project" || !state.branch || state.branch === state.baseBranch) return;
+    W(state).ensureOn(state.branch);
+  }
+
+  return {
+    async start(order, opts) {
+      return guarded(newRun(order, opts));
+    },
+    async resume(id) {
+      assertNoOtherActiveRun(projectRoot, id, "retomar esta");
+      const state = loadRun(projectRoot, id);
+      // Corridas guardadas con otra forma de la misma ruta (ej. C:/x en vez de C:\x)
+      const same = (d) => (d && resolve(d) === projectRoot ? projectRoot : d);
+      state.integrationDir = same(state.integrationDir);
+      for (const t of Object.values(state.tasks ?? {})) t.dir = same(t.dir);
+      onRunBranch(state);
+      if (state.status === "running" && isAlive(state.pid)) {
+        throw new Error(`La corrida ${id} ya está trabajando (proceso ${state.pid}). No hace falta retomarla.`);
+      }
+      const unfinished = Object.values(state.tasks).filter((t) => t.status !== "done");
+      const team = loadRunTeam(projectRoot, state);
+      const plan = planTeam(team);
+      const added = plan.taskRole ? newBoardTasks(state, plan, team).length : 0;
+      // Una corrida vieja pudo terminar "done" con tareas sin hacer, o le pidieron cambios después: también se retoma
+      const resumable =
+        ["failed", "stopped", "blocked"].includes(state.status) ||
+        (state.status === "done" && (unfinished.length || added)) ||
+        (state.status === "running" && !isAlive(state.pid));
+      if (resumable) {
+        const redoClose = unfinished.length > 0 || added > 0;
+        state.status = "running";
+        state.reason = null;
+        // Al retomar se vuelven a probar las herramientas que habían perdido la sesión (ya se habrá iniciado)
+        state.noSession = {};
+        for (const t of unfinished) {
+          const owner = t.role ?? plan.taskRole;
+          if (t.status === "blocked") {
+            // Se reintenta con intentos nuevos; el dev sabe por qué se trabó y sigue desde su trabajo anterior
+            t.feedback = t.feedback ?? {};
+            t.feedback[owner] = [
+              ...(t.feedback[owner] ?? []),
+              {
+                from: "opensoma (corrida retomada)",
+                text: `Esta tarea quedó bloqueada antes por:\n${t.reason}\n\nTu trabajo anterior sigue en tu carpeta: continuá desde ahí y resolvé eso.`,
+              },
+            ];
+            t.attempts = {};
+            t.reason = null;
+          }
+          t.status = "pending";
+        }
+        // El cierre y la entrega se hacen de nuevo sobre el trabajo completo
+        if (redoClose) redoAfterTasks(state);
+        if (state.verify && !state.verify.ok) state.verify = null;
+        save(state);
+        emit(state, { type: "run_status", status: "running", reason: "retomada" });
+      }
+      return guarded(state);
+    },
+    async approve(id) {
+      assertNoOtherActiveRun(projectRoot, id, "aprobar esta");
+      const state = loadRun(projectRoot, id);
+      onRunBranch(state);
+      if (state.status !== "waiting_approval") throw new Error(`La corrida ${id} no está esperando aprobación (${state.status})`);
+      state.approvedGates.push(state.gate.key);
+      // Aprobar un paso de planificación aprueba las especificaciones que el equipo escribió en esta corrida
+      const approvedSpecs = approveRunSpecs(state);
+      emit(state, { type: "gate_resolved", key: state.gate.key, decision: "approved", ...(approvedSpecs.length ? { specs: approvedSpecs } : {}) });
+      state.gate = null;
+      state.status = "running";
+      save(state);
+      return guarded(state);
+    },
+    async reject(id, feedback) {
+      assertNoOtherActiveRun(projectRoot, id, "rechazar esta");
+      const state = loadRun(projectRoot, id);
+      onRunBranch(state);
+      if (state.status !== "waiting_approval") throw new Error(`La corrida ${id} no está esperando aprobación (${state.status})`);
+      const key = state.gate.key;
+      if (key === "final" || key.startsWith("tasks:")) {
+        throw new Error("En esta aprobación pedí los cambios con una nueva orden (opensoma run) sobre la rama, o corregilos a mano.");
+      }
+      const plan = planTeam(loadRunTeam(projectRoot, state));
+      if (plan.close.includes(key)) state.closeIndex = plan.close.indexOf(key);
+      else state.runLevel.index = plan.runLevel.indexOf(key);
+      state.approvedGates = state.approvedGates.filter((g) => g !== key);
+      state.feedback[key] = [{ from: "humano (tu aprobación)", text: feedback }];
+      emit(state, { type: "gate_resolved", key, decision: "rejected", feedback });
+      state.gate = null;
+      state.status = "running";
+      save(state);
+      return guarded(state);
+    },
+  };
+}
+
+/** ¿Sigue vivo el proceso que trabajaba la corrida? (sin pid: corrida de antes de este control → no) */
+export function isAlive(pid) {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+
+function gateMessage(roleId) {
+  return `${roleId} terminó su parte. Revisá lo que dejó (pestaña Cambios) y aprobá para que el equipo siga.`;
+}
+
+function rewriteJson(path, fn) {
+  if (!existsSync(path)) return;
+  try {
+    const cfg = JSON.parse(readFileSync(path, "utf8"));
+    fn(cfg);
+    writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`);
+  } catch {
+    /* JSON inválido del usuario: se deja como está */
+  }
+}
+
+/** Texto de un agente sin la línea de resultado (para pasárselo a otro). */
+function cleanText(text) {
+  return String(text ?? "").replace(/RESULTADO:.*$/gim, "").trim();
+}
+
+function firstLine(text) {
+  return String(text ?? "").split(/\r?\n/)[0].slice(0, 120);
+}
+
+function tail(text) {
+  return String(text ?? "").trim().split(/\r?\n/).slice(-8).join("\n");
+}
+
+/** La respuesta final de un rol, para pasársela al siguiente (sin RESULTADO/PARA, con tope). */
+function handoff(text) {
+  const lines = String(text ?? "")
+    .trim()
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*(RESULTADO|PARA):/i.test(l));
+  const out = lines.join("\n").trim();
+  return out.length <= 2000 ? out : `…${out.slice(-2000)}`;
+}
+
+/** Archivos creados o cambiados desde que arrancó la sesión, sin lo de opensoma. */
+function sessionChanges(ws, state) {
+  return ws
+    .changedSince(state.integrationDir, state.startSha)
+    .filter((f) => !/^\.opensoma\//.test(f));
+}
+
+function summary(text) {
+  const lines = String(text ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !/^(RESULTADO|PARA):/i.test(l));
+  return lines.slice(-3).join(" ").slice(0, 400);
+}
+
+/**
+ * Eliminar una corrida (sesión): borra su carpeta (.opensoma/runs/<id>: eventos, consultas, chats, informe), sus
+ * tareas del tablero y las copias de trabajo aparte (worktrees). La rama con los cambios queda en git, salvo
+ * `deleteBranch` (solo ramas de sesiones: feature/<id> u opensoma/<id> las viejas, y las de sus tareas).
+ * @returns {{ id: string, tasks: number, branches: string[] }}
+ */
+export function deleteRun(projectRoot, id, { deleteBranch = false } = {}) {
+  const state = loadRun(projectRoot, id);
+  if (state.pid && state.pid !== process.pid && isAlive(state.pid) && ["running", "waiting_approval"].includes(state.status)) {
+    throw new Error("La sesión está trabajando: detenela antes de eliminarla");
+  }
+  const kind = chooseKind(projectRoot, state.versioning);
+  const branches = [];
+  if (deleteBranch && kind === "git" && RUN_BRANCH.test(state.branch ?? "")) {
+    if (currentBranch(projectRoot) === state.branch) {
+      throw new Error(`Tu proyecto está en la rama ${state.branch}: cambiá a otra rama antes de borrarla`);
+    }
+  }
+
+  // Copias de trabajo aparte (integración y tareas en paralelo)
+  if (state.worktrees && existsSync(state.worktrees)) {
+    const ws = createWorkspace(projectRoot, kind);
+    for (const d of readdirSync(state.worktrees)) ws.removeCopy(join(state.worktrees, d), null);
+    rmSync(state.worktrees, { recursive: true, force: true });
+    ws.pruneCopies?.();
+  }
+
+  // Tareas del tablero de esta corrida
+  const label = runLabel(id);
+  const tasks = listBoardTasks(projectRoot).filter((t) => t.labels?.includes(label));
+  for (const t of tasks) deleteTask(projectRoot, t.id);
+
+  if (deleteBranch && kind === "git" && RUN_BRANCH.test(state.branch ?? "")) {
+    const refs = runGit(projectRoot, ["for-each-ref", "--format=%(refname:short)", `refs/heads/${state.branch}`, `refs/heads/${state.branch}-*`], { allowFail: true });
+    for (const b of refs.out.split("\n").filter(Boolean)) {
+      if (runGit(projectRoot, ["branch", "-D", b], { allowFail: true }).ok) branches.push(b);
+    }
+  }
+
+  rmSync(join(runsDir(projectRoot), id), { recursive: true, force: true });
+  return { id, tasks: tasks.length, branches };
+}
+
+/**
+ * Detener una corrida ya: corta el orquestador y los agentes que estén trabajando (todo el árbol de
+ * procesos) y la deja "stopped". Lo terminado queda guardado (un commit por paso); el paso en curso se
+ * corta y se rehace al retomar. Sirve también para cancelar una corrida que espera aprobación.
+ * @returns {Promise<{ id: string, status: string, reason: string }>} el estado final
+ */
+/** Evento de la sesión desde fuera del orquestador (mismo formato que su emit). */
+function appendEvent(state, event) {
+  try {
+    appendFileSync(join(runsDir(state.projectRoot), state.id, "events.jsonl"), `${JSON.stringify({ at: new Date().toISOString(), ...event })}\n`);
+  } catch {
+    /* informativo */
+  }
+}
+
+/** ¿Ese rol tiene un paso en curso? (por los eventos: arrancó y todavía no terminó) */
+export function roleWorkingNow(projectRoot, id, roleId) {
+  const open = new Set();
+  try {
+    for (const line of readFileSync(join(runsDir(projectRoot), id, "events.jsonl"), "utf8").split("\n")) {
+      if (!line) continue;
+      const e = JSON.parse(line);
+      if (e.type === "step_started" && e.role === roleId) open.add(e.step);
+      else if (e.type === "step_finished" && e.role === roleId) open.delete(e.step);
+    }
+  } catch {
+    /* sin eventos: no está trabajando */
+  }
+  return open.size > 0;
+}
+
+/** Una sesión que no está trabajando ahora (para cambiarle el equipo o volver a correrla). */
+function idleRun(projectRoot, id) {
+  const state = loadRun(projectRoot, id);
+  if ((state.status === "running" && isAlive(state.pid)) || state.status === "waiting_approval") {
+    throw new Error("La sesión está trabajando o esperando tu aprobación: detenela antes de cambiarle el equipo");
+  }
+  return state;
+}
+
+/**
+ * Cambia la herramienta y el modelo de un rol solo para esta sesión (el team.yaml no se toca). Se usa al retomarla.
+ * `tool: null` vuelve a lo que dice el equipo.
+ * @param {string} projectRoot
+ * @param {string} id
+ * @param {string} roleId
+ * @param {{ tool: string|null, model?: string|null }} change
+ */
+export function setRunRoleOverride(projectRoot, id, roleId, { tool, model = null }) {
+  const state = loadRun(projectRoot, id);
+  // Con la sesión andando se puede, salvo el rol que está trabajando ahora (su paso ya arrancó con la otra)
+  if (state.status === "running" && isAlive(state.pid) && roleWorkingNow(projectRoot, id, roleId)) {
+    throw new Error(`${roleId} está trabajando ahora: cambialo cuando termine su paso`);
+  }
+  const team = loadTeam(projectRoot, state.team ?? null);
+  const role = team.roles.find((r) => r.id === roleId);
+  if (!role) throw new Error(`El equipo de la sesión no tiene el rol ${roleId}`);
+  const overrides = { ...(runRoleOverrides(projectRoot, state) ?? {}) };
+  if (!tool) delete overrides[roleId];
+  else {
+    if (!TOOLS.includes(tool) || tool === "ollama") throw new Error(`Herramienta desconocida: ${tool}`);
+    const m = String(model ?? "").trim() || null;
+    if (m && (m.length > 200 || !/^[\w.:/@+-]+$/.test(m))) throw new Error(`Modelo inválido: ${m}`);
+    overrides[roleId] = { tool, model: m };
+  }
+  // En su propio archivo: el orquestador, si está andando, reescribe el state.json y lo pisaría
+  writeFileSync(join(runsDir(projectRoot), id, "roles.json"), `${JSON.stringify(overrides, null, 2)}\n`);
+  const now = loadRunTeam(projectRoot, state).roles.find((r) => r.id === roleId);
+  // Evento propio, no run_status: el panel toma un run_status como "la sesión cambió de estado" y daría por cortado el
+  // paso que está trabajando otro rol
+  appendEvent(state, { type: "role_changed", role: roleId, tool: now.tool, model: now.model ?? null, reset: !tool });
+  return state;
+}
+
+/**
+ * Deja la sesión lista para volver a correr desde un rol de planificación (ej. el tech-lead respondió que no había
+ * nada pendiente y se le cambió la herramienta). Después se retoma como siempre.
+ */
+export function prepareRerunFrom(projectRoot, id, roleId) {
+  const state = idleRun(projectRoot, id);
+  const plan = planTeam(loadRunTeam(projectRoot, state));
+  const index = plan.runLevel.indexOf(roleId);
+  if (index === -1) throw new Error(`${roleId} no es un rol de planificación: para los demás, retomá la sesión`);
+  state.runLevel = { ...(state.runLevel ?? {}), index: Math.min(index, state.runLevel?.index ?? index) };
+  // Desde ese rol en adelante se vuelve a hacer todo: sin lo que se le había dicho ni sus aprobaciones
+  for (const r of plan.runLevel.slice(index)) delete state.feedback?.[r];
+  state.approvedGates = (state.approvedGates ?? []).filter((g) => !plan.runLevel.slice(index).includes(g));
+  delete state.nothingPending;
+  delete state.nothingUnchecked;
+  state.status = "stopped";
+  state.reason = `Se vuelve a correr desde ${roleId}`;
+  save(state);
+  appendEvent(state, { type: "run_status", status: "stopped", reason: state.reason });
+  return state;
+}
+
+export async function stopRun(projectRoot, id, { by = "vos" } = {}) {
+  const state = loadRun(projectRoot, id);
+  if (!["running", "waiting_approval"].includes(state.status)) {
+    throw new Error(`La corrida ${id} no está trabajando (${state.status})`);
+  }
+  if (state.pid && state.pid !== process.pid && isAlive(state.pid)) {
+    killTree(state.pid);
+    for (let i = 0; i < 50 && isAlive(state.pid); i++) await new Promise((r) => setTimeout(r, 100));
+  }
+  // Se relee: el orquestador pudo guardar algo justo antes de cortarse
+  const fresh = loadRun(projectRoot, id);
+  for (const t of Object.values(fresh.tasks)) if (t.status === "running") t.status = "pending";
+  const when = new Date().toLocaleString("es-AR", { hourCycle: "h23" });
+  fresh.status = "stopped";
+  fresh.gate = null;
+  fresh.reason =
+    `La detuviste ${by === "vos" ? "vos" : by} (${when}). Lo terminado quedó guardado; ` +
+    "el paso que estaba en curso se cortó y se rehace si retomás.";
+  save(fresh);
+  try {
+    appendFileSync(
+      join(runsDir(projectRoot), id, "events.jsonl"),
+      `${JSON.stringify({ at: new Date().toISOString(), type: "run_status", status: "stopped", reason: fresh.reason, totalCostUsd: fresh.costUsd })}\n`,
+    );
+  } catch {
+    /* informativo */
+  }
+  return fresh;
+}
+
+/** Corta un proceso y todos sus hijos (los agentes que lanzó). */
+/** Tope de tiempo de un paso de ese rol (ver STEP_MINUTES). OPENSOMA_STEP_MS lo pisa (pruebas). */
+function stepTimeoutMs(team, role) {
+  if (Number(process.env.OPENSOMA_STEP_MS)) return Number(process.env.OPENSOMA_STEP_MS);
+  // Trabaja las tareas: su etapa es task o está en el recorrido de las tareas (la etapa se puede deducir del flujo)
+  const plan = planTeam(team);
+  const works = role.stage === "task" || plan.pipeline.has(role.id) || plan.taskRoles.includes(role.id);
+  const minutes = team.limits.stepMinutes ?? (works ? STEP_MINUTES.task : STEP_MINUTES.other);
+  return minutes * 60_000;
+}
+
+/** De la más capaz a la menos, para escalar un rol que no logra resolver algo (ver strongerRole). */
+const STRENGTH = ["claude-code", "codex", "cursor", "copilot", "opencode", "kiro"];
+
+/**
+ * ¿La entrega de este rol es por git? (publicar la rama, abrir o revisar un pull request). Se decide por lo que produce
+ * y por su descripción, así sirve para cualquier pack sin que tenga que declararlo.
+ */
+export function needsGit(role) {
+  const produces = (role.produces ?? []).join(" ");
+  const text = `${produces} ${role.description ?? ""} ${role.base ?? ""}`;
+  return /\b(pr|prs|pull[ -]?request|merge[ -]?request|rama|branch|repositorio|github|gitlab|git)\b/i.test(text);
+}
+
+/**
+ * Por qué no se puede entregar por git (o null si se puede): el proyecto no usa git. (Un repositorio sin remoto sí
+ * se lanza: el rol lo explica y la persona decide si agrega uno.)
+ */
+function gitDeliveryMissing(state) {
+  if ((state.versioning ?? "git") !== "git") return "el proyecto no usa git (sin repositorio no hay rama ni pull request que publicar; el trabajo quedó en la carpeta del proyecto)";
+  return null;
+}
+
+function killTree(pid) {
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/F", "/T", "/PID", String(pid)], { windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGTERM"); // grupo: el orquestador se lanza separado (detached)
+  } catch {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      /* ya terminó */
+    }
+  }
+}

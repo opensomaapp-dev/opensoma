@@ -1,0 +1,46 @@
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+/**
+ * Consultas de la pantalla de inicio que lanzan programas (el estado de cada herramienta, sus modelos). Corren en
+ * un proceso aparte —no en el de Studio— para que la ventana no se congele mientras las herramientas responden.
+ * Uso: agents.mjs estado | planes | modelos <herramienta> | proyectos '<["ruta", …]>'  → JSON por la salida.
+ */
+const root = process.env.OPENSOMA_ROOT;
+const engine = (rel) => import(pathToFileURL(join(root, "src", ...rel.split("/"))).href);
+const [cmd, arg] = process.argv.slice(2);
+
+let out;
+if (cmd === "estado") {
+  const [{ toolsOverview }, { readPreferences }] = await Promise.all([engine("run/doctor.mjs"), engine("lib/preferences.mjs")]);
+  const tools = toolsOverview();
+  out = {
+    estado: Object.fromEntries(tools.map((t) => [t.id, t.status])),
+    detalle: Object.fromEntries(tools.map((t) => [t.id, t.detail])),
+    // Con qué cuenta está cada una (correo o usuario), para ver de dónde salen los créditos
+    cuenta: Object.fromEntries(tools.filter((t) => t.account).map((t) => [t.id, t.account])),
+    ...readPreferences(),
+  };
+} else if (cmd === "proyectos") {
+  // Resumen de cada proyecto reciente (consumo de IA, sesiones, tareas) para comparar en la pantalla de inicio
+  const { projectOverview } = await engine("run/projects-overview.mjs");
+  const paths = JSON.parse(String(arg || "[]"));
+  out = paths.map((p) => {
+    try {
+      return projectOverview(p);
+    } catch (err) {
+      return { path: p, error: String(err?.message ?? err) };
+    }
+  });
+} else if (cmd === "planes") {
+  // Uso de cada plan (con a qué hora se termina al ritmo actual) y las herramientas sin uso ahora: el cupo es de la
+  // persona, no de un proyecto, por eso va en el inicio
+  const [{ planUsage }, { exhaustedTools }] = await Promise.all([engine("run/usage.mjs"), engine("run/limits.mjs")]);
+  out = { usage: planUsage(), exhausted: exhaustedTools() };
+} else if (cmd === "modelos") {
+  const { listModels } = await engine("lib/tool-models.mjs");
+  out = await listModels(String(arg));
+} else {
+  throw new Error(`Consulta desconocida: ${cmd}`);
+}
+process.stdout.write(JSON.stringify(out));

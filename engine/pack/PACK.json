@@ -1,0 +1,6 @@
+{
+  "name": "opensoma-framework-pack",
+  "profile": "framework",
+  "owner": "opensoma",
+  "note": "Solo la estructura del proyecto. Agentes, skills, reglas y equipos llegan con los packs o los crea el usuario."
+}

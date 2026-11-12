@@ -1,0 +1,16 @@
+{
+  "name": "opensoma",
+  "version": "0.1.0",
+  "private": true,
+  "description": "opensoma: la app de escritorio (opensoma Studio) y la app del celular. Atajos para desarrollar; cada parte tiene sus dependencias en su carpeta",
+  "scripts": {
+    "install:all": "npm --prefix engine install && npm --prefix panel install && npm --prefix desktop install && npm --prefix mobile/bridge install && npm --prefix mobile/app install",
+    "build:panel": "npm --prefix panel run build",
+    "desktop": "npm --prefix desktop start",
+    "test": "npm --prefix engine test && npm --prefix desktop test && npm --prefix panel test",
+    "lint": "npm --prefix panel run lint"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}

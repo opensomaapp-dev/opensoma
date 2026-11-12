@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { specBlock, specInline, taskPrompt } from "../src/run/prompts.mjs";
+
+const base = {
+  run: { id: "r1", order: "Alta", projectRoot: "/p", spec: null },
+  role: { id: "dev", tool: "codex" },
+  task: { id: "TASK-1" },
+  taskText: "TASK-1 — Alta",
+  diff: "",
+  feedback: [],
+  outcomes: [],
+  cwd: "/p",
+  askable: [],
+};
+
+test("tarea: el agente sabe que opensoma corre la verificación afuera (un sandbox que no deja correrla no es un pendiente)", () => {
+  const p = taskPrompt({ ...base, verify: "node --test" });
+  assert.match(p, /Verificación del proyecto: `node --test`\. El orquestador la corre después de tu paso, fuera de tu entorno/);
+  assert.match(p, /no dejes por eso un criterio pendiente ni la tarea bloqueada/);
+  assert.doesNotMatch(taskPrompt(base), /Verificación del proyecto/, "sin verify no se menciona");
+});
+
+test("lo que entrega el equipo no nombra al orquestador: cada paso lo pide y el encabezado ya no dice opensoma", () => {
+  const p = taskPrompt(base);
+  assert.match(p, /^# Sesión r1 — TASK-1/);
+  assert.match(p, /## Lo que entregás es de la persona/);
+  assert.match(p, /no nombres al orquestador.*ni "opensoma", ni el número de la sesión/);
+  assert.doesNotMatch(p.split("## Lo que entregás")[0], /opensoma guarda|opensoma la corre/);
+});
+
+test("con la especificación ya pasada a specs/ en la sesión, los roles no vuelven a bajar Notion entero", () => {
+  const root = mkdtempSync(join(tmpdir(), "soma-spec-"));
+  try {
+    const spec = { kind: "notion", value: "https://app.notion.com/p/H5" };
+    const role = { id: "tech-lead", mcp: ["notion"] };
+    const run = { projectRoot: root, createdAt: new Date(Date.now() - 60_000).toISOString() };
+    // El analista todavía no escribió nada: lee la fuente completa
+    assert.match(specBlock(spec, role, run).join("\n"), /Leela completa/);
+    mkdirSync(join(root, "specs/tarjetas"), { recursive: true });
+    mkdirSync(join(root, "specs/fuentes"), { recursive: true });
+    writeFileSync(join(root, "specs/fuentes/origen.md"), "x");
+    writeFileSync(join(root, "specs/tarjetas/spec.md"), "# Tarjetas");
+    // Una de otra sesión anterior no cuenta
+    writeFileSync(join(root, "specs/tarjetas/viejo.md"), "# Viejo");
+    const old = new Date(Date.now() - 3_600_000);
+    utimesSync(join(root, "specs/tarjetas/viejo.md"), old, old);
+    const text = specBlock(spec, role, run).join("\n");
+    assert.doesNotMatch(text, /Leela completa/);
+    assert.match(text, /specs\/tarjetas\/spec\.md/);
+    assert.doesNotMatch(text, /fuentes|viejo/);
+    assert.match(text, /sin las subpáginas/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("especificación con varios archivos: el equipo recibe todos (el pedido y el material) y uno solo se ve igual que antes", () => {
+  const many = specBlock({ kind: "file", value: "specs/fuentes/PEDIDO.md\nspecs/fuentes/deck.md\r\n\n" }, base.role).join("\n");
+  assert.match(many, /Son 2 archivos del proyecto: leelos todos/);
+  assert.match(many, /- `specs\/fuentes\/PEDIDO\.md`\n- `specs\/fuentes\/deck\.md`/);
+  const one = specBlock({ kind: "file", value: "docs/pedido.md" }, base.role).join("\n");
+  assert.match(one, /Está en el archivo `docs\/pedido\.md` del proyecto\./);
+  assert.equal(specInline({ kind: "file", value: "a.md\nb.pdf" }), "a.md, b.pdf");
+});

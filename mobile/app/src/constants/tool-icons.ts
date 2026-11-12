@@ -1,0 +1,32 @@
+// Generado por assets/tools/generate.mjs: no editar a mano.
+// Logos de las herramientas de IA (id → imagen). Origen: desktop/ui/tools (los mismos de Studio).
+
+export const TOOL_ICONS: Record<string, number> = {
+  'claude-code': require('../../assets/tools/claude-code.png'),
+  'codex': require('../../assets/tools/codex.png'),
+  'cursor': require('../../assets/tools/cursor.png'),
+  'opencode': require('../../assets/tools/opencode.png'),
+  'kiro': require('../../assets/tools/kiro.png'),
+  'copilot': require('../../assets/tools/copilot.png'),
+  'ollama': require('../../assets/tools/ollama.png'),
+  'gemini': require('../../assets/tools/gemini.png'),
+  'antigravity': require('../../assets/tools/antigravity.png'),
+  'qwen': require('../../assets/tools/qwen.png'),
+  'codebuddy': require('../../assets/tools/codebuddy.png'),
+  'qoder': require('../../assets/tools/qoder.png'),
+  'amp': require('../../assets/tools/amp.png'),
+  'junie': require('../../assets/tools/junie.png'),
+  'cline': require('../../assets/tools/cline.png'),
+  'goose': require('../../assets/tools/goose.png'),
+  'kilocode': require('../../assets/tools/kilocode.png'),
+  'kimi': require('../../assets/tools/kimi.png'),
+  'mistral-vibe': require('../../assets/tools/mistral-vibe.png'),
+  'grok': require('../../assets/tools/grok.png'),
+  'hermes': require('../../assets/tools/hermes.png'),
+  'devin': require('../../assets/tools/devin.png'),
+  'rovodev': require('../../assets/tools/rovodev.png'),
+  'command-code': require('../../assets/tools/command-code.png'),
+  'mimo': require('../../assets/tools/mimo.png'),
+  'zcode': require('../../assets/tools/zcode.png'),
+  'deepseek': require('../../assets/tools/deepseek.png'),
+};

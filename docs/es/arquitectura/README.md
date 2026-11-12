@@ -1,0 +1,38 @@
+# Arquitectura de opensoma
+
+Documentación técnica del proyecto: cómo está armado, qué hace cada pieza y cómo extenderlo.
+Para **usar** opensoma está la [guía de instalación](../guia/README.md); esto es para quien **toca el código**.
+
+| # | Documento | De qué trata |
+|---|-----------|--------------|
+| 01 | [Visión general](01-vision-general.md) | Las piezas (motor, panel, Studio, celular, puente), cómo se hablan y el mapa del repositorio |
+| 02 | [Motor de sesiones](02-motor-de-sesiones.md) | Las sesiones: pasos, roles, tareas, revisiones, respaldo entre herramientas, tomar el control |
+| 03 | [Equipos y team.yaml](03-equipos-y-team-yaml.md) | El formato del equipo, varios equipos por proyecto, cómo se compila |
+| 04 | [Adaptadores de herramientas](04-adaptadores-de-herramientas.md) | **Cómo se integra cada herramienta de IA y cómo agregar una nueva** |
+| 05 | [Biblioteca, packs y skills](05-biblioteca-packs-skills.md) | Agentes base, skills, reglas, plantillas y packs `.zip` |
+| 06 | [Tablero, especificaciones y MCP](06-tablero-especificaciones-mcp.md) | Tareas, specs, consultas entre roles, servidores MCP propios y externos, flujos n8n |
+| 07 | [Panel](07-panel.md) | La interfaz de Studio (Next.js): rutas, capas, cómo agregar una pantalla |
+| 08 | [Studio (escritorio)](08-app-de-escritorio.md) | La app Electron: proceso principal, versión nueva del panel, terminales, dictado |
+| 09 | [Celular y puente](09-celular-y-puente.md) | App Expo, puente en Cloudflare y la conexión con Studio |
+| 10 | [Observabilidad](10-observabilidad.md) | Tokens, costo, créditos y modelo de cada llamada: qué informa cada herramienta |
+| 11 | [Seguridad y secretos](11-seguridad-y-secretos.md) | Claves, OAuth, ejecución sin inyección, procesos en Windows |
+| 12 | [Datos en disco](12-datos-en-disco.md) | Qué guarda opensoma en el proyecto (`.opensoma/`) y en el usuario (`~/.opensoma/`) |
+| 13 | [Desarrollo, pruebas y convenciones](13-desarrollo-pruebas-y-convenciones.md) | Cómo correr, probar y compilar sin romper nada; estilo del código |
+| 14 | [Fallas y recuperación](14-fallas-y-recuperacion.md) | Todo lo que puede frenar una sesión, qué resuelve opensoma solo (respaldo, rescate) y cómo se destraba sin perder nada |
+| 15 | [Estructura del código fuente](15-codigo-fuente.md) | **Qué hay en cada carpeta y archivo** (motor, panel, Studio, celular, puente, pruebas) y dónde tocar para cada cosa |
+| 16 | [La Oficina](16-oficina.md) | El equipo como juego: cómo se integra, dónde está cada cosa (juego, pantallas, celular, arte) y sus pruebas. Con [los flujos](oficina/FLUJOS.md), [el diseño para equipos grandes](oficina/MAPA-GRANDE.md) y [los pedidos de arte para Qwen](oficina/PEDIDOS-DE-ARTE.md) |
+| 17 | [Propuesta: el portero](17-propuesta-portero.md) | **Sin implementar.** Usar los hooks de las herramientas para controlar a los agentes desde adentro: soporte por herramienta, pros, contras y plan |
+
+## Rutas en estos documentos
+
+Una ruta sin carpeta de arriba (por ejemplo `src/run/engine.mjs`) es del **motor**, desde `engine/`. Las del panel,
+Studio, el celular y el puente empiezan con su carpeta (`panel/…`, `desktop/…`, `mobile/app/…`, `mobile/bridge/…`), salvo
+dentro de una sección que dice desde dónde se cuentan (como el documento 07, que va desde `panel/`).
+
+## Lectura recomendada
+
+- **Recién llegás:** 01 → 15 → 02 → 03.
+- **Buscás dónde está algo:** 15.
+- **Querés sumar una herramienta de IA (Gemini CLI, Aider…):** 04 completo.
+- **Vas a tocar pantallas:** 07 y 13.
+- **Vas a tocar algo con claves o procesos:** 11 antes que nada.

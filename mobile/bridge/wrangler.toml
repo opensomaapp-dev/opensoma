@@ -1,0 +1,26 @@
+# Puente de opensoma (Cloudflare Workers, plan gratis). Publicar: npx wrangler login && npm run deploy
+name = "opensoma-puente"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+
+[[durable_objects.bindings]]
+name = "PC"
+class_name = "PcHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PcHub"]
+
+# Cuentas de opensoma (entrar con email y código): una por email
+[[durable_objects.bindings]]
+name = "CUENTA"
+class_name = "Cuenta"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Cuenta"]
+
+# Envío de los códigos por email (Resend). La clave NO va acá: se carga con  npx wrangler secret put RESEND_API_KEY
+# Remitente: con un dominio verificado en Resend, cambialo (ej. "opensoma <hola@tudominio.com>").
+[vars]
+EMAIL_DESDE = "opensoma <onboarding@resend.dev>"

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    ".opencode/rules/core.md",
+    ".opencode/rules/board-coverage.md",
+    ".opencode/rules/clarifying-questions.md",
+    ".opencode/rules/training-bindings.md"
+  ],
+  "mcp": {
+    "backlog": {
+      "type": "local",
+      "command": ["backlog", "mcp", "start"],
+      "enabled": true
+    }
+  },
+  "permission": {
+    "skill": {
+      "*": "allow"
+    },
+    "task": {
+      "*": "allow"
+    },
+    "question": "allow"
+  },
+  "agent": {
+    "plan": {
+      "tools": {
+        "skill": true
+      },
+      "permission": {
+        "skill": {
+          "*": "allow"
+        },
+        "task": {
+          "*": "deny",
+          "explore": "allow",
+          "general": "allow",
+          "scout": "allow",
+          "planner": "allow",
+          "code-reviewer": "allow",
+          "devops-engineer": "allow",
+          "documenter": "allow"
+        },
+        "read": "allow",
+        "glob": "allow",
+        "grep": "allow",
+        "list": "allow",
+        "question": "allow",
+        "edit": {
+          "openspec/**": "allow",
+          "project.yaml": "allow",
+          "AGENTS.md": "deny",
+          "*": "ask"
+        },
+        "write": {
+          "openspec/**": "allow",
+          "*": "ask"
+        },
+        "bash": {
+          "openspec *": "allow",
+          "git status*": "allow",
+          "git log*": "allow",
+          "git diff*": "allow",
+          "ls *": "allow",
+          "dir *": "allow",
+          "*": "deny"
+        }
+      }
+    },
+    "build": {
+      "tools": {
+        "skill": true
+      },
+      "permission": {
+        "skill": {
+          "*": "allow"
+        },
+        "task": {
+          "*": "deny",
+          "feature-executor": "allow",
+          "test-generator": "allow",
+          "code-reviewer": "allow",
+          "planner": "allow",
+          "explore": "allow",
+          "general": "allow",
+          "scout": "allow",
+          "devops-engineer": "allow",
+          "documenter": "allow"
+        },
+        "edit": "allow",
+        "bash": {
+          "*": "allow"
+        }
+      }
+    },
+    "functional-analyst": { "mode": "primary" },
+    "tech-lead": { "mode": "primary" },
+    "delivery-orchestrator": { "mode": "primary" },
+    "planner": { "mode": "primary" },
+    "feature-executor": { "mode": "primary" },
+    "test-generator": { "mode": "primary" },
+    "code-reviewer": { "mode": "primary" },
+    "devops-engineer": { "mode": "primary" },
+    "documenter": { "mode": "primary" }
+  }
+}

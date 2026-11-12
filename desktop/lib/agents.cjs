@@ -1,0 +1,88 @@
+const { execFile } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+/**
+ * Corre una consulta de agents.mjs en otro proceso (Electron como Node), sin bloquear la ventana de Studio.
+ * @param {string} opensomaRoot
+ * @param {string[]} args
+ * @param {{ execFileImpl?: typeof execFile, timeoutMs?: number }} [deps]
+ * @returns {Promise<any>}
+ */
+function queryAgents(opensomaRoot, args, { execFileImpl = execFile, timeoutMs = 90_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    execFileImpl(
+      process.execPath,
+      [path.join(__dirname, "agents.mjs"), ...args],
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", OPENSOMA_ROOT: opensomaRoot }, windowsHide: true, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) return reject(new Error(String(stderr || err.message).trim().split("\n").at(-1)));
+        try {
+          resolve(JSON.parse(stdout));
+        } catch {
+          reject(new Error("Respuesta inválida de la consulta de agentes"));
+        }
+      },
+    );
+  });
+}
+
+/**
+ * Una consulta lenta recordada (patrón *stale-while-revalidate*): si hay un resultado guardado, se devuelve al
+ * instante —aunque sea viejo— y, si pasó `maxAgeMs`, se renueva por detrás para la próxima vez. También se guarda en
+ * disco (`~/.opensoma/cache/studio/`), así al abrir Studio el inicio no espera los ~20 s de revisar las herramientas.
+ * Dos pedidos a la vez comparten la misma consulta.
+ * @param {string} key
+ * @param {() => Promise<unknown>} run
+ * @param {{ maxAgeMs?: number, dir?: string, now?: () => number }} [opts]
+ */
+const remembered = new Map();
+function cachedQuery(key, run, { maxAgeMs = 10 * 60_000, dir = cacheDir(), now = Date.now } = {}) {
+  const file = path.join(dir, `${key.replace(/[^a-zA-Z0-9_-]+/g, "_")}.json`);
+  let e = remembered.get(key);
+  if (!e) {
+    try {
+      const d = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (typeof d?.at === "number" && d.value !== undefined) remembered.set(key, (e = { at: d.at, value: d.value }));
+    } catch {}
+  }
+  const refresh = () => {
+    const pending = run()
+      .then((value) => {
+        const at = now();
+        remembered.set(key, { at, value });
+        try {
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(`${file}.tmp`, JSON.stringify({ at, value }));
+          fs.renameSync(`${file}.tmp`, file);
+        } catch {}
+        return value;
+      })
+      .finally(() => {
+        const cur = remembered.get(key);
+        if (cur?.pending === pending) remembered.set(key, { at: cur.at, value: cur.value });
+      });
+    remembered.set(key, { ...(remembered.get(key) ?? { at: 0 }), pending });
+    return pending;
+  };
+  if (e && e.value !== undefined) {
+    if (now() - e.at > maxAgeMs && !e.pending) refresh().catch(() => {});
+    return Promise.resolve(e.value);
+  }
+  return e?.pending ?? refresh();
+}
+
+/** Olvida lo recordado de `key` (también en disco): el próximo pedido espera la consulta nueva. */
+function forgetQuery(key, { dir = cacheDir() } = {}) {
+  remembered.delete(key);
+  try {
+    fs.rmSync(path.join(dir, `${key.replace(/[^a-zA-Z0-9_-]+/g, "_")}.json`), { force: true });
+  } catch {}
+}
+
+function cacheDir() {
+  return path.join(process.env.OPENSOMA_HOME || path.join(os.homedir(), ".opensoma"), "cache", "studio");
+}
+
+module.exports = { queryAgents, cachedQuery, forgetQuery };

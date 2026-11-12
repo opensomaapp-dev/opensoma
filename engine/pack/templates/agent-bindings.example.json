@@ -1,0 +1,12 @@
+{
+  "pack": "my-stack",
+  "description": "Copy to packs/<name>/agent-bindings.json and map each core agent to skills/rules.",
+  "bindings": {
+    "planner": { "skills": ["my-architect"], "rules": ["stack.md"] },
+    "feature-executor": { "skills": ["my-feature"], "rules": ["stack.md", "code-quality.md"] },
+    "test-generator": { "skills": ["my-test"], "rules": ["quality-gates.md"] },
+    "code-reviewer": { "skills": ["my-review"], "rules": ["code-quality.md"] },
+    "devops-engineer": { "skills": ["my-devops"], "rules": ["devops.md"] },
+    "documenter": { "skills": ["my-document"], "rules": ["documentation.md"] }
+  }
+}

@@ -1,0 +1,45 @@
+# EAS arma la app subiendo el repo desde ESTA carpeta (la raíz de git), y solo lee el .easignore de acá.
+# Cuando existe, EAS no mira ningún .gitignore: por eso se deja pasar solo mobile/app y se repiten sus reglas.
+# google-services.json NO está ignorado a propósito: la configuración de Firebase tiene que viajar al armar el APK.
+#
+# Las carpetas van SIN barra final: EAS pregunta por cada carpeta sin la barra ("mobile"), así que "!/mobile/" o
+# "/mobile/app/.expo/" no la reconocerían (el archivo quedaba vacío, o subía .expo).
+# Para ver qué sube sin gastar un build: npx eas-cli build:inspect -p android -e preview --stage archive --output <carpeta>
+
+# Todo el monorepo afuera, menos la app del celular
+/*
+!/mobile
+/mobile/*
+!/mobile/app
+
+# dependencias (EAS las instala de nuevo)
+node_modules
+
+# Expo
+/mobile/app/.expo
+/mobile/app/dist
+/mobile/app/web-build
+/mobile/app/expo-env.d.ts
+
+# Proyectos nativos generados (Continuous Native Generation)
+/mobile/app/android
+/mobile/app/ios
+
+# Nativo y claves de firma
+.kotlin
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro, logs, sistema
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+.env*.local
+*.tsbuildinfo

@@ -1,0 +1,18 @@
+node_modules/
+*.log
+.DS_Store
+
+# Compilados y estado local
+panel/.next*/
+panel/tsconfig.tsbuildinfo
+*.rar
+Claude outputs/
+
+# El arte crudo que genera Qwen (unos 500 MB): se guarda aparte; el atlas generado (art/atlas.ts) sí va
+panel/src/lib/office/art/raw/
+
+# Kits de arte comprados: su licencia no permite redistribuirlos (la Oficina usa arte propio). Se ignora todo assets/
+# menos los generadores de íconos
+assets/*
+!assets/tools/
+!assets/integrations/

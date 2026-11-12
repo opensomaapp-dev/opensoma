@@ -1,0 +1,27 @@
+---
+description: Reglas de diseño y código de Skillforge
+alwaysApply: true
+---
+
+- Herramienta local (como backlog), no producto multi-usuario. Densidad antes que aire. Sin SEO.
+- Colores solo desde las variables CSS de globals.css. Prohibido usar clases de color
+  de Tailwind por defecto (blue-600, slate-500) o hex sueltos en los componentes.
+- Tipografía: IBM Plex Sans / IBM Plex Mono. Pesos 400, 500 y 600 únicamente.
+  Todo en formato oración: nunca Title Case ni mayúsculas sostenidas.
+- Espaciado en múltiplos de 4. Radios: 0 en filas de tabla, 4px en controles,
+  8px en contenedores. Sombras solo en elementos flotantes.
+- Un solo botón primario por vista.
+- Toda vista con datos implementa sus cuatro estados: cargando, vacío, error, con datos.
+- El estado de filtros, orden y paginación vive en la URL.
+- Acciones reversibles: ejecutar + toast con "Deshacer". El modal de confirmación se
+  reserva para lo irreversible.
+- Modo local sin usuarios ni roles: todo el acceso es del workspace.
+- Transiciones de 120ms como máximo, solo opacity y transform.
+  prefers-reduced-motion respetado.
+- Foco visible en todo elemento interactivo. Nunca outline: none sin reemplazo.
+- Microcopy en español, formato oración, verbo primero, sin "por favor" ni
+  "correctamente", sin primera persona.
+- No instalar dependencias nuevas sin preguntar.
+- Entidad principal: pack portable en `packs/<nombre>/`
+  (PACK.json, agent-bindings.json, schema, README, .opencode/skills, .opencode/rules).
+  El `.opencode` del proyecto recibe el import (`training-bindings.json`); no es la fuente del pack.

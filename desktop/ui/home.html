@@ -1,0 +1,1689 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>opensoma</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<main class="ancho">
+  <div class="cabecera">
+    <div>
+      <h1>opensoma</h1>
+      <p class="tenue">Equipos de agentes que trabajan sobre una carpeta: armás el equipo, le das una orden y seguís la sesión.</p>
+    </div>
+    <div class="acciones">
+      <button class="principal" id="abrir">Abrir carpeta…</button>
+      <button id="nuevo">Nuevo proyecto…</button>
+      <button id="celular">Vincular celular…</button>
+      <label class="idioma" title="Idioma de opensoma">Idioma
+        <select id="idioma">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+          <option value="sistema">El de la PC</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- Vincular el celular sin abrir un proyecto (lo mismo que Mobile en el panel: el código QR) -->
+  <dialog id="dlg-celular" class="dlg-celular" aria-labelledby="dlg-celular-titulo">
+    <div class="dlg-cab">
+      <h2 id="dlg-celular-titulo">Vincular un celular</h2>
+      <span id="cel-estado" class="estado-puente"></span>
+    </div>
+    <p class="tenue">En la app de opensoma tocá <b>Permitir la cámara</b> y apuntá a este código. Si ya tenés otra PC vinculada:
+      <b>PCs → Vincular otra PC</b>.</p>
+    <div id="cel-qr" class="cel-qr"></div>
+    <p id="cel-vence" class="tenue chico"></p>
+    <h3 class="chico-titulo">Celulares vinculados</h3>
+    <ul id="cel-lista" class="cel-lista"></ul>
+    <div class="acciones dlg-acciones">
+      <button id="cel-otro">Generar otro código</button>
+      <button class="principal" id="cel-cerrar">Listo</button>
+    </div>
+  </dialog>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <!-- Filtros del tablero: período, proyectos y herramientas (se combinan; vacío = todos) -->
+  <section class="filtros-tablero" aria-label="Filtros del tablero">
+    <div class="grupo-filtro">
+      <span class="rotulo-filtro">Período</span>
+      <div class="segmentado" id="f-periodo" role="group" aria-label="Período">
+        <button data-p="7">7 días</button>
+        <button data-p="30">30 días</button>
+        <button data-p="90">90 días</button>
+        <button data-p="todo">Todo</button>
+      </div>
+    </div>
+    <div class="grupo-filtro">
+      <span class="rotulo-filtro">Proyectos</span>
+      <div class="pastillas" id="f-proyectos"></div>
+    </div>
+    <div class="grupo-filtro">
+      <span class="rotulo-filtro">Herramientas</span>
+      <div class="pastillas" id="f-herramientas"></div>
+    </div>
+    <button class="chico limpiar" id="f-limpiar" hidden>Limpiar filtros</button>
+  </section>
+
+  <!-- Todos los proyectos de un vistazo: consumo de IA del período, sesiones y tareas -->
+  <section class="kpis" id="kpis" aria-label="Resumen de los proyectos"></section>
+
+  <!-- Lo que necesita a la persona en todos los proyectos: aprobaciones, consultas, frenadas, consumo muy alto -->
+  <section class="tarjeta atencion" id="atencion" aria-label="Lo que necesita tu atención" hidden>
+    <div class="tarjeta-cab">
+      <h3>Lo que necesita tu atención</h3>
+      <span class="contador" id="atencion-cuenta"></span>
+    </div>
+    <p class="sub">De todos los proyectos. Tocá uno para ir a esa sesión.</p>
+    <ul class="atencion-lista" id="atencion-lista"></ul>
+    <div class="paginador" id="atencion-paginas" hidden></div>
+  </section>
+
+  <!-- Los otros pisos: las demás PCs de tu cuenta de opensoma y sus sesiones trabajando (solo mirar) -->
+  <section class="tarjeta" id="pisos" aria-label="Otros pisos" hidden>
+    <div class="tarjeta-cab">
+      <h3>Otros pisos</h3>
+      <span class="contador" id="pisos-cuenta"></span>
+    </div>
+    <p class="sub">Las otras PCs de tu cuenta de opensoma. Tocá una sesión para mirarla en la Oficina (solo mirar).</p>
+    <ul class="atencion-lista" id="pisos-lista"></ul>
+  </section>
+
+  <!-- El cupo de cada plan es de la persona, no de un proyecto: va acá, con a qué hora se termina al ritmo actual -->
+  <section class="tarjeta planes-tarjeta" id="planes" aria-label="Uso de los planes" hidden>
+    <div class="tarjeta-cab">
+      <h3>Uso de los planes</h3>
+      <span class="contador">según lo que informó cada herramienta en su último paso</span>
+    </div>
+    <p class="aviso-planes" id="planes-aviso" hidden></p>
+    <div class="planes" id="planes-lista"></div>
+  </section>
+
+  <!-- Una tarjeta por herramienta: tocarla filtra todo por ella y muestra su detalle -->
+  <div class="seccion-titulo">
+    <h2>Por herramienta</h2>
+    <span class="contador">Tocá una para ver su consumo en tokens y créditos</span>
+  </div>
+  <section class="kpis-herramientas" id="kpis-herramientas" aria-label="Consumo por herramienta"></section>
+  <section class="tarjeta detalle-herramienta" id="detalle-herramienta" hidden></section>
+
+  <section class="graficos" id="graficos">
+    <div class="tarjeta">
+      <div class="tarjeta-cab">
+        <div>
+          <h3>Consumo de IA por día</h3>
+          <p class="sub" data-periodo="Tokens · {p}"></p>
+        </div>
+        <div class="segmentado chico-seg" id="f-apilar" role="group" aria-label="Apilar por">
+          <button data-a="proyecto">Por proyecto</button>
+          <button data-a="herramienta">Por herramienta</button>
+        </div>
+      </div>
+      <div class="leyenda" id="leyenda-dias" style="margin-bottom: 8px"></div>
+      <div class="grafico-dia" id="grafico-dias"></div>
+    </div>
+    <div class="columna">
+      <div class="tarjeta">
+        <h3>Reparto por herramienta</h3>
+        <p class="sub" data-periodo="Tokens · {p}"></p>
+        <div class="torta-fila" id="por-herramienta"></div>
+      </div>
+      <div class="tarjeta">
+        <h3>Por proyecto</h3>
+        <p class="sub" data-periodo="Tokens y créditos · {p}"></p>
+        <div class="lista-barras" id="por-proyecto"></div>
+        <div class="creditos" id="creditos" style="margin-top: 14px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Qué proyecto rinde mejor: lo que cuesta una tarea terminada y cuánto es retrabajo (con los mismos filtros) -->
+  <section class="tarjeta eficiencia-tarjeta">
+    <h3>Eficiencia por proyecto</h3>
+    <p class="sub" data-periodo="Tareas terminadas · {p}"></p>
+    <div id="eficiencia"></div>
+  </section>
+
+  <!-- Estadísticas: comparan herramientas y muestran el ritmo de trabajo (con los mismos filtros) -->
+  <section class="estadisticas tres">
+    <div class="tarjeta">
+      <h3>Rendimiento por herramienta</h3>
+      <p class="sub" data-periodo="Promedios por llamada · {p}"></p>
+      <div id="rendimiento"></div>
+    </div>
+    <div class="tarjeta">
+      <h3>Composición de los tokens</h3>
+      <p class="sub" data-periodo="Entrada, salida y caché · {p}"></p>
+      <div id="composicion"></div>
+    </div>
+    <div class="tarjeta">
+      <h3>Sesiones por estado</h3>
+      <p class="sub" data-periodo="Las que arrancaron · {p}"></p>
+      <div class="torta-fila" id="sesiones-estado"></div>
+    </div>
+  </section>
+  <section class="estadisticas dos">
+    <div class="tarjeta">
+      <div class="tarjeta-cab">
+        <div>
+          <h3>Llamadas y errores por día</h3>
+          <p class="sub" data-periodo="Llamadas a la IA · {p}"></p>
+        </div>
+      </div>
+      <div class="mini-stats" id="stats-llamadas"></div>
+      <div class="grafico-dia bajo" id="grafico-llamadas"></div>
+    </div>
+    <div class="tarjeta">
+      <h3>Mapa de actividad</h3>
+      <p class="sub" data-periodo="Llamadas por herramienta y día · {p}"></p>
+      <div class="mapa" id="mapa-actividad"></div>
+    </div>
+  </section>
+
+  <div class="seccion-titulo">
+    <h2>Proyectos</h2>
+    <span class="contador" id="contador-proyectos"></span>
+  </div>
+  <div class="proyectos" id="recientes"><p class="vacio">Cargando…</p></div>
+  <div class="tooltip" id="tooltip" hidden></div>
+
+  <div class="titulo-agentes">
+    <h2>Agentes que soporta opensoma</h2>
+    <span class="contador" id="contador"></span>
+  </div>
+  <p class="tenue chico-texto">Cada rol del equipo trabaja en una de estas herramientas. Si a una se le acaba el plan, el paso sigue en otra.
+    <strong>Tocá una de las instaladas para usarla por defecto</strong>: con ella trabajan el arquitecto y los chats cuando no elegís otra.
+    Las apagadas no están en esta PC: tocalas para ver cómo instalarlas.</p>
+  <div class="defecto" id="defecto" hidden>
+    <span>Agente por defecto: <strong id="defecto-nombre"></strong></span>
+    <label>Modelo
+      <select id="defecto-modelo"><option value="">Automático (el de la herramienta)</option></select>
+    </label>
+    <button id="defecto-quitar" class="chico">Quitar</button>
+  </div>
+  <div class="filtros" id="filtros" role="tablist">
+    <button data-f="todos" class="activo">Todos</button>
+    <button data-f="instalados">Instalados</button>
+    <button data-f="verificado">Probados</button>
+    <button data-f="experimental">Experimentales</button>
+    <button data-f="consola">Solo consola</button>
+  </div>
+  <div id="ficha" class="ficha" hidden></div>
+  <div id="grupos"></div>
+
+  <footer id="pie"></footer>
+</main>
+<script src="i18n.js"></script>
+<script>
+  // Idioma de Studio (lib/i18n.cjs, lo trae el preload): el HTML fijo se traduce acá y lo que arma el código, con tr()
+  const I18N = window.studio?.i18n ?? { locale: "es", messages: {} };
+  const tr = studioI18n.translator(I18N.locale, I18N.messages);
+  const LOC = I18N.locale === "en" ? "en-US" : "es-AR";
+  const listaTexto = (xs) => new Intl.ListFormat(I18N.locale, { type: "conjunction" }).format(xs);
+  studioI18n.translateDom(document.documentElement, tr);
+
+  const $ = (id) => document.getElementById(id);
+  const aviso = (msg) => {
+    $("aviso").hidden = !msg;
+    $("aviso").textContent = msg || "";
+  };
+  const inicial = new URLSearchParams(location.search).get("aviso");
+  if (inicial) aviso(inicial);
+
+  // Abre una carpeta; si todavía no tiene opensoma, ofrece prepararla.
+  async function abrir(dir) {
+    const info = await studio.info(dir);
+    if (!info.initialized) {
+      if (!confirm(tr("La carpeta todavía no tiene opensoma.\n\n{dir}\n\n¿La preparo? (crea .opensoma/ y la biblioteca vacía; no toca tus archivos)", { dir }))) return;
+      aviso(tr("Preparando la carpeta…"));
+      const r = await studio.init(dir);
+      if (!r.ok) return aviso(tr("No se pudo preparar la carpeta:\n{output}", { output: r.output }));
+    }
+    aviso("");
+    await studio.open(dir);
+  }
+
+  $("abrir").onclick = async () => {
+    const dir = await studio.pick(tr("Abrir proyecto"));
+    if (dir) abrir(dir);
+  };
+  // Idioma de toda la app (el mismo que Configuración → Apariencia en el panel): Studio lo guarda y recarga el inicio
+  if (studio.idioma) {
+    $("idioma").value = I18N.preference ?? "sistema";
+    $("idioma").onchange = (e) => studio.idioma(e.target.value);
+  } else $("idioma").closest("label").hidden = true;
+
+  $("nuevo").onclick = async () => {
+    const dir = await studio.pick(tr("Carpeta para el proyecto nuevo (podés crearla desde el diálogo)"));
+    if (dir) abrir(dir);
+  };
+
+  // ── Vincular el celular desde el inicio ─────────────────────────────────────
+  // Sin esto había que abrir un proyecto para llegar a Mobile. Studio arma el QR (el inicio no tiene librerías).
+  {
+    const dlg = $("dlg-celular");
+    let timer = null;
+    let vence = 0;
+    let vinculados = null; // cuántos celulares había (para avisar cuando se suma uno)
+    let listo = false; // se vinculó uno: la cuenta regresiva deja de pisar el «¡Listo!»
+    const movil = window.studio?.movil;
+    if (!movil?.qr) $("celular").hidden = true;
+
+    function pintarEstado(s) {
+      const ok = s?.estado === "conectado";
+      $("cel-estado").textContent = ok ? tr("Conectado") : s?.estado === "conectando" ? tr("Conectando…") : tr("Sin conexión");
+      $("cel-estado").className = `estado-puente ${ok ? "ok" : "mal"}`;
+      const lista = s?.celulares ?? [];
+      if (vinculados !== null && lista.length > vinculados) {
+        listo = true;
+        $("cel-vence").textContent = tr("¡Listo! El celular quedó vinculado.");
+      }
+      vinculados = lista.length;
+      $("cel-lista").replaceChildren(
+        ...(lista.length
+          ? lista.map((c) => el("li", {}, el("b", {}, c.nombre), " · ", tr("desde el {date}", { date: new Date(c.desde).toLocaleDateString(LOC) })))
+          : [el("li", { class: "tenue" }, tr("Todavía no vinculaste ningún celular."))]),
+      );
+      return ok;
+    }
+    function cuenta() {
+      if (listo) return clearInterval(timer);
+      const s = Math.max(0, Math.round((vence - Date.now()) / 1000));
+      $("cel-vence").textContent = s ? tr("El código vence en {time} y sirve una sola vez.", { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }) : tr("El código venció: generá otro.");
+      if (!s) $("cel-qr").classList.add("vencido");
+    }
+    async function generar() {
+      clearInterval(timer);
+      listo = false;
+      $("cel-qr").classList.remove("vencido");
+      $("cel-vence").textContent = "";
+      const s = await movil.estado().catch(() => null);
+      if (!pintarEstado(s)) {
+        $("cel-qr").replaceChildren(el("p", { class: "vacio" }, s?.error ? tr("No hay conexión con el puente: {error}", { error: s.error }) : tr("No hay conexión con el puente. Revisá internet; Studio reintenta solo.")));
+        return;
+      }
+      $("cel-qr").replaceChildren(el("p", { class: "vacio" }, tr("Generando el código…")));
+      try {
+        const c = await movil.qr();
+        vence = c.vence;
+        $("cel-qr").replaceChildren(el("img", { src: c.qr, alt: tr("Código QR para vincular el celular"), width: "280", height: "280" }), el("code", { class: "cel-codigo" }, c.codigo));
+        cuenta();
+        timer = setInterval(cuenta, 1000);
+      } catch (err) {
+        $("cel-qr").replaceChildren(el("p", { class: "vacio" }, tr("No se pudo generar el código: {error}", { error: String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "") })));
+      }
+    }
+    // Cambios mientras está abierto: se vinculó un celular o volvió la conexión
+    movil?.onCambio?.((s) => {
+      if (!dlg.open) return;
+      if (pintarEstado(s) && !$("cel-qr").querySelector("img")) generar();
+    });
+    $("celular").onclick = () => {
+      vinculados = null;
+      dlg.showModal();
+      generar();
+    };
+    $("cel-otro").onclick = generar;
+    $("cel-cerrar").onclick = () => dlg.close();
+    dlg.addEventListener("close", () => clearInterval(timer));
+  }
+
+  // ── Tablero de proyectos ──────────────────────────────────────────────────
+  // Los textos (nombres, rutas, órdenes) van siempre con textContent: vienen de las carpetas, no de opensoma.
+  const SVG = "http://www.w3.org/2000/svg";
+  function el(tag, props = {}, ...hijos) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") n.className = v;
+      else if (k === "style") n.setAttribute("style", v);
+      else if (k.startsWith("on")) n[k] = v;
+      else n.setAttribute(k, v);
+    }
+    for (const h of hijos.flat()) if (h !== null && h !== undefined && h !== false) n.append(h instanceof Node ? h : String(h));
+    return n;
+  }
+  function svg(tag, attrs = {}) {
+    const n = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    return n;
+  }
+  const PALETA = ["#8b5cf6", "#f97316", "#14b8a6", "#ef4444", "#3b82f6", "#eab308", "#ec4899", "#22c55e", "#06b6d4", "#a3a3a3"];
+  const compacto = (n) => new Intl.NumberFormat(LOC, { notation: "compact", maximumFractionDigits: n < 1e4 ? 0 : 1 }).format(n);
+  const entero = (n) => new Intl.NumberFormat(LOC).format(Math.round(n));
+  const tiempo = (ms) => {
+    const m = Math.round(ms / 60000);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  };
+  const relativo = (iso) => {
+    if (!iso) return "";
+    const s = (Date.parse(iso) - Date.now()) / 1000;
+    const rtf = new Intl.RelativeTimeFormat(I18N.locale, { numeric: "auto" });
+    for (const [u, seg] of [["day", 86400], ["hour", 3600], ["minute", 60]]) if (Math.abs(s) >= seg) return rtf.format(Math.round(s / seg), u);
+    return tr("recién");
+  };
+  // Día corto: 24/10 en castellano, 10/24 en inglés
+  const diaCorto = (d) => (I18N.locale === "en" ? `${d.slice(5, 7)}/${d.slice(8)}` : `${d.slice(8)}/${d.slice(5, 7)}`);
+  const ESTADO_SESION = {
+    done: [tr("Terminada"), "ok"],
+    running: [tr("Trabajando"), "trabaja"],
+    starting: [tr("Arrancando"), "trabaja"],
+    waiting_approval: [tr("Espera tu aprobación"), "alerta"],
+    blocked: [tr("Bloqueada"), "alerta"],
+    stopped: [tr("Detenida"), "neutro"],
+    failed: [tr("Con error"), "mal"],
+  };
+
+  let recientes = [];
+  let resumen = null; // ruta → resumen del proyecto (consumo, sesiones, tareas)
+  const clave = (p) => String(p).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  const resumenDe = (r) => resumen?.get(clave(r.path)) ?? null;
+  // Color fijo por proyecto (el orden de la lista): el mismo en el gráfico, las barras y su tarjeta
+  const colorDe = (r) => PALETA[Math.max(0, recientes.indexOf(r)) % PALETA.length];
+
+  function pintar(list) {
+    recientes = list;
+    pintarTablero();
+  }
+
+  function pintarTablero() {
+    pintarFiltros();
+    pintarKpis();
+    pintarAtencion();
+    pintarEficiencia();
+    pintarKpisHerramientas();
+    pintarDetalle();
+    pintarProyectos();
+    pintarGraficos();
+  }
+
+  // ── Filtros: período, proyectos y herramientas (se recuerdan en esta PC) ──
+  const VISTA_INICIAL = { periodo: "30", proyectos: [], herramientas: [], apilar: "proyecto" };
+  const vista = (() => {
+    try {
+      return { ...VISTA_INICIAL, ...JSON.parse(localStorage.getItem("inicio.filtros") || "{}") };
+    } catch {
+      return { ...VISTA_INICIAL };
+    }
+  })();
+  function cambiar(cambios) {
+    Object.assign(vista, cambios);
+    try {
+      localStorage.setItem("inicio.filtros", JSON.stringify(vista));
+    } catch {
+      /* sin almacenamiento: los filtros duran hasta cerrar Studio */
+    }
+    pintarTablero();
+  }
+  const alternar = (lista, v) => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
+  const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+  // Consumo de todos los proyectos por día y herramienta (lo arma el motor: projects-overview.mjs → daily)
+  const todasLasFilas = () => recientes.flatMap((r) => (resumenDe(r)?.daily ?? []).map((f) => ({ ...f, r })));
+  // Días del período (hasta hoy); "Todo": desde el primer día con consumo
+  function diasDelPeriodo() {
+    const hoy = new Date();
+    let n = Number(vista.periodo);
+    if (!n) {
+      const primero = todasLasFilas().reduce((m, f) => (!m || f.d < m ? f.d : m), null);
+      n = primero ? Math.max(7, Math.round((Date.parse(diaDe(hoy)) - Date.parse(primero)) / 864e5) + 1) : 30;
+    }
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) out.push(diaDe(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - i)));
+    return out;
+  }
+  const textoPeriodo = () => (vista.periodo === "todo" ? tr("todo el historial") : tr("últimos {n} días", { n: vista.periodo }));
+  const periodoCorto = () => (vista.periodo === "todo" ? tr("todo") : tr("{n} días", { n: vista.periodo }));
+  const proyectoVisible = (r) => !vista.proyectos.length || vista.proyectos.includes(clave(r.path));
+  // Filas del período con los filtros. todasLasHerramientas: sin el filtro de herramienta (sus tarjetas muestran todas)
+  function filas({ todasLasHerramientas = false } = {}) {
+    const desde = diasDelPeriodo()[0];
+    return todasLasFilas().filter((f) => f.d >= desde && proyectoVisible(f.r) && (todasLasHerramientas || !vista.herramientas.length || vista.herramientas.includes(f.t)));
+  }
+  function sumar(fs) {
+    const s = { tok: 0, in: 0, out: 0, cr: 0, cw: 0, calls: 0, fail: 0, ms: 0, cred: {} };
+    for (const f of fs) {
+      for (const k of ["tok", "in", "out", "cr", "cw", "calls", "fail", "ms"]) s[k] += f[k];
+      for (const [u, a] of Object.entries(f.cred)) s.cred[u] = (s.cred[u] ?? 0) + a;
+    }
+    return s;
+  }
+  const nombreTool = (id) => info[id]?.nombre ?? id;
+  const colorTool = (id) => info[id]?.color ?? PALETA[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETA.length];
+  const cantidad = (a) => (a < 10 ? new Intl.NumberFormat(LOC, { maximumFractionDigits: 2 }).format(a) : entero(a));
+  // Créditos de varias unidades: «42 créditos de Kiro · 21 solicitudes premium»
+  const creditoTexto = (cred) =>
+    Object.entries(cred)
+      .map(([u, a]) => `${cantidad(a)} ${u.split(" (")[0]}`)
+      .join(" · ");
+  function logoChico(id) {
+    const t = info[id];
+    if (t?.logo) return el("img", { src: `tools/${t.logo}`, alt: "", class: id === "ollama" ? "invertir" : "" });
+    return t ? logoDe(t) : el("i", { style: `background:${colorTool(id)};border-radius:3px` });
+  }
+
+  function pintarFiltros() {
+    for (const b of $("f-periodo").children) b.classList.toggle("activo", b.dataset.p === vista.periodo);
+    for (const b of $("f-apilar").children) b.classList.toggle("activo", b.dataset.a === vista.apilar);
+    $("f-proyectos").replaceChildren(
+      ...recientes
+        .filter((r) => r.initialized)
+        .map((r) => {
+          const k = clave(r.path);
+          const b = el("button", { class: "pastilla" + (vista.proyectos.includes(k) ? " activa" : ""), title: r.path, "aria-pressed": String(vista.proyectos.includes(k)) }, el("i", { style: `background:${colorDe(r)}` }), r.name);
+          b.onclick = () => cambiar({ proyectos: alternar(vista.proyectos, k) });
+          return b;
+        }),
+    );
+    const tools = [...new Set(todasLasFilas().map((f) => f.t))].sort((a, b) => nombreTool(a).localeCompare(nombreTool(b)));
+    $("f-herramientas").replaceChildren(
+      ...tools.map((t) => {
+        const b = el("button", { class: "pastilla" + (vista.herramientas.includes(t) ? " activa" : ""), "aria-pressed": String(vista.herramientas.includes(t)) }, logoChico(t), nombreTool(t));
+        b.onclick = () => cambiar({ herramientas: alternar(vista.herramientas, t) });
+        return b;
+      }),
+    );
+    if (!tools.length) $("f-herramientas").append(el("span", { class: "tenue", style: "font-size:12px" }, resumen ? tr("sin consumo todavía") : "…"));
+    $("f-limpiar").hidden = !(vista.proyectos.length || vista.herramientas.length);
+    const extra = [vista.proyectos.length ? tr("{n, plural, one {# proyecto} other {# proyectos}}", { n: vista.proyectos.length }) : null, vista.herramientas.length ? vista.herramientas.map(nombreTool).join(", ") : null].filter(Boolean);
+    for (const p of document.querySelectorAll("[data-periodo]")) p.textContent = p.dataset.periodo.replace("{p}", textoPeriodo()) + (extra.length ? ` · ${extra.join(" · ")}` : "");
+  }
+
+  function kpi(rotulo, valor, pista, extra, cambio = null) {
+    return el(
+      "div",
+      { class: "kpi" + (resumen ? "" : " cargando") },
+      el("div", { class: "rotulo" }, rotulo, resumen ? cambio : null),
+      el("div", { class: "valor", title: String(valor) }, resumen ? valor : "—"),
+      el("div", { class: "pista" }, resumen ? pista : tr("calculando…")),
+      extra,
+    );
+  }
+
+  // Días del período anterior del mismo largo (para comparar). "Todo": no hay con qué comparar.
+  function diasAnteriores() {
+    if (vista.periodo === "todo") return null;
+    const dias = diasDelPeriodo();
+    const [a, m, d] = dias[0].split("-").map(Number);
+    const out = [];
+    for (let i = dias.length; i >= 1; i--) out.push(diaDe(new Date(a, m - 1, d - i)));
+    return out;
+  }
+  /**
+   * Cuánto cambió un número frente al período anterior: «+35%», «−3 pts» (porcentajes) o «×12». Verde o rojo solo si
+   * subir es claramente bueno (mejor: "sube") o malo ("baja"); tokens y llamadas quedan neutros (dependen de cuánto se
+   * trabajó).
+   */
+  function cambio(actual, antes, { mejor = null, puntos = false } = {}) {
+    if (actual === null || antes === null || antes === undefined || !resumen) return null;
+    const dias = diasAnteriores();
+    if (!dias) return null;
+    let dif;
+    let texto;
+    if (puntos) {
+      dif = (actual - antes) * 100;
+      if (Math.abs(dif) < 0.5) texto = "=";
+      else texto = `${dif > 0 ? "+" : "−"}${Math.abs(Math.round(dif))} pts`;
+    } else {
+      if (!antes) return actual ? el("span", { class: "cambio neutro", title: tr("frente a los {n} días anteriores", { n: dias.length }) }, tr("nuevo")) : null;
+      dif = (actual - antes) / antes;
+      texto = Math.abs(dif) < 0.005 ? "=" : Math.abs(dif) >= 10 ? `×${Math.round(actual / antes)}` : `${dif > 0 ? "+" : "−"}${Math.abs(Math.round(dif * 100))}%`;
+    }
+    // «=»: sin cambio (se muestra «igual» en el idioma de Studio)
+    const igual = texto === "=";
+    const tono = igual || !mejor ? "neutro" : (mejor === "sube") === dif > 0 ? "bien" : "mal";
+    return el("span", { class: `cambio ${tono}`, title: tr("frente a los {n} días anteriores", { n: dias.length }) }, igual ? tr("igual") : texto);
+  }
+  // Filas de un rango de días (con los filtros de proyecto y herramienta)
+  function filasEntre(dias) {
+    if (!dias) return [];
+    const set = new Set(dias);
+    return todasLasFilas().filter((f) => set.has(f.d) && proyectoVisible(f.r) && (!vista.herramientas.length || vista.herramientas.includes(f.t)));
+  }
+
+  function pintarKpis() {
+    const s = sumar(filas());
+    const desde = diasDelPeriodo()[0];
+    const rs = recientes.filter((r) => r.initialized && proyectoVisible(r));
+    const runs = rs.flatMap((r) => resumenDe(r)?.runs ?? []);
+    // Sesiones y tareas: las que arrancaron en el período (no dependen de la herramienta)
+    const enPeriodo = runs.filter((x) => x.day && x.day >= desde);
+    const tareas = enPeriodo.reduce((a, x) => a + x.tasksDone, 0);
+    const tareasTotal = enPeriodo.reduce((a, x) => a + x.tasksTotal, 0);
+    const activas = runs.filter((x) => x.active).length;
+    const pct = tareasTotal ? Math.round((tareas / tareasTotal) * 100) : 0;
+    // El período anterior del mismo largo, con los mismos filtros
+    const antes = diasAnteriores();
+    const p = antes ? sumar(filasEntre(antes)) : null;
+    const sesionesAntes = antes ? runs.filter((x) => x.day && x.day >= antes[0] && x.day <= antes.at(-1)).length : null;
+    const conAntes = p && (p.calls || sesionesAntes);
+    $("kpis").replaceChildren(
+      kpi(tr("Proyectos"), entero(rs.length), tr("{n} con equipo", { n: rs.filter((r) => r.hasTeam).length })),
+      kpi(tr("Sesiones · {period}", { period: periodoCorto() }), entero(enPeriodo.length), activas ? tr("{n} trabajando ahora", { n: activas }) : tr("ninguna trabajando ahora"), null, conAntes ? cambio(enPeriodo.length, sesionesAntes) : null),
+      kpi(tr("Tareas hechas"), tareasTotal ? `${pct}%` : "—", tr("{a} de {b}", { a: entero(tareas), b: entero(tareasTotal) }), resumen && tareasTotal ? el("div", { class: "barra" }, el("span", { style: `width:${pct}%;background:var(--ok)` })) : null),
+      kpi(tr("Tokens · {period}", { period: periodoCorto() }), compacto(s.tok), tr("{n} llamadas a la IA", { n: entero(s.calls) }), null, conAntes ? cambio(s.tok, p.tok) : null),
+      kpi(tr("Tiempo de IA · {period}", { period: periodoCorto() }), tiempo(s.ms), tr("lo que trabajaron los agentes"), null, conAntes ? cambio(s.ms, p.ms) : null),
+      kpi(tr("Llamadas con error"), entero(s.fail), s.calls ? tr("{pct}% del total", { pct: porcentaje((s.fail / s.calls) * 100).replace("%", "") }) : tr("sin llamadas"), null, conAntes && s.calls && p.calls ? cambio(s.fail / s.calls, p.fail / p.calls, { mejor: "baja", puntos: true }) : null),
+    );
+  }
+
+  // Una tarjeta por herramienta con su consumo del período: tocarla filtra todo por ella (y otra vez, la suelta)
+  function pintarKpisHerramientas() {
+    const cont = $("kpis-herramientas");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Calculando…")));
+    const por = new Map();
+    for (const f of filas({ todasLasHerramientas: true })) por.set(f.t, [...(por.get(f.t) ?? []), f]);
+    const lista = [...por].map(([t, fs]) => [t, sumar(fs)]).sort((a, b) => b[1].tok - a[1].tok || b[1].calls - a[1].calls);
+    if (!lista.length) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Sin consumo de IA en el período.")));
+    cont.replaceChildren(
+      ...lista.map(([t, s]) => {
+        const elegida = vista.herramientas.includes(t);
+        const b = el(
+          "button",
+          { class: "kpi-herramienta" + (elegida ? " elegida" : "") + (vista.herramientas.length && !elegida ? " apagada" : ""), style: `--marca:${colorTool(t)}`, "aria-pressed": String(elegida), title: tr("Ver el consumo de {tool}", { tool: nombreTool(t) }) },
+          el("div", { class: "cab" }, logoChico(t), el("span", {}, nombreTool(t))),
+          el("div", { class: "valor" }, s.tok ? compacto(s.tok) : "—"),
+          el("div", { class: "pista" }, s.tok ? tr("tokens · {n} llamadas", { n: entero(s.calls) }) : tr("{n} llamadas · no informa tokens", { n: entero(s.calls) })),
+          el("div", { class: "cred" }, Object.keys(s.cred).length ? creditoTexto(s.cred) : tr("sin créditos informados")),
+        );
+        b.onclick = () => cambiar({ herramientas: elegida && vista.herramientas.length === 1 ? [] : [t] });
+        return b;
+      }),
+    );
+  }
+
+  const cifra = (v, r) => el("div", {}, el("b", {}, v), el("span", {}, r));
+  // Detalle de una herramienta (cuando el filtro tiene una sola): uso, tokens por tipo, créditos y por proyecto
+  function pintarDetalle() {
+    const cont = $("detalle-herramienta");
+    const t = vista.herramientas.length === 1 ? vista.herramientas[0] : null;
+    if (!resumen || !t) return (cont.hidden = true);
+    const fs = filas();
+    const s = sumar(fs);
+    const cerrar = el("button", { class: "chico" }, tr("Ver todas las herramientas"));
+    cerrar.onclick = () => cambiar({ herramientas: [] });
+    const partes = PARTES.map(([k, n, c]) => [n, s[k], c]);
+    const maxParte = Math.max(...partes.map((p) => p[1]), 1);
+    const porProyecto = new Map();
+    const campo = s.tok ? "tok" : "calls";
+    for (const f of fs) porProyecto.set(f.r, (porProyecto.get(f.r) ?? 0) + f[campo]);
+    const proyectos = [...porProyecto].sort((a, b) => b[1] - a[1]);
+    const maxProyecto = Math.max(...proyectos.map((x) => x[1]), 1);
+    const cred = Object.entries(s.cred);
+    const nota = (txt) => el("p", { class: "tenue", style: "font-size:12px" }, txt);
+    cont.hidden = false;
+    cont.replaceChildren(
+      el("div", { class: "detalle-cab" }, logoChico(t), el("div", {}, el("h3", {}, nombreTool(t)), el("p", { class: "sub", style: "margin:0" }, textoPeriodo())), cerrar),
+      el(
+        "div",
+        { class: "detalle-grilla" },
+        el("div", {}, el("h4", {}, tr("Uso")), el("div", { class: "cifras" }, cifra(s.tok ? compacto(s.tok) : "—", tr("tokens")), cifra(entero(s.calls), tr("llamadas")), cifra(entero(s.fail), tr("con error")), cifra(tiempo(s.ms), tr("tiempo de IA")))),
+        el(
+          "div",
+          {},
+          el("h4", {}, tr("Tokens por tipo")),
+          s.tok
+            ? el("div", { class: "partes" }, ...partes.map(([n, v, c]) => el("div", { class: "fila" }, el("span", {}, n), el("span", { class: "v" }, compacto(v)), el("div", { class: "barra" }, el("span", { style: `width:${(v / maxParte) * 100}%;background:${c}` })))))
+            : nota(tr("Esta herramienta no informa tokens: su uso se ve en llamadas y créditos.")),
+        ),
+        el("div", {}, el("h4", {}, tr("Créditos")), cred.length ? el("div", { class: "creditos" }, ...cred.map(([u, a]) => el("div", {}, el("span", {}, u), el("span", {}, cantidad(a))))) : nota(tr("Sin créditos en el período (o la herramienta no los informa)."))),
+        el(
+          "div",
+          {},
+          el("h4", {}, tr("Por proyecto")),
+          el(
+            "div",
+            { class: "lista-barras" },
+            ...proyectos.slice(0, 6).map(([r, v]) => el("div", { class: "fila" }, el("span", { class: "n" }, el("i", { style: `background:${colorDe(r)}` }), r.name), el("span", { class: "v" }, `${compacto(v)} ${campo === "tok" ? tr("tokens") : tr("llamadas")}`), el("div", { class: "barra" }, el("span", { style: `width:${(v / maxProyecto) * 100}%;background:${colorDe(r)}` })))),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Curva de consumo de un proyecto (30 días) para su tarjeta
+  function sparkline(valores, color) {
+    const w = 300, h = 48, max = Math.max(...valores, 1);
+    const pts = valores.map((v, i) => [(i / Math.max(1, valores.length - 1)) * w, h - 3 - (v / max) * (h - 8)]);
+    const linea = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    const s = svg("svg", { class: "spark", viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", "aria-hidden": "true" });
+    const id = `g${Math.random().toString(36).slice(2)}`;
+    const defs = svg("defs");
+    const g = svg("linearGradient", { id, x1: "0", x2: "0", y1: "0", y2: "1" });
+    g.append(svg("stop", { offset: "0%", "stop-color": color, "stop-opacity": ".35" }), svg("stop", { offset: "100%", "stop-color": color, "stop-opacity": "0" }));
+    defs.append(g);
+    s.append(defs, svg("path", { d: `${linea} L${w},${h} L0,${h} Z`, fill: `url(#${id})` }), svg("path", { d: linea, fill: "none", stroke: color, "stroke-width": "2", "vector-effect": "non-scaling-stroke", "stroke-linejoin": "round" }));
+    return s;
+  }
+
+  /** Bloque de la sesión en curso en la tarjeta de su proyecto: avance de sus tareas y quién trabaja ahora. */
+  function enCurso(c) {
+    const espera = c.status === "waiting_approval";
+    const hechas = c.tasksTotal ? (c.tasksDone / c.tasksTotal) * 100 : 0;
+    const enMarcha = c.tasksTotal ? (c.tasksRunning / c.tasksTotal) * 100 : 0;
+    return el(
+      "div",
+      { class: "en-curso" + (espera ? " espera" : ""), title: c.title },
+      el("div", { class: "cab" }, el("span", { class: "pulso" }), el("b", {}, espera ? tr("Espera tu aprobación") : tr("Sesión en curso")), el("span", { class: "cuando" }, tr("empezó {when}", { when: relativo(c.startedAt) }))),
+      el("div", { class: "t" }, c.title),
+      c.tasksTotal
+        ? [
+            el("div", { class: "barra" }, el("span", { style: `width:${hechas}%;background:var(--ok)` }), el("span", { class: "en-marcha", style: `width:${enMarcha}%` })),
+            el("div", { class: "pista" }, `${tr("{a} de {b} tareas hechas", { a: c.tasksDone, b: c.tasksTotal })}${c.tasksRunning ? ` · ${tr("{n} en curso", { n: c.tasksRunning })}` : ""}`),
+          ]
+        : el("div", { class: "pista" }, espera ? tr("Abrí el proyecto para aprobar y que siga.") : tr("Todavía armando las tareas…")),
+      ...(c.working ?? []).map((w) =>
+        el("div", { class: "quien" }, logoChico(w.tool), el("span", { class: "rol" }, w.role), w.task ? el("span", { class: "tarea" }, w.task) : null, el("span", { class: "cuando" }, relativo(w.since))),
+      ),
+    );
+  }
+
+  function tarjetaProyecto(r) {
+    const o = resumenDe(r);
+    const color = colorDe(r);
+    const etiqueta = !r.initialized ? tr("sin preparar") : r.hasTeam ? tr("con equipo") : tr("sin equipo");
+    const quitar = el("button", { class: "chico", title: tr("Quitar de la lista (no borra nada)") }, tr("Quitar"));
+    quitar.onclick = async (e) => {
+      e.stopPropagation();
+      pintar(await studio.forget(r.path));
+    };
+    const abrirBtn = el("button", { class: "chico principal" }, tr("Abrir"));
+    const activo = (o?.sessions.active ?? 0) > 0;
+    const card = el(
+      "article",
+      { class: "proyecto" + (activo ? " activo" : "") + (!r.initialized ? " sin-preparar" : ""), style: `--color:${color}`, tabindex: "0", role: "button", title: r.path },
+      el(
+        "header",
+        {},
+        el("div", { class: "tit" }, el("div", { class: "nombre" }, r.name), el("div", { class: "ruta" }, r.path)),
+        !activo
+          ? el("span", { class: "etiqueta" }, etiqueta)
+          : o.current?.some((c) => c.status !== "waiting_approval")
+            ? el("span", { class: "estado-s trabaja" }, tr("Trabajando"))
+            : el("span", { class: "estado-s alerta" }, tr("Espera tu aprobación")),
+      ),
+    );
+    if (!r.initialized) {
+      card.append(el("p", { class: "nota" }, tr("Todavía no tiene opensoma: abrilo para prepararlo.")));
+    } else if (!o) {
+      card.append(el("p", { class: "nota" }, resumen ? tr("No se pudo leer su actividad.") : tr("Calculando su actividad…")));
+    } else {
+      const pct = o.tasks.total ? (o.tasks.done / o.tasks.total) * 100 : 0;
+      card.append(
+        el(
+          "div",
+          { class: "mini" },
+          el("div", {}, el("b", {}, compacto(o.consumption.tokens)), el("span", {}, tr("tokens · 30 días"))),
+          el("div", {}, el("b", {}, entero(o.sessions.total)), el("span", {}, o.sessions.withProblems ? tr("sesiones · {n} con problemas", { n: o.sessions.withProblems }) : tr("sesiones"))),
+          el("div", {}, el("b", {}, `${o.tasks.done}/${o.tasks.total}`), el("span", {}, tr("tareas hechas"))),
+        ),
+        sparkline(o.consumption.byDay, color),
+        el("div", { class: "barra", title: tr("{pct}% de las tareas hechas (todas las sesiones)", { pct: Math.round(pct) }) }, el("span", { style: `width:${pct}%;background:${pct === 100 ? "var(--ok)" : "var(--accent)"}` })),
+      );
+      // Sesión en curso: su propio avance y quién está trabajando ahora (se actualiza cada 15 s mientras trabaja)
+      for (const c of o.current ?? []) card.append(enCurso(c));
+      const u = o.sessions.last;
+      if (o.current?.length) {
+        /* la última sesión es la que está en curso: ya se ve arriba */
+      } else if (u) {
+        const [txt, cls] = ESTADO_SESION[u.status] ?? [u.status, "neutro"];
+        card.append(el("div", { class: "ultima", title: u.title }, el("span", { class: `estado-s ${cls}` }, txt), el("span", { class: "t" }, u.title), el("span", { class: "cuando" }, relativo(u.updatedAt))));
+      } else card.append(el("p", { class: "nota" }, tr("Todavía sin sesiones.")));
+    }
+    card.append(el("div", { class: "pie-tarjeta" }, el("div", { class: "equipos" }, ...(o?.sessions.teams ?? []).slice(0, 6).map((t) => el("span", { class: "chip" }, t))), abrirBtn, quitar));
+    card.onclick = () => abrir(r.path);
+    card.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && e.target === card && (e.preventDefault(), abrir(r.path));
+    return card;
+  }
+
+  function pintarProyectos() {
+    const cont = $("recientes");
+    $("contador-proyectos").textContent = recientes.length ? tr("{n} en esta PC", { n: recientes.length }) : "";
+    if (!recientes.length) {
+      cont.replaceChildren(el("p", { class: "vacio" }, tr("Todavía no abriste ningún proyecto: tocá «Abrir carpeta…» o «Nuevo proyecto…».")));
+      return;
+    }
+    // Primero los que trabajan; después por la última actividad
+    const orden = [...recientes].sort((a, b) => {
+      const oa = resumenDe(a), ob = resumenDe(b);
+      return (ob?.sessions.active ?? 0) - (oa?.sessions.active ?? 0) || String(ob?.lastAt ?? b.openedAt ?? "").localeCompare(String(oa?.lastAt ?? a.openedAt ?? ""));
+    });
+    cont.replaceChildren(...orden.map(tarjetaProyecto));
+  }
+
+  function mostrarTooltip(e, titulo, filas) {
+    const t = $("tooltip");
+    t.replaceChildren(el("b", {}, titulo), ...filas.map(([c, n, v]) => el("div", {}, el("i", { style: `background:${c}` }), el("span", {}, n), el("span", {}, v))));
+    t.hidden = false;
+    const x = Math.min(e.clientX + 14, window.innerWidth - t.offsetWidth - 8);
+    const y = Math.min(e.clientY + 14, window.innerHeight - t.offsetHeight - 8);
+    t.style.left = `${x}px`;
+    t.style.top = `${y}px`;
+  }
+  const ocultarTooltip = () => ($("tooltip").hidden = true);
+
+  // Series del gráfico por día: una por proyecto o por herramienta (según "apilar"), con los filtros aplicados
+  function seriesPorDia(dias, campo = "tok") {
+    const idx = new Map(dias.map((d, i) => [d, i]));
+    const m = new Map();
+    const porHerramienta = vista.apilar === "herramienta";
+    for (const f of filas()) {
+      const i = idx.get(f.d);
+      if (i === undefined) continue;
+      const k = porHerramienta ? f.t : clave(f.r.path);
+      if (!m.has(k)) m.set(k, { nombre: porHerramienta ? nombreTool(f.t) : f.r.name, color: porHerramienta ? colorTool(f.t) : colorDe(f.r), valores: dias.map(() => 0) });
+      m.get(k).valores[i] += f[campo];
+    }
+    const total = (s) => s.valores.reduce((a, v) => a + v, 0);
+    return [...m.values()].filter((s) => total(s) > 0).sort((a, b) => total(b) - total(a));
+  }
+
+  // Barras apiladas por día
+  function pintarDias() {
+    const cont = $("grafico-dias");
+    if (!resumen) {
+      $("leyenda-dias").replaceChildren();
+      return cont.replaceChildren(el("div", { class: "vacio-grafico" }, tr("Calculando el consumo…")));
+    }
+    const dias = diasDelPeriodo();
+    // Si con estos filtros nadie informa tokens (Kiro, Kilo…), se ven las llamadas por día
+    let unidad = "tokens";
+    let series = seriesPorDia(dias);
+    if (!series.length) (unidad = "llamadas"), (series = seriesPorDia(dias, "calls"));
+    $("leyenda-dias").replaceChildren(
+      ...(unidad === "llamadas" ? [el("span", { style: "color:var(--warn-text)" }, tr("Llamadas por día: estas herramientas no informan tokens"))] : []),
+      ...series.map((s) => el("span", {}, el("i", { style: `background:${s.color}` }), s.nombre)),
+    );
+    if (!series.length) return cont.replaceChildren(el("div", { class: "vacio-grafico" }, tr("Sin consumo de IA con estos filtros.")));
+    const W = Math.max(320, cont.clientWidth), H = cont.clientHeight || 260;
+    const izq = 46, abajo = 22, arriba = 8;
+    const totalDia = dias.map((_, i) => series.reduce((a, s) => a + s.valores[i], 0));
+    const max = Math.max(...totalDia, 1);
+    // Escala "redonda": 1, 2 o 5 por potencia de 10
+    const paso = (() => {
+      const crudo = max / 4, p = 10 ** Math.floor(Math.log10(crudo)), m = crudo / p;
+      return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+    })();
+    const tope = Math.ceil(max / paso) * paso;
+    const y = (v) => arriba + (H - arriba - abajo) * (1 - v / tope);
+    const ancho = (W - izq) / dias.length;
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": tr("Tokens por día, {period}", { period: textoPeriodo() }) });
+    for (let v = 0; v <= tope + 1e-9; v += paso) {
+      s.append(svg("line", { class: "guia", x1: izq, x2: W, y1: y(v), y2: y(v) }));
+      const t = svg("text", { x: izq - 8, y: y(v) + 4, "text-anchor": "end" });
+      t.textContent = compacto(v);
+      s.append(t);
+    }
+    const cada = Math.ceil(dias.length / Math.max(2, Math.floor((W - izq) / 70)));
+    dias.forEach((d, i) => {
+      const x = izq + i * ancho;
+      let base = 0;
+      for (const ser of series) {
+        const v = ser.valores[i];
+        if (!v) continue;
+        s.append(svg("rect", { x: x + ancho * 0.18, width: Math.max(1, ancho * 0.64), y: y(base + v), height: Math.max(0, y(base) - y(base + v)), fill: ser.color, rx: base ? 0 : 2 }));
+        base += v;
+      }
+      if ((dias.length - 1 - i) % cada === 0) {
+        const t = svg("text", { x: x + ancho / 2, y: H - 6, "text-anchor": "middle" });
+        t.textContent = diaCorto(d);
+        s.append(t);
+      }
+      const zona = svg("rect", { class: "columna-hover", x, y: arriba, width: ancho, height: H - arriba - abajo });
+      zona.addEventListener("mousemove", (e) =>
+        mostrarTooltip(e, `${diaCorto(d)} · ${compacto(totalDia[i])} ${unidad === "tokens" ? tr("tokens") : tr("llamadas")}`, series.filter((ser) => ser.valores[i]).map((ser) => [ser.color, ser.nombre, compacto(ser.valores[i])])),
+      );
+      zona.addEventListener("mouseleave", ocultarTooltip);
+      s.append(zona);
+    });
+    cont.replaceChildren(s);
+  }
+
+  // Torta de tokens por herramienta (con los filtros) y su leyenda
+  function pintarHerramientas() {
+    const cont = $("por-herramienta");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "nota tenue" }, tr("Calculando…")));
+    const fs = filas();
+    const campo = fs.some((f) => f.tok > 0) ? "tok" : "calls";
+    const unidad = campo === "tok" ? tr("tokens") : tr("llamadas");
+    const m = new Map();
+    for (const f of fs) m.set(f.t, (m.get(f.t) ?? 0) + f[campo]);
+    const lista = [...m].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const total = lista.reduce((a, [, v]) => a + v, 0);
+    if (!total) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Sin consumo con estos filtros.")));
+    const R = 52, C = 2 * Math.PI * R;
+    const s = svg("svg", { class: "torta", viewBox: "0 0 132 132", role: "img", "aria-label": tr("Tokens por herramienta") });
+    s.append(svg("circle", { cx: 66, cy: 66, r: R, fill: "none", stroke: "var(--sunk)", "stroke-width": 16 }));
+    let acum = 0;
+    for (const [id, v] of lista) {
+      const largo = (v / total) * C;
+      const arco = svg("circle", { cx: 66, cy: 66, r: R, fill: "none", stroke: colorTool(id), "stroke-width": 16, "stroke-dasharray": `${Math.max(0, largo - (lista.length > 1 ? 1.5 : 0))} ${C}`, "stroke-dashoffset": -acum, transform: "rotate(-90 66 66)", style: "cursor:pointer" });
+      arco.addEventListener("mousemove", (e) => mostrarTooltip(e, nombreTool(id), [[colorTool(id), unidad, `${compacto(v)} · ${Math.round((v / total) * 100)}%`]]));
+      arco.addEventListener("mouseleave", ocultarTooltip);
+      arco.addEventListener("click", () => cambiar({ herramientas: [id] }));
+      s.append(arco);
+      acum += largo;
+    }
+    const centro = svg("text", { x: 66, y: 66, "text-anchor": "middle", class: "centro-valor" });
+    centro.textContent = compacto(total);
+    const sub = svg("text", { x: 66, y: 82, "text-anchor": "middle" });
+    sub.textContent = unidad;
+    s.append(centro, sub);
+    const leyenda = el(
+      "div",
+      { class: "torta-leyenda" },
+      ...lista.slice(0, 7).map(([id, v]) => el("div", {}, el("i", { style: `background:${colorTool(id)}` }), el("span", { class: "n" }, nombreTool(id)), el("span", { class: "p" }, `${Math.round((v / total) * 100)}%`))),
+    );
+    cont.replaceChildren(s, leyenda);
+  }
+
+  // Barras por proyecto y créditos usados (sumados por unidad: cada herramienta cuenta distinto), con los filtros
+  function pintarPorProyecto() {
+    const cont = $("por-proyecto");
+    if (!resumen) {
+      $("creditos").replaceChildren();
+      return cont.replaceChildren(el("p", { class: "nota tenue" }, tr("Calculando…")));
+    }
+    const desde = diasDelPeriodo()[0];
+    const fs = filas();
+    const campo = fs.some((f) => f.tok > 0) ? "tok" : "calls";
+    const por = new Map();
+    for (const f of fs) por.set(f.r, (por.get(f.r) ?? 0) + f[campo]);
+    const lista = [...por].sort((a, b) => b[1] - a[1]);
+    const max = Math.max(...lista.map((x) => x[1]), 1);
+    const sesiones = (r) => (resumenDe(r)?.runs ?? []).filter((x) => x.day && x.day >= desde).length;
+    cont.replaceChildren(
+      ...(lista.length
+        ? lista.slice(0, 8).map(([r, v]) =>
+            el(
+              "div",
+              { class: "fila" },
+              el("span", { class: "n" }, el("i", { style: `background:${colorDe(r)}` }), r.name),
+              el("span", { class: "v" }, `${compacto(v)}${campo === "calls" ? ` ${tr("llamadas")}` : ""} · ${tr("{n} ses.", { n: sesiones(r) })}`),
+              el("div", { class: "barra" }, el("span", { style: `width:${(v / max) * 100}%;background:${colorDe(r)}` })),
+            ),
+          )
+        : [el("p", { class: "tenue", style: "font-size:12px" }, tr("Sin consumo con estos filtros."))]),
+    );
+    const cred = sumar(fs).cred;
+    $("creditos").replaceChildren(
+      ...(Object.keys(cred).length ? [el("div", {}, el("span", { style: "font-weight:600;color:var(--text)" }, tr("Créditos · {period}", { period: periodoCorto() })), el("span", {}))] : []),
+      ...Object.entries(cred).map(([u, a]) => el("div", {}, el("span", {}, u), el("span", {}, cantidad(a)))),
+    );
+  }
+
+  // ── Lo que necesita tu atención (de todos los proyectos) ──────────────────
+  // Lo arma el motor por proyecto (projects-overview.mjs → attention); acá se juntan, con los filtros de proyecto
+  // [rótulo, tono, cuántas hay («2 consultas»)]
+  const ATENCION = {
+    aprobacion: [tr("Aprobación"), "alerta", (n) => tr("{n, plural, one {# aprobación} other {# aprobaciones}}", { n })],
+    consulta: [tr("Consulta"), "trabaja", (n) => tr("{n, plural, one {# consulta} other {# consultas}}", { n })],
+    frenada: [tr("Frenada"), "mal", (n) => tr("{n, plural, one {# frenada} other {# frenadas}}", { n })],
+    consumo: [tr("Consumo alto"), "mal", (n) => tr("{n, plural, one {# consumo alto} other {# consumos altos}}", { n })],
+  };
+  const POR_PAGINA_ATENCION = 6;
+  let paginaAtencion = 1;
+  function pintarAtencion() {
+    const items = recientes
+      .filter((r) => r.initialized && proyectoVisible(r))
+      .flatMap((r) => (resumenDe(r)?.attention ?? []).map((a) => ({ ...a, r })))
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    $("atencion").hidden = !items.length;
+    if (!items.length) return;
+    const paginas = Math.max(1, Math.ceil(items.length / POR_PAGINA_ATENCION));
+    paginaAtencion = Math.min(paginaAtencion, paginas);
+    const cuenta = Object.entries(ATENCION)
+      .map(([k, [, , contar]]) => [contar, items.filter((a) => a.kind === k).length])
+      .filter(([, n]) => n)
+      .map(([contar, n]) => contar(n));
+    $("atencion-cuenta").textContent = cuenta.join(" · ");
+    $("atencion-lista").replaceChildren(
+      ...items.slice((paginaAtencion - 1) * POR_PAGINA_ATENCION, paginaAtencion * POR_PAGINA_ATENCION).map((a) => {
+        const [txt, tono] = ATENCION[a.kind] ?? [a.kind, "neutro"];
+        const li = el(
+          "li",
+          { tabindex: "0", role: "button", title: tr("Abrir la sesión en {project}", { project: a.r.name }) },
+          el("span", { class: `estado-s ${tono}` }, txt),
+          el(
+            "div",
+            { class: "atencion-texto" },
+            el("div", { class: "atencion-titulo" }, el("i", { style: `background:${colorDe(a.r)}` }), el("strong", {}, a.r.name), " · ", a.title),
+            el("div", { class: "atencion-detalle" }, a.text),
+          ),
+          el("span", { class: "tenue atencion-cuando" }, relativo(a.at)),
+        );
+        const ir = () => studio.open(a.r.path, `/sessions/${a.run}`);
+        li.onclick = ir;
+        li.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), ir());
+        return li;
+      }),
+    );
+    const pag = $("atencion-paginas");
+    pag.hidden = paginas <= 1;
+    if (paginas > 1) {
+      const desde = (paginaAtencion - 1) * POR_PAGINA_ATENCION + 1;
+      const ant = el("button", { class: "chico", "aria-label": tr("Página anterior") }, "‹");
+      const sig = el("button", { class: "chico", "aria-label": tr("Página siguiente") }, "›");
+      ant.disabled = paginaAtencion === 1;
+      sig.disabled = paginaAtencion === paginas;
+      ant.onclick = () => ((paginaAtencion -= 1), pintarAtencion());
+      sig.onclick = () => ((paginaAtencion += 1), pintarAtencion());
+      pag.replaceChildren(el("span", { class: "tenue" }, tr("{from}–{to} de {total}", { from: desde, to: Math.min(paginaAtencion * POR_PAGINA_ATENCION, items.length), total: items.length })), ant, sig);
+    }
+  }
+
+  // ── Otros pisos: las demás PCs de la cuenta (solo mirar) ──────────────────
+  // Studio las lee por el puente, como el celular (studio:pisos, studio:piso-pedido). Tocar una sesión la abre en la
+  // Oficina de un proyecto de esta PC (?piso=<pc>&proyecto=<id>&run=<id>): la Oficina necesita un panel abierto
+  let timerPisos = null;
+  async function cargarPisos() {
+    clearTimeout(timerPisos);
+    let r = null;
+    try {
+      r = await studio.pisos?.lista();
+    } catch {
+      r = null;
+    }
+    const pisos = r?.pisos ?? [];
+    // Sin otras PCs, la tarjeta igual se ve y dice cómo vincularlas: si no, nada indica dónde se hace
+    $("pisos").hidden = !studio.pisos;
+    if (!pisos.length) {
+      const como = r?.cuenta
+        ? tr("Entraste como {account}. En tus otras PCs abrí Studio, un proyecto → Configuración → Mobile → «Tu cuenta de opensoma» y entrá con el mismo email: aparecen acá.", { account: r.cuenta })
+        : tr("Para mirar las sesiones de tus otras PCs, entrá con el mismo email en cada una: abrí un proyecto → Configuración → Mobile → «Tu cuenta de opensoma».");
+      $("pisos-cuenta").textContent = r?.error ? tr("No se pudieron leer") : tr("Ninguna vinculada");
+      $("pisos-lista").replaceChildren(el("li", { class: "piso-cab", style: "cursor:default" }, el("div", { class: "atencion-texto" }, el("div", { class: "atencion-detalle" }, r?.error ?? como))));
+      timerPisos = setTimeout(() => (document.hidden ? null : cargarPisos()), 60_000);
+      return;
+    }
+    // Lo de cada PC conectada: el mismo resumen de proyectos de su inicio
+    const datos = await Promise.all(
+      pisos.map(async (p) => {
+        if (!p.enLinea) return { p, items: null };
+        try {
+          const res = await studio.pisos.pedir(p.id, "/api/mobile/summary");
+          return { p, items: res.status === 200 ? (res.body?.items ?? []) : null, error: res.status === 200 ? null : res.body?.error };
+        } catch (e) {
+          return { p, items: null, error: String(e?.message ?? e) };
+        }
+      }),
+    );
+    const base = recientes.find((x) => x.initialized);
+    const filas = [];
+    let trabajando = 0;
+    for (const { p, items, error } of datos) {
+      const sesiones = (items ?? []).flatMap((o) => (o.current ?? []).map((c) => ({ o, c })));
+      trabajando += sesiones.length;
+      const estado = !p.enLinea ? [tr("Sin conexión"), "neutro"] : sesiones.length ? [tr("{n} trabajando", { n: sesiones.length }), "trabaja"] : [tr("En línea"), "ok"];
+      filas.push(
+        el(
+          "li",
+          { class: "piso-cab", style: "cursor:default" },
+          el("span", { class: `estado-s ${estado[1]}` }, estado[0]),
+          el("div", { class: "atencion-texto" }, el("div", { class: "atencion-titulo" }, el("strong", {}, p.nombre), p.proyecto ? ` · ${p.proyecto}` : ""), error ? el("div", { class: "atencion-detalle" }, error) : !sesiones.length && p.enLinea ? el("div", { class: "atencion-detalle" }, tr("Ninguna sesión trabajando ahora")) : null),
+          el("span", {}),
+        ),
+      );
+      for (const { o, c } of sesiones) {
+        const pct = c.tasksTotal ? Math.round((c.tasksDone / c.tasksTotal) * 100) : 0;
+        const li = el(
+          "li",
+          { tabindex: "0", role: "button", title: base ? tr("Mirar esta sesión en la Oficina") : tr("Abrí un proyecto en esta PC para ver la Oficina") },
+          el("span", { class: `estado-s ${c.status === "waiting_approval" ? "alerta" : "trabaja"}` }, c.status === "waiting_approval" ? tr("Espera aprobación") : tr("Trabajando")),
+          el(
+            "div",
+            { class: "atencion-texto" },
+            el("div", { class: "atencion-titulo" }, el("strong", {}, o.name), " · ", c.title),
+            el("div", { class: "atencion-detalle" }, c.tasksTotal ? tr("{a} de {b} tareas ({pct}%)", { a: c.tasksDone, b: c.tasksTotal, pct }) : tr("Planificando"), c.working?.length ? ` · ${tr("trabajan {who}", { who: listaTexto(c.working) })}` : ""),
+          ),
+          el("span", { class: "tenue atencion-cuando" }, relativo(c.startedAt)),
+        );
+        const ir = () => base && studio.open(base.path, `/office?piso=${encodeURIComponent(p.id)}&proyecto=${encodeURIComponent(o.id)}&run=${encodeURIComponent(c.id)}`);
+        li.onclick = ir;
+        li.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), ir());
+        filas.push(li);
+      }
+    }
+    $("pisos-cuenta").textContent = `${tr("{n, plural, one {# PC} other {# PCs}}", { n: pisos.length })}${trabajando ? ` · ${tr("{n, plural, one {# sesión trabajando} other {# sesiones trabajando}}", { n: trabajando })}` : ""}`;
+    $("pisos-lista").replaceChildren(...filas);
+    // Más seguido mientras alguna trabaja; con la ventana oculta, se reintenta al rato
+    const espera = trabajando ? 20_000 : 60_000;
+    const tic = () => (document.hidden ? (timerPisos = setTimeout(tic, espera)) : cargarPisos());
+    timerPisos = setTimeout(tic, espera);
+  }
+
+  // ── Uso de los planes (de la persona: va en el inicio) ────────────────────
+  const VENTANA = { five_hour: tr("5 horas"), seven_day: tr("Semana") };
+  const decimal = (n) => new Intl.NumberFormat(LOC, { maximumFractionDigits: 1 }).format(n);
+  const hora = (ms) => new Date(ms).toLocaleString(LOC, { weekday: "short", hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
+  let planes = null;
+  async function cargarPlanes() {
+    try {
+      planes = await studio.planes?.();
+    } catch {
+      planes = null;
+    }
+    pintarPlanes();
+  }
+  function pintarPlanes() {
+    const usage = planes?.usage ?? {};
+    const agotadas = planes?.exhausted ?? {};
+    // Las instaladas que informan algo (Ollama es local: no tiene plan)
+    const tools = Object.keys({ ...usage, ...agotadas }).filter((t) => t !== "ollama" && prefs.estado?.[t] !== "no-instalada");
+    const conDatos = tools.filter((t) => agotadas[t] || Object.values(usage[t]?.windows ?? {}).some((w) => w.usedPercent !== null || w.renewed) || usage[t]?.monthCredits);
+    $("planes").hidden = !conDatos.length;
+    if (!conDatos.length) return;
+    const seTermina = conDatos.filter((t) => !agotadas[t] && Object.values(usage[t]?.windows ?? {}).some((w) => w.projection?.beforeReset && w.projection.exhaustAt));
+    $("planes-aviso").hidden = !seTermina.length;
+    $("planes-aviso").textContent = seTermina.length
+      ? tr("Al ritmo actual, {tools} se queda sin uso antes de que se renueve: si se agota a mitad de una sesión, esos roles siguen en su respaldo.", { tools: listaTexto(seTermina.map(nombreTool)) })
+      : "";
+    $("planes-lista").replaceChildren(
+      ...conDatos.map((t) => {
+        const u = usage[t] ?? {};
+        const ventanas = Object.entries(u.windows ?? {}).filter(([, w]) => w.usedPercent !== null);
+        const caja = el("div", { class: "plan" }, el("div", { class: "plan-cab" }, logoChico(t), el("strong", {}, nombreTool(t)), u.plan ? el("span", { class: "etiqueta" }, tr("plan {plan}", { plan: u.plan })) : null));
+        if (agotadas[t]) caja.append(el("p", { class: "plan-agotado" }, tr("Sin uso hasta {when}", { when: hora(agotadas[t].until) })));
+        for (const [nombre, w] of ventanas) {
+          const v = w.usedPercent ?? 0;
+          const color = v >= 90 ? "var(--danger)" : v >= 80 ? "var(--warn)" : "var(--accent)";
+          caja.append(
+            el("div", { class: "plan-fila" }, el("span", {}, VENTANA[nombre] ?? nombre), el("span", { class: "tenue" }, `${tr("{pct}% usado", { pct: v })}${w.resetsAt ? ` · ${tr("se renueva {when}", { when: hora(w.resetsAt) })}` : ""}`)),
+            el("div", { class: "barra" }, el("span", { style: `width:${Math.min(100, v)}%;background:${color}` })),
+          );
+          const p = w.projection;
+          if (p)
+            caja.append(
+              p.exhaustAt && p.beforeReset
+                ? el("p", { class: `plan-proyeccion ${p.soon ? "mal" : "alerta"}` }, tr("Al ritmo actual ({rate}% por hora) se termina {when}, antes de renovarse.", { rate: decimal(p.perHour), when: hora(p.exhaustAt) }))
+                : el("p", { class: "plan-proyeccion" }, tr("Al ritmo actual ({rate}% por hora) alcanza hasta que se renueva.", { rate: decimal(p.perHour) })),
+            );
+        }
+        // Se renovó sin una lectura nueva: no se sabe cuánto lleva (no es 0%): se mide cuando un paso corre con ella
+        const renovadas = Object.entries(u.windows ?? {}).filter(([, w]) => w.renewed).map(([nombre]) => VENTANA[nombre] ?? nombre);
+        if (renovadas.length)
+          caja.append(
+            el("p", { class: "plan-proyeccion" }, `${listaTexto(renovadas)}: ${tr("se renovó y no hay datos nuevos")}${u.at ? ` ${tr("desde {date}", { date: new Date(u.at).toLocaleString(LOC, { day: "numeric", month: "short", hourCycle: "h23", hour: "2-digit", minute: "2-digit" }) })}` : ""}. ${tr("opensoma lo mide cuando un paso corre con {tool}; si la usás por fuera (otra terminal, la web), también consume el plan.", { tool: nombreTool(t) })}`),
+          );
+        if (u.monthCredits) caja.append(el("p", { class: "plan-proyeccion" }, `${tr("Créditos este mes: {n}", { n: decimal(u.monthCredits) })}${u.monthProjection ? ` · ${tr("a este ritmo, ~{n} a fin de mes", { n: decimal(u.monthProjection) })}` : ""}`));
+        return caja;
+      }),
+    );
+  }
+
+  // ── Eficiencia por proyecto ────────────────────────────────────────────────
+  // Lo que cuesta una tarea terminada y qué parte del consumo fue retrabajo (projects-overview.mjs → doneTasks y
+  // las columnas st / rw de las filas por día). Tocar un proyecto abre su Observabilidad.
+  function pintarEficiencia() {
+    const cont = $("eficiencia");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Calculando…")));
+    const dias = diasDelPeriodo();
+    const antes = diasAnteriores();
+    const enRango = (d, ds) => ds && d >= ds[0] && d <= ds.at(-1);
+    const rs = recientes.filter((r) => r.initialized && proyectoVisible(r));
+    const filasPorProyecto = new Map();
+    for (const f of filas()) filasPorProyecto.set(f.r, [...(filasPorProyecto.get(f.r) ?? []), f]);
+    const datos = rs
+      .map((r) => {
+        const tareas = (resumenDe(r)?.doneTasks ?? []).filter((t) => enRango(t.d, dias));
+        const tareasAntes = (resumenDe(r)?.doneTasks ?? []).filter((t) => enRango(t.d, antes));
+        const fs = filasPorProyecto.get(r) ?? [];
+        const st = fs.reduce((a, f) => a + (f.st ?? 0), 0);
+        const rw = fs.reduce((a, f) => a + (f.rw ?? 0), 0);
+        const porTarea = tareas.length ? tareas.reduce((a, t) => a + t.tok, 0) / tareas.length : null;
+        const porTareaAntes = tareasAntes.length ? tareasAntes.reduce((a, t) => a + t.tok, 0) / tareasAntes.length : null;
+        return { r, tareas: tareas.length, porTarea, porTareaAntes, retrabajo: st ? rw / st : null };
+      })
+      .filter((x) => x.tareas || x.retrabajo !== null)
+      .sort((a, b) => (b.porTarea ?? 0) - (a.porTarea ?? 0));
+    if (!datos.length) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Sin tareas terminadas con estos filtros.")));
+    const th = (t, title) => el("th", title ? { title } : {}, t);
+    cont.replaceChildren(
+      el(
+        "table",
+        { class: "rendimiento" },
+        el("thead", {}, el("tr", {}, th(tr("Proyecto")), th(tr("Tareas terminadas")), th(tr("Tokens por tarea"), tr("Lo que cuesta, en promedio, sacar una tarea")), th(tr("Retrabajo"), tr("Parte del consumo de las sesiones que fue repetir trabajo (correcciones, revisar de nuevo, reintentos)")), th(""))),
+        el(
+          "tbody",
+          {},
+          ...datos.map((x) => {
+            const ver = el("button", { class: "chico", title: tr("Abrir la Observabilidad de {project}", { project: x.r.name }) }, tr("Ver detalle"));
+            ver.onclick = () => studio.open(x.r.path, "/observability");
+            const rw = x.retrabajo === null ? null : x.retrabajo * 100;
+            return el(
+              "tr",
+              {},
+              el("td", {}, el("div", { class: "h", title: x.r.path }, el("i", { class: "punto", style: `background:${colorDe(x.r)}` }), el("span", {}, x.r.name))),
+              el("td", {}, entero(x.tareas)),
+              el("td", {}, x.porTarea === null ? el("span", { class: "tenue-c" }, "—") : compacto(x.porTarea), " ", x.porTarea !== null && x.porTareaAntes !== null ? cambio(x.porTarea, x.porTareaAntes, { mejor: "baja" }) : null),
+              el("td", {}, rw === null ? el("span", { class: "tenue-c" }, "—") : medidor(rw, rw >= 30 ? "var(--danger)" : rw >= 15 ? "var(--warn)" : "var(--ok)")),
+              el("td", {}, ver),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  // ── Estadísticas ──────────────────────────────────────────────────────────
+  const porcentaje = (v) => (v === null ? "—" : `${v < 10 && v > 0 ? new Intl.NumberFormat(LOC, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v) : Math.round(v)}%`);
+  const medidor = (pct, color) => el("span", { class: "medidor" }, porcentaje(pct), el("span", { class: "barra" }, el("span", { style: `width:${Math.min(100, pct ?? 0)}%;background:${color}` })));
+  const porHerramienta = (fs) => {
+    const m = new Map();
+    for (const f of fs) m.set(f.t, [...(m.get(f.t) ?? []), f]);
+    return [...m].map(([t, x]) => [t, sumar(x)]).sort((a, b) => b[1].calls - a[1].calls);
+  };
+
+  // Tabla: cuánto rinde cada herramienta por llamada (tokens, tiempo, errores y caché aprovechada)
+  function pintarRendimiento() {
+    const cont = $("rendimiento");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Calculando…")));
+    const lista = porHerramienta(filas());
+    if (!lista.length) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Sin llamadas con estos filtros.")));
+    const th = (t, title) => el("th", title ? { title } : {}, t);
+    cont.replaceChildren(
+      el(
+        "table",
+        { class: "rendimiento" },
+        el("thead", {}, el("tr", {}, th(tr("Herramienta")), th(tr("Tokens por llamada")), th(tr("Tiempo medio")), th(tr("Errores"), tr("Llamadas que terminaron con error")), th(tr("Caché"), tr("Parte de lo que leyó el modelo que vino de la caché (más es mejor: cuesta menos)")))),
+        el(
+          "tbody",
+          {},
+          ...lista.map(([t, s]) => {
+            const leido = s.in + s.cr + s.cw;
+            const cache = leido ? (s.cr / leido) * 100 : null;
+            const errores = s.calls ? (s.fail / s.calls) * 100 : 0;
+            return el(
+              "tr",
+              {},
+              el("td", {}, el("div", { class: "h", title: nombreTool(t) }, logoChico(t), el("span", {}, nombreTool(t)))),
+              el("td", {}, s.tok ? compacto(s.tok / s.calls) : el("span", { class: "tenue-c" }, "—")),
+              el("td", {}, s.ms ? tiempoCorto(s.ms / s.calls) : el("span", { class: "tenue-c" }, "—")),
+              el("td", {}, medidor(errores, errores > 15 ? "var(--danger)" : errores > 5 ? "var(--warn)" : "var(--ok)")),
+              el("td", {}, cache === null ? el("span", { class: "tenue-c" }, "—") : medidor(cache, "#34d399")),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+  // Tiempo corto para promedios: «45 s», «3 min 20 s»
+  const tiempoCorto = (ms) => {
+    const s = Math.round(ms / 1000);
+    return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}` : tiempo(ms);
+  };
+
+  // Barras al 100%: de qué están hechos los tokens de cada herramienta
+  const PARTES = [
+    ["in", tr("Entrada"), "#60a5fa"],
+    ["out", tr("Salida"), "#f472b6"],
+    ["cr", tr("Caché leída"), "#34d399"],
+    ["cw", tr("Caché escrita"), "#fbbf24"],
+  ];
+  function pintarComposicion() {
+    const cont = $("composicion");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Calculando…")));
+    const lista = porHerramienta(filas())
+      .filter(([, s]) => s.in + s.out + s.cr + s.cw > 0)
+      .sort((a, b) => b[1].tok - a[1].tok);
+    if (!lista.length) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Ninguna herramienta informó el detalle de sus tokens con estos filtros.")));
+    cont.replaceChildren(
+      el("div", { class: "leyenda", style: "margin-bottom:10px" }, ...PARTES.map(([, n, c]) => el("span", {}, el("i", { style: `background:${c}` }), n))),
+      el(
+        "div",
+        { class: "composicion" },
+        ...lista.map(([t, s]) => {
+          const total = PARTES.reduce((a, [k]) => a + s[k], 0);
+          const barra = el("div", { class: "barra" }, ...PARTES.filter(([k]) => s[k] > 0).map(([k, , c]) => el("span", { style: `width:${(s[k] / total) * 100}%;background:${c}` })));
+          barra.addEventListener("mousemove", (e) => mostrarTooltip(e, nombreTool(t), PARTES.map(([k, n, c]) => [c, n, `${compacto(s[k])} · ${Math.round((s[k] / total) * 100)}%`])));
+          barra.addEventListener("mouseleave", ocultarTooltip);
+          return el("div", { class: "fila" }, el("span", { class: "n", title: nombreTool(t) }, logoChico(t), nombreTool(t)), barra);
+        }),
+      ),
+    );
+  }
+
+  // Torta genérica: [{ nombre, valor, color }] con el total en el centro
+  function torta(items, unidad) {
+    const total = items.reduce((a, x) => a + x.valor, 0);
+    const R = 52, C = 2 * Math.PI * R;
+    const s = svg("svg", { class: "torta", viewBox: "0 0 132 132", role: "img", "aria-label": unidad });
+    s.append(svg("circle", { cx: 66, cy: 66, r: R, fill: "none", style: "stroke:var(--sunk)", "stroke-width": 16 }));
+    let acum = 0;
+    for (const x of items) {
+      const largo = (x.valor / total) * C;
+      const arco = svg("circle", { cx: 66, cy: 66, r: R, fill: "none", style: `stroke:${x.color}`, "stroke-width": 16, "stroke-dasharray": `${Math.max(0, largo - (items.length > 1 ? 1.5 : 0))} ${C}`, "stroke-dashoffset": -acum, transform: "rotate(-90 66 66)" });
+      arco.addEventListener("mousemove", (e) => mostrarTooltip(e, x.nombre, [[x.color, unidad, `${entero(x.valor)} · ${Math.round((x.valor / total) * 100)}%`]]));
+      arco.addEventListener("mouseleave", ocultarTooltip);
+      s.append(arco);
+      acum += largo;
+    }
+    const centro = svg("text", { x: 66, y: 66, "text-anchor": "middle", class: "centro-valor" });
+    centro.textContent = entero(total);
+    const sub = svg("text", { x: 66, y: 82, "text-anchor": "middle" });
+    sub.textContent = unidad;
+    s.append(centro, sub);
+    return [s, el("div", { class: "torta-leyenda" }, ...items.map((x) => el("div", {}, el("i", { style: `background:${x.color}` }), el("span", { class: "n" }, x.nombre), el("span", { class: "p" }, `${entero(x.valor)} · ${Math.round((x.valor / total) * 100)}%`))))];
+  }
+
+  const COLOR_ESTADO = { ok: "var(--ok)", trabaja: "var(--accent)", alerta: "var(--warn)", mal: "var(--danger)", neutro: "var(--muted)" };
+  function pintarSesionesEstado() {
+    const cont = $("sesiones-estado");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Calculando…")));
+    const desde = diasDelPeriodo()[0];
+    const runs = recientes.filter((r) => r.initialized && proyectoVisible(r)).flatMap((r) => (resumenDe(r)?.runs ?? []).filter((x) => x.day && x.day >= desde));
+    if (!runs.length) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Sin sesiones en el período.")));
+    const m = new Map();
+    for (const x of runs) {
+      const k = x.active ? "running" : x.status;
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    const items = [...m]
+      .map(([k, v]) => {
+        const [nombre, cls] = ESTADO_SESION[k] ?? [k, "neutro"];
+        return { nombre, valor: v, color: COLOR_ESTADO[cls] };
+      })
+      .sort((a, b) => b.valor - a.valor);
+    cont.replaceChildren(...torta(items, items.length === 1 && runs.length === 1 ? tr("sesión") : tr("sesiones")));
+  }
+
+  // Barras de llamadas por día (en rojo, las que fallaron) con cifras de resumen
+  function pintarLlamadas() {
+    const cont = $("grafico-llamadas");
+    if (!resumen) {
+      $("stats-llamadas").replaceChildren();
+      return cont.replaceChildren(el("div", { class: "vacio-grafico" }, tr("Calculando…")));
+    }
+    const dias = diasDelPeriodo();
+    const idx = new Map(dias.map((d, i) => [d, i]));
+    const ok = dias.map(() => 0), mal = dias.map(() => 0);
+    for (const f of filas()) {
+      const i = idx.get(f.d);
+      if (i === undefined) continue;
+      ok[i] += f.calls - f.fail;
+      mal[i] += f.fail;
+    }
+    const total = dias.map((_, i) => ok[i] + mal[i]);
+    const activos = total.filter(Boolean).length;
+    const suma = total.reduce((a, v) => a + v, 0);
+    const pico = total.reduce((m, v, i) => (v > total[m] ? i : m), 0);
+    const errores = mal.reduce((a, v) => a + v, 0);
+    const stat = (v, r) => el("div", {}, el("b", {}, v), el("span", {}, r));
+    $("stats-llamadas").replaceChildren(
+      stat(activos ? entero(suma / activos) : "—", tr("promedio por día activo")),
+      stat(suma ? `${entero(total[pico])} · ${diaCorto(dias[pico])}` : "—", tr("día pico")),
+      stat(tr("{a} de {b}", { a: activos, b: dias.length }), tr("días con actividad")),
+      stat(suma ? porcentaje((errores / suma) * 100) : "—", tr("llamadas con error")),
+    );
+    if (!suma) return cont.replaceChildren(el("div", { class: "vacio-grafico" }, tr("Sin llamadas con estos filtros.")));
+    const W = Math.max(320, cont.clientWidth), H = cont.clientHeight || 200;
+    const izq = 40, abajo = 22, arriba = 8;
+    const max = Math.max(...total, 1);
+    const paso = (() => {
+      const crudo = max / 3, p = 10 ** Math.floor(Math.log10(Math.max(crudo, 1))), m = crudo / p;
+      return Math.max(1, (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p);
+    })();
+    const tope = Math.ceil(max / paso) * paso;
+    const y = (v) => arriba + (H - arriba - abajo) * (1 - v / tope);
+    const ancho = (W - izq) / dias.length;
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": tr("Llamadas y errores por día") });
+    for (let v = 0; v <= tope + 1e-9; v += paso) {
+      s.append(svg("line", { class: "guia", x1: izq, x2: W, y1: y(v), y2: y(v) }));
+      const t = svg("text", { x: izq - 8, y: y(v) + 4, "text-anchor": "end" });
+      t.textContent = compacto(v);
+      s.append(t);
+    }
+    // Promedio por día activo: línea punteada de referencia
+    const prom = suma / activos;
+    s.append(svg("line", { x1: izq, x2: W, y1: y(prom), y2: y(prom), style: "stroke:var(--accent);stroke-dasharray:4 4;opacity:.7" }));
+    const cada = Math.ceil(dias.length / Math.max(2, Math.floor((W - izq) / 70)));
+    dias.forEach((d, i) => {
+      const x = izq + i * ancho;
+      if (ok[i]) s.append(svg("rect", { x: x + ancho * 0.18, width: Math.max(1, ancho * 0.64), y: y(ok[i]), height: y(0) - y(ok[i]), style: "fill:var(--accent)", rx: mal[i] ? 0 : 2 }));
+      if (mal[i]) s.append(svg("rect", { x: x + ancho * 0.18, width: Math.max(1, ancho * 0.64), y: y(total[i]), height: y(ok[i]) - y(total[i]), style: "fill:var(--danger)", rx: 2 }));
+      if ((dias.length - 1 - i) % cada === 0) {
+        const t = svg("text", { x: x + ancho / 2, y: H - 6, "text-anchor": "middle" });
+        t.textContent = diaCorto(d);
+        s.append(t);
+      }
+      const zona = svg("rect", { class: "columna-hover", x, y: arriba, width: ancho, height: H - arriba - abajo });
+      zona.addEventListener("mousemove", (e) =>
+        mostrarTooltip(e, `${diaCorto(d)} · ${tr("{n} llamadas", { n: entero(total[i]) })}`, [
+          ["var(--accent)", tr("bien"), entero(ok[i])],
+          ["var(--danger)", tr("con error"), entero(mal[i])],
+        ]),
+      );
+      zona.addEventListener("mouseleave", ocultarTooltip);
+      s.append(zona);
+    });
+    cont.replaceChildren(s);
+  }
+
+  // Mapa de calor: herramientas × días (más intenso = más llamadas ese día)
+  function pintarMapa() {
+    const cont = $("mapa-actividad");
+    if (!resumen) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Calculando…")));
+    const dias = diasDelPeriodo();
+    const idx = new Map(dias.map((d, i) => [d, i]));
+    const m = new Map();
+    for (const f of filas()) {
+      const i = idx.get(f.d);
+      if (i === undefined) continue;
+      if (!m.has(f.t)) m.set(f.t, dias.map(() => 0));
+      m.get(f.t)[i] += f.calls;
+    }
+    const lista = [...m].sort((a, b) => b[1].reduce((x, v) => x + v, 0) - a[1].reduce((x, v) => x + v, 0));
+    if (!lista.length) return cont.replaceChildren(el("p", { class: "tenue" }, tr("Sin actividad con estos filtros.")));
+    const max = Math.max(...lista.flatMap(([, v]) => v), 1);
+    cont.style.gridTemplateColumns = `minmax(80px, 120px) repeat(${dias.length}, minmax(0, 1fr))`;
+    const celdas = [];
+    for (const [t, valores] of lista) {
+      celdas.push(el("span", { class: "rot", title: nombreTool(t) }, nombreTool(t)));
+      valores.forEach((v, i) => {
+        const c = el("span", { class: "celda", style: v ? `background:${colorTool(t)};opacity:${(0.25 + 0.75 * (v / max)).toFixed(2)}` : "" });
+        c.addEventListener("mousemove", (e) => mostrarTooltip(e, `${nombreTool(t)} · ${diaCorto(dias[i])}`, [[colorTool(t), tr("llamadas"), entero(v)]]));
+        c.addEventListener("mouseleave", ocultarTooltip);
+        celdas.push(c);
+      });
+    }
+    // Eje de días (cada tanto, para que no se encimen)
+    const cada = Math.ceil(dias.length / 8);
+    celdas.push(el("span", {}), ...dias.map((d, i) => el("span", { class: "eje" }, (dias.length - 1 - i) % cada === 0 ? diaCorto(d) : "")));
+    cont.replaceChildren(...celdas);
+    const escala = cont.nextElementSibling?.classList.contains("mapa-escala") ? cont.nextElementSibling : cont.parentElement.appendChild(el("div", { class: "mapa-escala" }));
+    escala.replaceChildren(el("span", {}, tr("menos")), ...[0.25, 0.5, 0.75, 1].map((o) => el("i", { style: `background:var(--accent);opacity:${o}` })), el("span", {}, tr("más")));
+  }
+
+  function pintarEstadisticas() {
+    pintarRendimiento();
+    pintarComposicion();
+    pintarSesionesEstado();
+    pintarLlamadas();
+    pintarMapa();
+  }
+
+  function pintarGraficos() {
+    pintarDias();
+    pintarHerramientas();
+    pintarPorProyecto();
+    pintarEstadisticas();
+  }
+
+  for (const b of $("f-periodo").children) b.onclick = () => cambiar({ periodo: b.dataset.p });
+  for (const b of $("f-apilar").children) b.onclick = () => cambiar({ apilar: b.dataset.a });
+  $("f-limpiar").onclick = () => cambiar({ proyectos: [], herramientas: [] });
+
+  // El gráfico por día se dibuja al ancho de su tarjeta: se vuelve a dibujar si cambia
+  new ResizeObserver(() => resumen && pintarDias()).observe($("grafico-dias"));
+  new ResizeObserver(() => resumen && pintarLlamadas()).observe($("grafico-llamadas"));
+
+  async function cargarResumen() {
+    try {
+      const lista = await studio.proyectosResumen();
+      resumen = new Map(lista.filter((o) => !o.error).map((o) => [clave(o.path), o]));
+    } catch {
+      resumen = resumen ?? new Map();
+    }
+    pintarTablero();
+    cargarPlanes();
+    programarResumen();
+  }
+
+  // Se vuelve a pedir cada 15 s mientras alguna sesión trabaja (para seguir su avance) y cada minuto si no.
+  // Con la ventana oculta no se pide: se reintenta al rato.
+  let timerResumen = null;
+  function programarResumen() {
+    clearTimeout(timerResumen);
+    const trabajando = recientes.some((r) => (resumenDe(r)?.sessions.active ?? 0) > 0);
+    timerResumen = setTimeout(() => (document.hidden ? programarResumen() : cargarResumen()), trabajando ? 15_000 : 60_000);
+  }
+
+  // Todo el catálogo del motor (no solo lo instalado en esta PC). Las instaladas y con sesión se pueden elegir como
+  // agente por defecto (con su modelo), salvo las de solo consola (no corren sin intervención) y Ollama (es para
+  // roles del equipo, no para chatear). Las que no están instaladas se ven apagadas y muestran cómo instalarlas.
+  const ESTADO = { lista: tr("Lista"), "sin-sesion": tr("Sin sesión iniciada"), "no-instalada": tr("No instalada") };
+  const GRUPOS = [
+    ["verificado", tr("Probados"), tr("Adaptador propio, probado en sesiones reales.")],
+    ["experimental", tr("Experimentales"), tr("Armados según la documentación de cada herramienta: corren en sesiones, pero todavía sin probar en opensoma.")],
+    ["consola", tr("Solo consola"), tr("No tienen un modo para trabajar sin intervención: se usan desde Consolas, no como rol de una sesión.")],
+  ];
+  let prefs = { defaultTool: null, defaultModel: null, estado: {}, detalle: {} };
+  let filtro = "todos";
+  let cargado = false;
+  const info = {};
+  const nombres = {};
+  const elegible = (id) => info[id] && info[id].tipo !== "consola" && id !== "ollama";
+
+  async function cargarModelos(tool, elegido) {
+    const sel = $("defecto-modelo");
+    const opcion = (value, text, disabled = false) => Object.assign(document.createElement("option"), { value, textContent: text, disabled });
+    const automatico = () => opcion("", tr("Automático (el de la herramienta)"));
+    sel.replaceChildren(automatico(), opcion("-", tr("Buscando modelos…"), true));
+    let r = { models: [] };
+    try {
+      r = await studio.modelos(tool);
+    } catch {}
+    sel.replaceChildren(automatico());
+    const grupos = {};
+    for (const m of r.models ?? []) (grupos[m.group] ??= []).push(m);
+    for (const [g, list] of Object.entries(grupos)) {
+      const og = document.createElement("optgroup");
+      og.label = g;
+      for (const m of list) {
+        const o = document.createElement("option");
+        o.value = m.id;
+        o.textContent = m.label;
+        og.append(o);
+      }
+      sel.append(og);
+    }
+    if (elegido && ![...sel.options].some((o) => o.value === elegido)) {
+      const o = document.createElement("option");
+      o.value = elegido;
+      o.textContent = elegido;
+      sel.append(o);
+    }
+    sel.value = elegido || "";
+  }
+
+  function marcar() {
+    let instaladas = 0;
+    for (const li of document.querySelectorAll("#grupos li[data-id]")) {
+      const id = li.dataset.id;
+      const st = prefs.estado[id];
+      const instalada = id === "ollama" ? true : cargado ? st && st !== "no-instalada" : true;
+      if (cargado && st && st !== "no-instalada") instaladas++;
+      li.classList.toggle("elegida", id === prefs.defaultTool);
+      li.classList.toggle("apagada", !instalada);
+      li.classList.toggle("no-lista", instalada && st === "sin-sesion");
+      li.classList.toggle("oculta", !pasaFiltro(id, st));
+      const est = li.querySelector(".estado");
+      est.textContent = !cargado
+        ? tr("Revisando…")
+        : id === prefs.defaultTool
+          ? tr("✓ Por defecto")
+          : id === "ollama"
+            ? tr("Para roles del equipo")
+            : st === "lista" && info[id].tipo === "consola"
+              ? tr("Instalada · desde Consolas")
+              : (ESTADO[st] ?? "");
+      const cuenta = cargado && st && st !== "no-instalada" ? (prefs.cuenta?.[id] ?? "") : "";
+      li.querySelector(".cuenta").textContent = cuenta;
+      li.title = [`${info[id].nombre} · ${info[id].de}`, cuenta && tr("Cuenta: {account}", { account: cuenta }), prefs.detalle?.[id], info[id].nota].filter(Boolean).join("\n");
+    }
+    // Un grupo sin nada que mostrar con el filtro elegido no deja su título suelto
+    for (const sec of document.querySelectorAll("#grupos section")) sec.hidden = !sec.querySelector("li:not(.oculta)");
+    if (cargado) $("contador").textContent = tr("{n} de {total} instaladas en esta PC", { n: instaladas, total: Object.keys(info).length - 1 });
+    $("defecto").hidden = !prefs.defaultTool;
+    if (prefs.defaultTool) $("defecto-nombre").textContent = nombres[prefs.defaultTool] ?? prefs.defaultTool;
+  }
+
+  function pasaFiltro(id, st) {
+    if (filtro === "todos") return true;
+    if (filtro === "instalados") return id === "ollama" || (st && st !== "no-instalada");
+    return info[id].tipo === filtro;
+  }
+
+  for (const b of $("filtros").children) {
+    b.onclick = () => {
+      filtro = b.dataset.f;
+      for (const x of $("filtros").children) x.classList.toggle("activo", x === b);
+      marcar();
+    };
+  }
+
+  // Ficha de una herramienta que no se puede elegir (no instalada, sin sesión o de solo consola): qué hacer
+  function ficha(id) {
+    const t = info[id];
+    const st = prefs.estado[id];
+    const el = $("ficha");
+    el.hidden = false;
+    el.innerHTML = "";
+    const cab = document.createElement("div");
+    cab.className = "ficha-cab";
+    cab.append(logoDe(t));
+    const tit = document.createElement("div");
+    tit.innerHTML = '<div class="nombre"></div><div class="de"></div>';
+    tit.querySelector(".nombre").textContent = t.nombre;
+    tit.querySelector(".de").textContent = `${t.de} · ${GRUPOS.find((g) => g[0] === t.tipo)[1].toLowerCase()}`;
+    const cerrar = document.createElement("button");
+    cerrar.className = "chico";
+    cerrar.textContent = tr("Cerrar");
+    cerrar.onclick = () => (el.hidden = true);
+    cab.append(tit, cerrar);
+    el.append(cab);
+    const linea = (rotulo, texto, copiar) => {
+      const p = document.createElement("div");
+      p.className = "ficha-linea";
+      const r = document.createElement("span");
+      r.className = "rotulo";
+      r.textContent = rotulo;
+      const v = document.createElement(copiar ? "code" : "span");
+      v.textContent = texto;
+      p.append(r, v);
+      if (copiar) {
+        const b = document.createElement("button");
+        b.className = "chico";
+        b.textContent = tr("Copiar");
+        b.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(texto);
+            b.textContent = tr("Copiado");
+          } catch {
+            b.textContent = tr("No se pudo");
+          }
+        };
+        p.append(b);
+      }
+      el.append(p);
+    };
+    if (prefs.cuenta?.[id] && st !== "no-instalada") linea(tr("Cuenta"), prefs.cuenta[id]);
+    if (id === "ollama") linea(tr("Para qué"), tr("Trabaja como herramienta de los roles del equipo (modelos locales); no se usa por defecto."));
+    else if (st === "no-instalada") linea(tr("Estado"), tr("No está instalada en esta PC."));
+    else if (st === "sin-sesion") linea(tr("Estado"), prefs.detalle?.[id] || tr("Sin sesión iniciada."));
+    else if (t.tipo === "consola") linea(tr("Estado"), tr("Instalada. Se usa desde Consolas (en el panel), no como agente por defecto."));
+    if (st === "no-instalada") linea(tr("Instalar"), t.instalar, /^https?:/.test(t.instalar) ? false : true);
+    if (st !== "lista") linea(tr("Sesión"), t.login, false);
+    if (t.nota) linea(tr("Importante"), t.nota);
+    const a = document.createElement("a");
+    a.href = t.docs;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = tr("Documentación de la herramienta ↗");
+    a.className = "ficha-docs";
+    el.append(a);
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function logoDe(t) {
+    if (t.logo) {
+      const img = document.createElement("img");
+      img.className = "logo" + (t.id === "ollama" ? " invertir" : "");
+      img.src = `tools/${t.logo}`;
+      img.alt = "";
+      return img;
+    }
+    // Sin logo propio: sus letras sobre el color de la marca
+    const s = document.createElement("span");
+    s.className = "logo letras";
+    s.style.setProperty("--marca", t.color);
+    s.textContent = t.letras;
+    return s;
+  }
+
+  async function elegir(id) {
+    if (!cargado) return;
+    if (!elegible(id) || prefs.estado[id] !== "lista") return ficha(id);
+    aviso("");
+    $("ficha").hidden = true;
+    const r = await studio.agenteDefecto(id, null);
+    prefs = { ...prefs, ...r };
+    marcar();
+    cargarModelos(id, null);
+  }
+  $("defecto-modelo").onchange = async (e) => {
+    const r = await studio.agenteDefecto(prefs.defaultTool, e.target.value || null);
+    prefs = { ...prefs, ...r };
+  };
+  $("defecto-quitar").onclick = async () => {
+    const r = await studio.agenteDefecto(null, null);
+    prefs = { ...prefs, ...r };
+    marcar();
+  };
+
+  studio.herramientas().then((list) => {
+    for (const t of list) (info[t.id] = t), (nombres[t.id] = t.nombre);
+    // Los nombres, logos y colores de las herramientas llegan acá: si el resumen llegó antes, se vuelve a dibujar
+    if (resumen) pintarTablero();
+    for (const [tipo, titulo, explica] of GRUPOS) {
+      const sec = document.createElement("section");
+      sec.className = "grupo";
+      const h = document.createElement("h3");
+      h.textContent = titulo;
+      h.title = explica;
+      const ul = document.createElement("ul");
+      ul.className = "herramientas";
+      for (const t of list.filter((x) => x.tipo === tipo)) {
+        const li = document.createElement("li");
+        li.dataset.id = t.id;
+        li.tabIndex = 0;
+        li.setAttribute("role", "button");
+        li.onclick = () => elegir(t.id);
+        li.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), elegir(t.id));
+        const txt = document.createElement("div");
+        txt.className = "texto";
+        txt.innerHTML = '<div class="nombre"></div><div class="de"></div><div class="estado"></div><div class="cuenta"></div>';
+        txt.querySelector(".nombre").textContent = t.nombre;
+        txt.querySelector(".de").textContent = t.de;
+        li.append(logoDe(t), txt);
+        ul.append(li);
+      }
+      sec.append(h, ul);
+      $("grupos").append(sec);
+    }
+    marcar();
+    // El estado de cada herramienta tarda un poco (se le pregunta a cada una)
+    studio.agentesEstado().then((r) => {
+      prefs = r;
+      cargado = true;
+      marcar();
+      // Ya se sabe cuáles están instaladas: el uso de los planes muestra solo esas
+      if (planes) pintarPlanes();
+      if (r.defaultTool) cargarModelos(r.defaultTool, r.defaultModel);
+    });
+  });
+
+  studio.recent().then((list) => {
+    pintar(list);
+    cargarResumen();
+    cargarPisos();
+  });
+  // Al volver a la ventana, enseguida (lo demás lo programa cargarResumen)
+  document.addEventListener("visibilitychange", () => !document.hidden && resumen && cargarResumen());
+  studio.version().then((v) => ($("pie").textContent = `opensoma ${v}`));
+</script>
+</body>
+</html>

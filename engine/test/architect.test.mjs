@@ -1,0 +1,570 @@
+import { test } from "node:test";
+import { installPackArchive } from "../src/lib/pack-install.mjs";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  applyProposal,
+  createProposal,
+  listProposals,
+  proposalDetail,
+  readProposal,
+  requestProposalChanges,
+  runArchitect,
+  validateProposal,
+} from "../src/architect/index.mjs";
+import { libraryDir } from "../src/lib/library.mjs";
+import { listTeams } from "../src/team/build.mjs";
+import { receivePart } from "../src/run/attachments.mjs";
+
+const TOOLS = () => [
+  { id: "claude-code", name: "Claude Code", status: "lista" },
+  { id: "codex", name: "Codex", status: "lista" },
+  { id: "cursor", name: "Cursor", status: "no-instalada" },
+];
+
+const GOOD_TEAM = `version: 1
+name: estudio-demandas
+versioning: carpeta
+roles:
+  analista:
+    tool: claude-code
+    stage: plan
+    description: Entiende el caso y arma las tareas
+    access: write
+    produces: [tasks]
+    prompt: |
+      Leé los hechos del caso y partí el escrito en secciones.
+  redactor:
+    tool: codex
+    stage: task
+    description: Redacta cada sección
+    access: write
+    consumes: [tasks]
+    skills: [redaccion-escritos]
+    rules: [tono-estudio.md]
+    prompt: |
+      Redactá la sección con el estilo del estudio.
+  revisor:
+    tool: claude-code
+    stage: task
+    description: Revisa y devuelve si hace falta
+    access: read-only
+    prompt: |
+      Revisá citas y coherencia.
+flow:
+  - analista -> redactor
+  - redactor -> revisor
+  - revisor -> redactor: { when: changes_requested }
+gates:
+  - after: analista
+`;
+
+function writeGood(dir) {
+  writeFileSync(join(dir, "team.yaml"), GOOD_TEAM);
+  mkdirSync(join(dir, "skills", "redaccion-escritos"), { recursive: true });
+  writeFileSync(join(dir, "skills", "redaccion-escritos", "SKILL.md"), "---\nname: redaccion-escritos\ndescription: Cómo redactar escritos\n---\n\n1. Hechos\n2. Derecho\n");
+  mkdirSync(join(dir, "rules"), { recursive: true });
+  writeFileSync(join(dir, "rules", "tono-estudio.md"), "Formal, sin adjetivos.\n");
+  writeFileSync(join(dir, "PROPUESTA.md"), "# Equipo para demandas\n\nTres roles…\n");
+}
+
+const project = () => mkdtempSync(join(tmpdir(), "osm-arq-"));
+const INPUT = { company: "Estudio jurídico laboral en Córdoba, 6 abogados", process: "Preparar demandas laborales a partir de la entrevista con el cliente" };
+
+test("el arquitecto propone el equipo: queda lista, con su explicación y sin problemas", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const prompts = [];
+    const s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (step) => {
+        prompts.push(step);
+        writeGood(step.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0.3, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", s.error);
+    assert.deepEqual(s.problems, []);
+    assert.equal(s.tool, "claude-code", "la primera herramienta con sesión, en el orden de opensoma");
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0].prompt, /Estudio jurídico laboral/);
+    assert.match(prompts[0].prompt, /No es un repositorio git/);
+    assert.match(prompts[0].prompt, /cursor \(Cursor\): no instalada/);
+    assert.equal(prompts[0].access, "write");
+    // El agente arquitecto se genera como cualquier rol, con sus instrucciones
+    assert.match(readFileSync(join(prompts[0].cwd, ".claude", "agents", "team-arquitecto.md"), "utf8"), /Arquitecto de equipos de opensoma/);
+    const d = proposalDetail(root, id);
+    assert.equal(d.team.name, "estudio-demandas");
+    assert.equal(d.skills[0].name, "redaccion-escritos");
+    assert.match(d.proposal, /Equipo para demandas/);
+    assert.ok(d.activity.some((a) => a.type === "lista"));
+    assert.equal(listProposals(root)[0].id, id);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("opensoma revisa la propuesta y le devuelve los problemas al arquitecto hasta que la corrige", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const prompts = [];
+    const s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (step) => {
+        prompts.push(step.prompt);
+        if (prompts.length === 1) {
+          // Primera vez: el redactor consume tareas pero nadie las produce
+          writeFileSync(join(step.cwd, "team.yaml"), GOOD_TEAM.replace("    produces: [tasks]\n", ""));
+          writeFileSync(join(step.cwd, "PROPUESTA.md"), "x");
+        } else writeGood(step.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", s.error);
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1], /encontró problemas/);
+    assert.match(prompts[1], /nadie produce "tasks"/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("si la herramienta se queda sin uso, el arquitecto sigue en la siguiente", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const used = [];
+    const s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (step) => {
+        used.push(step.tool);
+        if (step.tool === "claude-code") return { ok: false, text: "", error: "You've hit your limit · resets 11pm", costUsd: 0, durationMs: 1, exitCode: 1 };
+        writeGood(step.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", s.error);
+    assert.deepEqual(used, ["claude-code", "codex"]);
+    assert.ok(existsSync(join(root, ".opensoma", "propuestas", id, ".codex", "agents", "team-arquitecto.md")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("sin ninguna herramienta con sesión, falla enseguida con qué hacer", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const s = await runArchitect(root, id, { toolsOverview: () => [{ id: "codex", name: "Codex", status: "sin-sesion" }], runStep: async () => assert.fail("no corre") });
+    assert.equal(s.status, "fallo");
+    assert.match(s.error, /sesión/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("la persona pide cambios: el arquitecto los recibe sobre la propuesta que ya existe", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const run = (fn) => runArchitect(root, id, { toolsOverview: TOOLS, runStep: fn });
+    await run(async (step) => (writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }));
+    requestProposalChanges(root, id, "Agregá un rol de compliance antes de entregar");
+    assert.equal(readProposal(root, id).status, "pendiente");
+    let prompt = "";
+    const s = await run(async (step) => ((prompt = step.prompt), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }));
+    assert.equal(s.status, "lista");
+    assert.match(prompt, /pide estos cambios/);
+    assert.match(prompt, /compliance/);
+    assert.equal(s.pendingChange, null);
+    assert.deepEqual(s.history.map((h) => h.kind), ["pedido", "cambios"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("no pisa skills del proyecto: si ya existe, la tiene que reutilizar por su nombre", () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    writeGood(join(root, ".opensoma", "propuestas", id));
+    mkdirSync(join(libraryDir(root), "skills", "redaccion-escritos"), { recursive: true });
+    writeFileSync(join(libraryDir(root), "skills", "redaccion-escritos", "SKILL.md"), "---\nname: redaccion-escritos\n---\nla del estudio\n");
+    const v = validateProposal(root, id);
+    assert.ok(v.problems.some((p) => /skills\/redaccion-escritos: ya existe/.test(p)), v.problems.join("; "));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("instalar la propuesta: se suma como un equipo más (no reemplaza), copia skills y reglas y genera los agentes", async () => {
+  const root = project();
+  try {
+    writeFileSync(join(root, "team.yaml"), "version: 1\nname: viejo\nroles:\n  dev:\n    tool: claude-code\n");
+    const id = createProposal(root, INPUT);
+    assert.throws(() => applyProposal(root, id), /todavía no está lista/);
+    await runArchitect(root, id, { toolsOverview: TOOLS, runStep: async (step) => (writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }) });
+    const r = applyProposal(root, id);
+    assert.deepEqual([r.team, r.isDefault], ["estudio-demandas", false]);
+    assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /name: viejo/, "el equipo que había sigue siendo el por defecto");
+    const team = readFileSync(join(root, ".opensoma", "equipos", "estudio-demandas.yaml"), "utf8");
+    assert.match(team, /propuesto por el arquitecto/);
+    assert.match(team, /name: estudio-demandas/);
+    assert.deepEqual(listTeams(root).map((t) => [t.name, t.isDefault]), [["viejo", true], ["estudio-demandas", false]]);
+    assert.ok(existsSync(join(libraryDir(root), "skills", "redaccion-escritos", "SKILL.md")));
+    assert.ok(existsSync(join(libraryDir(root), "rules", "tono-estudio.md")));
+    assert.ok(r.written > 0, "genera los agentes de cada herramienta");
+    assert.ok(existsSync(join(root, ".claude", "agents", "team-dev.md")), "los agentes del equipo por defecto siguen");
+    assert.ok(existsSync(join(root, ".claude", "agents", "team-estudio-demandas-analista.md")), "y se suman los del equipo nuevo, con su nombre");
+    assert.equal(readProposal(root, id).status, "instalada");
+    assert.throws(() => applyProposal(root, id), /ya se instaló/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("los datos de entrada se piden con un mínimo", () => {
+  const root = project();
+  try {
+    assert.throws(() => createProposal(root, { company: "x", process: "algo largo de verdad" }), /empresa/);
+    assert.throws(() => createProposal(root, { company: "una empresa de verdad", process: "x" }), /proceso/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("dentro de una tarea el flujo es una fila: ramas en paralelo y roles que reciben tareas en el medio son problemas", () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const dir = join(root, ".opensoma", "propuestas", id);
+    writeGood(dir);
+    // El redactor sigue a la vez con el revisor y con un corrector: rama dentro de la tarea
+    const fork = GOOD_TEAM.replace("  revisor:\n", "  corrector:\n    tool: codex\n    stage: task\n    description: Corrige\n    access: write\n    prompt: |\n      Corregí.\n  revisor:\n").replace(
+      "  - redactor -> revisor\n",
+      "  - redactor -> revisor\n  - redactor -> corrector\n",
+    );
+    writeFileSync(join(dir, "team.yaml"), fork);
+    assert.ok(validateProposal(root, id).problems.some((p) => /van en fila.*redactor/.test(p)));
+    // El revisor también recibe tareas, pero viene después del redactor: nunca la vería
+    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("    access: read-only\n", "    access: read-only\n    consumes: [tasks]\n"));
+    assert.ok(validateProposal(root, id).problems.some((p) => /revisor recibe tareas.*viene después de redactor/.test(p)));
+    // Dos que reciben tareas en paralelo desde la planificación: válido (alternativas), pero se avisa
+    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("  revisor:\n", "  redactor-b:\n    tool: codex\n    stage: task\n    description: Otro redactor\n    access: write\n    consumes: [tasks]\n    prompt: |\n      Redactá.\n  revisor:\n"));
+    const v = validateProposal(root, id);
+    assert.deepEqual(v.problems, []);
+    assert.ok(v.warnings.some((w) => /uno solo de estos roles: redactor, redactor-b/.test(w)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("adjuntos y modelo: el arquitecto lee los archivos de la persona y usa el modelo elegido (solo en su herramienta)", async () => {
+  const root = project();
+  try {
+    const up = (nombre, texto) => receivePart(root, { nombre, tipo: "text/plain", bytes: Buffer.byteLength(texto), parte: 0, partes: 1, datos: Buffer.from(texto).toString("base64") }).id;
+    assert.throws(() => createProposal(root, { ...INPUT, model: "rm -rf /" }), /Modelo inválido/);
+    const id = createProposal(root, { ...INPUT, tool: "codex", model: "gpt-6-astra", adjuntos: [up("demanda-ejemplo.txt", "Señor juez…")] });
+    assert.equal(readProposal(root, id).input.adjuntos[0].nombre, "demanda-ejemplo.txt");
+    const steps = [];
+    await runArchitect(root, id, { toolsOverview: TOOLS, runStep: async (step) => (steps.push(step), writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0.42, durationMs: 1 }) });
+    assert.equal(steps[0].tool, "codex", "la herramienta elegida primero");
+    assert.equal(steps[0].model, "gpt-6-astra");
+    assert.match(steps[0].prompt, /Archivos que adjuntó la persona[\s\S]*demanda-ejemplo\.txt/);
+    assert.equal(listProposals(root)[0].costUsd, 0.42, "la lista dice cuánto costó");
+
+    requestProposalChanges(root, id, "Sumá la planilla de honorarios", [up("honorarios.csv", "rubro,monto")]);
+    let prompt = "";
+    await runArchitect(root, id, { toolsOverview: TOOLS, runStep: async (step) => ((prompt = step.prompt), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }) });
+    assert.match(prompt, /demanda-ejemplo\.txt[\s\S]*honorarios\.csv/, "también los de los pedidos de cambios");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("sin herramienta elegida, el arquitecto usa el agente por defecto de la persona (y su modelo)", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const steps = [];
+    await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      preferences: { defaultTool: "codex", defaultModel: "gpt-6-luna" },
+      runStep: async (step) => (steps.push(step), writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
+    });
+    assert.deepEqual([steps[0].tool, steps[0].model], ["codex", "gpt-6-luna"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("el arquitecto conoce el proyecto: sus integraciones (con acceso), el contexto, y puede leer la carpeta", async () => {
+  const root = project();
+  try {
+    // El proyecto ya tiene un equipo que lee Notion y una especificación
+    writeFileSync(
+      join(root, "team.yaml"),
+      "version: 1\nname: backend\nverify: ./mvnw -q -B verify\nmcp:\n  notion:\n    url: https://mcp.notion.com/mcp\n    auth: oauth\nroles:\n  dev:\n    tool: codex\n    mcp: [notion]\n",
+    );
+    writeFileSync(join(root, "project.yaml"), "project:\n  name: canal-whatsapp\n");
+    mkdirSync(join(root, "specs", "usuarios"), { recursive: true });
+    writeFileSync(join(root, "specs", "usuarios", "spec.md"), "# Usuarios\n\nAlta de clientes.\n");
+    const id = createProposal(root, { ...INPUT, process: "Armar los equipos de IA del programa: https://app.notion.com/p/abc" });
+    let step;
+    const s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      getAccessToken: async () => "token-de-prueba",
+      runStep: async (x) => {
+        step = x;
+        writeGood(x.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", s.error);
+    assert.deepEqual(step.mcp.map((m) => m.name), ["notion"], "lee Notion con el acceso del proyecto");
+    assert.equal(process.env.OPENSOMA_OAUTH_NOTION, "token-de-prueba");
+    assert.deepEqual(step.readDirs, [root], "puede leer el proyecto");
+    assert.match(step.prompt, /## Integraciones del proyecto[\s\S]*Ya las tenés conectadas en este paso: `notion`/);
+    assert.match(step.prompt, /mcp:\n {2}notion:\n {4}url: https:\/\/mcp\.notion\.com\/mcp\n {4}auth: oauth/, "con la definición para copiar");
+    assert.match(step.prompt, /### project\.yaml[\s\S]*canal-whatsapp/);
+    assert.match(step.prompt, /usuarios\/spec/);
+    assert.match(step.prompt, /backend \(el por defecto\)[^\n]*verifica con `\.\/mvnw -q -B verify`/);
+    assert.match(step.prompt, /`mapa`/);
+  } finally {
+    delete process.env.OPENSOMA_OAUTH_NOTION;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("una propuesta con varios equipos (equipos/*.yaml): se valida cada uno y se instalan todos", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (x) => {
+        writeGood(x.cwd);
+        rmSync(join(x.cwd, "team.yaml"));
+        mkdirSync(join(x.cwd, "equipos"), { recursive: true });
+        writeFileSync(join(x.cwd, "equipos", "demandas.yaml"), `# Equipo de demandas\n${GOOD_TEAM}`);
+        // El segundo usa Notion, que el proyecto todavía no tiene conectado
+        const second = GOOD_TEAM.replace("name: estudio-demandas", "name: estudio-contestaciones\nmcp:\n  notion:\n    url: https://mcp.notion.com/mcp\n    auth: oauth").replace(
+          "    produces: [tasks]\n",
+          "    produces: [tasks]\n    mcp: [notion]\n",
+        );
+        writeFileSync(join(x.cwd, "equipos", "contestaciones.yaml"), `# Equipo de contestaciones\n${second}`);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    const v = validateProposal(root, id);
+    assert.deepEqual(v.problems, []);
+    assert.equal(v.teams.length, 2);
+    assert.ok(v.warnings.some((w) => /estudio-contestaciones usa la integración "notion"/.test(w)), "avisa qué hay que conectar");
+    const d = proposalDetail(root, id);
+    assert.deepEqual(d.teams.map((t) => t.file), ["equipos/contestaciones.yaml", "equipos/demandas.yaml"]);
+    const r = applyProposal(root, id);
+    assert.deepEqual(r.teams.sort(), ["estudio-contestaciones", "estudio-demandas"]);
+    assert.equal(listTeams(root).length, 2);
+    assert.equal(listTeams(root).find((t) => t.name === "estudio-demandas").description, "Equipo de demandas", "conserva para qué es");
+
+    // Dos equipos con el mismo nombre: problema
+    const id2 = createProposal(root, INPUT);
+    const dir2 = join(root, ".opensoma", "propuestas", id2);
+    writeGood(dir2);
+    rmSync(join(dir2, "team.yaml"));
+    mkdirSync(join(dir2, "equipos"), { recursive: true });
+    writeFileSync(join(dir2, "equipos", "a.yaml"), GOOD_TEAM);
+    writeFileSync(join(dir2, "equipos", "b.yaml"), GOOD_TEAM);
+    assert.ok(validateProposal(root, id2).problems.some((p) => /dos equipos con el nombre "estudio-demandas"/.test(p)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** Un pack instalado de mentira con una skill (como lo deja opensoma add). */
+function fakePack(root, pack, skill, body = "Otra cosa") {
+  const lib = libraryDir(root);
+  mkdirSync(join(lib, "packs", pack, "skills", skill), { recursive: true });
+  writeFileSync(join(lib, "packs", pack, "skills", skill, "SKILL.md"), `---\nname: ${skill}\ndescription: del pack\n---\n\n${body}\n`);
+  writeFileSync(join(lib, "training-bindings.json"), JSON.stringify({ packs: { [pack]: { area: "demo", bindings: {}, installedAt: "2026-01-01" } } }));
+}
+
+test("ensayo: la propuesta se instala y compila en una copia; un choque con la skill de un pack vuelve al arquitecto", async () => {
+  const { rehearseProposal } = await import("../src/architect/rehearse.mjs");
+  const root = project();
+  try {
+    fakePack(root, "demo", "redaccion-escritos");
+    const id = createProposal(root, INPUT);
+    const dir = join(root, ".opensoma", "propuestas", id);
+    writeGood(dir);
+    // La validación ya lo ve (las skills de los packs cuentan) y el catálogo la ofrece para reutilizarla
+    assert.ok(validateProposal(root, id).problems.some((p) => /skills\/redaccion-escritos: ya hay una skill con ese nombre en el pack demo/.test(p)));
+    // El ensayo también: el equipo recibiría la del pack
+    const r = rehearseProposal(root, dir, ["team.yaml"]);
+    assert.ok(r.problems.some((p) => /la skill "redaccion-escritos" se llama igual que otra[\s\S]*estudio-demandas\.redactor/.test(p)), r.problems.join(" | "));
+    assert.ok(!existsSync(join(root, "team.yaml")), "el proyecto real no se toca");
+
+    // Sin choque: el ensayo pasa; y corre dentro del arquitecto
+    rmSync(join(libraryDir(root), "packs"), { recursive: true, force: true });
+    rmSync(join(libraryDir(root), "training-bindings.json"));
+    assert.deepEqual(rehearseProposal(root, dir, ["team.yaml"]).problems, []);
+    const id2 = createProposal(root, INPUT);
+    let rehearsed = 0;
+    const s = await runArchitect(root, id2, {
+      toolsOverview: TOOLS,
+      rehearse: () => (rehearsed++, rehearsed === 1 ? { problems: ["ensayo: algo"], warnings: [] } : { problems: [], warnings: ["Al instalarla: aviso"] }),
+      runStep: async (x) => {
+        writeGood(x.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(rehearsed, 2, "el problema del ensayo vuelve al arquitecto y se ensaya de nuevo");
+    assert.equal(s.status, "lista");
+    assert.deepEqual(s.warnings.filter((w) => /aviso/.test(w)), ["Al instalarla: aviso"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("guardar como pack: el pack se importa en otro proyecto y sus roles reciben instrucciones, skills y reglas", async () => {
+  const { saveProposalAsPack } = await import("../src/architect/index.mjs");
+  const { spawnSync } = await import("node:child_process");
+  const root = project();
+  const other = project();
+  const home = project();
+  try {
+    const id = createProposal(root, INPUT);
+    await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      rehearse: () => ({ problems: [], warnings: [] }),
+      runStep: async (x) => {
+        writeGood(x.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    const r = await saveProposalAsPack(root, id, { name: "estudio", version: "1.0" });
+    assert.ok(existsSync(r.zip));
+    assert.deepEqual(r.agents, ["estudio-analista", "estudio-redactor", "estudio-revisor"]);
+    const bindings = JSON.parse(readFileSync(join(r.dir, "agent-bindings.json"), "utf8"));
+    assert.deepEqual(bindings.bindings["estudio-redactor"], { skills: ["redaccion-escritos"], rules: ["tono-estudio.md"] });
+    assert.match(readFileSync(join(r.dir, ".opensoma", "teams", "estudio-demandas.yaml"), "utf8"), /base: estudio-redactor/);
+    await assert.rejects(() => saveProposalAsPack(root, id, { name: "estudio" }), /Ya hay un pack "estudio"/);
+
+    // En otro proyecto: se importa, se agrega el equipo y se compila
+    const env = { ...process.env, OPENSOMA_HOME: home };
+    const cli = (args) => spawnSync(process.execPath, [join(process.cwd(), "bin", "opensoma.mjs"), ...args], { cwd: other, env, encoding: "utf8", windowsHide: true });
+    spawnSync("git", ["init", "-q"], { cwd: other, windowsHide: true });
+    assert.equal(cli(["init"]).status, 0);
+    await installPackArchive(other, r.zip);
+    assert.deepEqual(listTeams(other).map((t) => t.name), ["estudio-demandas"], "el proyecto no tenía equipo: queda el del pack");
+    const agent = readFileSync(join(other, ".claude", "agents", "team-redactor.md"), "utf8");
+    assert.match(agent, /Redactá la sección con el estilo del estudio/, "sus instrucciones");
+    assert.match(agent, /redaccion-escritos/, "su skill");
+    assert.match(agent, /Formal, sin adjetivos/, "su regla");
+  } finally {
+    // Windows puede tener tomada un momento la carpeta recién usada por el CLI (antivirus, indexador): con reintentos
+    // (es la carpeta temporal del sistema: si sigue tomada, se deja; la prueba no falla por eso)
+    for (const d of [root, other, home]) {
+      try {
+        rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      } catch {
+        /* tomada por el sistema */
+      }
+    }
+  }
+});
+
+test("instalar la propuesta: queda como un pack del proyecto (.opensoma/packs/<nombre>/), con el equipo atado a ese pack", async () => {
+  const { applyProposalAsPack } = await import("../src/architect/index.mjs");
+  const { spawnSync } = await import("node:child_process");
+  const root = project();
+  const home = project();
+  try {
+    const env = { ...process.env, OPENSOMA_HOME: home };
+    const cli = (args) => spawnSync(process.execPath, [join(process.cwd(), "bin", "opensoma.mjs"), ...args], { cwd: root, env, encoding: "utf8", windowsHide: true });
+    spawnSync("git", ["init", "-q"], { cwd: root, windowsHide: true });
+    assert.equal(cli(["init"]).status, 0);
+    // Se instala igual que un pack importado
+    const installPack = (zip) => installPackArchive(root, zip);
+    const design = async () => {
+      const id = createProposal(root, INPUT);
+      await runArchitect(root, id, {
+        toolsOverview: TOOLS,
+        rehearse: () => ({ problems: [], warnings: [] }),
+        runStep: async (x) => {
+          writeGood(x.cwd);
+          return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+        },
+      });
+      return id;
+    };
+    // Ya hay una carpeta de pack con el nombre del equipo (un pack de la persona): no se pisa, el nuevo lleva -2
+    mkdirSync(join(root, ".opensoma", "packs", "estudio-demandas"), { recursive: true });
+    const id = await design();
+    const r = await applyProposalAsPack(root, id, { installPack });
+    assert.equal(r.pack, "estudio-demandas-2");
+    assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", "PACK.json")), "se ve en Proyecto → Packs");
+    assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", ".opensoma", "skills", "redaccion-escritos", "SKILL.md")));
+    assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas"], "el proyecto no tenía equipo: queda como el por defecto");
+    assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /^packs: \[estudio-demandas-2\]$/m);
+    const agent = readFileSync(join(root, ".claude", "agents", "team-redactor.md"), "utf8");
+    assert.match(agent, /Redactá la sección con el estilo del estudio/);
+    assert.match(agent, /redaccion-escritos/);
+    assert.equal(readProposal(root, id).status, "instalada");
+    await assert.rejects(() => applyProposalAsPack(root, id, { installPack }), /ya se instaló/);
+  } finally {
+    for (const d of [root, home]) {
+      try {
+        rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      } catch {
+        /* tomada por el sistema */
+      }
+    }
+  }
+});
+
+test("pasar a pack una propuesta instalada de la forma anterior: el mismo equipo queda atado a su pack, sin copias repetidas", async () => {
+  const { applyProposalAsPack } = await import("../src/architect/index.mjs");
+  const { spawnSync } = await import("node:child_process");
+  const root = project();
+  const home = project();
+  try {
+    const env = { ...process.env, OPENSOMA_HOME: home };
+    const cli = (args) => spawnSync(process.execPath, [join(process.cwd(), "bin", "opensoma.mjs"), ...args], { cwd: root, env, encoding: "utf8", windowsHide: true });
+    spawnSync("git", ["init", "-q"], { cwd: root, windowsHide: true });
+    assert.equal(cli(["init"]).status, 0);
+    const id = createProposal(root, INPUT);
+    await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      rehearse: () => ({ problems: [], warnings: [] }),
+      runStep: async (x) => {
+        writeGood(x.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    applyProposal(root, id);
+    assert.ok(existsSync(join(libraryDir(root), "skills", "redaccion-escritos", "SKILL.md")), "la forma anterior: en la biblioteca común");
+    const r = await applyProposalAsPack(root, id, {
+      installPack: (zip) => installPackArchive(root, zip),
+    });
+    assert.equal(r.pack, "estudio-demandas");
+    assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas"], "el mismo equipo, no uno más");
+    assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /^packs: \[estudio-demandas\]$/m);
+    assert.ok(!existsSync(join(libraryDir(root), "skills", "redaccion-escritos")), "la copia común se limpia");
+    assert.ok(existsSync(join(root, ".claude", "skills", "redaccion-escritos", "SKILL.md")), "la skill conserva su nombre");
+    assert.equal(readProposal(root, id).pack.installed, true);
+    await assert.rejects(() => applyProposalAsPack(root, id, { installPack: async () => {} }), /ya se instaló/);
+  } finally {
+    for (const d of [root, home]) {
+      try {
+        rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      } catch {
+        /* tomada por el sistema */
+      }
+    }
+  }
+});

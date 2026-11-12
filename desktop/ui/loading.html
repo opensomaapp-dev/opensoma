@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Abriendo — opensoma</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body class="centro">
+  <div class="spinner"></div>
+  <h2 id="t">Abriendo el proyecto…</h2>
+  <p class="tenue">La primera vez puede tardar unos segundos.</p>
+  <script src="i18n.js"></script>
+  <script>
+    // Idioma de Studio (ver home.html)
+    const I18N = window.studio?.i18n ?? { locale: "es", messages: {} };
+    const tr = studioI18n.translator(I18N.locale, I18N.messages);
+    studioI18n.translateDom(document.documentElement, tr);
+    const q = new URLSearchParams(location.search);
+    const p = q.get("proyecto");
+    if (p) document.getElementById("t").textContent = tr("Abriendo {project}…", { project: p });
+    if (q.get("actualizando")) {
+      document.getElementById("t").textContent = tr("Actualizando el panel…");
+      document.querySelector(".tenue").textContent = tr("opensoma se actualizó: se arma la versión nueva del panel. Tarda uno o dos minutos y pasa una sola vez.");
+    }
+  </script>
+</body>
+</html>

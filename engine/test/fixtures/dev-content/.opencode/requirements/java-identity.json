@@ -1,0 +1,20 @@
+{
+  "title": "Identidad Java del proyecto",
+  "why": "los agentes no inventan paquetes y el tech lead se frenaría",
+  "fields": [
+    {
+      "path": "java.group_id",
+      "example": "com.tuempresa",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "reject": "^com\\.example(\\.|$)"
+    },
+    {
+      "path": "java.base_package",
+      "example": "com.tuempresa.servicio",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "reject": "^com\\.example(\\.|$)",
+      "startsWith": "java.group_id"
+    }
+  ],
+  "note": "base_package tiene que empezar con group_id (ej. com.bank y com.bank.users)."
+}

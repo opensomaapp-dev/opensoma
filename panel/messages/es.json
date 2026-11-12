@@ -1,0 +1,89 @@
+{
+  "Sidebar": {
+    "nav": "Navegación principal",
+    "expand": "Expandir menú",
+    "collapse": "Colapsar menú",
+    "groups": {
+      "work": "Trabajo",
+      "teams": "Equipos"
+    },
+    "items": {
+      "home": "Inicio",
+      "sessions": "Sesiones",
+      "tasks": "Avance",
+      "specs": "Especificaciones",
+      "memory": "Memoria",
+      "code": "Código",
+      "chat": "Chat",
+      "observability": "Observabilidad",
+      "office": "Oficina",
+      "teams": "Equipos",
+      "architect": "Armar con IA",
+      "project": "Proyecto",
+      "settings": "Configuración"
+    }
+  },
+  "Titles": {
+    "app": "opensoma",
+    "home": "Inicio",
+    "sessions": "Sesiones",
+    "session": "Sesión del equipo",
+    "revision": "Revisor de la entrega",
+    "tasks": "Avance",
+    "memory": "Memoria",
+    "code": "Código",
+    "chat": "Chat con las herramientas",
+    "observability": "Observabilidad",
+    "office": "Oficina",
+    "teams": "Equipos",
+    "teamBuild": "Armar equipo",
+    "architect": "Armar el equipo con IA",
+    "packs": "Packs",
+    "pack": "Pack",
+    "packNew": "Crear pack",
+    "packEdit": "Editar pack",
+    "skills": "Skills",
+    "skillNew": "Crear skill",
+    "skillEdit": "Editar skill",
+    "rules": "Rules",
+    "ruleNew": "Crear rule",
+    "ruleEdit": "Editar rule",
+    "templates": "Plantillas",
+    "settings": "Configuración · Apariencia",
+    "integrations": "Integraciones",
+    "consoles": "Consolas",
+    "mobile": "Mobile",
+    "welcome": "Herramientas de IA"
+  },
+  "Settings": {
+    "language": {
+      "title": "Idioma",
+      "legend": "Idioma de opensoma",
+      "options": {
+        "es": "Español",
+        "en": "English",
+        "sistema": "El de la PC"
+      },
+      "names": {
+        "es": "español",
+        "en": "inglés"
+      },
+      "help": "Ahora: {current}. Cambia el panel, el inicio de Studio y los avisos. Lo que todavía no está traducido se ve en español.",
+      "error": "No se pudo guardar el idioma"
+    },
+    "appearance": {
+      "title": "Apariencia",
+      "theme": "Tema",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "themeHelp": "La primera vez sigue el tema de la PC. Después se recuerda en esta PC."
+    },
+    "density": {
+      "title": "Densidad",
+      "legend": "Filas y controles",
+      "compact": "Compacto (36px)",
+      "comfortable": "Cómodo (44px)",
+      "help": "Por defecto: compacto. Cambia el alto de las filas y el tamaño del texto de la interfaz."
+    }
+  }
+}

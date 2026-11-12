@@ -1,0 +1,689 @@
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, safeStorage, shell } = require("electron");
+const { randomBytes } = require("node:crypto");
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const { firstTime, forgetRecent, listRecent, projectInfo, touchRecent } = require("./lib/projects.cjs");
+const { buildPanel, hasNewBuild, isPanelStale, startPanel, startRoute, useNewBuild } = require("./lib/server.cjs");
+const { createTerminals } = require("./lib/terminals.cjs");
+const { createRunWatch } = require("./lib/run-watch.cjs");
+const { createMobileLink } = require("./lib/mobile.cjs");
+const { startDictation } = require("./lib/dictation.cjs");
+const { queryAgents, cachedQuery } = require("./lib/agents.cjs");
+const { createProjectPanels, projectId } = require("./lib/project-panels.cjs");
+const { createProject, defaultProjectsRoot } = require("./lib/new-project.cjs");
+const i18n = require("./lib/i18n.cjs");
+const { tr } = i18n;
+
+/**
+ * opensoma Studio: la ventana de escritorio. Elige un proyecto, levanta el panel de opensoma para ese proyecto
+ * (Next, en un puerto libre) y lo muestra. El motor (CLI) y el panel viajan con la app.
+ */
+
+// Empaquetada, opensoma va en resources/opensoma; en desarrollo es la carpeta de arriba. Adentro, igual que en el
+// repositorio: el motor en engine/ y el panel en panel/
+const ROOT = app.isPackaged ? path.join(process.resourcesPath, "opensoma") : path.resolve(__dirname, "..");
+const OPENSOMA_ROOT = path.join(ROOT, "engine");
+const PANEL_ROOT = path.join(ROOT, "panel");
+const CLI = path.join(OPENSOMA_ROOT, "bin", "opensoma.mjs");
+const settingsFile = () => path.join(app.getPath("userData"), "studio.json");
+const logFile = () => path.join(app.getPath("userData"), "logs", "panel.log");
+
+let win = null;
+let panel = null; // { url, stop, projectRoot }
+const terminals = createTerminals({ opensomaRoot: OPENSOMA_ROOT });
+let watchTimer = null;
+
+// ─── Celular (app de opensoma) por el puente ────────────────────────────────
+// La PC tiene un id y un secreto propios (el secreto, cifrado con el sistema: DPAPI en Windows). Por defecto usa el
+// puente de opensoma (con cuentas: se entra con email y código); en la pantalla Mobile se puede poner uno propio.
+const DEFAULT_PUENTE = (process.env.OPENSOMA_PUENTE || require("./package.json").opensomaPuente || "").replace(/\/+$/, "") || null;
+const mobileFile = () => path.join(app.getPath("userData"), "movil.json");
+const seal = (v) => (safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(v).toString("base64")}` : v);
+const unseal = (v) => (v && String(v).startsWith("enc:") ? safeStorage.decryptString(Buffer.from(String(v).slice(4), "base64")) : v);
+function mobileConfig() {
+  let c = {};
+  try {
+    c = JSON.parse(fs.readFileSync(mobileFile(), "utf8"));
+  } catch {
+    /* primera vez */
+  }
+  if (!c.pcId || !c.secret) {
+    const secret = randomBytes(32).toString("hex");
+    c = { ...c, pcId: randomBytes(12).toString("hex"), secret: seal(secret) };
+    saveMobileConfig(c);
+  }
+  const url = c.url || DEFAULT_PUENTE;
+  return { url, oficial: Boolean(url) && url === DEFAULT_PUENTE, pcId: c.pcId, secret: unseal(c.secret), sesion: c.sesion ? unseal(c.sesion) : null };
+}
+function readMobileFile() {
+  try {
+    return JSON.parse(fs.readFileSync(mobileFile(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+function saveMobileConfig(c) {
+  fs.mkdirSync(path.dirname(mobileFile()), { recursive: true });
+  fs.writeFileSync(mobileFile(), JSON.stringify(c, null, 2));
+}
+// El celular puede mirar cualquier proyecto reciente: los que no están abiertos en la ventana tienen su panel en
+// segundo plano (se apaga solo sin uso)
+const recentProjects = () => listRecent(settingsFile()).filter((r) => r.initialized);
+const projectPanels = createProjectPanels({
+  start: (projectRoot) => startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() }),
+  recent: recentProjects,
+  openPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot } : null),
+  log: (l) => {
+    try {
+      fs.appendFileSync(logFile(), `[${new Date().toISOString()}] ${l}\n`);
+    } catch {
+      /* sin registro */
+    }
+  },
+});
+const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+// Carpeta donde se crean los proyectos nuevos que se piden desde el celular (se elige en Studio → Mobile)
+function readStudioSettings() {
+  try {
+    return JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
+  } catch {
+    return {};
+  }
+}
+const projectsRoot = () => readStudioSettings().carpetaProyectos || defaultProjectsRoot(listRecent(settingsFile()));
+function saveProjectsRoot(dir) {
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify({ ...readStudioSettings(), carpetaProyectos: dir }, null, 2) + "\n");
+}
+/** Proyecto nuevo pedido desde el celular: carpeta adentro de la de proyectos, preparada y en los recientes. */
+async function createProjectFromPhone(nombre) {
+  const root = projectsRoot();
+  fs.mkdirSync(root, { recursive: true });
+  const { dir, nombre: name } = await createProject({ root, nombre, init: initProject });
+  touchRecent(settingsFile(), dir);
+  buildMenu();
+  return { id: projectId(dir), nombre: name, ruta: dir, abierto: false, equipo: false };
+}
+const mobile = createMobileLink({
+  getPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot } : null),
+  getConfig: mobileConfig,
+  listProjects: () =>
+    recentProjects().map((r) => ({ id: projectId(r.path), nombre: r.name, ruta: r.path, abierto: Boolean(panel && sameDir(panel.projectRoot, r.path)), equipo: r.hasTeam })),
+  panelFor: (id) => projectPanels.panelFor(id),
+  projectsRoot,
+  createProject: createProjectFromPhone,
+  // El mismo resumen del tablero de inicio (en un proceso hijo), con el id que usa el celular para elegir proyecto
+  projectsSummary: async () => {
+    const list = await queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]);
+    return list.filter((o) => !o.error).map((o) => ({ ...o, id: projectId(o.path) }));
+  },
+  log: (l) => {
+    try {
+      fs.appendFileSync(logFile(), `[${new Date().toISOString()}] ${l}\n`);
+    } catch {
+      /* sin registro */
+    }
+  },
+});
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 960,
+    minHeight: 640,
+    title: "opensoma",
+    backgroundColor: "#0b0b0f",
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true },
+  });
+  // Links de afuera (Notion, GitHub, docs) en el navegador del sistema
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isPanelUrl(url)) shell.openExternal(url);
+    return { action: isPanelUrl(url) ? "allow" : "deny" };
+  });
+  win.webContents.on("will-navigate", (e, url) => {
+    if (!isPanelUrl(url) && !url.startsWith("file:")) {
+      e.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+  win.on("focus", () => win.flashFrame(false));
+  showHome();
+}
+
+const isPanelUrl = (url) => Boolean(panel && url.startsWith(panel.url));
+
+function showHome(message) {
+  win.setTitle("opensoma");
+  win.loadFile(path.join(__dirname, "ui", "home.html"), message ? { query: { aviso: message } } : undefined);
+}
+
+// A qué pantalla del panel ir al abrir (ej. una sesión desde «Lo que necesita tu atención» del inicio). Solo rutas del
+// panel con letras, números, guiones y barras: nada que pueda salir del panel.
+// Una pantalla del panel, con parámetros simples si hace falta (ej. /office?piso=…&run=…, desde Otros pisos)
+const safeRoute = (route) => (typeof route === "string" && /^\/[\w\-/]{0,200}(\?[\w\-=&%.]{0,300})?$/.test(route) && !route.includes("//") ? route : null);
+
+async function openProject(dir, route = null) {
+  const projectRoot = path.resolve(dir);
+  if (!fs.existsSync(projectRoot)) throw new Error(`No existe la carpeta ${projectRoot}`);
+  touchRecent(settingsFile(), projectRoot);
+  buildMenu();
+  stopPanel();
+  projectPanels.opened(projectRoot);
+  win.loadFile(path.join(__dirname, "ui", "loading.html"), { query: { proyecto: path.basename(projectRoot) } });
+  try {
+    // Una versión nueva del panel que se armó antes y quedó esperando: se pone en uso ahora (instantáneo)
+    if (projectPanels.size() === 0 && !panelBuild && hasNewBuild(PANEL_ROOT)) useNewBuild(PANEL_ROOT);
+    const p = await startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() });
+    panel = { ...p, projectRoot };
+    watchRuns(projectRoot);
+    mobile.projectChanged();
+    win.setTitle(`${path.basename(projectRoot)} — opensoma`);
+    // Inicio: el tablero del proyecto (la primera vez muestra cómo prepararlo)
+    firstTime(settingsFile());
+    await win.loadURL(`${p.url}${safeRoute(route) ?? startRoute(PANEL_ROOT)}`);
+    if (process.env.STUDIO_CAPTURE) setTimeout(capture, 2500); // solo para probar la app sin mirarla
+    updatePanelInBackground();
+  } catch (err) {
+    showHome(tr("No se pudo abrir el proyecto: {error}", { error: err.message }));
+  }
+}
+
+let panelBuild = null;
+
+/**
+ * Si opensoma se actualizó, la versión nueva del panel se arma en segundo plano (en otra carpeta) mientras se sigue
+ * usando la actual. Se pone en uso sola al volver a abrir Studio (instantáneo), o antes desde Ver en el menú.
+ */
+function updatePanelInBackground() {
+  if (panelBuild || !isPanelStale(PANEL_ROOT)) return;
+  // Sin cartel: la versión nueva se usa sola la próxima vez que se abra Studio (o antes, desde Ver en el menú)
+  panelBuild = buildPanel({ panelRoot: PANEL_ROOT, logFile: logFile() }).then((r) => {
+    panelBuild = null;
+    if (!r.ok) return;
+    buildMenu();
+    // Aviso dentro del panel (sin cartel que bloquee): "Usar ahora"
+    if (panel && win && !win.isDestroyed()) win.webContents.send("studio:panel-nuevo");
+  });
+}
+
+/** Apaga los paneles, pone en uso la versión nueva y vuelve a la misma pantalla. */
+async function reloadWithNewBuild() {
+  const projectRoot = panel.projectRoot;
+  let route = "/";
+  try {
+    const u = new URL(win.webContents.getURL());
+    route = u.pathname + u.search;
+  } catch {}
+  stopPanel();
+  projectPanels.stopAll();
+  useNewBuild(PANEL_ROOT);
+  buildMenu();
+  win.loadFile(path.join(__dirname, "ui", "loading.html"), { query: { proyecto: path.basename(projectRoot) } });
+  try {
+    const p = await startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() });
+    panel = { ...p, projectRoot };
+    watchRuns(projectRoot);
+    mobile.projectChanged();
+    await win.loadURL(`${p.url}${route}`);
+  } catch (err) {
+    showHome(tr("No se pudo abrir el proyecto: {error}", { error: err.message }));
+  }
+}
+
+/** Guarda una imagen de la ventana en STUDIO_CAPTURE (pruebas automáticas). */
+async function capture() {
+  const img = await win.webContents.capturePage();
+  fs.writeFileSync(process.env.STUDIO_CAPTURE, img.toPNG());
+}
+
+/**
+ * Avisos de escritorio de las corridas del proyecto abierto (aprobación pendiente, fin, herramienta sin sesión,
+ * paso sin novedades). Tocar el aviso abre esa corrida.
+ */
+function watchRuns(projectRoot) {
+  const watch = createRunWatch(projectRoot);
+  watchTimer = setInterval(() => {
+    let notices = [];
+    try {
+      notices = watch.tick();
+    } catch {
+      return; // una lectura fallida no corta nada: se reintenta en el próximo tick
+    }
+    for (const n of notices) {
+      fs.appendFileSync(logFile(), `[${new Date().toISOString()}] aviso: ${n.title} — ${n.body}
+`);
+      if (!win.isFocused()) win.flashFrame(true);
+      if (!Notification.isSupported()) continue;
+      const note = new Notification({ title: n.title, body: n.body });
+      note.on("click", () => {
+        if (win.isMinimized()) win.restore();
+        win.focus();
+        if (panel) win.loadURL(`${panel.url}/sessions/${encodeURIComponent(n.runId)}`);
+      });
+      note.show();
+    }
+  }, 3000);
+}
+
+/**
+ * Avisos al celular de las corridas de TODOS los proyectos recientes (no solo el abierto): el celular puede estar
+ * mirando cualquiera. El aviso lleva el proyecto, así tocarlo abre esa corrida en ese proyecto.
+ */
+function watchPhoneRuns() {
+  const watchers = new Map(); // id → { watch, nombre, root }
+  setInterval(() => {
+    let projects = [];
+    try {
+      projects = recentProjects();
+    } catch {
+      return;
+    }
+    for (const r of projects) {
+      const id = projectId(r.path);
+      if (!watchers.has(id)) watchers.set(id, { watch: createRunWatch(r.path), nombre: r.name, root: r.path });
+    }
+    for (const [id, w] of watchers) {
+      if (!projects.some((r) => projectId(r.path) === id)) {
+        watchers.delete(id);
+        continue;
+      }
+      let notices = [];
+      try {
+        notices = w.watch.tick();
+      } catch {
+        continue; // una lectura fallida no corta nada: se reintenta en el próximo tick
+      }
+      const open = panel && sameDir(panel.projectRoot, w.root);
+      for (const n of notices) {
+        mobile.notify({ ...n, title: open ? n.title : `${w.nombre} · ${n.title}`, kind: String(n.key ?? "").split(":")[1] ?? null, project: id, projectName: w.nombre });
+      }
+    }
+  }, 3000);
+}
+
+function stopPanel() {
+  clearInterval(watchTimer);
+  watchTimer = null;
+  terminals.closeAll();
+  if (panel) panel.stop();
+  panel = null;
+}
+
+/** Prepara el proyecto con el ejecutor interno del motor (`init`). */
+function initProject(dir) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [CLI, "init"], {
+      cwd: dir,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NO_COLOR: "1" },
+      windowsHide: true,
+    });
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (out += d));
+    child.on("error", (err) => resolve({ ok: false, output: err.message }));
+    child.on("close", (code) => resolve({ ok: code === 0, output: out.trim().split(/\r?\n/).slice(-12).join("\n") }));
+  });
+}
+
+async function pickFolder(title) {
+  const r = await dialog.showOpenDialog(win, { title, properties: ["openDirectory", "createDirectory"] });
+  return r.canceled ? null : r.filePaths[0];
+}
+
+function buildMenu() {
+  const recent = listRecent(settingsFile());
+  const template = [
+    {
+      label: tr("Proyecto"),
+      submenu: [
+        { label: tr("Inicio"), accelerator: "CmdOrCtrl+Shift+H", click: () => (stopPanel(), showHome()) },
+        {
+          label: tr("Abrir carpeta…"),
+          accelerator: "CmdOrCtrl+O",
+          click: async () => {
+            const dir = await pickFolder(tr("Abrir proyecto"));
+            if (dir) openProject(dir);
+          },
+        },
+        {
+          label: tr("Recientes"),
+          submenu: recent.length ? recent.map((r) => ({ label: `${r.name}  —  ${r.path}`, click: () => openProject(r.path) })) : [{ label: tr("(ninguno)"), enabled: false }],
+        },
+        { type: "separator" },
+        { label: tr("Mostrar la carpeta del proyecto"), enabled: Boolean(panel), click: () => panel && shell.openPath(panel.projectRoot) },
+        { label: tr("Registro del panel"), click: () => shell.openPath(logFile()) },
+        { type: "separator" },
+        { role: "quit", label: tr("Salir") },
+      ],
+    },
+    { label: tr("Editar"), submenu: [{ role: "undo", label: tr("Deshacer") }, { role: "redo", label: tr("Rehacer") }, { type: "separator" }, { role: "cut", label: tr("Cortar") }, { role: "copy", label: tr("Copiar") }, { role: "paste", label: tr("Pegar") }, { role: "selectAll", label: tr("Seleccionar todo") }] },
+    {
+      label: tr("Ver"),
+      submenu: [
+        { role: "reload", label: tr("Recargar") },
+        ...(panel && !panelBuild && hasNewBuild(PANEL_ROOT) ? [{ label: tr("Usar la versión nueva del panel"), click: () => panel && reloadWithNewBuild() }] : []),
+        { role: "toggleDevTools", label: tr("Herramientas de desarrollo") },
+        { type: "separator" },
+        { role: "resetZoom", label: tr("Tamaño normal") },
+        { role: "zoomIn", label: tr("Agrandar") },
+        { role: "zoomOut", label: tr("Achicar") },
+        { type: "separator" },
+        { role: "togglefullscreen", label: tr("Pantalla completa") },
+        { type: "separator" },
+        {
+          label: tr("Idioma"),
+          submenu: [
+            ["es", "Español"],
+            ["en", "English"],
+            ["sistema", tr("El de la PC")],
+          ].map(([id, label]) => ({ label, type: "radio", checked: i18n.readLanguage() === id, click: () => chooseLanguage(id) })),
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+/**
+ * Cambia el idioma desde Studio (el inicio o el menú Ver): lo guarda donde lo lee el panel, rearma el menú y vuelve a
+ * dibujar lo que se está viendo (el panel se arma en el servidor con el idioma nuevo; el inicio se vuelve a cargar).
+ */
+function chooseLanguage(idioma) {
+  i18n.setLanguage(idioma);
+  buildMenu();
+  if (!win || win.isDestroyed()) return;
+  if (panel) restartPanel();
+  else showHome();
+}
+
+/**
+ * Vuelve a levantar el panel del proyecto abierto y vuelve a la misma pantalla. Se usa al cambiar el idioma: el
+ * servidor del panel arma algunos textos una sola vez al cargar cada módulo, así quedan todos en el idioma nuevo.
+ * Los paneles de fondo (los del celular) también se apagan: se vuelven a levantar cuando se los pide.
+ */
+async function restartPanel() {
+  const projectRoot = panel.projectRoot;
+  let route = null;
+  try {
+    const u = new URL(win.webContents.getURL());
+    route = u.pathname + u.search;
+  } catch {}
+  stopPanel();
+  projectPanels.stopAll();
+  await openProject(projectRoot, route);
+}
+
+// Lo que puede pedir la pantalla de inicio (preload.cjs)
+ipcMain.handle("studio:recent", () => listRecent(settingsFile()));
+// El idioma y su diccionario para las pantallas propias (inicio, cargando): el preload lo pide al cargar, sincrónico,
+// así la pantalla se dibuja ya traducida
+ipcMain.on("studio:i18n", (e) => {
+  e.returnValue = { locale: i18n.locale(), preference: i18n.readLanguage(), messages: i18n.messages() };
+});
+// El selector de idioma del inicio
+ipcMain.handle("studio:idioma", (e, idioma) => {
+  if (!fromHome(e)) throw new Error("Solo desde el inicio de Studio");
+  chooseLanguage(String(idioma));
+});
+// El panel guardó otro idioma (Configuración): se rearma el menú; el panel ya se volvió a dibujar solo
+ipcMain.handle("studio:idioma-cambiado", () => {
+  i18n.reload();
+  buildMenu();
+  // Sin esperar: el panel que avisó se cierra y se vuelve a abrir en el idioma nuevo
+  if (panel) restartPanel();
+});
+// Herramientas (agentes) que soporta opensoma: todo el catálogo del motor (src/tools/catalog.mjs), no solo las
+// instaladas. Las que no tienen logo en ui/tools/ se dibujan con sus letras y el color de la marca.
+const TOOL_LOGOS = {
+  "claude-code": "claude-code.svg",
+  codex: "codex.svg",
+  cursor: "cursor.svg",
+  opencode: "opencode.svg",
+  kiro: "kiro.svg",
+  copilot: "copilot.svg",
+  ollama: "ollama.png",
+};
+// Las demás del catálogo: su logo si está en ui/tools/<id>.svg (ver el README de esa carpeta)
+const toolLogo = (id) => TOOL_LOGOS[id] ?? (fs.existsSync(path.join(__dirname, "ui", "tools", `${id}.svg`)) ? `${id}.svg` : null);
+// Dictado por voz en los chats del panel: el de Windows (Win+H) escribe en la caja con el foco
+ipcMain.handle("studio:dictado", () => startDictation());
+ipcMain.handle("studio:herramientas", async () => {
+  const { CATALOG } = await import(require("node:url").pathToFileURL(path.join(OPENSOMA_ROOT, "src", "tools", "catalog.mjs")).href);
+  return CATALOG.map((t) => ({
+    id: t.id,
+    nombre: t.name,
+    de: t.vendor,
+    logo: toolLogo(t.id),
+    color: t.color,
+    letras: t.mark,
+    tipo: t.status,
+    instalar: t.install,
+    docs: t.docs,
+    login: t.login,
+    nota: t.note ?? null,
+  }));
+});
+// Agente por defecto (pantalla de inicio): qué herramientas están listas, cuál eligió la persona y sus modelos
+const engineModule = (rel) => import(require("node:url").pathToFileURL(path.join(OPENSOMA_ROOT, "src", ...rel.split("/"))).href);
+// Lo que lanza programas (estado de las herramientas, modelos) corre en otro proceso: la ventana no se congela
+// Revisar cada herramienta tarda ~20 s: se recuerda (también en disco) y se renueva por detrás cada 5 minutos, así el
+// inicio la muestra al instante. La herramienta y el modelo por defecto se leen siempre al momento (los elige la persona)
+ipcMain.handle("studio:agentes-estado", async () => {
+  const base = await cachedQuery("agentes-estado", () => queryAgents(OPENSOMA_ROOT, ["estado"]), { maxAgeMs: 5 * 60_000 });
+  try {
+    const { readPreferences } = await engineModule("lib/preferences.mjs");
+    return { ...base, ...readPreferences() };
+  } catch {
+    return base;
+  }
+});
+ipcMain.handle("studio:agente-defecto", async (_e, { tool, model }) => {
+  const { setDefaultAgent } = await engineModule("lib/preferences.mjs");
+  return setDefaultAgent(tool ?? null, model ?? null);
+});
+ipcMain.handle("studio:modelos", (_e, tool) => queryAgents(OPENSOMA_ROOT, ["modelos", String(tool)]));
+// Consumo, sesiones y tareas de los proyectos recientes (las rutas salen de la lista de Studio, no de la pantalla)
+// Uso de los planes (con a qué hora se termina al ritmo actual) para el inicio: en el proceso aparte
+ipcMain.handle("studio:planes", () => queryAgents(OPENSOMA_ROOT, ["planes"]));
+ipcMain.handle("studio:proyectos-resumen", () => queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]));
+// Versión nueva del panel: el panel pregunta si hay una lista y puede pedir usarla
+ipcMain.handle("studio:panel-hay-nuevo", () => Boolean(panel && !panelBuild && hasNewBuild(PANEL_ROOT)));
+ipcMain.handle("studio:panel-usar-nuevo", () => {
+  if (!panel || panelBuild || !hasNewBuild(PANEL_ROOT)) return false;
+  setTimeout(() => reloadWithNewBuild(), 50);
+  return true;
+});
+ipcMain.handle("studio:pick", (_e, title) => pickFolder(title ?? "Elegir carpeta"));
+ipcMain.handle("studio:info", (_e, dir) => projectInfo(dir));
+ipcMain.handle("studio:init", (_e, dir) => initProject(dir));
+ipcMain.handle("studio:open", (_e, dir, route) => openProject(dir, route));
+ipcMain.handle("studio:forget", (_e, dir) => (forgetRecent(settingsFile(), dir), buildMenu(), listRecent(settingsFile())));
+ipcMain.handle("studio:version", () => app.getVersion());
+
+// Terminales de los pasos que una persona tomó (solo del proyecto abierto y desde el panel)
+const fromPanel = (e) => Boolean(panel && e.senderFrame?.url?.startsWith(panel.url));
+ipcMain.handle("studio:term-open", (e, { runId, step, cols, rows }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  return terminals.open({ projectRoot: panel.projectRoot, runId, step, cols, rows }, (event, payload) => {
+    if (!e.sender.isDestroyed()) e.sender.send(`studio:term-${event}`, payload);
+  });
+});
+// Consola nativa de una herramienta (para iniciar sesión o hablarle como un rol): el comando lo arma el motor
+let toolConsole = null;
+ipcMain.handle("studio:console-open", async (e, { tool, role, cols, rows, session, login }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  // Cada sesión tiene su id (se pueden abrir varias de la misma herramienta)
+  if (!/^[\w:.-]{1,120}$/.test(String(session ?? ""))) throw new Error("Sesión inválida");
+  toolConsole ??= await import(require("node:url").pathToFileURL(path.join(OPENSOMA_ROOT, "src", "run", "tool-console.mjs")).href);
+  // login: la herramienta inicia sesión en una integración que no acepta el login de opensoma (ej. Figma). El
+  // servidor lo busca el motor en los equipos del proyecto; de la página solo llega el nombre.
+  if (login !== undefined && login !== null && !/^[a-z][a-z0-9_-]{0,63}$/.test(String(login))) throw new Error("Integración inválida");
+  const c = login ? await toolConsole.loginConsoleCommand(panel.projectRoot, tool, login) : toolConsole.consoleCommand(panel.projectRoot, tool, role ?? null);
+  const res = await terminals.openCommand({ id: `console:${session}`, exe: c.exe, args: c.args, cwd: c.cwd, cols, rows }, (event, payload) => {
+    if (!e.sender.isDestroyed()) e.sender.send(`studio:term-${event}`, payload);
+  });
+  return { ...res, title: c.title, hint: c.hint, asRole: c.asRole };
+});
+// Terminal del sistema en la carpeta del proyecto (para levantar la aplicación, correr los tests…). La carpeta y el
+// programa los decide Studio, nunca la página.
+ipcMain.handle("studio:shell-open", async (e, { session, cols, rows }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  if (!/^[\w:.-]{1,120}$/.test(String(session ?? ""))) throw new Error("Sesión inválida");
+  const win32 = process.platform === "win32";
+  const exe = win32 ? "powershell.exe" : process.env.SHELL || "/bin/bash";
+  const args = win32 ? ["-NoLogo"] : ["-l"];
+  const res = await terminals.openCommand({ id: `shell:${session}`, exe, args, cwd: panel.projectRoot, cols, rows }, (event, payload) => {
+    if (!e.sender.isDestroyed()) e.sender.send(`studio:term-${event}`, payload);
+  });
+  return { ...res, title: win32 ? "PowerShell" : path.basename(exe), cwd: panel.projectRoot };
+});
+// El inicio de Studio (sin proyecto abierto): puede vincular un celular, así no hace falta abrir un proyecto antes
+const HOME_FILE = path.join(__dirname, "ui", "home.html");
+const sameFile = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+const fromHome = (e) => {
+  try {
+    const u = new URL(e.senderFrame?.url ?? "");
+    return u.protocol === "file:" && sameFile(path.normalize(require("node:url").fileURLToPath(u)), path.normalize(HOME_FILE));
+  } catch {
+    return false;
+  }
+};
+// Celular: estado de la conexión con el puente, configurarlo, vincular y desvincular celulares (desde el panel; el
+// estado y el código QR, también desde el inicio)
+ipcMain.handle("studio:movil-estado", (e) => {
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  return mobile.status();
+});
+// Código de vinculación con su QR ya dibujado (el inicio no tiene librerías: usa la del panel, que viaja con Studio)
+let qrLib = null;
+ipcMain.handle("studio:movil-qr", async (e) => {
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  const c = await mobile.pairingCode();
+  qrLib ??= require(path.join(PANEL_ROOT, "node_modules", "qrcode"));
+  const qr = await qrLib.toDataURL(JSON.stringify({ v: 1, u: c.puente, p: c.pcId, c: c.codigo }), { margin: 2, width: 560, errorCorrectionLevel: "M" });
+  return { ...c, qr };
+});
+ipcMain.handle("studio:movil-configurar", (e, { url }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  const clean = String(url ?? "").trim().replace(/\/+$/, "");
+  if (clean && !/^https:\/\/[\w.-]+(:\d+)?$/.test(clean) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(clean)) {
+    throw new Error("La dirección del puente tiene que ser https://… (la que te dio Cloudflare al publicarlo)");
+  }
+  // Vacío = vuelve al puente de opensoma
+  saveMobileConfig({ ...readMobileFile(), url: clean || null });
+  mobile.stop();
+  if (mobileConfig().url) mobile.start();
+  return mobile.status();
+});
+// Cuenta de opensoma: entrar con email y código (el celular entra con la misma cuenta y ve esta PC)
+ipcMain.handle("studio:movil-cuenta-codigo", async (e, { email }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  return mobile.requestCode(String(email ?? ""));
+});
+ipcMain.handle("studio:movil-cuenta-entrar", async (e, { email, codigo }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  const r = await mobile.signIn(String(email ?? ""), String(codigo ?? ""));
+  saveMobileConfig({ ...readMobileFile(), sesion: seal(r.sesion) });
+  return mobile.status();
+});
+ipcMain.handle("studio:movil-cuenta-salir", async (e) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  await mobile.signOut(mobileConfig().sesion);
+  // Sin cuenta, tampoco se miran las otras PCs: se olvidan sus tokens
+  const { sesion, visores, ...rest } = readMobileFile();
+  saveMobileConfig(rest);
+  return mobile.status();
+});
+// Otras PCs de la cuenta (los «pisos» de la Oficina): solo mirar. Los tokens de visor, cifrados en movil.json
+const floorToken = (pc) => {
+  const v = readMobileFile().visores?.[pc];
+  return v ? unseal(v) : null;
+};
+const saveFloorToken = (pc, token) => {
+  const f = readMobileFile();
+  const visores = { ...(f.visores ?? {}) };
+  if (token) visores[pc] = seal(token);
+  else delete visores[pc];
+  saveMobileConfig({ ...f, visores });
+};
+ipcMain.handle("studio:pisos", async (e) => {
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  const sesion = mobileConfig().sesion;
+  if (!sesion) return { cuenta: null, pisos: [] };
+  try {
+    return { cuenta: mobile.status().cuenta, pisos: await mobile.floors(sesion) };
+  } catch (err) {
+    return { cuenta: mobile.status().cuenta, pisos: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+ipcMain.handle("studio:piso-pedido", async (e, { pc, ruta }) => {
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  try {
+    return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: String(ruta ?? ""), getToken: floorToken, saveToken: saveFloorToken });
+  } catch (err) {
+    return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
+  }
+});
+// Carpeta de proyectos nuevos desde el celular
+ipcMain.handle("studio:movil-carpeta", (e) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  return projectsRoot();
+});
+ipcMain.handle("studio:movil-carpeta-elegir", async (e) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  const dir = await pickFolder("Carpeta donde se crean los proyectos nuevos desde el celular");
+  if (dir) saveProjectsRoot(dir);
+  return projectsRoot();
+});
+ipcMain.handle("studio:movil-codigo", async (e) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  return mobile.pairingCode();
+});
+ipcMain.handle("studio:movil-desvincular", (e, { id }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  mobile.unlink(id);
+  return true;
+});
+mobile.onChange((s) => {
+  if (win && !win.isDestroyed()) win.webContents.send("studio:movil-cambio", s);
+});
+
+ipcMain.on("studio:term-input", (e, { id, data }) => fromPanel(e) && terminals.input(id, data));
+ipcMain.on("studio:term-resize", (e, { id, cols, rows }) => fromPanel(e) && terminals.resize(id, cols, rows));
+ipcMain.on("studio:term-close", (e, { id }) => fromPanel(e) && terminals.close(id));
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+  // Windows: sin esto los avisos de escritorio no salen con el nombre de la app
+  app.setAppUserModelId("app.opensoma.studio");
+  app.whenReady().then(() => {
+    // Con «El de la PC» en Configuración, el idioma de Studio es el del sistema
+    i18n.setSystemLocale(app.getLocale());
+    buildMenu();
+    createWindow();
+    // Conexión con el puente del celular (si la persona ya cargó su dirección)
+    try {
+      if (mobileConfig().url) mobile.start();
+    } catch {
+      /* sin cifrado disponible todavía: se reintenta al configurar */
+    }
+    watchPhoneRuns();
+    // `opensoma-studio <carpeta>` (o "Abrir con…") abre ese proyecto directo
+    const arg = process.argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && fs.existsSync(a) && fs.statSync(a).isDirectory());
+    if (arg && projectInfo(arg).initialized) win.webContents.once("did-finish-load", () => openProject(arg));
+  });
+  app.on("before-quit", () => (mobile.stop(), projectPanels.stopAll(), stopPanel()));
+  app.on("window-all-closed", () => {
+    stopPanel();
+    app.quit();
+  });
+}

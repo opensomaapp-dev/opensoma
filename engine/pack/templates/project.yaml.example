@@ -1,0 +1,9 @@
+# Datos del proyecto que leen los agentes. Lo crea opensoma init; los packs pueden agregar sus secciones.
+
+project:
+  name: mi-proyecto
+  description: Qué hace este proyecto — reemplazar
+
+requirements:
+  source_name: Notion   # Notion | URL | archivo
+  source_url: https://example.com/tu-pagina-de-requisitos

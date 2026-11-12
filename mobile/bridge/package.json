@@ -1,0 +1,16 @@
+{
+  "name": "opensoma-puente",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Puente de opensoma: conecta Studio (en tu PC) con la app del celular, sin abrir puertos. Cloudflare Worker + Durable Object.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test": "node --test --test-force-exit \"test/*.test.mjs\""
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "wrangler": "^4.149.0"
+  }
+}

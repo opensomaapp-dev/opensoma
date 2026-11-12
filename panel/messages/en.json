@@ -1,0 +1,89 @@
+{
+  "Sidebar": {
+    "nav": "Main navigation",
+    "expand": "Expand menu",
+    "collapse": "Collapse menu",
+    "groups": {
+      "work": "Work",
+      "teams": "Teams"
+    },
+    "items": {
+      "home": "Home",
+      "sessions": "Sessions",
+      "tasks": "Progress",
+      "specs": "Specifications",
+      "memory": "Memory",
+      "code": "Code",
+      "chat": "Chat",
+      "observability": "Observability",
+      "office": "Office",
+      "teams": "Teams",
+      "architect": "Build with AI",
+      "project": "Project",
+      "settings": "Settings"
+    }
+  },
+  "Titles": {
+    "app": "opensoma",
+    "home": "Home",
+    "sessions": "Sessions",
+    "session": "Team session",
+    "revision": "Delivery reviewer",
+    "tasks": "Progress",
+    "memory": "Memory",
+    "code": "Code",
+    "chat": "Chat with the tools",
+    "observability": "Observability",
+    "office": "Office",
+    "teams": "Teams",
+    "teamBuild": "Build team",
+    "architect": "Build the team with AI",
+    "packs": "Packs",
+    "pack": "Pack",
+    "packNew": "Create pack",
+    "packEdit": "Edit pack",
+    "skills": "Skills",
+    "skillNew": "Create skill",
+    "skillEdit": "Edit skill",
+    "rules": "Rules",
+    "ruleNew": "Create rule",
+    "ruleEdit": "Edit rule",
+    "templates": "Templates",
+    "settings": "Settings · Appearance",
+    "integrations": "Integrations",
+    "consoles": "Consoles",
+    "mobile": "Mobile",
+    "welcome": "AI tools"
+  },
+  "Settings": {
+    "language": {
+      "title": "Language",
+      "legend": "opensoma language",
+      "options": {
+        "es": "Español",
+        "en": "English",
+        "sistema": "The PC's"
+      },
+      "names": {
+        "es": "Spanish",
+        "en": "English"
+      },
+      "help": "Now: {current}. It changes the panel, Studio's home and the notices. What is not translated yet is shown in Spanish.",
+      "error": "The language could not be saved"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "theme": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "themeHelp": "The first time it follows the PC's theme. Afterwards it is remembered on this PC."
+    },
+    "density": {
+      "title": "Density",
+      "legend": "Rows and controls",
+      "compact": "Compact (36px)",
+      "comfortable": "Comfortable (44px)",
+      "help": "Default: compact. It changes the row height and the interface text size."
+    }
+  }
+}

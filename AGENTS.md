@@ -1,0 +1,146 @@
+# AGENTS.md — opensoma
+
+Instrucciones para agentes de IA (Claude Code, Codex, Cursor, Copilot, Kiro, OpenCode…) que trabajan en **este
+repositorio**. La arquitectura completa está en [`docs/es/arquitectura/`](docs/es/arquitectura/README.md); qué hay en cada
+archivo, en [`docs/es/arquitectura/15-codigo-fuente.md`](docs/es/arquitectura/15-codigo-fuente.md).
+
+## Qué es
+
+opensoma pone a trabajar un **equipo de agentes de IA** sobre un proyecto. Cada rol del equipo (tech lead, devs,
+tester, revisor…) usa una herramienta de IA distinta (Claude Code, Codex, Cursor…). opensoma **no llama a modelos**:
+compila el equipo al formato de cada herramienta y las orquesta.
+
+Se usa con **dos apps**: **opensoma Studio** (la app de escritorio, con toda la interfaz) y **la app del celular**.
+No hay CLI para la persona ni versión web: el motor es una librería de la app, con un **ejecutor interno** que la app
+lanza en procesos aparte.
+
+| Carpeta | Qué es | Tecnología |
+|---------|--------|------------|
+| `engine/` | El **motor**: equipos, sesiones, tablero, biblioteca, arquitecto. `engine/bin/opensoma.mjs` es el ejecutor interno (sesiones, arquitecto, preparar el proyecto y los servidores MCP que usan los agentes) | Node ≥ 22, ESM `.mjs`, JSDoc, sin compilar |
+| `panel/` | La **interfaz** de Studio (Studio la levanta en un puerto local y la muestra) | Next.js 16 App Router, React 19, Tailwind, TypeScript — **leé `panel/AGENTS.md`** |
+| `desktop/` | **opensoma Studio**, la app de escritorio, y sus instaladores (Windows y Linux) | Electron, CommonJS `.cjs` |
+| `mobile/app/` | La **app del celular** | Expo / React Native — **leé `mobile/app/AGENTS.md`** |
+| `mobile/bridge/` | El **puente** entre el celular (y las otras PCs de la cuenta) y Studio | Cloudflare Worker |
+| `engine/pack/` | Lo que se copia a cada proyecto al prepararlo | Markdown |
+| `assets/` | Los generadores de íconos de herramientas e integraciones | Node |
+| `docs/` | Documentación en castellano ([`docs/es/`](docs/es/README.md), la de referencia) e inglés ([`docs/en/`](docs/en/README.md)) | Markdown |
+
+Todos los nombres de archivos, carpetas, pantallas y rutas de la API están **en inglés**; el contenido (interfaz,
+comentarios, documentación) en castellano, y la interfaz además en inglés (ver Convenciones). Excepción: la documentación en castellano (`docs/es/`) tiene sus carpetas y
+archivos **en castellano** (`docs/es/guia/01-preparar-windows.md`); la de inglés (`docs/en/`), en inglés.
+
+## Mapa rápido del código
+
+Las rutas del motor son desde `engine/`.
+
+| Para… | Mirá |
+|-------|------|
+| Formato de `team.yaml` y validación | `engine/src/team/spec.mjs` |
+| Varios equipos, compilar, `.gitignore` | `engine/src/team/build.mjs` |
+| Generar agentes/skills/MCP por herramienta | `engine/src/team/adapters.mjs` (+ `render.mjs`) |
+| Qué herramientas soporta (nombre, instalación, flags del adaptador genérico) | `engine/src/tools/catalog.mjs` |
+| Lanzar y leer cada herramienta | `engine/src/run/runners.mjs` (`EXECUTABLES`, `BUILDERS`, `parse*`, `*Activity`) |
+| El motor de sesiones (pasos, tareas, revisiones, respaldo) | `engine/src/run/engine.mjs` (+ `prompts.mjs`, `workspace/`, `limits.mjs`) |
+| El ejecutor interno (lo que la app lanza en otro proceso) | `engine/bin/opensoma.mjs` → `engine/src/runner/` (`run.mjs`, `propose.mjs`, `init.mjs`) |
+| Sesión frenada: por qué y cómo destrabarla (indicación, saltear, otra herramienta) | `engine/src/run/recovery.mjs`, [doc 14](docs/es/arquitectura/14-fallas-y-recuperacion.md) |
+| A quién le toca un pedido de la persona (ruta por tarea) | `engine/src/run/dispatch.mjs`, `engine/src/run/dispatch-suggest.mjs` |
+| Consultas de los agentes a la persona | `engine/src/run/questions.mjs` |
+| Tablero y su MCP | `engine/src/board/` |
+| Ahorro de tokens: mapa, impacto de un cambio, memoria, índice de la especificación | `engine/src/map/`, `engine/src/memory/`, `engine/src/run/prompts.mjs` |
+| Rescate y respaldo entre herramientas; cuentas que cambian | `engine/src/run/engine.mjs` (`step`, `rescue`), `engine/src/run/limits.mjs`, `engine/src/run/accounts.mjs` |
+| Packs: instalar uno, su biblioteca | `engine/src/lib/pack-install.mjs`, `engine/src/lib/pack-library.mjs` |
+| Armar con IA (contexto, ensayo, guardar como pack) | `engine/src/architect/` |
+| Consumo de IA y lecturas de archivos | `engine/src/run/observability.mjs`, `engine/src/run/reads.mjs` |
+| Inicio de Studio y del celular (todos los proyectos) | `engine/src/run/projects-overview.mjs`, `desktop/ui/home.html` |
+| Secretos / OAuth / ejecución segura | `engine/src/lib/secrets.mjs`, `engine/src/lib/mcp-oauth.mjs`, `engine/src/lib/spawn-safe.mjs` |
+| Idiomas de la app (castellano e inglés) | Panel: `panel/src/i18n/`, `panel/messages/`; Studio por fuera del panel: `desktop/lib/i18n.cjs`, `desktop/ui/i18n.js`, `desktop/ui/locales/en.json` |
+| La **Oficina** (el equipo como juego) | El juego en `panel/src/lib/office/` (sin React: se copia al celular), sus pantallas en `panel/src/components/office/`, [doc 16](docs/es/arquitectura/16-oficina.md) |
+| Pantallas | `panel/src/components/<área>/`, rutas en `panel/src/app/(app)/`, APIs en `panel/src/app/api/` |
+| Servidor del panel (lee el proyecto) | `panel/src/lib/fs/*-fs.ts` (importa el motor con `@opensoma/*` → `engine/src/*`) |
+| Studio: proceso principal / IPC | `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/lib/` |
+| El celular y el puente | `mobile/app/src/`, `desktop/lib/mobile.cjs` (lista cerrada `allowed()`), `mobile/bridge/src/` |
+
+**Agregar una herramienta de IA nueva** es una entrada en el catálogo `engine/src/tools/catalog.mjs` (la corre el
+adaptador genérico como experimental). Pasarla a adaptador propio toca muchos lugares: seguí el checklist de
+[`docs/es/arquitectura/04-adaptadores-de-herramientas.md`](docs/es/arquitectura/04-adaptadores-de-herramientas.md).
+Si la herramienta encierra al agente en un sandbox (como Codex), leé ahí el punto 6: los roles de entrega
+(publicar, abrir el PR) necesitan git y red completos, y la prueba tiene que hacerse fuera de la carpeta temporal.
+
+## Comandos (desarrollo)
+
+Desde la raíz del repositorio. Cómo armar todo de cero: [compilar y levantar](docs/es/desarrollo/compilar-y-levantar.md).
+
+```bash
+npm run install:all                  # las dependencias de cada parte (engine, panel, desktop, mobile)
+npm run desktop                      # abre opensoma Studio desde el código
+npm test                             # pruebas del motor, de Studio y de la Oficina (tienen que pasar todas)
+cd engine && node --test test/<archivo>.test.mjs   # una prueba del motor
+cd panel && npm run lint             # lint del panel
+cd panel && npx tsc --noEmit         # tipos del panel (ignorá errores que vengan de .next*/)
+cd mobile/bridge && npm test         # el puente (levanta el simulador de Cloudflare)
+```
+
+## Reglas que no se rompen
+
+1. **Nunca compiles el panel sobre `panel/.next`** si Studio está abierto desde este repositorio: lo está usando.
+   Compilá en otra carpeta y borrala: `SKILLFORGE_DIST=.next-prueba npx next build` (sumá `SKILLFORGE_SIN_TIPOS=1` si
+   fallan tipos viejos de `.next-nuevo`), después borrá `panel/.next-prueba` (en Windows con `cmd /c "rd /s /q .next-prueba"`, no con `rm -rf`: el armado tiene accesos directos a paquetes de `node_modules` y `rm -rf` los vacía). No toques `.next`, `.next-nuevo` ni
+   `.next-viejo-*`.
+2. **Secretos**: nunca en archivos del proyecto, `.env`, git, la línea de comandos, logs ni el chat. Se cargan desde la
+   app (Configuración → Claves) y se guardan cifrados (`engine/src/lib/secrets.mjs`). En la config generada va solo la
+   referencia `${VARIABLE}`. No pidas a la persona que pegue claves.
+3. **Procesos**: siempre `spawn(exe, [args])` con `windowsHide: true`; los `.cmd` por `spawn-safe.mjs`; nunca un comando
+   armado concatenando texto. Si el ejecutable puede ser Electron, `ELECTRON_RUN_AS_NODE=1`. Nada lento en el proceso
+   principal de Studio (usá un proceso hijo). Tampoco en el servidor del panel: una función del motor que corre programas
+   (spawnSync), espera o lee muchos archivos va con `engineCall` / `cachedEngineCall`
+   (`panel/src/lib/engine-worker.ts`, con `persist` si tarda mucho) o, si sale de archivos del proyecto, con
+   `porTemas` (`panel/src/lib/live/`); si no, congela todas las pantallas mientras tanto. Y las pantallas no
+   preguntan a cada rato: `refetchInterval: cada(ms)` y su `queryKey` en el tema que corresponde
+   (`panel/src/lib/live/live.tsx`): se actualizan cuando algo cambia. Los pasos de los agentes los vigila el guardián de
+   consolas (`engine/src/run/console-guard.mjs`): no lo saltees.
+4. **Probá sin tocar proyectos reales**: carpetas temporales o una copia; `OPENSOMA_HOME` para no tocar `~/.opensoma`.
+   Borrá lo temporal al terminar.
+5. **No cambies la configuración del sistema** ni de seguridad, y no corras modelos locales (Ollama) sin que te lo pidan.
+6. **git**: no hagas push, no publiques ni hagas acciones destructivas (reset, borrar ramas) sin que la persona lo decida.
+   En los repositorios de los proyectos **no queda nada de opensoma**: exclusiones en `.git/info/exclude` (no en el
+   `.gitignore`), commits con la identidad de la persona y mensajes `<rol>: …`, ramas `feature/<id>`.
+7. **El panel corre dentro de Studio**: lo que es de la app (`window.studio`: terminales, el celular, los pisos, el
+   dictado) va con `?.`, así una pantalla no se rompe si se abre con `next dev` para desarrollar.
+8. **El celular (y otra PC de la cuenta) solo puede lo de la lista cerrada** `allowed()` de `desktop/lib/mobile.cjs`;
+   otra PC, además, solo leer. Si sumás algo, sumá su prueba.
+9. **Nada de comandos para la persona**: lo que la persona hace, lo hace en la app. El ejecutor interno
+   (`engine/bin/opensoma.mjs`) es solo para la app; los mensajes no le dicen a nadie que corra un comando de opensoma.
+
+## Convenciones
+
+- **Nombres en inglés** (archivos, carpetas, pantallas, rutas de la API); **contenido en castellano rioplatense y
+  simple** (interfaz, mensajes, comentarios y docs: "elegí", "tenés"). En la interfaz se dice "sesión"; en el código
+  *run* / corrida. Los datos que ya existen en los proyectos de la gente (nombres de carpetas dentro de `.opensoma/`,
+  ids de integraciones como `notion-integracion`, la marca de los archivos generados) no se renombran.
+- **La interfaz, en castellano (la referencia) y en inglés.** Cada texto nuevo va en los dos en el mismo cambio: en
+  el panel, `tr("texto en castellano")` de `panel/src/i18n/text.ts` y su línea en `panel/messages/texts/en/` (nunca en
+  clases, comparaciones, comandos ni encabezados); en Studio por fuera del panel (menú, avisos,
+  inicio), `tr("texto en castellano")` (siempre un texto fijo) y su línea en `desktop/ui/locales/en.json`; y en el
+  juego de la Oficina (`panel/src/lib/office/`, que no puede usar `tr` porque se copia al celular), el texto marcado
+  con «L» (``L`Me pongo con ${task}` ``) y su línea en `EN` de `engine.ts`. Las pruebas avisan si falta uno. Números y fechas con `Intl` en el idioma elegido. El idioma de los agentes es aparte.
+- Comentarios que explican el **porqué** (trampas de una herramienta, casos de Windows), con la densidad del archivo.
+- **Tablas y listas que pueden crecer, con paginador** (`Pager` y `usePaged` de `panel/src/components/ui/pager.tsx`), no
+  cortadas con `slice(0, N)`: así ninguna pantalla se hace gigante y no queda nada sin mostrar.
+- Colores del panel solo con los tokens de Tailwind (`bg-panel`, `bg-popover`, `text-ink`…); paneles y popups negros
+  en modo oscuro.
+- Multiplataforma: lo que dependa del sistema tiene que andar (o avisar) en Windows, macOS y Linux.
+- Para ediciones con barras invertidas (regex, rutas de Windows) usá la herramienta de edición o un script de Python con
+  reemplazo exacto; los heredocs de bash las rompen.
+- Commits en castellano: `feat(área): …`, `fix: …`, `docs: …`.
+- **Documentá cada cambio en tres niveles**, en el mismo trabajo: la arquitectura del área (`docs/es/arquitectura/`),
+  la guía de usuario si la persona ve algo nuevo (`docs/es/guia/` o `docs/es/funcionalidades/`), y el mapa del código
+  (`docs/es/arquitectura/15-codigo-fuente.md`) si sumás, movés o borrás un archivo. Si cambia una regla, este archivo.
+  La documentación va **en los dos idiomas**: `docs/es/` (castellano, la de referencia, con nombres en castellano) y
+  `docs/en/` (inglés, con nombres en inglés); qué archivo corresponde a cuál está en
+  [`docs/equivalencias.md`](docs/equivalencias.md). Un cambio en un documento se hace en los dos, y un documento nuevo
+  se suma a esa tabla.
+
+## Protocolo de los agentes de los equipos (no confundir)
+
+Los agentes que **opensoma genera para los proyectos** responden con `RESULTADO: ok | bloqueado | pregunta | <condición>`
+y `PARA: <rol> | persona` (ver `engine/src/run/prompts.mjs`). Eso es para los equipos que orquesta opensoma, no para vos.

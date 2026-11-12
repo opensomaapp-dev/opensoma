@@ -1,0 +1,72 @@
+# 14 · Fallas de una sesión y cómo se recuperan
+
+Una sesión **nunca se pierde**: cada paso se guarda (git o versiones de la carpeta), el estado vive en
+`.opensoma/runs/<id>/state.json` y siempre se puede retomar desde el último paso terminado. Este documento lista
+todo lo que puede frenar una sesión, qué hace opensoma solo y qué puede hacer la persona para destrabarla.
+
+Todo es **agnóstico**: habla de roles, tareas, verificación y entrega. Vale igual para un equipo de software, un
+estudio jurídico, una agencia de marketing o cualquier otra área.
+
+## Qué hace opensoma solo (sin frenar la sesión)
+
+| Situación | Qué hace | Dónde |
+|-----------|----------|-------|
+| La herramienta se quedó sin plan | Pasa el mismo paso a la siguiente herramienta del rol; si todas están agotadas, espera a que se renueve | `engine.mjs` → `tool_limit`, `waiting_limit` |
+| Límite momentáneo del proveedor | Espera un par de minutos y reintenta con la misma (hasta 2 veces) | `limits.mjs` → `detectUsageLimit` |
+| Sesión de la herramienta vencida o nunca iniciada (ej. Qwen sin `/auth`: "No auth type is selected") | No la usa más en esta sesión y sigue con el respaldo, sin reintentar; el aviso dice cómo iniciar sesión (`LOGIN_HINT`, que toma el `login` del catálogo para las experimentales) | `limits.mjs` → `detectAuthFailure`, `tool_no_session` |
+| Colgada (sin actividad), demasiado lenta o abriendo ventanas de consola | La corta y sigue con el respaldo; en los próximos pasos del rol va al final | `tool_idle`, `tool_slow`, `console_storm` |
+| Error que no se arregla reintentando (modelo sin herramientas, modelo inexistente, permiso rechazado) | Sigue con el respaldo sin repetir el mismo error. OpenCode y Kilo lo esconden en un `"Unexpected server error … ref"`: corren con `--print-logs` y la causa se lee de esa línea (ej. un modelo gratis que OpenRouter retiró) | `limits.mjs` → `detectConfigFailure`, `runners.mjs` → `opencodeCause`, `tool_failed` |
+| Falla de la herramienta sin causa conocida (se cayó, error interno) | Reintenta una vez con la misma; si se repite, sigue con el respaldo | `engine.mjs` → `tool_failed` |
+| El rol se queda sin herramientas que anden (todas fallaron, sin sesión, colgadas o sin uso) | **Rescate:** suma las herramientas que vienen andando bien en esta sesión, con el modelo con el que anduvieron (las más recientes primero); si ninguna anduvo todavía, las instaladas en el orden de respaldo. Recién si no queda ninguna, el paso falla | `engine.mjs` → `rescue`, `tool_rescue` |
+| Modelo local que no termina su parte | Escala a la herramienta de respaldo | `local_escalated` |
+| Un revisor y quien hizo el trabajo no se ponen de acuerdo | Escala a un rol más capaz o arbitra | `strongerRole`, `deliveryDecision` |
+| Quien arma las tareas dice «nada pendiente», pero lo "hecho" lo escribió esta misma sesión (ej. el arquitecto escribió el docker-compose) | Se le pide una vez que cree las tareas para probarlo y entregarlo: si no, la sesión terminaba sin probar, revisar ni abrir el PR | `engine.mjs` (`nothingMadeHere`), `workspace` → `changedSince` |
+| Codex termina "bien" pero contando que su sandbox no le dejó usar Docker (ej. "permiso denegado al pipe dockerDesktopLinuxEngine") | Ese rol sigue sin sandbox (`state.hostAccess`) y el paso se repite una vez: si no, QA salteaba todo y el informe no probaba nada | `engine.mjs` → `DOCKER_SANDBOX_TEXT` |
+| Conflictos al integrar archivos que se regeneran solos | Los resuelve | `git.mjs` → `resolveRegenerable` |
+| Una tarea pide integrar una rama (`integrar:<rama>`) y choca | El rol recibe los conflictos marcados; opensoma cierra el merge al guardar | `engine.mjs` → `integrateRef`, `branch_integrated` |
+| Conflicto al integrar que el dev resolvió juntando las dos versiones | La tarea se integra sin repetir tester ni revisor | `git.mjs` → `onlyCombined`, `merge_combined` |
+| Un agente pregunta algo a otro rol o a la persona | Lleva la pregunta y vuelve con la respuesta | `RESULTADO: pregunta` |
+| Quien arma las tareas revisa y no hay nada que hacer | Termina bien (`nada_pendiente`); con la especificación en Notion, solo si la leyó | `RESULT_NOTHING` |
+
+## Cuando la sesión se frena: diagnóstico y acciones
+
+`src/run/recovery.mjs` → `diagnoseRun(projectRoot, id)` dice **qué pasó, dónde** (rol de planificación, tareas,
+cierre o entrega) y **qué acciones** la destraban. Lo muestran la app (la sesión → «Cómo seguir»), el celular y el registro de la sesión (`cli.log`).
+
+| `kind` | Qué pasó | Acciones |
+|--------|----------|----------|
+| `bloqueado` | Un rol respondió que no puede seguir: casi siempre le falta un dato, un acceso o una decisión | Indicación al rol y retomar · otra herramienta |
+| `tareas` | Quedaron tareas sin terminar: no se pasa al cierre ni a la entrega con trabajo a medias | Indicación a una tarea (o a todas) · **saltear** la que ya no hace falta · otra herramienta · retomar |
+| `plan` | Quien arma las tareas no creó ninguna | Volver a correr desde ese rol con una indicación · otra herramienta |
+| `nada_pendiente` | Dijo que todo estaba hecho: **no es una falla**, la sesión terminó bien (el panel lo muestra en verde con lo que verificó) | Opcionales, por si sí faltaba algo: volver a correr desde ese rol con una indicación · otra herramienta |
+| `herramienta` | Falló el paso y el respaldo no alcanzó | Otra herramienta o modelo para el rol · retomar |
+| `sesion` / `instalar` | Ninguna herramienta del rol tiene sesión o está instalada | Iniciar sesión · otra herramienta · retomar |
+| `integracion` | Una integración (Notion, Penpot…) no responde: clave o acceso vencido | Reconectar · retomar |
+| `presupuesto` | Se alcanzó el tope de pasos de la sesión (`limits.max_steps`; ya no hay tope en dólares) | Subir el tope (editor del equipo → Límites) · retomar |
+| `detenida` | La detuvo la persona (o quedó lista para volver a correr desde un rol) | Retomar · indicación · otra herramienta |
+| `interno` | Falló opensoma, no un agente | Retomar |
+| `cortada` | El proceso se cortó (se cerró Studio, se apagó la PC) | Retomar |
+
+### Las acciones
+
+- **Retomar** (`engine.resume`): sigue desde donde quedó. Las tareas bloqueadas se reintentan con intentos nuevos
+  y quien las trabaja recibe el motivo por el que se trabaron.
+- **Indicación** (`recovery.addGuidance`): un texto de la persona que le llega al rol que se frenó en su próximo paso
+  (o a quien trabaja la tarea indicada; sin tarea, a todas las que quedaron sin terminar). Va como devolución
+  `persona (al retomar)`, igual que las de un revisor.
+- **Otra herramienta para el rol** (`engine.setRunRoleOverride`): herramienta y modelo solo para esta sesión, en
+  `.opensoma/runs/<id>/roles.json` (el `team.yaml` no se toca). También con la sesión andando, para cualquier rol que
+  no esté trabajando: su próximo paso ya va con la nueva (el motor la toma en cada paso y el panel compila su agente
+  en ese momento). Va en su propio archivo porque el orquestador reescribe `state.json` todo el tiempo.
+- **Volver a correr desde un rol de planificación** (`engine.prepareRerunFrom`): reubica la sesión en ese rol (sin
+  sus devoluciones ni aprobaciones anteriores) y se retoma.
+- **Saltear una tarea** (`recovery.skipTask`): cuenta como terminada (`skipped: true`) para que la sesión pueda seguir
+  al cierre y la entrega. Queda anotado en la tarea, en el tablero y en el informe («salteada»).
+
+## Reglas para quien toca el motor
+
+- **Nunca** dejes una sesión en un estado del que no se pueda salir: todo `stop(state, "failed" | "blocked", …)`
+  tiene que caer en algún `kind` de `diagnoseRun` con al menos una acción. Si agregás un motivo nuevo, sumalo ahí y
+  a `test/recovery.test.mjs`.
+- El motivo (`state.reason`) es para la persona: decí qué pasó y qué hacer, sin jerga de una sola área.
+- Lo que se le dice a un agente al retomar va por `feedback` (del rol o de la tarea), nunca reescribiendo su prompt.

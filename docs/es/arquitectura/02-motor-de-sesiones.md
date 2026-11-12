@@ -1,0 +1,279 @@
+# 02 · Motor de sesiones
+
+El motor está en [`src/run/engine.mjs`](../../../engine/src/run/engine.mjs). Una **sesión** (en el código: *run* o *corrida*)
+es la ejecución de una orden por un equipo. Corre como proceso propio del ejecutor interno, separado del panel: si se
+cierra el panel o Studio, la sesión sigue.
+
+## Entrada
+
+La persona da la orden en la app (Sesiones → Nueva sesión, la Oficina o el celular). El panel
+(`panel/src/lib/fs/runs-fs.ts → startRun`) lanza el ejecutor interno con:
+
+```
+engine/bin/opensoma.mjs run "Agregá el alta de usuarios"
+```
+
+y le pasa el resto por entorno: `OPENSOMA_RUN_ID`, `OPENSOMA_RUN_TEAM` (qué equipo instalado trabaja),
+`OPENSOMA_RUN_FROM` (la sesión de la que parte) y `OPENSOMA_RUN_SPEC` (la especificación: link de Notion, URL, archivos
+o texto). El ejecutor también acepta `--equipo`, `--desde` y `--spec` (las pruebas los usan); la persona nunca lo
+escribe.
+
+- Sin equipo, trabaja el predeterminado (`team.yaml`). Queda guardado en `state.team`; todo lo que después carga el
+  equipo de esa sesión (revisiones, chat con un rol, observabilidad) usa `loadTeam(projectRoot, state.team)`.
+- [`src/runner/run.mjs`](../../../engine/src/runner/run.mjs) hace el *preflight* (equipo válido, herramientas instaladas y
+  con sesión, proyecto limpio) y llama a `createEngine(projectRoot).start(order, opts)`.
+
+`createEngine(projectRoot, deps)` recibe dependencias inyectables (`runStep`, `createBoard`, `runVerify`, `log`):
+las pruebas reemplazan `runStep` por un falso y así prueban todo el flujo sin herramientas reales.
+
+## Cómo se ordena el trabajo: `planTeam(team)`
+
+A partir de `stage`, `produces/consumes` y `flow` de cada rol, `planTeam` arma:
+
+| Campo | Qué es |
+|-------|--------|
+| `runLevel` | Roles que trabajan una vez por sesión, antes de las tareas (analista, arquitecto, tech lead…), en orden topológico del flujo |
+| `taskProducer` | El de `runLevel` que produce `tasks` (crea las tareas en el tablero) |
+| `taskRoles` | Quienes reciben tareas (consumen `tasks`): uno o varios devs (backend, frontend…) |
+| `pipeline` | Por cada tarea: los devs y lo alcanzable desde ellos (tester, revisor…) |
+| `close` | Roles de cierre (`stage: close`): documentación, integración final |
+| `publish` | Entrega (`stage: publish`): al final, con todo verificado (abrir un PR, enviar un escrito) |
+
+| `askable(id)` | A quién puede consultar cada rol (`consult:` o, por defecto, planificación + compañeros de etapa) |
+
+> Una entrega **por git** (publicar la rama, abrir o revisar un PR: lo dice lo que produce el rol o su descripción,
+> `needsGit`) en un proyecto **sin git** (`versioning: carpeta`) no se lanza: queda como "no aplica" en su tarea y en
+> la actividad (`delivery_skipped`). Las demás entregas (enviar un escrito, publicar una campaña) corren igual.
+
+## El ciclo
+
+```
+newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  por tarea (en paralelo hasta limits.max_parallel):
+                                                                  dev ─▶ tester ─▶ revisor ─▶ (changes_requested ↺ dev)
+        ─▶  verify (comando que prueba el proyecto integrado)  ─▶  close  ─▶  publish  ─▶  reporte
+```
+
+- `advance(state)` decide el próximo paso según el estado guardado: el motor es **reanudable** (si el proceso muere,
+  `state.json` alcanza para seguir; ver `run-recovery.test.mjs`).
+- `taskPipeline` lleva cada tarea por su cadena; `arbitrate` resuelve cuando el revisor y el dev no se ponen de acuerdo.
+- `gates: [{ after: <rol> }]` frena la sesión después de ese rol hasta que la persona apruebe (`waitGate`).
+  Si el rol es de los que trabajan por tarea (un revisor, un dev), no frena en cada tarea: frena una sola vez con todo
+  terminado (`final`), antes de la entrega. El mensaje dice qué rol la pidió y, si hay roles de entrega (publicar,
+  enviar), que lo que falta es la entrega: la persona aprueba para que salga.
+- `limits`: `max_cost_usd`, `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (20),
+  `ask_person` (true).
+
+## Un paso: `step(state, {role, cwd, prompt, …})`
+
+1. Revisa presupuesto y tope de pasos.
+2. Elige la herramienta: `toolChain(team, role)` = la del rol + las de respaldo (`fallback:` o `FAILOVER_ORDER`),
+   filtradas por instaladas y sin límite de uso vigente (`exhaustedTools()`).
+3. Arma la carpeta `.opensoma/runs/<id>/steps/NNN-<rol>/` con `prompt.md` (de [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
+4. Llama a `runStep(step)` del adaptador (ver [04](04-adaptadores-de-herramientas.md)) con `onActivity` para la vista
+   en vivo; la actividad va a `events.jsonl` (filtrada por `activity-filter.mjs`: no se muestra "voy a leer el prompt…").
+5. Con el resultado:
+   - `detectUsageLimit(res)` → marca la herramienta (o el modelo) agotada hasta su hora de reinicio y **sigue con la
+     próxima de la cadena** (`failover: auto`) o espera (`failover: off`).
+   - `detectAuthFailure(res)` → marca "sin sesión" y prueba otra.
+   - `idle` (colgado sin actividad) → corta y prueba otra.
+   - `detectConfigFailure(res)` (modelo inexistente, sin herramientas, pedido inválido) → no reintenta: sigue con otra.
+     OpenCode y Kilo esconden la causa en "Unexpected server error … ref": corren con `--print-logs` y `runners.mjs →
+     opencodeCause` la lee de esa línea.
+   - Falla sin causa conocida → reintenta una vez con la misma; si se repite, sigue con otra.
+   - **Rescate** (`rescue` dentro de `step`): si la cadena del rol se queda sin opciones, suma las herramientas que
+     vienen andando bien en la sesión, con el modelo con el que anduvieron (cada paso guarda su `model`), y si ninguna
+     anduvo, las instaladas en el orden de respaldo. Evento `tool_rescue`. Detalle en [14](14-fallas-y-recuperacion.md).
+6. Hace commit del trabajo del paso en el espacio de trabajo y registra `step_finished` con costo, créditos y duración.
+
+Qué recibe el agente en `prompt.md` (`prompts.mjs`): la orden, la especificación (y el **índice de sus secciones**
+con rango de líneas si la tarea nombra `specs/…`), su tarea, lo que ya se sabe del proyecto (`project.yaml` + la
+memoria), los cambios de la tarea, "Qué toca este cambio" (impacto, con tope) y, para quien revisa o prueba, cómo
+hacerlo sin explorar (mapa, `buscar`, `donde_se_usa`). Detalle en [06](06-tablero-especificaciones-mcp.md).
+
+Además, sin que nadie lo tenga que configurar en el equipo:
+
+- **Planificación** (`earlierBlock`): cada rol recibe lo que dejaron los anteriores de la sesión, su respuesta final
+  (`state.planNotes[rol]`, sin `RESULTADO`/`PARA`, hasta 2.000 caracteres; la guarda `handoff` al terminar el paso) y
+  los archivos que escribieron (`sessionChanges`: `changedSince(startSha)` sin `.opensoma/`). Antes el tech-lead de
+  H9 buscaba lo del arquitecto en el registro crudo de su paso (`.opensoma/runs/…/output.log`), ~50 mil tokens cada vez.
+- **Cierre** (`changedBlock` en `closePrompt`): la lista de archivos creados o cambiados en la sesión, para trabajar
+  sobre eso y no recorrer el proyecto entero (el documentador de wa-banking-channel gastaba ~4,5 M de tokens por paso).
+  Sin git (equipos en una carpeta) la lista no está y el paso sigue como antes.
+
+## No trabarse: escalar, decidir y resolver solo
+
+Antes de bloquear una tarea o la entrega, el motor intenta lo que haría un equipo con experiencia:
+
+- **Escalar a una herramienta más capaz** (`strongerRole`, `escalate`): si un rol no logra resolver los conflictos al
+  integrar, que pase la verificación o lo que le devuelve un revisor, la última vuelta la hace la herramienta más capaz
+  **de su propia cadena** (`STRENGTH`: Claude Code > Codex > Cursor > Copilot > OpenCode > Kiro), entre las
+  instaladas y con sesión. Evento `escalated`.
+- **Entrega trabada** (el revisor del PR sigue pidiendo cambios): primero corrige la herramienta más capaz del que
+  corrige; si igual insiste, **decide el líder técnico** (`deliveryDecision`, `deliveryArbitrationPrompt`): si lo
+  pendiente no es imprescindible, se entrega y queda anotado como mejora; si lo es, se frena con su lista.
+- **Hilos de revisión que se cierran**: cuando el revisor del PR pidió cambios y alguien los corrigió, la entrega se
+  repite con lo que pidió y lo que respondió quien corrigió (`state.deliveryHistory[].reply/by`,
+  `deliveryThreadsBlock` en `prompts.mjs`): quien publica contesta en cada hilo qué se cambió
+  (`addPullRequestReviewThreadReply`) y quien revisa cierra los que comprueba arreglados (`resolveReviewThread`). Lo que
+  no bloquea va al tablero como tarea con `pendiente` y `run:<id>` (sin `role:`, así el motor no la toma en esta sesión).
+- **Atender la revisión de PRs ya abiertos** (`pr-review.mjs`): si la orden nombra PRs ("Resolver los comentarios de
+  revisión de los PR #2, #3 y #4", `referencedPullRequests`), al empezar se leen con `gh` la última revisión que pidió
+  cambios y los hilos sin resolver de cada uno (`pullRequestReview`), se guardan en
+  `.opensoma/runs/<id>/revision-prs.md` (`state.prReview`, evento `pr_review_loaded`) y se suman a la especificación:
+  completos para quien planifica (una tarea por punto, con el id del hilo) y solo la ruta en los pasos de las tareas.
+  En la entrega se contestan y se cierran esos hilos. Pasó en wa-banking-channel: los PRs de H0–H3 quedaron con
+  "CAMBIOS REQUERIDOS" sin que nadie volviera a trabajar, y los de H8/H9, corregidos, con los hilos abiertos.
+- **Conflictos en archivos que regenera la verificación** (ej. un `openapi.json` generado): `saveRegenerated` los
+  recuerda (`state.regenerated`) y `mergeBranch`/`mergeForResolution` los resuelven solos quedándose con lo integrado;
+  la verificación los vuelve a generar. Evento `integration_autoresolved`.
+- **Git sin límites tontos**: `git()` lee salidas de hasta 512 MB (antes, un `status` con miles de archivos
+  reventaba con `ENOBUFS`), y `ensureRunExcludes` anota en `.git/info/exclude` los compilados y las cachés de
+  dependencias (`.m2-local`, `node_modules`, `target`…) para que nunca entren en los commits de una sesión.
+- **Herramientas lentas**: un paso tiene tope de tiempo (`limits.step_minutes`; si no, 30 min para los que trabajan
+  las tareas y 15 para planificar, cerrar y entregar) y se considera colgado tras `limits.idle_minutes` (10) sin
+  ninguna salida. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
+  con la lenta, y esa herramienta queda al final de la cadena del rol el resto de la sesión (`state.slowTools`).
+  Eventos `tool_slow` y `tool_idle`.
+- **Guardián de consolas** (Windows, [`console-guard.mjs`](../../../engine/src/run/console-guard.mjs)): si un paso empieza a
+  abrir ventanas de consola (más de 3 nuevas), se corta enseguida, se cierran esas ventanas y el paso sigue con la
+  siguiente herramienta del rol (como una herramienta colgada). El registro del paso y el evento `console_storm` dicen
+  qué programas corría. `OPENSOMA_GUARDIAN_CONSOLAS=0` lo apaga.
+- **Consumo raro:** al terminar cada paso, `consumption-alerts.mjs` revisa su consumo y deja un evento
+  `consumption_alert` si hubo una salida gigante o si la tarea o la sesión ya van 3 veces por encima de lo que suele
+  gastar el equipo. No frena nada: avisa (ver [10](10-observabilidad.md)).
+
+## Protocolo de respuesta de los agentes
+
+Cada prompt termina pidiendo una línea de resultado. El motor toma la **última** (`prompts.mjs → parseResult`):
+
+| Línea | Significa |
+|-------|-----------|
+| `RESULTADO: ok` | Terminé |
+| `RESULTADO: <condición>` | Una de las condiciones `when:` de los caminos salientes del rol (ej. `changes_requested`, `aprobado`) |
+| `RESULTADO: pregunta` + `PARA: <rol>` | Necesito una definición de otro rol: el motor le pregunta y vuelve con la respuesta |
+| `RESULTADO: pregunta` + `PARA: persona` | Consulta a la persona: esa parte espera (el resto sigue). Ver `questions.mjs` |
+| `RESULTADO: bloqueado` | Nadie del equipo lo puede resolver: la tarea queda bloqueada con el motivo |
+
+## Una sesión a la vez y sesiones en cadena
+
+Explicación para la persona: [funcionalidades/sesiones-en-cadena.md](../funcionalidades/sesiones-en-cadena.md).
+
+- **Una a la vez** (`activeRun`, `assertNoOtherActiveRun`): todas las sesiones usan la misma carpeta, cada una en su
+  rama. `newRun`, `resume`, `approve` y `reject` cortan si otra sesión está `running` con su proceso vivo o
+  `waiting_approval`. El panel hace el mismo control antes de lanzar el ejecutor interno (409) y, al mandar comentarios a una sesión
+  con otra trabajando, no la retoma (`otherWorking`).
+- **En cadena** (`start(order, { from })`, el panel lo pasa en `OPENSOMA_RUN_FROM`): se hace checkout de la
+  rama de esa sesión y se parte de ahí (`baseBranch`). Sin `from`, si la carpeta quedó en `feature/<id>` de una
+  sesión, se toma esa (antes pasaba sin decirlo).
+- `state.continuesFrom` = `{ id, order, team, status, branch, report }` (`report`: el `ENTREGA.md` de la anterior).
+  Los roles de planificación lo reciben en `runLevelPrompt` (`previousBlock`). El evento `run_started` lleva
+  `continuesFrom`.
+
+## Despachador (pedidos de la persona)
+
+Módulos: [`src/run/dispatch.mjs`](../../../engine/src/run/dispatch.mjs) (prompt, lectura y validación de la ruta, sin efectos) y
+[`src/run/dispatch-suggest.mjs`](../../../engine/src/run/dispatch-suggest.mjs) (sugerencia antes de enviar, desde el panel).
+Explicación para la persona: [funcionalidades/despachador.md](../funcionalidades/despachador.md).
+
+Un pedido de la persona (`requestChanges`, desde Código, Revisor o celular) no usa la cadena fija del equipo: tiene
+una **ruta propia**, la lista ordenada de roles que intervienen.
+
+| Etiqueta en el tablero | Significa |
+|------------------------|-----------|
+| `despachar` | Sin ruta: el motor la decide antes de empezar la tarea (`dispatchTask`) |
+| `ruta:a>b>c` | Ruta decidida (por la IA o elegida por la persona) |
+| `ruta-control` | La ruta la sugirió la IA y la persona la aceptó tal cual: se controla al final |
+
+- **Quién decide:** la IA por defecto (`readPreferences`, inicio de Studio) o, si no hay, la herramienta del rol que
+  planifica. Corre como un paso de solo lectura con un "rol" virtual `despachador` (`role.virtual` → sin `--agent`),
+  con el mismo respaldo entre herramientas, presupuesto y registro que cualquier paso.
+- **Qué lee:** solo lo que el equipo dice de sí mismo (descripción, etapa, permisos, flujo) y el pedido
+  (`dispatchPrompt`). Nada específico de software: es agnóstico.
+- **Qué responde:** `RUTA: {"roles": [...], "motivo": "..."}` (`readDispatch`).
+- **Límites** (`validateRoute`): solo roles que existen, sin repetir, y el primero con `access: write` (quien hace el
+  trabajo). Si no queda una ruta usable → recorrido completo de siempre.
+- **Recorrido con ruta** (`taskPipeline`): se sigue el orden de la ruta; cualquier rol de la ruta puede recibir la tarea
+  (también uno de cierre); los que vienen después del primero pueden devolverle el trabajo (`taskOutcomes` agrega
+  `changes_requested`). La integración y `verify:` se hacen igual. El cierre y la entrega se repiten después.
+- **Control** (`checkRoute`, una vez): con la ruta decidida por la IA, al terminar se le pasa lo que realmente cambió
+  (`routeCheckPrompt`) y responde `RUTA: {"agregar": [...]}`; esos roles se suman al final de la ruta.
+- **Eventos:** `dispatch_started`, `dispatch` (`route`, `reason`, `added`). Además `task_phase` (`preparando`,
+  `integrando`) para que el panel muestre el trabajo de opensoma sin agente.
+- **Sugerencia previa** (pantalla Código): `suggestCodeRoutes` corre `suggestRoute` por archivo en paralelo; el
+  registro queda en `.opensoma/runs/<id>/despachos/<n>/`. `sendCodeComments(…, { routes })` manda la ruta elegida.
+
+## Espacio de trabajo ([`engine/src/run/workspace/`](../../../engine/src/run/workspace/index.mjs))
+
+El motor no sabe de git: le pide operaciones a un proveedor.
+
+- **git**: cada sesión en su rama `feature/<id>` (`run_branch: true`), un commit por paso, tareas en paralelo en
+  *worktrees* propios y merge al terminar. `assertCleanProject` exige el proyecto sin cambios sin guardar.
+- **carpeta**: sin git. Versiones propias por hash de contenido en `.opensoma/versions/` para ver qué cambió y volver
+  atrás; las tareas van de a una.
+
+**Tareas que integran una rama** (etiqueta `integrar:<rama>`, `integrateRef`): antes del primer paso de la tarea,
+opensoma trae lo último (`fetch`) y mergea esa rama en la de la sesión (`mergeForResolution`). Sin conflictos queda
+commiteado y la tarea empieza después (su diff no arrastra la rama entera); con conflictos, el rol los recibe marcados
+y opensoma cierra el merge al guardar (`commitAll` con el merge a medias). Evento `branch_integrated`. Lo usa el equipo
+de release para juntar los PRs abiertos sin que ningún agente mergee ni commitee con git.
+
+**Pausas entre roles de entrega**: un `gates: - after: <rol de entrega>` frena la sesión después de ese rol si quedan
+más (ej. abrir el PR de la release → aprobación → mergear y etiquetar). Si después hay una corrección, la aprobación
+se vuelve a pedir. El rol que sigue recibe que la persona ya aprobó (`approvedAfter` en `publishPrompt`): sin eso, el
+lanzador de una release volvía a pedir "aprobación explícita" para mergear.
+
+**Integración sin trabas falsas.** Cada tarea hecha en su copia se integra con un merge en la carpeta del proyecto:
+- Si el merge choca con lo que otra tarea ya integró (conflicto real), se le devuelve al dev con los conflictos
+  marcados en su copia (`task.mergeConflict` guarda qué archivos).
+- Si el dev lo resolvió **juntando las dos versiones** (`git.mjs` → `onlyCombined`: sin marcadores, con todas las
+  líneas de los dos lados y sin tocar otro archivo), la tarea va directo a integrarse sin repetir tester ni revisor:
+  lo de cada lado ya pasó por ellos (evento `merge_combined`). Sin verificación del proyecto, solo para archivos de
+  texto (`.md`, `.txt`…); si hizo `git add` o commit, o cambió algo más, recorrido completo. Medido en H9: tres
+  tareas en paralelo sumaron su sección al mismo README y cada conflicto repetía dev, tester y revisor (12 % de la
+  entrada de la sesión).
+- Si lo frenan **archivos sin guardar** en la carpeta del proyecto ("would be overwritten by merge", `mergeBlockers`),
+  no es un problema de la tarea: los que solo cambian finales de línea se restauran (`restoreUnchanged`, mismo
+  contenido) y los demás se guardan (`commitFiles`); se reintenta. Si aun así no se puede, la tarea se bloquea con
+  una explicación para la persona, sin mandarla al dev.
+- Después de una verificación exitosa se guardan los archivos del repositorio que ella regeneró (`saveRegenerated`:
+  un `openapi.json`, código generado), así no frenan la integración siguiente.
+
+Se elige con `versioning: git | carpeta` (si no, git cuando hay repositorio con commits). `workspace: project |
+worktrees` dice si el equipo escribe en la carpeta del proyecto o en copias.
+
+## Tomar el control ([`src/run/handoff.mjs`](../../../engine/src/run/handoff.mjs))
+
+Una persona puede **tomar el control** de un paso en curso y devolverlo:
+
+1. El panel escribe `steps/NNN/control.json` `{ action: "takeover" }`.
+2. `runStep` corta la herramienta apenas conoce su id de sesión (`sessionFrom(ev)`) y escribe `handoff.json` con el
+   comando interactivo equivalente (`interactiveCommand`: mismos permisos y MCP).
+3. Studio abre una terminal con ese comando; la persona trabaja.
+4. Al devolver (`action: "return"`), el motor retoma la **misma sesión** de la herramienta con un mensaje de cierre.
+
+Herramientas que lo soportan: `HANDOFF_TOOLS` (todas las actuales).
+
+## Otras funciones que usan la sesión
+
+| Módulo | Para qué |
+|--------|----------|
+| `review.mjs → requestChanges` | La persona pide cambios (desde Revisión, el editor de código o el celular): se crea una tarea nueva para el rol dueño |
+| `revision.mjs` | Lista los archivos cambiados de la sesión y su diff |
+| `code-review.mjs` | Comentarios en archivos desde el editor "Código" → tareas para el equipo |
+| `chat.mjs` | Chat con un rol del equipo de una sesión. No deja escribirle a un rol que está con un paso de la sesión (`roleBusy`: la sesión andando y un `step_started` suyo sin su `step_finished`). Antes de responder revisa la sesión iniciada **solo de la herramienta que le toca** (`usableTools([herramienta])`), y la de respaldo recién si la primera falla: revisar todas las instaladas eran varios segundos por mensaje Desde el segundo mensaje **retoma la sesión de la herramienta** (`chat.session`: con cuál y su id, que devuelve `runStep` en `sessionId`) y le manda solo lo nuevo (`followUpFor`), en vez de arrancarla de cero con toda la conversación; solo con las que retoman por id (`canResume` de `runners.mjs`, las mismas de tomar el control). Si falla al retomar y no es por el cupo ni por la cuenta, prueba una vez más de cero con todo el chat. `tool-chat.mjs` (el chat directo con una herramienta) hace lo mismo. |
+| `verify.mjs` | Corre `verify:` (ej. `mvn -q test`) sobre el proyecto integrado |
+| `stopRun`, `deleteRun` | Parar (mata el árbol de procesos) y borrar una sesión (opcionalmente su rama) |
+
+## Archivos de una sesión
+
+```
+.opensoma/runs/<id>/
+  state.json          estado completo (orden, equipo, tareas, pasos, costo, estado)
+  events.jsonl        un evento por línea: run_started, step_started, activity, step_finished, task_*, gate, …
+  ENTREGA.md          reporte final (qué se hizo, tareas, intentos, verificación)
+  consultas/          preguntas a la persona y sus respuestas
+  steps/NNN-<rol>/
+    prompt.md         lo que recibió el agente
+    output.log        comando + stdout + stderr completos de la herramienta
+    control.json / handoff.json   tomar el control
+```

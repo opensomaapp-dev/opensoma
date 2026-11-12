@@ -1,0 +1,417 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Skillforge — tokens §3 (fuente de verdad).
+ * Los tokens shadcn (background, primary, …) se aliasan a estos.
+ */
+
+@layer base {
+  :root {
+    /* Superficies — capas bien separadas (canvas ≠ panel) */
+    --canvas: #e4e8ec;
+    --surface: #ffffff;
+    --surface-sunk: #d8dee4;
+    --surface-hover: #eef1f4;
+
+    /* Tinta */
+    --ink: #12171e;
+    --ink-muted: #4a5360;
+    --ink-faint: #74808c;
+
+    /* Bordes */
+    --line: #c2cad3;
+    --line-strong: #9aa5b1;
+
+    /* Acento */
+    --accent: #1a5f82;
+    --accent-hover: #154e6b;
+    --accent-tint: #cfe3ee;
+    --accent-text: #0d4a68;
+
+    /* Estados */
+    --ok: #1f6f45;
+    --ok-tint: #e3f1e9;
+    --warn: #8a5a0b;
+    --warn-tint: #faf0dc;
+    --danger: #a3302b;
+    --danger-tint: #fbe9e8;
+    --neutral-tint: #e0e4e8;
+
+    /* Agentes: el robot de cada rol lleva uno de estos colores (distinto por agente dentro de un equipo) */
+    --agent-1: #6d4fc2;
+    --agent-1-tint: #ece7fa;
+    --agent-2: #2c62b8;
+    --agent-2-tint: #e0eaf8;
+    --agent-3: #9a5b00;
+    --agent-3-tint: #f8ecd6;
+    --agent-4: #0f7a72;
+    --agent-4-tint: #dcf1ef;
+    --agent-5: #3c7a1f;
+    --agent-5-tint: #e5f1dc;
+    --agent-6: #b03a62;
+    --agent-6-tint: #f8e1e9;
+    --agent-7: #b4501a;
+    --agent-7-tint: #f9e5d9;
+    --agent-8: #106f93;
+    --agent-8-tint: #dbeff6;
+    --agent-9: #4d6b0f;
+    --agent-9-tint: #ebf2d8;
+    --agent-10: #8c3fb0;
+    --agent-10-tint: #f1e3f8;
+    --agent-11: #a83a3a;
+    --agent-11-tint: #f8e2e2;
+    --agent-12: #3f5a8a;
+    --agent-12-tint: #e3e9f3;
+
+    /* Densidad */
+    --row-height: 36px;
+    --ui-font-size: 13px;
+    --ui-line-height: 18px;
+
+    /* Layout */
+    --sidebar-width: 240px;
+    --sidebar-collapsed: 56px;
+    --topbar-height: 52px;
+    --detail-panel-width: 360px;
+    --control-height: 32px;
+
+    --sf-float: 0 4px 16px rgba(27, 32, 39, 0.1), 0 1px 3px rgba(27, 32, 39, 0.08);
+    --radius-control: 4px;
+    --radius-container: 8px;
+    --radius: 4px;
+
+    /* Alias shadcn → Skillforge */
+    --background: var(--canvas);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --card-foreground: var(--ink);
+    --popover: var(--surface);
+    --popover-foreground: var(--ink);
+    --primary: var(--accent);
+    --primary-foreground: #ffffff;
+    --secondary: var(--surface-sunk);
+    --secondary-foreground: var(--ink);
+    --muted: var(--surface-sunk);
+    --muted-foreground: var(--ink-muted);
+    --accent-foreground: var(--accent-text);
+    --destructive: var(--danger);
+    --border: var(--line);
+    --input: var(--line-strong);
+    --ring: var(--accent);
+    /* Menú de la izquierda negro (también en modo claro) */
+    --sidebar: #000000;
+    --sidebar-foreground: #a0a8b0;
+    --sidebar-primary: #4a8cb0;
+    --sidebar-primary-foreground: #14181c;
+    --sidebar-accent: #1a2f3c;
+    --sidebar-accent-foreground: #e8eaed;
+    --sidebar-border: #1f242a;
+    --sidebar-ring: #4a8cb0;
+    /* Paneles laterales (explorador, detalle, comentarios…): en modo oscuro son negros */
+    --panel: var(--surface);
+  }
+
+  .dark {
+    --canvas: #14181c;
+    --surface: #1b2027;
+    --surface-sunk: #21272e;
+    --surface-hover: #262d35;
+
+    --ink: #e8eaed;
+    --ink-muted: #a0a8b0;
+    --ink-faint: #6b737c;
+
+    --line: #2c333b;
+    --line-strong: #3a434c;
+
+    --accent: #4a8cb0;
+    --accent-hover: #5a9cc0;
+    --accent-tint: #1a2f3c;
+    --accent-text: #9ec9e0;
+
+    --ok: #3d9a68;
+    --ok-tint: #1a2e24;
+    --warn: #c9a04a;
+    --warn-tint: #2e2818;
+    --danger: #d16560;
+    --danger-tint: #2e1a19;
+    --neutral-tint: #2c333b;
+
+    --agent-1: #a28ee8;
+    --agent-1-tint: #2a2340;
+    --agent-2: #6fa0e8;
+    --agent-2-tint: #1d2a3e;
+    --agent-3: #e0a447;
+    --agent-3-tint: #33281a;
+    --agent-4: #4fbfb4;
+    --agent-4-tint: #16302d;
+    --agent-5: #86c25a;
+    --agent-5-tint: #22301a;
+    --agent-6: #e57c9e;
+    --agent-6-tint: #36202a;
+    --agent-7: #ec8a52;
+    --agent-7-tint: #37241a;
+    --agent-8: #4cb6dc;
+    --agent-8-tint: #15303a;
+    --agent-9: #b5d36a;
+    --agent-9-tint: #273018;
+    --agent-10: #c88ae6;
+    --agent-10-tint: #2f2238;
+    --agent-11: #e88080;
+    --agent-11-tint: #361f1f;
+    --agent-12: #93ade0;
+    --agent-12-tint: #1f2738;
+
+    --sf-float: 0 4px 16px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+    --background: var(--canvas);
+    --foreground: var(--ink);
+    --card: var(--surface);
+    --card-foreground: var(--ink);
+    --popover: var(--panel);
+    --popover-foreground: var(--ink);
+    --primary: var(--accent);
+    --primary-foreground: #14181c;
+    --secondary: var(--surface-sunk);
+    --secondary-foreground: var(--ink);
+    --muted: var(--surface-sunk);
+    --muted-foreground: var(--ink-muted);
+    --accent-foreground: var(--accent-text);
+    --destructive: var(--danger);
+    --border: var(--line);
+    --input: var(--line-strong);
+    --ring: var(--accent);
+    --sidebar: #000000;
+    --sidebar-foreground: var(--ink-muted);
+    --sidebar-primary: var(--accent);
+    --sidebar-primary-foreground: #14181c;
+    --sidebar-accent: var(--accent-tint);
+    --sidebar-accent-foreground: var(--accent-text);
+    --sidebar-border: #1f242a;
+    --sidebar-ring: var(--accent);
+    --panel: #000000;
+  }
+
+  :root[data-density="comfortable"],
+  .density-comfortable {
+    --row-height: 44px;
+    --ui-font-size: 14px;
+    --ui-line-height: 21px;
+  }
+
+  * {
+    border-color: var(--line);
+  }
+
+  html {
+    height: 100%;
+  }
+
+  body {
+    min-height: 100%;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 21px;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility text-ui {
+  font-size: var(--ui-font-size);
+  line-height: var(--ui-line-height);
+}
+
+@utility text-body {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+@utility text-meta {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-surface-hover: var(--surface-hover);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-text: var(--accent-text);
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-agent-1: var(--agent-1);
+  --color-agent-1-tint: var(--agent-1-tint);
+  --color-agent-2: var(--agent-2);
+  --color-agent-2-tint: var(--agent-2-tint);
+  --color-agent-3: var(--agent-3);
+  --color-agent-3-tint: var(--agent-3-tint);
+  --color-agent-4: var(--agent-4);
+  --color-agent-4-tint: var(--agent-4-tint);
+  --color-agent-5: var(--agent-5);
+  --color-agent-5-tint: var(--agent-5-tint);
+  --color-agent-6: var(--agent-6);
+  --color-agent-6-tint: var(--agent-6-tint);
+  --color-agent-7: var(--agent-7);
+  --color-agent-7-tint: var(--agent-7-tint);
+  --color-agent-8: var(--agent-8);
+  --color-agent-8-tint: var(--agent-8-tint);
+  --color-agent-9: var(--agent-9);
+  --color-agent-9-tint: var(--agent-9-tint);
+  --color-agent-10: var(--agent-10);
+  --color-agent-10-tint: var(--agent-10-tint);
+  --color-agent-11: var(--agent-11);
+  --color-agent-11-tint: var(--agent-11-tint);
+  --color-agent-12: var(--agent-12);
+  --color-agent-12-tint: var(--agent-12-tint);
+
+  --font-sans: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+  --font-heading: var(--font-ibm-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-float: var(--sf-float);
+  --radius: 4px;
+  --radius-lg: 8px;
+  --radius-sm: 4px;
+  --radius-md: 4px;
+  --radius-xl: 8px;
+
+  --spacing-sidebar: var(--sidebar-width);
+  --spacing-topbar: var(--topbar-height);
+  --spacing-detail: var(--detail-panel-width);
+  --spacing-control: var(--control-height);
+  --spacing-row: var(--row-height);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/*
+ * Scroll propio de Skillforge (no el del sistema): fino, redondeado y con los colores del tema.
+ * Se aplica a todas las zonas con scroll; el riel es transparente y la barra se marca al pasar el mouse.
+ */
+@layer base {
+  /* Firefox: no tiene ::-webkit-scrollbar. En Chrome estas propiedades anularían el estilo propio (y muestran flechas) */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--line-strong);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--ink-faint);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Código coloreado del Revisor (Shiki, temas GitHub claro/oscuro como en VS Code) */
+.hl-token {
+  color: var(--shiki-light);
+}
+.dark .hl-token {
+  color: var(--shiki-dark);
+}
+
+/* Editor de código: comentarios para el equipo (punto en el margen y línea resaltada) */
+.osm-comment-glyph,
+.osm-comment-glyph-sent {
+  cursor: pointer;
+}
+.osm-comment-glyph::before,
+.osm-comment-glyph-sent::before {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 5px 0 0 5px;
+  border-radius: 9999px;
+  background: #e5a00d;
+}
+.osm-comment-glyph-sent::before {
+  background: #4f9dff;
+}
+.osm-comment-line {
+  background: rgba(229, 160, 13, 0.1);
+}
+.osm-comment-line-sent {
+  background: rgba(79, 157, 255, 0.08);
+}

@@ -1,0 +1,253 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { FileCog, Play } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { type SpecInput, listRuns, startRun } from "@/lib/api/runs";
+import { listInstalledTeams } from "@/lib/api/teams";
+import { getTeam } from "@/lib/api/team";
+import { specKey, specLabel } from "@/lib/spec";
+import { cn } from "@/lib/utils";
+import { ProjectDataDialog } from "@/components/project/ProjectDataDialog";
+import { DoctorButton } from "./DoctorButton";
+import { SpecFilesField, specFileList } from "./SpecFilesField";
+import { useCada } from "@/lib/live/live";
+import { tr } from "@/i18n/text";
+
+const SPEC_KINDS: { id: NonNullable<SpecInput>["kind"] | "none"; label: string; placeholder: string }[] = [
+  { id: "notion", label: tr("Notion"), placeholder: "https://www.notion.so/tu-equipo/Requisitos-…" },
+  { id: "file", label: tr("Archivos"), placeholder: "docs/requisitos/usuarios.md" },
+  { id: "text", label: tr("Pegar texto"), placeholder: tr("Pegá acá la especificación (historias, criterios de aceptación…)") },
+  { id: "url", label: tr("Otra URL"), placeholder: "https://…" },
+  { id: "none", label: tr("Sin especificación aparte"), placeholder: "" },
+];
+
+export const RUN_STATUS_TEXT: Record<string, string> = { done: "terminada", stopped: "detenida", blocked: "bloqueada", failed: tr("con error"), running: "cortada" };
+
+/**
+ * «Nueva sesión: una orden para el equipo»: el formulario para arrancar una sesión (equipo, de qué sesión parte, la
+ * orden y la especificación, con el chequeo y los datos del proyecto). Lo usan la pantalla Sesiones y la Oficina
+ * (su pantalla de «Nueva sesión»): es uno solo, así las dos piden lo mismo y validan igual.
+ */
+export function NewRunForm({ onStarted, className }: { onStarted: (id: string) => void; className?: string }) {
+  // Con los avisos de cambios conectados, preguntar es solo el respaldo (ver lib/live/live.tsx)
+  const cada = useCada();
+  const [order, setOrder] = useState("");
+  const [specKind, setSpecKind] = useState<(typeof SPEC_KINDS)[number]["id"]>("notion");
+  const [specValue, setSpecValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const runs = useQuery({ queryKey: ["runs"], queryFn: listRuns, refetchInterval: cada(5000) });
+  const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: 30_000 });
+  const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
+  const [teamChoice, setTeamChoice] = useState(""); // "" = el por defecto
+  const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
+  // Faltan datos que piden los packs del equipo: se completan en un formulario y se vuelve a lanzar
+  const [projectData, setProjectData] = useState(false);
+  // Una sesión a la vez: la que trabaja (o espera tu aprobación) ocupa la carpeta del proyecto
+  const busyRun = runs.data?.items.find((r) => r.working || r.status === "waiting_approval");
+  const current = runs.data?.current;
+  const currentRun = current?.runId ? runs.data?.items.find((r) => r.id === current.runId) : null;
+  // Sesiones anteriores que se pueden continuar (las que no están trabajando, con su rama)
+  const previous = (runs.data?.items ?? []).filter((r) => r.branch && !r.working && r.status !== "waiting_approval" && r.id !== current?.runId);
+  const kind = SPEC_KINDS.find((k) => k.id === specKind)!;
+  const hasSpec = specKind === "file" ? specFileList(specValue).length > 0 : specKind !== "none" && specValue.trim().length > 0;
+  // Sesiones que ya trabajaron esta misma especificación (terminadas): si ya está hecha, el equipo no tendrá qué hacer
+  const key = hasSpec ? specKey({ kind: specKind, value: specValue }) : null;
+  const sameSpec = key ? (runs.data?.items ?? []).filter((r) => r.status === "done" && specKey(r.spec) === key) : [];
+  // Con especificación, la orden es opcional: el equipo construye lo que ella pide
+  const effectiveOrder = order.trim() || (hasSpec ? tr("Implementar todo lo que pide la especificación.") : "");
+  const missingSecrets = (team.data?.secrets ?? []).filter((s) => !s.set).map((s) => s.name);
+  const blockedReason = !team.data?.exists
+    ? tr("Primero armá el equipo.")
+    : busyRun
+      ? tr("Ya hay una sesión trabajando: «{v1}». Una sesión a la vez: esperá a que termine o detenela.", { v1: busyRun.order.slice(0, 60) })
+    : missingSecrets.length
+      ? tr("Falta cargar {v1} en Claves.", { v1: missingSecrets.join(", ") })
+      : effectiveOrder.length < 10
+        ? tr("Escribí qué hay que construir o indicá la especificación.")
+        : null;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (blockedReason) return;
+    setBusy(true);
+    try {
+      const value = specKind === "file" ? specFileList(specValue).join("\n") : specValue.trim();
+      const spec: SpecInput = hasSpec ? { kind: specKind as NonNullable<SpecInput>["kind"], value } : null;
+      const { id } = await startRun(effectiveOrder, spec, teamChoice || null, fromChoice || null);
+      toast.success(tr("El equipo empezó a trabajar"));
+      onStarted(id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.startsWith("Faltan datos del proyecto")) setProjectData(true);
+      else toast.error(message);
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+        <form onSubmit={submit} className={cn("rounded-container border border-line bg-panel p-4", className)}>
+          <h2 className="text-[15px] font-semibold text-ink">{tr("Nueva sesión: una orden para el equipo")}</h2>
+          <p className="mt-1 text-ui text-ink-muted">
+            {tr("El equipo trabaja solo en su propia rama (opensoma/…), en la carpeta del proyecto: se consulta entre sí, prueba cada integración y se frena en tus puntos de aprobación. La rama de la que partís queda intacta.")}
+          </p>
+          {(teams.data?.items.length ?? 0) > 1 ? (
+            <div className="mt-4 flex flex-col gap-1.5">
+              <Label htmlFor="team-choice">{tr("Equipo")}</Label>
+              <select
+                id="team-choice"
+                className="h-control rounded border border-line-strong bg-surface px-2 text-ui text-ink sm:w-80"
+                value={teamChoice}
+                onChange={(e) => setTeamChoice(e.target.value)}
+              >
+                {teams.data!.items
+                  .filter((t) => !t.error)
+                  .map((t) => (
+                    <option key={t.name} value={t.isDefault ? "" : t.name}>
+                      {t.name}
+                      {t.isDefault ? " " + tr("(por defecto)") : ""} · {t.roles} {tr("roles")}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          ) : null}
+          {team.data?.exists ? (
+            // Antes de lanzar: el chequeo y los datos del proyecto, del equipo que va a trabajar
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <DoctorButton team={teamChoice || null} />
+              <Button type="button" variant="ghost" onClick={() => setProjectData(true)}>
+                <FileCog aria-hidden /> {tr("Datos del proyecto")}
+              </Button>
+            </div>
+          ) : null}
+          {currentRun || previous.length ? (
+            <div className="mt-4 flex flex-col gap-1.5">
+              <Label htmlFor="from-choice">{tr("Parte de")}</Label>
+              <select
+                id="from-choice"
+                className="h-control rounded border border-line-strong bg-surface px-2 text-ui text-ink sm:max-w-xl"
+                value={fromChoice}
+                onChange={(e) => setFromChoice(e.target.value)}
+              >
+                <option value="">
+                  {currentRun
+                    ? tr("Lo que hizo «{v1}»{v2} — donde está el proyecto ahora", { v1: currentRun.order.slice(0, 50), v2: currentRun.team ? ` (equipo ${currentRun.team})` : "" })
+                    : tr("Donde está el proyecto ahora{v1}", { v1: current?.branch ? ` (rama ${current.branch})` : "" })}
+                </option>
+                {previous.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {tr("Lo que hizo «")}{r.order.slice(0, 50)}»{r.team ? " " + tr("(equipo {team})", { team: r.team }) : ""} · {RUN_STATUS_TEXT[r.status] ?? r.status}
+                  </option>
+                ))}
+              </select>
+              <p className="text-meta text-ink-faint">
+                {tr("El equipo arranca con ese trabajo ya hecho y recibe el resumen de esa sesión, así construye sobre él (ej. el front sobre el backend).")}
+              </p>
+            </div>
+          ) : null}
+          <Label htmlFor="order" className="mt-4 block">
+            {tr("Qué hay que construir")} {hasSpec ? <span className="font-normal text-ink-faint">{tr("(opcional si indicás la especificación)")}</span> : null}
+          </Label>
+          <Textarea
+            id="order"
+            className="mt-1.5"
+            rows={3}
+            value={order}
+            onChange={(e) => setOrder(e.target.value)}
+            placeholder={
+              hasSpec
+                ? tr("Si lo dejás vacío, el equipo implementa todo lo que pide la especificación.")
+                : tr("Ej.: Implementar el módulo de auditoría de usuarios según la especificación.")
+            }
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !blockedReason) submit(e);
+            }}
+          />
+          <div className="mt-4 flex flex-col gap-1.5">
+            <Label htmlFor="spec">{tr("Especificación")}</Label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <select
+                className="h-control rounded border border-line-strong bg-surface px-2 text-ui text-ink sm:w-52"
+                value={specKind}
+                onChange={(e) => {
+                  // Los archivos se guardan uno por línea: al pasar a otro tipo, no se arrastra la lista
+                  if (specKind === "file" || e.target.value === "file") setSpecValue("");
+                  setSpecKind(e.target.value as typeof specKind);
+                }}
+                aria-label={tr("Tipo de especificación")}
+              >
+                {SPEC_KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+              {specKind === "text" ? (
+                <Textarea id="spec" rows={5} value={specValue} onChange={(e) => setSpecValue(e.target.value)} placeholder={kind.placeholder} className="flex-1" />
+              ) : specKind === "file" ? (
+                <SpecFilesField value={specValue} onChange={setSpecValue} />
+              ) : specKind !== "none" ? (
+                <Input id="spec" value={specValue} onChange={(e) => setSpecValue(e.target.value)} placeholder={kind.placeholder} className="flex-1" />
+              ) : null}
+            </div>
+            {specKind === "file" ? (
+              <span className="text-meta text-ink-faint">
+                {tr("Podés darle varios: el pedido y el material con el que se trabaja (de cualquier carpeta o disco; lo de afuera se copia a specs/fuentes/ del proyecto). El equipo los lee todos antes de planificar.")}
+              </span>
+            ) : null}
+            {specKind === "notion" ? (
+              <span className="text-meta text-ink-faint">
+                {tr("El analista la lee con la herramienta Notion (asignala en Armar equipo y cargá el token una vez).")}
+              </span>
+            ) : null}
+            {sameSpec.length ? (
+              <div className="rounded border border-warn bg-warn-tint px-3 py-2 text-meta text-ink" role="status">
+                <span className="font-medium text-warn">{tr("Esta especificación ya la trabajó")} {sameSpec.length > 1 ? tr("{length} sesiones", { length: sameSpec.length }) : tr("otra sesión")}:</span>{" "}
+                {sameSpec.slice(0, 3).map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 ? " · " : ""}
+                    <Link href={`/sessions/${r.id}`} className="text-accent underline">
+                      {r.id}
+                    </Link>{" "}
+                    ({RUN_STATUS_TEXT[r.status] ?? r.status}
+                    {r.nothingPending ? tr(", sin nada pendiente") : ""})
+                  </span>
+                ))}
+                {tr(". Si lo pedido ya está hecho, el equipo va a responder que no hay nada pendiente: fijate que sea la página que querés")}
+                {specLabel({ kind: "notion", value: specValue.trim() }) !== "Notion" && specKind === "notion" ? ` («${specLabel({ kind: "notion", value: specValue.trim() }).replace(/^Notion · /, "")}»)` : ""}{tr(", o escribí en la orden qué cambiar.")}
+              </div>
+            ) : null}
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-2">
+            {blockedReason ? (
+              <span className="text-meta text-warn">
+                {blockedReason}{" "}
+                {missingSecrets.length ? (
+                  <Link href="/keys" className="font-medium text-accent underline">
+                    {tr("Ir a Claves")}
+                  </Link>
+                ) : null}
+              </span>
+            ) : (
+              <span className="text-meta text-ink-faint">{tr("Ctrl+Enter para enviar")}</span>
+            )}
+            <Button type="submit" disabled={busy || Boolean(blockedReason)} title={blockedReason ?? undefined}>
+              <Play aria-hidden /> {tr("Poner a trabajar al equipo")}
+            </Button>
+          </div>
+        </form>
+        <ProjectDataDialog
+          open={projectData}
+          onOpenChange={setProjectData}
+          team={teamChoice || null}
+          onSaved={() => toast.success(tr("Listo: ya podés lanzar la orden"))}
+        />
+    </>
+  );
+}

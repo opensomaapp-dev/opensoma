@@ -1,0 +1,25 @@
+{
+  "name": "opensoma-engine",
+  "version": "0.1.0",
+  "description": "Motor de opensoma: compila los equipos de agentes para cada herramienta de IA y corre las sesiones. Lo usan opensoma Studio y su panel (no se instala solo)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "opencode",
+    "agents",
+    "scaffold",
+    "opensoma"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "jszip": "^3.10.2",
+    "node-unrar-js": "^2.0.2",
+    "yaml": "^2.9.1"
+  },
+  "private": true
+}

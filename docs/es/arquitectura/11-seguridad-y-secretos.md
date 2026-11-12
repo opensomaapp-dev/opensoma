@@ -1,0 +1,77 @@
+# 11 · Seguridad y secretos
+
+## Invariantes (no se negocian)
+
+1. **Los secretos nunca van en archivos del proyecto, en git, en la línea de comandos ni en el chat.**
+   Se cargan desde la app (Configuración → Claves) y se guardan cifrados en la carpeta del usuario.
+2. **La configuración generada nunca lleva el valor de un secreto**, solo la referencia (`${NOTION_TOKEN}`); el valor
+   llega por variable de entorno al proceso de la herramienta.
+3. **Nada se ejecuta a través de un shell con texto armado a mano.** Siempre `spawn(exe, [args])`.
+4. **El panel solo atiende pedidos locales** (`panel/src/proxy.ts`: Host y Origin locales).
+5. **El celular solo puede lo que Studio permite** (lista cerrada en `desktop/lib/mobile.cjs`).
+6. **El equipo no toca el trabajo de la persona sin permiso** (rama / worktree / versiones propias; `assertCleanProject`).
+
+## Secretos ([`src/lib/secrets.mjs`](../../../engine/src/lib/secrets.mjs))
+
+| Sistema | Dónde | Cómo |
+|---------|-------|------|
+| Windows | `~/.opensoma/secrets.json` | Cifrado con **DPAPI** (CurrentUser): solo tu usuario de Windows lo descifra. Los valores viajan a PowerShell por la **entrada estándar**, nunca por argumentos |
+| macOS / Linux | `~/.opensoma/secrets.json` | Archivo con permisos `600` (como las claves de ssh) |
+
+- Nombres: `SECRET_NAME = /^[A-Z_][A-Z0-9_]*$/`.
+- `setSecret`, `deleteSecret`, `listSecrets` (sin valores), `hasSecret`, `loadSecrets`, `applySecrets` (los pone en
+  `process.env` antes de lanzar agentes), `secretsNeededBy(team)` (qué `${VAR}` usa el equipo).
+- Compatibilidad: lo que haya en `.opensoma/.env` del proyecto se sigue leyendo (lo guardado manda) y se puede migrar.
+- En las pruebas (`NODE_TEST_CONTEXT`) nunca se toca el almacén real del usuario.
+
+## OAuth de servidores MCP ([`src/lib/mcp-oauth.mjs`](../../../engine/src/lib/mcp-oauth.mjs))
+
+Flujo estándar de MCP: descubrir el servidor de autorización → registro dinámico de cliente → login en el navegador
+con PKCE (S256) → access + refresh token. Para Google (no deja registrar clientes solos) se usa un cliente OAuth
+propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
+
+- Tokens en `<proyecto>/.opensoma/oauth/<nombre>.json` (fuera de git); se renuevan solos antes de cada paso.
+- A los agentes les llega `Authorization: Bearer ${OPENSOMA_OAUTH_<NOMBRE>}` (`withOAuthHeader`, `oauthEnvVar`):
+  la variable se completa al lanzar cada agente.
+- Servicios que solo aceptan clientes de su lista (Figma): `auth: tool`. opensoma no se hace pasar por otro cliente
+  (sería saltarse la regla del servicio): cada herramienta inicia sesión con su propio login y guarda el acceso ella
+  misma ([`src/lib/mcp-tool-login.mjs`](../../../engine/src/lib/mcp-tool-login.mjs)).
+
+## Ejecución sin inyección ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
+
+- POSIX: `spawn` directo, sin shell.
+- Windows: los bins de npm son `.cmd` y Node solo los lanza vía `cmd.exe`. `spawn-safe` arma la línea escapando
+  cada argumento (mismo criterio que cross-spawn, doble escape para `.cmd`), así un valor con `&`, `|`, `%` o comillas
+  llega literal. Tiene pruebas propias (`test/spawn-safe.test.mjs`).
+- El prompt va en un archivo; a la herramienta solo se le pasa una orden corta (límite de 8191 caracteres de `cmd.exe`).
+
+## Permisos de los agentes
+
+- `access: read-only` se traduce a lo más restrictivo de cada herramienta (ver la tabla en [04](04-adaptadores-de-herramientas.md)).
+- Cada paso recibe **solo** el tablero + los MCP de su rol (`--strict-mcp-config` en Claude, plugin del paso en
+  Cursor, `--additional-mcp-config` en Copilot…).
+- Presupuesto: `limits.max_cost_usd` y `--max-budget-usd` en Claude; tope de pasos `max_steps`.
+
+## Procesos en Windows
+
+| Problema | Solución |
+|----------|----------|
+| Ventanas de consola que aparecen | `windowsHide: true` en todo `spawn` (da `CREATE_NO_WINDOW` cuando no se hereda stdio) |
+| Cerrar Studio mata la sesión (libuv mata a los hijos no separados con un *job object*) | Lanzador → **sitter**: el lanzador deja al sitter `detached` y termina; la sesión queda fuera del árbol del panel |
+| Una sesión `detached` no tiene consola, y cada `node`/`git` que lanzan las herramientas abriría la suya | El **sitter** lanza la sesión con una **consola oculta** que heredan todos sus hijos (`panel/src/lib/fs/runs-fs.ts`: `ORPHAN_LAUNCHER`, `SITTER`) |
+| Lanzar Node desde Studio abre otra instancia de Electron | `ELECTRON_RUN_AS_NODE=1` |
+| Parar una sesión | `taskkill /F /T /PID` (árbol completo) |
+
+## Puente del celular
+
+Solo se guardan hashes de secretos y tokens; códigos de un solo uso que vencen en 10 minutos con pocos intentos;
+la PC se conecta hacia afuera (sin puertos abiertos). Ver [09](09-celular-y-puente.md).
+
+- **Cada PC vinculada es un vínculo aparte:** el celular guarda un token por PC (cifrado en SecureStore). Desvincular
+  una PC borra solo ese token; vincular de nuevo la misma PC reemplaza el token viejo y lo borra en el puente.
+- **Otra PC de la cuenta solo mira:** se vincula como visor (token propio, cifrado en `movil.json`) y solo puede
+  pedir `GET` de la lista cerrada. Se controla en tres lugares: el Studio que mira, el puente (PcHub) y el Studio que
+  contesta. Una PC no se vincula consigo misma ni con una PC de otra cuenta.
+- **Qué pantalla de Studio puede pedir qué (IPC):** lo de Mobile es del panel del proyecto (`fromPanel`). El inicio de
+  Studio (`ui/home.html`, `fromHome`) solo puede ver el estado del puente y pedir el código QR: no desvincula ni
+  cambia el puente ni la cuenta.

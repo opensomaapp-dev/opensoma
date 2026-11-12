@@ -1,0 +1,125 @@
+{
+  "name": "opensoma-studio",
+  "productName": "opensoma Studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App de escritorio de opensoma: equipos de agentes, corridas, tablero y especificaciones",
+  "homepage": "https://opensoma.app",
+  "opensomaPuente": "https://opensoma-puente.opensoma-app.workers.dev",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test --test-force-exit \"test/**/*.test.cjs\"",
+    "stage": "node scripts/stage.cjs",
+    "icon": "electron scripts/make-icon.cjs",
+    "dist": "node scripts/stage.cjs && electron-builder --win",
+    "dist:linux": "node scripts/stage.cjs && electron-builder --linux -c.npmRebuild=true"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0"
+  },
+  "build": {
+    "appId": "app.opensoma.studio",
+    "productName": "opensoma Studio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "lib/**",
+      "ui/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/opensoma",
+        "to": "opensoma",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "opensoma Studio",
+      "artifactName": "opensoma-Studio-Setup-${version}.exe",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "language": "3082"
+    },
+    "npmRebuild": false,
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.png",
+      "category": "Development",
+      "executableName": "opensoma-studio",
+      "synopsis": "Equipos de agentes de IA trabajando sobre tus proyectos",
+      "maintainer": "opensoma <opensoma.app@gmail.com>",
+      "desktop": {
+        "entry": {
+          "Name": "opensoma Studio",
+          "StartupWMClass": "opensoma Studio"
+        }
+      }
+    },
+    "appImage": {
+      "artifactName": "opensoma-Studio-${version}-x86_64.AppImage"
+    },
+    "deb": {
+      "artifactName": "opensoma-studio_${version}_amd64.deb",
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libsecret-tools",
+        "git"
+      ]
+    }
+  },
+  "author": "opensoma"
+}

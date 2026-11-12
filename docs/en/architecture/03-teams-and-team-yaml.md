@@ -1,0 +1,137 @@
+# 03 · Teams and `team.yaml`
+
+A team is described in YAML, **only once and without depending on any tool**. opensoma validates it
+([`src/team/spec.mjs`](../../../engine/src/team/spec.mjs)) and compiles it into each tool's native files
+([`src/team/adapters.mjs`](../../../engine/src/team/adapters.mjs), see [04](04-tool-adapters.md)).
+
+## Commented example
+
+```yaml
+version: 1
+name: Backend Java
+board: opensoma                # the native board (only valid value)
+packs: [java]                  # which packs it takes its content from (without this: from all the installed ones)
+
+roles:
+  - id: tech-lead
+    tool: claude-code          # claude-code | codex | cursor | opencode | kiro | copilot
+    model: opus                # optional; "auto" where the tool supports it; "ollama/<model>" = local
+    base: tech-lead            # inherits the library's base agent (prompt + skills + rules)
+    stage: plan                # plan | task | close | publish (if missing, it is deduced from the flow)
+    enabled: false             # disabled: it stays in the team but does not work (the flow reconnects without it)
+    produces: [tasks]
+    access: read-only          # read-only | write
+    prompt: |
+      Partí la orden en tareas chicas…
+  - id: dev-backend
+    tool: codex
+    fallback: [claude-code, opencode]   # if Codex runs out of usage or of session
+    area: backend              # only skills from packs of that specialty reach it
+    consumes: [tasks]
+    access: write
+    replicas: 2                # up to 2 tasks in parallel with this role
+    skills: [spring-boot]
+    rules: [java-style]
+    templates: [adr]
+    mcp: [context7]
+  - id: reviewer
+    tool: cursor
+    model: auto
+    access: read-only
+    consult: [tech-lead]       # whom it can ask
+
+flow:
+  - tech-lead -> dev-backend
+  - dev-backend -> reviewer
+  - { "reviewer -> dev-backend": { when: changes_requested } }
+
+gates:
+  - after: tech-lead           # wait for the person's approval after the tech lead
+  - after: publicador          # also between delivery roles: e.g. open the release PR and, once approved, merge
+
+limits:
+  max_cost_usd: 5
+  max_attempts_per_task: 3
+  max_parallel: 3
+  max_steps: 150
+  idle_minutes: 10
+  step_minutes: 30           # a step's cap (otherwise: 30 for tasks, 15 the rest); past it, another tool continues
+  ask_person: true
+
+mcp:
+  context7: { command: npx, args: ["-y", "@upstash/context7-mcp"] }
+  notion:   { url: "https://mcp.notion.com/mcp", auth: oauth }
+  github:   { command: npx, args: [...], env: { GITHUB_TOKEN: "${GITHUB_TOKEN}" } }
+
+verify: { command: "mvn -q test", timeout_min: 15 }
+failover: auto                 # auto: continue with another tool | off: wait
+versioning: git                # git | carpeta
+workspace: project             # project | worktrees
+run_branch: true               # each session on its feature/<id> branch
+ollama: { url: "http://localhost:11434", model: qwen3:8b }   # optional
+```
+
+Rules `normalizeTeam` validates (the errors come out together in a `TeamSpecError`):
+
+- `version: 1`, `name` mandatory, unique role ids, `tool` within `TOOLS`.
+- Everything a role `consumes` has to be `produces` by another role.
+- `flow` accepts `"a -> b"` or `{ "a -> b": { when: <condition> } }`; the roles have to exist.
+- `mcp:` names in lowercase; each server has `command` **or** `url`, not both.
+- Secrets are written as `${VARIABLE}`: never the value (see [11](11-security-and-secrets.md)).
+- `tool: ollama` is the old format: it is converted to OpenCode with `model: ollama/<model>`.
+
+## Several teams in a project ([`src/team/build.mjs`](../../../engine/src/team/build.mjs))
+
+| Where | What |
+|-------|-----|
+| `team.yaml` (project root) | The **default** team |
+| `.opensoma/equipos/<name>.yaml` | The other installed teams |
+
+Functions:
+
+- `listTeams(projectRoot)` → all of them, sorted by name, with which one is the default.
+- `loadTeam(projectRoot, name?)` → loads and normalizes. In the **non-default** teams each role receives
+  `agentKey: team-<team>-<role>`, so their agents do not overwrite the default's (`team-<role>`).
+  `render.mjs → agentName(role) = role.agentKey ?? "team-" + role.id`.
+- `installTeam(projectRoot, yamlText, { asDefault })` → saves a new one (unique name) without replacing anyone. "Build
+  with AI" (`engine/src/architect/`) and the import of shared teams (`share.mjs`) use it.
+- `setDefaultTeam`, `removeTeam` → the panel does not let you change the default while a session works (409).
+- `buildTeam(projectRoot)` compiles **all** the teams and writes `.opensoma/team.lock.json` with what was generated.
+
+## Compile the team (`buildTeam`)
+
+The app does it when saving the team (Build team → Save and generate agents), when importing a pack, when opening the
+project and before each session (the internal runner, `preflight`).
+
+```
+team.yaml ─▶ normalizeTeam ─▶ compileTeam(team, ctx) ─▶ { files, merges, warnings } ─▶ disk
+```
+
+- `ctx` (from `projectContext`) gives access to the library: `baseBody(agent)`, `skillContent(skill)`,
+  `skillFiles(skill)`, `libraryRel()`, rules, templates and the packs' *training bindings*.
+- `resolveRole(role, ctx)` gathers the role's content + what is inherited from `base` + what the packs assign to that
+  agent (if `inherit` is not `false`) and warns about what is missing.
+- `renderRoleInstructions(team, role, …)` builds the role's instructions Markdown: its place in the team, whom it talks
+  to, the `RESULTADO` protocol, skills with their checklist, rules and templates.
+- `files`: files to write whole (they carry the `GENERATED_MARK`).
+- **What does not match stops nothing.** If a file to generate already exists and is not in `team.lock.json` (another
+  version of opensoma wrote it, or something foreign) or was edited after generating it, `buildTeam` saves a copy in
+  `.opensoma/respaldo/<date>/<path>` and generates it again (`result.backedUp`, `result.backupDir`). The same with a
+  generated file that no longer applies and was edited (copy and delete) and with a broken shared JSON (copy and build
+  again). That way the app and the sessions are never stopped by "team build tiene conflictos" (team build has
+  conflicts). With `backupConflicts: false` it shows the conflict and touches nothing (with `force`, it overwrites
+  without a copy).
+- **One build at a time.** The panel, Studio and the session can build the team at the same time (for example, when
+  Studio updates the panel just while a session starts). Without order, the one that finishes last writes the record
+  without what the other noted and the next session sees agents "que no generó opensoma" (that opensoma did not
+  generate). `acquireBuildLock` uses `.opensoma/build.lock` (with the PID): the others wait; a lock from a process that
+  no longer exists, from the same process or older than 3 minutes is taken; if it is not released in 60 s, it
+  continues anyway. The record is written to a temporary file and renamed, so a cut does not leave it broken.
+- `merges`: changes to files that also belong to the person (`opencode.json`, `.mcp.json`, `.cursor/mcp.json`): a
+  function is applied on the existing JSON instead of replacing it.
+- `SOMA_GITIGNORE` / `ensureGitignore`: what is generated that must not go to git.
+
+## Create, validate and share
+
+All from the app: Build team (creates and edits `team.yaml`; validates when saving), Build with AI, the packs' teams
+and Export / Import team (`share.mjs`).

@@ -1,0 +1,109 @@
+# 16 · The Office
+
+The Office is part of opensoma: a session's team drawn as a futuristic office with robots, in isometric pixel art.
+Each role is at its workstation, they pass the task's cube, raise their hand when they have a question for the person
+and wait at the door when they ask for approval. You also see the shift change when a tool runs out of quota, the rack
+and the verification's drone, the usage, progress and quality screens, the whiteboard with one card per task, the
+charging bases and the celebration at the end. The room grows with the team and, with a large team, it is laid out by
+zones with a camera that follows the action.
+
+How the person sees it: [guide · Screens](../guide/12-screens.md#the-office) and, on the phone,
+[guide · The app](../guide/09-mobile-app.md). How each thing that happens in a session looks:
+[`office/FLOWS.md`](office/FLOWS.md). The design for large teams (zones, camera, minimap):
+[`office/BIG-MAP.md`](office/BIG-MAP.md).
+
+## How it is integrated
+
+- **It reads the same as the session's screen**: `GET /api/runs`, `GET /api/runs/<id>?since=N` and
+  `GET /api/observability`. What changes something uses **the same components and the same API as Sessions**: start a
+  session (`NewRunForm`), «Cómo seguir» (How to continue: approve, answer, resume, stop, unblock: `GatePanel`,
+  `PersonQuestions`, `RecoveryPanel`…) and the **chat with an agent** (`/api/runs/<id>/chat`). It has no actions of its
+  own.
+- **The game does not import opensoma's engine** (`engine/src/`): it has its own engine (`lib/office/engine.ts`), which
+  reads the events of `events.jsonl` defensively (an unknown or incomplete event is ignored). That way a change in the
+  session engine does not break the Office, and the Office never changes a session.
+- **In the panel**: the screen is `src/app/(app)/office/page.tsx`; the menu (`Sidebar.tsx`), the bar's title
+  (`AppShell.tsx`), the small window that appears on its own when a session starts (`OficinaFlotante`, in
+  `AppShell.tsx`) and the «Ver en la Oficina» (See in the Office) button on a session's screen (`VerEnLaOficina`, in
+  `RunLive.tsx`) use it like any other screen.
+- **On the phone**: the same game (see below), with its own windows.
+- **Other PCs (the floors)**: with Studio and the opensoma account signed in, the **Piso** (Floor) selector watches the
+  office of another PC of the account. `useOffice(source, floor)` reads the session with `leerPiso`
+  (`src/lib/floors.ts`, which asks through `window.studio.pisos`), and that PC's list of sessions, usage and projects
+  too. On another floor there is nothing that changes anything (`localRun` is `null`: without «Cómo seguir», console,
+  chat, new session or «Ir a la sesión»). The screen accepts `?piso=<pc>&proyecto=<id>&run=<id>` (Studio's home **Otros
+  pisos**, Other floors, uses it).
+
+## Where each thing is
+
+**The game** — [`panel/src/lib/office/`](../../../panel/src/lib/office/). Without React or anything from the panel (not
+even `@/…`): it is copied as is to the phone.
+
+| File | What it does |
+|---------|----------|
+| `engine.ts` | The game's engine: builds the office (`createWorld`) and the room according to the team (`layoutRoom`: workstations, zones, charging bases, what goes on each wall), applies events (`applyEvent`), animates (`tick`), paths along the aisles (`route`), each zone's boards (`zoneBoards`, `zoneTasks`) and the pending questions and send-backs (`pendingLinks`) It also holds **the game's language**: what the game says in its own words (the robots' bubbles, the diary, the board, the wall screens, the camera alerts) is written in Spanish tagged with «L» (``L`Me pongo con ${task}` ``; `tl(text)` for a fixed text that arrives in a variable) and, with the app in English (`setGameLang`, called by `use-office.ts` with the panel's language), comes out translated with the `EN` dictionary (the key is the template with «{}» for each value). It lives inside `engine.ts` because the engine imports nothing. The test `test/lang.test.mjs` warns when a tagged text has no English and runs a whole session in English. What belongs **to the session** (the request, the task titles, what the agents write, the role names) is not translated: it goes as it was written; that is why the demo, a made-up session in Spanish, shows its content in Spanish. Texts already stored in the world do not change when the language changes. |
+| `draw.ts` | Draws the office on a `<canvas>` (camera that fits the room, tilted walls, back to front) and says what is at a point (`hitOffice`); it uses its own art for each piece that exists and shapes for what is missing. With code: the zones, the rack, the wall boards, the threads of what is pending |
+| `desk.ts` | Each agent's workstation: the console on the floor (an arc-shaped rail with the projector, the Blender piece `puesto`), the emitter ring and three holographic panels in an arc that wrap around the robot: two animated according to what it does (IDE, console, documentation, tests) The third panel (narrow: from the camera it is seen almost edge-on) shows the agent's vital signs (`vitals`). The arc is `ARC` (the same as `ARCO` in `muebles.py`, which builds the rail: if one changes, so does the other) and the piece is placed from the emitter with `CONSOLE_AT`; each panel is drawn standing on its segment using the projection of its direction on the floor. Each workstation belongs to **its role's trade** (`stationOf`: plans, tests, reviews, delivers or does the work; it comes from the team's stages —who plans and who publishes— and, failing that, from the role's name in Spanish or English; a role that is not recognized does the work, since the team need not be about software): while it waits, its two panels show its own thing, with the header in the trade's colour (`idle`: a small board, the test list, a diff with its magnifier, the package). While working, `screensOf` rules. With a **pending question or return** between two agents, each one's middle panel becomes a **video call** with the other (`videoCall`: its whole robot from the front, cropped from its sheet with `FACE`, on a screen larger than a regular panel —`CALL`—, centred over the middle segment and in front of the other panels; cyan frame for a question, orange for a return, green for a moment once resolved; the "live" light and the voice bars, which move on the listener's panel). Which call each workstation has is decided by `deskCall` in `draw.ts` using `pendingLinks`: only between team agents (what comes from the verification, from opensoma or from the person is not a call). |
+| `sprites.ts` | Loads the art atlas, fits each piece by what is drawn, chooses each robot's frame according to what it does and recolors it when there are more roles than models |
+| `camera.ts` | The large teams' camera: if the room does not fit readably, it zooms in to a fixed zoom and moves (drag, wheel, arrows), follows the action or the touched robot (`stepCam`, `interest`); the drawing, the touches and the terminals use it with `viewFor` |
+| `minimap.ts` | The large teams' minimap: the room in small, a dot per robot and the frame of what is seen |
+| `source.ts` | Reads the session (live, replay or demo) and passes the events to the engine. If the session has not written its state yet (just launched), it waits and reads again (`waiting`) |
+| `stats.ts` | The session's observability (from `/api/observability`, read-only) summarized for the screens and the end of level (`levelResult`); in the demo, invented numbers |
+| `demo.ts` | The demo: an invented session to show opensoma without a project (`demoRun`, 7 agents) and another with a large team (`demoBigRun`, about 50: the camera and the minimap). The tests use it too |
+| `art/raw/` | What Qwen generates, as is |
+| `art/clean.mjs` | Cleans it (removes the magenta, erases the Qwen watermark from each sheet frame, shrinks, keeps hard pixels; the rows of You are matched by head size —`medirCabeza`, from the hair to the chin— and the sofa with You seated is built at that same scale, so You never change size when walking, celebrating or sitting down; the rows where Qwen drew a longer body —walking— are brought to the proportions of the idle row with `proporcionar`: the head stays and the body shrinks towards the neck. The **robots** are matched and anchored by their **core** —`nucleo`: the largest circle that fits in the drawing with nothing thick above it, which is the head seen from the front or the back—: all their animations end up with the head at the same size and at the same point of the cell (64 × 64), even with a trail, sparks or raised arms; matched by area they shrank when flying, and centred by the drawing box they jumped sideways. `nucleosDe` measures it in two passes per row, so a badly measured frame does not end up shifted) and builds `art/atlas.ts`: `node src/lib/office/art/clean.mjs` from `panel/`. Then `node scripts/copy-office.mjs` from `mobile/app/` passes it to the phone |
+| `art/blender/robot.py` | The **team robots, made in Blender** with code (without opening its window): one shared skeleton (head with visor, torso, two jointed arms ending in claws —the pose says where each claw goes and the elbow settles by itself, `Brazo`—, thruster; when working, a single wide light keyboard in front: since in the game it works seen from behind, that animation turns it three-quarters so its body does not hide it) and the 9 animations, and each robot with its shape, colours and accessories in `DISENOS`. Since the camera never moves, the 36 frames of each robot come out at the same size and in the same place, and from behind it is the same model turned around. It writes `art/blender/raw/robot-N-fila-M.png` and a `robot-N.json` (already aligned, how big a unit is, where the floor is); the cleaner puts that folder **on top of** `art/raw/` (the Qwen art is still there: `ARTE_ENCIMA=no` builds the atlas without Blender). Usage: `blender --background --python src/lib/office/art/blender/robot.py` from `panel/` (`-- --robots 3,7 --filas 1,3` for some) |
+| `art/blender/vos.py` | **"You", made in Blender** with the parts, light and camera of `robot.py`: a big-headed figure with jointed arms and legs (shoulder and elbow, hip and knee), the tablet and the mug; each of its 16 animations is a list of 4 poses (`filas()`); the last three are carrying a cube in the free hand (from the front, from behind and standing). Cubes are not in the art: the game draws them, in their colour, in the hand of whoever carries them (`HOLD` in `draw.ts`; Blender reports the spot when it renders those rows, and for the robots it is between the two claws of their row 5). It writes `art/blender/raw/vos-fila-N.png` and `vos.json`. With that You, sitting is drawn with its row 10 on the sofa (the cleaner does not build the Qwen `sofa-vos-N` pieces). Usage: `blender --background --python src/lib/office/art/blender/vos.py` from `panel/` |
+| `art/blender/muebles.py` | More pieces made in Blender, with what `robot.py` provides: the **sofa** (`sofa.png`), the **window** with the city at night (the game draws the sky of the current hour on top, on the glass: `drawSky`) (`ventana.png`, front view: the game slants it onto the wall) and the **cleaning robot** (`limpieza-fila-1` to `-4`: sweeping from the front and from behind, asleep and happy; `limpieza.json`; and its dock, `limpieza-dock.png`), the agents' **charging base** (`carga.png`) and the **plant** in its glass dome (`planta.png`: the dome has its faces flipped, so its back wall shows as a backdrop with the plant in front). Usage: `blender --background --python src/lib/office/art/blender/muebles.py` from `panel/` (`-- --solo sofa,ventana,limpieza,carga,planta,dron`); also the **drone** (`dron.png`) and the **elevator** (`ascensor.png`: only the structure; the game adds the glass and the lights) Also the **holo table** (`mesa-holo.png`: the table with its emitter; what floats above is drawn by the game) and the wall pieces, seen from the front like the window (`de_frente`): the **wall** (`pared.png`, a texture that fills the frame and repeats every two tiles, with matching edges), the **board** (`tablero.png`, with the dividers at 28, 50 and 72 % that `drawBoard` expects), the **screen** (`pantalla.png`) and the **door** (`puerta.png`, with its two leaves exactly where `DOOR_LEAVES` in `draw.ts` says, which slides them to open it). With this, all the Office art comes from Blender; the floor, the desks and the racks are drawn by the game in code. **Careful when testing the panel with `next dev` in another folder** (`SKILLFORGE_DIST`): that folder holds links into `node_modules`; delete it with `cmd /c rd /s /q`, not `rm -rf`, which empties the packages they point to. And **each workstation's console** (`puesto.png`: the arc-shaped rail with its posts and the projector; the model's origin, the emitter, falls at the centre of the frame, and `desk.ts` places it from there). |
+| `art/atlas.ts` | Generated: a single image with all the pieces and where each one is (`null` if there is no art yet) |
+| `test/` | The tests: engine, flows («this event arrives → the robots do this»), camera, session reading, observability, workstations, colors and art cleaning (`ts-ext.mjs` resolves their imports without extension) |
+
+**The screens** — [`panel/src/components/office/`](../../../panel/src/components/office/).
+
+| File | What it does |
+|---------|----------|
+| `OfficePage.tsx` | The **Oficina** (Office) screen: the game full screen with a bar at the top (session; live, replay or demo); what you touch, the session and the diary open in windows on top |
+| `OfficeCanvas.tsx` | The animated canvas |
+| `Loading.tsx` | The loading screen, like a game's; if the session was just launched, it says it is starting |
+| `NewSession.tsx` | The «Nueva sesión» (New session) screen (on its own if the project has no sessions; otherwise, with ＋ Nueva sesión): Sessions' form (`NewRunForm`), with the team resting behind |
+| `NextSteps.tsx` | The «Cómo seguir» bar and window and the final report: the same components as the session's screen |
+| `Console.tsx` | The holographic console: the live activity, the questions between agents and the send-backs (`ActivityFeed`, `ExchangesList`); it minimizes to a pill |
+| `TaskBoard.tsx` | The task whiteboard as a hologram (or a zone's); when touching a task, the same detail as in the session (`TaskDetailView`) |
+| `Terminal.tsx` | A robot's holographic terminal: what it does live; it follows it while it walks. Up to three open |
+| `AgentCard.tsx` | An agent's holographic card, with the Chat button |
+| `Cards.tsx` | An agent's deck inside its card (`Mazo`): cards for class (its role), weapon (tool and model), backup, powers (skills) and items (integrations); they flip when tapped and use the pager. The data comes from `/api/runs/<id>/cards`; in another PC's session only the weapon is shown, and in the demo the decks are made up (`demoCards`). Also the **achievement** cards with their rarity (`achievements` in `stats.ts`): first in the deck and revealed one by one at the end of the level (`Logros`) |
+| `AgentChat.tsx` | The chat with an agent (the same as the session's), with attachments; one per agent, minimizable. It is part of the game: while answering it shows what the tool is doing and for how long (the chat activity after your message, tidied with `tidyActivity`) and the robot says it in the scene (`chatDoing`); when done, the robot says how the answer starts (`setChatting(…, answer)`, `chatExcerpt`) and, with the chat minimized, the answer shows up in a bubble over the robot (`GloboRespuesta`, it follows it with `actorScreen`) with «Ver completo»; above the text box there are **quick requests** (`RAPIDOS`) sent with one tap. On the phone (`mobile/app/src/office/chat.tsx`): the live activity and the quick requests |
+| `Verification.tsx` | The rack's window: the running verification, how many passed and failed, and the history |
+| `ObservabilityPanel.tsx` | The detail of the wall screens: usage, tasks and quality |
+| `LevelComplete.tsx` | The end-of-level screen: it appears on its own when the session you watch finishes well; afterwards, with «Resultado» (Result) |
+| `RobotAvatar.tsx` | A role's robot as a small image, for the cards and the tasks' detail |
+| `OfficeFloating.tsx` | The small window that appears on its own when a session is working |
+| `ViewInOffice.tsx` | The «Ver en la Oficina» button on a session's screen |
+| `holo.tsx` | The hologram style (frame, glow, sweep) the windows share |
+| `window.tsx` | Move and enlarge the windows; it is remembered per window in `localStorage` |
+
+**The hooks** — in [`panel/src/lib/hooks/`](../../../panel/src/lib/hooks/): `use-office.ts` (`source.ts` for React,
+reading with `fetch`) and `office-preferences.ts` («Abrir sola al iniciar una sesión», Open on its own when a session
+starts, for this browser).
+
+## The phone
+
+The app (`mobile/app/`) has the same Office. `engine.ts`, `draw.ts`, `camera.ts`, `minimap.ts`, `sprites.ts`,
+`desk.ts`, `stats.ts`, `demo.ts`, `source.ts` and `art/atlas.ts` are copied to `mobile/app/src/office/game/` with
+`node scripts/copy-office.mjs` (from `mobile/app/`): after changing them or regenerating the art, they have to be copied
+again. That is why `lib/office/` cannot import anything from the panel. The phone's windows are its own
+(`mobile/app/src/office/`), adapted from the panel's. More in [09 · Phone and bridge](09-mobile-and-bridge.md).
+
+## The art
+
+It is opensoma's own (generated with Qwen following [the art requests](office/ART-REQUESTS.md): style, sizes and the text to request each piece, the robots and You); it does not use bought kits or other games' art.
+What changes with the session (cards, charts, lights, the rack, the zones' boards) is drawn with code on top. If a
+piece is missing, `draw.ts` draws it with shapes, so with `atlas.ts` in `null` the Office still looks complete.
+
+## Tests
+
+```bash
+cd panel && npm test
+```
+
+Runs `src/lib/office/test/*.test.mjs` with Node 22.6 or newer (it loads the `.ts` without compiling).

@@ -1,0 +1,358 @@
+# 12. Las pantallas de opensoma
+
+Un recorrido por lo que ves en Studio y en el panel, para qué sirve cada pantalla y qué mirar en cada una.
+
+Las pantallas del panel **se actualizan solas cuando algo cambia** en el proyecto (una sesión avanza, se mueve una
+tarea, cambia el consumo): no hace falta recargar ni esperar. Lo que tarda en calcularse (revisar las herramientas
+instaladas y sus cuentas) se recuerda, también entre un arranque y otro de Studio, así el Inicio aparece al instante
+y se renueva por detrás.
+
+## Inicio de Studio: todos tus proyectos
+
+Al abrir Studio ves un tablero con **todos los proyectos** a la vez:
+
+- **Filtros** arriba: período (7, 30 o 90 días, o todo), proyectos y herramientas.
+- **Indicadores** (proyectos, sesiones, tareas, tokens, tiempo y errores), con **cuánto cambiaron** frente al período
+  anterior del mismo largo (en verde o rojo cuando subir es bueno o malo; con **Todo** no hay con qué comparar).
+- **Lo que necesita tu atención**, de todos los proyectos: sesiones que esperan tu **aprobación**, **consultas** de los
+  agentes sin responder, sesiones **frenadas** en los últimos 2 días y avisos de **consumo muy alto** del último día.
+  Tocá uno y Studio abre ese proyecto directo en esa sesión.
+- **Otros pisos**: si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), las demás PCs de tu
+  **cuenta de opensoma**, si están conectadas, y sus **sesiones trabajando** con su avance. Tocá una y se abre en la
+  **Oficina** de esa PC, para mirarla. Para vincularlas, entrá con el mismo email en cada PC (un proyecto →
+  Configuración → **Mobile** → **Tu cuenta de opensoma**); mientras no haya ninguna, la tarjeta dice cómo. Desde otra PC **solo se mira**: aprobar, responder o chatear se hace en esa PC o desde el celular.
+- **Uso de los planes**: cuánto queda de cada plan (Claude, Codex, Kiro…) y, al ritmo actual, **a qué hora se termina**
+  (avisa arriba si alguno se queda sin uso antes de renovarse). El cupo es tuyo, no de un proyecto: por eso está acá.
+  opensoma lo mide cuando un paso de una sesión corre con esa herramienta: si una ventana ya se renovó y desde entonces
+  ningún paso la usó, dice «se renovó y no hay datos nuevos» (no 0 %), porque si la usás por fuera también consume.
+- **Tarjetas por herramienta**: tokens, llamadas y créditos de cada una, con la **cuenta** con la que está iniciada
+  (el correo). Tocá una para ver su detalle.
+- **Gráficos**: consumo por día (por proyecto o por herramienta), reparto por herramienta y por proyecto, rendimiento
+  de cada herramienta, sesiones por estado, llamadas y errores, y un mapa de actividad.
+- **Eficiencia por proyecto**: tareas terminadas, **tokens por tarea** (con cuánto cambió) y **% de retrabajo** de cada
+  proyecto, para ver cuál gasta de más. **Ver detalle** abre su Observabilidad.
+- **Tarjetas de proyecto**: abrir, quitar de la lista y, si hay una sesión trabajando, **su avance en vivo**
+  (tareas hechas sobre el total y qué rol está trabajando ahora).
+
+La app del celular tiene el mismo inicio (ver [9](09-celular-app.md)).
+
+## En el panel de un proyecto
+
+| Pantalla | Para qué |
+|----------|----------|
+| **Inicio** | Resumen del proyecto: consumo, sesiones recientes |
+| **Sesiones** | Dar una orden (la especificación puede ser un link de Notion, texto pegado o uno o varios archivos: con **Elegir archivos…** los buscás en tus carpetas y discos, y lo que está fuera del proyecto se copia a `specs/fuentes/`), ver cada sesión en vivo (equipo, tareas, actividad), aprobar, pedir cambios, retomar. Si el proyecto tiene varios equipos, **Equipo** elige cuál trabaja; **Parte de** elige de qué sesión anterior arranca (por defecto, donde está el proyecto ahora: así se encadenan equipos, ver [sesiones en cadena](../funcionalidades/sesiones-en-cadena.md)). **Revisar que esté todo listo** chequea el proyecto, las herramientas de ese equipo y las conexiones antes de lanzar. Si la especificación ya la trabajó otra sesión terminada, avisa cuál. La lista va de a 10 por página |
+| **Avance** | Todas las sesiones y sus tareas en una lista compacta, con filtros por estado: qué está hecho, qué falta, qué se bloqueó |
+| **Especificaciones** | Lo que el equipo tiene que construir (`specs/`), escrito por el analista |
+| **Memoria** | El cerebro que opensoma les da a los agentes, en cinco vistas. En todos los dibujos: la rueda del mouse acerca y aleja (o los botones **+** y **−** de la esquina), arrastrar el fondo te mueve, arrastrar un nodo o un bloque lo cambia de lugar, **Encuadrar** vuelve todo a como estaba y **Pantalla completa** muestra solo ese gráfico en todo el monitor (Esc para salir). Los gráficos ocupan todo el ancho y el alto de la ventana. **Cerebro**: el proyecto como neuronas; cada área brilla según cuánto la leyeron los agentes, se une con las que se leyeron en el mismo paso y muestra cuántas notas tiene; al tocarla se abre por dentro con sus archivos indexados y lo que el equipo anotó sobre ella. **Arquitectura**: las áreas como bloques sobre un plano (en 3D o visto desde arriba), con la altura según cuánto contenido tienen; elegí una para ver a quién usa y quién la usa, y abrí sus archivos. **Explorar**: el árbol de archivos; el archivo elegido con lo que define (tocá una definición para ir a su línea), cuántos lo usan, hasta dónde llega un cambio y cuántas pruebas hay en el camino, y al costado su galaxia chica. **Galaxia**: una función, clase o tabla en el centro, quién la usa y qué usa, de 1 a 3 capas; tocá otra para centrarte en ella o abrir su archivo. **Notas**: lo que aprendieron y anotaron para el resto (cómo se compila, trampas del entorno, decisiones); podés buscar y borrar lo que ya no vale. Las relaciones salen del texto (quién nombra qué), así que sirven también para documentos: son una guía, no un análisis del compilador |
+| **Código** | Editor del proyecto con terminales y comentarios para el equipo |
+| **Chat** | Hablar directo con una herramienta (Claude Code, Codex…) sin armar una sesión |
+| **Oficina** | Tu equipo de agentes trabajando como robots en una oficina futurista, en pixel art isométrico. Ver [La Oficina](#la-oficina), más abajo |
+| **Observabilidad** | Consumo de IA: tokens y créditos (sin dinero), por día, herramienta, sesión, equipo, rol y modelo (cada tabla con su paginador); **Rendimiento**: lo que cuesta una tarea terminada (tokens, tiempo y pasos), en qué etapa se va el consumo, cuánto es **retrabajo**, las tareas más caras y los errores, el tiempo por paso y los respaldos de cada herramienta y cada rol; **¿Funcionan los ahorros?**: por semana (por día mientras todas las sesiones sean de una misma semana), tokens por tarea terminada, retrabajo, relecturas y salidas gigantes; cada número de arriba dice cuánto cambió frente al período anterior del mismo largo (en verde o rojo cuando subir es bueno o malo); **Uso de los planes**, con a qué hora se termina cada plan al ritmo actual; la lista de llamadas (de a 25 por página), **Lecturas de archivos** (cuánto releen los agentes) y **Salidas gigantes** (comandos que les devolvieron demasiado texto); ver [14](14-ahorro-de-tokens.md) |
+| **Equipos** | Los equipos instalados (elegir el predeterminado, editar, quitar) y los equipos listos de los packs para agregar |
+| **Equipos → editar (Armar equipo)** | Las etapas del equipo una debajo de la otra, numeradas en el orden del trabajo (Planificación, Por cada tarea, Cierre, Entrega), con los agentes en tarjetas compactas: quién es, en qué herramienta y con qué modelo corre (se cambia ahí mismo), su respaldo y lo que hereda. En **Por cada tarea** se separan quienes **hacen las tareas** de quienes **las revisan después**. Los agentes de la misma familia (redactor-1 … redactor-8) van juntos en un grupo con su resumen (cuántos y en qué herramientas); desde 4 arranca plegado: cada uno se ve como una ficha chica que se toca para editarlo, y **Ver uno por uno** despliega las tarjetas. A la derecha, integraciones, packs y calidad y límites |
+| **Armar con IA** | Que un agente te proponga uno o varios equipos (ver [13](13-armar-equipos-con-ia.md)) |
+| **Herramientas** | Herramientas de IA instaladas, su sesión, la cuenta con la que están y sus modelos |
+| **Proyecto → Packs** | Los packs del proyecto (su copia queda en `.opensoma/packs/`): **Importar pack** (un `.zip` con agentes, skills, reglas y equipos: el equipo del pack queda instalado y compilado; acepta los packs de antes, con `.opencode/` adentro), editarlos y exportarlos a `.zip`. Las listas de agentes, skills y reglas van de a 20 por página |
+| **Configuración** | Claves (cifradas), integraciones (Notion, GitHub…), consolas, celular; en **Apariencia**, el tema, la densidad y el **idioma** |
+
+Cada tarjeta carga por su cuenta y muestra un ícono girando mientras tanto (por ejemplo, **Herramientas de IA**
+la primera vez puede tardar unos segundos: le pregunta a cada herramienta con qué cuenta está). Mientras carga podés
+seguir usando el resto de la pantalla y cambiar de pantalla. Después recuerda el resultado un minuto; para verlo al
+instante, **Bienvenida → Volver a revisar**.
+
+## Cambiar el idioma
+
+opensoma está en castellano y en inglés. Elegí **Español**, **English** o **El de la PC** (la que viene de entrada:
+sigue el idioma del sistema) desde cualquiera de estos lugares:
+
+- **El inicio de Studio**: arriba a la derecha, **Idioma**, al lado de «Vincular celular…».
+- **El menú de la ventana**: **Ver → Idioma** (anda en el inicio y dentro de un proyecto).
+- **Dentro de un proyecto**: **Configuración → Apariencia → Idioma**.
+
+Cambia enseguida lo que estás viendo y el menú de la ventana. Los avisos de escritorio y del celular también salen en
+ese idioma.
+
+Todo el panel y Studio pasan al idioma elegido; por ahora siguen en castellano los carteles del juego de la Oficina, la app del celular y algunos textos que arma el motor (por ejemplo, las notas de cada herramienta). El idioma en que trabajan los agentes de un
+equipo es otra cosa y no cambia con esto.
+
+## La Oficina
+
+> Con la app en inglés, la Oficina también habla en inglés: los globos de los robots, el diario, el pizarrón y las
+> pantallas de la pared. Lo que es de tu sesión (el pedido, las tareas, lo que escriben los agentes) queda en el
+> idioma en que se escribió; la demo es una sesión de ejemplo en castellano.
+
+Tu equipo de agentes trabajando como robots en una oficina futurista, en pixel art isométrico. La oficina ocupa toda la
+pantalla, con los controles en una barra arriba.
+
+### El puesto de cada rol
+
+- Cada rol en su **puesto**: una cabina holográfica (una consola en arco en el piso, con su proyector, y tres paneles que envuelven al robot; el más angosto son sus signos vitales) que muestra lo que está haciendo
+  (un editor de código si programa, una consola si corre comandos o pruebas, documentación si lee; en espera si está
+  libre, en rojo si se trabó, apagadas si se quedó sin cupo).
+- Cada puesto es **del oficio de su rol**: mientras espera, sus paneles muestran lo suyo (un tablerito quien
+  planifica, la lista de pruebas quien prueba, un diff quien revisa, el paquete quien entrega).
+- Cuando un agente le **consulta o le devuelve un trabajo** a otro, se ven como en una videollamada: en el panel del
+  medio de cada puesto aparece el otro agente, con el marco cian si es una consulta o naranja si es una devolución, y
+  las barras de la voz moviéndose en el de quien escucha. Dura mientras sigue pendiente; al resolverse queda verde un
+  momento y vuelve lo de siempre.
+- Los puestos donde un agente está **trabajando** se cargan de energía: el aro del piso brilla más, salen ondas y una
+  columna de luz con chispas, y las pantallas resplandecen.
+- Sobre el puesto aparece una **plaquita con la herramienta** solo cuando cambia o tiene un problema, y gira con un
+  efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató el dron, se escaló
+  a una más capaz o la cambiaste vos (si todas se quedan sin cupo, el robot duerme en su base con un reloj hasta la
+  renovación).
+- Lo que dice cada robot aparece en un **globito de diálogo**, como en un juego: un cuadro pixelado con el color de lo
+  que pasa (cian, verde si salió bien, amarillo si es un aviso, rojo si falló), el texto que se escribe letra por letra
+  y una flechita que titila al terminar.
+- Si hay más agentes que modelos de robot, los modelos se repiten con otros colores (además, cada uno flota sobre un
+  **propulsor** de su color: una luz en el piso que late —rápido si trabaja, casi apagada si duerme— con un anillo
+  que gira, y que deja una estela cuando camina; el que elegís queda marcado con cuatro esquinas doradas. Su nombre
+  está en su ficha).
+- Las **bases de carga**: la que está libre late con un anillo que se abre, esperando a su robot; la ocupada muestra
+  un arco del color de su robot que se va llenando.
+
+### El ciclo de cada tarea
+
+- Quien la empieza va al **pizarrón**, toca su tarjeta (recién ahí pasa a «En curso») y vuelve a su puesto con el
+  **cubo** de la tarea; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva el cubo.
+- Una **devolución** es un cubo **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
+  la corrige (si la devuelve la verificación, la trae el dron desde el rack).
+- Al terminar, el último que la tuvo lleva el cubo **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
+  trabada queda en rojo con el motivo, y una salteada en gris. Las tarjetas muestran ↺ con las veces que se devolvieron
+  y ✓ si la verificación pasó.
+- Esos papelitos son **fragmentos de datos**: plaquitas de colores que caen girando, quedan brillando en el piso y,
+  cuando el robot de limpieza las barre, dan una vuelta en espiral hacia él antes de salir como chispa al pizarrón.
+- Cuando una tarea llega a «Hechas» quedan papelitos en el piso delante de su puesto y un **robot de limpieza** sale de
+  su base (a la derecha de la mesa holográfica, donde duerme), los barre (cada uno vuela como una chispa a la columna
+  «Hechas» del pizarrón), salta contento y vuelve a dormir.
+- Cuando una tarjeta llega a «Hechas» o «Trabadas», **Vos** entra, va al pizarrón, la lee un ratito (un globito con
+  renglones que se cargan, como si leyera) y se va.
+- Si un rol trabaja en dos tareas a la vez, aparece una copia de su robot, que llega por el **ascensor**
+  (el tubo de vidrio al lado de los racks: baja por él entre anillos de luz) y se desvanece al terminar (su puesto queda apagado). Un robot que sigue
+  con una herramienta de respaldo sube por ahí y vuelve a bajar con la nueva.
+
+### Consultas y devoluciones
+
+- Mientras una **consulta entre agentes** no se responde o una **devolución** no se corrige, queda un **hilo de luz**
+  en arco entre los dos puestos, con chispas que viajan hacia quien tiene que responder o corregir (cian con «?» si es
+  una consulta, naranja con «↺» si es una devolución; si devolvió la verificación, sale del rack).
+- Sobre el robot late un ícono: «?» sobre quien preguntó y espera, «↺» con el número de vuelta sobre quien corrige.
+- Cuando se resuelve, el hilo se pone verde y se desvanece. En el momento en que llega, del piso del puesto que la
+  recibe sale una onda de luz y sus pantallas parpadean en ese color.
+- En una **pregunta entre roles**, quien pregunta va al puesto del otro y vuelve al suyo.
+- Los pases y las consultas entre robots también viajan por los **tubos de luz** del techo: una cápsula brillante sale
+  del puesto de quien la manda, cruza en arco por arriba y baja en el de quien la recibe (cian con «?» si es una
+  consulta, del color del cubo si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en
+  otra cosa y, si no, una vez caminando y la siguiente por el tubo.
+
+### Vos y tu puerta
+
+- La **mano levantada** cuando alguien tiene una consulta para vos; quien **espera en tu puerta** tu aprobación (y vos
+  aparecés al lado, animado: con la tablet si falta tu aprobación, pensando si hay consultas, escribiendo mientras
+  chateás con un agente).
+- **Vos** entra por tu puerta a dejar la orden en la **mesa holográfica** (con la especificación y lo de la sesión
+  anterior), a llevar tus respuestas, a dejar tus indicaciones, a tomar el control de un paso y a festejar al final. La
+  mesa es solo tuya: cada agente trabaja en su computadora, también los que planifican, y mientras se crean las tareas
+  **aparecen solas en el pizarrón**.
+- Quien te consulta va a tu puerta y deja la burbuja «?»; quien espera tu aprobación espera ahí con el paquete. Tu
+  puerta, sin nada que aprobar, muestra su detalle.
+- Si un robot espera mucho (sin cupo o tu respuesta) va a la **máquina de café** (a la derecha del sofá) y vuelve con
+  la taza.
+- De tanto en tanto, mientras el equipo trabaja y nadie te necesita, **Vos se toma un café en el sillón** mirando
+  trabajar a los agentes. Si entregan una tarea, se levanta desde ahí a leerla al pizarrón y después vuelve a sentarse.
+
+### Las paredes, el rack y el resto de la sala
+
+- El **cambio de turno** cuando una herramienta se queda sin cupo.
+- El **pizarrón** con una tarjeta por tarea que se mueve de columna.
+- Tres pantallas de **observabilidad** en la pared:
+  - **consumo**, como el tablero de una nave: los tokens de la sesión y una barra por herramienta del equipo que sube en
+    vivo con lo que consumió, con su **reserva de energía** al lado (llena mientras tiene cupo, vacía y parpadeando en
+    rojo cuando se quedó sin). Cuando una se queda sin cupo, o hay un aviso de consumo alto, el borde titila en rojo y
+    gira una alarma suave unos segundos (las herramientas no dicen cuánto cupo les queda, solo cuándo se acabó);
+  - **tareas**: el avance y lo que consumió cada una;
+  - **calidad**: pruebas que pasaron y fallaron, pasos con error y retrabajo.
+- El **rack** (dos gabinetes de servidores con leds que titilan: verdes en reposo, ámbar y cian con una luz que los
+  barre mientras corre la verificación, todos verdes si pasó y rojos si falló) y el dron mientras corre la verificación.
+  La **verificación y la integración** se hacen en el rack (la final, con una vuelta del dron).
+- Las **bases** donde se cargan los robots sin trabajo.
+- Por la **ventana** se ve la ciudad a la hora de tu PC: amanece, es de día (con sol y nubes), atardece y anochece
+  (con luna y estrellas); las ventanitas de los edificios se van prendiendo al caer el sol.
+- El **cierre** recorre los puestos juntando el trabajo; la **entrega** sale por la ventana (y si vuelve con cambios,
+  entra por ahí).
+- Un pedido tuyo muestra su ruta sobre el pizarrón.
+- El **informe final** queda sobre la mesa (tocá la mesa, la hoja que flota o su cartel «Informe final · tocá para leer» para leerlo).
+- La mesa proyecta además el **mapa del código**, un holograma como una ciudad chiquita: un edificio por archivo que
+  tocaron los agentes en la sesión (los de una misma carpeta, juntos en un barrio del mismo tono), que crece y se
+  ilumina con su nombre mientras alguien lo toca (cian si lo lee, del color del robot si lo cambia). Si dos robots
+  cambian el mismo archivo, su edificio se pone **rojo** y aparece su nombre: ves venir el
+  conflicto antes de juntar el trabajo.
+
+### Luz de ambiente
+
+La **luz de ambiente** te dice de un vistazo cómo va la sesión: **cian** mientras trabajan, **amarilla** y latiendo si
+te espera (una aprobación o consultas), **violeta** si alguien se quedó sin cupo, **roja** y latiendo si se frenó,
+**gris** si la detuviste y **verde** cuando terminó bien; al cambiar, pasa de un color a otro de a poco.
+
+### Fin de nivel
+
+Cuando la sesión que estás mirando termina bien, aparece la **pantalla de fin de nivel**, como en un juego, con
+**estrellas** (tres si todo salió a la primera, dos si hubo correcciones, una si quedaron tareas trabadas o salteadas),
+el equipo festejando, las tareas hechas, el tiempo, el consumo, las correcciones, las verificaciones y **quién más
+trabajó**. Desde ahí leés el **informe final**, arrancás una **nueva sesión** o vas a la sesión. Si la cerrás, la volvés
+a abrir con **Resultado**, arriba.
+
+### Equipos grandes: cámara, minimapa y zonas
+
+La sala crece si el equipo es grande. Si es tan grande que no se leería entera en la pantalla, la Oficina se acerca a un
+tamaño legible y se mueve como en un juego de rol:
+
+- **Arrastrá** para moverte (o usá las flechas del teclado); la **rueda** (o **＋** y **－** arriba a la derecha) acerca y
+  aleja.
+- Arriba a la derecha está el **minimapa** con toda la oficina, un punto por robot (amarillo si te necesita, rojo si se
+  trabó) y el recuadro de lo que estás viendo: tocalo para ir ahí.
+- Sola, la cámara **sigue la acción** (lo que te necesita primero: una aprobación, una consulta, algo trabado; después
+  los pases y quien está hablando). Si tocás un robot, lo sigue mientras camina; si la movés a mano, se queda donde la
+  dejaste hasta que tocás **Seguir la acción**.
+- Si alguien te necesita fuera de lo que estás viendo (espera tu aprobación, te consulta o se trabó), aparece un aviso
+  en el borde de la pantalla, del lado donde está, por ejemplo «tester-3 te consulta →»: tocalo y la cámara va hasta él.
+- En la ficha de cada agente está **su mazo**, como en un juego de rol. Cada carta es algo de verdad de tu equipo: la
+  **clase** (su rol), el **arma** (la herramienta y el modelo con que trabaja), las de **respaldo** (a cuál pasa si la
+  suya se queda sin cupo), los **poderes** (sus skills) y los **objetos** (las integraciones que puede usar). Tocá una
+  carta para darla vuelta y leer para qué sirve. Solo muestran: el equipo se cambia en **Equipos**. En la sesión de
+  otra PC se ve solo el arma. En la **app del celular** está el mismo mazo (se desliza de costado) y los mismos logros.
+- Cada agente va ganando **cartas de logro** por lo que hace de verdad en la sesión: **A la primera** (sus tareas no
+  volvieron ni una vez), **Ojo de halcón** (devolvió trabajos para corregir), **Incansable** (quien más trabajó),
+  **Segunda vida** (siguió con una herramienta de respaldo), **Buen compañero** (respondió consultas), **Pregunta a
+  tiempo**, **Maestro de cartas** (usó tres o más cartas distintas), **Ahorrador** (quien menos gastó por paso) y
+  **Entrega**. Cada una tiene su **rareza** —común, rara, épica o legendaria— según el número que la explica. Aparecen
+  primeras en el mazo del agente y, cuando la sesión termina, se **revelan de a una** en la pantalla de fin de nivel.
+  Si la sesión termina con tres estrellas, el equipo entero gana la legendaria **Nivel perfecto**.
+- La **demo** también tiene mazos (inventados) y logros, y sus agentes usan una carta en cada paso: sirve para ver todo
+  esto sin una sesión de verdad.
+- Cuando un agente **usa un poder o un objeto** (abre una skill o llama a una integración), esa carta salta un momento
+  sobre su robot, con su nombre.
+- Para ir a un agente desde las ventanas: en su ficha, **Ver en la oficina**; en el pizarrón, tocá el robot de una
+  tarea. La cámara va hasta él, lo sigue y se abre su terminal.
+
+Con un equipo grande, además, la oficina se arma **por zonas**, de atrás hacia adelante: **Planificación**, una zona por
+cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revisor**) y **Cierre y entrega**:
+
+- Cada zona tiene el piso cuadriculado de su color, un pasillo con las bases de carga de los suyos y, en la pared de la
+  izquierda, a la altura de la zona, **el tablero de la zona**: una pantalla con el marco de su color (en la pared no
+  tapa ni puestos ni robots). En ella, un cubito por cada tarea que tiene esa zona, en las mismas cuatro columnas del
+  pizarrón (las que ya pasó a otra zona cuentan como hechas; si hay una trabada, el marco titila en rojo). **Tocando el
+  tablero de la zona** se abre el tablero de esa zona, con sus tareas en las cuatro columnas, y tocando una tarea ves
+  su detalle, como en el pizarrón.
+- Las tres pantallas de observabilidad pasan a la pared de la derecha, junto al pizarrón. En lo que queda libre de esa
+  pared aparecen el **avance por zona** (una barra por zona con su color que se llena con lo hecho, más tenue lo que
+  está en curso y en rojo lo trabado) y el **cartel de noticias** (una tira de luces por la que pasa lo último del
+  diario de la oficina). Tocando cualquiera de los dos se abre el pizarrón.
+- El pizarrón de la pared pasa a ser el resumen de toda la sesión: cuántas tareas hay en cada columna. Las zonas chicas
+  van una al lado de la otra.
+- Lo que se pasan entre zonas viaja por los tubos de luz del techo.
+
+### Lo que abrís y cómo queda
+
+- Si salís de la Oficina y volvés (o recargás la página), la encontrás **como la dejaste**: cada robot donde estaba, con
+  lo que llevaba, y lo que pasó mientras no mirabas se anima al volver. Con la sesión detenida o frenada, todos se
+  quedan quietos donde están, y al retomarla siguen desde ahí.
+- **Al entrar, la Oficina se pone sola en el estado de la sesión**, la hayas arrancado o retomado desde Sesiones, desde
+  el celular o desde la Oficina: si una está trabajando, la ves en ese punto (cada robot en lo suyo, el pizarrón al
+  día); si quedó frenada o esperándote, la ves así, con luces bajas y la barra **«Cómo seguir»** arriba; si la última
+  terminó, la ves terminada (con **Resultado** arriba); y si el proyecto todavía no tiene ninguna sesión, primero
+  aparece la pantalla de **«Nueva sesión»** (también con **＋ Nueva sesión**, en el selector), con el mismo formulario
+  de Sesiones, y al lanzarla entrás al juego.
+- **«Cómo seguir»** tiene lo mismo que la sesión: **aprobar o pedir cambios**, **responder las consultas**,
+  **retomar**, **detener** y destrabarla (indicación al rol, saltear una tarea, otra herramienta). También se abre
+  tocando tu puerta, a Vos, o desde la ficha del robot que te consulta o se trabó. Apenas aprobás, pedís cambios,
+  retomás o la destrabás, se cierra y el juego se ve borroso con una pantalla de carga hasta que la oficina se pone al
+  día; así no queda la ventana abierta como si no hubiera pasado nada.
+- Mientras se abre (o mientras una sesión recién lanzada arranca) aparece una pantalla de carga con los robots, y la
+  oficina entra sola cuando el equipo empieza (si la sesión arrancó hace menos de un minuto, ves desde el principio: Vos
+  entrando con la orden).
+- Arriba a la izquierda, una **consola holográfica** transparente muestra lo mismo que la sesión: la **actividad** en
+  vivo (cada paso de cada agente y lo que hace), las **consultas** entre agentes (pregunta y respuesta) y las
+  **devoluciones**; con **–** se minimiza a una pastilla (en el celular arranca minimizada).
+- Si tenés opensoma en varias PCs con la misma cuenta, el selector **Piso** (arriba, a la izquierda) cambia a la
+  oficina de otra PC: elegís la PC y, si tiene varios proyectos, cuál mirar (si no, el que tiene abierto). Mientras
+  mirás otro piso aparece **Solo mirar**: ves sus sesiones en vivo, el pizarrón, las pantallas y el fin de nivel, pero
+  no aprobás, ni respondés, ni chateás (eso, en esa PC o desde el celular).
+- Arriba elegís la sesión (o **＋ Nueva sesión**) y qué mirar: **En vivo** (cómo está ahora y lo que va pasando),
+  **Repetir sesión** (desde el principio, con su ritmo comprimido, ×1 o ×3) o **Demo** (un equipo inventado, para
+  mostrar opensoma sin un proyecto; con **Equipo grande**, unos 50 agentes, para ver cómo se mueve la cámara por la
+  oficina y el minimapa).
+
+### Ventanas
+
+- Tocá **un robot** y se abre su **ficha** (más abajo). Tocá **su puesto** (sus paneles, su «PC») y se despliega al
+  lado, en el aire, su **terminal holográfica** (su consola): lo que está haciendo
+  en vivo, línea por línea (cada archivo que lee o edita, cada comando, lo que escribe, y cuándo empieza y termina cada
+  paso, con la hora), unida a su puesto por un cono de luz (lo proyecta el puesto: por dentro viajan puntitos de datos, más rápido si está trabajando). Queda junto al puesto aunque el robot camine, y se abre del lado donde
+  hay lugar; podés tener hasta tres abiertas (una por agente) y se cierra con **✕** o tocando de nuevo el puesto.
+- Todas las ventanas de la Oficina (la terminal, la consola, el chat, el pizarrón, la ficha, las pantallas de la pared,
+  la verificación, «Cómo seguir», el informe y el fin de nivel) se **mueven** arrastrándolas desde arriba (la rayita
+  del medio, o cualquier lugar de arriba que no sea un botón) y se **agrandan o achican** desde la esquina de abajo a la
+  derecha; quedan así la próxima vez, y con **doble clic arriba** vuelven a su lugar y su tamaño de siempre. Una
+  terminal que movés se queda donde la pusiste (el haz de luz sigue apuntando a su puesto); con doble
+  clic vuelve a su lugar. Si subís a leer algo anterior, deja de bajar sola hasta que vuelvas al final.
+- Tocando al robot (o desde la terminal, con el botón de la tarjeta) se abre su **ficha**, también holográfica: su robot grande flotando, qué está
+  haciendo, con qué herramienta y modelo, la tarea en la que está, en cuántas trabajó, si tiene consultas para vos, lo
+  último que hizo, sus tareas (tocá una y se abre en el pizarrón) y su historial.
+- Tocá una pantalla de la pared y se abre su detalle, también holográfico, con pestañas **Consumo** (por agente y por
+  herramienta), **Tareas** (tocá una y se abre en el pizarrón) y **Calidad** (errores, retrabajo y comandos con salidas
+  gigantes): son los datos de la pantalla Observabilidad para esa sesión (en la demo, inventados).
+- Tocá el **rack** y se abre la **verificación**, también holográfica: la que está corriendo (de qué tarea, qué robot
+  la llevó, con qué comando y hace cuánto), cuántas pasaron y fallaron en la sesión, y el historial paginado; abrí una
+  del historial para ver el final de lo que devolvió (la última que falló aparece abierta).
+- El **pizarrón** abre el **pizarrón de tareas**, como un holograma: cada tarea en su columna (Por hacer, En curso,
+  Hechas, Trabadas), con desplazamiento para ver todas, y los robots de los agentes que trabajan o trabajaron en ella
+  (el que trabaja ahora, latiendo); en el detalle, cada paso de «Lo que hizo el equipo» lleva el robot de su agente.
+  Tocá una para ver su detalle completo en el mismo holograma, igual que en la pantalla de la sesión (descripción,
+  criterios, plan, notas, lo que hizo el equipo); con **Volver al pizarrón** regresás a las columnas. Arriba, **La
+  sesión** muestra el resumen y **Diario** el **diario de la oficina**, paginado; **Ir a la sesión** lleva a responder o
+  aprobar.
+- Con **Abrir sola al iniciar una sesión** prendido, cuando una sesión arranca aparece una ventanita en la esquina con
+  la oficina en vivo, en cualquier pantalla: la podés agrandar, minimizar o cerrar para esa sesión.
+
+### Chatear con un agente
+
+La ficha de cada agente tiene un botón **Chat**: abre al costado de la escena un chat holográfico con ese agente para
+darle indicaciones o preguntarle algo, con archivos adjuntos (el clip, pegar una captura con Ctrl+V o arrastrar); es el
+mismo chat de la pantalla de la sesión (la conversación queda guardada ahí).
+
+- **El chat es parte del juego:** mientras el agente responde ves en la burbuja qué está haciendo (qué archivo lee, qué
+  consulta) y cuántos segundos lleva, y su robot lo va diciendo desde su puesto. Si minimizás el chat para seguir
+  mirando la oficina, la respuesta aparece en un globo sobre el robot, con el principio del texto y **Ver completo**
+  para abrirla entera. Arriba de donde escribís hay **pedidos rápidos** («¿En qué andás?», «Resumime lo último»,
+  «Explicame el cambio», «¿Algún problema?»): un toque y se manda.
+- **El chat sigue la conversación de la herramienta:** el primer mensaje arranca al agente de cero; los siguientes
+  retoman esa misma conversación, así que no vuelve a leer todo y contesta más rápido. Si la herramienta ya no la
+  tiene guardada, arranca de nuevo solo (lo avisa en el chat) y tarda como el primero.
+- **Si el agente está trabajando** en un paso de la sesión, no le podés mandar el mensaje: el chat muestra un aviso
+  amarillo animado («está ocupado», con la tarea en la que está) y su robot te lo dice desde su puesto. Podés dejar
+  escrito el mensaje; cuando termina, el chat avisa «ya está libre» y lo mandás. (Si los dos trabajaran a la vez,
+  su herramienta correría dos veces sobre los mismos archivos.)
+- Podés tener un chat con cada agente: el que abrís queda desplegado y los demás se **minimizan** como pastillas abajo
+  (también con el botón **–**); al pasar el mouse por una pastilla aparece una **✕** para cerrar ese chat (la
+  conversación queda guardada en la sesión).
+- Cuando le escribís, el agente va a su puesto y trabaja mientras te responde; al terminar, vuelve a quedar libre.
+- Si un agente te responde mientras su chat está minimizado, su pastilla se pone amarilla, late y dice «respondió»;
+  tocala para ver la respuesta.
+
+Fuera del chat, la Oficina solo mira: no cambia nada de la sesión. En la demo no se puede chatear.
+
+## Mientras una sesión trabaja
+
+En la actividad en vivo de la sesión aparecen, además de lo que hace cada agente, los avisos de opensoma cuando algo
+no sale como se esperaba: una herramienta sin uso, un modelo que no existe, una herramienta colgada. En casi todos
+los casos **la sesión sigue sola** con otra herramienta (respaldo o **rescate**) y no se pierde nada. Qué significa
+cada aviso: [Problemas frecuentes → Durante la corrida](07-problemas.md#durante-la-corrida).
+
+Cada agente tiene un **avatar**: el mismo robot para todos, con un color propio. Dentro de un equipo no se repite
+(hasta 12 agentes) y un agente conserva su color en la sesión y en **Armar equipo**. No depende de qué hace el rol:
+los equipos son de cualquier área.
+
+El botón **Cambiar** de cada rol cambia su herramienta o modelo para lo que queda de la sesión (no el que está
+trabajando en ese momento).

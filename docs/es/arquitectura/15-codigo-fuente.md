@@ -1,0 +1,241 @@
+# 15 · Estructura del código fuente
+
+Qué hay en cada carpeta y en cada archivo del repositorio, y para qué sirve. Es el mapa para encontrar dónde tocar.
+Cómo encajan las piezas está en [01](01-vision-general.md); cada área tiene su documento (motor 02, equipos 03,
+adaptadores 04…).
+
+> **Mantenelo al día:** un archivo nuevo, movido o borrado se refleja acá en el mismo cambio (en los dos idiomas).
+
+## Raíz
+
+| Ruta | Qué es |
+|------|--------|
+| `engine/` | El **motor** (Node ≥ 22, ESM `.mjs`, sin compilar): equipos, sesiones, tablero, biblioteca, packs, arquitecto. Lo usan el panel (importándolo con `@opensoma/*`) y el ejecutor interno |
+| `panel/` | La **interfaz** de Studio (Next.js 16) |
+| `desktop/` | **opensoma Studio**, la app de escritorio (Electron, CommonJS `.cjs`), y sus instaladores |
+| `mobile/app/` | La **app del celular** (Expo / React Native) |
+| `mobile/bridge/` | El **puente** entre el celular (y las otras PCs de la cuenta) y Studio (Cloudflare Worker) |
+| `mobile/run-phone.ps1`, `run-local.ps1`, `stop-local.ps1`, `test-notification.mjs` | Levantar todo para probar con un celular de verdad o con el emulador, apagarlo, y mandar un aviso de prueba |
+| `assets/tools/`, `assets/integrations/` | Generadores de los íconos de las herramientas y de las integraciones (para el panel y la app) |
+| `docs/es/`, `docs/en/` | Documentación en castellano (la de referencia, con nombres en castellano) e inglés (con nombres en inglés; la correspondencia, en `docs/equivalencias.md`) (guía, integraciones, funcionalidades, arquitectura, celular, escritorio, desarrollo) |
+| `package.json` | Solo atajos para desarrollar (`install:all`, `build:panel`, `desktop`, `test`, `lint`); cada parte tiene sus dependencias en su carpeta |
+| `AGENTS.md` / `CLAUDE.md` | Instrucciones para agentes de IA que trabajan en este repositorio |
+
+## `engine/` — el motor
+
+Las rutas de esta sección son desde `engine/`.
+
+### `bin/opensoma.mjs` y `src/runner/` — el ejecutor interno
+
+No es una herramienta para la persona: la app y el panel lo lanzan en un proceso aparte para lo que tiene que seguir
+aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
+
+| Archivo | Lo lanza | Qué hace |
+|---------|----------|----------|
+| `bin/opensoma.mjs` | — | Atiende `mcp` (el tablero) y `flujos-mcp` (los flujos de n8n) directo; lo demás va a `src/runner/` |
+| `src/runner/index.mjs` | — | Despacha: `run …`, `team propose`, `init`; cualquier otra cosa dice que el programa es interno de la app |
+| `src/runner/run.mjs` | El panel (`runs-fs.ts`, `chat-fs.ts`, `tool-chat-fs.ts`) | `run "<orden>"` arranca una sesión; `run approve/reject/resume <id>`; `run chat` y `run tool-chat`. Antes de trabajar revisa el equipo (`preflight`: herramientas, Ollama, claves, integraciones conectadas) y lo compila |
+| `src/runner/propose.mjs` | El panel (`architect-fs.ts`) | `team propose <propuesta>`: corre el arquitecto de equipos |
+| `src/runner/init.mjs` | Studio (`main.cjs`, `new-project.cjs`) | `init`: prepara el proyecto (`.opensoma/library`, `project.yaml`, `AGENTS.md`, exclusiones de git) |
+
+## `engine/src/run/` — el motor y lo que usa una sesión
+
+| Archivo | Qué hace |
+|---------|----------|
+| `engine.mjs` | **El motor**: etapas (planificación, tareas, cierre, entrega), pasos, devoluciones, aprobaciones, respaldo y **rescate** entre herramientas, verificación, reporte |
+| `runners.mjs` | **Adaptadores de ejecución**: cómo se lanza cada herramienta (`BUILDERS`, adaptador genérico del catálogo), cómo se lee su salida (`parse*`, `*Activity`), chequeos de sesión y cuenta (`*Login`), causa real de los errores de OpenCode/Kilo (`opencodeCause`) |
+| `prompts.mjs` | Arma la indicación de cada paso: orden, especificación, **índice de la especificación**, tarea, lo que ya se sabe (`project.yaml` + memoria), lo que dejaron los roles anteriores (`earlierBlock`), qué cambió en la sesión para el cierre, cambios, "Qué toca este cambio", guía para revisar sin explorar |
+| `limits.mjs` | Detecta sin uso, sesión vencida y errores de configuración; guarda los agotados (`limits.json`, `auth.json`) |
+| `accounts.mjs` | Recuerda con qué cuenta se vio cada herramienta; si cambia, borra lo anotado de la anterior |
+| `usage.mjs` | Uso de cada plan según lo que informa cada herramienta, y cuándo se termina al ritmo actual (`projectWindow`) |
+| `consumption-alerts.mjs` | Avisos de consumo raro al terminar cada paso: salida gigante, tarea o sesión muy por encima de lo de siempre |
+| `recovery.mjs` | Diagnóstico de una sesión frenada y cómo destrabarla |
+| `dispatch.mjs`, `dispatch-suggest.mjs` | Despachador: a quién le toca un pedido de la persona |
+| `questions.mjs` | Consultas de un agente a la persona (las responde la app o el celular) |
+| `handoff.mjs` | Tomar el control de un paso y devolverlo |
+| `console-guard.mjs` | Guardián de consolas (Windows): corta un paso que abre ventanas |
+| `verify.mjs` | Corre la verificación del equipo (`verify:` de team.yaml) |
+| `git.mjs` | Git del orquestador: worktrees propios, integrar, conflictos |
+| `workspace/index.mjs`, `workspace/versions.mjs` | Dónde trabaja el equipo: worktree de git o carpeta con versiones propias |
+| `board.mjs` | El tablero visto por el motor |
+| `observability.mjs` | Consumo de IA de cada llamada (tokens, costo, créditos, modelo) y sus **salidas gigantes** (`bigOutputs`) |
+| `reads.mjs` | Lecturas de archivos de los agentes: cuánto se releyó (medición del ahorro de tokens) |
+| `projects-overview.mjs` | Resumen de un proyecto para el inicio de Studio y del celular (consumo por día, sesiones, la que está trabajando, lo que necesita tu atención —`attentionOf`—, tareas terminadas y retrabajo para comparar proyectos) |
+| `skill-read.mjs`, `skill-usage.mjs` | Qué skills abrió de verdad cada agente; qué skills tiene cada rol |
+| `run-time.mjs` | Tiempo que una sesión trabajó de verdad |
+| `activity-filter.mjs` | Filtra la mecánica interna (leer el prompt) de la actividad en vivo |
+| `pr-review.mjs` | Atender la revisión de PRs que nombra la orden: lee con `gh` lo pendiente (revisión que pidió cambios, hilos sin resolver) |
+| `review.mjs`, `revision.mjs` | Revisor: comentarios de la persona sobre una entrega y lo que necesita para revisarla |
+| `code-review.mjs` | Comentarios del editor de código (pantalla Código) |
+| `chat.mjs`, `tool-chat.mjs`, `tool-console.mjs` | Chat con un rol, chat directo con una herramienta, consola nativa de una herramienta |
+| `attachments.mjs` | Adjuntos de los chats (capturas, PDF, planillas) |
+| `doctor.mjs` | Chequeo completo (herramientas, sesiones, cuentas, conexiones, modelos) |
+
+### `engine/src/team/` — equipos
+
+| Archivo | Qué hace |
+|---------|----------|
+| `spec.mjs` | Formato de `team.yaml` y su validación (`parseTeamYaml`, `normalizeTeam`, `toolChain`) |
+| `build.mjs` | Varios equipos por proyecto, compilar todos (`buildTeam`), contexto de packs por equipo, instalar equipos de packs |
+| `adapters.mjs` | `team.yaml` → archivos de cada herramienta (agentes, skills, MCP) |
+| `cards.mjs` | Las cartas de cada agente de una sesión para la Oficina (`roleCards`): su herramienta y las de respaldo, sus skills con nombre y descripción, y sus integraciones |
+| `render.mjs` | Instrucciones de un rol, comunes a todas las herramientas (protocolo, skills, reglas; cómo gastar menos: mapa, salidas cortas, skills) |
+| `share.mjs` | Compartir un equipo entre PCs (`.soma-team.json`) |
+
+### `engine/src/architect/` — Armar con IA
+
+| Archivo | Qué hace |
+|---------|----------|
+| `index.mjs` | Propuestas: crear, correr el arquitecto, validar (uno o varios equipos), instalar como pack del proyecto (`applyProposalAsPack`: `.opensoma/packs/<nombre>/`, importado como cualquier pack y con los equipos atados a él) y guardar como pack |
+| `instructions.md` | El conocimiento del arquitecto (contenido, no lógica) |
+| `context.mjs` | Lo que sabe del proyecto: integraciones, mapa, especificaciones, packs, equipos y cómo verifican |
+| `rehearse.mjs` | Ensayo: instala y compila la propuesta en una copia del proyecto antes de mostrarla |
+| `export-pack.mjs` | Guarda la propuesta como pack reutilizable (`.opensoma/packs/<nombre>/` + `.zip`, con su contenido en `.opensoma/`) |
+
+### `engine/src/map/` y `engine/src/memory/` — ahorro de tokens
+
+| Archivo | Qué hace |
+|---------|----------|
+| `map/index.mjs` | Mapa del proyecto (`.opensoma/mapa.json`): estructura, símbolos de 15 lenguajes, búsqueda y usos, para las herramientas MCP `mapa`, `buscar`, `simbolos`, `donde_se_usa` |
+| `map/impact.mjs` | "Qué toca este cambio": a partir del diff, qué definiciones cambiaron, quién las usa y qué pruebas las cubren |
+| `map/brain.mjs` | El cerebro como grafo para la pantalla Memoria: áreas del proyecto, uniones por lo que se leyó junto, notas por área y un área por dentro |
+| `map/relations.mjs` | Relaciones del proyecto sacadas del texto (quién nombra cada definición o archivo): arquitectura entre áreas, un archivo con su impacto, la galaxia de una definición, buscar definiciones |
+| `memory/store.mjs` | Memoria del proyecto (`.opensoma/memoria.json`): lo que los agentes anotan con `recordar` |
+
+### `engine/src/board/`, `engine/src/specs/`, `engine/src/flows/`
+
+| Archivo | Qué hace |
+|---------|----------|
+| `board/store.mjs` | Tablero nativo: una tarea por archivo en `.opensoma/board/tasks/` |
+| `board/mcp-server.mjs` | **Servidor MCP `opensoma`** que usan los agentes: tablero, especificaciones, mapa, memoria |
+| `board/import-backlog.mjs` | Importa un tablero de Backlog.md |
+| `specs/store.mjs` | Especificaciones nativas en `specs/<área>/<nombre>.md` |
+| `specs/import-openspec.mjs` | Importa especificaciones de OpenSpec |
+| `flows/store.mjs`, `schema.mjs`, `call.mjs`, `mcp-server.mjs` | Flujos de n8n (o cualquier webhook) como herramientas MCP para los agentes |
+
+### `engine/src/tools/` y `engine/src/lib/` — catálogo y utilidades
+
+| Archivo | Qué hace |
+|---------|----------|
+| `tools/catalog.mjs` | **Catálogo de herramientas de IA** (~36): nombre, instalación, login, cuenta, flags del adaptador genérico, MCP |
+| `lib/secrets.mjs` | Claves cifradas en la carpeta del usuario; nunca en el proyecto |
+| `lib/mcp-oauth.mjs` | Login OAuth de servidores MCP remotos (Notion, Linear, Atlassian…) y su acceso vigente |
+| `lib/mcp-tool-login.mjs`, `lib/mcp-login-hosts.mjs` | Servidores MCP donde inicia sesión cada herramienta (Figma…) |
+| `lib/mcp-probe.mjs` | Prueba la conexión de una integración |
+| `lib/mcp-npx.mjs` | Preinstala los MCP de `npx` para herramientas que no pueden bajarlos (Codex) |
+| `lib/spawn-safe.mjs` | Lanzar procesos sin inyección (los `.cmd` de Windows) |
+| `lib/system-path.mjs` | Relee el PATH del sistema (programas instalados después de abrir Studio) |
+| `lib/tool-models.mjs` | Modelos disponibles en cada herramienta (preguntándole a la herramienta) |
+| `lib/ollama.mjs` | Administrar modelos de un servidor de Ollama |
+| `lib/library.mjs`, `lib/pack-library.mjs` | Biblioteca del proyecto (`.opensoma/library/`) y la carpeta de cada pack |
+| `lib/pack-install.mjs` | **Instalar un pack** (`.zip` o `.rar`) en un proyecto: su biblioteca, el resto, los bindings, su equipo si no hay uno, y recompilar (`installPackArchive`). El panel tiene su propio importador con el mismo contrato |
+| `lib/pack-merge.mjs`, `lib/pack-zip.mjs`, `lib/pack.mjs` | Instalar packs (bindings, especialidad), leer y armar `.zip`; `pack.mjs` sabe dónde está cada cosa de un pack: su contenido (`packContentDir`: `.opensoma/`, o `.opencode/` en los de antes), la copia del panel (`panelPacksDir`: `.opensoma/packs/`) y la mudanza de `packs/` (`migratePanelPacks`) |
+| `lib/templates.mjs` | Plantillas con `{{PLACEHOLDERS}}` |
+| `lib/project-identity.mjs` | Datos de `project.yaml` que exigen los packs |
+| `lib/preferences.mjs` | Preferencias de la persona: agente por defecto (para el arquitecto y los chats) e idioma de la app |
+| `lib/workflow-tools.mjs` | Herramientas de trabajo del proyecto (tablero y especificaciones nativos) |
+| `lib/resolve-target.mjs`, `lib/ui.mjs` | Carpeta del proyecto (cwd) del ejecutor interno, y los colores de lo que escribe en los registros |
+
+## `panel/` — panel (Next.js)
+
+| Ruta | Qué hay |
+|------|---------|
+| `src/app/(app)/` | Pantallas (cada carpeta es su dirección): `home` (inicio del proyecto), `sessions` (Sesiones y `sessions/[id]`, con su `revision`), `tasks` (**Avance**), `board`, `specs`, `memory`, `code`, `chat`, `observability`, `office` (la **Oficina**), `teams` (Equipos; **Armar equipo** en `teams/build`, **Armar con IA** en `teams/architect`), `tools`, `phone`, `(config)` (`welcome`, `keys`, `settings`, `consoles`, `integrations`, `mobile`), `(project)` (`packs`, `templates`) |
+| `src/app/api/` | Rutas de la API: `runs`, `board`, `specs` (y `specs/pick`), `memory` (y `memory/brain`), `observability` (con `pagina`), `architect` (incluye `pack`), `team`, `teams`, `packs`, `tools` (y `tools/flows`, `tools/limits`, `tools/models`, `tools/oauth`), `secrets`, `questions`, `agent-chats`, `attachments`, `code` (y `code/comments`), `home`, `events`, `doctor`, `onboarding` (herramientas de la PC y si el proyecto tiene equipo), `preferences` (agente por defecto de la persona), `project` (y `project/data`), `monaco` y `pdf-worker` (archivos del editor de código y del visor de PDF, servidos desde `node_modules`: andan sin internet)… El celular usa la misma API (más `/api/mobile/projects` y `/api/mobile/summary`, que contesta Studio) |
+| `src/lib/fs/*-fs.ts` | Lado servidor: lee el proyecto e importa el motor (`@opensoma/*` → `engine/src/*`): `runs-fs`, `observability-fs`, `architect-fs`, `team-fs`, `teams-fs`, `packs-fs`, `board-fs`… (detalle abajo) |
+| `src/lib/fs/home-fs.ts`, `questions-fs.ts`, `project-data-fs.ts` | Pantalla Inicio del proyecto; consultas de los agentes a la persona (panel y celular); datos del proyecto que piden los packs (`project.yaml`) |
+| `src/lib/fs/revision-fs.ts`, `code-review-fs.ts`, `office-fs.ts`, `email-fs.ts` | **Revisor** de la entrega: borradores que se mandan como tareas, comentarios del editor de código, Word y Excel con lo que cambió (mammoth, exceljs), mails `.eml` |
+| `src/lib/fs/code-fs.ts`, `browse-fs.ts` | Editor de código (leer, guardar, buscar, estado de git; nada sale del proyecto); explorador de carpetas para elegir una |
+| `src/lib/fs/chat-fs.ts`, `tool-chat-fs.ts`, `attachments-fs.ts` | Chat con un rol de la sesión; chat directo con una herramienta (panel y celular); adjuntos de los chats (subir en partes, imágenes achicadas para el celular) |
+| `src/lib/fs/cards-fs.ts` | Las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`): llama a `team/cards.mjs` del motor en un proceso aparte y lo recuerda medio minuto |
+| `src/lib/fs/tools-fs.ts`, `flows-fs.ts` | Integraciones (MCP): catálogo, login (OAuth) y prueba; flujos de n8n o webhooks del proyecto |
+| `src/lib/team-draft.ts` | Modelo del editor de equipo: el orden de los roles por etapa define el flujo, `produces`/`consumes` y las etapas del `team.yaml` |
+| `src/lib/permissions.ts`, `utils.ts` | Sin usuarios ni roles (el panel es local); utilidades de estilos |
+| `src/lib/api/` | Cliente de la API para las pantallas (tipos y llamadas) |
+| `src/i18n/text.ts`, `src/i18n/format.ts`, `messages/texts/en/` | Los textos de las pantallas: `tr("castellano")`, el formato de variables y plurales, y el diccionario inglés por área |
+| `src/i18n/request.ts`, `src/i18n/server-locale.ts`, `messages/es.json`, `messages/en.json`, `src/i18n/test/` | El idioma de cada pedido (la preferencia o el de la PC), next-intl para el menú, los títulos y Configuración, y las pruebas de los diccionarios |
+| `src/app/api/preferences/language/route.ts` | Leer y guardar el idioma de la persona (`preferencias.json`) |
+| `src/lib/engine-worker.ts` | `engineCall` / `cachedEngineCall`: funciones lentas del motor en un proceso aparte, para no congelar el servidor del panel (con `persist`, también guardado en disco) |
+| `src/lib/live/watcher.ts`, `memo.ts`, `live.tsx`, `prewarm.ts`; `src/app/api/events/route.ts`; `src/instrumentation.ts` | Pantallas en vivo: el vigía de cambios del proyecto (temas), la memoria por versión de temas (`porTemas`), los avisos al navegador por Server-Sent Events (`VivoProvider`, `useCada`) y el precalentado al arrancar el panel |
+| `src/lib/fs/tools-overview.ts`, `consumption.ts`, `team-build.ts` | Herramientas y cuentas, instaladas, consumo de IA, lecturas y armado del equipo, por `engineCall` |
+| `src/components/feedback/Loading.tsx` | Cargando de tarjetas y pantallas (ícono girando + qué hace) |
+| `src/components/runs/SpecFilesField.tsx` | Especificación **Archivos** de la nueva orden: lista de uno o varios archivos de cualquier carpeta (diálogo del sistema con `api/specs/pick`, que copia a `specs/fuentes/` lo que esté fuera del proyecto) o rutas escritas a mano |
+| `src/app/api/specs/pick/route.ts`, `src/lib/fs/native-pick.ts`, `scripts/native-pick-cli.cjs` | Diálogo de archivos del sistema en un proceso aparte (`archive` para packs, `document` para los archivos de una especificación: varios, uno por línea) |
+| `src/components/runs/NewRunForm.tsx` | «Nueva sesión: una orden para el equipo»: el formulario (equipo, de qué sesión parte, orden, especificación, chequeo y datos del proyecto). Lo usan Sesiones y la Oficina (su pantalla de «Nueva sesión») |
+| `src/components/runs/RoleAvatar.tsx` | Avatar de un agente: el mismo robot con un color por agente (`agentColors`: sacado del nombre, sin repetir dentro del equipo; tokens `--agent-1…12` de `globals.css`). Lo usan el equipo de la sesión (`TeamBoard`) y Armar equipo (`TeamEditor`) |
+| `src/components/<área>/` | Componentes por pantalla: `runs` (sesión en vivo, consumo, cambios de modelo), `board` (Avance), `observability` (llamadas, lecturas), `memory`, `architect`, `team`, `teams`, `packs`, `code`, `chat`, `home`, `welcome`… |
+| `src/components/memory/` | Pantalla Memoria (`api/memory/brain`): `BrainGraph.tsx` (grafo de neuronas sin librería: SVG, fuerzas con resortes, brillo por uso; lo usan Cerebro, el área por dentro, Explorar y Galaxia), `ArchitectureView.tsx` (áreas como bloques sobre un plano, 3D o plano), `ExploreView.tsx` (árbol, archivo con impacto y su galaxia chica), `GalaxyView.tsx` (una definición por capas), `usePanZoom.ts` (rueda con tope por paso, mover el fondo y arrastrar nodos o bloques; el SVG se engancha con un ref de callback porque puede aparecer después de cargar), `ZoomControls.tsx` (+, −, encuadrar y pantalla completa: la del sistema sobre el contenedor `data-pantalla-completa` o, si el navegador no la deja, expandido sobre la ventana con `data-expandido`; `ALTO_GRAFICO` y `PANTALLA_COMPLETA`), `brain-shared.ts` (tipos y colores) |
+| `src/lib/office/` | El juego de la **Oficina**, sin React (se copia al celular): `engine.ts` (eventos de la sesión → robots; la sala que crece con el equipo, las zonas, las paredes, los caminos, lo pendiente), `draw.ts` (vista isométrica en canvas y qué hay en cada punto), `desk.ts` (el puesto de cada agente), `sprites.ts` (el atlas y los robots), `camera.ts` y `minimap.ts` (equipos grandes), `source.ts` (lee la sesión: en vivo, repetir, demo), `stats.ts` (la observabilidad para las pantallas y el fin de nivel), `demo.ts` (las sesiones inventadas de la demo), `art/` (`raw/` —fuera de git—, lo que devuelve Qwen con [los pedidos de arte](oficina/PEDIDOS-DE-ARTE.md), `clean.mjs` y el `atlas.ts` generado) y `test/` (`npm test` en `panel`). Detalle: [16 · La Oficina](16-oficina.md) **`art/blender/`**: `robot.py` arma los diez robots del equipo, `vos.py` a «Vos» y `muebles.py` el sillón, la ventana, las bases de carga, las plantas, el dron y el robot de limpieza en 3D con Blender, sin abrir su ventana, y sacan sus animaciones como tiras con el mismo nombre que las de Qwen en `art/blender/raw/`; el limpiador las pone por encima de `art/raw/` (con `ARTE_ENCIMA=no` arma el atlas solo con Qwen, y con `ARTE_ATLAS=<otro archivo>` lo escribe aparte para probar) |
+| `src/components/office/` | Las pantallas de la Oficina: `OfficePage.tsx`, `OfficeCanvas.tsx`, `Loading.tsx`, `NewSession.tsx`, `NextSteps.tsx`, `Console.tsx`, `TaskBoard.tsx`, `Terminal.tsx`, `AgentCard.tsx`, `AgentChat.tsx`, `Verification.tsx`, `ObservabilityPanel.tsx`, `LevelComplete.tsx`, `RobotAvatar.tsx`, `OfficeFloating.tsx` (la ventanita al iniciar una sesión), `ViewInOffice.tsx` (el botón de la sesión), `holo.tsx` y `window.tsx`. Su ruta: `src/app/(app)/office/page.tsx` |
+| `src/lib/floors.ts` | Leer de otra PC de la cuenta (un «piso»), solo `GET`, por Studio (`window.studio.pisos`): `leerPiso`, `conProyecto`. Lo usa la Oficina |
+| `src/components/office/ViewInOffice.tsx`, `OfficeFloating.tsx` | Lo que el resto del panel usa de la Oficina: el botón de la sesión y la ventanita al iniciar una (el menú y el título de la barra la nombran directo, como a cualquier pantalla) |
+| `src/lib/hooks/use-office.ts`, `office-preferences.ts` | La Oficina para React (lee la sesión con `fetch`) y «Abrir sola al iniciar una sesión» |
+| `src/components/observability/` | Pantalla Observabilidad: `ObservabilityPage.tsx` (consumo, gráficos, tablas, llamadas, lecturas, salidas gigantes), `PerformanceSection.tsx` (**Rendimiento**: por tarea terminada, etapa, retrabajo, herramienta y rol) y `trend-parts.tsx` (tendencia por semana y cuánto cambió cada número frente al período anterior) |
+| `src/components/consoles/` | Pantalla Consolas: la consola nativa de una herramienta, sola, como el agente de un rol o para entrar a una integración |
+| `src/components/shortcuts/` | Atajos de teclado: paleta de comandos (`CommandPalette.tsx`) y ayuda de atajos |
+| `src/components/ui/` | Componentes base (botones, diálogos, tablas, `pager.tsx` — paginador compartido y `usePaged` para paginar en el navegador) |
+| `AGENTS.md` | Reglas del panel (leelo antes de tocarlo) |
+
+## `desktop/` — escritorio (Electron)
+
+| Archivo | Qué hace |
+|---------|----------|
+| `main.cjs` | Proceso principal: ventana, proyectos, levanta el panel, IPC, avisos, conexión con el celular |
+| `preload.cjs` | Lo que las pantallas locales pueden pedirle a la app (`window.studio`) |
+| `ui/home.html`, `ui/loading.html`, `ui/studio.css`, `ui/tools/` | Pantalla de inicio (y la de carga; los logos de las herramientas): **tablero de todos los proyectos** (consumo con cuánto cambió, **lo que necesita tu atención**, **uso de los planes** con su proyección, **eficiencia por proyecto**, herramientas con su cuenta, sesiones en curso) **otros pisos** (las otras PCs de la cuenta y sus sesiones) y **Vincular celular…** (QR sin abrir un proyecto) |
+| `lib/server.cjs` | El panel corriendo para un proyecto (puerto libre, versión nueva sin cortar) |
+| `lib/agents.mjs`, `lib/agents.cjs` | Consultas lentas del inicio (herramientas, cuentas, resumen de proyectos, uso de los planes) en otro proceso; `cachedQuery` las recuerda (también en disco) |
+| `lib/mobile.cjs` | Conexión con el puente del celular (lista cerrada de lo que el celular puede pedir: `allowed()`) y con las otras PCs de la cuenta (`floors`, `floorRequest`: solo mirar) |
+| `lib/project-panels.cjs` | Paneles en segundo plano para que el celular vea cualquier proyecto |
+| `lib/projects.cjs`, `lib/new-project.cjs` | Proyectos recientes; proyectos nuevos pedidos desde el celular |
+| `lib/run-watch.cjs` | Vigila las sesiones y decide qué avisar en el escritorio |
+| `lib/terminals.cjs` | Terminales (node-pty) para tomar el control de un paso |
+| `lib/dictation.cjs` | Dictado por voz |
+| `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | El idioma de Studio por fuera del panel: el traductor `tr("texto en castellano")` (menú, avisos, inicio y cargando) y el diccionario inglés |
+| `scripts/stage.cjs`, `scripts/make-icon.cjs` | Arma `build/opensoma` para los instaladores (`npm run dist` en Windows, `npm run dist:linux` en Linux; con `SKILLFORGE_DIST` toma el panel de otra carpeta) y genera el ícono |
+| `test/` | Pruebas de Studio (`npm test` en `desktop/`) |
+| `package.json` (`build`) | La configuración de los instaladores: Windows (`npm run dist`, NSIS) y Linux (`npm run dist:linux`, `.deb` y `.AppImage`; se arma en Linux) |
+
+## `mobile/` — celular
+
+| Ruta | Qué hay |
+|------|---------|
+| `app/src/app/_layout.tsx` | Raíz: sesión, avisos de todas las PCs vinculadas (tocar uno pasa a esa PC), navegación protegida (sin vincular o sumando una PC → `link`) |
+| `app/src/app/(tabs)/` | Pestañas (`_layout.tsx`, con la barra flotante): `index` (**inicio con el tablero de proyectos**, igual al de Studio), `new` (orden, especificación, equipo y de qué sesión parte), `chat`, `questions`, `more` |
+| `app/src/app/` | Pantallas (cada archivo es su dirección): `sessions`, `run/[id]` (sesión en vivo, aprobar/retomar), `run/agent`, `consumption/` (consumo del proyecto o de una sesión), `tools` (soportadas e instaladas, con logos), `architect/`, `chat/` (y `chat/new`), `task/[task]`, `integrations`, `link` (QR o cuenta; también para sumar otra PC), `office` (la Oficina, apaisada y a pantalla completa) |
+| `app/src/office/` | La Oficina del celular: `scene.tsx` (el juego, componente DOM de Expo: corre en un WebView y dibuja con el mismo Canvas del panel), `cards.tsx` (las cartas de un agente —clase, arma, respaldo, poderes, objetos y logros— en su ficha, `Mazo`, y las ganadas en el fin de nivel, `Logros`; el mazo llega por el puente, `/api/runs/<id>/cards`, o lo inventa la demo), `types.ts` (la foto del mundo que manda la escena), `holo.tsx` (estilo holográfico, ventana y robots como imagen), `board.tsx`, `card.tsx`, `observability.tsx`, `chat.tsx` (chat con un agente de la sesión, con adjuntos y minimizable), `next-steps.tsx` (aprobar, responder, retomar, detener y destrabar; el informe final), `loading.tsx` (la pantalla de carga), `console.tsx` (la consola holográfica, con su lectura incremental de los eventos), `terminal.tsx` (la terminal holográfica de un robot, al costado), `level-complete.tsx` (la pantalla de fin de nivel) y `game/` (copiado del panel por `scripts/copy-office.mjs`: no se edita acá) |
+| `app/src/components/` | `charts.tsx` (gráficos sin librería), `ui.tsx`, `tab-bar.tsx` (barra de pestañas con el botón central de nueva orden), `pc-picker.tsx` (elegir entre las PCs vinculadas, vincular otra), `project-picker.tsx`, `role-card.tsx` (agente de la sesión), `question-card.tsx` (responder una consulta), `exchanges.tsx` (devoluciones y preguntas entre agentes), `events.ts` (la actividad de la sesión en palabras simples), `proposal-status.ts` (estados del arquitecto), `attachments.tsx`, `voice.tsx` (dictado), `task-detail.tsx` (detalle de una tarea: la pantalla `task/` y el pizarrón de la Oficina), `new-run-form.tsx` (la orden nueva: la pestaña Nueva y la Oficina) |
+| `app/src/lib/` | `api.ts` (pedidos por el puente), `account.ts` (cuenta: email y código), `dashboard.ts` (cuentas del inicio), `types.ts`, `push.ts` (avisos), `notification-tap.ts` (tocar un aviso; `.web.ts` sin avisos), `expo-go.ts` (en Expo Go no hay avisos), `session.tsx` (varias PCs vinculadas y cuál se mira), `link.ts` (vínculos guardados cifrados), `use-poll.ts` (refresco solo con la pantalla a la vista; vuelve a leer al cambiar de PC o proyecto), `roles.ts` (cómo le va a cada rol en la sesión, como el tablero del panel), `attachments.ts` |
+| `app/src/constants/` | `theme.ts`, `tool-catalog.ts` y `tool-icons.ts` (generados por `assets/tools/generate.mjs`), `integration-icons.ts` (generado por `assets/integrations/generate.mjs`) |
+| `app/scripts/copy-office.mjs` | Copia el juego de la Oficina del panel a `src/office/game/` |
+| `app/AGENTS.md` | Reglas de la app (leelo antes de tocarla) |
+| `bridge/src/index.js`, `account.js` | Worker de Cloudflare: conecta celular y Studio por WebSocket (con hibernación, para no gastar el cupo gratis); cuentas con email y código |
+| `bridge/test/` | Pruebas del puente con el simulador de Cloudflare (`npm test` en `mobile/bridge/`) |
+
+## `engine/pack/` — framework
+
+`PACK.json` y `templates/` (`project.yaml.example`, `AGENTS.template.md`, `opencode.example.json`,
+`agent-bindings.example.json`): lo que se copia al proyecto al prepararlo (`src/runner/init.mjs`). Los agentes, skills, reglas y equipos
+llegan con los packs de entrenamiento ([05](05-biblioteca-packs-skills.md)).
+
+## `engine/test/` — pruebas del motor
+
+Un archivo por área: `failover` (respaldo y rescate), `architect` (arquitecto, ensayo, packs), `pack-layout` (dónde va
+cada cosa de un pack y la mudanza de `packs/`), `mapa`, `memoria`, `impact`, `reads`, `accounts`, `catalog`, `team`,
+`board`, `projects-overview`, `mcp-npx`, `modules-load` (que cargue cada módulo del motor)… `npm test` en `engine/` las
+corre todas (y `npm test` en la raíz, también las de Studio y la Oficina: tienen que pasar antes de commitear).
+
+## Dónde tocar para…
+
+| Para… | Mirá |
+|-------|------|
+| Sumar una herramienta de IA | `engine/src/tools/catalog.mjs` (+ [04](04-adaptadores-de-herramientas.md) si necesita adaptador propio) |
+| Cambiar qué recibe un agente en cada paso | `engine/src/run/prompts.mjs` |
+| Cambiar cómo se recupera el motor de una falla | `engine/src/run/engine.mjs` (`step`, `rescue`) y `engine/src/run/limits.mjs` |
+| Una herramienta MCP nueva para los agentes | `engine/src/board/mcp-server.mjs` |
+| Una pantalla del panel | `panel/src/app/(app)/<ruta>/`, `components/<área>/`, `lib/fs/<área>-fs.ts`, `app/api/<área>/` |
+| Algo de la pantalla de inicio de Studio | `desktop/ui/home.html` + `engine/src/run/projects-overview.mjs` + `desktop/lib/agents.mjs` |
+| Un texto de la interfaz o su traducción | Panel: `tr("…")` y `panel/messages/texts/en/` (el menú, los títulos y Configuración: `panel/messages/es.json` y `en.json`); Studio por fuera del panel: `tr("…")` y `desktop/ui/locales/en.json` |
+| Que el celular pueda pedir algo nuevo | `desktop/lib/mobile.cjs` (`allowed()` + su prueba) |
+| Mejorar las propuestas de Armar con IA | `engine/src/architect/instructions.md` |
+| Algo que la app lanza en otro proceso (sesiones, arquitecto) | `engine/src/runner/` y quién lo lanza en el panel (`panel/src/lib/fs/runs-fs.ts`) |

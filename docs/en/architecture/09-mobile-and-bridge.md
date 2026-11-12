@@ -1,0 +1,155 @@
+# 09 · Phone and bridge
+
+```
+phone (Expo) ──HTTPS──▶ bridge (Cloudflare Worker) ◀──WebSocket (outgoing)── Studio ──▶ the project's panel
+                              │
+                              └─ Expo Push ─▶ notices to the phone
+```
+
+The PC **opens no ports**: Studio connects outward to the bridge. The bridge only carries; **what can be asked for is
+decided by Studio** with a closed list.
+
+## Bridge (`mobile/bridge/`)
+
+Cloudflare Worker with two Durable Objects (`wrangler.toml`):
+
+| Object | Key | Stores |
+|--------|-------|--------|
+| `PcHub` | the PC's id | hash of the PC's secret, linked phones (hash of their token), push destination |
+| `Cuenta` (Account) | hash of the email | current sign-in code (hash, expires in 10 min), sessions (hash), the account's PCs |
+
+Main routes (detail in the header of `src/index.js`):
+
+- `GET /pc/conectar?pc=ID` (WebSocket, `Bearer <the PC's secret>`): the PC connects.
+- `POST /celular/vincular` with a single-use code (Studio's QR) → the phone's token.
+- `POST /celular/pedido` `{ metodo, ruta, cuerpo }` → passed to the PC, which answers it with its panel.
+- `/cuenta/*`: sign in with email + code (without passwords) to see the account's PCs and link without a QR.
+
+Only **hashes** of secrets and tokens are stored. Local development and deployment: [`docs/en/mobile/`](../mobile/).
+
+**The PC's connection goes with the hibernation API** (`state.acceptWebSocket`, `webSocketMessage`, `webSocketClose`):
+between messages the `PcHub` sleeps and the connection stays open. Studio's ping (every 30 s) is answered by Cloudflare
+on its own (`setWebSocketAutoResponse`), without waking it up. With a plain `accept()` each open Studio kept its object
+awake all day and the free plan ran out of time (*Exceeded allowed duration in Durable Objects free tier*): the bridge
+stopped working for all the PCs until 00:00 UTC. Since nothing stays in memory when it wakes up, the connection is
+asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
+
+## Studio's side (`desktop/lib/mobile.cjs`)
+
+- `createMobileLink(...)` keeps the WebSocket, retries, receives requests and answers them with the project's panel.
+- `allowed(method, route, body)` = **the closed list**: see sessions, board, team, questions, chats and the architect;
+  the summary of all the projects (`GET /api/mobile/summary`, Studio builds it with `projects-overview.mjs`), the usage
+  (`GET /api/observability` only with `pagina`) and the tools; act on sessions (approve, ask for changes, resume, stop,
+  new order and unblock it: hint, skip a task, another tool for a role); the chat with a session's agent (the Office's:
+  `GET`/`POST /api/runs/<id>/chat` and `/chat/<chat>` only with `send` or `retry`, without deleting); and the cards of a session's agents (`GET /api/runs/<id>/cards`: their tool, skills and integrations, without keys; read only). The
+  Reviewer/editor, files, keys and terminals are **not** allowed. Attachments only shrunk (`?ancho=N`).
+- The new order carries the same as in the panel: team (`GET /api/teams` to choose it; installing or removing teams
+  only from the PC), the session it starts from and the specification. `specFromPhone` leaves files **only from the
+  project** (relative paths, without `..`, or `C:\`, `\\server`, `/` or `~`): from the PC they are chosen from any
+  folder, from the phone not.
+- A session's activity in the app (`mobile/app/src/components/events.ts`) translates the same events as the panel's
+  `RunLive.tsx`, briefly. If the engine adds an event the person has to see (another tool, a delivery, an
+  integration), add it in both.
+- The app's tool catalog (`src/constants/tool-catalog.ts`, with its tested or experimental status) is generated from
+  `engine/src/tools/catalog.mjs`: after changing the catalog, `node assets/tools/generate.mjs` from `mobile/app`.
+- Without a project open in Studio, the requests go to the most recent one (`listProjects()[0]`); without any, the
+  error says "abrí uno en tu PC" (open one on your PC).
+- **The account's other PCs (the «floors»):** `floors(session)` lists the account's other PCs and
+  `floorRequest(...)` reads something from one (only `GET` from `allowed`): the first time this PC links as a
+  **viewer** (`/cuenta/vincular` with the PC's session) and stores the token encrypted in `movil.json` (`visores`,
+  through `main.cjs`); if the token stops working, it links again. On the other side, a `pedido` with `visor` that is
+  not a `GET` is rejected (the bridge rejects it too). The Office (the **Piso** (Floor) selector,
+  `panel/src/lib/floors.ts`) and Studio's home (**Otros pisos**, Other floors) use it. Detail:
+  [bridge, 3.7 bis](../mobile/opensoma-bridge.md).
+- When adding a function to the phone, add its route to `allowed` **and** a test in `desktop/test/mobile.test.cjs`.
+- `run-watch.cjs` generates the notices that go out as push.
+
+## App (`mobile/app/`)
+
+Expo Router + React Native (see `mobile/app/AGENTS.md`).
+
+```
+src/app/(tabs)/        tabs: index (home: dashboard of all the projects, like Studio's, with the running
+                       sessions), new (new order), questions, chat, more
+src/app/sessions.tsx   the project's list of sessions
+src/app/run/           a session's detail, questions, approve / ask for changes / resume (the buttons hide
+                       until the session changes state, with a 90 s cap)
+src/app/consumption/   AI usage of the project or of a session (sesion and titulo parameters)
+src/app/tools.tsx      supported and installed tools, with logos
+src/app/task/, chat/, architect/, link.tsx, integrations.tsx
+src/app/office.tsx     the Office (the team as robots), landscape and full screen: see below
+src/office/            its scene (DOM component), holographic windows, chat and game/ (copied from the panel)
+src/components/task-detail.tsx  a task's detail (task/ and the Office's whiteboard use it)
+src/components/charts.tsx  charts made with Views (no SVG library)
+src/lib/api.ts         requests to the bridge (always /celular/pedido with the panel's route)
+src/lib/dashboard.ts   the home's calculations (per tool, per project, per day)
+src/lib/session.tsx    links with several PCs (which one is watched, add, switch, unlink one), the project chosen
+                       per PC; link.ts stores them encrypted; push.ts notices; use-poll.ts refresh (reads again when
+                       switching PC or project)
+src/components/pc-picker.tsx  PCs sheet (each one's status, switch, unlink, link another)
+src/constants/         tool-icons.ts and tool-catalog.ts (generated by assets/tools/generate.mjs), theme.ts,
+                       integration-icons.ts
+```
+
+**Several PCs:** the phone keeps a list of links (`opensoma.vinculos` in SecureStore: `{ items, activa }`; the old
+`opensoma.vinculo` version, with only one, is converted on its own the first time) and the project chosen on each PC
+(`opensoma.proyectos`). Each link is a different phone for that PC's PcHub, with its token: when the app opens, the
+notice token is registered on all of them. Studio sends in each notice `datos.pc` (its id) and `pcNombre`, and the
+title starts with the PC's name: when tapping it, the app switches to that PC (`switchPc`) before opening the run.
+Linking a PC that was already there again replaces its token and deletes the old one in the bridge. Unlinking deletes
+only that PC.
+
+**The Office on the phone:** the same game as the panel's (`panel/src/lib/office/`, see [16 · The Office](16-office.md)).
+The engine, the drawing, the art and the session reading (`source.ts`) are **copied** to `src/office/game/` with
+`scripts/copy-office.mjs` (run it when the panel's Office or its art changes): the app builds on its own, without
+importing from another folder. The scene (`src/office/scene.tsx`) is an **Expo DOM component** (`'use dom'`): it runs in
+its own WebView and draws with the same Canvas 2D, so it looks the same as on the PC; on Expo's web it is shown in the
+page. It has no network of its own: the screen passes it `read` (reads the session through the bridge, every 4 s live),
+the usage (`/api/observability`, first page) and whom you are chatting with; the scene returns to it, always in JSON, a
+snapshot of the world for the windows (`OfficeSnap`, in `src/office/types.ts`, at most twice per second), what was
+touched and the robots as small PNGs (it draws them with its art, with each role's model and color). With a large team
+it uses the same camera as the panel (`game/camera.ts`, with the `LEGIBLE_MOVIL` threshold: the size with which a team
+of 12 is seen on the phone in landscape): one finger drags (`panBy`), two pinch (`zoomAt` around the midpoint), and the
+minimap, «Seguir la acción» (Follow the action) and the edge notices are HTML inside the DOM component, placed with
+`pad` (what the bar and the phone's edges cover). The card's «Ver en la oficina» (See in the office) sends `locate` and
+the scene calls `focusOn`. The snapshot (`OfficeSnap.zones`) carries each zone's tasks (`zoneTasks`): touching a zone's
+board (on the wall) gives `{ kind: 'board', zone }` and the whiteboard opens with only those. The windows (whiteboard,
+agent card, observability, door, rack, the session and the diary) and the chat are native, with the holographic style
+of `src/office/holo.tsx` (the game's colors, not `theme.ts`'s). The screen goes in landscape (`orientation:
+'landscape'` in its `Stack.Screen`; the rest of the app stays portrait with `orientation: 'portrait'`, and `app.json`
+allows both) and the `Modal`s on top declare `supportedOrientations` (otherwise, iOS rotates the screen when opening
+them). The chat is the session's (`/api/runs/<id>/chat`): Studio lets it read, start, send and retry, nothing more. On
+entering it puts itself in the session's state, like the panel's; with none running it shows «Nueva sesión» (New
+session; the New tab's form, `components/new-run-form.tsx`) and, halted or waiting for you, the **Cómo seguir** (How to
+continue) bar and window (`src/office/next-steps.tsx`: approve or ask for changes, questions with `QuestionCard`,
+resume, stop and the `?view=recovery` diagnosis with hint, skip and another tool: Studio allows `guide`, `skip` and
+`role` from the phone). The console (`src/office/console.tsx`) reads the session's events gradually (`?since=N`, every
+4 s) and shows them with `describe`, like the session's screen, plus the questions between agents and the send-backs.
+Touching a robot opens its **terminal** (`src/office/terminal.tsx`): a glass panel on the side, opposite the robot (the
+scene sends with what was touched where it was, `onHit(hit, x)`), with the last lines of `Actor.term` that travel in the
+snapshot (`actors[].term`, up to 40); from it the card opens. On the PC there can be three and they follow the robot; on
+the phone, one and fixed (the snapshot arrives twice per second, not enough to follow it). When the session finishes
+well, the snapshot brings `level` (`levelResult`, computed in the scene) and the **end-of-level screen**
+(`src/office/level-complete.tsx`) appears if you watched it finish; afterwards, with «Resultado» (Result). What is drawn
+in the scene (ambient lights, code map, usage panel, light tubes, cleaning robot, teleporter, coffee machine) arrives on
+its own with `game/`.
+
+**What the phone's Office has just like the panel's** (besides the game, which is the same code): each agent's **deck
+of cards** on its card and the **achievements** at the end (`src/office/cards.tsx`; it asks for the cards every 15 s
+from `GET /api/runs/<id>/cards` and the achievements come from the world snapshot, `OfficeSnap.achievements`), and the
+**chat as part of the game** (`src/office/chat.tsx`): while the agent answers you see what it is doing and for how long
+(the activity after your message, with `tidyActivity`), there are **quick requests** above the text box, and the screen
+hands the scene (`chatSay`) what it is doing and what it answered, so its robot says it (`chatDoing`, `setChatting(…,
+answer)`). With the chat minimized, the answer shows up in a bubble **over its pill** with «Ver completo» (in the panel
+the bubble goes over the robot: on the phone the scene is a separate component and the pill is native). The
+workstations (the booth, each role's trade, the video call between agents) and all the art come with the copied game.
+
+**Build the APK (EAS):** EAS uploads the repo from the git root and only reads the root's `.easignore`: that file lets
+only `mobile/app` through (without `node_modules`, `.expo`, `android`, `ios`) and includes `google-services.json` (~1 MB
+instead of ~400). To see what it uploads without spending a build: `npx eas-cli build:inspect -p android -e preview
+--stage archive --output <folder>`.
+
+Guides: [`docs/en/mobile/local-development.md`](../mobile/local-development.md),
+[`docs/en/mobile/opensoma-bridge.md`](../mobile/opensoma-bridge.md),
+[`docs/en/mobile/notifications.md`](../mobile/notifications.md),
+[`docs/en/guide/08-mobile-bridge.md`](../guide/08-mobile-bridge.md), [`docs/en/guide/09-mobile-app.md`](../guide/09-mobile-app.md).

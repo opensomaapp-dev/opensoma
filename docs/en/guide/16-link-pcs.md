@@ -1,0 +1,190 @@
+# 16. Link your PCs (the «floors»)
+
+If you have opensoma on several PCs (for example, an office with several floors), each PC can **watch** the others'
+sessions: on Studio's **Inicio** (Home) they appear in **Otros pisos** (Other floors), and in the **Oficina** (Office)
+you can switch to another PC's office with the **Piso** (Floor) selector. From another PC **you only watch**:
+approving, answering or chatting is done on that PC or from the phone.
+
+The PCs are joined by your **opensoma account**: you sign in with **the same email** on each one. Everything goes
+through the opensoma bridge published on Cloudflare: **nothing local has to be started**.
+
+Time: **20 minutes** the first time (part 1 is done only once); **2 minutes** per PC afterwards.
+
+> The app's interface is in Spanish: menus and buttons are quoted as they appear on screen, with their meaning in
+> English in parentheses.
+
+---
+
+## What you need
+
+| What | What for |
+|---|---|
+| **The new version of Studio on each PC** (the installer built from `D:\Workspaces\opensoma`, or `npm run desktop` from that folder) | Earlier versions do not have the floors |
+| **Studio open on the PCs you want to watch** | A PC with Studio closed appears as «Sin conexión» (No connection) |
+| A **Resend** account (free) | It sends the sign-in code by email (part 1) |
+| Access to the bridge's **Cloudflare** account | To publish the bridge (part 1) |
+| An email you can read | Your opensoma account's |
+
+> **While there is no own domain**, Resend only sends emails **to the address you created the Resend account with**.
+> For demos: create the Resend account with the email you are going to use on all the PCs.
+
+---
+
+## Part 1 — Prepare the bridge (only once)
+
+The published bridge has to be on the version with floors and have the Resend key. If you already did it, skip to
+part 2.
+
+### 1.1 Create the Resend key
+
+1. Go to **https://resend.com/signup** and create the account with **the email you are going to use in the demos**.
+   Confirm the email.
+2. In Resend: **API Keys → Create API Key**:
+   - **Name:** `opensoma-puente`;
+   - **Permission:** **Sending access**;
+   - **Domain:** *All domains*.
+3. Copy the key (it starts with `re_`). **It is shown only once**. Do not paste it in any file or in the chat.
+
+### 1.2 Sign in to Cloudflare from the PC
+
+In **PowerShell**:
+
+```powershell
+cd D:\Workspaces\opensoma\mobile\bridge
+```
+
+```powershell
+npm install
+```
+
+```powershell
+npx wrangler whoami
+```
+
+It has to show the bridge's Cloudflare account (the product's). If it says you are not signed in, or shows another
+account:
+
+```powershell
+npx wrangler login
+```
+
+The browser opens: sign in with the bridge's account and click **Allow**. Repeat `npx wrangler whoami` to check.
+
+### 1.3 Load the Resend key in the bridge
+
+```powershell
+npx wrangler secret put RESEND_API_KEY
+```
+
+The terminal asks for the value: **paste the key from 1.1** (right click to paste) and Enter. It stays encrypted in
+Cloudflare.
+
+**Check:**
+
+```powershell
+npx wrangler secret list
+```
+
+`RESEND_API_KEY` has to appear (only the name: the value is never shown).
+
+### 1.4 Publish the bridge in the new version
+
+```powershell
+npm run deploy
+```
+
+When it finishes it shows the address: `https://opensoma-puente.opensoma-app.workers.dev`. It does not change, and the
+phones that were already linked stay linked.
+
+**Check:** open in the browser
+
+```
+https://opensoma-puente.opensoma-app.workers.dev/salud
+```
+
+It has to show `{"ok":true,"servicio":"opensoma-puente"}`.
+
+---
+
+## Part 2 — Sign in with your account on each PC
+
+Repeat it on **each** PC, with **the same email**.
+
+1. Open **opensoma Studio** (the new version). **Without** the `OPENSOMA_PUENTE` variable: that way it uses the
+   published bridge.
+2. Open any project.
+3. **Configuración → Mobile** (Settings → Mobile).
+4. In **Tu cuenta de opensoma: tus PCs y el celular** (Your opensoma account: your PCs and the phone), wait until it
+   says **Conectado** (Connected, in green).
+5. Type your email → **Enviarme el código** (Send me the code).
+6. An email «Tu código de opensoma» (Your opensoma code) arrives with 6 digits (the first time, check spam). Type it →
+   **Entrar** (Sign in).
+
+**Check:** it says *«Entraste como you@email.com»* (You signed in as …).
+
+> The code expires after **10 minutes**, works **once** and you can ask for **5 per hour** per email. If you ask for
+> another one, always use the last.
+
+---
+
+## Part 3 — See the other PCs
+
+With Studio open on at least two PCs that already signed in with your account:
+
+| Where | What you have to see |
+|---|---|
+| Studio's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
+| **Oficina** → **Piso** selector (top left) | «Piso: esta PC» (Floor: this PC) and one option per other PC. When you choose one, **Solo mirar** (Watch only) appears; if that PC has several projects, a second selector to choose which |
+| **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · solo mira** (another PC · watch only). It can be unlinked right there |
+
+Click a session in **Otros pisos**: it opens in that PC's Office (you need at least one project on this PC to open the
+Office).
+
+> «Otros pisos» refreshes on its own every minute (every 20 seconds if a session is working). If you just signed in on
+> another PC and it does not appear, wait a minute or open Home again.
+
+---
+
+## Script for a demo
+
+1. Before: Studio open and with the account signed in on all the PCs (part 2), and a project on each one.
+2. On **PC 2**: launch a session (Sesiones → Nueva sesión, Sessions → New session) with a short order.
+3. On **PC 1**: show **Inicio → Otros pisos**: PC 2 appears with «1 trabajando» and the session's progress.
+4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the robots working, the whiteboard, the
+   screens and, at the end, the end of level.
+5. To show that it «only watches»: on PC 1 «Cómo seguir» (How to continue), the actions, the chat and «Nueva sesión»
+   do not appear; if PC 2's session waits for an approval, it is approved on PC 2 or from the phone.
+
+> To practice the demo without spending on the AI tools: in the Office, **Demo** shows an invented team (only on your
+> own PC: the demo is not watched from another floor).
+
+---
+
+## Sign out or unlink
+
+| What you want | Where |
+|---|---|
+| That a PC stops watching another | On the watched PC: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** (Unlink) on the «otra PC · solo mira» row |
+| Take a PC out of your account | On that PC: **Configuración → Mobile → Tu cuenta de opensoma → Cerrar sesión** (Sign out; it stops watching and being watched) |
+
+---
+
+## Common problems
+
+| What happens | What to do |
+|---|---|
+| The **Tu cuenta de opensoma** section does not appear in Mobile | That PC has an old version of Studio: install or open the new version |
+| The account says **Desconectado** (Disconnected) or **Sin conexión** | Is there internet? Did you open Studio with the `OPENSOMA_PUENTE` variable set? Close it and open it without it |
+| **«El puente no tiene configurado el envío de emails (falta RESEND_API_KEY)»** (the bridge has no email sending configured) | Part 1.3 is missing |
+| **«No se pudo mandar el email (403…)»** (The email could not be sent) | The email you typed is not the Resend account's (without an own domain, Resend only sends to that one). Use that email |
+| The email does not arrive | Check spam. In resend.com → **Emails** you see whether it went out and why it failed |
+| **«Pediste muchos códigos»** (You asked for too many codes) | Limit of 5 per hour per email: wait |
+| **«El código venció»** (The code expired) / **«Código incorrecto»** (Wrong code) | Ask for a new one and use the last |
+| The account signs in but **Otros pisos** says «Ninguna vinculada» (None linked) | The other PC did not sign in with the **same** email, or has Studio closed. Wait a minute (it refreshes on its own) |
+| The other PC appears **Sin conexión** | Studio is closed on that PC, the PC went to sleep or has no internet |
+| The PC appears but says **«Desde otra PC solo se puede mirar»** (From another PC you can only watch) when touching something | It is expected: from another floor you do not approve, answer or chat |
+| When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
+| Studio says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
+
+How it works inside (accounts, viewer, closed list): [opensoma bridge, 3.7 bis](../mobile/opensoma-bridge.md). Your
+own bridge on your Cloudflare account: [document 8](08-mobile-bridge.md).

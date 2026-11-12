@@ -1,0 +1,923 @@
+/**
+ * Prompts de cada paso de una corrida. Van sobre las instrucciones del agente generado
+ * (team build): acá solo va lo específico de este paso.
+ */
+
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { agentName } from "../team/render.mjs";
+import { formatMemory, listMemory } from "../memory/store.mjs";
+import { extractSymbols } from "../map/index.mjs";
+
+export const RESULT_OK = "ok";
+export const RESULT_BLOCKED = "bloqueado";
+export const RESULT_QUESTION = "pregunta";
+/** Quien arma las tareas revisó y todo lo pedido ya está hecho: la sesión termina sin trabajo (no es una falla). */
+export const RESULT_NOTHING = "nada_pendiente";
+
+/**
+ * Último `RESULTADO: <valor>` de la respuesta del agente (null si no lo puso).
+ * Se compara contra los resultados posibles: algunas herramientas pegan texto a continuación
+ * ("RESULTADO: okSuite de tests…", "RESULTADO: ok.") y la palabra entera no sirve.
+ * @param {string} text
+ * @param {string[]} [outcomes]  resultados propios del rol (ej. changes_requested), además de ok/bloqueado/pregunta
+ */
+export function parseResult(text, outcomes = []) {
+  const matches = [...String(text).matchAll(/RESULTADO:\s*\**\s*([a-z_]+)/gi)];
+  if (!matches.length) return null;
+  const token = matches[matches.length - 1][1].toLowerCase();
+  const known = [...new Set([...outcomes, RESULT_OK, RESULT_BLOCKED, RESULT_QUESTION])].sort((a, b) => b.length - a.length);
+  return known.find((o) => token === o) ?? known.find((o) => token.startsWith(o)) ?? token;
+}
+
+/** Pregunta a otro rol: línea `PARA: <rol>` + el texto de la pregunta (lo que no son marcas). */
+export function parseQuestion(text) {
+  const to = String(text).match(/^\s*PARA:\s*([a-z][a-z0-9-]*)\s*$/im)?.[1] ?? null;
+  const question = String(text)
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*(PARA|RESULTADO):/i.test(l))
+    .join("\n")
+    .trim();
+  return { to, question };
+}
+
+/**
+ * Lo que entrega el equipo es de la persona: ni el orquestador ni su andamiaje se nombran ahí. Los agentes copiaban
+ * "opensoma", ids de sesión y rutas de `.opensoma/` en documentos, PRs y páginas de Notion (wa-banking-channel:
+ * "opensoma repite el gate fuera de este entorno" en docs/; la rama de la sesión en el plan de release).
+ */
+const NO_TRACE = [
+  "## Lo que entregás es de la persona",
+  "",
+  "En lo que queda del trabajo (archivos del proyecto, commits, pull requests, comentarios, documentos, páginas de Notion, " +
+    "planillas, mensajes) no nombres al orquestador ni a su andamiaje: ni \"opensoma\", ni el número de la sesión, ni el " +
+    "tablero o sus tareas (`TASK-…`) como fuente, ni las rutas `.opensoma/` o los archivos de agentes. Escribí como lo " +
+    "escribiría el equipo de la persona. La única excepción es que el pedido trate justamente sobre opensoma.",
+  "",
+];
+
+function closing(outcomes, askable = []) {
+  const all = [RESULT_OK, ...outcomes.filter((o) => o !== RESULT_OK)];
+  const lines = [
+    ...NO_TRACE,
+    "## Cierre obligatorio",
+    "",
+    "Terminá tu respuesta con UNA línea exacta, sin nada después:",
+    "",
+    ...all.map((o) => `- \`RESULTADO: ${o}\`${describe(o)}`),
+  ];
+  if (askable.length) {
+    // askable: ids o { id, description } (quién sabe qué, para preguntarle a quien corresponde)
+    const who = askable.map((r) => (typeof r === "string" ? { id: r, description: "" } : r));
+    lines.push(
+      `- \`RESULTADO: ${RESULT_QUESTION}\` — necesitás una definición de otro rol${who.some((r) => r.id === "persona") ? " o de la persona" : ""} para seguir. Escribí la pregunta, ` +
+        "una línea `PARA: <rol>` y después la línea de resultado. Te devuelvo la respuesta y seguís. " +
+        "Preguntá solo lo que de verdad bloquea: no inventes requisitos, pero tampoco preguntes lo que ya dice la especificación. Podés consultar a:",
+      ...who.map((r) => `  - \`${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
+    );
+  }
+  const person = askable.some((r) => (typeof r === "string" ? r : r.id) === "persona");
+  lines.push(
+    `- \`RESULTADO: ${RESULT_BLOCKED}\` — no podés avanzar por algo que nadie del equipo puede resolver (explicá qué falta).` +
+      (person ? " Si la persona lo puede resolver con una respuesta, preguntale a `persona` en vez de bloquearte." : ""),
+  );
+  return lines.join("\n");
+}
+
+function describe(o) {
+  if (o === RESULT_OK) return " — terminaste lo que te tocaba";
+  if (o === RESULT_NOTHING) {
+    return " — revisaste el tablero, las especificaciones y el código, y todo lo que pide la orden ya está hecho: no creaste tareas. Explicá qué verificaste";
+  }
+  if (o === "changes_requested") {
+    return (
+      " — el trabajo recibido tiene que corregirse. Listá los cambios numerados, cada uno con archivo y qué cambiar, " +
+      "solo los necesarios para cumplir los criterios de aceptación o por un bug. Lo opcional va aparte, como " +
+      "\"Sugerencias (no bloquean)\": eso no es motivo para devolver. Va directo a quien hizo la tarea, que " +
+      "corrige y te la vuelve a pasar: si encontrás un defecto en algo que no te toca arreglar, usá esto en vez de " +
+      "preguntarle que lo arregle"
+    );
+  }
+  return "";
+}
+
+function feedbackBlock(feedback) {
+  if (!feedback?.length) return [];
+  return ["## Devoluciones y respuestas a tener en cuenta", "", ...feedback.map((f) => `### De ${f.from}\n\n${f.text.trim()}`), ""];
+}
+
+function toolHint(role) {
+  if (role.tool !== "cursor") return [];
+  const lines = [`Sos el rol ${role.id}: seguí tus instrucciones de \`.cursor/agents/${agentName(role)}.md\` (skills en \`.cursor/skills/\`).`];
+  // Cursor puede tener plugins propios con el mismo servicio (ej. "Notion Workspace") pero sin el acceso de opensoma:
+  // los del equipo llegan en el plugin del paso, que se llama "opensoma". Los que inician sesión con el login de Cursor
+  // (auth: tool, ej. Figma) llegan con su nombre, desde el .cursor/mcp.json del proyecto.
+  if (role.mcp?.length) {
+    lines.push(
+      `Tus herramientas externas son las de los servidores MCP ${role.mcp.map((m) => `\`plugin-opensoma-${m}\` (o \`${m}\`)`).join(", ")}: ya tienen el acceso. ` +
+        "Si ves otro servidor del mismo servicio (de un plugin de Cursor, ej. `plugin-notion-workspace-notion`), no lo uses: no tiene acceso.",
+    );
+  }
+  return [...lines, ""];
+}
+
+/**
+ * La sesión anterior que esta continúa: su trabajo ya está en el proyecto y es el punto de partida (ej. el equipo de
+ * front construye sobre lo que dejó el de backend). Se pasa la orden, el equipo y el resumen de su entrega.
+ */
+export function previousBlock(previous) {
+  if (!previous) return [];
+  const status = { done: "terminada", stopped: "detenida", blocked: "bloqueada", failed: "con error", running: "cortada" }[previous.status] ?? previous.status;
+  return [
+    "## Lo que ya hizo la sesión anterior",
+    "",
+    `Esta sesión continúa el trabajo de otra sesión del proyecto${previous.team ? ` (equipo \`${previous.team}\`)` : ""}, ${status}:`,
+    "",
+    "```",
+    String(previous.order ?? "").trim().slice(0, 2000),
+    "```",
+    "",
+    "Su trabajo ya está en la carpeta del proyecto: es tu punto de partida. Usalo y construí sobre él; no lo rehagas ni lo contradigas.",
+    "",
+    ...(previous.report ? ["Resumen de su entrega:", "", "```", String(previous.report).trim(), "```", ""] : []),
+  ];
+}
+
+/**
+ * Especificación de la corrida.
+ * @param {{ kind: "notion"|"url"|"file"|"text", value: string }|null} spec
+ */
+export function specBlock(spec, role, run = null) {
+  return [...specSource(spec, role, run), ...prReviewBlock(run)];
+}
+
+/**
+ * Revisión de pull requests que la sesión tiene que atender (ver pr-review.mjs). Completa mientras se planifica (todavía
+ * no hay tareas); después, solo dónde está: cada tarea ya trae su punto y repetirlo en cada paso suma entrada.
+ */
+function prReviewBlock(run) {
+  const pr = run?.prReview;
+  if (!pr?.prs?.length) return [];
+  const list = pr.prs.map((p) => `PR #${p.number}`).join(", ");
+  const planning = !Object.keys(run.tasks ?? {}).length;
+  let text = "";
+  if (planning) {
+    try {
+      text = readFileSync(join(run.projectRoot, pr.file), "utf8");
+    } catch {
+      /* se nombra el archivo igual */
+    }
+  }
+  return [
+    "## Revisión de pull requests a resolver",
+    "",
+    `Esta sesión atiende lo que quedó pendiente en la revisión de ${list}: la última revisión que pidió cambios y cada hilo sin ` +
+      `resolver. Está en \`${pr.file}\`.`,
+    ...(planning
+      ? [
+          "Cada punto es trabajo a hacer (una tarea por punto, o por grupo chico del mismo archivo, con el id del hilo en la " +
+            "descripción). Si un punto ya está resuelto en el código actual, la tarea es comprobarlo y dejarlo anotado, sin cambiar nada.",
+          "",
+          text.trim().slice(0, 16000),
+        ]
+      : []),
+    "",
+  ];
+}
+
+/**
+ * Archivos de una especificación por archivos: uno por línea (la persona puede darle varios al equipo, por ejemplo
+ * el pedido y el material con el que se trabaja).
+ * @param {{ kind: string, value: string }|null|undefined} spec
+ * @returns {string[]}
+ */
+export function specFiles(spec) {
+  if (spec?.kind !== "file") return [];
+  return String(spec.value ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+/** La especificación en una línea (resúmenes, consola): los archivos separados por coma. */
+export function specInline(spec) {
+  if (!spec?.value) return "";
+  if (spec.kind === "text") return "(texto adjunto a la corrida)";
+  return spec.kind === "file" ? specFiles(spec).join(", ") : spec.value;
+}
+
+function specSource(spec, role, run) {
+  if (!spec?.value) return [];
+  const lines = ["## Especificación (fuente de verdad)", ""];
+  // Cuando el analista ya la pasó a specs/ en esta sesión, los demás roles trabajan con eso. Antes cada rol releía
+  // la página de Notion completa con sus subpáginas: en wa-banking-channel (H5) el tech-lead y las consultas de los
+  // devs la volvían a bajar entera, y era lo que más entrada sumaba en esos pasos.
+  const written = spec.kind === "notion" || spec.kind === "url" ? specsWrittenInRun(run) : [];
+  if (written.length) {
+    const where = spec.kind === "notion" ? "Notion" : "la fuente";
+    lines.push(
+      `Ya está pasada a \`specs/\` en esta sesión: ${written.map((id) => `\`specs/${id}.md\``).join(", ")}. ` +
+        "Trabajá con eso (`spec_read`, o el índice de abajo si tu tarea lo trae).",
+      `Volvé a ${where} (${spec.value}) solo si necesitás un dato puntual que no está ahí: abrí únicamente esa página, ` +
+        "sin las subpáginas, y una sola vez.",
+      "",
+    );
+    return lines;
+  }
+  if (spec.kind === "notion") {
+    const notionTool = role?.mcp?.find((m) => m.startsWith("notion"));
+    const hasNotion = Boolean(notionTool);
+    lines.push(
+      `Está en Notion: ${spec.value}`,
+      hasNotion
+        ? `Leela completa con las herramientas del MCP \`${notionTool}\` (incluidas las subpáginas y bases de datos que enlaza).`
+        : "Si no tenés acceso a Notion, trabajá con lo que ya dejaron los roles anteriores en el proyecto.",
+    );
+  } else if (spec.kind === "url") {
+    lines.push(`Está en: ${spec.value}`);
+  } else if (spec.kind === "file") {
+    const files = specFiles(spec);
+    if (files.length === 1) lines.push(`Está en el archivo \`${files[0]}\` del proyecto.`);
+    else
+      lines.push(
+        `Son ${files.length} archivos del proyecto: leelos todos antes de planificar (el pedido y el material con el que se trabaja ` +
+          "pueden estar en archivos distintos).",
+        ...files.map((f) => `- \`${f}\``),
+      );
+  } else {
+    lines.push("```", spec.value.trim(), "```");
+  }
+  lines.push("");
+  return lines;
+}
+
+/**
+ * Especificaciones (`specs/<área>/<nombre>`) escritas o cambiadas desde que arrancó la sesión, sin las fuentes
+ * crudas (`specs/fuentes/`). Vacío si la sesión no dice cuándo arrancó.
+ * @returns {string[]}
+ */
+export function specsWrittenInRun(run) {
+  const since = Date.parse(run?.createdAt ?? "");
+  if (!run?.projectRoot || !Number.isFinite(since)) return [];
+  const dir = join(run.projectRoot, "specs");
+  const out = [];
+  try {
+    for (const area of readdirSync(dir, { withFileTypes: true })) {
+      if (!area.isDirectory() || area.name === "fuentes") continue;
+      for (const f of readdirSync(join(dir, area.name))) {
+        if (!f.endsWith(".md")) continue;
+        try {
+          if (statSync(join(dir, area.name, f)).mtimeMs >= since) out.push(`${area.name}/${f.slice(0, -3)}`);
+        } catch {
+          /* se borró recién */
+        }
+      }
+    }
+  } catch {
+    /* sin specs/ */
+  }
+  return out.sort().slice(0, 12);
+}
+
+/**
+ * Lo que ya se sabe del proyecto, para no salir a buscarlo en cada paso: los datos del proyecto (project.yaml, que
+ * en Meridian se leyó 187 veces en 16 sesiones) y lo que el equipo anotó en la memoria. Con tope de tamaño: si
+ * project.yaml es grande, solo se indica dónde está.
+ */
+export function knownBlock(run) {
+  const root = run?.projectRoot;
+  if (!root) return [];
+  const lines = [];
+  try {
+    const yaml = readFileSync(join(root, "project.yaml"), "utf8").trim();
+    if (yaml && yaml.length <= 4000) lines.push("Datos del proyecto (`project.yaml`, no hace falta leerlo):", "", "```yaml", yaml, "```", "");
+    else if (yaml) lines.push("Datos del proyecto: `project.yaml` (leelo una sola vez si los necesitás).", "");
+  } catch {
+    /* sin project.yaml */
+  }
+  const memory = formatMemory(listMemory(root), 3000);
+  if (memory.length) lines.push("Lo que el equipo anotó en la memoria del proyecto (lo más reciente primero):", "", ...memory, "");
+  return lines.length ? ["## Lo que ya se sabe del proyecto", "", ...lines] : [];
+}
+
+/**
+ * Índice de las especificaciones que nombra la tarea (`specs/…/*.md`, y la `spec.md` de esa área): sus títulos con
+ * el rango de líneas. En wa-banking-channel cada paso de tarea releía la especificación entera (spec.md, 21 veces en
+ * una sesión); con el índice el agente abre solo la sección que le toca.
+ * @param {string|null} root
+ * @param {string} text  el texto de la tarea
+ */
+export function specIndexBlock(root, text) {
+  if (!root) return [];
+  const named = [...new Set(String(text ?? "").match(/specs\/[\w./-]+?\.md/g) ?? [])];
+  const files = [...new Set(named.flatMap((p) => [p, p.replace(/[^/]+\.md$/, "spec.md")]))];
+  const out = [];
+  const sections = [];
+  // Sin las rutas: "specs/usuarios/arquitectura.md" no nombra las secciones "Usuarios" ni "Arquitectura"
+  const wanted = norm(String(text ?? "").replace(/specs\/[\w./-]+?\.md/g, " "));
+  for (const rel of files) {
+    let content;
+    try {
+      content = readFileSync(join(root, rel), "utf8");
+    } catch {
+      continue;
+    }
+    const lines = content.split(/\r?\n/);
+    const total = lines.length;
+    const heads = extractSymbols(content, "md").filter((s) => /título [1-3]/.test(s.k));
+    if (heads.length < 2) continue;
+    const parts = heads.map((h, i) => `${h.n} (${h.l}–${(heads[i + 1]?.l ?? total + 1) - 1})`);
+    out.push(`- \`${rel}\` (${total} líneas): ${parts.join(" · ")}`);
+    // La sección que nombra la tarea va entera: con solo el índice, los agentes abrían el archivo completo igual
+    // (16 de 95 lecturas de specs fueron por rango en wa-banking-channel)
+    const level = (h) => Number(h.k.match(/\d/)?.[0] ?? 9);
+    heads.forEach((h, i) => {
+      // El título de nivel 1 es el documento entero: no es "una sección"
+      if (level(h) < 2 || !sectionNamed(h.n, wanted) || sections.length >= 3) return;
+      const next = heads.slice(i + 1).find((x) => level(x) <= level(h));
+      const end = (next?.l ?? total + 1) - 1;
+      sections.push({ rel, title: h.n, from: h.l, to: end, body: lines.slice(h.l - 1, end).join("\n").trim() });
+    });
+  }
+  if (!out.length) return [];
+  const block = [
+    "## Índice de la especificación",
+    "",
+    "Las secciones de los archivos que nombra tu tarea, con sus líneas. Leé solo las que necesitás, por rango de líneas " +
+      "(no el archivo entero), y una sola vez.",
+    "",
+    ...clipLines(out, 3000),
+    "",
+  ];
+  let budget = 6000;
+  for (const s of sections) {
+    if (budget <= 0) break;
+    const body = s.body.length > Math.min(2500, budget) ? `${s.body.slice(0, Math.min(2500, budget))}\n… (sigue en las líneas ${s.from}–${s.to})` : s.body;
+    budget -= body.length;
+    block.push(`### Lo que nombra tu tarea: \`${s.rel}\` — ${s.title} (líneas ${s.from}–${s.to})`, "", "Ya lo tenés acá: no hace falta abrir el archivo para esto.", "", "````markdown", body, "````", "");
+  }
+  return block;
+}
+
+/** Texto comparable: minúsculas, sin acentos ni signos. */
+const norm = (s) =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * ¿La tarea nombra esta sección? Por su título entero ("Alta de usuario bancario") o como "sección <primera palabra>"
+ * ("ver la sección Riesgos"). Sin el prefijo "Requisito:" y con títulos de al menos 6 letras (no "Base", "DTOs").
+ */
+function sectionNamed(title, wanted) {
+  const core = norm(String(title).replace(/^(requisito|requirement|escenario|scenario)\s*:\s*/i, ""));
+  if (core.length < 6) return false;
+  if (` ${wanted} `.includes(` ${core} `)) return true;
+  const first = core.split(" ")[0];
+  return first.length >= 5 && ` ${wanted} `.includes(` seccion ${first} `);
+}
+
+/** Líneas hasta un tope de caracteres, con cuántas quedaron afuera. */
+function clipLines(lines, max, rest = (n) => `- … y ${n} más`) {
+  const out = [];
+  let size = 0;
+  for (const [i, l] of lines.entries()) {
+    if (size + l.length > max && out.length) {
+      out.push(rest(lines.length - i));
+      break;
+    }
+    out.push(l);
+    size += l.length + 1;
+  }
+  return out;
+}
+
+function workdir(cwd, what) {
+  return [
+    "## Dónde trabajás",
+    "",
+    `Directorio de trabajo: \`${cwd}\` (${what}). Las rutas del proyecto son relativas a ese directorio, no a la carpeta de este archivo.`,
+  ];
+}
+
+/** Paso de planificación (analista, tech lead…): trabaja en el worktree de integración. */
+export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = [], producesTasks, feedback, outcomes, cwd, askable, previous = null, earlier = [], changed = [] }) {
+  const lines = [
+    `# Sesión ${run.id} — paso de ${role.id}`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...previousBlock(previous),
+    ...specBlock(run.spec, role, run),
+    ...knownBlock(run),
+    ...earlierBlock(earlier, changed),
+    ...workdir(cwd, run.mode === "worktrees" ? `rama \`${run.branch}\`` : "la carpeta del proyecto"),
+    "Lo que dejes en archivos queda para los siguientes roles.",
+    "",
+  ];
+  if (role.produces.length) lines.push(`Tu entrega: ${role.produces.join(", ")}.`, "");
+  if (producesTasks) {
+    const devs = taskRoles?.length ? taskRoles : [{ id: taskRole, description: "", replicas: 1 }];
+    const several = devs.length > 1;
+    lines.push(
+      "## Tareas para el equipo",
+      "",
+      "Creá las tareas en el tablero con la herramienta `task_create` del MCP `opensoma`. Para CADA tarea:",
+      "",
+      several
+        ? `- etiquetas exactas: \`run:${run.id}\` y \`role:<dev>\` con el rol que la ejecuta (uno solo por tarea)`
+        : `- etiquetas exactas: \`run:${run.id}\` y \`role:${devs[0].id}\``,
+      "- criterios de aceptación verificables",
+      "- dependencias entre tareas si una necesita a otra",
+      "- tareas chicas: cada una se implementa, se prueba y se revisa por separado",
+      "",
+    );
+    if (several) {
+      lines.push(
+        "Roles que ejecutan las tareas (asigná cada tarea según su área):",
+        "",
+        ...devs.map((d) => `- \`role:${d.id}\`${d.description ? ` — ${d.description}` : ""}${d.replicas > 1 ? ` (${d.replicas} trabajando a la vez)` : ""}`),
+        "",
+      );
+    }
+    if (devs.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
+      lines.push(
+        "Varias personas del equipo trabajan al mismo tiempo: armá tareas independientes entre sí (idealmente cada una en su " +
+          "módulo, servicio o carpeta) y marcá las dependencias reales para que no se pisen.",
+        "",
+      );
+    }
+    if (closeRoles.length) {
+      lines.push(
+        "Cierre y entrega del equipo: además, creá **una tarea por cada uno de estos roles** (corren al final, con todo integrado):",
+        "",
+        ...closeRoles.map((r) => `- \`role:${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
+        "",
+        "Cada una con las etiquetas `run:" + run.id + "` y su `role:<rol>`, que **dependa de todas las tareas de implementación**, " +
+          "y con criterios de aceptación = los entregables que piden sus reglas (ej. `devops.md`, `documentation.md`).",
+        "",
+      );
+    }
+    lines.push(
+      `Las pruebas y la revisión **no** llevan tarea propia: el tester y el reviewer trabajan sobre cada tarea de ` +
+        `implementación (${devs.map((d) => `\`role:${d.id}\``).join(", ")}). Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
+      "",
+      `Si después de revisar el tablero, las especificaciones y el código **todo lo que pide la orden ya está hecho**, no ` +
+        `inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
+      "",
+    );
+  }
+  lines.push(...feedbackBlock(feedback), closing(outcomes, askable));
+  return lines.join("\n");
+}
+
+/**
+ * Lo que dejaron los roles de planificación anteriores de esta sesión (su respuesta final y los archivos que
+ * escribieron). Sin esto, el siguiente sale a averiguarlo: en wa-banking-channel el tech-lead de H9 buscó 8 veces en el
+ * registro crudo del paso del arquitecto (`.opensoma/runs/…/output.log`, ~50 mil tokens cada vez).
+ * @param {{ role: string, text: string }[]} earlier
+ * @param {string[]} changed  archivos creados o cambiados desde que arrancó la sesión
+ */
+export function earlierBlock(earlier, changed = []) {
+  if (!earlier.length && !changed.length) return [];
+  const lines = ["## Lo que dejaron los roles anteriores de esta sesión", ""];
+  for (const e of earlier) lines.push(`**${e.role}** terminó diciendo:`, "", ...e.text.split("\n").map((l) => `> ${l}`), "");
+  if (changed.length) {
+    lines.push("Archivos que escribieron:", "", ...clipLines(changed.map((f) => `- \`${f}\``), 2500, (n) => `- … y ${n} archivo(s) más`), "");
+  }
+  lines.push("Con esto sabés qué hicieron: si necesitás el detalle, abrí esos archivos. No abras los registros de la sesión (`.opensoma/runs/`): son crudos y muy grandes.", "");
+  return lines;
+}
+
+/**
+ * Qué cambió en la sesión, para el cierre: quien documenta, empaqueta o resume trabaja sobre eso y no recorre el
+ * proyecto entero (en wa-banking-channel el documentador gastaba ~4,5 M de tokens por paso leyendo todo).
+ * @param {string[]} changed
+ */
+function changedBlock(changed) {
+  if (!changed.length) return [];
+  return [
+    "## Qué cambió en esta sesión",
+    "",
+    "Archivos creados o cambiados por el equipo desde que arrancó la sesión. Tu parte es sobre esto: empezá por acá y no recorras " +
+      "el proyecto entero. Para ubicar algo usá `mapa`, `buscar`, `simbolos` y `donde_se_usa` (MCP `opensoma`) y abrí los archivos por rango de líneas.",
+    "",
+    ...clipLines(changed.map((f) => `- \`${f}\``), 3000, (n) => `- … y ${n} archivo(s) más`),
+    "",
+  ];
+}
+
+/** Paso sobre una tarea (dev, tester, reviewer…): trabaja en el worktree de la tarea. */
+export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes, cwd, askable, verify = null, impact = [] }) {
+  const lines = [
+    `# Sesión ${run.id} — ${task.id} — paso de ${role.id}`,
+    "",
+    ...toolHint(role),
+    "## Orden general del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...specBlock(run.spec, role, run),
+    `## Tu tarea: ${task.id}`,
+    "",
+    "```",
+    taskText.trim(),
+    "```",
+    "",
+    ...specIndexBlock(run.projectRoot, taskText),
+    ...knownBlock(run),
+    ...workdir(cwd, cwd === run.projectRoot ? "el proyecto, rama actual" : `copia de trabajo propia de ${task.id}; se integra al proyecto cuando se aprueba`),
+    "Trabajá solo en lo que esta tarea necesita. No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
+    "",
+    // Algunas herramientas corren en un sandbox que no deja lanzar procesos (ej. Codex en Windows): la verificación
+    // real la hace opensoma afuera, así que no tiene sentido dejar criterios pendientes por eso
+    ...(verify
+      ? [
+          `Verificación del proyecto: \`${verify}\`. El orquestador la corre después de tu paso, fuera de tu entorno, y su resultado es el que vale. ` +
+            "Si en tu entorno no se puede correr así (permisos, sandbox), probá de la forma que puedas y no dejes por eso un criterio pendiente ni la tarea bloqueada: anotalo en una nota.",
+          "",
+        ]
+      : []),
+  ];
+  if (diff?.trim()) {
+    lines.push("## Cambios hechos en esta tarea hasta ahora", "", "```diff", clip(diff, 40000), "```", "");
+  }
+  if (impact.length) {
+    lines.push(
+      "## Qué toca este cambio",
+      "",
+      "Se calculó con el mapa del proyecto: lo que cambió la tarea, quién lo usa (archivo:línea) y las pruebas relacionadas. " +
+        "Revisá y probá también esos lugares; no hace falta explorar el proyecto para encontrarlos.",
+      "",
+      // Con tope: va en cada vuelta del agente (en wa-banking-channel pesaba 4 KB con archivos nuevos que ya están arriba)
+      ...clipLines(impact, 2500, (n) => `- … y ${n} línea(s) más: el resto está en los cambios de arriba`),
+      "",
+    );
+  }
+  if (diff?.trim()) {
+    // Quien revisa o verifica el trabajo de otro: en wa-banking-channel el revisor (Cursor) no usó el mapa ni una vez,
+    // abría ~14 archivos por paso y listaba las herramientas del MCP ~6 veces por paso
+    lines.push(
+      "## Cómo trabajar sin gastar de más",
+      "",
+      "- Empezá por los cambios y por «Qué toca este cambio»: ya tenés qué cambió y dónde se usa. Abrí un archivo solo si eso no alcanza, y por rango de líneas.",
+      "- Para ubicar algo usá las herramientas del MCP `opensoma` antes que buscar a mano: `buscar` (texto en el proyecto), `simbolos` " +
+        "(qué define un archivo), `donde_se_usa` (quién usa algo) y `mapa` (cómo está armado). Ya sabés que existen: no hace falta listarlas.",
+      "",
+    );
+  }
+  lines.push(...feedbackBlock(feedback), closing(outcomes, askable));
+  return lines.join("\n");
+}
+
+/** Paso de cierre (DevOps, documentación…): todo el trabajo ya está integrado. */
+export function closePrompt({ run, role, cwd, feedback, outcomes, askable, tasks, verify, task = null, changed = [] }) {
+  const lines = [
+    `# Sesión ${run.id} — cierre: ${role.id}`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...specBlock(run.spec, role, run),
+    "## Qué ya hizo el equipo",
+    "",
+    "Todas las tareas están terminadas, revisadas e integradas:",
+    "",
+    ...tasks.map((t) => `- ${t.id} — ${t.title}${t.status !== "done" ? ` (${t.status})` : ""}`),
+    "",
+    ...changedBlock(changed),
+    ...(verify ? [`Verificación del proyecto: \`${verify}\` (el orquestador la vuelve a correr después de tu paso).`, ""] : []),
+    ...knownBlock(run),
+    ...workdir(cwd, run.mode === "worktrees" ? `rama \`${run.branch}\`, con todo integrado` : "la carpeta del proyecto, con todo integrado"),
+    `Tu parte es el cierre: ${role.produces.length ? role.produces.join(", ") : role.id}. Trabajá sobre el resultado final, sin reescribir lo que otros ya entregaron.`,
+    "",
+    "Si te falta una herramienta del entorno solo para **verificar** (un programa sin acceso, una herramienta sin instalar, sin red, un servicio externo), **no es un bloqueo**: validá lo que se pueda sin ella (sintaxis, `config`, tests), dejá anotado qué quedó sin verificar y con qué comando, y terminá con `ok`.",
+    "",
+    ...(task
+      ? [
+          `## Tu tarea: ${task.id}`,
+          "",
+          "```",
+          String(task.text ?? "").trim(),
+          "```",
+          "",
+          ...specIndexBlock(run.projectRoot, task.text),
+          "No cambies su estado (lo maneja el orquestador). Al terminar, marcá con `task_edit` (MCP `opensoma`) los criterios de aceptación " +
+            "que cumpliste (los que solo no pudiste verificar por el entorno, dejalos anotados como pendientes de verificar) y contá en tu respuesta qué hiciste (archivos y cómo se verifica). El alcance sale de la tarea, de la " +
+            "especificación, de la arquitectura y de tus skills.",
+        ]
+      : [
+          "Este paso **no tiene una tarea en el tablero**: no la busques ni pidas que la creen. Hacé tu parte directamente " +
+            "sobre el proyecto y contá en tu respuesta qué hiciste (archivos y cómo se verifica). El alcance sale de la especificación, " +
+            "de la arquitectura y de tus skills.",
+        ]),
+    "",
+    ...feedbackBlock(feedback),
+    closing(outcomes, askable),
+  ];
+  return lines.join("\n");
+}
+
+/** Otro rol le hace una pregunta a este: solo responde, no modifica nada. */
+export function answerPrompt({ run, target, asker, question, taskId, cwd, changes }) {
+  return [
+    `# Sesión ${run.id} — consulta para ${target.id}`,
+    "",
+    ...toolHint(target),
+    `El rol **${asker}**${taskId ? ` (trabajando en ${taskId})` : ""} necesita una definición tuya para seguir.`,
+    "",
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...specBlock(run.spec, target, run),
+    ...workdir(cwd, "solo lectura"),
+    "",
+    ...(changes?.trim()
+      ? [`## Lo que lleva hecho ${asker} en ${taskId ?? "su parte"}`, "", "```diff", clip(changes, 20000), "```", ""]
+      : []),
+    "## Pregunta",
+    "",
+    question.trim(),
+    "",
+    "## Cómo responder",
+    "",
+    "- Respondé de forma concreta y accionable, basándote en la especificación y en lo que ya se decidió.",
+    "- Si la especificación no lo define, tomá la decisión que corresponde a tu rol y explicala en una línea.",
+    "- No modifiques archivos ni tareas: solo respondé.",
+    "- Terminá con `RESULTADO: ok`.",
+  ].join("\n");
+}
+
+/**
+ * Dev y revisor no se ponen de acuerdo después de todas las vueltas: un rol de planificación (el tech lead)
+ * decide qué hay que hacer, como haría un líder en un equipo humano.
+ */
+export function arbitrationPrompt({ run, arbiter, task, taskText, reviewer, owner, history, changes, cwd }) {
+  return [
+    `# Sesión ${run.id} — decisión para ${task.id}`,
+    "",
+    ...toolHint(arbiter),
+    `${reviewer} le devolvió la tarea a ${owner} ${history.length} vez/veces y no se ponen de acuerdo. Necesito tu decisión para cerrar la tarea.`,
+    "",
+    "## Tarea",
+    "",
+    "```",
+    String(taskText).trim(),
+    "```",
+    "",
+    ...specBlock(run.spec, arbiter, run),
+    ...workdir(cwd, "solo lectura"),
+    "",
+    "## Historial de devoluciones",
+    "",
+    ...history.flatMap((h) => [
+      `### Ronda ${h.round}: ${h.from} pidió`,
+      "",
+      clip(h.request, 3000),
+      "",
+      ...(h.reply ? [`**Respuesta de ${h.to}:**`, "", clip(h.reply, 3000), ""] : []),
+    ]),
+    ...(changes?.trim() ? ["## Cómo quedó el trabajo de la tarea (cambios)", "", "```diff", clip(changes, 20000), "```", ""] : []),
+    "## Qué tenés que decidir",
+    "",
+    `- Para cada pedido pendiente de ${reviewer}: ¿es necesario para los criterios de aceptación o es un bug? Si no, queda como mejora futura.`,
+    `- Escribí una lista corta y concreta de lo que ${owner} tiene que hacer para cerrar la tarea (puede ser "nada más").`,
+    "- No modifiques archivos ni tareas: solo decidí.",
+    "- Terminá con `RESULTADO: ok`.",
+  ].join("\n");
+}
+
+/**
+ * La entrega se trabó: el revisor (ej. del pull request) siguió pidiendo cambios aunque se corrigió varias veces. El
+ * líder decide si lo pendiente es imprescindible o se entrega así (lo pendiente queda como mejora).
+ */
+export function deliveryArbitrationPrompt({ run, arbiter, reviewer, fixer, history, cwd }) {
+  return [
+    `# Sesión ${run.id} — decisión sobre la entrega`,
+    "",
+    ...toolHint(arbiter),
+    `${reviewer} le pidió cambios a ${fixer} ${history.length} vez/veces en la entrega y no se termina. Necesito tu decisión.`,
+    "",
+    ...specBlock(run.spec, arbiter, run),
+    ...workdir(cwd, "solo lectura"),
+    "",
+    "## Lo que pidió en cada vuelta",
+    "",
+    ...history.flatMap((h) => [`### Vuelta ${h.round}: ${h.from} pidió`, "", clip(h.request, 3000), ""]),
+    "## Qué tenés que decidir",
+    "",
+    "- Revisá en la carpeta si lo que se pide ya está hecho (a veces el revisor repite un pedido ya resuelto).",
+    "- Si lo pendiente es imprescindible (un bug, un problema de seguridad o un criterio de aceptación sin cumplir), " +
+      "listalo concreto y terminá con `RESULTADO: changes_requested`.",
+    "- Si se puede entregar así (lo que falta es una mejora o ya está resuelto), explicá por qué en pocas líneas y terminá " +
+      "con `RESULTADO: ok`: lo pendiente queda anotado como mejora.",
+    "- No modifiques archivos ni tareas: solo decidí.",
+  ].join("\n");
+}
+
+/** De la salida de los tests, lo que sirve para corregir: líneas con fallas/errores y el final. */
+export function testExcerpt(output, maxChars = 10000) {
+  const lines = String(output ?? "").split(/\r?\n/);
+  const signal = /(FAIL|ERROR|FAILED|Tests run:|Failures?:|AssertionError|Exception|expected|but was|BUILD FAILURE|\[ERROR\]|✖|not ok)/i;
+  const picked = new Set();
+  lines.forEach((l, i) => {
+    if (signal.test(l)) for (let j = Math.max(0, i - 1); j <= Math.min(lines.length - 1, i + 2); j++) picked.add(j);
+  });
+  for (let i = Math.max(0, lines.length - 40); i < lines.length; i++) picked.add(i);
+  const out = [];
+  let last = -2;
+  for (const i of [...picked].sort((a, b) => a - b)) {
+    if (i !== last + 1 && out.length) out.push("…");
+    out.push(lines[i]);
+    last = i;
+  }
+  const text = out.join("\n");
+  return text.length <= maxChars ? text : `…\n${text.slice(-maxChars)}`;
+}
+
+function clip(text, max) {
+  return text.length <= max ? text : `${text.slice(0, max)}\n… (diff recortado: ${text.length - max} caracteres más)`;
+}
+
+/**
+ * Tests que fallaron, según la salida de la verificación (Maven/Surefire, Gradle, JUnit, Jest, pytest…).
+ * @param {string} output
+ * @returns {string[]}
+ */
+export function failingTests(output) {
+  const found = new Set();
+  for (const raw of String(output ?? "").split(/\r?\n/)) {
+    const l = raw.replace(/\x1b\[[0-9;]*m/g, "");
+    // Surefire: "com.x.FooTest.metodo(…)[2] -- Time elapsed: 0.03 s <<< FAILURE!"
+    let m = l.match(/([\w$.]+\.[\w$]+)(?:\([^)]*\))?(?:\[\d+\])?\s+--\s+Time elapsed.*<<<\s*(FAILURE|ERROR)!/);
+    // Resumen de Maven: "[ERROR]   FooTest.metodo:101 mensaje"
+    if (!m) m = l.match(/^\[ERROR\]\s{2,}([\w$]+\.[\w$]+(?:\[[^\]]*\])?):\d+/);
+    // Gradle: "FooTest > metodo() FAILED"
+    if (!m) m = l.match(/^\s*([\w$.]+ > .+?) FAILED\s*$/);
+    // pytest: "FAILED tests/test_x.py::test_y"
+    if (!m) m = l.match(/^FAILED\s+(\S+::\S+)/);
+    if (m) found.add(m[1].replace(/^(?:[a-z_][\w]*\.)+(?=[A-Z])/, ""));
+  }
+  return [...found];
+}
+
+/** Resumen corto de una verificación que falló: qué tests y las líneas que importan (para el estado y el panel). */
+export function verifySummary(output) {
+  const tests = failingTests(output);
+  const excerpt = testExcerpt(output, 1500);
+  return tests.length ? `Fallan: ${tests.join(", ")}\n${excerpt}` : excerpt;
+}
+
+/** La verificación final falló sobre todo lo integrado: un dev la corrige ahí mismo. */
+export function finalFixPrompt({ run, role, cwd, command, output, attempt, feedback, outcomes, askable }) {
+  const tests = failingTests(output);
+  return [
+    `# Sesión ${run.id} — verificación final — corrección (intento ${attempt})`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...workdir(cwd, "la rama con todo el trabajo del equipo integrado"),
+    "",
+    `Todas las tareas están hechas e integradas, pero la verificación del proyecto (\`${command}\`) **falla** sobre el resultado final.`,
+    ...(tests.length ? ["", `Tests que fallan: ${tests.map((t) => `\`${t}\``).join(", ")}.`] : []),
+    "",
+    "```",
+    testExcerpt(output),
+    "```",
+    "",
+    "Encontrá la causa y corregila **sin romper lo que hizo el resto del equipo**. Si un test falla por algo del entorno o del " +
+      "tiempo (por ejemplo, compara dos instantes que pueden ser iguales, depende del orden o de datos que se repiten), hacelo " +
+      "determinístico: no lo borres ni lo desactives. Corré la verificación hasta que pase y contá qué cambiaste.",
+    "No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
+    "",
+    ...feedbackBlock(feedback),
+    closing(outcomes, askable),
+  ].join("\n");
+}
+
+/** Líneas `ENTREGABLE: <link o ruta>` de la respuesta de un rol de entrega. */
+export function parseDeliverables(text) {
+  return [...String(text ?? "").matchAll(/^\s*\**ENTREGABLE:?\**:?\s*(.+?)\s*$/gim)].map((m) => m[1].replace(/^`|`$/g, "").trim()).filter(Boolean);
+}
+
+/** Paso de entrega (stage: publish): todo está terminado, verificado y guardado; el rol lo publica o lo envía. */
+export function publishPrompt({ run, role, cwd, feedback, outcomes, askable, tasks, verify, report, deliverables = [], task = null, approvedAfter = null }) {
+  const data = [
+    `- Carpeta de trabajo: \`${cwd}\``,
+    ...(run.branch && run.branch !== run.baseBranch ? [`- Rama con todo el trabajo de la corrida: \`${run.branch}\` (creada desde \`${run.baseBranch}\`), con todo commiteado`] : []),
+    ...(run.branch && run.branch === run.baseBranch ? [`- La corrida trabajó directo sobre \`${run.baseBranch}\` (sin rama propia)`] : []),
+    ...(report ? [`- Informe de la entrega: \`${report}\``] : []),
+    ...(verify ? [`- Verificación final (\`${verify.command}\`): ${verify.ok ? "pasa" : verify.ok === false ? "falla" : "sin correr"}`] : []),
+    ...deliverables.map((d) => `- Ya entregado por ${d.role}: ${d.value}`),
+  ];
+  return [
+    `# Sesión ${run.id} — entrega: ${role.id}`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...specBlock(run.spec, role, run),
+    "## Qué ya hizo el equipo",
+    "",
+    "Todo el trabajo está terminado, revisado y verificado:",
+    "",
+    ...tasks.map((t) => `- ${t.id} — ${t.title}${t.status !== "done" ? ` (${t.status})` : ""}`),
+    "",
+    "## Datos de la corrida",
+    "",
+    ...data,
+    "",
+    `Tu parte es la entrega: ${role.produces.length ? role.produces.join(", ") : role.id}. Seguí tus skills y tus reglas. El trabajo ya está ` +
+      "guardado: **no modifiques archivos del proyecto**." +
+      (task ? ` Tu tarea en el tablero es \`${task.id}\`: marcá sus criterios con task_edit a medida que los cumplas.` : " Este paso no tiene una tarea en el tablero: no la busques."),
+    "",
+    ...(task?.text ? ["## Tu tarea", "", "```", String(task.text).trim(), "```", ""] : []),
+    ...(approvedAfter
+      ? [
+          `**La persona ya aprobó en la app lo que entregó ${approvedAfter}**: la sesión frenó y siguió recién con su aprobación. ` +
+            "Esa es la autorización explícita para tu paso: hacelo sin volver a preguntarle.",
+          "",
+        ]
+      : []),
+    "Por cada cosa que entregues (un link, un archivo, un envío) escribí una línea `ENTREGABLE: <link o ruta>` en tu respuesta.",
+    "",
+    ...deliveryThreadsBlock(run),
+    "Si revisás la entrega y señalás puntos que **no** la bloquean (mejoras, hallazgos menores), creá además una tarea por " +
+      `cada uno en el tablero (\`task_create\`, etiquetas \`run:${run.id}\` y \`pendiente\`, sin \`role:\`): quedan anotados para ` +
+      "otra sesión y no frenan esta.",
+    "",
+    ...feedbackBlock(feedback),
+    closing(outcomes, askable),
+  ].join("\n");
+}
+
+/**
+ * Hilos de revisión al volver a entregar: si lo publicado tiene comentarios (un pull request), se contesta en cada uno qué
+ * se cambió y quien revisa cierra los que comprueba arreglados. Antes quedaban abiertos aunque estuvieran corregidos y
+ * aprobados (wa-banking-channel, PRs de H8 y H9).
+ */
+function deliveryThreadsBlock(run) {
+  const fixes = (run.deliveryHistory ?? []).filter((h) => h.by);
+  const pr = run.prReview?.prs?.length ? run.prReview : null;
+  if (!fixes.length && !pr) return [];
+  const lines = ["## Comentarios de revisión a responder y cerrar", ""];
+  if (pr) {
+    lines.push(
+      `Esta sesión atendió la revisión de ${pr.prs.map((p) => `PR #${p.number} (${p.url})`).join(", ")}; cada hilo pendiente, con su ` +
+        `id, está en \`${pr.file}\`.`,
+      "",
+    );
+  }
+  for (const h of fixes) {
+    lines.push(`### ${h.from} pidió cambios (ronda ${h.round}) y ${h.by ?? "el equipo"} respondió`, "", "```", (h.reply ?? "").trim() || "(no dejó detalle)", "```", "");
+  }
+  lines.push(
+    "- Si tu parte es **publicar** (abrir o actualizar el pull request): en cada hilo de la revisión respondé, en una línea, " +
+      "qué se cambió y dónde (`gh api graphql` con `addPullRequestReviewThreadReply`, usando el id del hilo).",
+    "- Si tu parte es **revisar**: comprobá cada punto en el código. Cerrá los hilos que quedaron arreglados " +
+      "(`resolveReviewThread` con su id) y respondé en los que no, diciendo qué falta.",
+    "",
+  );
+  return lines;
+}
+
+/** Un rol de la entrega (ej. la revisión del pull request) pidió cambios: quien corresponde los aplica sobre lo integrado. */
+export function deliveryFixPrompt({ run, role, cwd, from, text, attempt, feedback, outcomes, askable }) {
+  return [
+    `# Sesión ${run.id} — entrega — cambios pedidos por ${from} (intento ${attempt})`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...workdir(cwd, "la rama con todo el trabajo del equipo integrado"),
+    "",
+    `El trabajo ya estaba terminado y entregado, pero **${from}** lo revisó y pidió cambios:`,
+    "",
+    "```",
+    String(text ?? "").trim().slice(0, 12000),
+    "```",
+    "",
+    "Aplicá los cambios que correspondan (los bloqueantes primero) sin romper lo que hizo el resto del equipo, y corré la " +
+      "verificación del proyecto. Si algún pedido no corresponde (contradice la especificación o las reglas), explicá por qué " +
+      "en tu respuesta en vez de aplicarlo. No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
+    "",
+    ...feedbackBlock(feedback),
+    closing(outcomes, askable),
+  ].join("\n");
+}

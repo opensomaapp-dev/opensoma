@@ -1,0 +1,73 @@
+# 14 · A session's failures and how they are recovered
+
+A session **is never lost**: each step is saved (git or the folder's versions), the state lives in
+`.opensoma/runs/<id>/state.json` and it can always be resumed from the last finished step. This document lists
+everything that can stop a session, what opensoma does on its own and what the person can do to unblock it.
+
+Everything is **agnostic**: it talks about roles, tasks, verification and delivery. It applies the same to a software
+team, a law firm, a marketing agency or any other area.
+
+## What opensoma does on its own (without stopping the session)
+
+| Situation | What it does | Where |
+|-----------|----------|-------|
+| The tool ran out of plan | Passes the same step to the role's next tool; if they are all exhausted, waits for it to renew | `engine.mjs` → `tool_limit`, `waiting_limit` |
+| The provider's momentary limit | Waits a couple of minutes and retries with the same one (up to 2 times) | `limits.mjs` → `detectUsageLimit` |
+| The tool's session expired or never started (e.g. Qwen without `/auth`: "No auth type is selected") | Does not use it again in this session and continues with the fallback, without retrying; the notice says how to sign in (`LOGIN_HINT`, which takes the catalog's `login` for the experimental ones) | `limits.mjs` → `detectAuthFailure`, `tool_no_session` |
+| Hung (without activity), too slow or opening console windows | Cuts it and continues with the fallback; in the role's next steps it goes last | `tool_idle`, `tool_slow`, `console_storm` |
+| An error that is not fixed by retrying (model without tools, nonexistent model, permission rejected) | Continues with the fallback without repeating the same error. OpenCode and Kilo hide it in an `"Unexpected server error … ref"`: they run with `--print-logs` and the cause is read from that line (e.g. a free model OpenRouter withdrew) | `limits.mjs` → `detectConfigFailure`, `runners.mjs` → `opencodeCause`, `tool_failed` |
+| The tool's failure without a known cause (it crashed, internal error) | Retries once with the same one; if it repeats, continues with the fallback | `engine.mjs` → `tool_failed` |
+| The role runs out of tools that work (all failed, without a session, hung or without usage) | **Rescue:** adds the tools that have been working well in this session, with the model they worked with (the most recent first); if none has worked yet, the installed ones in fallback order. Only if none is left does the step fail | `engine.mjs` → `rescue`, `tool_rescue` |
+| A local model that does not finish its part | Escalates to the fallback tool | `local_escalated` |
+| A reviewer and whoever did the work do not agree | Escalates to a more capable role or arbitrates | `strongerRole`, `deliveryDecision` |
+| Whoever builds the tasks says «nothing pending», but the "done" work was written by this same session (e.g. the architect wrote the docker-compose) | It is asked once to create the tasks to test and deliver it: otherwise, the session ended without testing, reviewing or opening the PR | `engine.mjs` (`nothingMadeHere`), `workspace` → `changedSince` |
+| Codex finishes "well" but saying its sandbox did not let it use Docker (e.g. "permission denied to the dockerDesktopLinuxEngine pipe") | That role continues without a sandbox (`state.hostAccess`) and the step is repeated once: otherwise, QA skipped everything and the report tested nothing | `engine.mjs` → `DOCKER_SANDBOX_TEXT` |
+| Conflicts when integrating files that regenerate on their own | Resolves them | `git.mjs` → `resolveRegenerable` |
+| A task asks to integrate a branch (`integrar:<branch>`) and it clashes | The role receives the conflicts marked; opensoma closes the merge when saving | `engine.mjs` → `integrateRef`, `branch_integrated` |
+| An integration conflict the dev solved by joining both versions | The task is integrated without repeating tester or reviewer | `git.mjs` → `onlyCombined`, `merge_combined` |
+| An agent asks something to another role or to the person | Takes the question and comes back with the answer | `RESULTADO: pregunta` |
+| Whoever builds the tasks checks and there is nothing to do | It finishes well (`nada_pendiente`); with the specification in Notion, only if it read it | `RESULT_NOTHING` |
+
+## When the session stops: diagnosis and actions
+
+`src/run/recovery.mjs` → `diagnoseRun(projectRoot, id)` says **what happened, where** (planning role, tasks, closing or
+delivery) and **which actions** unblock it. The app shows it (the session → «Cómo seguir», How to continue), the phone
+and the session's log (`cli.log`).
+
+| `kind` | What happened | Actions |
+|--------|----------|----------|
+| `bloqueado` (blocked) | A role answered that it cannot continue: almost always a piece of data, an access or a decision is missing | Hint to the role and resume · another tool |
+| `tareas` (tasks) | Tasks were left unfinished: it does not move to closing or delivery with work halfway | Hint to a task (or to all) · **skip** the one no longer needed · another tool · resume |
+| `plan` | Whoever builds the tasks did not create any | Run again from that role with a hint · another tool |
+| `nada_pendiente` (nothing pending) | It said everything was done: **it is not a failure**, the session finished well (the panel shows it in green with what it checked) | Optional, in case something was missing after all: run again from that role with a hint · another tool |
+| `herramienta` (tool) | The step failed and the fallback was not enough | Another tool or model for the role · resume |
+| `sesion` / `instalar` (session / install) | None of the role's tools has a session or is installed | Sign in · another tool · resume |
+| `integracion` (integration) | An integration (Notion, Penpot…) does not answer: expired key or access | Reconnect · resume |
+| `presupuesto` (budget) | The session's step cap was reached (`limits.max_steps`; there is no longer a dollar cap) | Raise the cap (team editor → Limits) · resume |
+| `detenida` (stopped) | The person stopped it (or it was left ready to run again from a role) | Resume · hint · another tool |
+| `interno` (internal) | opensoma failed, not an agent | Resume |
+| `cortada` (cut) | The process was cut (Studio was closed, the PC was turned off) | Resume |
+
+### The actions
+
+- **Resume** (`engine.resume`): continues from where it was left. The blocked tasks are retried with new attempts and
+  whoever works on them receives the reason they got stuck.
+- **Hint** (`recovery.addGuidance`): a text from the person that reaches the role that stopped on its next step (or
+  whoever works on the indicated task; without a task, all the ones left unfinished). It goes as a send-back from
+  `persona (al retomar)` (person, on resuming), the same as a reviewer's.
+- **Another tool for the role** (`engine.setRunRoleOverride`): tool and model only for this session, in
+  `.opensoma/runs/<id>/roles.json` (`team.yaml` is not touched). Also with the session running, for any role that is
+  not working: its next step already goes with the new one (the engine takes it on each step and the panel compiles its
+  agent at that moment). It goes in its own file because the orchestrator rewrites `state.json` all the time.
+- **Run again from a planning role** (`engine.prepareRerunFrom`): moves the session back to that role (without its
+  earlier send-backs or approvals) and it is resumed.
+- **Skip a task** (`recovery.skipTask`): counts as finished (`skipped: true`) so the session can continue to closing
+  and delivery. It is noted in the task, on the board and in the report («salteada», skipped).
+
+## Rules for whoever touches the engine
+
+- **Never** leave a session in a state it cannot get out of: every `stop(state, "failed" | "blocked", …)` has to fall
+  into some `diagnoseRun` `kind` with at least one action. If you add a new reason, add it there and to
+  `test/recovery.test.mjs`.
+- The reason (`state.reason`) is for the person: say what happened and what to do, without jargon from a single area.
+- What an agent is told when resuming goes through `feedback` (the role's or the task's), never rewriting its prompt.

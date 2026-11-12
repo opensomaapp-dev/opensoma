@@ -1,0 +1,183 @@
+# 16. Vincular tus PCs (los «pisos»)
+
+Si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), cada PC puede **mirar** las sesiones de
+las otras: en el **Inicio** de Studio aparecen en **Otros pisos**, y en la **Oficina** podés pasar a la oficina de otra
+PC con el selector **Piso**. Desde otra PC **solo se mira**: aprobar, responder o chatear se hace en esa PC o desde el
+celular.
+
+Las PCs se unen por tu **cuenta de opensoma**: entrás con **el mismo email** en cada una. Todo pasa por el puente de
+opensoma publicado en Cloudflare: **no hace falta levantar nada local**.
+
+Tiempo: **20 minutos** la primera vez (la parte 1 se hace una sola vez); **2 minutos** por cada PC después.
+
+---
+
+## Qué necesitás
+
+| Qué | Para qué |
+|---|---|
+| **Studio en la versión nueva en cada PC** (el instalador armado desde `D:\Workspaces\opensoma`, o `npm run desktop` desde esa carpeta) | Las versiones anteriores no tienen los pisos |
+| **Studio abierto en las PCs que querés mirar** | Una PC con Studio cerrado aparece como «Sin conexión» |
+| Una cuenta de **Resend** (gratis) | Manda el código de entrada por email (parte 1) |
+| Acceso a la cuenta de **Cloudflare** del puente | Para publicar el puente (parte 1) |
+| Un email que puedas leer | El de tu cuenta de opensoma |
+
+> **Mientras no haya dominio propio**, Resend solo manda emails **a la dirección con la que creaste la cuenta de
+> Resend**. Para las demos: creá la cuenta de Resend con el email que vas a usar en todas las PCs.
+
+---
+
+## Parte 1 — Preparar el puente (una sola vez)
+
+El puente publicado tiene que estar en la versión con pisos y tener la clave de Resend. Si ya lo hiciste, saltá a la
+parte 2.
+
+### 1.1 Crear la clave de Resend
+
+1. Entrá a **https://resend.com/signup** y creá la cuenta con **el email que vas a usar en las demos**. Confirmá el
+   email.
+2. En Resend: **API Keys → Create API Key**:
+   - **Name:** `opensoma-puente`;
+   - **Permission:** **Sending access**;
+   - **Domain:** *All domains*.
+3. Copiá la clave (empieza con `re_`). **Se muestra una sola vez**. No la pegues en ningún archivo ni en el chat.
+
+### 1.2 Entrar a Cloudflare desde la PC
+
+En **PowerShell**:
+
+```powershell
+cd D:\Workspaces\opensoma\mobile\bridge
+```
+
+```powershell
+npm install
+```
+
+```powershell
+npx wrangler whoami
+```
+
+Tiene que mostrar la cuenta de Cloudflare del puente (la del producto). Si dice que no estás conectado, o muestra
+otra cuenta:
+
+```powershell
+npx wrangler login
+```
+
+Se abre el navegador: entrá con la cuenta del puente y tocá **Allow**. Repetí `npx wrangler whoami` para comprobar.
+
+### 1.3 Cargar la clave de Resend en el puente
+
+```powershell
+npx wrangler secret put RESEND_API_KEY
+```
+
+La terminal pregunta el valor: **pegá la clave de 1.1** (clic derecho para pegar) y Enter. Queda cifrada en Cloudflare.
+
+**Verificación:**
+
+```powershell
+npx wrangler secret list
+```
+
+Tiene que aparecer `RESEND_API_KEY` (solo el nombre: el valor nunca se muestra).
+
+### 1.4 Publicar el puente en la versión nueva
+
+```powershell
+npm run deploy
+```
+
+Al terminar muestra la dirección: `https://opensoma-puente.opensoma-app.workers.dev`. No cambia, y los celulares que ya
+estaban vinculados siguen vinculados.
+
+**Verificación:** abrí en el navegador
+
+```
+https://opensoma-puente.opensoma-app.workers.dev/salud
+```
+
+Tiene que mostrar `{"ok":true,"servicio":"opensoma-puente"}`.
+
+---
+
+## Parte 2 — Entrar con tu cuenta en cada PC
+
+Repetilo en **cada** PC, con **el mismo email**.
+
+1. Abrí **opensoma Studio** (la versión nueva). **Sin** la variable `OPENSOMA_PUENTE`: así usa el puente publicado.
+2. Abrí cualquier proyecto.
+3. **Configuración → Mobile**.
+4. En **Tu cuenta de opensoma: tus PCs y el celular**, esperá que diga **Conectado** (en verde).
+5. Escribí tu email → **Enviarme el código**.
+6. Te llega un email «Tu código de opensoma» con 6 dígitos (la primera vez, mirá en spam). Escribilo → **Entrar**.
+
+**Verificación:** dice *«Entraste como tu@email.com»*.
+
+> El código vence a los **10 minutos**, sirve **una vez** y se pueden pedir **5 por hora** por email. Si pedís otro,
+> usá siempre el último.
+
+---
+
+## Parte 3 — Ver las otras PCs
+
+Con Studio abierto en al menos dos PCs que ya entraron con tu cuenta:
+
+| Dónde | Qué tenés que ver |
+|---|---|
+| **Inicio** de Studio → **Otros pisos** | Las otras PCs con su nombre y su estado (**En línea**, **N trabajando** o **Sin conexión**), y debajo, las sesiones que están trabajando con su avance |
+| **Oficina** → selector **Piso** (arriba, a la izquierda) | «Piso: esta PC» y una opción por cada otra PC. Al elegir una aparece **Solo mirar**; si esa PC tiene varios proyectos, un segundo selector para elegir cuál |
+| **Configuración → Mobile → Celulares y PCs vinculados** (en la PC mirada) | La PC que la mira, como **otra PC · solo mira**. Ahí mismo se puede desvincular |
+
+Tocá una sesión en **Otros pisos**: se abre en la Oficina de esa PC (necesitás tener al menos un proyecto en esta PC
+para abrir la Oficina).
+
+> «Otros pisos» se refresca solo cada minuto (cada 20 segundos si alguna sesión trabaja). Si recién entraste en otra PC
+> y no aparece, esperá un minuto o abrí de nuevo el Inicio.
+
+---
+
+## Guion para una demo
+
+1. Antes: Studio abierto y con la cuenta iniciada en todas las PCs (parte 2), y en cada una un proyecto.
+2. En la **PC 2**: lanzá una sesión (Sesiones → Nueva sesión) con una orden corta.
+3. En la **PC 1**: mostrá **Inicio → Otros pisos**: la PC 2 aparece con «1 trabajando» y el avance de la sesión.
+4. Tocá la sesión: se abre la **Oficina** de la PC 2 con **Solo mirar**. Se ven los robots trabajando, el pizarrón, las
+   pantallas y, al terminar, el fin de nivel.
+5. Para mostrar que «solo mira»: en la PC 1 no aparecen «Cómo seguir», la consola de acciones, el chat ni «Nueva
+   sesión»; si la sesión de la PC 2 espera una aprobación, se aprueba en la PC 2 o desde el celular.
+
+> Para practicar la demo sin gastar en las herramientas de IA: en la Oficina, **Demo** muestra un equipo inventado
+> (solo en la PC propia: la demo no se mira desde otro piso).
+
+---
+
+## Salir o desvincular
+
+| Qué querés | Dónde |
+|---|---|
+| Que una PC deje de mirar a otra | En la PC mirada: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** en la fila «otra PC · solo mira» |
+| Sacar una PC de tu cuenta | En esa PC: **Configuración → Mobile → Tu cuenta de opensoma → Cerrar sesión** (deja de ver y de ser vista) |
+
+---
+
+## Problemas frecuentes
+
+| Qué pasa | Qué hacer |
+|---|---|
+| No aparece la sección **Tu cuenta de opensoma** en Mobile | Esa PC tiene una versión vieja de Studio: instalá o abrí la versión nueva |
+| La cuenta dice **Desconectado** o **Sin conexión** | ¿Hay internet? ¿Abriste Studio con la variable `OPENSOMA_PUENTE` puesta? Cerralo y abrilo sin ella |
+| **«El puente no tiene configurado el envío de emails (falta RESEND_API_KEY)»** | Falta la parte 1.3 |
+| **«No se pudo mandar el email (403…)»** | El email que escribiste no es el de la cuenta de Resend (sin dominio propio, Resend solo manda a ese). Usá ese email |
+| El email no llega | Mirá en spam. En resend.com → **Emails** ves si salió y por qué falló |
+| **«Pediste muchos códigos»** | Límite de 5 por hora por email: esperá |
+| **«El código venció»** / **«Código incorrecto»** | Pedí uno nuevo y usá el último |
+| La cuenta entra pero **Otros pisos** dice «Ninguna vinculada» | La otra PC no entró con el **mismo** email, o tiene Studio cerrado. Esperá un minuto (se refresca solo) |
+| La otra PC aparece **Sin conexión** | Studio está cerrado en esa PC, la PC se suspendió o no tiene internet |
+| Aparece la PC pero dice **«Desde otra PC solo se puede mirar»** al tocar algo | Es lo esperado: desde otro piso no se aprueba, ni se responde, ni se chatea |
+| Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |
+| Studio dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |
+
+Cómo funciona por dentro (cuentas, visor, lista cerrada): [Puente de opensoma, 3.7 bis](../celular/puente-opensoma.md).
+Puente propio en tu cuenta de Cloudflare: [documento 8](08-celular-puente.md).

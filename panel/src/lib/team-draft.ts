@@ -1,0 +1,320 @@
+import { needsToolLogin } from "@opensoma/lib/mcp-login-hosts.mjs";
+import type { McpYaml, RolePreset, RoleYaml, Stage, TeamEditorData, TeamYaml, ToolId } from "@/types/team";
+import { tr } from "@/i18n/text";
+
+/**
+ * Modelo del editor: el usuario ordena roles por etapa y marca aprobaciones/devoluciones;
+ * el flujo, produces/consumes y las etapas del team.yaml se deducen de ese orden.
+ */
+
+export type RoleDraft = {
+  key: string;
+  id: string;
+  stage: Stage;
+  tool: ToolId;
+  model: string;
+  base: string;
+  prompt: string;
+  skills: string[];
+  rules: string[];
+  /** Plantillas propias del rol (además de las que recibe por su base y sus skills). */
+  templates: string[];
+  inherit: boolean;
+  replicas: number;
+  access: "read-only" | "write";
+  mcp: string[];
+  gate: boolean;
+  returnsTo: string | null;
+  /** Área o responsabilidad: el tech lead la usa para asignar tareas (ej. "servicio users en services/users"). */
+  description: string;
+  /** Especialidad (backend, frontend…): los packs de otra especialidad no le llegan. Vacío = recibe todos. */
+  area: string;
+  /** Desarrollador: recibe tareas del tablero. Puede haber varios (backend, frontend, uno por servicio…). */
+  receivesTasks: boolean;
+  /** Respaldo si su herramienta se queda sin uso: null = cualquier otra instalada (automático). */
+  fallback: ToolId[] | null;
+  /** A quién puede consultar: null = automático (planificación + compañeros de su etapa). */
+  consult: string[] | null;
+  /** Desactivado: queda en el equipo (ej. un agente del pack que no vas a usar) pero no trabaja. */
+  enabled: boolean;
+};
+
+/** `returnsTo` especial: la devolución vuelve al desarrollador que hizo la tarea. */
+export const RETURN_TO_DEV = "@dev";
+
+export type McpDraft = {
+  key: string;
+  name: string;
+  /** command: servidor local · url: remoto con token · oauth: remoto con login */
+  /** tool: remoto con el login de cada herramienta (ej. Figma, que no acepta el de opensoma) */
+  kind: "command" | "url" | "oauth" | "tool";
+  command: string;
+  args: string;
+  url: string;
+  env: { k: string; v: string }[];
+};
+
+export type TeamDraft = {
+  name: string;
+  /** Packs de los que toma lo suyo el equipo (null o vacío: todos los instalados). */
+  packs?: string[] | null;
+  verify: string;
+  maxCost: string;
+  maxAttempts: string;
+  maxParallel: string;
+  /** Tope de pasos de agentes por corrida: el freno de la sesión (ya no hay tope en dólares). */
+  maxSteps: string;
+  idleMinutes: string;
+  /** Tope de minutos por paso (vacío: 30 para tareas, 15 para el resto) */
+  stepMinutes: string;
+  /** Si una herramienta se queda sin uso: seguir con otra (auto) o esperar (off). */
+  failover: "auto" | "off";
+  /** Ollama: dirección del servidor (vacío = esta PC) y modelo por defecto. */
+  ollamaUrl: string;
+  ollamaModel: string;
+  mcp: McpDraft[];
+  roles: RoleDraft[];
+};
+
+let seq = 0;
+export const newKey = () => `k${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+export const STAGE_LABEL: Record<Stage, { title: string; hint: string }> = {
+  plan: { title: tr("Planificación"), hint: tr("Trabajan una vez, en orden, antes de las tareas: entender el pedido, planificar y armar las tareas.") },
+  task: { title: tr("Por cada tarea"), hint: tr("Cada tarea la toma quien la ejecuta y después pasa por los demás roles de la etapa (control, revisión…). Con réplicas trabajan varias a la vez.") },
+  close: { title: tr("Cierre"), hint: tr("Trabajan al final, con todo el trabajo terminado e integrado.") },
+  publish: { title: tr("Entrega"), hint: tr("Después de la verificación final, con todo terminado: publican o envían el resultado.") },
+};
+
+export type Preset = RolePreset;
+
+/** Rol vacío para armar a mano (sin agente base). */
+export function customPreset(stage: Stage): Preset {
+  return { label: tr("Rol personalizado"), id: "rol", stage, base: "", skills: [], replicas: 1, access: "write", toolPref: ["claude-code", "codex", "cursor", "opencode", "kiro", "copilot"] };
+}
+
+/** Notion con login (OAuth): sin tokens a mano. */
+export const NOTION_MCP: Omit<McpDraft, "key"> = {
+  name: "notion",
+  kind: "oauth",
+  command: "",
+  args: "",
+  url: "https://mcp.notion.com/mcp",
+  env: [],
+};
+
+export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken: string[], mcpNames: string[]): RoleDraft {
+  let id = p.id;
+  for (let i = 2; taken.includes(id); i++) id = `${p.id}-${i}`;
+  const tool = p.toolPref.find((t) => tools[t]) ?? p.toolPref[0];
+  return {
+    key: newKey(),
+    id,
+    stage: p.stage,
+    tool,
+    // Cursor en modo auto: elige el modelo de cada paso según el plan
+    // Cursor y Kiro en modo auto: eligen el modelo de cada paso
+    model: tool === "cursor" || tool === "kiro" || tool === "copilot" ? "auto" : "",
+    base: p.base,
+    prompt: "",
+    skills: [...p.skills],
+    rules: [],
+    templates: [],
+    inherit: true,
+    replicas: p.replicas,
+    access: p.access,
+    mcp: (p.mcp ?? []).filter((m) => mcpNames.includes(m)),
+    gate: Boolean(p.gate),
+    returnsTo: p.returnsTo ?? null,
+    description: p.description ?? "",
+    area: p.area ?? "",
+    receivesTasks: Boolean(p.receivesTasks),
+    fallback: null,
+    consult: null,
+    enabled: true,
+  };
+}
+
+/** Copia de un rol con otro nombre (para especializarla: otro servicio, otra herramienta, otras skills). */
+export function duplicateRole(r: RoleDraft, taken: string[]): RoleDraft {
+  const stem = r.id.replace(/-\d+$/, "");
+  let id = `${stem}-2`;
+  for (let i = 3; taken.includes(id); i++) id = `${stem}-${i}`;
+  return { ...r, key: newKey(), id, skills: [...r.skills], rules: [...r.rules], templates: [...r.templates], mcp: [...r.mcp], gate: false };
+}
+
+// ─── team.yaml ↔ borrador ───────────────────────────────────────────────────
+
+export function draftFromEditor(data: TeamEditorData, fallbackName: string): TeamDraft | null {
+  const t = data.team;
+  if (!t?.roles) return null;
+  const ids = data.order.length ? data.order : Object.keys(t.roles);
+  const devIds = new Set(ids.filter((id) => t.roles[id]?.consumes?.includes("tasks")));
+  const loops = new Map<string, string>();
+  for (const item of t.flow ?? []) {
+    if (typeof item === "object") {
+      const [k, v] = Object.entries(item)[0] ?? [];
+      const m = k?.match(/^\s*([\w-]+)\s*->\s*([\w-]+)\s*$/);
+      // Devolver a un desarrollador = al que hizo la tarea
+      if (m && v?.when) loops.set(m[1], devIds.has(m[2]) ? RETURN_TO_DEV : m[2]);
+    }
+  }
+  const gates = new Set((t.gates ?? []).map((g) => g.after));
+  const roles: RoleDraft[] = ids
+    .filter((id) => t.roles[id])
+    .map((id) => {
+      const r = t.roles[id];
+      return {
+        key: newKey(),
+        id,
+        stage: r.stage ?? data.stages[id] ?? "task",
+        // tool: ollama (formato anterior) = OpenCode con un modelo local
+        tool: r.tool === "ollama" ? "opencode" : r.tool,
+        model: r.tool === "ollama" ? `ollama/${r.model ?? t.ollama?.model ?? ""}`.replace(/^ollama\/ollama\//, "ollama/") : (r.model ?? ""),
+        base: r.base ?? "",
+        prompt: r.prompt ?? "",
+        skills: r.skills ?? [],
+        rules: (r.rules ?? []).map((x) => (x.endsWith(".md") ? x : `${x}.md`)),
+        templates: r.templates ?? [],
+        inherit: r.inherit ?? true,
+        replicas: r.replicas ?? 1,
+        access: r.access ?? "read-only",
+        mcp: r.mcp ?? [],
+        gate: gates.has(id),
+        returnsTo: loops.get(id) ?? null,
+        description: r.description ?? "",
+        area: r.area ?? "",
+        receivesTasks: devIds.has(id),
+        fallback: r.fallback ?? null,
+        consult: r.consult ?? null,
+        enabled: r.enabled !== false,
+      };
+    });
+  const verify = typeof t.verify === "string" ? t.verify : (t.verify?.command ?? "");
+  return {
+    name: t.name ?? fallbackName,
+    verify,
+    maxCost: String(t.limits?.max_cost_usd ?? ""),
+    maxAttempts: String(t.limits?.max_attempts_per_task ?? 3),
+    maxParallel: String(t.limits?.max_parallel ?? 2),
+    maxSteps: String(t.limits?.max_steps ?? 150),
+    idleMinutes: String(t.limits?.idle_minutes ?? 10),
+    stepMinutes: t.limits?.step_minutes ? String(t.limits.step_minutes) : "",
+    failover: t.failover === "off" ? "off" : "auto",
+    packs: Array.isArray(t.packs) ? t.packs : null,
+    ollamaUrl: t.ollama?.url ?? "",
+    ollamaModel: t.ollama?.model ?? "",
+    mcp: Object.entries(t.mcp ?? {}).map(([name, s]) => ({
+      key: newKey(),
+      name,
+      kind: s.auth === "tool" || (s.auth === "oauth" && s.url && needsToolLogin(s.url)) ? "tool" : s.auth === "oauth" ? "oauth" : s.url ? "url" : "command",
+      command: s.command ?? "",
+      args: (s.args ?? []).join(" "),
+      url: s.url ?? "",
+      env: Object.entries(s.env ?? s.headers ?? {}).map(([k, v]) => ({ k, v })),
+    })),
+    roles,
+  };
+}
+
+export function draftToYaml(d: TeamDraft): TeamYaml {
+  const byStage = (s: Stage) => d.roles.filter((r) => r.stage === s);
+  const plan = byStage("plan");
+  const task = byStage("task");
+  const close = byStage("close");
+  const publish = byStage("publish");
+
+  const roles: Record<string, RoleYaml> = {};
+  const put = (r: RoleDraft, produces: string[], consumes: string[]) => {
+    const y: RoleYaml = { tool: r.tool, stage: r.stage };
+    if (r.base) y.base = r.base;
+    if (r.model.trim()) y.model = r.model.trim();
+    if (r.skills.length) y.skills = r.skills;
+    if (r.rules.length) y.rules = r.rules;
+    if (r.templates.length) y.templates = r.templates;
+    if (!r.inherit) y.inherit = false;
+    if (!r.enabled) y.enabled = false;
+    if (r.mcp.length) y.mcp = r.mcp;
+    if (r.fallback) y.fallback = r.fallback.filter((t) => t !== r.tool);
+    if (r.consult) y.consult = r.consult.filter((x) => x !== r.id && d.roles.some((o) => o.id === x));
+    if (r.description.trim()) y.description = r.description.trim();
+    if (r.area.trim()) y.area = r.area.trim().toLowerCase();
+    if (consumes.includes("tasks") && r.replicas > 1) y.replicas = r.replicas;
+    y.access = r.access;
+    if (produces.length) y.produces = produces;
+    if (consumes.length) y.consumes = consumes;
+    if (r.prompt.trim()) y.prompt = r.prompt.trim();
+    roles[r.id] = y;
+  };
+
+  plan.forEach((r, i) => {
+    const last = i === plan.length - 1;
+    put(r, task.length && last ? ["tasks"] : ["spec"], i > 0 ? ["spec"] : []);
+  });
+  // Desarrolladores (reciben tareas) y los que siguen en cada tarea (tester, revisor…)
+  let devs = task.filter((r) => r.receivesTasks);
+  if (!devs.length && task.length) devs = [task[0]];
+  const after = task.filter((r) => !devs.includes(r));
+  devs.forEach((r) => put(r, ["code"], ["tasks"]));
+  after.forEach((r) => put(r, [r.id], ["code"]));
+  close.forEach((r) => put(r, [r.id], []));
+  publish.forEach((r) => put(r, [r.id], []));
+
+  const chain = (list: RoleDraft[]) => list.slice(1).map((r, i) => `${list[i].id} -> ${r.id}`);
+  const flow: TeamYaml["flow"] = [...chain(plan)];
+  if (plan.length) for (const r of devs) flow.push(`${plan[plan.length - 1].id} -> ${r.id}`);
+  if (after.length) for (const r of devs) flow.push(`${r.id} -> ${after[0].id}`);
+  flow.push(...chain(after));
+  for (const r of after) {
+    const targets = r.returnsTo === RETURN_TO_DEV ? devs.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
+    for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
+  }
+  flow.push(...chain(close));
+  flow.push(...chain(publish));
+  // Un rol de entrega (ej. revisión del PR) puede devolver el trabajo: al desarrollador o a otro rol
+  for (const r of publish) {
+    const targets = r.returnsTo === RETURN_TO_DEV ? devs.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
+    for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
+  }
+
+  const mcp: Record<string, McpYaml> = {};
+  for (const m of d.mcp.filter((x) => x.name.trim())) {
+    const env = Object.fromEntries(m.env.filter((e) => e.k.trim()).map((e) => [e.k.trim(), e.v]));
+    mcp[m.name.trim()] =
+      m.kind === "oauth" || m.kind === "tool"
+        ? { url: m.url.trim(), auth: m.kind }
+        : m.kind === "url"
+        ? { url: m.url.trim(), ...(Object.keys(env).length ? { headers: env } : {}) }
+        : {
+            command: m.command.trim(),
+            args: m.args.trim() ? m.args.trim().split(/\s+/) : [],
+            ...(Object.keys(env).length ? { env } : {}),
+          };
+  }
+
+  const num = (s: string) => (s.trim() && Number.isFinite(Number(s)) ? Number(s) : undefined);
+  const limits: TeamYaml["limits"] = {};
+  if (num(d.maxCost) !== undefined) limits.max_cost_usd = num(d.maxCost);
+  if (num(d.maxAttempts) !== undefined) limits.max_attempts_per_task = num(d.maxAttempts);
+  if (num(d.maxParallel) !== undefined) limits.max_parallel = num(d.maxParallel);
+  if (num(d.maxSteps) !== undefined) limits.max_steps = num(d.maxSteps);
+  if (num(d.idleMinutes) !== undefined && num(d.idleMinutes) !== 10) limits.idle_minutes = num(d.idleMinutes);
+  if (num(d.stepMinutes) !== undefined) limits.step_minutes = num(d.stepMinutes);
+
+  return {
+    version: 1,
+    name: d.name.trim(),
+    board: "backlog",
+    ...(d.packs?.length ? { packs: d.packs } : {}),
+    ...(d.verify.trim() ? { verify: d.verify.trim() } : {}),
+    ...(Object.keys(mcp).length ? { mcp } : {}),
+    roles,
+    flow,
+    gates: d.roles.filter((r) => r.gate).map((r) => ({ after: r.id })),
+    ...(d.failover === "off" ? { failover: "off" as const } : {}),
+    ...(d.ollamaUrl.trim() || d.ollamaModel.trim() || d.roles.some((r) => r.model.startsWith("ollama/"))
+      ? { ollama: { ...(d.ollamaUrl.trim() ? { url: d.ollamaUrl.trim() } : {}), ...(d.ollamaModel.trim() ? { model: d.ollamaModel.trim() } : {}) } }
+      : {}),
+    limits,
+  };
+}

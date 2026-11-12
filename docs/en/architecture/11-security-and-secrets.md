@@ -1,0 +1,78 @@
+# 11 · Security and secrets
+
+## Invariants (not negotiable)
+
+1. **Secrets never go in project files, in git, on the command line or in the chat.** They are loaded from the app
+   (Configuración → Claves, Settings → Keys) and stored encrypted in the user's folder.
+2. **The generated configuration never carries a secret's value**, only the reference (`${NOTION_TOKEN}`); the value
+   reaches the tool's process through an environment variable.
+3. **Nothing runs through a shell with hand-built text.** Always `spawn(exe, [args])`.
+4. **The panel only serves local requests** (`panel/src/proxy.ts`: local Host and Origin).
+5. **The phone can only do what Studio allows** (closed list in `desktop/lib/mobile.cjs`).
+6. **The team does not touch the person's work without permission** (branch / worktree / own versions;
+   `assertCleanProject`).
+
+## Secrets ([`src/lib/secrets.mjs`](../../../engine/src/lib/secrets.mjs))
+
+| System | Where | How |
+|---------|-------|------|
+| Windows | `~/.opensoma/secrets.json` | Encrypted with **DPAPI** (CurrentUser): only your Windows user decrypts it. The values travel to PowerShell through **standard input**, never through arguments |
+| macOS / Linux | `~/.opensoma/secrets.json` | File with `600` permissions (like ssh keys) |
+
+- Names: `SECRET_NAME = /^[A-Z_][A-Z0-9_]*$/`.
+- `setSecret`, `deleteSecret`, `listSecrets` (without values), `hasSecret`, `loadSecrets`, `applySecrets` (puts them in
+  `process.env` before launching agents), `secretsNeededBy(team)` (which `${VAR}` the team uses).
+- Compatibility: what is in the project's `.opensoma/.env` is still read (what is stored wins) and can be migrated.
+- In the tests (`NODE_TEST_CONTEXT`) the user's real store is never touched.
+
+## MCP servers' OAuth ([`src/lib/mcp-oauth.mjs`](../../../engine/src/lib/mcp-oauth.mjs))
+
+Standard MCP flow: discover the authorization server → dynamic client registration → login in the browser with PKCE
+(S256) → access + refresh token. For Google (it does not let clients register on their own) the person's own OAuth
+client is used (`OWN_CLIENTS`; id and secret in Keys).
+
+- Tokens in `<project>/.opensoma/oauth/<name>.json` (outside git); they are renewed on their own before each step.
+- The agents receive `Authorization: Bearer ${OPENSOMA_OAUTH_<NAME>}` (`withOAuthHeader`, `oauthEnvVar`): the variable
+  is filled in when each agent is launched.
+- Services that only accept clients from their list (Figma): `auth: tool`. opensoma does not pass itself off as another
+  client (that would be skipping the service's rule): each tool signs in with its own login and stores the access
+  itself ([`src/lib/mcp-tool-login.mjs`](../../../engine/src/lib/mcp-tool-login.mjs)).
+
+## Execution without injection ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
+
+- POSIX: direct `spawn`, without a shell.
+- Windows: npm's bins are `.cmd` and Node only launches them through `cmd.exe`. `spawn-safe` builds the line escaping
+  each argument (same criterion as cross-spawn, double escape for `.cmd`), so a value with `&`, `|`, `%` or quotes
+  arrives literally. It has its own tests (`test/spawn-safe.test.mjs`).
+- The prompt goes in a file; the tool is only passed a short order (`cmd.exe`'s 8191-character limit).
+
+## The agents' permissions
+
+- `access: read-only` is translated to each tool's most restrictive option (see the table in [04](04-tool-adapters.md)).
+- Each step receives **only** the board + its role's MCP servers (`--strict-mcp-config` in Claude, the step's plugin in
+  Cursor, `--additional-mcp-config` in Copilot…).
+- Budget: `limits.max_cost_usd` and `--max-budget-usd` in Claude; step cap `max_steps`.
+
+## Processes on Windows
+
+| Problem | Solution |
+|----------|----------|
+| Console windows that pop up | `windowsHide: true` in every `spawn` (gives `CREATE_NO_WINDOW` when stdio is not inherited) |
+| Closing Studio kills the session (libuv kills non-detached children with a *job object*) | Launcher → **sitter**: the launcher leaves the sitter `detached` and ends; the session stays outside the panel's tree |
+| A `detached` session has no console, and each `node`/`git` the tools launch would open its own | The **sitter** launches the session with a **hidden console** all its children inherit (`panel/src/lib/fs/runs-fs.ts`: `ORPHAN_LAUNCHER`, `SITTER`) |
+| Launching Node from Studio opens another Electron instance | `ELECTRON_RUN_AS_NODE=1` |
+| Stopping a session | `taskkill /F /T /PID` (whole tree) |
+
+## Phone bridge
+
+Only hashes of secrets and tokens are stored; single-use codes that expire in 10 minutes with few attempts; the PC
+connects outward (without open ports). See [09](09-mobile-and-bridge.md).
+
+- **Each linked PC is a separate link:** the phone keeps one token per PC (encrypted in SecureStore). Unlinking a PC
+  deletes only that token; linking the same PC again replaces the old token and deletes it in the bridge.
+- **Another PC of the account only watches:** it links as a viewer (its own token, encrypted in `movil.json`) and can
+  only ask for `GET` from the closed list. It is checked in three places: the watching Studio, the bridge (PcHub) and
+  the answering Studio. A PC does not link with itself or with a PC of another account.
+- **Which Studio screen can ask for what (IPC):** Mobile's belongs to the project's panel (`fromPanel`). Studio's home
+  (`ui/home.html`, `fromHome`) can only see the bridge's status and ask for the QR code: it does not unlink or change the
+  bridge or the account.
