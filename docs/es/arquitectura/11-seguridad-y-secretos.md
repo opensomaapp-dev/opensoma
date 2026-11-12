@@ -7,9 +7,21 @@
 2. **La configuración generada nunca lleva el valor de un secreto**, solo la referencia (`${NOTION_TOKEN}`); el valor
    llega por variable de entorno al proceso de la herramienta.
 3. **Nada se ejecuta a través de un shell con texto armado a mano.** Siempre `spawn(exe, [args])`.
-4. **El panel solo atiende pedidos locales** (`panel/src/proxy.ts`: Host y Origin locales).
-5. **El celular solo puede lo que Studio permite** (lista cerrada en `desktop/lib/mobile.cjs`).
-6. **El equipo no toca el trabajo de la persona sin permiso** (rama / worktree / versiones propias; `assertCleanProject`).
+4. **El panel solo atiende pedidos de su propia interfaz** (`panel/src/proxy.ts` con las reglas de
+   `panel/src/lib/request-guard.ts`): `Host` local (corta el DNS rebinding), `Origin` **igual al del panel, con su
+   puerto**, y nada con `Sec-Fetch-Site` `cross-site` ni `same-site`. Que el origen sea «localhost» no alcanza: otra
+   página servida en la misma máquina (el servidor de desarrollo del proyecto que arman los agentes) no puede lanzar
+   sesiones ni pisar claves. Lo que no viene de un navegador (Studio reenviando lo del celular) pasa; la única entrada
+   entre sitios es la vuelta del login OAuth. La API no tiene credencial propia: un programa local que encuentre el
+   puerto puede llamarla (pendiente: un token por arranque).
+5. **La ventana de Studio no confía en lo que muestra** (`desktop/lib/links.cjs`): el panel se reconoce por su
+   **origen exacto** (`sameOrigin`), no por cómo empieza la dirección —`http://127.0.0.1:52110.otro.com` empieza igual
+   y es otro sitio: con la comparación floja se abría adentro como si fuera el panel y recibía lo que el panel puede
+   pedirle a Studio, hasta una terminal—; afuera solo se abren `http`, `https` y `mailto` (`opensOutside`: un `file:`
+   o el protocolo de otro programa puede ejecutar cosas); y la ventana solo navega al panel y a sus pantallas propias
+   (`isOwnScreen`).
+6. **El celular solo puede lo que Studio permite** (lista cerrada en `desktop/lib/mobile.cjs`).
+7. **El equipo no toca el trabajo de la persona sin permiso** (rama / worktree / versiones propias; `assertCleanProject`).
 
 ## Secretos ([`src/lib/secrets.mjs`](../../../engine/src/lib/secrets.mjs))
 

@@ -151,6 +151,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `src/lib/fs/tools-fs.ts`, `flows-fs.ts` | Integraciones (MCP): catálogo, login (OAuth) y prueba; flujos de n8n o webhooks del proyecto |
 | `src/lib/team-draft.ts` | Modelo del editor de equipo: el orden de los roles por etapa define el flujo, `produces`/`consumes` y las etapas del `team.yaml` |
 | `src/lib/permissions.ts`, `utils.ts` | Sin usuarios ni roles (el panel es local); utilidades de estilos |
+| `src/proxy.ts`, `src/lib/request-guard.ts`, `src/lib/test/request-guard.test.mjs` | Quién puede llamar a la API del panel: solo su propia interfaz (Host local, Origin igual al del panel con su puerto, nada entre sitios salvo la vuelta del login OAuth). Las reglas van sin dependencias en `request-guard.ts` para probarlas sueltas |
 | `src/lib/api/` | Cliente de la API para las pantallas (tipos y llamadas) |
 | `src/i18n/text.ts`, `src/i18n/format.ts`, `messages/texts/en/` | Los textos de las pantallas: `tr("castellano")`, el formato de variables y plurales, y el diccionario inglés por área |
 | `src/i18n/request.ts`, `src/i18n/server-locale.ts`, `messages/es.json`, `messages/en.json`, `src/i18n/test/` | El idioma de cada pedido (la preferencia o el de la PC), next-intl para el menú, los títulos y Configuración, y las pruebas de los diccionarios |
@@ -184,6 +185,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `preload.cjs` | Lo que las pantallas locales pueden pedirle a la app (`window.studio`) |
 | `ui/home.html`, `ui/loading.html`, `ui/studio.css`, `ui/tools/` | Pantalla de inicio (y la de carga; los logos de las herramientas): **tablero de todos los proyectos** (consumo con cuánto cambió, **lo que necesita tu atención**, **uso de los planes** con su proyección, **eficiencia por proyecto**, herramientas con su cuenta, sesiones en curso) **otros pisos** (las otras PCs de la cuenta y sus sesiones) y **Vincular celular…** (QR sin abrir un proyecto) |
 | `lib/server.cjs` | El panel corriendo para un proyecto (puerto libre, versión nueva sin cortar) |
+| `lib/links.cjs` | Qué direcciones son de confianza para la ventana: el panel por su origen exacto (`sameOrigin`), qué enlaces se abren afuera (`opensOutside`: solo web y correo) y las pantallas propias (`isOwnScreen`) |
 | `lib/agents.mjs`, `lib/agents.cjs` | Consultas lentas del inicio (herramientas, cuentas, resumen de proyectos, uso de los planes) en otro proceso; `cachedQuery` las recuerda (también en disco) |
 | `lib/mobile.cjs` | Conexión con el puente del celular (lista cerrada de lo que el celular puede pedir: `allowed()`) y con las otras PCs de la cuenta (`floors`, `floorRequest`: solo mirar) |
 | `lib/project-panels.cjs` | Paneles en segundo plano para que el celular vea cualquier proyecto |

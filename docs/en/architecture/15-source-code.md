@@ -150,6 +150,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/lib/fs/tools-fs.ts`, `flows-fs.ts` | Integrations (MCP): catalog, login (OAuth) and test; the project's n8n flows or webhooks |
 | `src/lib/team-draft.ts` | The team editor's model: the order of the roles per stage defines the flow, `produces`/`consumes` and the `team.yaml` stages |
 | `src/lib/permissions.ts`, `utils.ts` | Without users or roles (the panel is local); style utilities |
+| `src/proxy.ts`, `src/lib/request-guard.ts`, `src/lib/test/request-guard.test.mjs` | Who can call the panel's API: only its own interface (local Host, Origin equal to the panel's with its port, nothing cross-site except the OAuth login return). The rules live without dependencies in `request-guard.ts` so they can be tested on their own |
 | `src/lib/api/` | The API client for the screens (types and calls) |
 | `src/i18n/text.ts`, `src/i18n/format.ts`, `messages/texts/en/` | The screens' texts: `tr("Spanish")`, the variables and plurals format, and the English dictionary per area |
 | `src/i18n/request.ts`, `src/i18n/server-locale.ts`, `messages/es.json`, `messages/en.json`, `src/i18n/test/` | Each request's language (the preference or the PC's), next-intl for the menu, titles and Settings, and the dictionary tests |
@@ -183,6 +184,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `preload.cjs` | What the local screens can ask the app for (`window.studio`) |
 | `ui/home.html`, `ui/loading.html`, `ui/studio.css`, `ui/tools/` | Home screen (and the loading one; the tools' logos): **dashboard of all the projects** (usage with how much it changed, **what needs your attention**, **plan usage** with its projection, **efficiency per project**, tools with their account, running sessions), **other floors** (the account's other PCs and their sessions) and **Vincular celular…** (Link phone…: QR without opening a project) |
 | `lib/server.cjs` | The panel running for a project (free port, new version without cutting) |
+| `lib/links.cjs` | Which addresses the window trusts: the panel by its exact origin (`sameOrigin`), which links are opened outside (`opensOutside`: web and mail only) and its own screens (`isOwnScreen`) |
 | `lib/agents.mjs`, `lib/agents.cjs` | The home's slow queries (tools, accounts, projects summary, plan usage) in another process; `cachedQuery` remembers them (also on disk) |
 | `lib/mobile.cjs` | Connection with the phone bridge (closed list of what the phone can ask for: `allowed()`) and with the account's other PCs (`floors`, `floorRequest`: watch only) |
 | `lib/project-panels.cjs` | Background panels so the phone sees any project |

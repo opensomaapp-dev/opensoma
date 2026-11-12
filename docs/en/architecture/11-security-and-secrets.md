@@ -7,9 +7,21 @@
 2. **The generated configuration never carries a secret's value**, only the reference (`${NOTION_TOKEN}`); the value
    reaches the tool's process through an environment variable.
 3. **Nothing runs through a shell with hand-built text.** Always `spawn(exe, [args])`.
-4. **The panel only serves local requests** (`panel/src/proxy.ts`: local Host and Origin).
-5. **The phone can only do what Studio allows** (closed list in `desktop/lib/mobile.cjs`).
-6. **The team does not touch the person's work without permission** (branch / worktree / own versions;
+4. **The panel only serves requests from its own interface** (`panel/src/proxy.ts` with the rules in
+   `panel/src/lib/request-guard.ts`): local `Host` (stops DNS rebinding), `Origin` **equal to the panel's, port
+   included**, and nothing with `Sec-Fetch-Site` `cross-site` or `same-site`. An origin being "localhost" is not
+   enough: another page served on the same machine (the dev server of the project the agents are building) cannot
+   start sessions or overwrite keys. What does not come from a browser (Studio forwarding the phone's requests) goes
+   through; the only cross-site entry is the OAuth login return. The API has no credential of its own: a local
+   program that finds the port can call it (pending: a per-start token).
+5. **Studio's window does not trust what it shows** (`desktop/lib/links.cjs`): the panel is recognized by its
+   **exact origin** (`sameOrigin`), not by how the address starts —`http://127.0.0.1:52110.other.com` starts the same
+   and is another site: with the loose comparison it opened inside as if it were the panel and got what the panel
+   can ask Studio for, up to a terminal—; only `http`, `https` and `mailto` are opened outside (`opensOutside`: a
+   `file:` or another program's protocol can run things); and the window only navigates to the panel and to its own
+   screens (`isOwnScreen`).
+6. **The phone can only do what Studio allows** (closed list in `desktop/lib/mobile.cjs`).
+7. **The team does not touch the person's work without permission** (branch / worktree / own versions;
    `assertCleanProject`).
 
 ## Secrets ([`src/lib/secrets.mjs`](../../../engine/src/lib/secrets.mjs))

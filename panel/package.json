@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test \"src/lib/office/test/*.test.mjs\" \"src/i18n/test/*.test.mjs\""
+    "test": "node --test \"src/lib/office/test/*.test.mjs\" \"src/i18n/test/*.test.mjs\" \"src/lib/test/*.test.mjs\""
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

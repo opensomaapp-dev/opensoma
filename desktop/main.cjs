@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { firstTime, forgetRecent, listRecent, projectInfo, touchRecent } = require("./lib/projects.cjs");
 const { buildPanel, hasNewBuild, isPanelStale, startPanel, startRoute, useNewBuild } = require("./lib/server.cjs");
+const { sameOrigin, opensOutside, isOwnScreen } = require("./lib/links.cjs");
 const { createTerminals } = require("./lib/terminals.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
@@ -137,22 +138,29 @@ function createWindow() {
     backgroundColor: "#0b0b0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true },
   });
-  // Links de afuera (Notion, GitHub, docs) en el navegador del sistema
+  // Links de afuera (Notion, GitHub, docs) en el navegador del sistema, y solo si son web o un correo: lo que se
+  // muestra en el panel puede traer enlaces escritos por otros (ver `lib/links.cjs`)
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (!isPanelUrl(url)) shell.openExternal(url);
-    return { action: isPanelUrl(url) ? "allow" : "deny" };
+    if (isPanelUrl(url)) return { action: "allow" };
+    openOutside(url);
+    return { action: "deny" };
   });
+  // La ventana solo navega al panel y a las pantallas propias de Studio (el inicio, la de carga)
   win.webContents.on("will-navigate", (e, url) => {
-    if (!isPanelUrl(url) && !url.startsWith("file:")) {
-      e.preventDefault();
-      shell.openExternal(url);
-    }
+    if (isPanelUrl(url) || isOwnScreen(url, path.join(__dirname, "ui"))) return;
+    e.preventDefault();
+    openOutside(url);
   });
   win.on("focus", () => win.flashFrame(false));
   showHome();
 }
 
-const isPanelUrl = (url) => Boolean(panel && url.startsWith(panel.url));
+// El panel, por su origen exacto (no por cómo empieza la dirección: ver `lib/links.cjs`)
+const isPanelUrl = (url) => Boolean(panel && sameOrigin(url, panel.url));
+/** Abre un enlace en el navegador del sistema, si es web o un correo; lo demás (file:, protocolos de otros programas) no se abre. */
+const openOutside = (url) => {
+  if (opensOutside(url)) shell.openExternal(url);
+};
 
 function showHome(message) {
   win.setTitle("opensoma");
@@ -503,7 +511,7 @@ ipcMain.handle("studio:forget", (_e, dir) => (forgetRecent(settingsFile(), dir),
 ipcMain.handle("studio:version", () => app.getVersion());
 
 // Terminales de los pasos que una persona tomó (solo del proyecto abierto y desde el panel)
-const fromPanel = (e) => Boolean(panel && e.senderFrame?.url?.startsWith(panel.url));
+const fromPanel = (e) => Boolean(panel && sameOrigin(e.senderFrame?.url ?? "", panel.url));
 ipcMain.handle("studio:term-open", (e, { runId, step, cols, rows }) => {
   if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
   return terminals.open({ projectRoot: panel.projectRoot, runId, step, cols, rows }, (event, payload) => {
