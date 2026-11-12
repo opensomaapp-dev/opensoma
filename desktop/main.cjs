@@ -567,8 +567,22 @@ ipcMain.handle("studio:oficina-mini", async (e, { dir, runId } = {}) => {
   const r = recentProjects().find((x) => sameDir(x.path, dir));
   if (!r) return null;
   try {
+    // Hay una versión nueva del panel ya armada y ningún proyecto abierto: se pone en uso ahora (desde el inicio no
+    // había otro momento: solo se cambiaba al abrir un proyecto)
+    if (!panel && !panelBuild && hasNewBuild(PANEL_ROOT)) {
+      projectPanels.stopAll();
+      useNewBuild(PANEL_ROOT);
+      buildMenu();
+    }
     const p = await projectPanels.panelFor(projectId(r.path));
-    return p ? `${p.url}/mini?run=${encodeURIComponent(runId)}` : null;
+    if (!p) return null;
+    const url = `${p.url}/mini?run=${encodeURIComponent(runId)}`;
+    // El panel armado puede ser anterior a esta pantalla (opensoma se actualizó y todavía no se rearmó): en vez de
+    // enmarcar un «404», no se muestra nada y se arma la versión nueva en segundo plano; el inicio vuelve a pedir
+    const res = await fetch(url, { method: "GET", redirect: "manual" }).catch(() => null);
+    if (res?.status === 200) return url;
+    updatePanelInBackground();
+    return null;
   } catch {
     return null; // el panel no arrancó: el inicio queda sin la ventanita
   }

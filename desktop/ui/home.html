@@ -1462,7 +1462,8 @@
     document.body.append(mini.nodo);
   }
   function miniPintar() {
-    mini.nodo.hidden = !mini.clave;
+    // Sin dirección (el panel todavía no tiene esa pantalla, o no arrancó) no se muestra: se vuelve a pedir
+    mini.nodo.hidden = !mini.clave || !mini.marco.getAttribute("src");
     mini.nodo.classList.toggle("chica", mini.chica);
   }
   /** Muestra la sesión que está trabajando (la primera que no cerraste), o saca la ventanita si no hay ninguna. */
@@ -1484,7 +1485,7 @@
     }
     const k = `${clave(elegida.r.path)}|${elegida.c.id}`;
     // La misma de antes: solo se le avisa a Studio cada tanto que se sigue mirando (si no, apaga ese panel a los 10 minutos)
-    if (k === mini.clave && Date.now() - mini.vivo < 4 * 60_000) return;
+    if (k === mini.clave && mini.marco.getAttribute("src") && Date.now() - mini.vivo < 4 * 60_000) return;
     const cambia = k !== mini.clave;
     mini.clave = k;
     mini.proyecto = elegida.r.path;
@@ -1500,7 +1501,9 @@
     mini.vivo = Date.now();
     // Mientras se esperaba pudo cambiar la sesión elegida
     if (mini.clave !== k) return;
-    if (url && (cambia || mini.marco.getAttribute("src") !== url)) mini.marco.setAttribute("src", url);
+    if (!url) mini.marco.removeAttribute("src");
+    else if (cambia || mini.marco.getAttribute("src") !== url) mini.marco.setAttribute("src", url);
+    miniPintar();
   }
 
   // Se vuelve a pedir cada 15 s mientras alguna sesión trabaja (para seguir su avance) y cada minuto si no.
