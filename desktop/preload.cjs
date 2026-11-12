@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld("studio", {
   open: (dir, route) => ipcRenderer.invoke("studio:open", dir, route),
   forget: (dir) => ipcRenderer.invoke("studio:forget", dir),
   version: () => ipcRenderer.invoke("studio:version"),
+  // La dirección de la Oficina mínima de una sesión que trabaja en un proyecto reciente (la ventanita del inicio)
+  oficinaMini: (dir, runId) => ipcRenderer.invoke("studio:oficina-mini", { dir, runId }),
   herramientas: () => ipcRenderer.invoke("studio:herramientas"),
   // Agente por defecto: estado de cada herramienta, la elegida y sus modelos
   agentesEstado: () => ipcRenderer.invoke("studio:agentes-estado"),

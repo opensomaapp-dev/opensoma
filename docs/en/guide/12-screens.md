@@ -18,6 +18,10 @@ When you open Studio you see a dashboard with **all the projects** at once:
 - **Lo que necesita tu atención** (What needs your attention), from all the projects: sessions waiting for your
   **approval**, unanswered **questions** from the agents, **stopped** sessions in the last 2 days and **very high usage**
   warnings from the last day. Click one and Studio opens that project straight on that session.
+- **The little Office window**: if a project has a session working, its office shows up small at the bottom right,
+  live, without opening the project (the same little window you see in the panel when you leave the Office). Click
+  it (or the ⤢ button) and Studio opens that project straight in that session's Office; **–** leaves it as a pill
+  and **✕** closes it for that session. It takes a few seconds to show up the first time.
 - **Otros pisos** (Other floors): if you have opensoma on several PCs (for example, an office with several floors), the
   other PCs of your **opensoma account**, if they are connected, and their **working sessions** with their progress.
   Click one and it opens in that PC's **Oficina** (Office), to watch it. To link them, sign in with the same email on

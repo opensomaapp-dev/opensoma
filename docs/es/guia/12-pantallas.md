@@ -17,6 +17,10 @@ Al abrir Studio ves un tablero con **todos los proyectos** a la vez:
 - **Lo que necesita tu atención**, de todos los proyectos: sesiones que esperan tu **aprobación**, **consultas** de los
   agentes sin responder, sesiones **frenadas** en los últimos 2 días y avisos de **consumo muy alto** del último día.
   Tocá uno y Studio abre ese proyecto directo en esa sesión.
+- **La ventanita de la Oficina**: si algún proyecto tiene una sesión trabajando, abajo a la derecha aparece su
+  oficina en chico, en vivo, sin abrir el proyecto (la misma ventanita que ves en el panel al salir de la Oficina).
+  Tocala (o el botón ⤢) y Studio abre ese proyecto directo en la Oficina de esa sesión; con **–** queda como una
+  pastilla y con **✕** se cierra para esa sesión. Tarda unos segundos en aparecer la primera vez.
 - **Otros pisos**: si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), las demás PCs de tu
   **cuenta de opensoma**, si están conectadas, y sus **sesiones trabajando** con su avance. Tocá una y se abre en la
   **Oficina** de esa PC, para mirarla. Para vincularlas, entrá con el mismo email en cada PC (un proyecto →

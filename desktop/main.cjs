@@ -558,6 +558,21 @@ const fromHome = (e) => {
     return false;
   }
 };
+// La ventanita de la Oficina en el inicio: la sesión que está trabajando en un proyecto que no está abierto. Se usa
+// el panel en segundo plano de ese proyecto (el mismo que atiende al celular) y su pantalla mínima (`/mini`). Solo
+// desde el inicio, solo para un proyecto de la lista de recientes y con un id de sesión bien formado.
+ipcMain.handle("studio:oficina-mini", async (e, { dir, runId } = {}) => {
+  if (!fromHome(e)) throw new Error("Solo desde el inicio de Studio");
+  if (typeof runId !== "string" || !/^[\w-]{4,64}$/.test(runId) || typeof dir !== "string") return null;
+  const r = recentProjects().find((x) => sameDir(x.path, dir));
+  if (!r) return null;
+  try {
+    const p = await projectPanels.panelFor(projectId(r.path));
+    return p ? `${p.url}/mini?run=${encodeURIComponent(runId)}` : null;
+  } catch {
+    return null; // el panel no arrancó: el inicio queda sin la ventanita
+  }
+});
 // Celular: estado de la conexión con el puente, configurarlo, vincular y desvincular celulares (desde el panel; el
 // estado y el código QR, también desde el inicio)
 ipcMain.handle("studio:movil-estado", (e) => {

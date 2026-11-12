@@ -383,3 +383,16 @@ table.rendimiento .tenue-c { color: var(--muted); }
 td .cambio { float: none; }
 .cambio.bien { color: var(--ok); }
 .cambio.mal { color: var(--danger); }
+
+/* La ventanita de la Oficina en el inicio: la sesión que está trabajando, abajo a la derecha (como la del panel) */
+#oficina-mini { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: 360px; max-width: calc(100vw - 32px); overflow: hidden; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55); }
+#oficina-mini header { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+#oficina-mini .titulo { flex: 1; min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+#oficina-mini header button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; }
+#oficina-mini header button:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+#oficina-mini .cuerpo { display: block; width: 100%; aspect-ratio: 384 / 216; padding: 0; border: 0; background: #0b1220; cursor: pointer; }
+#oficina-mini iframe { display: block; width: 100%; height: 100%; border: 0; pointer-events: none; }
+#oficina-mini .pastilla { display: none; }
+#oficina-mini.chica { width: auto; border-radius: 999px; }
+#oficina-mini.chica header, #oficina-mini.chica .cuerpo { display: none; }
+#oficina-mini.chica .pastilla { display: block; height: 34px; padding: 0 14px; border: 0; background: transparent; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }

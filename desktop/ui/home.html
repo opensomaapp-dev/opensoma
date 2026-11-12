@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src http://127.0.0.1:*">
 <title>opensoma</title>
 <link rel="stylesheet" href="studio.css">
 </head>
@@ -1430,6 +1430,77 @@
     pintarTablero();
     cargarPlanes();
     programarResumen();
+    oficinaMini();
+  }
+
+  // ── La ventanita de la Oficina ──
+  // Abajo a la derecha, como la del panel: el equipo de la sesión que está trabajando, en vivo, sin abrir el proyecto.
+  // Es un marco con la pantalla mínima del panel de ese proyecto (Studio lo levanta en segundo plano). Va fuera de las
+  // tarjetas a propósito: las tarjetas se vuelven a armar cada 15 s y un marco que se mueve se recarga.
+  const mini = { clave: null, cerradas: new Set(), chica: false, nodo: null, marco: null, titulo: null, cuerpo: null, proyecto: null, sesion: null, vivo: 0 };
+  function miniArmar() {
+    mini.titulo = el("span", { class: "titulo" });
+    mini.marco = el("iframe", { title: tr("Oficina de la sesión en curso"), sandbox: "allow-scripts allow-same-origin", tabindex: "-1" });
+    const abrir = () => mini.proyecto && studio.open(mini.proyecto, `/office?run=${encodeURIComponent(mini.sesion)}`);
+    // El marco no recibe clics (la oficina mínima es para mirar): tocarla abre el proyecto en la Oficina
+    mini.cuerpo = el("div", { class: "cuerpo", role: "button", tabindex: "0", title: tr("Abrir en la Oficina"), onclick: abrir, onkeydown: (e) => (e.key === "Enter" || e.key === " ") && abrir() }, mini.marco);
+    const chica = el("button", { class: "pastilla", type: "button", onclick: () => ((mini.chica = false), miniPintar()) }, tr("Oficina"));
+    mini.nodo = el(
+      "section",
+      { id: "oficina-mini", "aria-label": tr("Oficina de la sesión en curso"), hidden: "" },
+      el(
+        "header",
+        {},
+        mini.titulo,
+        el("button", { type: "button", title: tr("Abrir en la Oficina"), "aria-label": tr("Abrir en la Oficina"), onclick: abrir }, "⤢"),
+        el("button", { type: "button", title: tr("Minimizar"), "aria-label": tr("Minimizar"), onclick: () => ((mini.chica = true), miniPintar()) }, "–"),
+        el("button", { type: "button", title: tr("Cerrar para esta sesión"), "aria-label": tr("Cerrar para esta sesión"), onclick: () => (mini.cerradas.add(mini.clave), oficinaMini()) }, "✕"),
+      ),
+      mini.cuerpo,
+      chica,
+    );
+    document.body.append(mini.nodo);
+  }
+  function miniPintar() {
+    mini.nodo.hidden = !mini.clave;
+    mini.nodo.classList.toggle("chica", mini.chica);
+  }
+  /** Muestra la sesión que está trabajando (la primera que no cerraste), o saca la ventanita si no hay ninguna. */
+  async function oficinaMini() {
+    if (!studio.oficinaMini) return;
+    if (!mini.nodo) miniArmar();
+    let elegida = null;
+    for (const r of recientes) {
+      const c = (resumenDe(r)?.current ?? []).find((x) => !mini.cerradas.has(`${clave(r.path)}|${x.id}`));
+      if (c) {
+        elegida = { r, c };
+        break;
+      }
+    }
+    if (!elegida) {
+      mini.clave = null;
+      mini.marco.removeAttribute("src");
+      return miniPintar();
+    }
+    const k = `${clave(elegida.r.path)}|${elegida.c.id}`;
+    // La misma de antes: solo se le avisa a Studio cada tanto que se sigue mirando (si no, apaga ese panel a los 10 minutos)
+    if (k === mini.clave && Date.now() - mini.vivo < 4 * 60_000) return;
+    const cambia = k !== mini.clave;
+    mini.clave = k;
+    mini.proyecto = elegida.r.path;
+    mini.sesion = elegida.c.id;
+    mini.titulo.textContent = `${elegida.r.name ?? ""} · ${elegida.c.title ?? ""}`;
+    miniPintar();
+    let url = null;
+    try {
+      url = await studio.oficinaMini(elegida.r.path, elegida.c.id);
+    } catch {
+      /* sin panel: queda el título solo */
+    }
+    mini.vivo = Date.now();
+    // Mientras se esperaba pudo cambiar la sesión elegida
+    if (mini.clave !== k) return;
+    if (url && (cambia || mini.marco.getAttribute("src") !== url)) mini.marco.setAttribute("src", url);
   }
 
   // Se vuelve a pedir cada 15 s mientras alguna sesión trabaja (para seguir su avance) y cada minuto si no.
