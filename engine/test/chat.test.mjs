@@ -154,3 +154,48 @@ test("chat: desde el segundo mensaje retoma la sesión de la herramienta y le ma
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("chat: al agente no le llegan las claves de las integraciones de los otros roles", async () => {
+  const root = mkdtempSync(join(tmpdir(), "osm-chat-claves-"));
+  try {
+    writeFileSync(
+      join(root, "team.yaml"),
+      [
+        "version: 1",
+        "name: x",
+        "versioning: carpeta",
+        "mcp:",
+        "  notion:",
+        "    command: npx",
+        '    args: ["-y", "@notionhq/notion-mcp-server"]',
+        '    env: { NOTION_TOKEN: "${NOTION_TOKEN}" }',
+        "  github:",
+        "    command: npx",
+        '    args: ["-y", "@modelcontextprotocol/server-github"]',
+        '    env: { GITHUB_TOKEN: "${GITHUB_TOKEN}" }',
+        "roles:",
+        "  analista: { tool: claude-code, stage: task, access: write, mcp: [notion] }",
+        "  dev: { tool: claude-code, stage: task, access: write, mcp: [github] }",
+        "  revisor: { tool: opencode, stage: task, access: write, mcp: [github] }",
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(join(root, "App.java"), "class App {}\n");
+    const v0 = versions.save(root, "inicio", { force: true });
+    mkdirSync(join(root, ".opensoma", "runs", "r1"), { recursive: true });
+    writeFileSync(join(root, ".opensoma", "runs", "r1", "state.json"), JSON.stringify({ id: "r1", status: "done", order: "Algo", versioning: "carpeta", integrationDir: root, startSha: v0.id, tasks: {} }));
+    const ask = async (role) => {
+      const id = createChat(root, "r1", role);
+      addMessage(root, "r1", id, "Hola");
+      let step = null;
+      await runChat(root, "r1", id, { runStep: async (st) => ((step = st), { ok: true, text: "Hola.\nRESULTADO: ok", costUsd: 0, durationMs: 1 }) });
+      return step;
+    };
+    assert.deepEqual((await ask("analista")).dropEnv, ["GITHUB_TOKEN"], "el analista usa Notion: la de GitHub no le llega");
+    assert.deepEqual((await ask("dev")).dropEnv, ["NOTION_TOKEN"]);
+    // OpenCode carga los MCP de todo el equipo: recibe todas (si no, el servidor ajeno falla al conectar)
+    assert.deepEqual((await ask("revisor")).dropEnv, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

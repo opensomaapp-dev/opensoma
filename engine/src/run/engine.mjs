@@ -22,6 +22,7 @@ import { runVerify as defaultRunVerify } from "./verify.mjs";
 import { assignedSkills, skillUsage, skillUsageMarkdown } from "./skill-usage.mjs";
 import { createConsumptionWatch } from "./consumption-alerts.mjs";
 import { getAccessToken, oauthEnvVar } from "../lib/mcp-oauth.mjs";
+import { secretsOutOfScope } from "../lib/secret-scope.mjs";
 import { PERSON, askPerson, markUsed, openQuestionFor, waitAnswer } from "./questions.mjs";
 import { isInternalActivity } from "./activity-filter.mjs";
 import { DISPATCH_LABEL, dispatchPrompt, dispatcherAgent, readDispatch, readRouteCheck, routeCheckPrompt, routeFromLabels, routeLabel, validateRoute } from "./dispatch.mjs";
@@ -805,6 +806,8 @@ export function createEngine(projectRootIn, deps = {}) {
         tool,
         agent: role.virtual ? null : agentName(role),
         roleId: role.id,
+        // Las claves de las integraciones de los otros roles no le llegan a este agente
+        dropEnv: secretsOutOfScope(team, role, tool),
         prompt,
         promptFile: join(stepDir, "prompt.md"),
         cwd,

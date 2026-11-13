@@ -58,6 +58,14 @@ client is used (`OWN_CLIENTS`; id and secret in Keys).
   file is still read and gets encrypted the first time it is used (`readPrivate` reports `plain`).
 - **What it does not cover:** the encryption belongs to your Windows user, so a program running as you can decrypt
   it, and the agent receives the current access token in its environment because it needs it to use the integration.
+- **Each agent gets only its own integrations' keys** (`lib/secret-scope.mjs`): the integrations' keys and logins
+  reach the agent through its environment, and the engine used to load all of them on every step, so one role's agent
+  also saw the ones for the other roles' integrations. Now, when a step or the chat with a role is started, the ones
+  for integrations that role does not have are removed from its environment (`secretsOutOfScope` → `dropEnv` →
+  `withoutSecrets`); the engine's own environment is left alone, the next role needs them. Only for the tools that
+  load MCP servers per agent or per step (`PER_AGENT_MCP`: Claude Code, Codex, Kiro): OpenCode and Cursor start the
+  whole team's servers and would fail to connect without a foreign one's key. The tools' own keys and the model
+  providers' keys are not touched. The direct chat with a tool (no role) still gets all of them.
 - The agents receive `Authorization: Bearer ${OPENSOMA_OAUTH_<NAME>}` (`withOAuthHeader`, `oauthEnvVar`): the variable
   is filled in when each agent is launched.
 - Services that only accept clients from their list (Figma): `auth: tool`. opensoma does not pass itself off as another

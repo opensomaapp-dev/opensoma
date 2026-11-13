@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { spawnSafe, spawnSafeSync } from "../lib/spawn-safe.mjs";
+import { withoutSecrets } from "../lib/secret-scope.mjs";
 import { refreshPathFromSystem } from "../lib/system-path.mjs";
 import { withOAuthHeader } from "../lib/mcp-oauth.mjs";
 import { preinstalledNpx } from "../lib/mcp-npx.mjs";
@@ -389,7 +390,7 @@ export async function runStep(step) {
     };
     // Se corta solo si ya se sabe qué sesión retomar
     const shouldStop = canHandOff ? () => Boolean(sessionId) && readControl(step.stepDir)?.action === "takeover" : null;
-    res = await exec(exe, built.args, { cwd: step.cwd, timeoutMs: step.timeoutMs, idleMs: step.idleMs, logFile: step.logFile, onLine, env: built.env, shouldStop });
+    res = await exec(exe, built.args, { cwd: step.cwd, timeoutMs: step.timeoutMs, idleMs: step.idleMs, logFile: step.logFile, onLine, env: built.env, shouldStop, dropEnv: step.dropEnv });
     if (!res.stopped) break;
     await handOff(step, exe, built.args, sessionId);
     resume = sessionId;
@@ -1246,14 +1247,15 @@ function toolEnv() {
   return e;
 }
 
-async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, shouldStop }) {
+async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, shouldStop, dropEnv = null }) {
   // Las ventanas de consola que ya había (de la persona): el guardián cuenta solo las que abra el paso
   const guarding = isWin && process.env.OPENSOMA_GUARDIAN_CONSOLAS !== "0" && !process.env.NODE_TEST_CONTEXT;
   const baseline = guarding ? await consoleWindows().catch(() => null) : null;
   return new Promise((resolve) => {
     const child = spawnSafe(exe, args, {
       cwd,
-      env: { ...toolEnv(), NO_COLOR: "1", ...(env ?? {}) },
+      // `dropEnv`: las claves de las integraciones que este rol no tiene (`lib/secret-scope.mjs`): no le llegan
+      env: { ...withoutSecrets(toolEnv(), dropEnv), NO_COLOR: "1", ...(env ?? {}) },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });

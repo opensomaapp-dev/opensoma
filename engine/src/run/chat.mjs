@@ -7,6 +7,7 @@ import { toolChain } from "../team/spec.mjs";
 import { agentName } from "../team/render.mjs";
 import { isAlive, loadRun, roleWorkingNow, runsDir } from "./engine.mjs";
 import { canResume, runStep as defaultRunStep, usableTools } from "./runners.mjs";
+import { secretsOutOfScope } from "../lib/secret-scope.mjs";
 import { detectAuthFailure, detectUsageLimit } from "./limits.mjs";
 import * as versions from "./workspace/versions.mjs";
 import { cleanAnswer, isInternalActivity } from "./activity-filter.mjs";
@@ -199,6 +200,8 @@ export async function runChat(projectRoot, runId, id, deps = {}) {
       tool,
       agent: agentName(role),
       roleId: role.id,
+      // Como en los pasos de la sesión: las claves de las integraciones de los otros roles no le llegan
+      dropEnv: secretsOutOfScope(team, role, tool),
       prompt: resume ? followUpFor(chat, projectRoot) : promptFor(state, chat, role.id, projectRoot),
       resumeSession: resume,
       promptFile: join(stepDir, "prompt.md"),

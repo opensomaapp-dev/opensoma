@@ -56,6 +56,14 @@ propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
   sigue leyendo y queda cifrado la primera vez que se usa (`readPrivate` avisa `plain`).
 - **Qué no cubre:** el cifrado es de tu usuario de Windows, así que un programa que corra como vos puede descifrarlo, y
   el agente recibe el token de acceso vigente en su entorno porque lo necesita para usar la integración.
+- **A cada agente, solo las claves de sus integraciones** (`lib/secret-scope.mjs`): las claves y los accesos de las
+  integraciones le llegan al agente por su entorno, y el motor los cargaba todos en cada paso, así que el agente de un
+  rol veía también los de las integraciones de los demás. Ahora, al lanzar un paso o el chat con un rol, se sacan de su
+  entorno los de las integraciones que ese rol no tiene (`secretsOutOfScope` → `dropEnv` → `withoutSecrets`); el
+  entorno del motor no se toca, el rol siguiente las necesita. Solo en las herramientas que cargan los MCP por agente
+  o por paso (`PER_AGENT_MCP`: Claude Code, Codex, Kiro): OpenCode y Cursor arrancan los servidores de todo el equipo
+  y sin la clave de uno ajeno fallarían al conectar. No se tocan las claves de las propias herramientas ni las de los
+  proveedores de modelos. El chat directo con una herramienta (sin rol) todavía las recibe todas.
 - A los agentes les llega `Authorization: Bearer ${OPENSOMA_OAUTH_<NOMBRE>}` (`withOAuthHeader`, `oauthEnvVar`):
   la variable se completa al lanzar cada agente.
 - Servicios que solo aceptan clientes de su lista (Figma): `auth: tool`. opensoma no se hace pasar por otro cliente

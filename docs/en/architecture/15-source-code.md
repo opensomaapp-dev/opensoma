@@ -118,6 +118,7 @@ the window closes, and the AI tools use it as an MCP server.
 |---------|----------|
 | `tools/catalog.mjs` | **Catalog of AI tools** (~36): name, installation, login, account, the generic adapter's flags, MCP |
 | `lib/secrets.mjs` | Encrypted keys in the user's folder; never in the project |
+| `lib/secret-scope.mjs` | Which integration keys do not reach an agent: those of the MCP servers its role does not have (`secretsOutOfScope`), for the tools that load MCP servers per agent; and the environment without them (`withoutSecrets`) |
 | `lib/mcp-oauth.mjs` | OAuth login of remote MCP servers (Notion, Linear, Atlassian…) and their current access |
 | `lib/mcp-tool-login.mjs`, `lib/mcp-login-hosts.mjs` | MCP servers where each tool signs in (Figma…) |
 | `lib/mcp-probe.mjs` | Tests an integration's connection |
