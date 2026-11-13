@@ -248,6 +248,7 @@ tail -50 ~/.config/"opensoma Studio"/logs/panel.log
 | Studio no abre desde el menú | Abrilo desde la terminal para ver el error: `opensoma-studio` (con el `.deb`) o el `.AppImage`. |
 | Error de "SUID sandbox" o "user namespaces" al abrir Studio | Ubuntu 24.04 restringe el sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrí el `.AppImage` con `--no-sandbox` para probar. |
 | El `.AppImage` no abre y habla de FUSE | Instalá `libfuse2` (22.04) o `libfuse2t64` (24.04). |
+| Al abrir dice `error while loading shared libraries: libasound.so.2` (u otra `lib….so`) | Falta una librería del sistema que la app necesita. Pasa en un Ubuntu mínimo o en WSL con un instalador anterior a que el `.deb` la pidiera. Para esa: `sudo apt install -y libasound2t64` (24.04) o `libasound2` (22.04). Para todas de una vez: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
 | Elegir archivos no abre el diálogo | Escribí la ruta del archivo en el campo y tocá **Sumar**. |
 | Claves dice "En esta PC las claves quedan sin cifrar" | Falta `secret-tool`: `sudo apt install -y libsecret-tools` y volvé a abrir Studio. Si ya está, abrí Studio desde la sesión del escritorio (no por SSH) con el llavero desbloqueado. La próxima vez que guardes una clave, las que estaban en el archivo pasan al llavero. |
 | Una herramienta aparece "sin sesión" | Repetí su login (paso 4) y volvé a abrir Studio. |

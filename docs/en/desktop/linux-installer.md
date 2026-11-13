@@ -283,6 +283,7 @@ It needs FUSE: on Ubuntu 22.04 `sudo apt install libfuse2`; on 24.04 `sudo apt i
 | `Falta compilar el panel en panel/.next…` (the panel has to be built) | Step 5.1 |
 | `npm ci falló en …` (npm ci failed in …) | `npm run install:all` at the root, and again |
 | The `.AppImage` does not open and talks about FUSE | Install `libfuse2` (22.04) or `libfuse2t64` (24.04) |
+| On opening it says `error while loading shared libraries: libasound.so.2` (or another `lib….so`) | A system library the app needs is missing. It happens on a minimal Ubuntu or on WSL with an installer older than the `.deb` requiring it. For that one: `sudo apt install -y libasound2t64` (24.04) or `libasound2` (22.04). For all of them at once: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
 | The `.AppImage` does not open and talks about *sandbox* (Ubuntu 24.04) | Ubuntu limits the sandbox of apps that do not come installed: use the `.deb`, or open it with `--no-sandbox` to test |
 | You built from WSL over `/mnt/d/…` (or `/mnt/c/…`) and the Windows Studio stopped opening terminals | `node-pty` was recompiled for Linux in the Windows folder: on Windows, `npm install` in `desktop` again, and build from the `~/opensoma` copy (section 1.1, step 3) |
 | `wsl --install` says virtualization is missing | It has to be turned on in the PC's BIOS (usually called *Intel VT-x* or *AMD-V / SVM*) and the command run again |
