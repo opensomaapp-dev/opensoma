@@ -173,7 +173,8 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     try {
       const res = await fetchImpl(`${panel.url}${route}`, {
         method: msg.metodo,
-        headers: { "Content-Type": "application/json", "X-Opensoma-Celular": String(msg.celular ?? "") },
+        // Con la credencial de ese panel (si la tiene): su API no atiende a quien no la traiga
+        headers: { "Content-Type": "application/json", "X-Opensoma-Celular": String(msg.celular ?? ""), ...(panel.token ? { "x-opensoma-token": panel.token } : {}) },
         body: msg.metodo === "GET" || msg.metodo === "DELETE" ? undefined : JSON.stringify(msg.cuerpo ?? {}),
       });
       const text = await res.text();

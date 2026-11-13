@@ -12,8 +12,13 @@
    puerto**, y nada con `Sec-Fetch-Site` `cross-site` ni `same-site`. Que el origen sea «localhost» no alcanza: otra
    página servida en la misma máquina (el servidor de desarrollo del proyecto que arman los agentes) no puede lanzar
    sesiones ni pisar claves. Lo que no viene de un navegador (Studio reenviando lo del celular) pasa; la única entrada
-   entre sitios es la vuelta del login OAuth. La API no tiene credencial propia: un programa local que encuentre el
-   puerto puede llamarla (pendiente: un token por arranque).
+   entre sitios es la vuelta del login OAuth. Además, la API exige **una credencial por arranque**: Studio genera un
+   token al azar cada vez que levanta un panel (`startPanel` en `desktop/lib/server.cjs`), se lo pasa en
+   `OPENSOMA_PANEL_TOKEN` y el panel rechaza con 403 lo que no lo traiga en `x-opensoma-token`. Así otro programa de
+   la PC que encuentre el puerto no puede usarla. La ventana no conoce el token: se lo agrega el proceso principal a
+   cada pedido que va a un panel suyo (`sendPanelTokens` en `main.cjs`, también para los marcos y lo que reenvía del
+   celular), y nunca a otro lado. El panel lo lee una vez y lo **saca de su entorno** (`panel-token.ts`), para que
+   no lo hereden las sesiones que lanza. Sin Studio (el panel con `next dev`) no se exige.
 5. **La ventana de Studio no confía en lo que muestra** (`desktop/lib/links.cjs`): el panel se reconoce por su
    **origen exacto** (`sameOrigin`), no por cómo empieza la dirección —`http://127.0.0.1:52110.otro.com` empieza igual
    y es otro sitio: con la comparación floja se abría adentro como si fuera el panel y recibía lo que el panel puede

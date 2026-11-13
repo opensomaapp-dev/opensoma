@@ -53,7 +53,7 @@ test("el panel arranca para el proyecto pedido en un puerto libre y se cierra", 
   try {
     const p = await startPanel({ panelRoot: PANEL, projectRoot: project, logFile: path.join(logs, "panel.log"), runAsNode: false });
     const body = await new Promise((resolve, reject) =>
-      http.get(`${p.url}/api/project`, (res) => {
+      http.get(`${p.url}/api/project`, { headers: p.token ? { "x-opensoma-token": p.token } : {} }, (res) => {
         let b = "";
         res.on("data", (d) => (b += d));
         res.on("end", () => resolve(JSON.parse(b)));

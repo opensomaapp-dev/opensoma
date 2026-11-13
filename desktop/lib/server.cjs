@@ -1,4 +1,5 @@
 const { spawn, spawnSync } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
@@ -21,15 +22,22 @@ function freePort() {
   });
 }
 
+/**
+ * El encabezado con la credencial de la API del panel. Studio genera una al azar en cada arranque del panel
+ * (`startPanel`) y el panel rechaza los pedidos a su API que no la traigan: así otro programa de la PC que encuentre
+ * el puerto no puede usarla. La ventana la manda sola (`main.cjs` la agrega a cada pedido hacia un panel suyo).
+ */
+const TOKEN_HEADER = "x-opensoma-token";
+
 /** Espera a que el panel responda /api/project con el proyecto pedido. */
-function waitReady(port, projectRoot, { timeoutMs = 120_000, isAlive = () => true } = {}) {
+function waitReady(port, projectRoot, { timeoutMs = 120_000, isAlive = () => true, token = null } = {}) {
   const deadline = Date.now() + timeoutMs;
   const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
   return new Promise((resolve, reject) => {
     const tick = () => {
       if (!isAlive()) return reject(new Error("El panel se cerró al arrancar (mirá el registro)."));
       if (Date.now() > deadline) return reject(new Error("El panel tardó demasiado en arrancar."));
-      const req = http.get({ host: "127.0.0.1", port, path: "/api/project", timeout: 3000 }, (res) => {
+      const req = http.get({ host: "127.0.0.1", port, path: "/api/project", timeout: 3000, headers: token ? { [TOKEN_HEADER]: token } : {} }, (res) => {
         let body = "";
         res.on("data", (d) => (body += d));
         res.on("end", () => {
@@ -228,6 +236,7 @@ async function startPanel({ panelRoot, projectRoot, logFile, nodeExe = process.e
   if (!fs.existsSync(nextCli)) throw new Error(`Falta el panel (${nextCli}). Corré npm install en panel/.`);
   const mode = fs.existsSync(path.join(panelRoot, ".next", "BUILD_ID")) ? "start" : "dev";
   const port = await freePort();
+  const token = randomBytes(32).toString("hex");
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const log = fs.openSync(logFile, "a");
   fs.writeSync(log, `\n[${new Date().toISOString()}] next ${mode} :${port} — ${projectRoot}\n`);
@@ -240,6 +249,8 @@ async function startPanel({ panelRoot, projectRoot, logFile, nodeExe = process.e
       ...(runAsNode ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
       SKILLFORGE_PROJECT_ROOT: projectRoot,
       OPENSOMA_STUDIO: "1",
+      // La credencial de la API para este arranque (el panel la saca de su entorno apenas la lee: ver `panel-token.ts`)
+      OPENSOMA_PANEL_TOKEN: token,
       NEXT_TELEMETRY_DISABLED: "1",
     },
     stdio: ["ignore", log, log],
@@ -256,12 +267,12 @@ async function startPanel({ panelRoot, projectRoot, logFile, nodeExe = process.e
     alive = false;
   };
   try {
-    await waitReady(port, projectRoot, { isAlive: () => alive });
+    await waitReady(port, projectRoot, { isAlive: () => alive, token });
   } catch (err) {
     stop();
     throw err;
   }
-  return { url: `http://127.0.0.1:${port}`, port, stop, child };
+  return { url: `http://127.0.0.1:${port}`, port, stop, child, token };
 }
 
-module.exports = { freePort, waitReady, startPanel, isPanelStale, buildPanel, hasNewBuild, useNewBuild, startRoute, removeBuild, unlinkBuildLinks };
+module.exports = { TOKEN_HEADER, freePort, waitReady, startPanel, isPanelStale, buildPanel, hasNewBuild, useNewBuild, startRoute, removeBuild, unlinkBuildLinks };

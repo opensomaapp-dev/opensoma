@@ -41,3 +41,21 @@ test("la vuelta del login OAuth es la única que entra desde otro sitio, y solo 
   assert.match(req({ ...back, pathname: "/api/tools/oauth/callback/otra" }) ?? "", /bloqueado/);
   assert.match(req({ ...back, host: "sitio-malo.com" }) ?? "", /localhost/, "igual tiene que llegar a la máquina local");
 });
+
+test("con Studio, la API exige la credencial de ese arranque: otro programa de la PC no pasa", () => {
+  const T = "a".repeat(64);
+  const local = { origin: null, fetchSite: null, expected: T };
+  assert.equal(req({ ...local, given: T }), null, "Studio (la ventana o lo que reenvía del celular)");
+  assert.match(req({ ...local, given: null }) ?? "", /no viene de opensoma/, "un programa cualquiera: sin credencial");
+  assert.match(req({ ...local, given: "b".repeat(64) }) ?? "", /no viene de opensoma/, "una credencial inventada");
+  assert.match(req({ ...local, given: T.slice(0, 63) }) ?? "", /no viene de opensoma/, "casi igual");
+  assert.match(req({ ...local, given: `${T}a` }) ?? "", /no viene de opensoma/, "más larga");
+  assert.match(req({ ...local, given: "" }) ?? "", /no viene de opensoma/);
+  assert.match(req({ ...local, method: "GET", given: null }) ?? "", /no viene de opensoma/, "tampoco leer");
+  // Con la credencial siguen valiendo las otras reglas (otra página no pasa aunque la tuviera)
+  assert.match(req({ expected: T, given: T, origin: "http://localhost:3000", fetchSite: "same-site" }) ?? "", /bloqueado/);
+  // La vuelta del login OAuth viene del navegador del sistema, sin credencial: la cubre su `state`
+  assert.equal(req({ expected: T, given: null, method: "GET", pathname: "/api/tools/oauth/callback", origin: null, fetchSite: "cross-site" }), null);
+  // Sin Studio (el panel abierto para desarrollar) no se exige
+  assert.equal(req({ origin: null, fetchSite: null, expected: null, given: null }), null);
+});

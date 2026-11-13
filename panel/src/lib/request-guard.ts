@@ -12,6 +12,9 @@
  *   de los dos encabezados.
  * - La vuelta del login OAuth llega desde el servicio (Notion, Linear…): es una navegación `GET` entre sitios por
  *   diseño, y solo canjea un código atado a un `state` que generó este panel.
+ * - La **credencial** (`expected`, ver `panel-token.ts`): con Studio, cada pedido tiene que traer el token de este
+ *   arranque. Lo anterior frena a las páginas web; esto frena a cualquier otro programa de la PC, que no manda
+ *   `Origin` y antes pasaba. La vuelta del OAuth no lo trae (viene del navegador del sistema): la cubre su `state`.
  */
 const LOCAL_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
@@ -24,15 +27,34 @@ function hostnameOf(hostHeader: string): string {
   return h.split(":")[0];
 }
 
-export type GuardInput = { method: string; pathname: string; host: string | null; origin: string | null; fetchSite: string | null };
+export type GuardInput = {
+  method: string;
+  pathname: string;
+  host: string | null;
+  origin: string | null;
+  fetchSite: string | null;
+  /** La credencial de este arranque (`null`: no se exige, el panel abierto sin Studio para desarrollar). */
+  expected?: string | null;
+  /** La que trae el pedido (`x-opensoma-token`). */
+  given?: string | null;
+};
+
+/** Compara dos textos sin cortar en la primera diferencia (que el tiempo de respuesta no delate cuánto coincide). */
+function sameSecret(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1));
+  return diff === 0;
+}
 
 /** `null` si el pedido puede pasar; si no, por qué se rechaza. */
-export function guardApiRequest({ method, pathname, host, origin, fetchSite }: GuardInput): string | null {
+export function guardApiRequest({ method, pathname, host, origin, fetchSite, expected = null, given = null }: GuardInput): string | null {
   const here = (host ?? "").trim().toLowerCase();
   if (!LOCAL_HOSTNAMES.has(hostnameOf(here))) return "El panel solo acepta pedidos a localhost";
 
   const isOAuthCallback = method === "GET" && pathname === "/api/tools/oauth/callback";
   if (isOAuthCallback) return null;
+
+  if (expected && !(given && sameSecret(given, expected))) return "Este pedido no viene de opensoma";
 
   if (fetchSite === "cross-site" || fetchSite === "same-site") return "Pedido desde otro sitio bloqueado";
 

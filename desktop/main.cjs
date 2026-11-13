@@ -4,8 +4,38 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { firstTime, forgetRecent, listRecent, projectInfo, touchRecent } = require("./lib/projects.cjs");
-const { buildPanel, hasNewBuild, isPanelStale, startPanel, startRoute, useNewBuild } = require("./lib/server.cjs");
+const { TOKEN_HEADER, buildPanel, hasNewBuild, isPanelStale, startPanel: startPanelServer, startRoute, useNewBuild } = require("./lib/server.cjs");
 const { sameOrigin, opensOutside, isOwnScreen } = require("./lib/links.cjs");
+/**
+ * Los paneles que levantó Studio (el del proyecto abierto y los de segundo plano) y la credencial de cada uno, por
+ * su origen. La API de un panel solo atiende a quien traiga la suya: la ventana no la conoce, se la agrega acá el
+ * proceso principal a cada pedido que va a uno de esos orígenes (`sendPanelTokens`).
+ */
+const panelTokens = new Map();
+async function startPanel(opts) {
+  const p = await startPanelServer(opts);
+  const origin = new URL(p.url).origin;
+  panelTokens.set(origin, p.token);
+  return {
+    ...p,
+    stop: () => {
+      panelTokens.delete(origin);
+      p.stop();
+    },
+  };
+}
+/** Agrega la credencial a los pedidos de la ventana (y de sus marcos) hacia un panel de Studio. Nunca a otro lado. */
+function sendPanelTokens(ses) {
+  ses.webRequest.onBeforeSendHeaders((details, done) => {
+    let token = null;
+    try {
+      token = panelTokens.get(new URL(details.url).origin) ?? null;
+    } catch {
+      /* una dirección rara: sin credencial */
+    }
+    done(token ? { requestHeaders: { ...details.requestHeaders, [TOKEN_HEADER]: token } } : {});
+  });
+}
 const { createTerminals } = require("./lib/terminals.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
@@ -138,6 +168,7 @@ function createWindow() {
     backgroundColor: "#0b0b0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true },
   });
+  sendPanelTokens(win.webContents.session);
   // Links de afuera (Notion, GitHub, docs) en el navegador del sistema, y solo si son web o un correo: lo que se
   // muestra en el panel puede traer enlaces escritos por otros (ver `lib/links.cjs`)
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -579,7 +610,7 @@ ipcMain.handle("studio:oficina-mini", async (e, { dir, runId } = {}) => {
     const url = `${p.url}/mini?run=${encodeURIComponent(runId)}`;
     // El panel armado puede ser anterior a esta pantalla (opensoma se actualizó y todavía no se rearmó): en vez de
     // enmarcar un «404», no se muestra nada y se arma la versión nueva en segundo plano; el inicio vuelve a pedir
-    const res = await fetch(url, { method: "GET", redirect: "manual" }).catch(() => null);
+    const res = await fetch(url, { method: "GET", redirect: "manual", headers: p.token ? { [TOKEN_HEADER]: p.token } : {} }).catch(() => null);
     if (res?.status === 200) return url;
     updatePanelInBackground();
     return null;
