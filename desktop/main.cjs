@@ -46,6 +46,17 @@ async function startPanel(opts) {
     },
   };
 }
+/** Quién usa esta PC, para los pedidos al panel: la cuenta de opensoma (si entró) y el nombre de la PC. */
+function personHeaders() {
+  const out = { "x-opensoma-piso": encodeURIComponent(require("node:os").hostname()) };
+  try {
+    const cuenta = mobile.status().cuenta;
+    if (cuenta) out["x-opensoma-cuenta"] = encodeURIComponent(String(cuenta));
+  } catch {
+    /* todavía sin el enlace con el puente: sin cuenta */
+  }
+  return out;
+}
 /** Agrega la credencial a los pedidos de la ventana (y de sus marcos) hacia un panel de opensoma. Nunca a otro lado. */
 function sendPanelTokens(ses) {
   ses.webRequest.onBeforeSendHeaders((details, done) => {
@@ -55,7 +66,9 @@ function sendPanelTokens(ses) {
     } catch {
       /* una dirección rara: sin credencial */
     }
-    done(token ? { requestHeaders: { ...details.requestHeaders, [TOKEN_HEADER]: token } } : {});
+    // Con la credencial va quién pide: la cuenta de opensoma de esta PC (si entró) y el nombre de la PC. El panel lo guarda
+    // con cada acción sobre una sesión (`panel/src/lib/who.ts`). Codificado: un encabezado no lleva acentos.
+    done(token ? { requestHeaders: { ...details.requestHeaders, [TOKEN_HEADER]: token, ...personHeaders() } } : {});
   });
 }
 const { createTerminals } = require("./lib/terminals.cjs");

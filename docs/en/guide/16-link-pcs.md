@@ -134,11 +134,28 @@ With opensoma open on at least two PCs that already signed in with your account:
 | Where | What you have to see |
 |---|---|
 | opensoma's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
+| A project → **Pisos** (Floors, in the menu) | **The same project on all your PCs**: how many have it, each one's sessions in progress, what awaits approval, the tasks and the 30-day consumption, added up and per PC |
 | **Oficina** → **Piso** selector (top left) | «Piso: esta PC» (Floor: this PC) and one option per other PC. When you choose one, **Solo mirar** (Watch only) appears; if that PC has several projects, a second selector to choose which |
 | **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · solo mira** (another PC · watch only). It can be unlinked right there |
 
 Click a session in **Otros pisos**: it opens in that PC's Office (you need at least one project on this PC to open the
 Office).
+
+### The same project on several PCs (Pisos)
+
+If you cloned **the same repository** on more than one PC, opensoma recognises it as a single project (by its remote
+repository's address; the folder may have a different name on each). Open the project and go to **Pisos** (Floors):
+
+- At the top, the sum of every PC: how many have the project, sessions in progress, tasks and consumption.
+- One block per PC, with its sessions, what is waiting for a person and what it consumed. Click a session of another
+  PC to watch it in the Office.
+- Below, the PCs of the account that do not have this project.
+
+If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
+recognise it on another. And if a PC says it has an earlier opensoma version, update it.
+
+Also, each session's activity now says **who** did each thing (launching it, approving, requesting changes, stopping
+it) and from where: the phone or the PC.
 
 > «Otros pisos» refreshes on its own every minute (every 20 seconds if a session is working). If you just signed in on
 > another PC and it does not appear, wait a minute or open Home again.

@@ -2556,6 +2556,48 @@ function appendEvent(state, event) {
   }
 }
 
+const PERSON_ACTIONS = ["start", "approve", "reject", "resume", "stop", "guide", "skip", "role", "changes", "answer", "takeover", "return", "delete"];
+// Un texto chico que viene de un encabezado: sin caracteres de control y con tope
+const shortText = (v, max) => {
+  const s = String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  return s || null;
+};
+
+/**
+ * Quién pide algo, tal como lo arma el panel desde el pedido (`panel/src/lib/who.ts`): por dónde llegó, desde qué
+ * celular, con qué cuenta de opensoma y en qué PC. Se guarda lo justo y saneado: viene de encabezados.
+ * @param {unknown} by
+ * @returns {{ via: "panel"|"celular", device: string|null, deviceName: string|null, account: string|null, floor: string|null }}
+ */
+export function personBy(by) {
+  const b = by && typeof by === "object" ? by : {};
+  return {
+    via: b.via === "celular" ? "celular" : "panel",
+    device: shortText(b.device, 80),
+    deviceName: shortText(b.deviceName, 80),
+    account: shortText(b.account, 200),
+    floor: shortText(b.floor, 80),
+  };
+}
+
+/**
+ * Deja en la sesión **quién** hizo algo (aprobó, rechazó, la detuvo, dio una indicación…). Las acciones de la persona
+ * llegan por caminos distintos (unas lanzan el ejecutor, otras escriben un archivo): en vez de pasar el autor por todos,
+ * el panel lo anota acá al recibir el pedido. Es el primer paso de «un proyecto, varias oficinas»: sin esto, con varias
+ * personas y PCs no se sabe quién decidió qué.
+ * @param {string} projectRoot
+ * @param {string} id  la sesión
+ * @param {string} action  una de PERSON_ACTIONS
+ * @param {unknown} by  ver `personBy`
+ * @param {Record<string, unknown>} [detail]  datos chicos de la acción (la tarea, el rol, la aprobación)
+ */
+export function recordPersonAction(projectRoot, id, action, by, detail = {}) {
+  if (!PERSON_ACTIONS.includes(action)) throw new Error(`Acción desconocida: ${action}`);
+  const extra = {};
+  for (const k of ["gate", "task", "role", "tool", "step"]) if (detail[k] !== undefined && detail[k] !== null) extra[k] = typeof detail[k] === "number" ? detail[k] : shortText(detail[k], 120);
+  appendEvent({ projectRoot, id }, { type: "person_action", action, by: personBy(by), ...extra });
+}
+
 /** ¿Ese rol tiene un paso en curso? (por los eventos: arrancó y todavía no terminó) */
 export function roleWorkingNow(projectRoot, id, roleId) {
   const open = new Set();

@@ -1,7 +1,7 @@
 # Proposal: one project, several offices
 
-> **Status: proposal, not implemented.** Analysed in November 2026 to start after the demo. There is no code; when a
-> stage is implemented, its section becomes a description of what was built.
+> **Status: in progress.** Stages **0 and 1 are done** (November 2026); from 2 onwards, not implemented. When a stage
+> is implemented, its section becomes a description of what was built.
 
 ## The idea
 
@@ -77,9 +77,24 @@ Today a **floor** is a PC. The proposal adds two levels, keeping the Office meta
 Each stage is useful on its own and brings the next one closer. Sizes are relative (small: days; medium: one or two
 weeks; large: several weeks).
 
-### Stage 0 · Foundations (small)
+### Stage 0 · Foundations (small) — done
 
 What every other stage needs.
+
+> **Done.**
+> - **Project identity**: `sharedProject(root)` in `engine/src/lib/shared-project.mjs` returns `{ id, repo }` from the
+>   `origin` remote (or the first by name), normalized (`normalizeRemote`: no protocol, **no credentials**, no `.git`,
+>   lowercase). It reads git's configuration file without running `git` (the panel's server calls it). It is reported
+>   by each project's summary (`projectOverview().shared`, which is what the other PCs read through the bridge) and by
+>   the panel's `/api/project`.
+> - **Who**: the engine's `recordPersonAction(projectRoot, id, action, by, detail)` leaves a `person_action` event in
+>   the session. The panel records it on receiving the request (`notePerson` in `runs-fs.ts`), with the author that
+>   `lib/who.ts` builds from headers set by opensoma (`x-opensoma-cuenta`, `x-opensoma-piso`, `X-Opensoma-Celular`,
+>   `x-opensoma-celular-nombre`): the window in `desktop/main.cjs` (`personHeaders`) and the phone's requests in
+>   `desktop/lib/mobile.cjs`. Recorded: launch, approve, request changes, resume, stop, instruct, skip, change a
+>   role's tool, request fixes, answer a question and take over or hand back a step. The session's activity shows it
+>   in the panel and on the phone.
+> - **Pending**: who deleted a session (it is removed with its record) and the name of the floor watching as a viewer.
 
 - **Project identity.** An identifier that is the same on every PC. It is derived from the remote repository's address
   (normalized); with no remote, the project cannot be shared and the app says so.
@@ -90,9 +105,18 @@ What every other stage needs.
 *Done when:* two PCs with the same repository cloned show the same project identifier, and a session's history says who
 approved each step.
 
-### Stage 1 · See the whole project from one place (small)
+### Stage 1 · See the whole project from one place (small) — done in the panel
 
 Read-only: no security change.
+
+> **Done.** The panel's **Pisos** (Floors) screen (`/floors`, `panel/src/components/floors/ProjectFloorsPage.tsx`):
+> this project on every PC of the account. It asks each floor for its `/api/mobile/summary` (already in the closed
+> list) and `floorsOfProject` (`panel/src/lib/floors-project.ts`) takes from each one the project with the same
+> identity and adds up sessions in progress, what awaits approval, tasks and 30-day consumption (total and per tool).
+> This PC comes from `/api/project/overview`. A session of another PC opens in the Office; a floor with an earlier
+> opensoma is flagged.
+>
+> **Pending in this stage**: the same view on the phone and the map of floors inside the Office.
 
 - A screen **"The project across all offices"**: for one project, each floor's sessions (active and recent), which team
   is working, the tasks, what awaits approval and the consumption per floor and per tool.

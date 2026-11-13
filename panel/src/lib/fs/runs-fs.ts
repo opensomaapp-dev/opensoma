@@ -8,7 +8,8 @@ import { getProjectRoot } from "@/lib/fs/packs-fs";
 import { frameworkPackRoot } from "@/lib/fs/team-fs";
 import type { RunEvent, RunState, RunSummary } from "@/types/run";
 import { getTask as getBoardTask, listTasks as listBoardTasks, statusLabels } from "@opensoma/board/store.mjs";
-import { assertNoOtherActiveRun, deleteRun, isAlive, prepareRerunFrom, setRunRoleOverride, stopRun } from "@opensoma/run/engine.mjs";
+import { assertNoOtherActiveRun, deleteRun, isAlive, prepareRerunFrom, recordPersonAction, setRunRoleOverride, stopRun } from "@opensoma/run/engine.mjs";
+import type { Who } from "@/lib/who";
 import { commandLine, readHandoff, stepDirOf, writeControl } from "@opensoma/run/handoff.mjs";
 import { addGuidance, diagnoseRun, skipTask } from "@opensoma/run/recovery.mjs";
 import { requestChanges } from "@opensoma/run/review.mjs";
@@ -569,7 +570,18 @@ export async function confirmLaunched(id: string, before: { status: string; pid?
 /** Estado y orquestador de una sesión antes de lanzar una acción (para saber después si arrancó). */
 export function runSnapshot(id: string) {
   const state = readJson<RunState>(path.join(runDir(id), "state.json"));
-  return { status: state?.status ?? "", pid: state?.pid ?? null };
+  return { status: state?.status ?? "", pid: state?.pid ?? null, gate: (state as { gate?: { key?: string } | null } | null)?.gate?.key ?? null };
+}
+
+/**
+ * Deja en la sesión quién hizo la acción (ver `lib/who.ts`). Es informativo: si no se puede anotar, la acción vale igual.
+ */
+export function notePerson(id: string, action: string, by: Who, detail: Record<string, string | number | null | undefined> = {}) {
+  try {
+    recordPersonAction(getProjectRoot(), id, action, by, detail);
+  } catch {
+    /* sin registro: no frena nada */
+  }
 }
 
 /** Pull request de la entrega: lo pide el usuario (publicar en GitHub es su decisión). */

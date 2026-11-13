@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { sharedProject } from "../lib/shared-project.mjs";
 import { basename, join } from "node:path";
 import { collectConsumption, localDay, summarize } from "./observability.mjs";
 import { pendingQuestions } from "./questions.mjs";
@@ -204,6 +205,8 @@ export function projectOverview(root, { days = 30, now = new Date() } = {}) {
   return {
     path: root,
     name: basename(root),
+    // El mismo proyecto en otra PC tiene la misma identidad (sale de su repositorio remoto); null: no se comparte
+    shared: sharedProject(root),
     days: dayKeys,
     daily: dailyRows(entries),
     // Lo justo de cada sesión para filtrar por fecha en la pantalla (cuántas, cuáles trabajan, tareas)

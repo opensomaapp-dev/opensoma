@@ -582,5 +582,22 @@
   "Se cortó: detuviste la sesión. Se rehace si retomás.": "Cut off: you stopped the session. It's redone if you resume.",
   "Se cortó: el proceso de la sesión ya no estaba cuando la retomaste. Se rehízo desde cero.": "Cut off: the session's process was gone when you resumed it. It was redone from scratch.",
   "Se cortó: la sesión cambió de estado antes de que el paso terminara.": "Cut off: the session changed state before the step finished.",
-  "Se cortó: la sesión dejó de trabajar antes de que el paso terminara.": "Cut off: the session stopped working before the step finished."
+  "Se cortó: la sesión dejó de trabajar antes de que el paso terminara.": "Cut off: the session stopped working before the step finished.",
+  "Alguien": "Someone",
+  "{who} lanzó la sesión": "{who} started the session",
+  "{who} aprobó": "{who} approved",
+  "{who} pidió cambios": "{who} requested changes",
+  "{who} retomó la sesión": "{who} resumed the session",
+  "{who} detuvo la sesión": "{who} stopped the session",
+  "{who} dio una indicación": "{who} gave an instruction",
+  "{who} salteó una tarea": "{who} skipped a task",
+  "{who} cambió la herramienta de un rol": "{who} changed a role's tool",
+  "{who} pidió correcciones sobre el código": "{who} requested fixes on the code",
+  "{who} respondió una consulta": "{who} answered a question",
+  "{who} tomó el control de un paso": "{who} took over a step",
+  "{who} devolvió el control de un paso": "{who} handed a step back",
+  "desde el celular {name}": "from the phone {name}",
+  "desde el celular": "from the phone",
+  "desde opensoma en {floor}": "from opensoma on {floor}",
+  "desde opensoma": "from opensoma"
 }

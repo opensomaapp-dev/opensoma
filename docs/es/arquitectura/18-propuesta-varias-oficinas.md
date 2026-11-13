@@ -1,7 +1,7 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: propuesta, sin implementar.** Analizada en noviembre de 2026 para arrancarla después de la demo. No hay
-> código; cuando se implemente una etapa, su sección pasa a describir lo hecho.
+> **Estado: en marcha.** Las etapas **0 y 1 están hechas** (noviembre de 2026); de la 2 en adelante, sin implementar.
+> Cuando se implementa una etapa, su sección pasa a describir lo hecho.
 
 ## La idea
 
@@ -76,9 +76,24 @@ Hoy un **piso** es una PC. Se propone sumar dos niveles, con la misma metáfora 
 Cada etapa sirve sola y deja a la siguiente más cerca. El tamaño es relativo (chica: días; mediana: una o dos
 semanas; grande: varias semanas).
 
-### Etapa 0 · Cimientos (chica)
+### Etapa 0 · Cimientos (chica) — hecha
 
 Lo que necesitan todas las demás.
+
+> **Hecho.**
+> - **Identidad del proyecto**: `sharedProject(root)` en `engine/src/lib/shared-project.mjs` devuelve `{ id, repo }` a partir
+>   del remoto `origin` (o el primero por nombre), normalizado (`normalizeRemote`: sin protocolo, **sin credenciales**, sin
+>   `.git`, en minúsculas). Lee el archivo de configuración de git sin correr `git` (lo llama el servidor del panel).
+>   Lo informan el resumen de cada proyecto (`projectOverview().shared`, que es lo que las otras PCs leen por el puente)
+>   y `/api/project` del panel.
+> - **Quién**: `recordPersonAction(projectRoot, id, action, by, detail)` del motor deja un evento `person_action` en la
+>   sesión. El panel lo anota al recibir el pedido (`notePerson` en `runs-fs.ts`), con el autor que arma `lib/who.ts`
+>   desde encabezados que pone opensoma (`x-opensoma-cuenta`, `x-opensoma-piso`, `X-Opensoma-Celular`,
+>   `x-opensoma-celular-nombre`): la ventana en `desktop/main.cjs` (`personHeaders`) y lo del celular en
+>   `desktop/lib/mobile.cjs`. Se registra lanzar, aprobar, pedir cambios, retomar, detener, indicar, saltear, cambiar
+>   la herramienta de un rol, pedir correcciones, responder una consulta y tomar o devolver un paso. La actividad de
+>   la sesión lo muestra en el panel y en el celular.
+> - **Pendiente**: quién eliminó una sesión (se borra con su registro) y el nombre del piso que mira como visor.
 
 - **Identidad del proyecto.** Un identificador que sea el mismo en todas las PCs. Se deriva de la dirección del
   repositorio remoto (normalizada); si no hay remoto, el proyecto no se puede compartir y la app lo dice.
@@ -89,9 +104,17 @@ Lo que necesitan todas las demás.
 *Listo cuando:* dos PCs con el mismo repositorio clonado muestran el mismo identificador de proyecto, y el historial de
 una sesión dice quién aprobó cada paso.
 
-### Etapa 1 · Ver todo el proyecto desde un lugar (chica)
+### Etapa 1 · Ver todo el proyecto desde un lugar (chica) — hecha en el panel
 
 Solo lectura: no cambia nada de seguridad.
+
+> **Hecho.** La pantalla **Pisos** del panel (`/floors`, `panel/src/components/floors/ProjectFloorsPage.tsx`): este
+> proyecto en todas las PCs de la cuenta. Pide a cada piso su `/api/mobile/summary` (ya estaba en la lista cerrada) y
+> `floorsOfProject` (`panel/src/lib/floors-project.ts`) toma de cada uno el proyecto con la misma identidad y suma
+> sesiones en curso, lo que espera aprobación, tareas y consumo de 30 días (total y por herramienta). Esta PC sale de
+> `/api/project/overview`. Una sesión de otra PC se abre en la Oficina; un piso con un opensoma anterior se avisa.
+>
+> **Pendiente de esta etapa**: la misma vista en el celular y el mapa de pisos dentro de la Oficina.
 
 - Una pantalla **«El proyecto en todas las oficinas»**: para un mismo proyecto, las sesiones de cada piso (activas y
   recientes), qué equipo trabaja, las tareas, lo que espera aprobación y el consumo por piso y por herramienta.

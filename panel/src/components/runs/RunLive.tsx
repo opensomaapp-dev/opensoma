@@ -32,8 +32,7 @@ import {
   Search,
   SquareTerminal,
   Route,
-  Flame,
-} from "lucide-react";
+  Flame, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -560,7 +559,7 @@ export function ActivityFeed({ events, roles, bare = false }: { events: RunEvent
               <EventRow
                 key={`e-${e.at}-${i}`}
                 event={e}
-                tool={e.type === "tool_limit" || e.type === "tool_no_session" || e.type === "tool_idle" || e.type === "tool_slow" || e.type === "tool_failed" || e.type === "console_storm" || e.type === "consumption_alert" ? e.tool : "role" in e ? toolOf.get(e.role) : undefined}
+                tool={e.type === "tool_limit" || e.type === "tool_no_session" || e.type === "tool_idle" || e.type === "tool_slow" || e.type === "tool_failed" || e.type === "console_storm" || e.type === "consumption_alert" ? e.tool : "role" in e && e.role ? toolOf.get(e.role) : undefined}
               />
             );
           }
@@ -971,6 +970,14 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
       icon = <PauseCircle size={13} />;
       tone = "text-warn";
       body = <span className="font-medium text-ink">{tr("Esperando aprobación:")} {e.message}</span>;
+      break;
+    case "person_action":
+      icon = <UserRound size={13} />;
+      body = (
+        <span className="text-ink-muted">
+          {personActionText(e.action, e.by.account ?? tr("Alguien"))} · {personFrom(e.by)}
+        </span>
+      );
       break;
     case "gate_resolved":
       icon = e.decision === "approved" ? <Check size={13} /> : <RotateCcw size={13} />;
@@ -1432,4 +1439,42 @@ export function ResumeButton({ id, onDone }: { id: string; onDone: () => void })
       <RotateCcw aria-hidden /> {tr("Retomar")}
     </Button>
   );
+}
+
+/** Qué hizo la persona, en una frase. */
+function personActionText(action: string, who: string): string {
+  switch (action) {
+    case "start":
+      return tr("{who} lanzó la sesión", { who });
+    case "approve":
+      return tr("{who} aprobó", { who });
+    case "reject":
+      return tr("{who} pidió cambios", { who });
+    case "resume":
+      return tr("{who} retomó la sesión", { who });
+    case "stop":
+      return tr("{who} detuvo la sesión", { who });
+    case "guide":
+      return tr("{who} dio una indicación", { who });
+    case "skip":
+      return tr("{who} salteó una tarea", { who });
+    case "role":
+      return tr("{who} cambió la herramienta de un rol", { who });
+    case "changes":
+      return tr("{who} pidió correcciones sobre el código", { who });
+    case "answer":
+      return tr("{who} respondió una consulta", { who });
+    case "takeover":
+      return tr("{who} tomó el control de un paso", { who });
+    case "return":
+      return tr("{who} devolvió el control de un paso", { who });
+    default:
+      return `${who}: ${action}`;
+  }
+}
+
+/** Desde dónde: el celular (con su nombre) o la ventana de opensoma (con el nombre de la PC). */
+function personFrom(by: { via: "panel" | "celular"; deviceName: string | null; floor: string | null }): string {
+  if (by.via === "celular") return by.deviceName ? tr("desde el celular {name}", { name: by.deviceName }) : tr("desde el celular");
+  return by.floor ? tr("desde opensoma en {floor}", { floor: by.floor }) : tr("desde opensoma");
 }

@@ -92,7 +92,7 @@ before(async () => {
     let body = "";
     req.on("data", (d) => (body += d));
     req.on("end", () => {
-      panelHits.push({ method: req.method, url: req.url, body, celular: req.headers["x-opensoma-celular"] });
+      panelHits.push({ method: req.method, url: req.url, body, celular: req.headers["x-opensoma-celular"], piso: req.headers["x-opensoma-piso"], nombreCelular: req.headers["x-opensoma-celular-nombre"] });
       res.setHeader("Content-Type", "application/json");
       if (req.url === "/api/runs") return res.end(JSON.stringify({ items: [{ id: "20261010-0faa", status: "waiting_approval" }] }));
       res.end(JSON.stringify({ ok: true }));
@@ -163,6 +163,10 @@ test("opensoma se conecta al puente, vincula un celular con el código y le cont
     const approve = await ask("POST", "/api/runs/20261010-0faa", { action: "approve" });
     assert.equal(approve.status, 200);
     assert.ok(panelHits.some((h) => h.method === "POST" && h.url === "/api/runs/20261010-0faa" && JSON.parse(h.body).action === "approve" && h.celular));
+    // Con cada pedido va quién lo hace: la PC que lo atiende y el nombre del celular (el panel lo guarda con la acción)
+    const aprobacion = panelHits.find((h) => h.method === "POST" && h.url === "/api/runs/20261010-0faa");
+    assert.equal(decodeURIComponent(aprobacion.piso), require("node:os").hostname());
+    assert.equal(typeof aprobacion.nombreCelular, "string");
 
     const forbidden = await ask("GET", "/api/runs/20261010-0faa/revision");
     assert.equal(forbidden.status, 403);

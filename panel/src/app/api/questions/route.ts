@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { notePerson } from "@/lib/fs/runs-fs";
+import { whoFrom } from "@/lib/who";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api/route-errors";
 import { answer, questions } from "@/lib/fs/questions-fs";
@@ -28,7 +30,9 @@ export async function POST(req: Request) {
     const b = schema.parse(await req.json());
     // opensoma marca los pedidos que llegan desde el celular (por el puente)
     const via = req.headers.get("x-opensoma-celular") ? "celular" : "panel";
-    return NextResponse.json(answer(b.run, b.id, b.answer, via));
+    const answered = answer(b.run, b.id, b.answer, via);
+    notePerson(b.run, "answer", whoFrom(req));
+    return NextResponse.json(answered);
   } catch (err) {
     return errorResponse(err);
   }

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
-import { currentStart, listRuns, startRun } from "@/lib/fs/runs-fs";
+import { currentStart, listRuns, notePerson, startRun } from "@/lib/fs/runs-fs";
+import { whoFrom } from "@/lib/who";
 import { tr } from "@/i18n/text";
 
 function errorResponse(err: unknown) {
@@ -35,7 +36,9 @@ const startSchema = z.object({
 export async function POST(req: Request) {
   try {
     const { order, spec, team, from } = startSchema.parse(await req.json());
-    return NextResponse.json({ id: startRun(order, spec?.value.trim() ? spec : null, team ?? null, from ?? null) }, { status: 201 });
+    const id = startRun(order, spec?.value.trim() ? spec : null, team ?? null, from ?? null);
+    notePerson(id, "start", whoFrom(req));
+    return NextResponse.json({ id }, { status: 201 });
   } catch (err) {
     return errorResponse(err);
   }

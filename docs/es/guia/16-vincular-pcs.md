@@ -127,11 +127,28 @@ Con opensoma abierto en al menos dos PCs que ya entraron con tu cuenta:
 | Dónde | Qué tenés que ver |
 |---|---|
 | **Inicio** de opensoma → **Otros pisos** | Las otras PCs con su nombre y su estado (**En línea**, **N trabajando** o **Sin conexión**), y debajo, las sesiones que están trabajando con su avance |
+| Un proyecto → **Pisos** (en el menú) | **El mismo proyecto en todas tus PCs**: cuántas lo tienen, las sesiones en curso de cada una, lo que espera aprobación, las tareas y el consumo de 30 días, sumado y por PC |
 | **Oficina** → selector **Piso** (arriba, a la izquierda) | «Piso: esta PC» y una opción por cada otra PC. Al elegir una aparece **Solo mirar**; si esa PC tiene varios proyectos, un segundo selector para elegir cuál |
 | **Configuración → Mobile → Celulares y PCs vinculados** (en la PC mirada) | La PC que la mira, como **otra PC · solo mira**. Ahí mismo se puede desvincular |
 
 Tocá una sesión en **Otros pisos**: se abre en la Oficina de esa PC (necesitás tener al menos un proyecto en esta PC
 para abrir la Oficina).
+
+### El mismo proyecto en varias PCs (Pisos)
+
+Si clonaste **el mismo repositorio** en más de una PC, opensoma lo reconoce como un solo proyecto (por la dirección de
+su repositorio remoto; la carpeta puede llamarse distinto en cada una). Abrí el proyecto y entrá a **Pisos**:
+
+- Arriba, la suma de todas las PCs: cuántas tienen el proyecto, sesiones en curso, tareas y consumo.
+- Un bloque por PC, con sus sesiones, lo que espera a una persona y lo que consumió. Tocá una sesión de otra PC para
+  mirarla en la Oficina.
+- Abajo, las PCs de la cuenta que no tienen este proyecto.
+
+Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo aparece esta PC: opensoma no tiene cómo
+reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
+
+Además, la actividad de cada sesión ahora dice **quién** hizo cada cosa (lanzarla, aprobar, pedir cambios, detenerla)
+y desde dónde: el celular o la PC.
 
 > «Otros pisos» se refresca solo cada minuto (cada 20 segundos si alguna sesión trabaja). Si recién entraste en otra PC
 > y no aparece, esperá un minuto o abrí de nuevo el Inicio.
@@ -176,6 +193,7 @@ para abrir la Oficina).
 | La cuenta entra pero **Otros pisos** dice «Ninguna vinculada» | La otra PC no entró con el **mismo** email, o tiene opensoma cerrado. Esperá un minuto (se refresca solo) |
 | La otra PC aparece **Sin conexión** | opensoma está cerrado en esa PC, la PC se suspendió o no tiene internet |
 | Aparece la PC pero dice **«Desde otra PC solo se puede mirar»** al tocar algo | Es lo esperado: desde otro piso no se aprueba, ni se responde, ni se chatea |
+| En **Pisos** solo aparece **Esta PC** | La otra PC no tiene clonado el mismo repositorio (tiene que ser la misma dirección remota), no lo tiene entre sus proyectos recientes, o tiene un opensoma anterior |
 | Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |
 | opensoma dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |
 

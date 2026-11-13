@@ -52,6 +52,16 @@ export function describe(e: RunEvent): EventLine | null {
     }
     case 'gate':
       return { who: 'opensoma', text: 'Espera tu aprobación', detail: s(e.message), icon: 'pause-circle', tone: 'warn' };
+    case 'person_action': {
+      const by = (e.by ?? {}) as { via?: string; deviceName?: string | null; account?: string | null; floor?: string | null };
+      const what: Record<string, string> = {
+        start: 'lanzó la sesión', approve: 'aprobó', reject: 'pidió cambios', resume: 'retomó la sesión', stop: 'detuvo la sesión',
+        guide: 'dio una indicación', skip: 'salteó una tarea', role: 'cambió la herramienta de un rol', changes: 'pidió correcciones sobre el código',
+        answer: 'respondió una consulta', takeover: 'tomó el control de un paso', return: 'devolvió el control de un paso',
+      };
+      const from = by.via === 'celular' ? `desde el celular${by.deviceName ? ` ${s(by.deviceName)}` : ''}` : `desde opensoma${by.floor ? ` en ${s(by.floor)}` : ''}`;
+      return { who: s(by.account) || 'alguien', text: `${what[s(e.action)] ?? s(e.action)} · ${from}`, icon: 'person', tone: 'neutral' };
+    }
     case 'gate_resolved':
       return e.decision === 'approved'
         ? { who: 'vos', text: 'Aprobaste', icon: 'checkmark-done', tone: 'ok' }

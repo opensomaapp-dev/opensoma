@@ -212,4 +212,6 @@ export type RunEvent =
   | (Base & { type: "dispatch"; task: string; route: string[] | null; added?: string[]; reason: string })
   | (Base & { type: "gate"; key: string; message: string })
   | (Base & { type: "gate_resolved"; key: string; decision: "approved" | "rejected"; feedback?: string })
+  // Quién hizo algo sobre la sesión (lo anota el panel al recibir el pedido: `lib/who.ts`)
+  | (Base & { type: "person_action"; action: string; by: { via: "panel" | "celular"; device: string | null; deviceName: string | null; account: string | null; floor: string | null }; gate?: string; task?: string; role?: string; tool?: string; step?: number })
   | (Base & { type: "run_status"; status: RunStatus; reason: string; totalCostUsd?: number });
