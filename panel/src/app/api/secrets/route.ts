@@ -4,6 +4,7 @@ import { loadTeam } from "@opensoma/team/build.mjs";
 import { SECRET_NAME, deleteSecret, listSecrets, migrateLegacySecret, secretsNeededBy, setSecret } from "@opensoma/lib/secrets.mjs";
 import { ApiError } from "@/lib/api/client";
 import { errorResponse } from "@/lib/api/route-errors";
+import { cachedEngineCall, engineCall } from "@/lib/engine-worker";
 import { getProjectRoot } from "@/lib/fs/packs-fs";
 import { tr } from "@/i18n/text";
 
@@ -19,7 +20,15 @@ export async function GET() {
     } catch {
       /* sin equipo (o con errores): no pide ninguna */
     }
-    return NextResponse.json({ items: listSecrets(root), needed, encrypted: process.platform === "win32" });
+    // Con qué quedan protegidas en este sistema: «dpapi» (Windows), «keychain» (macOS), «secret-service» (Linux) o
+    // «file» (sin almacén: solo permisos del archivo). Preguntarlo corre un programa del sistema: en otro proceso
+    let protection = process.platform === "win32" ? "dpapi" : "file";
+    try {
+      protection = await cachedEngineCall<string>("claves:proteccion", 60_000, () => engineCall<string>("lib/secrets.mjs", "secretsProtection", [], { timeoutMs: 30_000 }));
+    } catch {
+      /* no se pudo preguntar: lo que se sabe por el sistema */
+    }
+    return NextResponse.json({ items: listSecrets(root), needed, encrypted: protection !== "file", protection, platform: process.platform });
   } catch (err) {
     return errorResponse(err);
   }

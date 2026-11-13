@@ -12,7 +12,7 @@ import { tr } from "@/i18n/text";
 
 type Item = { name: string; source: "opensoma" | "proyecto" | "entorno"; last4: string | null; updatedAt: string | null };
 type Needed = { name: string; tools: string[]; roles: string[] };
-type Data = { items: Item[]; needed: Needed[]; encrypted: boolean };
+type Data = { items: Item[]; needed: Needed[]; encrypted: boolean; protection?: string; platform?: string };
 
 async function getSecrets(): Promise<Data> {
   const res = await fetch("/api/secrets", { cache: "no-store" });
@@ -47,7 +47,7 @@ export function SecretsPage() {
 
   if (q.isError) return <p className="p-6 text-ui text-danger">{String(q.error)}</p>;
   if (!q.data) return <Loading className="p-6" label={tr("Cargando claves…")} />;
-  const { items, needed, encrypted } = q.data;
+  const { items, needed, encrypted, protection, platform } = q.data;
   const byName = new Map(items.map((i) => [i.name, i]));
   const others = items.filter((i) => !needed.some((n) => n.name === i.name));
 
@@ -61,9 +61,18 @@ export function SecretsPage() {
           </p>
           <p className="mt-2 flex items-start gap-2 rounded border border-line bg-surface-sunk px-3 py-2 text-meta text-ink-muted">
             <ShieldCheck size={14} className="mt-0.5 shrink-0 text-ok" aria-hidden />
-            {encrypted
-              ? tr("Se guardan cifradas con tu usuario de Windows, en tu carpeta de usuario (no en el proyecto: no viajan con él ni van a git). Después de guardarlas solo se ven los últimos 4 caracteres.")
-              : tr("Se guardan en tu carpeta de usuario con permisos solo para vos (no en el proyecto: no viajan con él ni van a git). Después de guardarlas solo se ven los últimos 4 caracteres.")}
+            {!encrypted
+              ? tr("Se guardan en tu carpeta de usuario con permisos solo para vos (no en el proyecto: no viajan con él ni van a git). Después de guardarlas solo se ven los últimos 4 caracteres.")
+              : protection === "keychain"
+                ? tr("Se guardan cifradas con el Llavero de macOS, en tu carpeta de usuario (no en el proyecto: no viajan con él ni van a git). Después de guardarlas solo se ven los últimos 4 caracteres.")
+                : protection === "secret-service"
+                  ? tr("Se guardan cifradas con el llavero de tu sesión de Linux, en tu carpeta de usuario (no en el proyecto: no viajan con él ni van a git). Después de guardarlas solo se ven los últimos 4 caracteres.")
+                  : tr("Se guardan cifradas con tu usuario de Windows, en tu carpeta de usuario (no en el proyecto: no viajan con él ni van a git). Después de guardarlas solo se ven los últimos 4 caracteres.")}
+            {!encrypted && platform === "linux" && (
+              <span className="mt-1 block text-warn">
+                {tr("Ahora no están cifradas: opensoma no encontró el llavero de tu sesión. Instalá el paquete libsecret-tools (trae secret-tool), abrí tu sesión de escritorio y volvé a abrir opensoma: se cifran solas.")}
+              </span>
+            )}
           </p>
         </header>
 

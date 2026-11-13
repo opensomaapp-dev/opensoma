@@ -35,13 +35,20 @@
 | System | Where | How |
 |---------|-------|------|
 | Windows | `~/.opensoma/secrets.json` | Encrypted with **DPAPI** (CurrentUser): only your Windows user decrypts it. The values travel to PowerShell through **standard input**, never through arguments |
-| macOS / Linux | `~/.opensoma/secrets.json` | File with `600` permissions (like ssh keys) |
+| macOS | `~/.opensoma/secrets.json` | Encrypted with **AES-256-GCM** and a random **master key** kept in the **Keychain**, through the system's `security` program. **Not tested on a Mac yet.** |
+| Linux | `~/.opensoma/secrets.json` | The same, with the master key in the desktop's **Secret Service** (GNOME Keyring, KWallet), through `secret-tool` (`libsecret-tools` package). |
+| No store (Linux without a desktop or without `secret-tool`) | `~/.opensoma/secrets.json` | File with `600` permissions (like ssh keys). The Keys screen says so and what to install; as soon as a store is available, what was saved unencrypted gets encrypted on its own (`upgraded`). |
 
 - Names: `SECRET_NAME = /^[A-Z_][A-Z0-9_]*$/`.
 - `setSecret`, `deleteSecret`, `listSecrets` (without values), `hasSecret`, `loadSecrets`, `applySecrets` (puts them in
   `process.env` before launching agents), `secretsNeededBy(team)` (which `${VAR}` the team uses).
 - Compatibility: what is in the project's `.opensoma/.env` is still read (what is stored wins) and can be migrated.
-- In the tests (`NODE_TEST_CONTEXT`) the user's real store is never touched.
+- In the tests (`NODE_TEST_CONTEXT`) the user's real store is never touched (nor the Keychain of whoever runs them: the
+  macOS and Linux one is tested with a fake, `useKeystoreForTests`).
+- The master key never goes on the command line: `secret-tool` reads it from standard input and `security` is used
+  in its interactive mode (`-i`). If the store is locked no new one is generated (it would overwrite the good one
+  and what is saved would become unreadable): it says the store has to be unlocked. `secretsProtection()` tells
+  which one is in use.
 
 ## MCP servers' OAuth ([`src/lib/mcp-oauth.mjs`](../../../engine/src/lib/mcp-oauth.mjs))
 

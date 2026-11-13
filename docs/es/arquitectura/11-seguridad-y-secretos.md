@@ -33,13 +33,19 @@
 | Sistema | Dónde | Cómo |
 |---------|-------|------|
 | Windows | `~/.opensoma/secrets.json` | Cifrado con **DPAPI** (CurrentUser): solo tu usuario de Windows lo descifra. Los valores viajan a PowerShell por la **entrada estándar**, nunca por argumentos |
-| macOS / Linux | `~/.opensoma/secrets.json` | Archivo con permisos `600` (como las claves de ssh) |
+| macOS | `~/.opensoma/secrets.json` | Cifrado con **AES-256-GCM** y una **clave maestra** al azar guardada en el **Llavero** (Keychain), con el programa `security` del sistema. **Sin probar en una Mac todavía.** |
+| Linux | `~/.opensoma/secrets.json` | Igual, con la clave maestra en el **Secret Service** del escritorio (GNOME Keyring, KWallet), con `secret-tool` (paquete `libsecret-tools`). |
+| Sin almacén (Linux sin escritorio o sin `secret-tool`) | `~/.opensoma/secrets.json` | Archivo con permisos `600` (como las claves de ssh). La pantalla Claves lo avisa y dice qué instalar; apenas hay almacén, lo guardado sin cifrar se cifra solo (`upgraded`). |
 
 - Nombres: `SECRET_NAME = /^[A-Z_][A-Z0-9_]*$/`.
 - `setSecret`, `deleteSecret`, `listSecrets` (sin valores), `hasSecret`, `loadSecrets`, `applySecrets` (los pone en
   `process.env` antes de lanzar agentes), `secretsNeededBy(team)` (qué `${VAR}` usa el equipo).
 - Compatibilidad: lo que haya en `.opensoma/.env` del proyecto se sigue leyendo (lo guardado manda) y se puede migrar.
-- En las pruebas (`NODE_TEST_CONTEXT`) nunca se toca el almacén real del usuario.
+- En las pruebas (`NODE_TEST_CONTEXT`) nunca se toca el almacén real del usuario (ni el Llavero de quien las corre: el
+  de macOS y Linux se prueba con uno de mentira, `useKeystoreForTests`).
+- La clave maestra nunca va por la línea de comandos: `secret-tool` la lee de la entrada estándar y `security` se usa
+  en su modo interactivo (`-i`). Si el almacén está bloqueado no se genera otra (se pisaría la buena y lo guardado
+  quedaría ilegible): se avisa que hay que desbloquearlo. `secretsProtection()` dice cuál está en uso.
 
 ## OAuth de servidores MCP ([`src/lib/mcp-oauth.mjs`](../../../engine/src/lib/mcp-oauth.mjs))
 
