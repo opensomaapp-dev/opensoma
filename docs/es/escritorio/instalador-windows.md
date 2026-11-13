@@ -1,8 +1,8 @@
-# Instalador de opensoma Studio para Windows
+# Instalador de opensoma para Windows
 
-Arma `desktop\dist\opensoma-Studio-Setup-<versión>.exe`. Ese instalador:
+Arma `desktop\dist\opensoma-Setup-<versión>.exe`. Ese instalador:
 
-- instala opensoma Studio **para el usuario**, sin permisos de administrador (deja elegir la carpeta);
+- instala opensoma **para el usuario**, sin permisos de administrador (deja elegir la carpeta);
 - crea los accesos directos en el escritorio y en el menú Inicio;
 - trae adentro el motor y la interfaz (el panel) ya compilada: en la PC donde se instala **no hace falta Node ni este
   repositorio**. Las herramientas de IA (Claude Code, Codex…) se instalan aparte ([guía 3](../guia/03-agentes.md)).
@@ -24,7 +24,7 @@ una versión nueva, subilo ahí antes de armar.
 
 ## 3. Armar el instalador
 
-Hay dos pasos: compilar el panel y armar el instalador. Como casi siempre Studio está abierto (y está usando
+Hay dos pasos: compilar el panel y armar el instalador. Como casi siempre opensoma está abierto (y está usando
 `panel\.next`), el panel se compila **en otra carpeta** y se le pasa al armado; adentro del instalador queda igual
 como `.next`.
 
@@ -53,7 +53,7 @@ como `.next`.
    - `scripts/stage.cjs` prepara `desktop\build\opensoma` con `engine\` (el motor: `bin`, `src`, `pack`) y `panel\` (la
      interfaz compilada), como en el repositorio, cada
      uno solo con sus dependencias de producción, con la misma forma que el repositorio;
-   - `electron-builder --win` arma el instalador (NSIS) con Studio y esa carpeta adentro.
+   - `electron-builder --win` arma el instalador (NSIS) con opensoma y esa carpeta adentro.
 
 3. Borrar la compilación temporal:
 
@@ -61,7 +61,7 @@ como `.next`.
    Remove-Item -Recurse -Force D:\Workspaces\opensoma\panel\.next-dist
    ```
 
-**Con Studio cerrado** se puede compilar directo en `.next` y armar sin la variable:
+**Con opensoma cerrado** se puede compilar directo en `.next` y armar sin la variable:
 
 ```powershell
 cd D:\Workspaces\opensoma\panel
@@ -83,13 +83,25 @@ npm run dist
 
 | Archivo | Qué es |
 |---------|--------|
-| `desktop\dist\opensoma-Studio-Setup-<versión>.exe` | El instalador, para repartir (~230 MB) |
-| `desktop\dist\win-unpacked\` | La app sin instalar: `opensoma Studio.exe` abre directo. Sirve para probar antes de repartir |
+| `desktop\dist\opensoma-Setup-<versión>.exe` | El instalador, para repartir (~230 MB) |
+| `desktop\dist\win-unpacked\` | La app sin instalar: `opensoma.exe` abre directo. Sirve para probar antes de repartir |
 | `desktop\build\opensoma\` | Lo que viaja adentro (motor y panel). Se vuelve a armar en cada `npm run dist` |
+
+### Si tenías instalada la versión que se llamaba «opensoma Studio»
+
+La app y su instalador pasaron a llamarse **opensoma** (antes «opensoma Studio» y `opensoma-Studio-Setup-<versión>.exe`).
+Al instalar la nueva encima:
+
+- **Reemplaza a la anterior**: es la misma app para Windows (mismo identificador), no quedan dos instaladas. Los accesos
+  directos pasan a llamarse «opensoma».
+- **Tu configuración se conserva.** La primera vez que abre, la app mueve su carpeta de datos (los proyectos recientes,
+  el idioma, la vinculación con el celular) de `%APPDATA%\opensoma Studio` a `%APPDATA%\opensoma`. Si no puede
+  moverla, la sigue usando donde está.
+- Las claves, las sesiones y los proyectos no se tocan: están en `%USERPROFILE%\.opensoma` y en cada proyecto.
 
 ## 5. Probarlo
 
-1. Abrí `desktop\dist\win-unpacked\opensoma Studio.exe`: tiene que abrir el **Inicio**.
+1. Abrí `desktop\dist\win-unpacked\opensoma.exe`: tiene que abrir el **Inicio**.
 2. Instalá el `.exe` en una PC (o un usuario) **sin** Node ni el repositorio, abrí un proyecto de prueba y comprobá que
    carga el panel, que las terminales abren y que una sesión corta arranca.
 3. Windows muestra **«Windows protegió su PC»** (SmartScreen) porque el instalador no está firmado: **Más
@@ -113,7 +125,7 @@ tocan.
 | `Falta compilar el panel en panel/.next…` | No se compiló el panel, o se compiló en otra carpeta y faltó `SKILLFORGE_DIST` en el armado (paso 3) |
 | `npm ci falló en …` | Faltan las dependencias o el `package-lock.json` no coincide: `npm run install:all` en la raíz, y de nuevo |
 | El armado no puede borrar `desktop\dist` | Está abierta la app de `win-unpacked` o el instalador: cerralos |
-| El `.exe` instalado no abre el panel | Mirá el registro: en Studio, **Proyecto → Registro del panel** |
+| El `.exe` instalado no abre el panel | Mirá el registro: en opensoma, **Proyecto → Registro del panel** |
 
 ## 8. Pendiente
 

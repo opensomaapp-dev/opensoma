@@ -6,11 +6,11 @@ inside. Studio does not need Node (some AI tools do, document 1). On Linux, foll
 
 ## 2.1 With the installer (recommended)
 
-1. Double click **`opensoma-Studio-Setup-<version>.exe`**.
+1. Double click **`opensoma-Setup-<version>.exe`**.
 2. Windows will show **"Windows protected your PC"** (the installer is not signed yet): click **More info → Run
    anyway**.
 3. Choose the folder (the suggested one is fine) and **Install**. It does not ask for administrator permissions.
-4. Open **opensoma Studio** from the desktop or the Start menu.
+4. Open **opensoma** from the desktop or the Start menu.
 
 The first time it takes a little longer to open the panel.
 

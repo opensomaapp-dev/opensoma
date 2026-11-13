@@ -6,11 +6,11 @@ Node para Studio (sí lo usan algunas herramientas de IA, documento 1). En Linux
 
 ## 2.1 Con el instalador (recomendado)
 
-1. Doble clic en **`opensoma-Studio-Setup-<versión>.exe`**.
+1. Doble clic en **`opensoma-Setup-<versión>.exe`**.
 2. Windows va a mostrar **"Windows protegió tu PC"** (el instalador todavía no está firmado): tocá **Más
    información → Ejecutar de todas formas**.
 3. Elegí la carpeta (la que propone está bien) e **Instalar**. No pide permisos de administrador.
-4. Abrí **opensoma Studio** desde el escritorio o el menú Inicio.
+4. Abrí **opensoma** desde el escritorio o el menú Inicio.
 
 La primera vez tarda un poco más en abrir el panel.
 

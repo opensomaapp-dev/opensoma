@@ -1,6 +1,6 @@
 {
-  "name": "opensoma-studio",
-  "productName": "opensoma Studio",
+  "name": "opensoma",
+  "productName": "opensoma",
   "version": "0.1.0",
   "private": true,
   "description": "App de escritorio de opensoma: equipos de agentes, corridas, tablero y especificaciones",
@@ -25,7 +25,7 @@
   },
   "build": {
     "appId": "app.opensoma.studio",
-    "productName": "opensoma Studio",
+    "productName": "opensoma",
     "directories": {
       "output": "dist",
       "buildResources": "resources"
@@ -66,8 +66,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "opensoma Studio",
-      "artifactName": "opensoma-Studio-Setup-${version}.exe",
+      "shortcutName": "opensoma",
+      "artifactName": "opensoma-Setup-${version}.exe",
       "installerLanguages": [
         "es_ES"
       ],
@@ -91,21 +91,21 @@
       ],
       "icon": "resources/icon.png",
       "category": "Development",
-      "executableName": "opensoma-studio",
+      "executableName": "opensoma",
       "synopsis": "Equipos de agentes de IA trabajando sobre tus proyectos",
       "maintainer": "opensoma <opensoma.app@gmail.com>",
       "desktop": {
         "entry": {
-          "Name": "opensoma Studio",
-          "StartupWMClass": "opensoma Studio"
+          "Name": "opensoma",
+          "StartupWMClass": "opensoma"
         }
       }
     },
     "appImage": {
-      "artifactName": "opensoma-Studio-${version}-x86_64.AppImage"
+      "artifactName": "opensoma-${version}-x86_64.AppImage"
     },
     "deb": {
-      "artifactName": "opensoma-studio_${version}_amd64.deb",
+      "artifactName": "opensoma_${version}_amd64.deb",
       "depends": [
         "libgtk-3-0",
         "libnotify4",
@@ -122,6 +122,10 @@
         "libsecret-1-0",
         "libsecret-tools",
         "git"
+      ],
+      "fpm": [
+        "--replaces=opensoma-studio",
+        "--conflicts=opensoma-studio"
       ]
     }
   },

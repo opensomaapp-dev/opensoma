@@ -23,10 +23,10 @@ ejemplos de modelos locales de esta guía están pensados para esta PC:
 
 ```
 Windows/
-├── opensoma-Studio-Setup-<versión>.exe   ← el instalador (motor + panel + Studio)
+├── opensoma-Setup-<versión>.exe   ← el instalador (motor + panel + Studio)
 └── GUIA-INSTALACION.md                    ← guía corta del paquete
 Linux/
-├── opensoma-studio_<versión>_amd64.deb      ← Linux: ver el documento 15
+├── opensoma_<versión>_amd64.deb      ← Linux: ver el documento 15
 └── GUIA-INSTALACION.md
 packs/
 └── java-v8.4.zip                          ← pack de agentes del equipo backend (y los de front, QA, UX…)

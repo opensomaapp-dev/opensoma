@@ -22,10 +22,10 @@ this guide are meant for this PC:
 
 ```
 Windows/
-├── opensoma-Studio-Setup-<version>.exe   ← the installer (engine + panel + Studio)
+├── opensoma-Setup-<version>.exe   ← the installer (engine + panel + Studio)
 └── GUIA-INSTALACION.md                   ← short guide of the package
 Linux/
-├── opensoma-studio_<version>_amd64.deb   ← Linux: see document 15
+├── opensoma_<version>_amd64.deb   ← Linux: see document 15
 └── GUIA-INSTALACION.md
 packs/
 └── java-v8.4.zip                         ← agent pack of the backend team (and the front, QA, UX ones…)

@@ -1,13 +1,13 @@
-# Instalador de opensoma Studio para Linux
+# Instalador de opensoma para Linux
 
-Arma dos instaladores de opensoma Studio para Linux de 64 bits (x64), con el motor y la interfaz (el panel) ya compilada
+Arma dos instaladores de opensoma para Linux de 64 bits (x64), con el motor y la interfaz (el panel) ya compilada
 adentro. En la PC donde se instala **no hace falta Node ni este repositorio**. Las herramientas de IA se instalan
 aparte ([guía 15](../guia/15-instalar-en-linux.md), paso 4).
 
 | Archivo | Qué es | Para quién |
 |---------|--------|------------|
-| `opensoma-studio_<versión>_amd64.deb` | Paquete de Ubuntu y Debian: se instala con `apt`, queda en el menú de aplicaciones y trae lo que necesita del sistema | Ubuntu 22.04 o 24.04, Debian 12 |
-| `opensoma-Studio-<versión>-x86_64.AppImage` | Un solo archivo que se abre sin instalar | Cualquier distribución (Fedora, Arch…) |
+| `opensoma_<versión>_amd64.deb` | Paquete de Ubuntu y Debian: se instala con `apt`, queda en el menú de aplicaciones y trae lo que necesita del sistema | Ubuntu 22.04 o 24.04, Debian 12 |
+| `opensoma-<versión>-x86_64.AppImage` | Un solo archivo que se abre sin instalar | Cualquier distribución (Fedora, Arch…) |
 
 Es la misma configuración que el [instalador de Windows](instalador-windows.md) (`desktop/package.json`, sección
 `build`), con los destinos de Linux.
@@ -17,7 +17,7 @@ Es la misma configuración que el [instalador de Windows](instalador-windows.md)
 
 ## 1. Se arma en Linux
 
-El instalador se arma **en una PC con Linux**, no en Windows: la terminal integrada de Studio (`node-pty`) es código
+El instalador se arma **en una PC con Linux**, no en Windows: la terminal integrada de opensoma (`node-pty`) es código
 nativo y se compila para el sistema y para Electron durante el armado. Sirve:
 
 - una PC (o máquina virtual) con **Ubuntu 22.04 o 24.04**: seguí desde la sección 2;
@@ -30,7 +30,7 @@ WSL es un Ubuntu que corre dentro de Windows. El instalador se arma ahí, sobre 
 y al final se copian el `.deb` y el `.AppImage` a una carpeta de Windows.
 
 > **Nunca armes sobre `/mnt/d/Workspaces/opensoma`** (la carpeta de Windows vista desde Linux): las dependencias
-> (`node_modules`) son distintas en cada sistema, y se rompería el Studio de Windows. Siempre sobre la copia de `~/`.
+> (`node_modules`) son distintas en cada sistema, y se rompería el opensoma de Windows. Siempre sobre la copia de `~/`.
 
 ### Paso 1 — Instalar WSL con Ubuntu (una sola vez)
 
@@ -95,7 +95,7 @@ La próxima vez que quieras armar una versión nueva, repetí este mismo comando
 
 ### Paso 4 — Las dependencias
 
-Para el instalador alcanza con las del motor, el panel y Studio:
+Para el instalador alcanza con las del motor, el panel y opensoma:
 
 ```bash
 cd ~/opensoma
@@ -142,19 +142,19 @@ Quedan en `D:\Workspaces\instaladores-linux`, listos para copiar a la PC con Ubu
 
 ### Paso 7 — Una prueba rápida sin otra PC (opcional)
 
-Windows 11 muestra las ventanas de las apps de WSL, así que podés abrir Studio de Linux ahí mismo:
+Windows 11 muestra las ventanas de las apps de WSL, así que podés abrir opensoma de Linux ahí mismo:
 
 ```bash
-sudo apt install -y ~/opensoma/desktop/dist/opensoma-studio_*_amd64.deb
+sudo apt install -y ~/opensoma/desktop/dist/opensoma_*_amd64.deb
 ```
 
 ```bash
-opensoma-studio
+opensoma
 ```
 
 Sirve para ver que abre y carga el panel. **No reemplaza la prueba en un Ubuntu de verdad** (sección 6): WSL no
 tiene el llavero del escritorio (las claves quedan sin cifrar) ni el menú de aplicaciones. Para desinstalarlo de WSL:
-`sudo apt remove opensoma-studio`.
+`sudo apt remove opensoma`.
 
 ## 2. Qué necesitás en esa PC
 
@@ -194,7 +194,7 @@ Cloná el repositorio (con tu forma habitual de acceso) en una carpeta de Linux,
 cd ~/opensoma
 ```
 
-Las dependencias de todas las partes (motor, panel, Studio, puente y app):
+Las dependencias de todas las partes (motor, panel, opensoma, puente y app):
 
 ```bash
 npm run install:all
@@ -207,7 +207,7 @@ versión nueva, subilo ahí antes de armar.
 
 ## 5. Armar los instaladores
 
-1. Compilar el panel (en esta PC no hay un Studio abierto usando `.next`):
+1. Compilar el panel (en esta PC no hay un opensoma abierto usando `.next`):
 
    ```bash
    cd ~/opensoma
@@ -241,33 +241,33 @@ Si querés armar solo uno: `npx electron-builder --linux deb -c.npmRebuild=true`
 
 | Archivo | Qué es |
 |---------|--------|
-| `desktop/dist/opensoma-studio_<versión>_amd64.deb` | El paquete de Ubuntu y Debian |
-| `desktop/dist/opensoma-Studio-<versión>-x86_64.AppImage` | El que se abre sin instalar |
-| `desktop/dist/linux-unpacked/` | La app sin empaquetar: `./opensoma-studio` abre directo. Sirve para probar |
+| `desktop/dist/opensoma_<versión>_amd64.deb` | El paquete de Ubuntu y Debian |
+| `desktop/dist/opensoma-<versión>-x86_64.AppImage` | El que se abre sin instalar |
+| `desktop/dist/linux-unpacked/` | La app sin empaquetar: `./opensoma` abre directo. Sirve para probar |
 
 **Instalar el `.deb`** (instala también lo que le falte del sistema):
 
 ```bash
-sudo apt install ./desktop/dist/opensoma-studio_0.1.0_amd64.deb
+sudo apt install ./desktop/dist/opensoma_0.1.0_amd64.deb
 ```
 
-Queda **opensoma Studio** en el menú de aplicaciones. Para desinstalarlo: `sudo apt remove opensoma-studio`.
+Queda **opensoma** en el menú de aplicaciones. Para desinstalarlo: `sudo apt remove opensoma`.
 
 **Abrir el `.AppImage`:**
 
 ```bash
-chmod +x opensoma-Studio-0.1.0-x86_64.AppImage
+chmod +x opensoma-0.1.0-x86_64.AppImage
 ```
 
 ```bash
-./opensoma-Studio-0.1.0-x86_64.AppImage
+./opensoma-0.1.0-x86_64.AppImage
 ```
 
 Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt install libfuse2t64`.
 
 **Qué comprobar** en una PC sin Node ni el repositorio:
 
-1. Abre el **Inicio** de Studio.
+1. Abre el **Inicio** de opensoma.
 2. **Abrir carpeta…** con un proyecto de prueba: carga el panel.
 3. Las terminales abren (por ejemplo, la consola de una herramienta).
 4. **Configuración → Claves**: guarda una clave de prueba cifrada en el llavero del escritorio (si dice que quedó sin
@@ -285,7 +285,7 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
 | El `.AppImage` no abre y habla de FUSE | Instalá `libfuse2` (22.04) o `libfuse2t64` (24.04) |
 | Al abrir dice `error while loading shared libraries: libasound.so.2` (u otra `lib….so`) | Falta una librería del sistema que la app necesita. Pasa en un Ubuntu mínimo o en WSL con un instalador anterior a que el `.deb` la pidiera. Para esa: `sudo apt install -y libasound2t64` (24.04) o `libasound2` (22.04). Para todas de una vez: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
 | El `.AppImage` no abre y habla de *sandbox* (Ubuntu 24.04) | Ubuntu limita los sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrilo con `--no-sandbox` para probar |
-| Armaste desde WSL sobre `/mnt/d/…` (o `/mnt/c/…`) y el Studio de Windows dejó de abrir terminales | Se recompiló `node-pty` para Linux en la carpeta de Windows: en Windows, `npm install` en `desktop` de nuevo, y armá desde la copia de `~/opensoma` (sección 1.1, paso 3) |
+| Armaste desde WSL sobre `/mnt/d/…` (o `/mnt/c/…`) y el opensoma de Windows dejó de abrir terminales | Se recompiló `node-pty` para Linux en la carpeta de Windows: en Windows, `npm install` en `desktop` de nuevo, y armá desde la copia de `~/opensoma` (sección 1.1, paso 3) |
 | `wsl --install` dice que falta la virtualización | Hay que activarla en la BIOS de la PC (suele llamarse *Intel VT-x* o *AMD-V / SVM*) y volver a correr el comando |
 | En WSL, `npm run dist:linux` tarda mucho o se queda sin memoria | WSL usa por defecto la mitad de la memoria de la PC: cerrá programas pesados de Windows mientras arma |
 
@@ -295,3 +295,12 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
 - **Firma y repositorio de paquetes:** hoy el `.deb` se reparte como archivo; no hay un repositorio `apt`.
 - **ARM (arm64):** solo x64 por ahora.
 - **Actualizaciones automáticas:** todavía no; se instala la versión nueva encima.
+
+### Si tenías instalada la versión que se llamaba «opensoma Studio»
+
+El paquete pasó de `opensoma-studio` a **`opensoma`**, y el programa se abre con `opensoma` (antes `opensoma-studio`).
+
+- Al instalar el `.deb` nuevo, `apt` **saca el paquete anterior** solo (el nuevo lo reemplaza): no quedan los dos.
+- La configuración se mueve sola de `~/.config/opensoma Studio` a `~/.config/opensoma` la primera vez que abre.
+- **Puede hacer falta volver a vincular el celular**: en Linux esa vinculación se guarda cifrada con una clave del
+  llavero que lleva el nombre de la app, y el nombre cambió. Las claves de Configuración → Claves no se ven afectadas.

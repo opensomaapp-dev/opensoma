@@ -1,8 +1,8 @@
-# opensoma Studio installer for Windows
+# opensoma installer for Windows
 
-It builds `desktop\dist\opensoma-Studio-Setup-<version>.exe`. That installer:
+It builds `desktop\dist\opensoma-Setup-<version>.exe`. That installer:
 
-- installs opensoma Studio **for the user**, without administrator permissions (it lets you choose the folder);
+- installs opensoma **for the user**, without administrator permissions (it lets you choose the folder);
 - creates the shortcuts on the desktop and in the Start menu;
 - brings the engine and the interface (the panel) already built inside: on the PC where it is installed **neither Node
   nor this repository is needed**. The AI tools (Claude Code, Codex…) are installed separately
@@ -25,7 +25,7 @@ a new version, bump it there before building.
 
 ## 3. Build the installer
 
-There are two steps: build the panel and build the installer. Since Studio is almost always open (and using
+There are two steps: build the panel and build the installer. Since opensoma is almost always open (and using
 `panel\.next`), the panel is built **in another folder** and passed to the build; inside the installer it still ends up
 as `.next`.
 
@@ -54,7 +54,7 @@ as `.next`.
    - `scripts/stage.cjs` prepares `desktop\build\opensoma` with `engine\` (the engine: `bin`, `src`, `pack`) and
      `panel\` (the built interface), each one only with its production dependencies, with the same layout as the
      repository;
-   - `electron-builder --win` builds the installer (NSIS) with Studio and that folder inside.
+   - `electron-builder --win` builds the installer (NSIS) with opensoma and that folder inside.
 
 3. Delete the temporary build:
 
@@ -62,7 +62,7 @@ as `.next`.
    Remove-Item -Recurse -Force D:\Workspaces\opensoma\panel\.next-dist
    ```
 
-**With Studio closed** you can build straight into `.next` and build without the variable:
+**With opensoma closed** you can build straight into `.next` and build without the variable:
 
 ```powershell
 cd D:\Workspaces\opensoma\panel
@@ -84,13 +84,25 @@ npm run dist
 
 | File | What it is |
 |---------|--------|
-| `desktop\dist\opensoma-Studio-Setup-<version>.exe` | The installer, to distribute (~230 MB) |
-| `desktop\dist\win-unpacked\` | The app without installing: `opensoma Studio.exe` opens directly. Useful to test before distributing |
+| `desktop\dist\opensoma-Setup-<version>.exe` | The installer, to distribute (~230 MB) |
+| `desktop\dist\win-unpacked\` | The app without installing: `opensoma.exe` opens directly. Useful to test before distributing |
 | `desktop\build\opensoma\` | What travels inside (engine and panel). It is rebuilt on each `npm run dist` |
+
+### If you had the version that was called "opensoma Studio" installed
+
+The app and its installer are now called **opensoma** (formerly "opensoma Studio" and
+`opensoma-Studio-Setup-<version>.exe`). When you install the new one on top:
+
+- **It replaces the previous one**: it is the same app for Windows (same identifier), you do not end up with two. The
+  shortcuts are now called "opensoma".
+- **Your settings are kept.** The first time it opens, the app moves its data folder (recent projects, language, the
+  phone link) from `%APPDATA%\opensoma Studio` to `%APPDATA%\opensoma`. If it cannot move it, it keeps using it
+  where it is.
+- Keys, sessions and projects are not touched: they live in `%USERPROFILE%\.opensoma` and in each project.
 
 ## 5. Test it
 
-1. Open `desktop\dist\win-unpacked\opensoma Studio.exe`: it has to open **Inicio** (Home).
+1. Open `desktop\dist\win-unpacked\opensoma.exe`: it has to open **Inicio** (Home).
 2. Install the `.exe` on a PC (or a user) **without** Node or the repository, open a test project and check that the
    panel loads, that the terminals open and that a short session starts.
 3. Windows shows **«Windows protected your PC»** (SmartScreen) because the installer is not signed: **More info → Run
@@ -114,7 +126,7 @@ touched.
 | `Falta compilar el panel en panel/.next…` (the panel has to be built) | The panel was not built, or it was built in another folder and `SKILLFORGE_DIST` was missing in the build (step 3) |
 | `npm ci falló en …` (npm ci failed in …) | The dependencies are missing or the `package-lock.json` does not match: `npm run install:all` at the root, and again |
 | The build cannot delete `desktop\dist` | The `win-unpacked` app or the installer is open: close them |
-| The installed `.exe` does not open the panel | Check the log: in Studio, **Proyecto → Registro del panel** (Project → Panel log) |
+| The installed `.exe` does not open the panel | Check the log: in opensoma, **Proyecto → Registro del panel** (Project → Panel log) |
 
 ## 8. Pending
 

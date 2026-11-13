@@ -7,6 +7,28 @@ const { firstTime, forgetRecent, listRecent, projectInfo, touchRecent } = requir
 const { TOKEN_HEADER, buildPanel, hasNewBuild, isPanelStale, startPanel: startPanelServer, startRoute, useNewBuild } = require("./lib/server.cjs");
 const { sameOrigin, opensOutside, isOwnScreen } = require("./lib/links.cjs");
 /**
+ * La carpeta de datos de la app (los proyectos recientes, el idioma, la vinculación con el celular, los registros).
+ * Electron la nombra como la app, y la app se llamaba «opensoma Studio»: al pasar a llamarse «opensoma» la carpeta
+ * sería otra y la persona arrancaría sin nada. Si están los datos de antes y todavía no los nuevos, se llevan a la
+ * carpeta nueva; si no se puede (otra copia de la app los está usando), se siguen usando donde están. Va antes de
+ * cualquier `getPath("userData")`.
+ */
+(() => {
+  const current = app.getPath("userData");
+  const legacy = path.join(app.getPath("appData"), ["opensoma", "Studio"].join(" "));
+  if (current === legacy || !fs.existsSync(legacy)) return;
+  if (fs.existsSync(path.join(current, "studio.json"))) return; // ya hay datos nuevos: mandan
+  try {
+    // Una carpeta vacía que Electron haya creado recién no cuenta
+    if (fs.existsSync(current) && fs.readdirSync(current).length === 0) fs.rmdirSync(current);
+    if (!fs.existsSync(current)) return fs.renameSync(legacy, current);
+  } catch {
+    /* no se pudo mover: se usa la de antes */
+  }
+  app.setPath("userData", legacy);
+})();
+
+/**
  * Los paneles que levantó Studio (el del proyecto abierto y los de segundo plano) y la credencial de cada uno, por
  * su origen. La API de un panel solo atiende a quien traiga la suya: la ventana no la conoce, se la agrega acá el
  * proceso principal a cada pedido que va a uno de esos orígenes (`sendPanelTokens`).
@@ -745,7 +767,7 @@ if (!app.requestSingleInstanceLock()) {
       /* sin cifrado disponible todavía: se reintenta al configurar */
     }
     watchPhoneRuns();
-    // `opensoma-studio <carpeta>` (o "Abrir con…") abre ese proyecto directo
+    // `opensoma <carpeta>` (o "Abrir con…") abre ese proyecto directo
     const arg = process.argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && fs.existsSync(a) && fs.statSync(a).isDirectory());
     if (arg && projectInfo(arg).initialized) win.webContents.once("did-finish-load", () => openProject(arg));
   });

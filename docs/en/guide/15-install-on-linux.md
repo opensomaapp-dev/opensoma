@@ -11,8 +11,8 @@ models), and check that everything works with a test project.
 
 | File | What it is |
 |---------|--------|
-| `opensoma-studio_<version>_amd64.deb` | The installer for Ubuntu and Debian (recommended) |
-| `opensoma-Studio-<version>-x86_64.AppImage` | The app in a single file, without installing (other distributions) |
+| `opensoma_<version>_amd64.deb` | The installer for Ubuntu and Debian (recommended) |
+| `opensoma-<version>-x86_64.AppImage` | The app in a single file, without installing (other distributions) |
 | `proyecto-prueba/` | A small Python project (expense log) with its team (`team.yaml`) and a request (`REQUEST.md`) |
 
 How they are built: [Linux installer](../desktop/linux-installer.md). macOS does not have its own installer yet.
@@ -88,21 +88,21 @@ git config --global user.email "you@mail.com"
 **With the `.deb`** (Ubuntu, Debian), from the folder where you have it:
 
 ```bash
-sudo apt install ./opensoma-studio_<version>_amd64.deb
+sudo apt install ./opensoma_<version>_amd64.deb
 ```
 
-It also installs whatever is missing from the system and leaves **opensoma Studio** in the applications menu. To
+It also installs whatever is missing from the system and leaves **opensoma** in the applications menu. To
 update, install the new `.deb` the same way; your projects and your configuration (`~/.opensoma`) are not touched. To
-uninstall it: `sudo apt remove opensoma-studio`.
+uninstall it: `sudo apt remove opensoma`.
 
 **With the `.AppImage`** (other distributions):
 
 ```bash
-chmod +x opensoma-Studio-<version>-x86_64.AppImage
+chmod +x opensoma-<version>-x86_64.AppImage
 ```
 
 ```bash
-./opensoma-Studio-<version>-x86_64.AppImage
+./opensoma-<version>-x86_64.AppImage
 ```
 
 It needs FUSE: on Ubuntu 22.04 `sudo apt install libfuse2`; on 24.04 `sudo apt install libfuse2t64`.
@@ -238,7 +238,7 @@ git log --oneline --all | head
 If any of this fails, note which screen and the message, and copy the end of Studio's panel log:
 
 ```bash
-tail -50 ~/.config/"opensoma Studio"/logs/panel.log
+tail -50 ~/.config/opensoma/logs/panel.log
 ```
 
 ---
@@ -247,7 +247,7 @@ tail -50 ~/.config/"opensoma Studio"/logs/panel.log
 
 | What happens | What to do |
 |---|---|
-| Studio does not open from the menu | Open it from the terminal to see the error: `opensoma-studio` (with the `.deb`) or the `.AppImage`. |
+| Studio does not open from the menu | Open it from the terminal to see the error: `opensoma` (with the `.deb`) or the `.AppImage`. |
 | "SUID sandbox" or "user namespaces" error when opening Studio | Ubuntu 24.04 restricts the sandbox of apps that do not come installed: use the `.deb`, or open the `.AppImage` with `--no-sandbox` to test. |
 | The `.AppImage` does not open and talks about FUSE | Install `libfuse2` (22.04) or `libfuse2t64` (24.04). |
 | On opening it says `error while loading shared libraries: libasound.so.2` (or another `lib….so`) | A system library the app needs is missing. It happens on a minimal Ubuntu or on WSL with an installer older than the `.deb` requiring it. For that one: `sudo apt install -y libasound2t64` (24.04) or `libasound2` (22.04). For all of them at once: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
