@@ -17,6 +17,7 @@ adaptadores 04…).
 | `mobile/bridge/` | El **puente** entre el celular (y las otras PCs de la cuenta) y opensoma (Cloudflare Worker) |
 | `mobile/run-phone.ps1`, `run-local.ps1`, `stop-local.ps1`, `test-notification.mjs` | Levantar todo para probar con un celular de verdad o con el emulador, apagarlo, y mandar un aviso de prueba |
 | `assets/tools/`, `assets/integrations/` | Generadores de los íconos de las herramientas y de las integraciones (para el panel y la app) |
+| `assets/brand/` | El ícono de opensoma (la neurona): `icon.py` lo hace en Blender (`render/`), y `generate.mjs` lo reparte por la app de escritorio, el panel y el celular, con su versión en plano para los tamaños chicos |
 | `docs/es/`, `docs/en/` | Documentación en castellano (la de referencia, con nombres en castellano) e inglés (con nombres en inglés; la correspondencia, en `docs/equivalencias.md`) (guía, integraciones, funcionalidades, arquitectura, celular, escritorio, desarrollo) |
 | `package.json` | Solo atajos para desarrollar (`install:all`, `build:panel`, `desktop`, `test`, `lint`); cada parte tiene sus dependencias en su carpeta |
 | `AGENTS.md` / `CLAUDE.md` | Instrucciones para agentes de IA que trabajan en este repositorio |
@@ -195,7 +196,8 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `lib/terminals.cjs` | Terminales (node-pty) para tomar el control de un paso |
 | `lib/dictation.cjs` | Dictado por voz |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | El idioma de opensoma por fuera del panel: el traductor `tr("texto en castellano")` (menú, avisos, inicio y cargando) y el diccionario inglés |
-| `scripts/stage.cjs`, `scripts/make-icon.cjs` | Arma `build/opensoma` para los instaladores (`npm run dist` en Windows, `npm run dist:linux` en Linux; con `SKILLFORGE_DIST` toma el panel de otra carpeta) y genera el ícono |
+| `scripts/stage.cjs` | Arma `build/opensoma` para los instaladores (`npm run dist` en Windows, `npm run dist:linux` en Linux; con `SKILLFORGE_DIST` toma el panel de otra carpeta) |
+| `resources/icon.png`, `resources/icon.ico` | El ícono de la app (Linux y Windows), generados por `assets/brand/generate.mjs` |
 | `test/` | Pruebas de opensoma (`npm test` en `desktop/`) |
 | `package.json` (`build`) | La configuración de los instaladores: Windows (`npm run dist`, NSIS) y Linux (`npm run dist:linux`, `.deb` y `.AppImage`; se arma en Linux) |
 

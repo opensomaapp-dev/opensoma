@@ -12,7 +12,8 @@ Claude outputs/
 panel/src/lib/office/art/raw/
 
 # Kits de arte comprados: su licencia no permite redistribuirlos (la Oficina usa arte propio). Se ignora todo assets/
-# menos los generadores de íconos
+# menos los generadores de íconos y la marca
 assets/*
 !assets/tools/
 !assets/integrations/
+!assets/brand/

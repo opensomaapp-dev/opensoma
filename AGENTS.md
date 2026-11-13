@@ -22,7 +22,7 @@ lanza en procesos aparte.
 | `mobile/app/` | La **app del celular** | Expo / React Native — **leé `mobile/app/AGENTS.md`** |
 | `mobile/bridge/` | El **puente** entre el celular (y las otras PCs de la cuenta) y opensoma | Cloudflare Worker |
 | `engine/pack/` | Lo que se copia a cada proyecto al prepararlo | Markdown |
-| `assets/` | Los generadores de íconos de herramientas e integraciones | Node |
+| `assets/` | Los generadores de íconos de herramientas e integraciones, y la marca (`assets/brand/`: el ícono de opensoma, hecho en Blender) | Node, Blender |
 | `docs/` | Documentación en castellano ([`docs/es/`](docs/es/README.md), la de referencia) e inglés ([`docs/en/`](docs/en/README.md)) | Markdown |
 
 Todos los nombres de archivos, carpetas, pantallas y rutas de la API están **en inglés**; el contenido (interfaz,

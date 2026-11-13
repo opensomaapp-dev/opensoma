@@ -115,7 +115,7 @@ tocan.
 | Comando (en `desktop`) | Qué hace |
 |-----------------------|----------|
 | `npm run stage` | Solo prepara `build\opensoma` (motor y panel con sus dependencias de producción), sin armar el instalador |
-| `npm run icon` | Vuelve a generar `resources\icon.png` desde la marca |
+| `npm run icon` | Vuelve a generar los íconos de toda la app (`resources\icon.png`, `resources\icon.ico`, el panel y el celular) desde la marca: ver `assets/brand/README.md` |
 
 ## 7. Problemas frecuentes
 

@@ -610,7 +610,7 @@ opensoma/
 │       │                               extra.puente (el puente por defecto)
 │       ├── eas.json                    perfiles para armar el APK (preview) y la versión de tienda
 │       ├── README.md                   cómo probarla e instalarla
-│       ├── scripts/                    make-icons.cjs (íconos desde la marca), copy-office.mjs (copia la Oficina)
+│       ├── scripts/                    copy-office.mjs (copia la Oficina); los íconos los escribe assets/brand/generate.mjs
 │       └── src/
 │           ├── app/                    pantallas (cada archivo es una ruta de Expo Router)
 │           │   ├── _layout.tsx         raíz: sesión, avisos de todas las PCs (tocar uno pasa a esa PC),

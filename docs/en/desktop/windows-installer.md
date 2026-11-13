@@ -116,7 +116,7 @@ touched.
 | Command (in `desktop`) | What it does |
 |-----------------------|----------|
 | `npm run stage` | Only prepares `build\opensoma` (engine and panel with their production dependencies), without building the installer |
-| `npm run icon` | Regenerates `resources\icon.png` from the brand |
+| `npm run icon` | Regenerates the icons of the whole app (`resources\icon.png`, `resources\icon.ico`, the panel and the phone) from the brand: see `assets/brand/README.md` |
 
 ## 7. Common problems
 

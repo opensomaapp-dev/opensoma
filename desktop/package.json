@@ -11,7 +11,7 @@
     "start": "electron .",
     "test": "node --test --test-force-exit \"test/**/*.test.cjs\"",
     "stage": "node scripts/stage.cjs",
-    "icon": "electron scripts/make-icon.cjs",
+    "icon": "node ../assets/brand/generate.mjs",
     "dist": "node scripts/stage.cjs && electron-builder --win",
     "dist:linux": "node scripts/stage.cjs && electron-builder --linux -c.npmRebuild=true"
   },
@@ -58,7 +58,7 @@
           ]
         }
       ],
-      "icon": "resources/icon.png"
+      "icon": "resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,

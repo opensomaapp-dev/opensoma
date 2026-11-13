@@ -47,7 +47,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "icons": "node scripts/make-icons.cjs",
+    "icons": "node ../../assets/brand/generate.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
