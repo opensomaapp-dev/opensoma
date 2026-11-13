@@ -174,7 +174,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/components/observability/` | Observability screen: `ObservabilityPage.tsx` (usage, charts, tables, calls, reads, giant outputs), `PerformanceSection.tsx` (**Performance**: per finished task, stage, rework, tool and role) and `trend-parts.tsx` (weekly trend and how much each number changed against the previous period) |
 | `src/components/consoles/` | Consoles screen: a tool's native console, alone, as a role's agent or to sign in to an integration |
 | `src/components/shortcuts/` | Keyboard shortcuts: command palette (`CommandPalette.tsx`) and shortcuts help |
-| `src/components/ui/` | Base components (buttons, dialogs, tables, `pager.tsx` — shared pager and `usePaged` to page in the browser) |
+| `src/components/ui/` | Base components (buttons, dialogs, tables, `pager.tsx` — shared pager and `usePaged` to page in the browser) Their Tailwind variants and animations live in `src/app/shadcn-tailwind.css`, copied from the `shadcn` package (MIT): the package is not a panel dependency (it is the program for adding components and dragged in over 200 packages with known flaws the panel does not use); to add a component, `npx shadcn add …`. |
 | `AGENTS.md` | The panel's rules (read it before touching it) |
 
 ## `desktop/` — desktop (Electron)
