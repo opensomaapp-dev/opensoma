@@ -2,14 +2,14 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { FileCog, Play } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { DownloadCloud, FileCog, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { type SpecInput, listRuns, startRun } from "@/lib/api/runs";
+import { type PublishedRun, type SpecInput, bringRun, listPublishedRuns, listRuns, startRun } from "@/lib/api/runs";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { getTeam } from "@/lib/api/team";
 import { specKey, specLabel } from "@/lib/spec";
@@ -47,6 +47,32 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
   const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
   const [teamChoice, setTeamChoice] = useState(""); // "" = el por defecto
   const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
+  // Sesiones publicadas por otras PCs (se buscan en el repositorio remoto recién cuando la persona lo pide: tarda)
+  const queryClient = useQueryClient();
+  const [remote, setRemote] = useState<{ state: "idle" | "loading" | "ready"; items: PublishedRun[]; error: string | null }>({ state: "idle", items: [], error: null });
+  const [bringing, setBringing] = useState<string | null>(null);
+  async function searchRemote() {
+    setRemote({ state: "loading", items: [], error: null });
+    try {
+      setRemote({ state: "ready", items: (await listPublishedRuns()).filter((r) => !r.own), error: null });
+    } catch (err) {
+      setRemote({ state: "ready", items: [], error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  async function bring(id: string) {
+    setBringing(id);
+    try {
+      await bringRun(id);
+      await queryClient.invalidateQueries({ queryKey: ["runs"] });
+      setFromChoice(id);
+      setRemote((r) => ({ ...r, items: r.items.map((x) => (x.id === id ? { ...x, here: true } : x)) }));
+      toast.success(tr("Sesión traída: la nueva sesión va a partir de ella"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBringing(null);
+    }
+  }
   // Faltan datos que piden los packs del equipo: se completan en un formulario y se vuelve a lanzar
   const [projectData, setProjectData] = useState(false);
   // Una sesión a la vez: la que trabaja (o espera tu aprobación) ocupa la carpeta del proyecto
@@ -148,7 +174,7 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
                 </option>
                 {previous.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {tr("Lo que hizo «")}{r.order.slice(0, 50)}»{r.team ? " " + tr("(equipo {team})", { team: r.team }) : ""} · {RUN_STATUS_TEXT[r.status] ?? r.status}
+                    {tr("Lo que hizo «")}{r.order.slice(0, 50)}»{r.team ? " " + tr("(equipo {team})", { team: r.team }) : ""} · {r.importedFrom ? tr("traída de {from}", { from: r.importedFrom }) : (RUN_STATUS_TEXT[r.status] ?? r.status)}
                   </option>
                 ))}
               </select>
@@ -157,6 +183,41 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
               </p>
             </div>
           ) : null}
+          {/* Partir de lo que hizo otra PC: las sesiones que publicó en el repositorio remoto del proyecto */}
+          <div className="mt-3 flex flex-col gap-2">
+            <div>
+              <Button type="button" variant="ghost" disabled={remote.state === "loading"} onClick={() => void searchRemote()}>
+                <DownloadCloud aria-hidden /> {remote.state === "loading" ? tr("Buscando en el repositorio remoto…") : tr("Sesiones de otras PCs")}
+              </Button>
+            </div>
+            {remote.state === "ready" && remote.error ? <p className="text-meta text-danger">{remote.error}</p> : null}
+            {remote.state === "ready" && !remote.error && !remote.items.length ? (
+              <p className="text-meta text-ink-faint">{tr("Ninguna otra PC publicó una sesión de este proyecto. En la otra PC, abrí la sesión terminada y apretá «Publicar para otras PCs».")}</p>
+            ) : null}
+            {remote.items.length ? (
+              <ul className="flex flex-col rounded border border-line sm:max-w-xl">
+                {remote.items.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 last:border-b-0">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-ui text-ink">{r.order.split("\n")[0].slice(0, 80)}</span>
+                      <span className="block truncate text-meta text-ink-muted">
+                        {[r.publishedBy.floor ?? r.publishedBy.account, r.team ? tr("equipo {team}", { team: r.team }) : null, r.tasks.total ? tr("{a} de {b} tareas", { a: r.tasks.done, b: r.tasks.total }) : null].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {r.here ? (
+                      <Button type="button" variant={fromChoice === r.id ? "secondary" : "ghost"} onClick={() => setFromChoice(r.id)}>
+                        {fromChoice === r.id ? tr("Parte de esta") : tr("Partir de esta")}
+                      </Button>
+                    ) : (
+                      <Button type="button" variant="secondary" disabled={bringing !== null} onClick={() => void bring(r.id)}>
+                        {bringing === r.id ? tr("Trayendo…") : tr("Traer y partir de esta")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <Label htmlFor="order" className="mt-4 block">
             {tr("Qué hay que construir")} {hasSpec ? <span className="font-normal text-ink-faint">{tr("(opcional si indicás la especificación)")}</span> : null}
           </Label>

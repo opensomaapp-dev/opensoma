@@ -154,6 +154,10 @@ repository's address; the folder may have a different name on each). Open the pr
 If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
 recognise it on another. And if a PC says it has an earlier opensoma version, update it.
 
+**Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
+PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
+[Chained sessions](../features/chained-sessions.md#start-from-a-session-of-another-pc).
+
 Also, each session's activity now says **who** did each thing (launching it, approving, requesting changes, stopping
 it) and from where: the phone or the PC.
 

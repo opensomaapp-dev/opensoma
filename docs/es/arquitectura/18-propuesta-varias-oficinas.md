@@ -1,6 +1,6 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: en marcha.** Las etapas **0 y 1 están hechas** (noviembre de 2026); de la 2 en adelante, sin implementar.
+> **Estado: en marcha.** Las etapas **0, 1 y 2 están hechas** (noviembre de 2026); de la 3 en adelante, sin implementar.
 > Cuando se implementa una etapa, su sección pasa a describir lo hecho.
 
 ## La idea
@@ -124,9 +124,27 @@ Solo lectura: no cambia nada de seguridad.
 
 *Listo cuando:* desde una PC o el celular se ve, sin abrir cada piso, quién hace qué en el proyecto y cuánto gastó.
 
-### Etapa 2 · Relevo entre oficinas (mediana)
+### Etapa 2 · Relevo entre oficinas (mediana) — hecha
 
 Que una sesión en una PC pueda **partir de** una que terminó en otra.
+
+> **Hecho** (`engine/src/run/relay.mjs`):
+> - `publishRun`: sube la rama `feature/<id>` y, en `refs/opensoma/sesiones/<id>`, un commit suelto con `relevo.json`
+>   (orden, equipo, rama, commit final, tareas, quién y cuándo la publicó, la foto del equipo) y `ENTREGA.md`. No toca
+>   la carpeta ni ninguna rama. Solo sesiones **terminadas**, con **rama propia** (nunca `main`) y hechas en esa PC.
+> - `listPublished`: consulta el remoto y lista las publicadas, diciendo cuáles ya están en esta PC.
+> - `bringRun`: baja la rama (solo la adelanta: si esta PC tiene cambios propios en esa rama, no la pisa) y deja la
+>   sesión como **traída**: un `state.json` mínimo, terminado y marcado `imported`, con su informe. Con eso, «partir
+>   de» funciona con el camino de siempre: **el motor no cambió** (en vez de dejar de exigir el `state.json` local,
+>   se lo trae).
+> - Lo que viene del remoto se valida (`cleanRelay`): lo escribió otra PC. Un relevo que apunta a una rama que no es
+>   de sesión no se trae.
+> - En el panel: **Publicar para otras PCs** en una sesión terminada, y **Sesiones de otras PCs** en «Nueva sesión».
+>   Corren en un proceso aparte (`engineCall`). Publicar y traer quedan registrados con quién lo hizo.
+> - **No se puede desde el celular ni desde otra PC**: la lista cerrada lo rechaza (y tiene su prueba).
+>
+> **Pendiente**: probar las referencias propias contra GitHub, GitLab y Bitbucket (las pruebas usan un remoto en una
+> carpeta); despublicar una sesión; publicar sesiones sin terminar.
 
 - **Publicar una sesión**: una acción de la persona que sube la rama `feature/<id>` al remoto y, en una referencia
   propia (`refs/opensoma/sesiones/<id>`), lo mínimo para retomarla: `ENTREGA.md`, el resumen, el equipo que la hizo y

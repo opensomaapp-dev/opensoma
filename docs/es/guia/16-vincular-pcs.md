@@ -147,6 +147,10 @@ su repositorio remoto; la carpeta puede llamarse distinto en cada una). Abrí el
 Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo aparece esta PC: opensoma no tiene cómo
 reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
 
+**Seguir en una PC lo que hizo otra.** En la sesión terminada, **Publicar para otras PCs**; en la otra PC, Sesiones →
+**Sesiones de otras PCs** → **Traer y partir de esta**. El detalle está en
+[Sesiones en cadena](../funcionalidades/sesiones-en-cadena.md#partir-de-una-sesión-de-otra-pc).
+
 Además, la actividad de cada sesión ahora dice **quién** hizo cada cosa (lanzarla, aprobar, pedir cambios, detenerla)
 y desde dónde: el celular o la PC.
 

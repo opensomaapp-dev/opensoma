@@ -1,6 +1,6 @@
 # Proposal: one project, several offices
 
-> **Status: in progress.** Stages **0 and 1 are done** (November 2026); from 2 onwards, not implemented. When a stage
+> **Status: in progress.** Stages **0, 1 and 2 are done** (November 2026); from 3 onwards, not implemented. When a stage
 > is implemented, its section becomes a description of what was built.
 
 ## The idea
@@ -127,9 +127,29 @@ Read-only: no security change.
 *Done when:* from a PC or the phone you can see, without opening each floor, who does what on the project and how much
 it spent.
 
-### Stage 2 · Hand-off between offices (medium)
+### Stage 2 · Hand-off between offices (medium) — done
 
 Let a session on one PC **start from** one that finished on another.
+
+> **Done** (`engine/src/run/relay.mjs`):
+> - `publishRun`: pushes the `feature/<id>` branch and, in `refs/opensoma/sesiones/<id>`, a loose commit with
+>   `relevo.json` (order, team, branch, final commit, tasks, who published it and when, the team snapshot) and
+>   `ENTREGA.md`. It touches neither the folder nor any branch. Only **finished** sessions, with **their own branch**
+>   (never `main`) and done on that PC.
+> - `listPublished`: queries the remote and lists the published ones, saying which are already on this PC.
+> - `bringRun`: fetches the branch (it only fast-forwards it: if this PC has changes of its own on that branch, it does
+>   not overwrite them) and leaves the session as **brought**: a minimal `state.json`, finished and marked `imported`,
+>   with its report. With that, "start from" works through the usual path: **the engine did not change** (instead of
+>   no longer requiring the local `state.json`, it is brought).
+> - What comes from the remote is validated (`cleanRelay`): another PC wrote it. A hand-off pointing to a branch that
+>   is not a session branch is not brought.
+> - In the panel: **Publicar para otras PCs** (Publish for other PCs) on a finished session, and **Sesiones de otras
+>   PCs** (Sessions from other PCs) in "New session". They run in a separate process (`engineCall`). Publishing and
+>   bringing are recorded with who did it.
+> - **Not possible from the phone or from another PC**: the closed list rejects it (and has its test).
+>
+> **Pending**: try the custom references against GitHub, GitLab and Bitbucket (the tests use a remote in a folder);
+> unpublishing a session; publishing unfinished sessions.
 
 - **Publish a session**: an action by the person that pushes the `feature/<id>` branch to the remote and, in a
   reference of its own (`refs/opensoma/sesiones/<id>`), the minimum needed to resume it: `ENTREGA.md`, the summary, the

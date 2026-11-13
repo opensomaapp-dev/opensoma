@@ -32,11 +32,11 @@ import {
   Search,
   SquareTerminal,
   Route,
-  Flame, UserRound } from "lucide-react";
+  Flame, UserRound, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { getRunDiff, runAction } from "@/lib/api/runs";
+import { getRunDiff, runAction, publishRun } from "@/lib/api/runs";
 import { cn } from "@/lib/utils";
 import { TOOL_NAMES } from "@/lib/tools";
 import { specLabel } from "@/lib/spec";
@@ -128,6 +128,11 @@ export function RunLive({ id }: { id: string }) {
                   {state.continuesFrom.team ? " " + tr("(equipo {team})", { team: state.continuesFrom.team }) : ""}
                 </p>
               ) : null}
+              {state.imported ? (
+                <p className="mt-1 text-meta text-ink-muted">
+                  {tr("Esta sesión se hizo en {from}. Acá está su resultado, para que otra sesión parta de él: no se retoma en esta PC.", { from: state.imported.from.floor ?? state.imported.from.account ?? tr("otra PC") })}
+                </p>
+              ) : null}
               {state.spec?.value ? (
                 <p className="mt-1 text-meta text-ink-muted">
                   {tr("Especificación:")}{" "}
@@ -144,6 +149,8 @@ export function RunLive({ id }: { id: string }) {
               ) : null}
             </div>
             <VerEnLaOficina runId={id} />
+            {/* Terminada, con su rama y hecha en esta PC: se puede publicar para que otra PC parta de ella */}
+            {state.status === "done" && !state.imported && state.branch?.startsWith("feature/") ? <PublishButton id={id} /> : null}
             {["failed", "stopped", "blocked"].includes(state.status) ||
             stale ||
             (state.status === "done" && Object.values(state.tasks).some((t) => t.status !== "done")) ? (
@@ -1468,6 +1475,10 @@ function personActionText(action: string, who: string): string {
       return tr("{who} tomó el control de un paso", { who });
     case "return":
       return tr("{who} devolvió el control de un paso", { who });
+    case "publish":
+      return tr("{who} publicó la sesión para otras PCs", { who });
+    case "bring":
+      return tr("{who} trajo esta sesión de otra PC", { who });
     default:
       return `${who}: ${action}`;
   }
@@ -1477,4 +1488,32 @@ function personActionText(action: string, who: string): string {
 function personFrom(by: { via: "panel" | "celular"; deviceName: string | null; floor: string | null }): string {
   if (by.via === "celular") return by.deviceName ? tr("desde el celular {name}", { name: by.deviceName }) : tr("desde el celular");
   return by.floor ? tr("desde opensoma en {floor}", { floor: by.floor }) : tr("desde opensoma");
+}
+
+/**
+ * Publicar la sesión para otras PCs: sube su rama y su relevo al repositorio remoto del proyecto (un push: por eso es
+ * un botón que aprieta la persona). En otra PC, «Nueva sesión → sesiones de otras PCs» la trae para partir de ella.
+ */
+export function PublishButton({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      title={tr("Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella")}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const r = await publishRun(id);
+          toast.success(tr("Publicada en {repo}: otra PC ya puede partir de esta sesión", { repo: r.repo }));
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : String(err));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <UploadCloud aria-hidden /> {busy ? tr("Publicando…") : tr("Publicar para otras PCs")}
+    </Button>
+  );
 }

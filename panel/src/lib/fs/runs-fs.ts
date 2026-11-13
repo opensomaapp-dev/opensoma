@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import { engineCall } from "@/lib/engine-worker";
 import { projectIdentityProblem } from "@opensoma/lib/project-identity.mjs";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -107,8 +108,10 @@ export function listRuns(): RunSummary[] {
         costUsd: s.costUsd,
         createdAt: s.createdAt,
         updatedAt: s.updatedAt ?? s.createdAt,
-        tasksDone: tasks.filter((t) => t.status === "done").length,
-        tasksTotal: tasks.length,
+        // Una sesión traída de otra PC no tiene sus tareas acá: se muestra lo que informó al publicarse
+        tasksDone: s.imported ? s.imported.tasks.done : tasks.filter((t) => t.status === "done").length,
+        tasksTotal: s.imported ? s.imported.tasks.total : tasks.length,
+        importedFrom: s.imported ? (s.imported.from.floor ?? s.imported.from.account ?? "otra PC") : null,
         pendingQuestions: listQuestions(getProjectRoot(), s.id).filter((q: { answer: string | null }) => q.answer === null).length,
         branch: s.branch ?? null,
         team: (s as { team?: string }).team ?? null,
@@ -913,4 +916,47 @@ export function resumeForChanges(id: string, alive: boolean) {
   const resumes = !alive && !otherWorking && state !== null && ["done", "failed", "stopped", "blocked", "running"].includes(state.status);
   if (resumes) launchCli(id, ["run", "resume", id]);
   return { resumed: resumes, waiting: state?.status === "waiting_approval", otherWorking };
+}
+
+// ─── Relevo entre PCs (run/relay.mjs del motor) ─────────────────────────────
+
+/** Una sesión publicada en el repositorio remoto del proyecto (por esta PC o por otra). */
+export type PublishedRun = {
+  id: string;
+  order: string;
+  team: string | null;
+  branch: string;
+  tasks: { done: number; total: number };
+  publishedAt: string | null;
+  publishedBy: { account: string | null; floor: string | null };
+  /** Ya está en esta PC */
+  here: boolean;
+  /** Es de esta PC (no una traída) */
+  own: boolean;
+};
+
+// Hablan con el repositorio remoto (suben o bajan): en un proceso aparte, con tiempo de sobra para una red lenta
+const RELAY_MS = 5 * 60_000;
+async function relay<T>(fn: string, args: unknown[]): Promise<T> {
+  try {
+    return await engineCall<T>("run/relay.mjs", fn, [getProjectRoot(), ...args], { timeoutMs: RELAY_MS });
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  }
+}
+
+/** Publica una sesión terminada (sube su rama y su relevo): lo pide la persona, es un push. */
+export function publishRunNow(id: string, by: Who) {
+  runDir(id);
+  return relay<{ id: string; branch: string; head: string; repo: string }>("publishRun", [id, { by: { account: by.account, floor: by.floor } }]);
+}
+
+export function publishedRuns() {
+  return relay<PublishedRun[]>("listPublished", []);
+}
+
+/** Trae una sesión publicada por otra PC: queda en la lista como terminada, lista para partir de ella. */
+export function bringRunNow(id: string) {
+  if (!RUN_ID.test(id)) throw new ApiError(tr("Id de corrida inválido"), 400);
+  return relay<{ id: string; branch: string; order: string; already: boolean }>("bringRun", [id]);
 }

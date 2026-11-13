@@ -51,6 +51,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `usage.mjs` | Uso de cada plan según lo que informa cada herramienta, y cuándo se termina al ritmo actual (`projectWindow`) |
 | `consumption-alerts.mjs` | Avisos de consumo raro al terminar cada paso: salida gigante, tarea o sesión muy por encima de lo de siempre |
 | `recovery.mjs` | Diagnóstico de una sesión frenada y cómo destrabarla |
+| `relay.mjs` | Relevo entre PCs: publicar una sesión terminada en el repositorio remoto (su rama y `refs/opensoma/sesiones/<id>`), listar las publicadas y traer una para partir de ella (`publishRun`, `listPublished`, `bringRun`). Ver [18](18-propuesta-varias-oficinas.md) |
 | `dispatch.mjs`, `dispatch-suggest.mjs` | Despachador: a quién le toca un pedido de la persona |
 | `questions.mjs` | Consultas de un agente a la persona (las responde la app o el celular) |
 | `handoff.mjs` | Tomar el control de un paso y devolverlo |

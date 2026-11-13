@@ -173,3 +173,22 @@ export async function answerQuestion(run: string, id: string, answer: string): P
     }),
   );
 }
+
+// ─── Relevo entre PCs ────────────────────────────────────────────────────────
+
+export type PublishedRun = import("@/lib/fs/runs-fs").PublishedRun;
+
+/** Publica una sesión terminada para que otra PC pueda partir de ella (sube su rama al repositorio remoto). */
+export async function publishRun(id: string): Promise<{ id: string; branch: string; head: string; repo: string }> {
+  return parseJson(await fetch(`/api/runs/${encodeURIComponent(id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish" }) }));
+}
+
+/** Las sesiones publicadas del proyecto, por cualquier PC (consulta el repositorio remoto). */
+export async function listPublishedRuns(): Promise<PublishedRun[]> {
+  return (await parseJson<{ items: PublishedRun[] }>(await fetch("/api/runs/published", { cache: "no-store" }))).items;
+}
+
+/** Trae a esta PC una sesión publicada por otra. */
+export async function bringRun(id: string): Promise<{ id: string; branch: string; order: string; already: boolean }> {
+  return parseJson(await fetch("/api/runs/published", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }));
+}

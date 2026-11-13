@@ -40,6 +40,9 @@ function allowed(method, route, body) {
   const [p] = String(route).split("?");
   const m = String(method).toUpperCase();
   const is = (re) => new RegExp(`^${re}$`).test(p);
+  // El relevo entre PCs (buscar sesiones publicadas y traerlas) habla con el repositorio remoto y baja ramas: se hace
+  // sentado en la PC. Va primero porque «published» tiene forma de id de sesión y entraría por esas rutas.
+  if (is("/api/runs/published")) return "Las sesiones de otras PCs se buscan y se traen desde la PC";
   if (m === "GET") {
     if (is("/api/mobile/projects")) return null; // los proyectos de opensoma (lo contesta opensoma, no el panel)
     if (is("/api/mobile/summary")) return null; // consumo, sesiones y tareas de todos los proyectos (lo contesta opensoma)

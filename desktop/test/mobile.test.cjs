@@ -18,6 +18,11 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("PUT", "/api/tools/flows"), /Método/);
   assert.equal(allowed("DELETE", "/api/runs/20261010-0faa?proyecto=abc"), null);
   assert.match(allowed("DELETE", "/api/runs/20261010-0faa?rama=1"), /rama/);
+  // El relevo entre PCs (subir una rama, bajar otra) no se maneja desde el celular ni desde otra PC
+  assert.match(allowed("GET", "/api/runs/published"), /desde la PC/);
+  assert.match(allowed("GET", "/api/runs/published?proyecto=abc"), /desde la PC/);
+  assert.match(allowed("POST", "/api/runs/published", { id: "20261010-0faa" }), /desde la PC/);
+  assert.match(allowed("POST", "/api/runs/20261010-0faa", { action: "publish" }), /no se puede hacer desde el celular/);
   assert.match(allowed("DELETE", "/api/team"), /No permitido/);
   assert.equal(allowed("DELETE", "/api/agent-chats/abc123def0"), null);
   assert.equal(allowed("GET", "/api/runs/20261010-0faa?since=10"), null);

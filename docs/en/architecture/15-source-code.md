@@ -50,6 +50,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `usage.mjs` | Each plan's usage according to what each tool reports, and when it runs out at the current pace (`projectWindow`) |
 | `consumption-alerts.mjs` | Odd usage notices when each step finishes: giant output, task or session far above the usual |
 | `recovery.mjs` | Diagnosis of a halted session and how to unblock it |
+| `relay.mjs` | Hand-off between PCs: publish a finished session to the remote repository (its branch and `refs/opensoma/sesiones/<id>`), list the published ones and bring one to start from it (`publishRun`, `listPublished`, `bringRun`). See [18](18-multi-office-proposal.md) |
 | `dispatch.mjs`, `dispatch-suggest.mjs` | Dispatcher: whose turn a request from the person is |
 | `questions.mjs` | An agent's questions to the person (the app or the phone answers them) |
 | `handoff.mjs` | Take control of a step and give it back |

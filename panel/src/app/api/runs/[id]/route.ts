@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
-import { notePerson, approveRun, confirmLaunched, runSnapshot, changeRunRole, guideRun, retryStart, runRecovery, skipRunTask, deleteRunNow, openRunFolder, stopRunNow, readRun, rejectRun, resumeRun, runCode, runDiff, runTaskDetail, openStepTerminal, requestRunChanges, stepControl, stepHandoff } from "@/lib/fs/runs-fs";
+import { notePerson, publishRunNow, approveRun, confirmLaunched, runSnapshot, changeRunRole, guideRun, retryStart, runRecovery, skipRunTask, deleteRunNow, openRunFolder, stopRunNow, readRun, rejectRun, resumeRun, runCode, runDiff, runTaskDetail, openStepTerminal, requestRunChanges, stepControl, stepHandoff } from "@/lib/fs/runs-fs";
 import { tr } from "@/i18n/text";
 import { whoFrom } from "@/lib/who";
 
@@ -61,6 +61,8 @@ const actionSchema = z.discriminatedUnion("action", [
     rerun: z.boolean().default(false),
   }),
   z.object({ action: z.literal("stop") }),
+  // Publicarla para que otra PC pueda partir de ella (sube su rama y su relevo al repositorio remoto)
+  z.object({ action: z.literal("publish") }),
   z.object({ action: z.literal("open"), task: z.string().nullable().optional() }),
   // Tomar el control de un paso / devolverlo / abrir la terminal del sistema con la sesión
   z.object({ action: z.enum(["takeover", "return", "terminal"]), step: z.number().int().positive() }),
@@ -93,6 +95,11 @@ export async function POST(req: Request, ctx: Ctx) {
     if (body.action === "approve") (approveRun(id), await confirmLaunched(id, before));
     else if (body.action === "reject") (rejectRun(id, body.feedback), await confirmLaunched(id, before));
     else if (body.action === "open") return NextResponse.json(openRunFolder(id, body.task ?? null));
+    else if (body.action === "publish") {
+      const published = await publishRunNow(id, who);
+      notePerson(id, "publish", who);
+      return NextResponse.json(published);
+    }
     else if (body.action === "stop") {
       const stopped = await stopRunNow(id);
       notePerson(id, "stop", who);

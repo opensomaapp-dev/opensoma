@@ -2556,7 +2556,7 @@ function appendEvent(state, event) {
   }
 }
 
-const PERSON_ACTIONS = ["start", "approve", "reject", "resume", "stop", "guide", "skip", "role", "changes", "answer", "takeover", "return", "delete"];
+const PERSON_ACTIONS = ["start", "approve", "reject", "resume", "stop", "guide", "skip", "role", "changes", "answer", "takeover", "return", "delete", "publish", "bring"];
 // Un texto chico que viene de un encabezado: sin caracteres de control y con tope
 const shortText = (v, max) => {
   const s = String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);

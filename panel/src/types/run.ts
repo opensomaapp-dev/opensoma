@@ -60,6 +60,8 @@ export type RunState = {
   id: string;
   order: string;
   team: string;
+  /** Vino de otra PC (se trajo del repositorio remoto): no se retoma ni se publica desde acá. Ver `run/relay.mjs` */
+  imported?: { from: { account: string | null; floor: string | null }; publishedAt: string | null; head: string; tasks: { done: number; total: number }; at: string } | null;
   /** La sesión anterior que esta continúa (su trabajo es el punto de partida) */
   continuesFrom?: { id: string; order: string; team: string | null; status: string; branch: string | null } | null;
   baseBranch: string;
@@ -115,6 +117,8 @@ export type RunSummary = {
   pendingQuestions?: number;
   /** Rama de git de la sesión (null sin git) */
   branch?: string | null;
+  /** Si la sesión se trajo de otra PC: de cuál (su nombre, o la cuenta) */
+  importedFrom?: string | null;
   /** Equipo con el que trabaja (puede haber varios instalados) */
   team?: string | null;
   /** Especificación con la que trabajó (para avisar si se lanza otra sesión con la misma) */
