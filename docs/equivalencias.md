@@ -33,6 +33,7 @@ change the other.
 | [`escritorio/instalador-linux.md`](es/escritorio/instalador-linux.md) | [`desktop/linux-installer.md`](en/desktop/linux-installer.md) |
 | [`escritorio/instalador-windows.md`](es/escritorio/instalador-windows.md) | [`desktop/windows-installer.md`](en/desktop/windows-installer.md) |
 | [`desarrollo/compilar-y-levantar.md`](es/desarrollo/compilar-y-levantar.md) | [`development/build-and-run.md`](en/development/build-and-run.md) |
+| [`desarrollo/probar-claves-en-linux-y-mac.md`](es/desarrollo/probar-claves-en-linux-y-mac.md) | [`development/testing-keys-on-linux-and-mac.md`](en/development/testing-keys-on-linux-and-mac.md) |
 | [`funcionalidades/sesiones-en-cadena.md`](es/funcionalidades/sesiones-en-cadena.md) | [`features/chained-sessions.md`](en/features/chained-sessions.md) |
 | [`funcionalidades/despachador.md`](es/funcionalidades/despachador.md) | [`features/dispatcher.md`](en/features/dispatcher.md) |
 | [`funcionalidades/packs-por-equipo.md`](es/funcionalidades/packs-por-equipo.md) | [`features/packs-per-team.md`](en/features/packs-per-team.md) |

@@ -23,6 +23,7 @@ are in English; the Spanish version of these documents is in [docs/es](../es/REA
 | [architecture/15-source-code.md](architecture/15-source-code.md) | **Source code structure**: what is in each folder and file, and where to make each change |
 | [architecture/16-office.md](architecture/16-office.md) | **The Office**: the team as a game, under the hood |
 | [development/build-and-run.md](development/build-and-run.md) | **Build and run** from source: the engine, the panel and Studio; the phone bridge (local or deployed) and the app (Expo Go and APK) |
+| [development/testing-keys-on-linux-and-mac.md](development/testing-keys-on-linux-and-mac.md) | **Testing key encryption on Linux and macOS**: the steps to check on a real machine that keys end up encrypted with the system keyring, what to look at and what to write down |
 | [desktop/](desktop/windows-installer.md) | Building the opensoma Studio installers: [Windows](desktop/windows-installer.md) and [Linux](desktop/linux-installer.md) |
 | [mobile/](mobile/local-development.md) | Phone app and bridge: [local development](mobile/local-development.md), [development with a phone](mobile/development-with-phone.md), [bridge](mobile/opensoma-bridge.md), [notifications](mobile/notifications.md) |
 | [AGENTS.md](../../AGENTS.md) | Instructions for AI agents working on this repository |
