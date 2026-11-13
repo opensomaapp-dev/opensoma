@@ -180,8 +180,11 @@ const mobile = createMobileLink({
   },
 });
 
-// El identificador de la app para Windows (agrupa sus ventanas en la barra de tareas y les pone nombre a los avisos)
-const APP_ID = "app.opensoma.studio";
+// El identificador de la app para Windows (agrupa sus ventanas en la barra de tareas y les pone nombre a los avisos).
+// Abierta desde el código usa otro: con el de la app instalada, Windows le pone en la barra de tareas el ícono del
+// acceso directo que tenga ese identificador (el de una instalación o un armado viejo) o el que le quedó guardado, y no
+// el de la ventana.
+const APP_ID = app.isPackaged ? "app.opensoma.studio" : "app.opensoma.dev";
 
 function createWindow() {
   const icon = path.join(__dirname, "resources", process.platform === "win32" ? "icon.ico" : "icon.png");
@@ -197,8 +200,8 @@ function createWindow() {
     backgroundColor: "#0b0b0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true },
   });
-  // Windows, abierta desde el código: como la app tiene identificador propio, la barra de tareas no usa el ícono de la
-  // ventana sino el del programa que la abrió (Electron). Hay que decirle cuál es. Instalada lo saca del acceso directo.
+  // Windows, abierta desde el código: se le dice a la barra de tareas cuál es el ícono (si no, puede mostrar el del
+  // programa que la abrió, Electron). Instalada lo saca del acceso directo.
   if (process.platform === "win32" && !app.isPackaged) win.setAppDetails({ appId: APP_ID, appIconPath: icon, appIconIndex: 0 });
   sendPanelTokens(win.webContents.session);
   // Links de afuera (Notion, GitHub, docs) en el navegador del sistema, y solo si son web o un correo: lo que se
