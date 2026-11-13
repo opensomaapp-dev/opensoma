@@ -7,27 +7,27 @@ Paso a paso desde cero: [compilar y levantar](../desarrollo/compilar-y-levantar.
 | Qué | Comando (desde la raíz) |
 |-----|-------------------------|
 | Las dependencias de todo | `npm run install:all` |
-| Compilar el panel (con Studio cerrado) | `npm run build:panel` |
-| Studio desde el código | `npm run desktop` |
-| Todas las pruebas (motor, Studio y Oficina) | `npm test` |
+| Compilar el panel (con opensoma cerrado) | `npm run build:panel` |
+| opensoma desde el código | `npm run desktop` |
+| Todas las pruebas (motor, opensoma y Oficina) | `npm test` |
 | Pruebas del motor | `cd engine && npm test` |
 | Una prueba del motor | `cd engine && node --test test/observability.test.mjs` |
 | El ejecutor interno, a mano (para depurar) | `cd <copia de un proyecto> && node <repo>/engine/bin/opensoma.mjs run "<orden>"` (es lo que lanza el panel) |
-| Panel en desarrollo (solo para programarlo) | `cd panel && SKILLFORGE_PROJECT_ROOT=<copia de un proyecto> npx next dev` (lo de Studio —terminales, celular, pisos— no aparece) |
+| Panel en desarrollo (solo para programarlo) | `cd panel && SKILLFORGE_PROJECT_ROOT=<copia de un proyecto> npx next dev` (lo de opensoma —terminales, celular, pisos— no aparece) |
 | Lint del panel | `cd panel && npm run lint` |
 | Tipos del panel | `cd panel && npx tsc --noEmit` |
-| Pruebas de Studio | `cd desktop && npm test` |
+| Pruebas de opensoma | `cd desktop && npm test` |
 | Pruebas de la Oficina | `cd panel && npm test` |
-| Instalador de Windows | `cd desktop && npm run dist` (con Studio abierto: `SKILLFORGE_DIST=.next-dist`, ver [`docs/es/escritorio/instalador-windows.md`](../escritorio/instalador-windows.md)) |
+| Instalador de Windows | `cd desktop && npm run dist` (con opensoma abierto: `SKILLFORGE_DIST=.next-dist`, ver [`docs/es/escritorio/instalador-windows.md`](../escritorio/instalador-windows.md)) |
 | Instalador de Linux (`.deb` y `.AppImage`) | En Linux: `cd desktop && npm run dist:linux` (ver [`docs/es/escritorio/instalador-linux.md`](../escritorio/instalador-linux.md)) |
 | Celular | ver [`docs/es/celular/desarrollo-local.md`](../celular/desarrollo-local.md) |
 | Tipos y lint de la app | `cd mobile/app && npx tsc --noEmit && npx expo lint` |
 | Pruebas del puente | `cd mobile/bridge && npm test` (simulador de Cloudflare) |
 | Publicar el puente | `cd mobile/bridge && npm run deploy` (es la cuenta de Cloudflare de opensoma: confirmalo antes) |
 
-## ⚠ Compilar el panel sin romper Studio
+## ⚠ Compilar el panel sin romper opensoma
 
-Studio, abierto desde este repositorio, usa `panel/.next` **mientras está abierto**. Compilar ahí lo rompe.
+opensoma, abierto desde este repositorio, usa `panel/.next` **mientras está abierto**. Compilar ahí lo rompe.
 
 ```bash
 cd panel
@@ -37,7 +37,7 @@ cmd /c "rd /s /q .next-prueba"                         # al terminar (en Windows
 ```
 
 - Para revisar tipos usá `npx tsc --noEmit` y descartá los errores que vienen de `.next*/` (son de armados viejos).
-- Nunca borres ni reemplaces `.next`, `.next-nuevo` ni `.next-viejo-*`: son de Studio.
+- Nunca borres ni reemplaces `.next`, `.next-nuevo` ni `.next-viejo-*`: son de opensoma.
 - Para borrar `.next-prueba` **en Windows** usá `cmd /c "rd /s /q .next-prueba"` y no `rm -rf`: el armado tiene accesos
   directos a paquetes de `node_modules` (sharp, mammoth, exceljs…) y `rm -rf` los sigue y los vacía. Si pasó, se
   arregla con `npm install` en `panel/` (y en `engine/`).
@@ -61,12 +61,12 @@ cmd /c "rd /s /q .next-prueba"                         # al terminar (en Windows
   Los datos que ya existen en los proyectos (carpetas dentro de `.opensoma/`, ids de integraciones, la marca de los
   archivos generados) no se renombran.
 - **Textos de la interfaz, en dos idiomas:** se escriben en castellano (la referencia) y se traducen al inglés en el
-  mismo cambio. En el panel, `tr("texto")` y su línea en `messages/texts/en/` (ver [07](07-panel.md)); en Studio por fuera del panel, `tr("texto")` y su línea en `desktop/ui/locales/en.json` (ver
+  mismo cambio. En el panel, `tr("texto")` y su línea en `messages/texts/en/` (ver [07](07-panel.md)); en opensoma por fuera del panel, `tr("texto")` y su línea en `desktop/ui/locales/en.json` (ver
   [08](08-app-de-escritorio.md)). Las pruebas avisan si falta una. El idioma en que trabajan los agentes es aparte.
 - **Motor:** Node ≥ 22, ESM `.mjs`, sin compilar ni TypeScript; tipos con JSDoc (`@typedef`, `@param`). Es una
   librería de la app: lo que la persona hace no tiene comandos (el ejecutor interno es solo para la app).
   Pocas dependencias (`yaml`, `jszip`, `node-unrar-js`).
-- **Studio:** CommonJS `.cjs` (Electron). El código del motor se importa con `import()` dinámico.
+- **opensoma:** CommonJS `.cjs` (Electron). El código del motor se importa con `import()` dinámico.
 - **Panel:** TypeScript estricto; componentes en `components/<área>/`, servidor en `lib/fs/`, cliente en `lib/api/`.
 - **Comentarios:** explican el *porqué* (una decisión, una trampa de una herramienta, un caso de Windows), no el qué.
   Mantené la densidad del archivo que estás tocando.
@@ -76,7 +76,7 @@ cmd /c "rd /s /q .next-prueba"                         # al terminar (en Windows
 - **Multiplataforma:** todo lo que dependa del sistema (dictado, abrir carpetas, secretos, procesos) tiene que andar
   —o avisar— en Windows, macOS y Linux.
 - **Procesos:** `windowsHide: true` siempre; `spawn-safe` para `.cmd`; `ELECTRON_RUN_AS_NODE=1` si el ejecutable puede
-  ser Electron; nada lento en el proceso principal de Studio.
+  ser Electron; nada lento en el proceso principal de opensoma.
 - **Archivos compartidos entre procesos:** escribir el archivo entero de una vez; quien pregunta y quien responde
   escriben archivos distintos (consultas, control/handoff).
 
@@ -89,7 +89,7 @@ herramienta de edición, y en pruebas `String.raw`.
 ## Commits
 
 - Mensajes en castellano, con prefijo convencional: `feat(área): …`, `fix: …`, `docs: …`.
-- Antes de commitear: `npm test` desde la raíz (motor, Studio y Oficina), y lint y tipos del panel si se tocó.
+- Antes de commitear: `npm test` desde la raíz (motor, opensoma y Oficina), y lint y tipos del panel si se tocó.
 - No se hace push ni se publica sin que lo decida la persona dueña del repo.
 
 ## Documentación

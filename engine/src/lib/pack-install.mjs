@@ -76,7 +76,7 @@ export async function installPackArchive(targetDir, packPathArg, { force: forceO
     const library = join(targetDir, LIBRARY);
     if (!existsSync(library)) {
       throw new Error(
-        `Este proyecto todavía no está preparado para opensoma (${targetDir}): abrilo en opensoma Studio.`,
+        `Este proyecto todavía no está preparado para opensoma (${targetDir}): abrilo en opensoma.`,
       );
     }
 

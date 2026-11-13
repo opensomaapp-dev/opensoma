@@ -13,7 +13,7 @@ import type { OfficeSnap } from './types';
  * FR · Sesión frenada o esperándote, en el celular: la barra «Cómo seguir» sobre la escena y su ventana holográfica,
  * con lo mismo que la sesión: aprobar o pedir cambios, responder consultas, reanudar, detener y destrabarla
  * (indicación, saltear una tarea, otra herramienta). Usa las mismas rutas que la pantalla de la sesión del panel
- * (Studio las deja pasar desde el celular: ver `allowed()` en desktop/lib/mobile.cjs).
+ * (opensoma las deja pasar desde el celular: ver `allowed()` en desktop/lib/mobile.cjs).
  */
 
 type Recovery = {
@@ -218,7 +218,7 @@ function Destrabar({ runId, r, reason, act, busy }: { runId: string; r: Recovery
         {r.actions.includes('guide') && r.tasks.length > 1 ? <Action icon="chatbox-ellipses" label="Indicación para todas" onPress={() => setGuide({ task: null })} /> : null}
         {r.actions.includes('change_tool') && r.role ? <Action icon="swap-horizontal" label={`Otra herramienta para ${r.role}`} onPress={() => setChanging(r.role)} /> : null}
         {r.actions.includes('reconnect') || r.actions.includes('login') || r.actions.includes('budget') ? (
-          <T style={{ color: HOLO.muted, fontSize: 12 }}>{r.actions.includes('reconnect') ? `Reconectá ${r.integration ?? 'la integración'} desde Studio.` : r.actions.includes('login') ? 'Iniciá sesión en la herramienta desde Studio (Consolas).' : 'Subí el tope de pasos desde Studio (Equipo → Límites).'}</T>
+          <T style={{ color: HOLO.muted, fontSize: 12 }}>{r.actions.includes('reconnect') ? `Reconectá ${r.integration ?? 'la integración'} desde opensoma.` : r.actions.includes('login') ? 'Iniciá sesión en la herramienta desde opensoma (Consolas).' : 'Subí el tope de pasos desde opensoma (Equipo → Límites).'}</T>
         ) : null}
       </View>
 
@@ -246,7 +246,7 @@ function Destrabar({ runId, r, reason, act, busy }: { runId: string; r: Recovery
             <ActivityIndicator color={HOLO.muted} />
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {!ready.length ? <T style={{ color: HOLO.muted, fontSize: 12 }}>No hay otra herramienta lista en tu PC: instalala o iniciá sesión desde Studio.</T> : null}
+              {!ready.length ? <T style={{ color: HOLO.muted, fontSize: 12 }}>No hay otra herramienta lista en tu PC: instalala o iniciá sesión desde opensoma.</T> : null}
               {ready.map((t) => (
                   <Action key={t.id} icon="hardware-chip" label={t.name} busy={busy === 'role'} onPress={() => act('role', { role: changing, tool: t.id, model: null, rerun: r.stage === 'planificacion' && changing === r.role }, `${changing} ahora usa ${t.name}`).then(() => setChanging(null))} />
                 ))}

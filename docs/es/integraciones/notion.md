@@ -26,10 +26,10 @@ workspace que elijas. Si preferís darle acceso solo a algunas páginas, usá
 
 ## 1. Conectar
 
-1. Studio → **Integraciones** → **Desarrollo y documentación** → **Notion** → **Agregar**.
+1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Notion** → **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 3. **Conectar con Notion** → se abre Notion en tu navegador → entrá → elegí el **workspace** → **Permitir**.
-4. El navegador muestra *notion quedó conectado*. Volvé a Studio: la tarjeta aparece en verde (**Conectado**).
+4. El navegador muestra *notion quedó conectado*. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).
 
 
 ## 2. Probar

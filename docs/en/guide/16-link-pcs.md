@@ -1,7 +1,7 @@
 # 16. Link your PCs (the «floors»)
 
 If you have opensoma on several PCs (for example, an office with several floors), each PC can **watch** the others'
-sessions: on Studio's **Inicio** (Home) they appear in **Otros pisos** (Other floors), and in the **Oficina** (Office)
+sessions: on opensoma's **Inicio** (Home) they appear in **Otros pisos** (Other floors), and in the **Oficina** (Office)
 you can switch to another PC's office with the **Piso** (Floor) selector. From another PC **you only watch**:
 approving, answering or chatting is done on that PC or from the phone.
 
@@ -19,8 +19,8 @@ Time: **20 minutes** the first time (part 1 is done only once); **2 minutes** pe
 
 | What | What for |
 |---|---|
-| **The new version of Studio on each PC** (the installer built from `D:\Workspaces\opensoma`, or `npm run desktop` from that folder) | Earlier versions do not have the floors |
-| **Studio open on the PCs you want to watch** | A PC with Studio closed appears as «Sin conexión» (No connection) |
+| **The new version of opensoma on each PC** (the installer built from `D:\Workspaces\opensoma`, or `npm run desktop` from that folder) | Earlier versions do not have the floors |
+| **opensoma open on the PCs you want to watch** | A PC with opensoma closed appears as «Sin conexión» (No connection) |
 | A **Resend** account (free) | It sends the sign-in code by email (part 1) |
 | Access to the bridge's **Cloudflare** account | To publish the bridge (part 1) |
 | An email you can read | Your opensoma account's |
@@ -110,7 +110,7 @@ It has to show `{"ok":true,"servicio":"opensoma-puente"}`.
 
 Repeat it on **each** PC, with **the same email**.
 
-1. Open **opensoma Studio** (the new version). **Without** the `OPENSOMA_PUENTE` variable: that way it uses the
+1. Open **opensoma** (the new version). **Without** the `OPENSOMA_PUENTE` variable: that way it uses the
    published bridge.
 2. Open any project.
 3. **Configuración → Mobile** (Settings → Mobile).
@@ -129,11 +129,11 @@ Repeat it on **each** PC, with **the same email**.
 
 ## Part 3 — See the other PCs
 
-With Studio open on at least two PCs that already signed in with your account:
+With opensoma open on at least two PCs that already signed in with your account:
 
 | Where | What you have to see |
 |---|---|
-| Studio's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
+| opensoma's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
 | **Oficina** → **Piso** selector (top left) | «Piso: esta PC» (Floor: this PC) and one option per other PC. When you choose one, **Solo mirar** (Watch only) appears; if that PC has several projects, a second selector to choose which |
 | **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · solo mira** (another PC · watch only). It can be unlinked right there |
 
@@ -147,7 +147,7 @@ Office).
 
 ## Script for a demo
 
-1. Before: Studio open and with the account signed in on all the PCs (part 2), and a project on each one.
+1. Before: opensoma open and with the account signed in on all the PCs (part 2), and a project on each one.
 2. On **PC 2**: launch a session (Sesiones → Nueva sesión, Sessions → New session) with a short order.
 3. On **PC 1**: show **Inicio → Otros pisos**: PC 2 appears with «1 trabajando» and the session's progress.
 4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the robots working, the whiteboard, the
@@ -173,18 +173,18 @@ Office).
 
 | What happens | What to do |
 |---|---|
-| The **Tu cuenta de opensoma** section does not appear in Mobile | That PC has an old version of Studio: install or open the new version |
-| The account says **Desconectado** (Disconnected) or **Sin conexión** | Is there internet? Did you open Studio with the `OPENSOMA_PUENTE` variable set? Close it and open it without it |
+| The **Tu cuenta de opensoma** section does not appear in Mobile | That PC has an old version of opensoma: install or open the new version |
+| The account says **Desconectado** (Disconnected) or **Sin conexión** | Is there internet? Did you open opensoma with the `OPENSOMA_PUENTE` variable set? Close it and open it without it |
 | **«El puente no tiene configurado el envío de emails (falta RESEND_API_KEY)»** (the bridge has no email sending configured) | Part 1.3 is missing |
 | **«No se pudo mandar el email (403…)»** (The email could not be sent) | The email you typed is not the Resend account's (without an own domain, Resend only sends to that one). Use that email |
 | The email does not arrive | Check spam. In resend.com → **Emails** you see whether it went out and why it failed |
 | **«Pediste muchos códigos»** (You asked for too many codes) | Limit of 5 per hour per email: wait |
 | **«El código venció»** (The code expired) / **«Código incorrecto»** (Wrong code) | Ask for a new one and use the last |
-| The account signs in but **Otros pisos** says «Ninguna vinculada» (None linked) | The other PC did not sign in with the **same** email, or has Studio closed. Wait a minute (it refreshes on its own) |
-| The other PC appears **Sin conexión** | Studio is closed on that PC, the PC went to sleep or has no internet |
+| The account signs in but **Otros pisos** says «Ninguna vinculada» (None linked) | The other PC did not sign in with the **same** email, or has opensoma closed. Wait a minute (it refreshes on its own) |
+| The other PC appears **Sin conexión** | opensoma is closed on that PC, the PC went to sleep or has no internet |
 | The PC appears but says **«Desde otra PC solo se puede mirar»** (From another PC you can only watch) when touching something | It is expected: from another floor you do not approve, answer or chat |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
-| Studio says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
+| opensoma says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
 
 How it works inside (accounts, viewer, closed list): [opensoma bridge, 3.7 bis](../mobile/opensoma-bridge.md). Your
 own bridge on your Cloudflare account: [document 8](08-mobile-bridge.md).

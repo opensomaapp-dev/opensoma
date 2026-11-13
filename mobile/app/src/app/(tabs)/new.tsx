@@ -4,7 +4,7 @@ import { Space } from '@/constants/theme';
 import { Appear, Screen, T } from '@/components/ui';
 import { NewRunForm } from '@/components/new-run-form';
 
-/** Darle una orden nueva al equipo (trabaja en tu PC, en el proyecto abierto en Studio). */
+/** Darle una orden nueva al equipo (trabaja en tu PC, en el proyecto abierto en opensoma). */
 export default function Nueva() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

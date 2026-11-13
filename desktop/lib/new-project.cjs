@@ -4,7 +4,7 @@ const path = require("node:path");
 
 /**
  * Proyectos nuevos creados desde el celular. El celular solo manda el NOMBRE: la carpeta se crea adentro de la
- * "carpeta de proyectos" que se eligió en Studio. Así desde el celular no se puede crear ni tocar nada fuera de ahí.
+ * "carpeta de proyectos" que se eligió en opensoma. Así desde el celular no se puede crear ni tocar nada fuera de ahí.
  */
 
 // Nombres que Windows no deja usar como carpeta

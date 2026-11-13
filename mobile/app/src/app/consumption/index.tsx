@@ -74,7 +74,7 @@ export default function Consumo() {
   const from = period === 'todo' ? null : periodDays(period, null)[0];
   const query = `/api/observability?pagina=1${from ? `&desde=${from}` : ''}${sesion ? `&sesiones=${encodeURIComponent(sesion)}` : ''}`;
   const obs = usePoll(() => api<Obs>('GET', query), 60_000);
-  // Todos los proyectos: lo contesta Studio (solo en el nivel proyecto)
+  // Todos los proyectos: lo contesta opensoma (solo en el nivel proyecto)
   const all = usePoll(() => (sesion ? Promise.resolve(null) : api<{ items: ProjectSummary[] }>('GET', '/api/mobile/summary').catch(() => null)), 120_000);
   useEffect(() => {
     obs.reload();

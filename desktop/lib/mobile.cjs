@@ -2,8 +2,8 @@ const os = require("node:os");
 const path = require("node:path");
 
 /**
- * Conexión de Studio con el puente de opensoma (para la app del celular). Studio se conecta hacia afuera por
- * WebSocket (no abre puertos); el celular le hace pedidos a través del puente y Studio los contesta con el panel
+ * Conexión de opensoma con el puente de opensoma (para la app del celular). opensoma se conecta hacia afuera por
+ * WebSocket (no abre puertos); el celular le hace pedidos a través del puente y opensoma los contesta con el panel
  * del proyecto abierto. Solo se aceptan los pedidos de una lista cerrada: ver corridas y actuar sobre ellas
  * (aprobar, pedir cambios, retomar, detener, nueva orden) y el arquitecto. Nada del Revisor, archivos, claves ni
  * terminales. Los avisos de las corridas (aprobación pendiente, fin, etc.) salen como notificaciones al celular.
@@ -41,8 +41,8 @@ function allowed(method, route, body) {
   const m = String(method).toUpperCase();
   const is = (re) => new RegExp(`^${re}$`).test(p);
   if (m === "GET") {
-    if (is("/api/mobile/projects")) return null; // los proyectos de Studio (lo contesta Studio, no el panel)
-    if (is("/api/mobile/summary")) return null; // consumo, sesiones y tareas de todos los proyectos (lo contesta Studio)
+    if (is("/api/mobile/projects")) return null; // los proyectos de opensoma (lo contesta opensoma, no el panel)
+    if (is("/api/mobile/summary")) return null; // consumo, sesiones y tareas de todos los proyectos (lo contesta opensoma)
     // Consumo de IA del proyecto o de una sesión: con ?pagina=N la lista de llamadas viene de a 25 (sin, vendrían todas)
     if (is("/api/observability")) return /[?&]pagina=\d+/.test(String(route)) ? null : "Desde el celular el consumo se pide por páginas (pagina)";
     if (is("/api/runs") || is(`/api/runs/${RUN_ID}`)) return null;
@@ -61,7 +61,7 @@ function allowed(method, route, body) {
     return "No permitido desde el celular";
   }
   if (m === "POST") {
-    if (is("/api/mobile/projects")) return null; // proyecto nuevo (solo el nombre: Studio decide dónde)
+    if (is("/api/mobile/projects")) return null; // proyecto nuevo (solo el nombre: opensoma decide dónde)
     if (is("/api/runs")) return specFromPhone(body?.spec); // nueva orden (con su equipo y de qué sesión parte)
     if (is(`/api/runs/${RUN_ID}`)) return RUN_ACTIONS.has(body?.action) ? null : "Esa acción no se puede hacer desde el celular";
     if (is("/api/architect")) return null;
@@ -137,14 +137,14 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     if (msg.visor && String(msg.metodo).toUpperCase() !== "GET") return reply(403, { error: "Desde otra PC solo se puede mirar" });
     const why = allowed(msg.metodo, msg.ruta, msg.cuerpo);
     if (why) return reply(403, { error: why });
-    // ?proyecto=<id>: el celular puede mirar cualquier proyecto reciente de Studio, no solo el abierto
+    // ?proyecto=<id>: el celular puede mirar cualquier proyecto reciente de opensoma, no solo el abierto
     const url = new URL(String(msg.ruta), "http://celular");
     const project = url.searchParams.get("proyecto");
     url.searchParams.delete("proyecto");
     const route = url.pathname + url.search;
     if (url.pathname === "/api/mobile/projects") {
       if (String(msg.metodo).toUpperCase() === "GET") return reply(200, { items: listProjects(), carpeta: projectsRoot() });
-      if (!createProject) return reply(501, { error: "Esta versión de Studio no crea proyectos desde el celular" });
+      if (!createProject) return reply(501, { error: "Esta versión de opensoma no crea proyectos desde el celular" });
       try {
         return reply(201, { proyecto: await createProject(String(msg.cuerpo?.nombre ?? "")) });
       } catch (err) {
@@ -152,7 +152,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       }
     }
     if (url.pathname === "/api/mobile/summary") {
-      if (!projectsSummary) return reply(501, { error: "Esta versión de Studio no tiene el resumen de los proyectos" });
+      if (!projectsSummary) return reply(501, { error: "Esta versión de opensoma no tiene el resumen de los proyectos" });
       try {
         return reply(200, { items: await projectsSummary() });
       } catch (err) {
@@ -162,14 +162,14 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     let panel;
     try {
       panel = project ? await panelFor(project) : getPanel();
-      // Studio sin proyecto abierto (en su pantalla de inicio) y el celular sin uno elegido: se usa el último que se
+      // opensoma sin proyecto abierto (en su pantalla de inicio) y el celular sin uno elegido: se usa el último que se
       // abrió (el primero de los recientes), en vez de dejar al celular sin sesiones, consultas ni herramientas
       const last = !project && !panel ? listProjects()[0] : null;
       if (last) panel = await panelFor(last.id);
     } catch (err) {
       return reply(502, { error: `No se pudo abrir ese proyecto: ${err instanceof Error ? err.message : String(err)}` });
     }
-    if (!panel) return reply(project ? 404 : 503, { error: project ? "Ese proyecto ya no está entre los recientes de Studio" : "Studio no tiene proyectos: abrí uno en tu PC" });
+    if (!panel) return reply(project ? 404 : 503, { error: project ? "Ese proyecto ya no está entre los recientes de opensoma" : "opensoma no tiene proyectos: abrí uno en tu PC" });
     try {
       const res = await fetchImpl(`${panel.url}${route}`, {
         method: msg.metodo,
@@ -249,7 +249,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       if (ws !== socket) return;
       ws = null;
       clearInterval(pingTimer);
-      if (e?.code === 4000) return fail(new Error("Otra ventana de Studio se conectó con esta misma PC"), false);
+      if (e?.code === 4000) return fail(new Error("Otra ventana de opensoma se conectó con esta misma PC"), false);
       fail(new Error(e?.reason || "Se cortó la conexión con el puente"));
     });
     socket.addEventListener("error", () => {
@@ -270,7 +270,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
   /** Pedido al puente: devuelve `{ status, data }` (sin lanzar si el puente contesta un error). */
   async function bridgeCall(pathname, { method = "POST", body, token } = {}) {
     const c = getConfig();
-    if (!c.url) throw new Error("Studio no tiene un puente configurado");
+    if (!c.url) throw new Error("opensoma no tiene un puente configurado");
     let res;
     try {
       res = await fetchImpl(`${c.url}${pathname}`, {
@@ -320,7 +320,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       clearTimeout(retryTimer);
       clearInterval(pingTimer);
       try {
-        ws?.close(1000, "Studio se cerró");
+        ws?.close(1000, "opensoma se cerró");
       } catch {
         /* ya estaba cerrado */
       }
@@ -332,7 +332,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     projectChanged: () => hello(),
     /** Código para vincular un celular (vence en 10 minutos). */
     async pairingCode() {
-      if (state !== "conectado") throw new Error("Studio no está conectado al puente");
+      if (state !== "conectado") throw new Error("opensoma no está conectado al puente");
       const got = next("codigo");
       send({ tipo: "pedir-codigo" });
       const m = await got;

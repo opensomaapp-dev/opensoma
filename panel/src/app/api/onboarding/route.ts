@@ -61,7 +61,7 @@ export async function POST(req: Request) {
 }
 
 function openTerminal(title: string, command: string) {
-  const done = tr("Cuando termines, volvé a opensoma Studio y tocá 'Volver a revisar'.");
+  const done = tr("Cuando termines, volvé a opensoma y tocá 'Volver a revisar'.");
   if (process.platform === "win32") {
     // PowerShell con -EncodedCommand: el comando llega tal cual (comillas, | iex…) sin pasar por cmd
     const q = (s: string) => `'${s.replace(/'/g, "''")}'`; // texto literal de PowerShell

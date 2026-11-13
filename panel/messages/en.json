@@ -68,7 +68,7 @@
         "es": "Spanish",
         "en": "English"
       },
-      "help": "Now: {current}. It changes the panel, Studio's home and the notices. What is not translated yet is shown in Spanish.",
+      "help": "Now: {current}. It changes the panel, opensoma's home and the notices. What is not translated yet is shown in Spanish.",
       "error": "The language could not be saved"
     },
     "appearance": {

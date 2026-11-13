@@ -1,25 +1,25 @@
 # 12. Las pantallas de opensoma
 
-Un recorrido por lo que ves en Studio y en el panel, para qué sirve cada pantalla y qué mirar en cada una.
+Un recorrido por lo que ves en opensoma y en el panel, para qué sirve cada pantalla y qué mirar en cada una.
 
 Las pantallas del panel **se actualizan solas cuando algo cambia** en el proyecto (una sesión avanza, se mueve una
 tarea, cambia el consumo): no hace falta recargar ni esperar. Lo que tarda en calcularse (revisar las herramientas
-instaladas y sus cuentas) se recuerda, también entre un arranque y otro de Studio, así el Inicio aparece al instante
+instaladas y sus cuentas) se recuerda, también entre un arranque y otro de opensoma, así el Inicio aparece al instante
 y se renueva por detrás.
 
-## Inicio de Studio: todos tus proyectos
+## Inicio de opensoma: todos tus proyectos
 
-Al abrir Studio ves un tablero con **todos los proyectos** a la vez:
+Al abrir opensoma ves un tablero con **todos los proyectos** a la vez:
 
 - **Filtros** arriba: período (7, 30 o 90 días, o todo), proyectos y herramientas.
 - **Indicadores** (proyectos, sesiones, tareas, tokens, tiempo y errores), con **cuánto cambiaron** frente al período
   anterior del mismo largo (en verde o rojo cuando subir es bueno o malo; con **Todo** no hay con qué comparar).
 - **Lo que necesita tu atención**, de todos los proyectos: sesiones que esperan tu **aprobación**, **consultas** de los
   agentes sin responder, sesiones **frenadas** en los últimos 2 días y avisos de **consumo muy alto** del último día.
-  Tocá uno y Studio abre ese proyecto directo en esa sesión.
+  Tocá uno y opensoma abre ese proyecto directo en esa sesión.
 - **La ventanita de la Oficina**: si algún proyecto tiene una sesión trabajando, abajo a la derecha aparece su
   oficina en chico, en vivo, sin abrir el proyecto (la misma ventanita que ves en el panel al salir de la Oficina).
-  Tocala (o el botón ⤢) y Studio abre ese proyecto directo en la Oficina de esa sesión; con **–** queda como una
+  Tocala (o el botón ⤢) y opensoma abre ese proyecto directo en la Oficina de esa sesión; con **–** queda como una
   pastilla y con **✕** se cierra para esa sesión. Tarda unos segundos en aparecer la primera vez.
 - **Otros pisos**: si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), las demás PCs de tu
   **cuenta de opensoma**, si están conectadas, y sus **sesiones trabajando** con su avance. Tocá una y se abre en la
@@ -70,14 +70,14 @@ instante, **Bienvenida → Volver a revisar**.
 opensoma está en castellano y en inglés. Elegí **Español**, **English** o **El de la PC** (la que viene de entrada:
 sigue el idioma del sistema) desde cualquiera de estos lugares:
 
-- **El inicio de Studio**: arriba a la derecha, **Idioma**, al lado de «Vincular celular…».
+- **El inicio de opensoma**: arriba a la derecha, **Idioma**, al lado de «Vincular celular…».
 - **El menú de la ventana**: **Ver → Idioma** (anda en el inicio y dentro de un proyecto).
 - **Dentro de un proyecto**: **Configuración → Apariencia → Idioma**.
 
 Cambia enseguida lo que estás viendo y el menú de la ventana. Los avisos de escritorio y del celular también salen en
 ese idioma.
 
-Todo el panel y Studio pasan al idioma elegido; por ahora siguen en castellano los carteles del juego de la Oficina, la app del celular y algunos textos que arma el motor (por ejemplo, las notas de cada herramienta). El idioma en que trabajan los agentes de un
+Todo el panel y opensoma pasan al idioma elegido; por ahora siguen en castellano los carteles del juego de la Oficina, la app del celular y algunos textos que arma el motor (por ejemplo, las notas de cada herramienta). El idioma en que trabajan los agentes de un
 equipo es otra cosa y no cambia con esto.
 
 ## La Oficina

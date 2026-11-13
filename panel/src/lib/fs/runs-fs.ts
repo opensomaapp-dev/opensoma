@@ -350,7 +350,7 @@ export function openRunFolder(id: string, taskId: string | null) {
 }
 
 /**
- * Windows: la corrida queda fuera del árbol de procesos del panel (cerrar Studio no la corta) y con una consola
+ * Windows: la corrida queda fuera del árbol de procesos del panel (cerrar opensoma no la corta) y con una consola
  * OCULTA. Sin consola (lanzada "detached"), cada programa de consola que lancen las herramientas de IA (node,
  * git…) abriría su propia ventana; con una consola oculta la heredan y no aparece nada. El lanzador deja al
  * "cuidador" separado (detached: así no muere con el panel) y termina; el cuidador lanza la corrida con su consola
@@ -375,14 +375,14 @@ function launchCli(id: string, args: string[], env: Record<string, string> = {})
 }
 
 /**
- * Lanza `opensoma <args>` en segundo plano en el proyecto, separado del panel (sigue aunque se cierre Studio);
+ * Lanza `opensoma <args>` en segundo plano en el proyecto, separado del panel (sigue aunque se cierre opensoma);
  * la salida se agrega a logFile.
  */
 export function launchDetached(logFile: string, args: string[], env: Record<string, string> = {}) {
   const log = fs.openSync(logFile, "a");
   fs.writeSync(log, `\n$ opensoma ${args.join(" ")}  (${new Date().toISOString()})\n`);
   if (process.platform === "win32") {
-    // Cerrar Studio corta el árbol de procesos del panel (taskkill /T): la corrida se lanza a través de un
+    // Cerrar opensoma corta el árbol de procesos del panel (taskkill /T): la corrida se lanza a través de un
     // proceso intermedio que termina enseguida, así queda huérfana, fuera de ese árbol, y sigue trabajando.
     fs.closeSync(log);
     spawn(process.execPath, ["-e", ORPHAN_LAUNCHER, logFile, getProjectRoot(), opensomaBin(), ...args], {
@@ -845,7 +845,7 @@ export function stepHandoff(id: string, step: number): StepHandoff | null {
 }
 
 /**
- * Sin Studio: abre una ventana de terminal del sistema con la sesión retomada.
+ * Sin opensoma: abre una ventana de terminal del sistema con la sesión retomada.
  * El comando sale de handoff.json (lo escribió el motor), nunca de lo que mande el navegador.
  */
 export function openStepTerminal(id: string, step: number) {

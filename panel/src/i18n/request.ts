@@ -7,7 +7,7 @@ export type Locale = (typeof LOCALES)[number];
 
 /**
  * El idioma sale de las preferencias de la persona (ver server-locale.ts), no de la dirección: el panel corre local
- * dentro de Studio y sus rutas no llevan idioma (next-intl «sin i18n routing»).
+ * dentro de opensoma y sus rutas no llevan idioma (next-intl «sin i18n routing»).
  */
 export default getRequestConfig(async () => {
   const locale: Locale = serverLocale();

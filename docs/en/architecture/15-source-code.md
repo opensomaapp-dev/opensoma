@@ -10,10 +10,10 @@ the pieces fit together is in [01](01-overview.md); each area has its document (
 | Path | What it is |
 |------|--------|
 | `engine/` | The **engine** (Node ≥ 22, ESM `.mjs`, not compiled): teams, sessions, board, library, packs, architect. The panel (importing it with `@opensoma/*`) and the internal runner use it |
-| `panel/` | Studio's **interface** (Next.js 16) |
-| `desktop/` | **opensoma Studio**, the desktop app (Electron, CommonJS `.cjs`), and its installers |
+| `panel/` | opensoma's **interface** (Next.js 16) |
+| `desktop/` | **opensoma**, the desktop app (Electron, CommonJS `.cjs`), and its installers |
 | `mobile/app/` | The **phone app** (Expo / React Native) |
-| `mobile/bridge/` | The **bridge** between the phone (and the account's other PCs) and Studio (Cloudflare Worker) |
+| `mobile/bridge/` | The **bridge** between the phone (and the account's other PCs) and opensoma (Cloudflare Worker) |
 | `mobile/run-phone.ps1`, `run-local.ps1`, `stop-local.ps1`, `test-notification.mjs` | Start everything to test with a real phone or with the emulator, turn it off, and send a test notice |
 | `assets/tools/`, `assets/integrations/` | Generators of the tools' and the integrations' icons (for the panel and the app) |
 | `docs/es/`, `docs/en/` | Documentation in Spanish (reference, with Spanish names) and English (with English names; the correspondence, in `docs/equivalencias.md`) (guide, integrations, features, architecture, phone, desktop, development) |
@@ -35,7 +35,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/runner/index.mjs` | — | Dispatches: `run …`, `team propose`, `init`; anything else says the program is internal to the app |
 | `src/runner/run.mjs` | The panel (`runs-fs.ts`, `chat-fs.ts`, `tool-chat-fs.ts`) | `run "<order>"` starts a session; `run approve/reject/resume <id>`; `run chat` and `run tool-chat`. Before working it checks the team (`preflight`: tools, Ollama, keys, connected integrations) and compiles it |
 | `src/runner/propose.mjs` | The panel (`architect-fs.ts`) | `team propose <proposal>`: runs the team architect |
-| `src/runner/init.mjs` | Studio (`main.cjs`, `new-project.cjs`) | `init`: prepares the project (`.opensoma/library`, `project.yaml`, `AGENTS.md`, git exclusions) |
+| `src/runner/init.mjs` | opensoma (`main.cjs`, `new-project.cjs`) | `init`: prepares the project (`.opensoma/library`, `project.yaml`, `AGENTS.md`, git exclusions) |
 
 ## `engine/src/run/` — the engine and what a session uses
 
@@ -59,7 +59,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `board.mjs` | The board as the engine sees it |
 | `observability.mjs` | AI usage of each call (tokens, cost, credits, model) and its **giant outputs** (`bigOutputs`) |
 | `reads.mjs` | The agents' file reads: how much was reread (measurement of the token saving) |
-| `projects-overview.mjs` | A project's summary for Studio's and the phone's home (usage per day, sessions, the one working, what needs your attention —`attentionOf`—, finished tasks and rework to compare projects) |
+| `projects-overview.mjs` | A project's summary for opensoma's and the phone's home (usage per day, sessions, the one working, what needs your attention —`attentionOf`—, finished tasks and rework to compare projects) |
 | `skill-read.mjs`, `skill-usage.mjs` | Which skills each agent really opened; which skills each role has |
 | `run-time.mjs` | Time a session really worked |
 | `activity-filter.mjs` | Filters the internal mechanics (reading the prompt) out of the live activity |
@@ -124,7 +124,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `lib/mcp-probe.mjs` | Tests an integration's connection |
 | `lib/mcp-npx.mjs` | Preinstalls the `npx` MCP servers for tools that cannot download them (Codex) |
 | `lib/spawn-safe.mjs` | Launch processes without injection (Windows' `.cmd` files) |
-| `lib/system-path.mjs` | Rereads the system's PATH (programs installed after opening Studio) |
+| `lib/system-path.mjs` | Rereads the system's PATH (programs installed after opening opensoma) |
 | `lib/tool-models.mjs` | Models available in each tool (asking the tool) |
 | `lib/ollama.mjs` | Manage an Ollama server's models |
 | `lib/library.mjs`, `lib/pack-library.mjs` | The project's library (`.opensoma/library/`) and each pack's folder |
@@ -141,7 +141,7 @@ the window closes, and the AI tools use it as an MCP server.
 | Path | What there is |
 |------|---------|
 | `src/app/(app)/` | Screens (each folder is its address): `home` (the project's home), `sessions` (Sessions and `sessions/[id]`, with its `revision`), `tasks` (**Progress**), `board`, `specs`, `memory`, `code`, `chat`, `observability`, `office` (the **Office**), `teams` (Teams; **Build team** in `teams/build`, **Build with AI** in `teams/architect`), `tools`, `phone`, `(config)` (`welcome`, `keys`, `settings`, `consoles`, `integrations`, `mobile`), `(project)` (`packs`, `templates`) |
-| `src/app/api/` | API routes: `runs`, `board`, `specs` (and `specs/pick`), `memory` (and `memory/brain`), `observability` (with `pagina`), `architect` (includes `pack`), `team`, `teams`, `packs`, `tools` (and `tools/flows`, `tools/limits`, `tools/models`, `tools/oauth`), `secrets`, `questions`, `agent-chats`, `attachments`, `code` (and `code/comments`), `home`, `events`, `doctor`, `onboarding` (the PC's tools and whether the project has a team), `preferences` (the person's default agent), `project` (and `project/data`), `monaco` and `pdf-worker` (files for the code editor and the PDF viewer, served from `node_modules`: they work without internet)… The phone uses the same API (plus `/api/mobile/projects` and `/api/mobile/summary`, which Studio answers) |
+| `src/app/api/` | API routes: `runs`, `board`, `specs` (and `specs/pick`), `memory` (and `memory/brain`), `observability` (with `pagina`), `architect` (includes `pack`), `team`, `teams`, `packs`, `tools` (and `tools/flows`, `tools/limits`, `tools/models`, `tools/oauth`), `secrets`, `questions`, `agent-chats`, `attachments`, `code` (and `code/comments`), `home`, `events`, `doctor`, `onboarding` (the PC's tools and whether the project has a team), `preferences` (the person's default agent), `project` (and `project/data`), `monaco` and `pdf-worker` (files for the code editor and the PDF viewer, served from `node_modules`: they work without internet)… The phone uses the same API (plus `/api/mobile/projects` and `/api/mobile/summary`, which opensoma answers) |
 | `src/lib/fs/*-fs.ts` | Server side: reads the project and imports the engine (`@opensoma/*` → `engine/src/*`): `runs-fs`, `observability-fs`, `architect-fs`, `team-fs`, `teams-fs`, `packs-fs`, `board-fs`… (detail below) |
 | `src/lib/fs/home-fs.ts`, `questions-fs.ts`, `project-data-fs.ts` | The project's Home screen; the agents' questions to the person (panel and phone); project data the packs ask for (`project.yaml`) |
 | `src/lib/fs/revision-fs.ts`, `code-review-fs.ts`, `office-fs.ts`, `email-fs.ts` | The delivery's **Reviewer**: drafts sent as tasks, comments from the code editor, Word and Excel with what changed (mammoth, exceljs), `.eml` emails |
@@ -151,7 +151,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/lib/fs/tools-fs.ts`, `flows-fs.ts` | Integrations (MCP): catalog, login (OAuth) and test; the project's n8n flows or webhooks |
 | `src/lib/team-draft.ts` | The team editor's model: the order of the roles per stage defines the flow, `produces`/`consumes` and the `team.yaml` stages |
 | `src/lib/permissions.ts`, `utils.ts` | Without users or roles (the panel is local); style utilities |
-| `src/proxy.ts`, `src/lib/request-guard.ts`, `src/lib/panel-token.ts`, `src/lib/test/` | Who can call the panel's API: only its own interface (local Host, Origin equal to the panel's with its port, nothing cross-site except the OAuth login return) and, with Studio, only whoever carries that start's credential (`panel-token.ts` reads it once and removes it from the environment). The rules live without dependencies in `request-guard.ts` so they can be tested on their own |
+| `src/proxy.ts`, `src/lib/request-guard.ts`, `src/lib/panel-token.ts`, `src/lib/test/` | Who can call the panel's API: only its own interface (local Host, Origin equal to the panel's with its port, nothing cross-site except the OAuth login return) and, with opensoma, only whoever carries that start's credential (`panel-token.ts` reads it once and removes it from the environment). The rules live without dependencies in `request-guard.ts` so they can be tested on their own |
 | `src/lib/api/` | The API client for the screens (types and calls) |
 | `src/i18n/text.ts`, `src/i18n/format.ts`, `messages/texts/en/` | The screens' texts: `tr("Spanish")`, the variables and plurals format, and the English dictionary per area |
 | `src/i18n/request.ts`, `src/i18n/server-locale.ts`, `messages/es.json`, `messages/en.json`, `src/i18n/test/` | Each request's language (the preference or the PC's), next-intl for the menu, titles and Settings, and the dictionary tests |
@@ -168,8 +168,8 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/components/memory/` | Memory screen (`api/memory/brain`): `BrainGraph.tsx` (neuron graph without a library: SVG, spring forces, glow by use; Brain, the area inside, Explore and Galaxy use it), `ArchitectureView.tsx` (areas as blocks on a plane, 3D or flat), `ExploreView.tsx` (tree, file with impact and its small galaxy), `GalaxyView.tsx` (a definition by layers), `usePanZoom.ts` (wheel with a cap per step, move the background and drag nodes or blocks; the SVG hooks in with a callback ref because it can appear after loading), `ZoomControls.tsx` (+, −, fit and full screen: the system's over the `data-pantalla-completa` container or, if the browser does not allow it, expanded over the window with `data-expandido`; `ALTO_GRAFICO` and `PANTALLA_COMPLETA`), `brain-shared.ts` (types and colors) |
 | `src/lib/office/` | The **Office** game, without React (it is copied to the phone): `engine.ts` (session events → robots; the room that grows with the team, the zones, the walls, the paths, what is pending), `draw.ts` (isometric view on canvas and what is at each point), `desk.ts` (each agent's workstation), `sprites.ts` (the atlas and the robots), `camera.ts` and `minimap.ts` (large teams), `source.ts` (reads the session: live, replay, demo), `stats.ts` (observability for the screens and the end of level), `demo.ts` (the demo's invented sessions), `art/` (`raw/` —outside git—, what Qwen returns with [the art requests](office/ART-REQUESTS.md), `clean.mjs` and the generated `atlas.ts`) and `test/` (`npm test` in `panel`). Detail: [16 · The Office](16-office.md) **`art/blender/`**: `robot.py` builds the ten team robots, `vos.py` builds "You" and `muebles.py` the sofa, the window, the charging bases, the plants, the drone and the cleaning robot in 3D with Blender, without opening its window, and they write their animations as strips named like the Qwen ones into `art/blender/raw/`; the cleaner puts them on top of `art/raw/` (with `ARTE_ENCIMA=no` it builds the atlas with Qwen only, and with `ARTE_ATLAS=<another file>` it writes it elsewhere to try it) |
 | `src/components/office/` | The Office's screens: `OfficePage.tsx`, `OfficeCanvas.tsx`, `Loading.tsx`, `NewSession.tsx`, `NextSteps.tsx`, `Console.tsx`, `TaskBoard.tsx`, `Terminal.tsx`, `AgentCard.tsx`, `AgentChat.tsx`, `Verification.tsx`, `ObservabilityPanel.tsx`, `LevelComplete.tsx`, `RobotAvatar.tsx`, `OfficeFloating.tsx` (the small window when a session starts), `ViewInOffice.tsx` (the session's button), `holo.tsx` and `window.tsx`. Its route: `src/app/(app)/office/page.tsx` |
-| `src/lib/floors.ts` | Read from another PC of the account (a «floor»), only `GET`, through Studio (`window.studio.pisos`): `leerPiso`, `conProyecto`. The Office uses it |
-| `src/components/office/ViewInOffice.tsx`, `OfficeFloating.tsx` | What the rest of the panel uses from the Office: the session's button and the small window when one starts (the menu and the bar's title name it directly, like any screen) `OfficeMini.tsx` with the screen `src/app/mini/page.tsx` (`/mini?run=<id>`, outside `(app)`: without the panel's frame) is a session's office on its own with nothing to click: Studio's home frames it in its little window. |
+| `src/lib/floors.ts` | Read from another PC of the account (a «floor»), only `GET`, through opensoma (`window.studio.pisos`): `leerPiso`, `conProyecto`. The Office uses it |
+| `src/components/office/ViewInOffice.tsx`, `OfficeFloating.tsx` | What the rest of the panel uses from the Office: the session's button and the small window when one starts (the menu and the bar's title name it directly, like any screen) `OfficeMini.tsx` with the screen `src/app/mini/page.tsx` (`/mini?run=<id>`, outside `(app)`: without the panel's frame) is a session's office on its own with nothing to click: opensoma's home frames it in its little window. |
 | `src/lib/hooks/use-office.ts`, `office-preferences.ts` | The Office for React (reads the session with `fetch`) and «Abrir sola al iniciar una sesión» (Open on its own when a session starts) |
 | `src/components/observability/` | Observability screen: `ObservabilityPage.tsx` (usage, charts, tables, calls, reads, giant outputs), `PerformanceSection.tsx` (**Performance**: per finished task, stage, rework, tool and role) and `trend-parts.tsx` (weekly trend and how much each number changed against the previous period) |
 | `src/components/consoles/` | Consoles screen: a tool's native console, alone, as a role's agent or to sign in to an integration |
@@ -183,7 +183,7 @@ the window closes, and the AI tools use it as an MCP server.
 |---------|----------|
 | `main.cjs` | Main process: window, projects, starts the panel, IPC, notices, connection with the phone |
 | `preload.cjs` | What the local screens can ask the app for (`window.studio`) |
-| `ui/home.html`, `ui/loading.html`, `ui/studio.css`, `ui/tools/` | Home screen (and the loading one; the tools' logos): **dashboard of all the projects** (usage with how much it changed, **what needs your attention**, **plan usage** with its projection, **efficiency per project**, tools with their account, running sessions), **other floors** (the account's other PCs and their sessions) and **Vincular celular…** (Link phone…: QR without opening a project) Also **the little Office window** (`oficinaMini`): with a session working in a recent project, a frame at the bottom right with its `/mini` screen. The address comes from Studio (`studio:oficina-mini`, only from the home and for a project in the recent list), which starts that project's panel in the background (`project-panels.cjs`, the same one the phone uses); the home asks for it again every 4 minutes so it is not shut down. It lives outside the cards, which are rebuilt every 15 s (a frame that moves reloads), and the home's content policy only allows framing `http://127.0.0.1`. |
+| `ui/home.html`, `ui/loading.html`, `ui/studio.css`, `ui/tools/` | Home screen (and the loading one; the tools' logos): **dashboard of all the projects** (usage with how much it changed, **what needs your attention**, **plan usage** with its projection, **efficiency per project**, tools with their account, running sessions), **other floors** (the account's other PCs and their sessions) and **Vincular celular…** (Link phone…: QR without opening a project) Also **the little Office window** (`oficinaMini`): with a session working in a recent project, a frame at the bottom right with its `/mini` screen. The address comes from opensoma (`studio:oficina-mini`, only from the home and for a project in the recent list), which starts that project's panel in the background (`project-panels.cjs`, the same one the phone uses); the home asks for it again every 4 minutes so it is not shut down. It lives outside the cards, which are rebuilt every 15 s (a frame that moves reloads), and the home's content policy only allows framing `http://127.0.0.1`. |
 | `lib/server.cjs` | The panel running for a project (free port, new version without cutting) |
 | `lib/links.cjs` | Which addresses the window trusts: the panel by its exact origin (`sameOrigin`), which links are opened outside (`opensOutside`: web and mail only) and its own screens (`isOwnScreen`) |
 | `lib/agents.mjs`, `lib/agents.cjs` | The home's slow queries (tools, accounts, projects summary, plan usage) in another process; `cachedQuery` remembers them (also on disk) |
@@ -193,9 +193,9 @@ the window closes, and the AI tools use it as an MCP server.
 | `lib/run-watch.cjs` | Watches the sessions and decides what to notify on the desktop |
 | `lib/terminals.cjs` | Terminals (node-pty) to take control of a step |
 | `lib/dictation.cjs` | Voice dictation |
-| `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | Studio's language outside the panel: the translator `tr("Spanish text")` (menu, notices, home and loading) and the English dictionary |
+| `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | opensoma's language outside the panel: the translator `tr("Spanish text")` (menu, notices, home and loading) and the English dictionary |
 | `scripts/stage.cjs`, `scripts/make-icon.cjs` | Builds `build/opensoma` for the installers (`npm run dist` on Windows, `npm run dist:linux` on Linux; with `SKILLFORGE_DIST` it takes the panel from another folder) and generates the icon |
-| `test/` | Studio's tests (`npm test` in `desktop/`) |
+| `test/` | opensoma's tests (`npm test` in `desktop/`) |
 | `package.json` (`build`) | The installers' configuration: Windows (`npm run dist`, NSIS) and Linux (`npm run dist:linux`, `.deb` and `.AppImage`; built on Linux) |
 
 ## `mobile/` — phone
@@ -203,7 +203,7 @@ the window closes, and the AI tools use it as an MCP server.
 | Path | What there is |
 |------|---------|
 | `app/src/app/_layout.tsx` | Root: session, notices from all the linked PCs (tapping one switches to that PC), protected navigation (not linked or adding a PC → `link`) |
-| `app/src/app/(tabs)/` | Tabs (`_layout.tsx`, with the floating bar): `index` (**home with the projects dashboard**, the same as Studio's), `new` (order, specification, team and which session it starts from), `chat`, `questions`, `more` |
+| `app/src/app/(tabs)/` | Tabs (`_layout.tsx`, with the floating bar): `index` (**home with the projects dashboard**, the same as opensoma's), `new` (order, specification, team and which session it starts from), `chat`, `questions`, `more` |
 | `app/src/app/` | Screens (each file is its address): `sessions`, `run/[id]` (live session, approve/resume), `run/agent`, `consumption/` (the project's or a session's usage), `tools` (supported and installed, with logos), `architect/`, `chat/` (and `chat/new`), `task/[task]`, `integrations`, `link` (QR or account; also to add another PC), `office` (the Office, landscape and full screen) |
 | `app/src/office/` | The phone's Office: `scene.tsx` (the game, an Expo DOM component: it runs in a WebView and draws with the same Canvas as the panel), `cards.tsx` (an agent's cards —class, weapon, backup, powers, items and achievements— in its card, `Mazo`, and the ones won at the end of the level, `Logros`; the deck arrives through the bridge, `/api/runs/<id>/cards`, or the demo makes it up), `types.ts` (the world snapshot the scene sends), `holo.tsx` (holographic style, window and robots as images), `board.tsx`, `card.tsx`, `observability.tsx`, `chat.tsx` (chat with a session's agent, with attachments and minimizable), `next-steps.tsx` (approve, answer, resume, stop and unblock; the final report), `loading.tsx` (the loading screen), `console.tsx` (the holographic console, with its incremental reading of the events), `terminal.tsx` (a robot's holographic terminal, on the side), `level-complete.tsx` (the end-of-level screen) and `game/` (copied from the panel by `scripts/copy-office.mjs`: not edited here) |
 | `app/src/components/` | `charts.tsx` (charts without a library), `ui.tsx`, `tab-bar.tsx` (tab bar with the center new-order button), `pc-picker.tsx` (choose among the linked PCs, link another), `project-picker.tsx`, `role-card.tsx` (a session's agent), `question-card.tsx` (answer a question), `exchanges.tsx` (send-backs and questions between agents), `events.ts` (the session's activity in simple words), `proposal-status.ts` (the architect's states), `attachments.tsx`, `voice.tsx` (dictation), `task-detail.tsx` (a task's detail: the `task/` screen and the Office's whiteboard), `new-run-form.tsx` (the new order: the New tab and the Office) |
@@ -211,7 +211,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `app/src/constants/` | `theme.ts`, `tool-catalog.ts` and `tool-icons.ts` (generated by `assets/tools/generate.mjs`), `integration-icons.ts` (generated by `assets/integrations/generate.mjs`) |
 | `app/scripts/copy-office.mjs` | Copies the panel's Office game to `src/office/game/` |
 | `app/AGENTS.md` | The app's rules (read it before touching it) |
-| `bridge/src/index.js`, `account.js` | Cloudflare Worker: connects phone and Studio through WebSocket (with hibernation, so as not to spend the free quota); accounts with email and code |
+| `bridge/src/index.js`, `account.js` | Cloudflare Worker: connects phone and opensoma through WebSocket (with hibernation, so as not to spend the free quota); accounts with email and code |
 | `bridge/test/` | The bridge's tests with Cloudflare's simulator (`npm test` in `mobile/bridge/`) |
 
 ## `engine/pack/` — framework
@@ -225,7 +225,7 @@ skills, rules and teams arrive with the training packs ([05](05-library-packs-sk
 One file per area: `failover` (fallback and rescue), `architect` (architect, rehearsal, packs), `pack-layout` (where
 each thing of a pack goes and the move from `packs/`), `mapa`, `memoria`, `impact`, `reads`, `accounts`, `catalog`,
 `team`, `board`, `projects-overview`, `mcp-npx`, `modules-load` (that each engine module loads)… `npm test` in
-`engine/` runs them all (and `npm test` at the root, also Studio's and the Office's: they have to pass before
+`engine/` runs them all (and `npm test` at the root, also opensoma's and the Office's: they have to pass before
 committing).
 
 ## Where to touch to…
@@ -237,8 +237,8 @@ committing).
 | Change how the engine recovers from a failure | `engine/src/run/engine.mjs` (`step`, `rescue`) and `engine/src/run/limits.mjs` |
 | A new MCP tool for the agents | `engine/src/board/mcp-server.mjs` |
 | A panel screen | `panel/src/app/(app)/<route>/`, `components/<area>/`, `lib/fs/<area>-fs.ts`, `app/api/<area>/` |
-| Something on Studio's home screen | `desktop/ui/home.html` + `engine/src/run/projects-overview.mjs` + `desktop/lib/agents.mjs` |
-| An interface text or its translation | Panel: `tr("…")` and `panel/messages/texts/en/` (the menu, titles and Settings: `panel/messages/es.json` and `en.json`); Studio outside the panel: `tr("…")` and `desktop/ui/locales/en.json` |
+| Something on opensoma's home screen | `desktop/ui/home.html` + `engine/src/run/projects-overview.mjs` + `desktop/lib/agents.mjs` |
+| An interface text or its translation | Panel: `tr("…")` and `panel/messages/texts/en/` (the menu, titles and Settings: `panel/messages/es.json` and `en.json`); opensoma outside the panel: `tr("…")` and `desktop/ui/locales/en.json` |
 | Let the phone ask for something new | `desktop/lib/mobile.cjs` (`allowed()` + its test) |
 | Improve Build with AI's proposals | `engine/src/architect/instructions.md` |
 | Something the app launches in another process (sessions, architect) | `engine/src/runner/` and who launches it in the panel (`panel/src/lib/fs/runs-fs.ts`) |

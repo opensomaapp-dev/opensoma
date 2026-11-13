@@ -51,7 +51,7 @@ const STATUS = {
 
 /**
  * Primeros pasos: qué herramientas de IA hay en esta PC y cómo dejarlas listas, y después armar el equipo y lanzar
- * la primera orden. Studio la muestra la primera vez; se puede volver desde el menú.
+ * la primera orden. opensoma la muestra la primera vez; se puede volver desde el menú.
  */
 export function WelcomePage() {
   const q = useQuery({ queryKey: ["onboarding"], queryFn: getOverview, staleTime: 0 });
@@ -67,7 +67,7 @@ export function WelcomePage() {
 
   const ready = q.data?.tools.filter((t) => t.status === "lista").length ?? 0;
   // Solo las instaladas; si todavía no hay ninguna, las probadas (para instalar la primera). El catálogo completo,
-  // con todas las que soporta opensoma, está en la pantalla de inicio de Studio.
+  // con todas las que soporta opensoma, está en la pantalla de inicio de opensoma.
   const installed = q.data?.tools.filter((t) => t.status !== "no-instalada") ?? [];
   const shown = installed.length ? installed : (q.data?.tools ?? []).filter((t) => t.catalogStatus === "verificado");
 
@@ -90,7 +90,7 @@ export function WelcomePage() {
           </div>
           <p className="mt-1 text-meta text-ink-muted">
             {tr("Con una alcanza para empezar; con más de una, si a una se le acaba el uso o se le vence la sesión, el equipo sigue con otra. opensoma no guarda contraseñas: cada herramienta inicia sesión con tu cuenta, en su propia ventana.")}
-            {installed.length ? " " + tr("Para instalar otra, mirá todas las que soporta opensoma en la pantalla de inicio de Studio.") : null}
+            {installed.length ? " " + tr("Para instalar otra, mirá todas las que soporta opensoma en la pantalla de inicio de opensoma.") : null}
           </p>
 
           {q.isLoading ? (

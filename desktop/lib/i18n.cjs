@@ -4,7 +4,7 @@ const path = require("node:path");
 const { translator } = require("../ui/i18n.js");
 
 /**
- * El idioma de Studio: el que la persona eligió en Configuración (lo guarda el panel en ~/.opensoma/preferencias.json,
+ * El idioma de opensoma: el que la persona eligió en Configuración (lo guarda el panel en ~/.opensoma/preferencias.json,
  * `idioma`: es | en | sistema) o, con «sistema», el de la PC. Se lee al arrancar y cuando el panel avisa que cambió
  * (`studio:idioma-cambiado`); el menú, los avisos y el inicio usan `tr()`.
  */
@@ -49,7 +49,7 @@ function locale() {
 }
 
 /**
- * Guarda el idioma elegido desde Studio (el inicio o el menú Ver), en el mismo archivo y campo que usa el panel
+ * Guarda el idioma elegido desde opensoma (el inicio o el menú Ver), en el mismo archivo y campo que usa el panel
  * (engine/src/lib/preferences.mjs → setLanguage): se suma a lo que ya hay y se escribe entero de una vez.
  * @param {"es"|"en"|"sistema"} idioma
  */
@@ -71,7 +71,7 @@ function setLanguage(idioma) {
 
 const messages = (l = locale()) => MESSAGES[l] ?? {};
 
-/** Traduce un texto en castellano al idioma de Studio (ver ui/i18n.js). */
+/** Traduce un texto en castellano al idioma de opensoma (ver ui/i18n.js). */
 const tr = (src, vars) => translator(locale(), messages())(src, vars);
 
 module.exports = { tr, locale, messages, reload, setSystemLocale, readLanguage, setLanguage };

@@ -25,7 +25,7 @@ Documento de referencia de todo lo que hace falta para usar opensoma desde el ce
 6. [Resend: conceptos y lo que se hizo](#6-resend-conceptos-y-lo-que-se-hizo)
 7. [Todos los comandos](#7-todos-los-comandos)
 8. [Rutas del puente (API)](#8-rutas-del-puente-api)
-9. [Mensajes entre Studio y el puente (WebSocket)](#9-mensajes-entre-studio-y-el-puente-websocket)
+9. [Mensajes entre opensoma y el puente (WebSocket)](#9-mensajes-entre-opensoma-y-el-puente-websocket)
 10. [Estructura de archivos](#10-estructura-de-archivos)
 11. [Dónde vive cada configuración](#11-dónde-vive-cada-configuración)
 12. [Probar todo en la PC (sin Cloudflare ni emails)](#12-probar-todo-en-la-pc-sin-cloudflare-ni-emails)
@@ -47,9 +47,9 @@ Con la **app de opensoma** en el celular (Android ahora, iOS más adelante) la p
 - recibir **avisos push** cuando algo necesita su atención o una corrida termina.
 
 Lo que **no** está en el celular: el Revisor (el editor de archivos tipo IDE), las terminales, las claves y abrir
-cosas en la PC. Eso queda solo en Studio.
+cosas en la PC. Eso queda solo en opensoma.
 
-El problema a resolver: el equipo trabaja en la **PC** de la persona, dentro de opensoma Studio, y la PC
+El problema a resolver: el equipo trabaja en la **PC** de la persona, dentro de opensoma, y la PC
 normalmente está detrás de un router, sin una dirección pública. El celular no puede llegar directo. La solución es
 un **puente** en internet al que se conectan los dos.
 
@@ -59,7 +59,7 @@ un **puente** en internet al que se conectan los dos.
 
 ```
 ┌──────────────────────┐        HTTPS         ┌───────────────────────────────────────┐   WebSocket (saliente)  ┌──────────────────────┐
-│  App del celular     │ ───────────────────▶ │  Puente (Cloudflare Worker)            │ ◀────────────────────── │  opensoma Studio     │
+│  App del celular     │ ───────────────────▶ │  Puente (Cloudflare Worker)            │ ◀────────────────────── │  opensoma     │
 │  (Expo / React       │   pedidos, login     │                                       │   la PC se conecta      │  (Electron, en la PC)│
 │   Native)            │                      │  ┌─────────────┐   ┌───────────────┐  │   hacia afuera          │                      │
 │                      │ ◀─ avisos push ───┐  │  │ Cuenta (DO) │──▶│  PcHub (DO)   │  │                         │  ┌────────────────┐  │
@@ -85,22 +85,22 @@ un **puente** en internet al que se conectan los dos.
 |---|---|---|---|
 | **App del celular** | App Android hecha con Expo (React Native). Pantallas: inicio con el tablero de proyectos, sesiones, consultas, nueva orden, chat, arquitecto, cuenta y varias PCs | En el celular | `mobile/app/` |
 | **Puente** | Un *Worker* de Cloudflare: un programa chico que corre en los servidores de Cloudflare, siempre disponible en internet | Cloudflare, en la cuenta del producto | `mobile/bridge/` |
-| **PcHub** | Un *Durable Object* por PC: guarda los datos de esa PC (celulares vinculados, a qué cuenta pertenece) y mantiene la conexión abierta con Studio | Dentro del puente | `mobile/bridge/src/index.js` |
+| **PcHub** | Un *Durable Object* por PC: guarda los datos de esa PC (celulares vinculados, a qué cuenta pertenece) y mantiene la conexión abierta con opensoma | Dentro del puente | `mobile/bridge/src/index.js` |
 | **Cuenta** | Un *Durable Object* por email: el código de entrada vigente, las sesiones y las PCs de la cuenta | Dentro del puente | `mobile/bridge/src/account.js` |
-| **Conector de Studio** | La parte de Studio que se conecta al puente, contesta los pedidos del celular (con una lista cerrada de lo permitido) y manda los avisos | En la PC, dentro de Studio | `desktop/lib/mobile.cjs` |
-| **Panel** | La interfaz de Studio (Next.js). Tiene la pantalla **Mobile** y las rutas `/api/...` que usa el celular | En la PC | `panel/` |
+| **Conector de opensoma** | La parte de opensoma que se conecta al puente, contesta los pedidos del celular (con una lista cerrada de lo permitido) y manda los avisos | En la PC, dentro de opensoma | `desktop/lib/mobile.cjs` |
+| **Panel** | La interfaz de opensoma (Next.js). Tiene la pantalla **Mobile** y las rutas `/api/...` que usa el celular | En la PC | `panel/` |
 | **Motor** | El que hace las corridas. Las **consultas a la persona** viven acá | En la PC | `engine/src/run/` |
 | **Resend** | Servicio que manda los emails con el código de entrada | Internet (resend.com) | Se llama desde `account.js` |
 | **Expo Push** | Servicio de Expo que hace llegar las notificaciones al celular. En Android usa FCM de Google por debajo | Internet (exp.host) | Se llama desde `index.js` |
 
 ### Por qué así
 
-- **La PC no abre puertos.** Studio se conecta *hacia afuera* al puente, como un navegador que abre una página.
+- **La PC no abre puertos.** opensoma se conecta *hacia afuera* al puente, como un navegador que abre una página.
   No hace falta tocar el router ni el firewall.
 - **El puente no guarda el trabajo.** No guarda archivos, corridas ni conversaciones: solo pasa pedidos y avisos.
   Guarda lo mínimo para autenticar (sección 4).
-- **Studio decide qué se puede hacer desde el celular.** El puente transporta pero no decide. Aunque alguien
-  tuviera un token, solo podría hacer lo que la lista cerrada de Studio permite.
+- **opensoma decide qué se puede hacer desde el celular.** El puente transporta pero no decide. Aunque alguien
+  tuviera un token, solo podría hacer lo que la lista cerrada de opensoma permite.
 - **Durable Objects:** cada PC y cada cuenta tienen su propio "objeto" con su propia memoria y base de datos chica.
   Es lo que permite mantener abierta la conexión con una PC y que todos los pedidos de esa PC pasen por el mismo
   lugar.
@@ -109,29 +109,29 @@ un **puente** en internet al que se conectan los dos.
 
 ## 3. Cómo funciona cada flujo
 
-### 3.1 Studio se conecta al puente
+### 3.1 opensoma se conecta al puente
 
-1. La primera vez, Studio crea un **id de PC** (24 caracteres) y un **secreto** (64 caracteres). Los guarda en
-   `movil.json`, en la carpeta de datos de Studio. El secreto queda cifrado con el sistema (DPAPI en Windows).
-2. Studio abre un WebSocket a `wss://<puente>/pc/conectar?pc=<id>` con `Authorization: Bearer <secreto>`.
+1. La primera vez, opensoma crea un **id de PC** (24 caracteres) y un **secreto** (64 caracteres). Los guarda en
+   `movil.json`, en la carpeta de datos de opensoma. El secreto queda cifrado con el sistema (DPAPI en Windows).
+2. opensoma abre un WebSocket a `wss://<puente>/pc/conectar?pc=<id>` con `Authorization: Bearer <secreto>`.
 3. El PcHub de ese id compara el hash del secreto con el que tiene guardado. La primera vez lo registra.
-4. Studio manda `hola` (nombre de la PC y proyecto abierto). El puente contesta `bienvenida` con los celulares
+4. opensoma manda `hola` (nombre de la PC y proyecto abierto). El puente contesta `bienvenida` con los celulares
    vinculados y la cuenta, si tiene.
-5. Cada 30 segundos Studio manda `ping`. Si se corta la conexión, reintenta cada vez más espaciado (2, 4, 8… hasta
+5. Cada 30 segundos opensoma manda `ping`. Si se corta la conexión, reintenta cada vez más espaciado (2, 4, 8… hasta
    60 segundos).
 
-### 3.2 Entrar con la cuenta en Studio (email y código)
+### 3.2 Entrar con la cuenta en opensoma (email y código)
 
-1. Studio → **Mobile** → escribís tu email → **Enviarme el código**.
-2. Studio llama `POST /cuenta/codigo { email }`. El objeto **Cuenta** de ese email:
+1. opensoma → **Mobile** → escribís tu email → **Enviarme el código**.
+2. opensoma llama `POST /cuenta/codigo { email }`. El objeto **Cuenta** de ese email:
    - crea un código de 6 dígitos y guarda solo su hash, que vence en 10 minutos;
    - lo manda por email con **Resend**;
    - permite hasta 5 envíos por hora.
-3. Escribís el código → **Entrar**. Studio llama
+3. Escribís el código → **Entrar**. opensoma llama
    `POST /cuenta/entrar { email, codigo, tipo: "pc", pc: <id>, secreto: <secreto> }`.
 4. La Cuenta verifica el código (5 intentos y es de un solo uso). Después le pide al **PcHub** que verifique el
    secreto de la PC (`/interno/reclamar`). Solo si coincide, la PC queda en la cuenta.
-5. La Cuenta devuelve una **sesión** (`<id de cuenta>.<token>`). Studio la guarda cifrada.
+5. La Cuenta devuelve una **sesión** (`<id de cuenta>.<token>`). opensoma la guarda cifrada.
 
 ### 3.3 Entrar con la cuenta en el celular y elegir la PC
 
@@ -140,18 +140,18 @@ un **puente** en internet al que se conectan los dos.
    cuenta**, con su estado: conectada o no, y qué proyecto tiene abierto.
 3. Tocás una PC. La app llama `POST /cuenta/vincular { pc }`. La Cuenta verifica que la PC sea suya y le pide al
    PcHub que cree un celular nuevo (`/interno/celular`).
-4. El PcHub crea un **token del celular** (guarda solo el hash), le avisa a Studio (`vinculado`) y lo devuelve.
+4. El PcHub crea un **token del celular** (guarda solo el hash), le avisa a opensoma (`vinculado`) y lo devuelve.
 5. Desde ahí la app usa ese token para todos los pedidos a esa PC. La sesión de la cuenta solo sirve para
    "cambiar de PC".
 
 ### 3.4 Vincular con el código QR (la forma principal, sin cuenta)
 
-1. Studio → **Mobile** (dentro de un proyecto) o **Vincular celular…** (en el inicio, sin abrir un proyecto): el QR
-   aparece grande apenas Studio está conectado al puente. En Mobile se renueva solo cuando vence o después de
-   vincular un celular; en el inicio, con **Generar otro código**. En el inicio Studio dibuja el QR
+1. opensoma → **Mobile** (dentro de un proyecto) o **Vincular celular…** (en el inicio, sin abrir un proyecto): el QR
+   aparece grande apenas opensoma está conectado al puente. En Mobile se renueva solo cuando vence o después de
+   vincular un celular; en el inicio, con **Generar otro código**. En el inicio opensoma dibuja el QR
    (`studio:movil-qr`), porque esa pantalla no carga librerías.
    Un celular puede vincular **varias PCs**: cada una le da su propio token (en la app, **PCs → Vincular otra PC**).
-2. Studio le pide un código al puente (`pedir-codigo` por el WebSocket): 8 caracteres, 10 minutos, un solo uso,
+2. opensoma le pide un código al puente (`pedir-codigo` por el WebSocket): 8 caracteres, 10 minutos, un solo uso,
    5 intentos.
 3. El QR contiene `{"v":1,"u":"<puente>","p":"<id de PC>","c":"<código>"}`.
 4. La app lo escanea, o le pegás el texto, y llama `POST /celular/vincular?pc=<id> { codigo }`. Recibe su token
@@ -165,44 +165,44 @@ Sirve para un **puente propio** sin emails configurados, o si no querés usar cu
 App ──POST /celular/pedido?pc=ID {metodo:"GET", ruta:"/api/runs"}──▶ Puente (PcHub)
                                                                       │ verifica el token del celular
                                                                       │ manda "pedido" por el WebSocket
-Studio (conector) ◀───────────────────────────────────────────────────┘
+opensoma (conector) ◀───────────────────────────────────────────────────┘
    │ ¿está en la lista cerrada?  no → responde 403 "No permitido desde el celular"
    │ sí → fetch http://127.0.0.1:<puerto del panel>/api/runs  (con la marca X-Opensoma-Celular)
    │ manda "respuesta" con el status y el cuerpo
 Puente ──▶ App  (la misma respuesta que daría el panel)
 ```
 
-- Si Studio no está conectado, el puente responde **503** "La PC no está conectada".
-- Si Studio no contesta en 25 segundos, responde **504**.
+- Si opensoma no está conectado, el puente responde **503** "La PC no está conectada".
+- Si opensoma no contesta en 25 segundos, responde **504**.
 - La app pide los datos cada pocos segundos, y **solo** mientras la pantalla está a la vista y la app en primer
   plano.
 
-### 3.5 bis Ver cualquier proyecto (no solo el abierto en Studio)
+### 3.5 bis Ver cualquier proyecto (no solo el abierto en opensoma)
 
 En la app, tocando el nombre del proyecto (arriba en Inicio) se elige qué proyecto mirar entre los **recientes de
-Studio**. Elegir otro **no cambia** lo que está abierto en la PC:
+opensoma**. Elegir otro **no cambia** lo que está abierto en la PC:
 
-1. La app pide la lista con `GET /api/mobile/projects`. La contesta Studio mismo, sin pasar por el panel:
+1. La app pide la lista con `GET /api/mobile/projects`. La contesta opensoma mismo, sin pasar por el panel:
    `{ id, nombre, ruta, abierto, equipo }`. El `id` es un hash corto de la ruta.
 2. Desde ahí, cada pedido de la app lleva `?proyecto=<id>` (por ejemplo `/api/runs?proyecto=3f2a…`).
-3. El conector de Studio saca ese parámetro y elige el panel:
+3. El conector de opensoma saca ese parámetro y elige el panel:
    - si es el proyecto abierto en la ventana, usa ese panel;
    - si no, levanta **en segundo plano** el panel de ese proyecto (`desktop/lib/project-panels.cjs`), sin mostrarlo.
      Lo apaga solo a los 10 minutos sin pedidos. Hay dos a la vez como máximo: si se pide un tercero, se apaga el
      usado hace más tiempo.
 4. La lista cerrada vale igual para todos los proyectos.
 
-Sin proyecto elegido en la app, se mira el abierto en Studio. Si Studio no tiene ninguno abierto (está en su pantalla
+Sin proyecto elegido en la app, se mira el abierto en opensoma. Si opensoma no tiene ninguno abierto (está en su pantalla
 de inicio), contesta el **último que se abrió** (el primero de los recientes) en vez de dar error: así el celular sigue
 viendo sesiones, consultas y herramientas.
 
 La primera vez que se abre un proyecto en segundo plano tarda unos segundos (arranca su panel).
 
 **Proyecto nuevo desde el celular.** En el mismo selector, **Nuevo proyecto**: el celular manda **solo el nombre**
-(`POST /api/mobile/projects { nombre }`, lo contesta Studio). Studio:
+(`POST /api/mobile/projects { nombre }`, lo contesta opensoma). opensoma:
 
 1. valida el nombre: sin ` / : * ? " < > |`, sin `..`, sin nombres reservados de Windows, de 2 a 60 caracteres;
-2. crea la carpeta **adentro de la carpeta de proyectos** que se eligió en Studio → Mobile → *Proyectos nuevos desde el
+2. crea la carpeta **adentro de la carpeta de proyectos** que se eligió en opensoma → Mobile → *Proyectos nuevos desde el
    celular*. Por defecto es la carpeta del último proyecto abierto (por ejemplo `C:\Workspaces`), o `Documentos\opensoma`;
 3. la prepara (el `init` del ejecutor interno) y la suma a los recientes;
 4. la app pasa a ese proyecto y abre **Armar el equipo con IA**.
@@ -211,14 +211,14 @@ Desde el celular no se puede elegir una ruta ni crear nada fuera de esa carpeta 
 
 ### 3.5 ter Consumo de IA y herramientas
 
-- **Inicio** (pestaña Inicio, `(tabs)/index.tsx`): el mismo tablero de la pantalla de inicio de Studio, con los datos
+- **Inicio** (pestaña Inicio, `(tabs)/index.tsx`): el mismo tablero de la pantalla de inicio de opensoma, con los datos
   de `GET /api/mobile/summary` y las mismas cuentas (`src/lib/dashboard.ts`): lo que necesita tu atención, filtros por
   período, proyecto y herramienta, indicadores, una tarjeta por herramienta (tocarla muestra su detalle), consumo
   por día, reparto por herramienta y por proyecto, estadísticas (rendimiento, composición de los tokens, sesiones
   por estado, llamadas y errores, mapa de actividad), los proyectos (con su sesión en curso: avance de las tareas y quién trabaja ahora; mientras alguna trabaja, el tablero se actualiza cada 15 s) y los agentes de la PC. Tocar un proyecto abre
   **Sesiones** (`sessions.tsx`, lo que antes era el inicio: el proyecto con su selector y sus sesiones).
 - **Consumo de IA** (App → Más → *Consumo de IA*, pantalla `consumption/index.tsx`): arriba, una tarjeta por proyecto
-  con sus tokens, sesiones y tareas de 30 días (`GET /api/mobile/summary`, lo contesta Studio); tocar una pasa a ese
+  con sus tokens, sesiones y tareas de 30 días (`GET /api/mobile/summary`, lo contesta opensoma); tocar una pasa a ese
   proyecto. Debajo, el consumo del proyecto (`GET /api/observability?pagina=1&desde=…`): período, una tarjeta por
   herramienta (tocarla muestra su detalle de tokens por tipo y créditos), tokens por día, rendimiento por
   herramienta, por rol y por sesión. Tocar una sesión, o *Consumo de IA de esta sesión* en su pantalla, abre el
@@ -226,13 +226,13 @@ Desde el celular no se puede elegir una ruta ni crear nada fuera de esa carpeta 
 - **Herramientas de IA** (App → Más → *Herramientas de IA*, pantalla `tools.tsx`): las instaladas en la PC con
   su sesión, la cuenta y el uso del plan (`/api/onboarding`, `/api/tools/limits`), y todas las que soporta opensoma
   con el comando para instalarlas o iniciar sesión (eso se hace en la PC).
-- Los logos son los mismos de Studio, en PNG: `node assets/tools/generate.mjs` (desde `mobile/app`) los vuelve
+- Los logos son los mismos de opensoma, en PNG: `node assets/tools/generate.mjs` (desde `mobile/app`) los vuelve
   a generar con la lista del catálogo (`src/constants/tool-icons.ts` y `tool-catalog.ts`). Correlo al sumar una
   herramienta al catálogo o un logo a `desktop/ui/herramientas`.
 
 ### 3.6 Avisos push
 
-1. Studio vigila las corridas de **todos los proyectos recientes**, no solo el abierto (`desktop/lib/run-watch.cjs`). Si el
+1. opensoma vigila las corridas de **todos los proyectos recientes**, no solo el abierto (`desktop/lib/run-watch.cjs`). Si el
    aviso es de un proyecto que no está abierto, el título empieza con su nombre. Avisa de:
    - una aprobación pendiente;
    - una consulta de un agente;
@@ -261,32 +261,32 @@ cargadas en Expo (sección 15).
 
 ### 3.7 bis Otra PC de la cuenta mira las sesiones de esta (los «pisos»)
 
-Para ver desde Studio las sesiones de otra PC (el selector **Piso** de la Oficina y **Otros pisos** en el inicio):
+Para ver desde opensoma las sesiones de otra PC (el selector **Piso** de la Oficina y **Otros pisos** en el inicio):
 
 1. Las dos PCs entraron con el mismo email (3.2).
-2. Studio pide las PCs de la cuenta (`GET /cuenta/pcs` con su sesión) y saca la suya.
+2. opensoma pide las PCs de la cuenta (`GET /cuenta/pcs` con su sesión) y saca la suya.
 3. La primera vez que mira una, se vincula como **visor**: `POST /cuenta/vincular { pc }` con la sesión **de la PC**.
    La Cuenta revisa que las dos sean suyas y que no sea la misma PC, y le pide al PcHub un token marcado `visor`
-   (sin avisos push). Studio lo guarda cifrado en `movil.json` (`visores`).
+   (sin avisos push). opensoma lo guarda cifrado en `movil.json` (`visores`).
 4. Cada pedido va por `POST /celular/pedido?pc=ID` con ese token, como el celular. Si el token ya no sirve (la otra
    PC lo desvinculó), se vincula de nuevo una vez.
-5. **Solo mirar, en tres lugares:** el Studio que mira solo pide `GET` de la lista cerrada; el PcHub rechaza todo lo
-   que no sea `GET` de un visor (403 «Desde otra PC solo se puede mirar»); y el Studio que contesta lo vuelve a
+5. **Solo mirar, en tres lugares:** el opensoma que mira solo pide `GET` de la lista cerrada; el PcHub rechaza todo lo
+   que no sea `GET` de un visor (403 «Desde otra PC solo se puede mirar»); y el opensoma que contesta lo vuelve a
    revisar (el `pedido` llega con `visor: true`).
 
 En la pantalla Mobile de la PC mirada, el visor aparece en la lista como **otra PC · solo mira** y se puede
-desvincular. Al salir de la cuenta, Studio olvida sus tokens de visor.
+desvincular. Al salir de la cuenta, opensoma olvida sus tokens de visor.
 
 ### 3.8 Desvincular y cerrar sesión
 
 | Acción | Dónde | Qué pasa |
 |---|---|---|
-| Desvincular un celular | Studio → Mobile → Desvincular | El PcHub borra ese token: el celular ya no puede pedir nada |
+| Desvincular un celular | opensoma → Mobile → Desvincular | El PcHub borra ese token: el celular ya no puede pedir nada |
 | Desvincular una PC | App → Más → Desvincular (la que se mira) o **PCs → ✕** | El celular le pide al puente de esa PC que borre su token (`/celular/desvincular`). Las otras PCs siguen vinculadas |
 | Cambiar de PC | App → **PCs** o Más → Cambiar de PC | Pasa a mirar otra de las PCs vinculadas. No borra nada: todas siguen mandando avisos |
 | Vincular otra PC | App → **PCs → Vincular otra PC** | QR o cuenta, como la primera vez. Se suma a la lista |
 | Salir de la cuenta | App → elegir PC → Salir de la cuenta | Se borra la sesión de la cuenta en el celular |
-| Cerrar sesión | Studio → Mobile | La PC deja la cuenta: los celulares de la cuenta ya no la ven en la lista |
+| Cerrar sesión | opensoma → Mobile | La PC deja la cuenta: los celulares de la cuenta ya no la ven en la lista |
 
 ---
 
@@ -310,7 +310,7 @@ base del puente, no podría usarlos.
 - **Una PC solo entra a una cuenta si prueba su secreto.** Saber el id de una PC no alcanza.
 - **Las rutas `/interno/...`** solo se usan entre los objetos del puente. Desde afuera responden 404.
 
-### Lista cerrada de Studio (lo único que se puede pedir desde el celular)
+### Lista cerrada de opensoma (lo único que se puede pedir desde el celular)
 
 Está en `desktop/lib/mobile.cjs` → `allowed()`.
 
@@ -322,15 +322,15 @@ Está en `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/architect`, `/api/architect/<id>` | Propuestas del arquitecto |
 | GET | `/api/questions` | Consultas pendientes |
 | GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats con las herramientas de la PC |
-| GET | `/api/mobile/projects` | Proyectos recientes de Studio y la carpeta de proyectos (lo contesta Studio) |
-| GET | `/api/mobile/summary` | Consumo de IA (30 días, por día y herramienta), sesiones y tareas de todos los proyectos recientes: el mismo resumen del tablero de inicio de Studio (lo contesta Studio, con `engine/src/run/projects-overview.mjs`) |
+| GET | `/api/mobile/projects` | Proyectos recientes de opensoma y la carpeta de proyectos (lo contesta opensoma) |
+| GET | `/api/mobile/summary` | Consumo de IA (30 días, por día y herramienta), sesiones y tareas de todos los proyectos recientes: el mismo resumen del tablero de inicio de opensoma (lo contesta opensoma, con `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | Consumo de IA del proyecto o de una sesión (`&sesiones=<id>`), con filtros de fecha. Solo con `pagina`: la lista de llamadas viene de a 25 (sin ella vendrían todas y no entran en un mensaje del puente) |
 | POST | `/api/runs` | Orden nueva, con `team` (equipo), `from` (sesión de la que parte) y `spec`. Una especificación de archivos solo puede ser de **adentro del proyecto** (rutas relativas, sin `..`): así nadie con el celular vinculado lee otros archivos de la PC |
 | POST | `/api/runs/<id>` con `action`: `approve`, `reject`, `resume`, `stop` | Aprobar, pedir cambios, retomar, detener |
 | POST | `/api/architect` | Nueva propuesta |
 | POST | `/api/architect/<id>` con `action`: `changes`, `retry`, `install` | Pedir cambios, reintentar, instalar |
 | POST | `/api/questions` | Responder una consulta |
-| POST | `/api/mobile/projects` | Proyecto nuevo: solo el nombre (lo contesta Studio) |
+| POST | `/api/mobile/projects` | Proyecto nuevo: solo el nombre (lo contesta opensoma) |
 | POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Empezar un chat con una herramienta y escribirle |
 
 Cualquiera de estas rutas puede llevar `?proyecto=<id>` para otro proyecto reciente (sección 3.5 bis).
@@ -424,7 +424,7 @@ existe el **puente propio** (`guia/08-celular-puente.md`).
    npx wrangler secret put RESEND_API_KEY
    ```
    Pegala cuando la terminal la pida y apretá Enter. Wrangler la guarda cifrada en el Worker y lo actualiza solo.
-4. **Probar:** Studio → Mobile → escribí `opensoma.app@gmail.com` → Enviarme el código → tiene que llegar
+4. **Probar:** opensoma → Mobile → escribí `opensoma.app@gmail.com` → Enviarme el código → tiene que llegar
    "Tu código de opensoma: 123456". Mirá en spam la primera vez.
 
 ### Cuando haya dominio (para que les llegue a los clientes)
@@ -466,15 +466,15 @@ Todos se corren en **PowerShell**. Los de Wrangler, dentro de `D:\Workspaces\ope
 | `npx wrangler dev --port 8787 --var MODO_PRUEBA:1` | Igual, pero sin mandar emails: el código vuelve en la respuesta |
 | `npm test` | Pruebas del puente: corre un puente local y prueba vincular, pedidos, avisos y cuentas |
 
-### Studio
+### opensoma
 
 En `D:\Workspaces\opensoma\desktop`:
 
 | Comando | Qué hace |
 |---|---|
-| `npm start` | Abre Studio desde el repo |
-| `npm test` | Pruebas de Studio (incluye el conector con un puente local) |
-| `$env:OPENSOMA_PUENTE="http://127.0.0.1:8787"; npm start` | Abre Studio usando otro puente (por ejemplo, el local) |
+| `npm start` | Abre opensoma desde el repo |
+| `npm test` | Pruebas de opensoma (incluye el conector con un puente local) |
+| `$env:OPENSOMA_PUENTE="http://127.0.0.1:8787"; npm start` | Abre opensoma usando otro puente (por ejemplo, el local) |
 
 ### Panel
 
@@ -482,7 +482,7 @@ En `D:\Workspaces\opensoma` (la raíz):
 
 | Comando | Qué hace |
 |---|---|
-| `npm run build:panel` | Compila el panel, con Studio cerrado. Después Studio arma solo las versiones nuevas ([Compilar y levantar](../desarrollo/compilar-y-levantar.md), sección 3.2) |
+| `npm run build:panel` | Compila el panel, con opensoma cerrado. Después opensoma arma solo las versiones nuevas ([Compilar y levantar](../desarrollo/compilar-y-levantar.md), sección 3.2) |
 
 ### App del celular
 
@@ -523,11 +523,11 @@ Dirección base: `https://opensoma-puente.opensoma-app.workers.dev`
 |---|---|---|
 | `GET /salud` | Cualquiera | `{ ok: true, servicio: "opensoma-puente" }` |
 
-### PC (Studio)
+### PC (opensoma)
 
 | Ruta | Autenticación | Qué hace |
 |---|---|---|
-| `GET /pc/conectar?pc=ID` (WebSocket) | `Bearer <secreto de la PC>` | Conexión permanente de Studio. La primera vez registra el secreto |
+| `GET /pc/conectar?pc=ID` (WebSocket) | `Bearer <secreto de la PC>` | Conexión permanente de opensoma. La primera vez registra el secreto |
 
 ### Celular
 
@@ -535,7 +535,7 @@ Dirección base: `https://opensoma-puente.opensoma-app.workers.dev`
 |---|---|---|---|
 | `POST /celular/vincular?pc=ID` | — (código QR) | `{ codigo, nombre, push? }` | `{ token, celular, pc, proyecto }` |
 | `GET /celular/estado?pc=ID` | `Bearer <token del celular>` | — | `{ enLinea, pc, proyecto, celular }` |
-| `POST /celular/pedido?pc=ID` | `Bearer <token del celular>` | `{ metodo, ruta, cuerpo? }` | La respuesta del panel de Studio |
+| `POST /celular/pedido?pc=ID` | `Bearer <token del celular>` | `{ metodo, ruta, cuerpo? }` | La respuesta del panel de opensoma |
 | `POST /celular/push?pc=ID` | `Bearer <token del celular>` | `{ push }` | `{ ok }`: a dónde mandar los avisos |
 | `POST /celular/desvincular?pc=ID` | `Bearer <token del celular>` | — | `{ ok }`: borra su token |
 
@@ -560,33 +560,33 @@ PcHub de cada PC.
 |---|---|
 | 400 | Falta un dato o es inválido |
 | 401 | Token, sesión, secreto o código incorrecto o vencido |
-| 403 | No permitido (por la lista cerrada de Studio, o una PC que no es de tu cuenta) |
+| 403 | No permitido (por la lista cerrada de opensoma, o una PC que no es de tu cuenta) |
 | 410 | El código venció: hay que pedir otro |
 | 429 | Demasiados intentos o envíos |
 | 502 | No se pudo mandar el email (por ejemplo, falta `RESEND_API_KEY`) |
-| 503 | La PC no está conectada (Studio cerrado) |
+| 503 | La PC no está conectada (opensoma cerrado) |
 | 504 | La PC no respondió a tiempo |
 
 ---
 
-## 9. Mensajes entre Studio y el puente (WebSocket)
+## 9. Mensajes entre opensoma y el puente (WebSocket)
 
 Todos son JSON con un campo `tipo`.
 
 | De → a | `tipo` | Contenido | Para qué |
 |---|---|---|---|
-| Studio → puente | `hola` | `nombre`, `proyecto` | Presentarse y avisar el proyecto abierto |
-| Puente → Studio | `bienvenida` | `celulares`, `cuenta` | Estado al conectarse |
-| Studio → puente | `pedir-codigo` | — | Código QR nuevo |
-| Puente → Studio | `codigo` | `codigo`, `vence` | El código para el QR |
-| Puente → Studio | `vinculado` | `celular` | Se vinculó un celular |
-| Puente → Studio | `celulares` | `celulares` (cada uno con `visor: true` si es otra PC que solo mira) | La lista cambió (alguien se desvinculó) |
-| Puente → Studio | `cuenta` | `email` (o `null`) | La PC entró a una cuenta o la dejó |
-| Puente → Studio | `pedido` | `id`, `metodo`, `ruta`, `cuerpo`, `celular`, `visor?` | Un pedido del celular, o de otra PC de la cuenta (`visor`: solo `GET`) |
-| Studio → puente | `respuesta` | `id`, `status`, `cuerpo` | La respuesta a ese pedido |
-| Studio → puente | `aviso` | `titulo` (empieza con el nombre de la PC), `texto`, `datos` (`corrida`, `tipo`, `consulta`, `proyecto`, `proyectoNombre`, `pc`, `pcNombre`) | Notificación para los celulares. Con `pc`, la app pasa a esa PC al tocarla (un celular puede tener varias) |
-| Studio → puente | `desvincular` | `celular` | Desvincular un celular desde Studio |
-| Studio → puente | `ping` / Puente → Studio `pong` | — | Mantener viva la conexión |
+| opensoma → puente | `hola` | `nombre`, `proyecto` | Presentarse y avisar el proyecto abierto |
+| Puente → opensoma | `bienvenida` | `celulares`, `cuenta` | Estado al conectarse |
+| opensoma → puente | `pedir-codigo` | — | Código QR nuevo |
+| Puente → opensoma | `codigo` | `codigo`, `vence` | El código para el QR |
+| Puente → opensoma | `vinculado` | `celular` | Se vinculó un celular |
+| Puente → opensoma | `celulares` | `celulares` (cada uno con `visor: true` si es otra PC que solo mira) | La lista cambió (alguien se desvinculó) |
+| Puente → opensoma | `cuenta` | `email` (o `null`) | La PC entró a una cuenta o la dejó |
+| Puente → opensoma | `pedido` | `id`, `metodo`, `ruta`, `cuerpo`, `celular`, `visor?` | Un pedido del celular, o de otra PC de la cuenta (`visor`: solo `GET`) |
+| opensoma → puente | `respuesta` | `id`, `status`, `cuerpo` | La respuesta a ese pedido |
+| opensoma → puente | `aviso` | `titulo` (empieza con el nombre de la PC), `texto`, `datos` (`corrida`, `tipo`, `consulta`, `proyecto`, `proyectoNombre`, `pc`, `pcNombre`) | Notificación para los celulares. Con `pc`, la app pasa a esa PC al tocarla (un celular puede tener varias) |
+| opensoma → puente | `desvincular` | `celular` | Desvincular un celular desde opensoma |
+| opensoma → puente | `ping` / Puente → opensoma `pong` | — | Mantener viva la conexión |
 
 ---
 
@@ -599,7 +599,7 @@ opensoma/
 │   │   ├── wrangler.toml               configuración del Worker: nombre, Durable Objects, migraciones, variables
 │   │   ├── package.json                scripts: dev, deploy, test (Wrangler como dependencia)
 │   │   ├── src/
-│   │   │   ├── index.js                entrada del Worker (ruteo) + PcHub: conexión con Studio, celulares,
+│   │   │   ├── index.js                entrada del Worker (ruteo) + PcHub: conexión con opensoma, celulares,
 │   │   │   │                           pedidos, avisos, código QR, rutas internas para las cuentas
 │   │   │   └── account.js              Cuenta: código por email (Resend), sesiones, PCs de la cuenta;
 │   │   │                               también las ayudas comunes (json, hash, tokens, comparación segura)
@@ -617,7 +617,7 @@ opensoma/
 │           │   │                       navegación protegida (sin vincular o sumando una PC → vincular)
 │           │   ├── link.tsx            código QR o cuenta (email → código → elegir PC); también sumar otra PC
 │           │   ├── (tabs)/_layout.tsx  pestañas: Inicio, Chat, Nueva (botón central), Consultas (con número), Más
-│           │   ├── (tabs)/index.tsx    tablero de todos los proyectos (como el inicio de Studio) y la PC
+│           │   ├── (tabs)/index.tsx    tablero de todos los proyectos (como el inicio de opensoma) y la PC
 │           │   ├── (tabs)/new.tsx      orden nueva: especificación, equipo y de qué sesión parte
 │           │   ├── (tabs)/chat.tsx     chatear con una herramienta o un rol
 │           │   ├── (tabs)/questions.tsx consultas pendientes de todas las sesiones
@@ -625,7 +625,7 @@ opensoma/
 │           │   ├── sessions.tsx        sesiones de un proyecto
 │           │   ├── run/[id].tsx        una sesión en vivo: aprobar, consultas, tareas, actividad, informe
 │           │   ├── run/agent.tsx       lo que hizo un agente de la sesión
-│           │   ├── office.tsx          la Oficina (el mismo juego de Studio, en src/office/)
+│           │   ├── office.tsx          la Oficina (el mismo juego de opensoma, en src/office/)
 │           │   ├── consumption/index.tsx   consumo de IA del proyecto o de una sesión
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx propuestas y nueva propuesta
@@ -656,12 +656,12 @@ opensoma/
 │               ├── dashboard.ts, roles.ts  cuentas del inicio; cómo le va a cada rol en la sesión
 │               └── types.ts            tipos de lo que responde el panel
 │
-├── desktop/                            ← opensoma Studio (Electron)
+├── desktop/                            ← opensoma (Electron)
 │   ├── package.json                    opensomaPuente: el puente de opensoma por defecto
 │   ├── main.cjs                        configuración del celular (id, secreto y sesión cifrados en
 │   │                                   movil.json), conexión al puente, mensajes con la pantalla Mobile
-│   ├── preload.cjs                     lo que el panel puede pedirle a Studio (window.studio.movil)
-│   ├── ui/home.html                    inicio de Studio: «Vincular celular…» (QR sin abrir un proyecto)
+│   ├── preload.cjs                     lo que el panel puede pedirle a opensoma (window.studio.movil)
+│   ├── ui/home.html                    inicio de opensoma: «Vincular celular…» (QR sin abrir un proyecto)
 │   ├── lib/mobile.cjs                  el conector: WebSocket al puente, lista cerrada, pedidos al panel,
 │   │                                   avisos, código QR, entrar y salir de la cuenta
 │   ├── lib/run-watch.cjs               qué avisar de las corridas (aprobaciones, consultas, fin…)
@@ -690,10 +690,10 @@ opensoma/
 
 | Valor | Dónde | Notas |
 |---|---|---|
-| Dirección del puente de opensoma (Studio) | `desktop/package.json` → `opensomaPuente` | Hoy `https://opensoma-puente.opensoma-app.workers.dev`. Se puede pisar con la variable de entorno `OPENSOMA_PUENTE` |
+| Dirección del puente de opensoma (la app de escritorio) | `desktop/package.json` → `opensomaPuente` | Hoy `https://opensoma-puente.opensoma-app.workers.dev`. Se puede pisar con la variable de entorno `OPENSOMA_PUENTE` |
 | Dirección del puente de opensoma (app) | `mobile/app/app.json` → `expo.extra.puente` | Se puede pisar con `EXPO_PUBLIC_PUENTE` al correr `expo start` |
-| Puente propio de un cliente | Studio → Mobile → Otras formas → Usar mi propio puente | Se guarda en `movil.json`. Vacío = puente de opensoma |
-| Id de la PC, secreto y sesión de la cuenta | `%APPDATA%\opensoma Studio\movil.json` | El secreto y la sesión, cifrados con DPAPI (Windows) |
+| Puente propio de un cliente | opensoma → Mobile → Otras formas → Usar mi propio puente | Se guarda en `movil.json`. Vacío = puente de opensoma |
+| Id de la PC, secreto y sesión de la cuenta | `%APPDATA%\opensoma\movil.json` | El secreto y la sesión, cifrados con DPAPI (Windows) |
 | Vínculo y cuenta del celular | Almacenamiento seguro del celular (SecureStore) | En la versión web, en el navegador (solo para pruebas) |
 | Remitente de los emails | `mobile/bridge/wrangler.toml` → `[vars] EMAIL_DESDE` | Cambiarlo cuando haya dominio verificado |
 | Clave de Resend | Secreto del Worker: `npx wrangler secret put RESEND_API_KEY` | Nunca en archivos ni en git |
@@ -719,7 +719,7 @@ Sirve para desarrollar sin tocar el puente publicado ni mandar emails. Abrí cua
    En modo prueba no se mandan emails: el código aparece en esta terminal
    (`[modo prueba] código para tu@email.com: 123456`) y también vuelve en la respuesta de `POST /cuenta/codigo`.
 
-2. **Studio usando ese puente:**
+2. **opensoma usando ese puente:**
    ```powershell
    cd D:\Workspaces\opensoma\desktop
    $env:OPENSOMA_PUENTE="http://127.0.0.1:8787"; npm start
@@ -763,15 +763,15 @@ otro puerto y lo apaga al terminar.
 
 | Problema | Causa probable y solución |
 |---|---|
-| Studio → Mobile dice **"Esta versión de Studio no tiene el puente de opensoma configurado"** | `opensomaPuente` vacío en `desktop/package.json`. Completalo o usá un puente propio |
+| opensoma → Mobile dice **"Esta versión de opensoma no tiene el puente de opensoma configurado"** | `opensomaPuente` vacío en `desktop/package.json`. Completalo o usá un puente propio |
 | **"No se pudo mandar el email"** o "falta RESEND_API_KEY" | No se cargó la clave: `npx wrangler secret put RESEND_API_KEY` |
 | El email **no llega** | Mirá en spam. Sin dominio verificado, Resend solo manda al email de la cuenta de Resend. En Resend → **Emails** se ve si salió y por qué falló |
 | **"Pediste muchos códigos"** | Límite de 5 envíos por hora por email: esperá |
 | **"El código venció"** o **"Demasiados intentos"** | Pedí uno nuevo |
-| **Studio dice "Sin conexión · Se cortó la conexión con el puente"** y el celular no carga (en el log del puente: *Exceeded allowed duration in Durable Objects free tier*; por fuera, `error code: 1101`) | El puente se quedó sin el tiempo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada Studio todo el día. Publicá el puente nuevo (`npm run deploy` en `mobile/bridge`). El cupo vuelve a las 00:00 UTC (21:00 en Argentina); antes, solo con el plan pago de Workers |
-| **"Secreto de la PC inválido"** | Esa PC ya se registró con otro secreto (por ejemplo, se copió `movil.json` de otra PC). Borrá `movil.json` en la carpeta de datos de Studio: se crea otro id |
-| La app dice **"La PC no está conectada"** | Studio cerrado, la PC suspendida o sin internet. Abrí Studio: se reconecta solo |
-| La app no muestra **ninguna PC** después de entrar | En Studio no se entró con el mismo email, o se cerró sesión. Studio → Mobile → entrá → en la app tocá **Actualizar** |
+| **opensoma dice "Sin conexión · Se cortó la conexión con el puente"** y el celular no carga (en el log del puente: *Exceeded allowed duration in Durable Objects free tier*; por fuera, `error code: 1101`) | El puente se quedó sin el tiempo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada opensoma todo el día. Publicá el puente nuevo (`npm run deploy` en `mobile/bridge`). El cupo vuelve a las 00:00 UTC (21:00 en Argentina); antes, solo con el plan pago de Workers |
+| **"Secreto de la PC inválido"** | Esa PC ya se registró con otro secreto (por ejemplo, se copió `movil.json` de otra PC). Borrá `movil.json` en la carpeta de datos de opensoma: se crea otro id |
+| La app dice **"La PC no está conectada"** | opensoma cerrado, la PC suspendida o sin internet. Abrí opensoma: se reconecta solo |
+| La app no muestra **ninguna PC** después de entrar | En opensoma no se entró con el mismo email, o se cerró sesión. opensoma → Mobile → entrá → en la app tocá **Actualizar** |
 | En la app, **"Tu sesión venció"** | Se cerró la sesión (o se borró la cuenta en el puente): volvé a entrar con el email |
 | **Expo Go** muestra un error de `expo-notifications` | Versión vieja de la app. Las versiones actuales no cargan las notificaciones en Expo Go |
 | No llegan **avisos push** | En Expo Go no hay en Android. Hace falta el APK (`eas build`) con las credenciales de FCM. En la app: **Más → Activar los avisos** dice qué falta |

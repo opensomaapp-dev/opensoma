@@ -22,7 +22,7 @@ already does.
 
 ## 2. What it does while it works
 
-It takes a few minutes (it continues even if you close Studio). Besides designing:
+It takes a few minutes (it continues even if you close opensoma). Besides designing:
 
 - It **verifies the technologies** it names (libraries, services) in their current documentation, and tells you where
   it got that from.

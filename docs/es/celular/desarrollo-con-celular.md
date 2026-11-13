@@ -1,7 +1,7 @@
 # Levantar todo localmente usando tu celular (en vez del emulador)
 
 Cómo probar opensoma con la app en un **celular Android de verdad**, conectado por el **Wi-Fi** a la PC, sin
-Cloudflare y sin mandar emails. El celular abre la app con **Expo Go**, y la PC corre el puente local, opensoma Studio
+Cloudflare y sin mandar emails. El celular abre la app con **Expo Go**, y la PC corre el puente local, opensoma
 y el servidor de la app.
 
 Es la opción recomendada cuando:
@@ -42,7 +42,7 @@ Es la opción recomendada cuando:
 │      │                   │                │  │ puerto 8081              │  de la app al celular    │
 │      │                   │                │  └──────────────────────────┘                          │
 │      └───────────────────┼── :8787 ──────▶│  ┌──────────────────────────┐   WebSocket   ┌────────┐ │
-│                          │                │  │ Puente local (modo prueba)│ ◀──────────── │ Studio │ │
+│                          │                │  │ Puente local (modo prueba)│ ◀──────────── │ opensoma │ │
 └──────────────────────────┘                │  │ puerto 8787, abierto a    │               │ +panel │ │
                                             │  │ la red (0.0.0.0)          │               │ +motor │ │
                                             │  └──────────────────────────┘               └────────┘ │
@@ -54,7 +54,7 @@ Es la opción recomendada cuando:
 | **Expo Go** (celular) | La app de Expo que corre la app de opensoma sin instalarla | — | Se instala desde Google Play |
 | **Metro** (PC) | El servidor de desarrollo de la app: le manda el código al celular | 8081 | El celular llega por la **red**, no por `adb` |
 | **Puente local** (PC) | El puente de opensoma en modo prueba: no manda emails, los códigos aparecen en su ventana | 8787 | Se levanta con `--ip 0.0.0.0` para que acepte conexiones del Wi-Fi |
-| **Studio** (PC) | La app de escritorio, con el panel y el motor | elige uno | Igual |
+| **opensoma** (PC) | La app de escritorio, con el panel y el motor | elige uno | Igual |
 
 **La clave:** el celular tiene que llegar a la PC por el Wi-Fi, a la **dirección de la PC en la red** (por
 ejemplo `192.168.1.5`), en los puertos **8081** (la app) y **8787** (el puente). Por eso todo depende de que la red
@@ -80,7 +80,7 @@ No hace falta `adb reverse` ni Android Studio.
 |---|---|
 | Node.js 22.6 o más nuevo, y Git | `docs/es/guia/01-preparar-windows.md` |
 | Las dependencias instaladas (`npm run install:all` en la raíz) | `docs/es/celular/desarrollo-local.md`, sección 3.1 |
-| El panel compilado (`npm run build:panel` en la raíz, con Studio cerrado) | `docs/es/celular/desarrollo-local.md`, sección 3.2 |
+| El panel compilado (`npm run build:panel` en la raíz, con opensoma cerrado) | `docs/es/celular/desarrollo-local.md`, sección 3.2 |
 | Un proyecto para probar (por ejemplo `C:\Workspaces\prueba-documento`) | `docs/es/celular/desarrollo-local.md`, sección 3.3 |
 
 **No** hace falta Android Studio.
@@ -155,7 +155,7 @@ universidades o "redes de invitados" del router. Ahí el celular nunca va a lleg
 ## 4. Levantar todo a mano, paso a paso
 
 Vas a usar **tres terminales** en la PC. En VS Code: panel **Terminal** → **+**. Ponerles nombre ayuda: `Puente`,
-`Studio`, `App`. Recordá cambiar `192.168.1.5` por tu IP (3.1).
+`opensoma`, `App`. Recordá cambiar `192.168.1.5` por tu IP (3.1).
 
 ### 4.1 Terminal "Puente": el puente local, abierto a la red
 
@@ -177,14 +177,14 @@ npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1
 > Si el celular no carga esa página, **no sigas**: es la red o el firewall (sección 3). Nada de lo que sigue va a
 > andar hasta que esto ande.
 
-### 4.2 Terminal "Studio": opensoma Studio con el puente local
+### 4.2 Terminal "opensoma": opensoma con el puente local
 
 ```powershell
 cd D:\Workspaces\opensoma\desktop
 $env:OPENSOMA_PUENTE="http://192.168.1.5:8787"; npm start
 ```
 
-Se usa la dirección de **red**, y no `127.0.0.1`, por un motivo: el código QR que muestra Studio lleva adentro la
+Se usa la dirección de **red**, y no `127.0.0.1`, por un motivo: el código QR que muestra opensoma lleva adentro la
 dirección del puente, y así ese QR también sirve desde el celular.
 
 Cuando abra:
@@ -226,14 +226,14 @@ $env:EXPO_PUBLIC_PUENTE="http://192.168.1.5:8787"; npx expo start --clear
 
 La cuenta es de prueba: vive en el puente local de tu PC.
 
-### 5.1 En Studio
+### 5.1 En opensoma
 
 1. **Mobile** → un email, por ejemplo `prueba@opensoma.test` → **Enviarme el código**.
 2. En la terminal **"Puente"** aparece:
    ```
    [modo prueba] código para prueba@opensoma.test: 482913
    ```
-3. Escribilo en Studio → **Entrar**. Tiene que decir *"Entraste como prueba@opensoma.test"*.
+3. Escribilo en opensoma → **Entrar**. Tiene que decir *"Entraste como prueba@opensoma.test"*.
 
 ### 5.2 En el celular
 
@@ -241,7 +241,7 @@ La cuenta es de prueba: vive en el puente local de tu PC.
 2. En la terminal **"Puente"** aparece un **código nuevo**: escribilo en el celular → **Entrar**.
 3. En **Elegí tu PC**, tocá tu PC (la que dice **Conectada**).
 
-**Verificación:** el celular muestra el **Inicio** con el tablero de tus proyectos, y en Studio → Mobile → **Celulares vinculados** aparece tu
+**Verificación:** el celular muestra el **Inicio** con el tablero de tus proyectos, y en opensoma → Mobile → **Celulares vinculados** aparece tu
 celular, con su marca y modelo.
 
 > El código vence a los **10 minutos**, sirve **una vez**, y se pueden pedir **5 por hora** por email. Pedir uno
@@ -256,7 +256,7 @@ arquitecto, varias PCs, desvincular). Con el celular de verdad, además:
 
 | Qué | Cómo | Qué tiene que pasar |
 |---|---|---|
-| **Vincular con el código QR** (con la cámara) | Si ya estás vinculado: **PCs → Vincular otra PC**. Si no, **Escanear el código QR → Permitir la cámara**, y apuntá al QR de Studio (**Vincular celular…** en el inicio, o **Mobile** dentro de un proyecto) | El celular escanea el QR de la pantalla de la PC y queda vinculado sin email |
+| **Vincular con el código QR** (con la cámara) | Si ya estás vinculado: **PCs → Vincular otra PC**. Si no, **Escanear el código QR → Permitir la cámara**, y apuntá al QR de opensoma (**Vincular celular…** en el inicio, o **Mobile** dentro de un proyecto) | El celular escanea el QR de la pantalla de la PC y queda vinculado sin email |
 | **Tirar para refrescar** | En Inicio, Sesiones o Consultas, deslizá hacia abajo | Se actualiza la lista |
 | **Segundo plano** | Salí de la app y volvé | La app deja de pedir datos mientras no la mirás y retoma al volver |
 | **Rotación y tamaños de letra** | Ajustes del celular → tamaño de fuente | La app sigue legible |
@@ -285,7 +285,7 @@ router lo hace distinto.
 
 ### Apagar
 
-**A mano:** `Ctrl+C` en las terminales App, Studio y Puente (en ese orden). En el celular podés cerrar Expo Go.
+**A mano:** `Ctrl+C` en las terminales App, opensoma y Puente (en ese orden). En el celular podés cerrar Expo Go.
 
 **Con el script** (sirve igual para esta forma y para la del emulador):
 
@@ -302,8 +302,8 @@ Si no estás usando el emulador, no importa: el script dice "no estaba corriendo
   `Remove-Item -Recurse -Force D:\Workspaces\opensoma\mobile\bridge\.wrangler\state`, o el script con `-BorrarDatos`.
 - **Lo que guardó la app en el celular:** **Más → Desvincular** y **Salir de la cuenta**. O en el celular: Ajustes →
   Apps → Expo Go → Almacenamiento → **Borrar datos**.
-- **La configuración de celular de Studio** (id de la PC, sesión): con Studio cerrado, borrá
-  `%APPDATA%\opensoma Studio\movil.json`.
+- **La configuración de celular de opensoma** (id de la PC, sesión): con opensoma cerrado, borrá
+  `%APPDATA%\opensoma\movil.json`.
 
 ---
 
@@ -316,9 +316,9 @@ Si no estás usando el emulador, no importa: el script dice "no estaba corriendo
 | Expo Go: *"Project is incompatible with this version of Expo Go"* | Actualizá Expo Go desde Google Play (la app usa el SDK 57) |
 | La app muestra la **pantalla vieja** (solo QR) | `r` en la terminal App, o reiniciala con `--clear`. En el celular: sacudir → **Reload** |
 | La app dice **"Sin conexión a internet"** al pedir el código | El celular no llega al puente: verificá `http://<IP>:8787/salud` desde el celular (4.1) |
-| Studio → Mobile no pasa a **Conectado** | ¿El puente está corriendo? ¿Usaste la misma IP en `OPENSOMA_PUENTE`? ¿Cambió la IP de la PC (sección 7)? |
-| **"La PC no está conectada"** en el celular | Estás mirando una PC con Studio cerrado: tocá **PCs** y elegí una que diga **Conectada**, o abrí Studio en esa PC |
-| Los códigos no aparecen en la terminal **"Puente"** | La app o Studio están usando otro puente: revisá que `EXPO_PUBLIC_PUENTE` y `OPENSOMA_PUENTE` tengan la misma dirección, y reiniciá con `--clear` |
+| opensoma → Mobile no pasa a **Conectado** | ¿El puente está corriendo? ¿Usaste la misma IP en `OPENSOMA_PUENTE`? ¿Cambió la IP de la PC (sección 7)? |
+| **"La PC no está conectada"** en el celular | Estás mirando una PC con opensoma cerrado: tocá **PCs** y elegí una que diga **Conectada**, o abrí opensoma en esa PC |
+| Los códigos no aparecen en la terminal **"Puente"** | La app o opensoma están usando otro puente: revisá que `EXPO_PUBLIC_PUENTE` y `OPENSOMA_PUENTE` tengan la misma dirección, y reiniciá con `--clear` |
 | **"Pediste muchos códigos"** | Límite de 5 por hora por email: usá otro email (`prueba2@opensoma.test`) |
 | El script dice que la red es **PÚBLICA** | Marcala como Privada (3.2), o usá el hotspot del celular |
 | El cartel del firewall no aparece y no conecta | Revisá la regla a mano (final de 3.3) |
@@ -328,7 +328,7 @@ Si no estás usando el emulador, no importa: el script dice "no estaba corriendo
 ## 10. Opción rápida: el script
 
 `mobile\run-phone.ps1` hace todo lo de la sección 4 en la PC: detecta la IP, levanta el puente abierto a la red,
-Studio y la app. Lo único que hacés vos es escanear el QR con Expo Go.
+opensoma y la app. Lo único que hacés vos es escanear el QR con Expo Go.
 
 ### Requisitos
 
@@ -353,7 +353,7 @@ powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\run-phone
 2. **Revisa el tipo de red:** si es **Pública**, avisa en amarillo cómo pasarla a Privada. No la cambia.
 3. **Puente:** abre la ventana **"Puente (acá aparecen los códigos)"** con
    `wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1`. Si ya hay un puente en el puerto 8787, avisa.
-4. **Studio:** abre la ventana **"Studio"** con `OPENSOMA_PUENTE=http://<IP>:8787`.
+4. **opensoma:** abre la ventana **"opensoma"** con `OPENSOMA_PUENTE=http://<IP>:8787`.
 5. **App:** abre la ventana **"App (escaneá el QR con Expo Go)"** con `EXPO_PUBLIC_PUENTE=http://<IP>:8787` y
    `--clear`.
 
@@ -361,7 +361,7 @@ Al final muestra los pasos que siguen:
 
 1. abrir `http://<IP>:8787/salud` en el navegador del celular para verificar;
 2. escanear el QR con Expo Go;
-3. entrar en Studio y en el celular con los códigos de la ventana "Puente" (sección 5).
+3. entrar en opensoma y en el celular con los códigos de la ventana "Puente" (sección 5).
 
 ### Apagar
 
@@ -384,10 +384,10 @@ powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\stop-loca
 ## 11. Otra forma: con el puente publicado
 
 Si ya está cargada la clave de Resend en el puente de opensoma (`docs/es/celular/puente-opensoma.md`, sección 6), no
-hace falta el puente local: el celular y Studio usan el puente publicado en Cloudflare y **el celular no necesita
+hace falta el puente local: el celular y opensoma usan el puente publicado en Cloudflare y **el celular no necesita
 llegar a la PC**. Sirve aunque estén en redes distintas, o con el celular en datos móviles.
 
-1. **Studio**, sin variables:
+1. **opensoma**, sin variables:
    ```powershell
    cd D:\Workspaces\opensoma\desktop
    npm start
@@ -398,7 +398,7 @@ llegar a la PC**. Sirve aunque estén en redes distintas, o con el celular en da
    npx expo start --tunnel --clear
    ```
 3. Escaneá el QR con Expo Go.
-4. Entrá en Studio y en el celular con tu email: **el código llega por email** de verdad. Mientras no haya dominio
+4. Entrá en opensoma y en el celular con tu email: **el código llega por email** de verdad. Mientras no haya dominio
    propio, Resend solo manda al email de la cuenta de Resend.
 
 En esta forma las cuentas son las **reales** del puente publicado, no las de prueba.

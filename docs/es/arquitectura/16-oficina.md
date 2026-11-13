@@ -26,11 +26,11 @@ Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina)
   botón «Ver en la Oficina» de la pantalla de una sesión (`VerEnLaOficina`, en `RunLive.tsx`) la usan como a cualquier
   otra pantalla.
 - **En el celular**: el mismo juego (ver abajo), con sus ventanas propias.
-- **Otras PCs (los pisos)**: con Studio y la cuenta de opensoma iniciada, el selector **Piso** mira la oficina de
+- **Otras PCs (los pisos)**: con opensoma y la cuenta de opensoma iniciada, el selector **Piso** mira la oficina de
   otra PC de la cuenta. `useOffice(source, piso)` lee la sesión con `leerPiso` (`src/lib/floors.ts`, que pide por
   `window.studio.pisos`), y la lista de sesiones, el consumo y los proyectos de esa PC también. En otro piso no hay
   nada que cambie algo (`localRun` es `null`: sin «Cómo seguir», consola, chat, nueva sesión ni «Ir a la sesión»).
-  La pantalla acepta `?piso=<pc>&proyecto=<id>&run=<id>` (la usa **Otros pisos** del inicio de Studio).
+  La pantalla acepta `?piso=<pc>&proyecto=<id>&run=<id>` (la usa **Otros pisos** del inicio de opensoma).
 
 ## Dónde está cada cosa
 

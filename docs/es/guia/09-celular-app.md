@@ -9,7 +9,7 @@ Dos formas de probar la app de opensoma **antes de instalarla como app definitiv
 
 Para tener los avisos push hay que instalarla como app (APK, sección 9.4).
 
-**Antes:** el puente publicado y Studio en **Conectado** (documento 8).
+**Antes:** el puente publicado y opensoma en **Conectado** (documento 8).
 
 ---
 
@@ -117,7 +117,7 @@ Cuando aparezca el menú, apretá **`a`**. Expo instala **Expo Go** en el emulad
 email. Con el puente local en modo prueba, el código aparece en la terminal del puente (ver
 [desarrollo local](../celular/desarrollo-local.md), sección 5):
 
-1. En Studio → **Configuración → Mobile → Tu cuenta de opensoma**: tu email → el código de la terminal del puente → **Entrar**.
+1. En opensoma → **Configuración → Mobile → Tu cuenta de opensoma**: tu email → el código de la terminal del puente → **Entrar**.
 2. En la app: **Entrar con mi email** → el mismo email → el código nuevo → **Entrar** → elegí tu PC.
 
 Mientras `npx expo start` sigue corriendo, cada cambio en el código se ve al instante en el emulador.
@@ -134,10 +134,10 @@ Mientras `npx expo start` sigue corriendo, cada cambio en el código se ve al in
    ```
 
 4. Abrí **Expo Go** → **Scan QR code** → escaneá el QR que aparece en la terminal. Se abre la app de opensoma.
-5. **Vincular:** en el inicio de Studio, **Vincular celular…** (no hace falta abrir un proyecto), o dentro de un
-   proyecto, Studio → **Mobile**: el código QR aparece ahí, grande. En la app tocá **Permitir la cámara** y apuntá al
+5. **Vincular:** en el inicio de opensoma, **Vincular celular…** (no hace falta abrir un proyecto), o dentro de un
+   proyecto, opensoma → **Mobile**: el código QR aparece ahí, grande. En la app tocá **Permitir la cámara** y apuntá al
    QR de la pantalla de la PC.
-6. Listo: vas a ver las corridas del proyecto abierto en Studio.
+6. Listo: vas a ver las corridas del proyecto abierto en opensoma.
 
 > La primera vez Windows puede preguntar si **Node.js** puede usar la red: permitilo en **redes privadas**. Si no,
 > el celular no llega a la PC.
@@ -189,8 +189,8 @@ plan pago: respondé **N** y esperá a que se renueve (el mensaje dice la fecha)
 
 | Pantalla | Qué ves |
 |----------|---------|
-| **Inicio** | El mismo tablero que el inicio de Studio: consumo de todos tus proyectos, tarjetas por herramienta, gráficos y las **sesiones que están trabajando ahora**, con su avance |
-| **Nueva** | Dar una orden al equipo de un proyecto, como en Studio: la orden, una **especificación** opcional (un link de Notion u otra página, o archivos del proyecto como `REQUEST.md`, uno por línea; con especificación, la orden es opcional), el **equipo** si el proyecto tiene más de uno y de qué sesión **parte** (por defecto, donde está el proyecto ahora). Archivos de otras carpetas de la PC se eligen desde Studio |
+| **Inicio** | El mismo tablero que el inicio de opensoma: consumo de todos tus proyectos, tarjetas por herramienta, gráficos y las **sesiones que están trabajando ahora**, con su avance |
+| **Nueva** | Dar una orden al equipo de un proyecto, como en opensoma: la orden, una **especificación** opcional (un link de Notion u otra página, o archivos del proyecto como `REQUEST.md`, uno por línea; con especificación, la orden es opcional), el **equipo** si el proyecto tiene más de uno y de qué sesión **parte** (por defecto, donde está el proyecto ahora). Archivos de otras carpetas de la PC se eligen desde opensoma |
 | **Consultas** | Preguntas de los agentes que esperan tu respuesta |
 | **Chat** | Hablar con una herramienta o un rol |
 | **Más** | Sesiones del proyecto, consumo de IA, herramientas, la **Oficina**, integraciones, avisos y vinculación |
@@ -199,7 +199,7 @@ plan pago: respondé **N** y esperá a que se renueve (el mensaje dice la fecha)
 | Herramientas | Las que soporta opensoma y las que tenés instaladas en la PC, con sus logos |
 | **Oficina** | Tu equipo trabajando como robots, igual que en el panel, a **pantalla completa y con el celular de costado** (la pantalla gira sola; al salir vuelve a vertical). Se abre desde **Más → Oficina** o, en una sesión, con **Ver en la Oficina**; se pone sola en el estado de la sesión (si el proyecto todavía no tiene ninguna sesión, primero te pide los datos de una **Nueva sesión**, como la pestaña Nueva; si la última terminó, la ves terminada) y, si está frenada o esperándote, la barra **Cómo seguir** te deja aprobar, responder, retomar, detener y destrabarla (indicación, saltear una tarea u otra herramienta) sin ir a la PC. La pastilla **Consola** abre la actividad, las consultas entre agentes y las devoluciones de la sesión. Arriba elegís la sesión y qué mirar (**En vivo**, **Repetir**, **Demo**; en la demo, **Chico** o **Grande**, un equipo de unos 50 agentes). Con un equipo grande la oficina se arma por zonas, cada una con su tablero colgado en la pared de la izquierda (tocalo y se abre el tablero de esa zona), y la cámara se acerca: arrastrá con un dedo para moverte, pellizcá con dos para acercar o alejar; sola **sigue la acción** (y al robot que tocás), arriba a la derecha está el **minimapa** (tocalo para ir ahí) y, si alguien te necesita fuera de lo que ves, aparece un aviso en el borde: tocalo y la cámara va hasta él. En la ficha de un agente, **Ver en la oficina** te lleva a su robot. Tocá un robot para abrir su **terminal**, al costado, con lo que hace en vivo (desde ahí, su **ficha** con el botón **Chat**); cuando la sesión termina bien aparece la pantalla de **fin de nivel** con estrellas y el resultado (después, con **Resultado** arriba). Tocá el pizarrón para las **tareas** (tocá una para su detalle, con **Volver al pizarrón**), una pantalla de la pared para la **observabilidad**, la puerta o el rack. El chat va al costado de la escena, con adjuntos; podés tener uno por agente y minimizarlos: la pastilla se pone amarilla cuando el agente te responde. Si recién actualizaste la app, la Oficina necesita la versión nueva instalada para girar la pantalla (en Expo Go anda directo) Tocando un robot ves su ficha con su **mazo de cartas** (su clase, su herramienta, sus poderes y objetos) y sus logros, y desde ahí le abrís el **chat**: mientras responde ves qué está haciendo y cuántos segundos lleva, tenés **pedidos rápidos** de un toque («¿En qué andás?», «Resumime lo último»…), y si minimizás el chat la respuesta aparece en un globo sobre su pastilla con **Ver completo**. |
 
-Si en Studio no hay un proyecto abierto, la app usa el más reciente.
+Si en opensoma no hay un proyecto abierto, la app usa el más reciente.
 
 ## Varias PCs en el mismo celular
 
@@ -208,10 +208,10 @@ propio vínculo y **todas te mandan avisos**. El título del aviso dice de qué 
 PC y abre la sesión.
 
 - **Sumar otra PC:** en el Inicio, tocá **PCs** al lado del nombre de la PC (o **Más → Vincular otra PC**) →
-  **Vincular otra PC**. Escaneá el QR de **Vincular celular…** (inicio de Studio) de la otra máquina, o elegila con tu cuenta. Las que ya
+  **Vincular otra PC**. Escaneá el QR de **Vincular celular…** (inicio de opensoma) de la otra máquina, o elegila con tu cuenta. Las que ya
   tenías siguen vinculadas. **Cancelar** vuelve sin cambiar nada.
 - **Pasar de una PC a otra:** tocá **PCs** (o **Más → Cambiar de PC**) y elegí la PC. Cada una dice si está
-  **Conectada** o con **Studio cerrado**. La app recuerda qué proyecto mirabas en cada PC.
+  **Conectada** o con **opensoma cerrado**. La app recuerda qué proyecto mirabas en cada PC.
 - **Desvincular una sola:** en esa misma lista, la **✕** de la PC. En **Más → Desvincular** se desvincula la que
   estás mirando. Las demás siguen vinculadas.
 
@@ -224,10 +224,10 @@ PC y abre la sesión.
 | Al apretar `a` dice que no hay ningún dispositivo | El emulador todavía está arrancando: esperá a ver la pantalla de inicio de Android y apretá `a` de nuevo. |
 | Expo Go dice que el proyecto es de otra versión (SDK) | Actualizá Expo Go desde Google Play. La app usa el SDK 57. |
 | El celular no abre la app desde el QR | Misma Wi-Fi, permitir Node.js en el firewall, o `npx expo start --tunnel`. |
-| "Ese código no es de opensoma Studio" | Escaneaste otro QR (por ejemplo el de la terminal de Expo). Escaneá el de Studio → Mobile. |
+| "Ese código no es de opensoma" | Escaneaste otro QR (por ejemplo el de la terminal de Expo). Escaneá el de opensoma → Mobile. |
 | Vinculé otra PC y la primera dejó de avisar | Con versiones viejas de la app, vincular otra PC reemplazaba a la anterior. Instalá el APK nuevo y vinculá de nuevo la primera (**PCs → Vincular otra PC**). |
-| Studio → Mobile dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Vuelve solo a las 21:00 (hora de Argentina). Para que no se repita, publicá el puente nuevo: ver [opensoma-bridge.md](../celular/puente-opensoma.md), Problemas frecuentes. |
-| "No hay un código de vinculación vigente" | El código vence a los 10 minutos y sirve una sola vez: generá otro en Studio. |
-| "La PC no está conectada" | Studio está cerrado o sin internet. Abrilo: se reconecta solo. |
-| "Studio no tiene proyectos" | No hay ningún proyecto en Studio: abrí uno en la PC. |
+| opensoma → Mobile dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Vuelve solo a las 21:00 (hora de Argentina). Para que no se repita, publicá el puente nuevo: ver [opensoma-bridge.md](../celular/puente-opensoma.md), Problemas frecuentes. |
+| "No hay un código de vinculación vigente" | El código vence a los 10 minutos y sirve una sola vez: generá otro en opensoma. |
+| "La PC no está conectada" | opensoma está cerrado o sin internet. Abrilo: se reconecta solo. |
+| "opensoma no tiene proyectos" | No hay ningún proyecto en opensoma: abrí uno en la PC. |
 | La app solo conecta en la Wi-Fi de tu casa | Estás probando con Expo Go en modo LAN: usá `npx expo start --tunnel`, o instalá el APK (9.4), que va siempre por el puente. |

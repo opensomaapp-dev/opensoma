@@ -11,8 +11,8 @@ import { useSession } from '@/lib/session';
 type StudioProject = { id: string; nombre: string; ruta: string; abierto: boolean; equipo: boolean };
 
 /**
- * Hoja para elegir qué proyecto mirar: los recientes de Studio. "El abierto en Studio" sigue al que tengas abierto en
- * la PC; uno elegido se ve aunque en la PC estés en otro (Studio lo atiende en segundo plano).
+ * Hoja para elegir qué proyecto mirar: los recientes de opensoma. "El abierto en opensoma" sigue al que tengas abierto en
+ * la PC; uno elegido se ve aunque en la PC estés en otro (opensoma lo atiende en segundo plano).
  */
 export function ProjectPicker({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
@@ -20,7 +20,7 @@ export function ProjectPicker({ visible, onClose }: { visible: boolean; onClose:
   const [items, setItems] = useState<StudioProject[] | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Proyecto nuevo: el celular manda solo el nombre; Studio lo crea en su carpeta de proyectos
+  // Proyecto nuevo: el celular manda solo el nombre; opensoma lo crea en su carpeta de proyectos
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,8 +81,8 @@ export function ProjectPicker({ visible, onClose }: { visible: boolean; onClose:
           {items ? (
             <Option
               icon="desktop"
-              title="El que esté abierto en Studio"
-              subtitle={open ? `Ahora: ${open.nombre}` : 'Studio no tiene un proyecto abierto'}
+              title="El que esté abierto en opensoma"
+              subtitle={open ? `Ahora: ${open.nombre}` : 'opensoma no tiene un proyecto abierto'}
               selected={!project}
               onPress={() => pick(null)}
             />
@@ -93,7 +93,7 @@ export function ProjectPicker({ visible, onClose }: { visible: boolean; onClose:
               icon="folder"
               title={p.nombre}
               subtitle={p.ruta}
-              badge={p.abierto ? 'Abierto en Studio' : !p.equipo ? 'Sin equipo' : undefined}
+              badge={p.abierto ? 'Abierto en opensoma' : !p.equipo ? 'Sin equipo' : undefined}
               selected={project?.id === p.id}
               onPress={() => pick(p)}
             />
@@ -104,7 +104,7 @@ export function ProjectPicker({ visible, onClose }: { visible: boolean; onClose:
             <View style={styles.create}>
               <T kind="h2">Nuevo proyecto</T>
               <Field value={name} onChangeText={setName} placeholder="Ej.: Panadería La Espiga" icon="folder-open" autoFocus />
-              <T kind="faint">Se crea en {folder ?? 'la carpeta de proyectos de Studio'}{name.trim() ? `\\${name.trim()}` : ''}</T>
+              <T kind="faint">Se crea en {folder ?? 'la carpeta de proyectos de opensoma'}{name.trim() ? `\\${name.trim()}` : ''}</T>
               {createError ? <T style={{ color: C.danger }}>{createError}</T> : null}
               <Row style={{ flexWrap: 'nowrap' }}>
                 <Btn title="Cancelar" variant="ghost" onPress={() => (setCreating(false), setCreateError(null))} style={{ flex: 1 }} />

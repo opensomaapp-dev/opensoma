@@ -1,5 +1,5 @@
 /**
- * Traductor de Studio por fuera del panel: el proceso principal (menú, avisos) y las pantallas propias (inicio,
+ * Traductor de opensoma por fuera del panel: el proceso principal (menú, avisos) y las pantallas propias (inicio,
  * cargando). El mismo archivo sirve a los dos: en Node con require, en la pantalla con <script src="i18n.js">.
  *
  * La clave es el texto en castellano (la referencia): `tr("Abrir carpeta…")`. El diccionario inglés

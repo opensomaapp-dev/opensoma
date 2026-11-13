@@ -90,7 +90,7 @@ Done: there is no need to connect it in Integrations.
 
 ### B. From Integrations (for any team)
 
-1. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
+1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
    **Playwright (navegador)** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the roles that have to look at the app (reviewers, testers,
    QA) → **Guardar** (Save; at the top).
@@ -126,7 +126,7 @@ same; with `@latest`, opensoma updates it for Codex every 7 days.
 
 1. **Start the app** (for example, Meridian's Docker stack: the web at `http://localhost:3000`). The agent does not
    start it on its own.
-2. Studio → **Integraciones** → **Playwright** → **Probar conexión** (Test connection) → *Conectada: N funciones
+2. opensoma → **Integraciones** → **Playwright** → **Probar conexión** (Test connection) → *Conectada: N funciones
    disponibles*.
 3. In a chat with a role that has it, ask:
 

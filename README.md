@@ -13,10 +13,10 @@ lo que contás de tu empresa y del proceso.
 
 | App | Para qué |
 |-----|----------|
-| **opensoma Studio** (Windows y Linux) | Todo: abrir proyectos, armar equipos, lanzar sesiones, seguirlas en vivo (o como robots en la **Oficina**), aprobar, responder, revisar el código, ver el consumo de IA |
+| **opensoma** (Windows y Linux) | Todo: abrir proyectos, armar equipos, lanzar sesiones, seguirlas en vivo (o como robots en la **Oficina**), aprobar, responder, revisar el código, ver el consumo de IA |
 | **La app del celular** (Android) | Seguir las sesiones desde cualquier lado, aprobar, responder consultas, chatear con un agente y dar órdenes nuevas. Se conecta a tus PCs por el puente de opensoma |
 
-Desde Studio también se ven las sesiones de tus **otras PCs** (los «pisos» de la Oficina), si entraron con la misma
+Desde opensoma también se ven las sesiones de tus **otras PCs** (los «pisos» de la Oficina), si entraron con la misma
 cuenta.
 
 ## Empezar
@@ -26,7 +26,7 @@ cuenta.
 
 ## Cómo se trabaja
 
-1. **Abrí un proyecto** en Studio (una carpeta, mejor con git). La primera vez lo prepara.
+1. **Abrí un proyecto** en opensoma (una carpeta, mejor con git). La primera vez lo prepara.
 2. **Armá el equipo:** importá un pack (Proyecto → Packs), armalo a mano (Equipos → Armar equipo) o **con IA**
    (Equipos → Armar con IA).
 3. **Dale una orden** (Sesiones → Nueva sesión): qué hay que hacer y, si hay, la especificación (un link de Notion, un
@@ -43,10 +43,10 @@ destrabarla.
 | Carpeta | Qué es |
 |---------|--------|
 | `engine/` | El motor (equipos, sesiones, tablero, biblioteca, arquitecto) y su ejecutor interno |
-| `panel/` | La interfaz de Studio (Next.js) |
-| `desktop/` | opensoma Studio (Electron) y sus instaladores |
+| `panel/` | La interfaz de opensoma (Next.js) |
+| `desktop/` | opensoma (Electron) y sus instaladores |
 | `mobile/app/` | La app del celular (Expo) |
-| `mobile/bridge/` | El puente entre el celular, las PCs y Studio (Cloudflare Worker) |
+| `mobile/bridge/` | El puente entre el celular, las PCs y opensoma (Cloudflare Worker) |
 | `docs/` | La documentación, en castellano (`docs/es/`) e inglés (`docs/en/`) |
 
 - **Compilar y levantar todo:** [docs/es/desarrollo/compilar-y-levantar.md](docs/es/desarrollo/compilar-y-levantar.md).
@@ -57,6 +57,6 @@ destrabarla.
 ```bash
 npm run install:all     # las dependencias de cada parte
 npm run build:panel     # compila la interfaz
-npm run desktop         # abre opensoma Studio desde el código
+npm run desktop         # abre opensoma desde el código
 npm test                # las pruebas
 ```

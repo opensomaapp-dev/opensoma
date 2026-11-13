@@ -6,7 +6,7 @@
 |---|---|
 | "no se reconoce como comando" justo después de instalar algo | Cerrá PowerShell y abrilo de nuevo. Si sigue, la carpeta del programa no está en el PATH (ver documento 1, paso 1.6). |
 | Un script de instalación no corre ("la ejecución de scripts está deshabilitada") | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` |
-| Studio abre pero el proyecto no carga | Mirá el registro: **Proyecto → Registro del panel**. Si dice que falta algo, reinstalá Studio con el instalador. |
+| opensoma abre pero el proyecto no carga | Mirá el registro: **Proyecto → Registro del panel**. Si dice que falta algo, reinstalá opensoma con el instalador. |
 | "Abrir pull request" falla al publicar la rama | Revisá que el repo tenga remoto (`git remote -v`) y que puedas hacer `git push` con tu usuario. Para que el PR se cree solo: `winget install --id GitHub.cli -e` y `gh auth login`. |
 | "el proyecto tiene cambios sin commitear" al arrancar una corrida | El equipo necesita partir de un estado limpio: commiteá o descartá tus cambios (`git status` te dice cuáles). |
 
@@ -60,10 +60,10 @@
 | Codex | "hit your usage limit" | Se agotó el plan: el paso sigue en el respaldo. Se renueva solo. |
 | Cursor | "not logged in" o no encuentra `agent` | `agent login`. Si no existe `agent`, reinstalá la CLI (documento 3.3). |
 | Cursor | Una integración (Notion…) "requiere autenticación" | Ver [Integraciones → Problemas comunes](../integraciones/README.md#problemas-comunes-a-todas): ya no debería pasar; lanzá la sesión de nuevo. |
-| Cursor | Al probarlo desde **Git Bash**, sus herramientas quedan "bloqueadas por un hook" | Hooks globales de Cursor que instalan otras aplicaciones (por ejemplo Orca) fallan si Cursor los corre con bash. Desde Studio o PowerShell no pasa. |
+| Cursor | Al probarlo desde **Git Bash**, sus herramientas quedan "bloqueadas por un hook" | Hooks globales de Cursor que instalan otras aplicaciones (por ejemplo Orca) fallan si Cursor los corre con bash. Desde opensoma o PowerShell no pasa. |
 | Kiro | `kiro-cli` no hace nada al ejecutarlo | Falta el Visual C++ Redistributable: `winget install --id Microsoft.VCRedist.2015+.x64 -e`. |
 | Kiro | Sin créditos | El plan gratis trae 50 por mes: analista y arquitecto pasan a Claude Code solos. |
-| Kiro (u otra) | Entraste con una cuenta nueva pero sigue "sin sesión" o sin créditos | Abrí **Herramientas** (o el inicio de Studio): al ver la cuenta nueva, opensoma borra lo de la anterior. Ver [Cambiar de cuenta](10-cambiar-de-cuenta.md#después-de-cambiar). |
+| Kiro (u otra) | Entraste con una cuenta nueva pero sigue "sin sesión" o sin créditos | Abrí **Herramientas** (o el inicio de opensoma): al ver la cuenta nueva, opensoma borra lo de la anterior. Ver [Cambiar de cuenta](10-cambiar-de-cuenta.md#después-de-cambiar). |
 | Kilo Code | El analista no encuentra la especificación de Notion y busca archivos por el disco | Pasaba porque Kilo no recibía el acceso a Notion. Corregido: actualizá opensoma y retomá. |
 | OpenCode | "This API key has expired" | Venció la clave de OpenCode (sus modelos propios). Renovala en OpenCode Console, o elegí para ese rol un modelo de otro proveedor (por ejemplo de OpenRouter, con su clave en **Claves**). |
 | OpenCode | No encuentra el modelo `ollama/...` | **Equipos → Armar equipo → Guardar y generar agentes** (regenera `opencode.json` con los modelos locales). |
@@ -76,8 +76,8 @@
 | `ollama ps` dice CONTEXT `40960` (u otro valor que no es 16384) | Ollama no tomó la configuración: revisá **Settings → Context length** en la app, guardá las variables (documento 4.2) y cerrá Ollama del todo antes de abrirlo. |
 | `ollama ps` con SIZE de 11 GB para `qwen3:8b` | Es el contexto de 40960: con 16384 ocupa unos 6,6 GB. |
 | Repartido en CPU/GPU con `qwen3:8b` y CONTEXT 16384 | Algo más usa la placa: cerrá LM Studio (y otros que carguen modelos), OBS, Orca Slicer, Steam. Verificá `setx OLLAMA_NUM_PARALLEL 1`. Lo que más libera: conectar el monitor a la placa madre (el Ryzen 5700G tiene video integrado). |
-| Aparece una carpeta `.opencode/` con agentes que no son del equipo (functional-analyst, planner…) | Es la biblioteca de una versión anterior. Al abrir el proyecto en Studio (o con **Equipos → Armar equipo → Guardar y generar agentes**) se mueve a `.opensoma/library/` y en `.opencode/` deja solo lo que use el equipo. Ver documento 5.6. |
-| Sigue apareciendo una carpeta `packs/` en la raíz del proyecto | Son copias de packs de una versión anterior. Se mudan solas a `.opensoma/packs/` al abrir **Proyecto → Packs** en Studio o con **Equipos → Armar equipo → Guardar y generar agentes**. Si queda alguna, es porque ya había una copia nueva de ese pack (no se pisa): revisala y borrá la de `packs/`. Lo que no es un pack de opensoma no se toca. |
+| Aparece una carpeta `.opencode/` con agentes que no son del equipo (functional-analyst, planner…) | Es la biblioteca de una versión anterior. Al abrir el proyecto en opensoma (o con **Equipos → Armar equipo → Guardar y generar agentes**) se mueve a `.opensoma/library/` y en `.opencode/` deja solo lo que use el equipo. Ver documento 5.6. |
+| Sigue apareciendo una carpeta `packs/` en la raíz del proyecto | Son copias de packs de una versión anterior. Se mudan solas a `.opensoma/packs/` al abrir **Proyecto → Packs** en opensoma o con **Equipos → Armar equipo → Guardar y generar agentes**. Si queda alguna, es porque ya había una copia nueva de ese pack (no se pisa): revisala y borrá la de `packs/`. Lo que no es un pack de opensoma no se toca. |
 | En la actividad, un paso local queda en "Reintentando" cada 5 minutos | OpenCode cortaba si el modelo no empezaba a responder en 5 minutos. Esta versión le da 30: **Equipos → Armar equipo → Guardar y generar agentes** actualiza `opencode.json`. |
 | `ollama ps` dice CPU en vez de GPU | Driver de NVIDIA viejo o mal instalado: actualizalo, reiniciá y verificá con `nvidia-smi`. |
 | Dice `CPU/GPU` repartido con `qwen3:8b` | El contexto no entra: bajá a `setx OLLAMA_CONTEXT_LENGTH 12288` y reiniciá Ollama. |

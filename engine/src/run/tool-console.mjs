@@ -8,7 +8,7 @@ import { GENERIC_AGENTS_DIR } from "../team/adapters.mjs";
 /**
  * Consola nativa de una herramienta (interactiva, como si la abrieras en una terminal), en la carpeta del proyecto,
  * con el tablero de opensoma conectado y, si se puede, como el agente de un rol. Sirve para iniciar sesión
- * (ej. /login en Claude Code), probar algo o hablarle directo. Studio la abre en una pestaña.
+ * (ej. /login en Claude Code), probar algo o hablarle directo. opensoma la abre en una pestaña.
  * El comando lo arma opensoma con esta tabla: nunca sale de lo que mande una página.
  */
 

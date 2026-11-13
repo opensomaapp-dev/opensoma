@@ -46,7 +46,7 @@ and the session's log (`cli.log`).
 | `presupuesto` (budget) | The session's step cap was reached (`limits.max_steps`; there is no longer a dollar cap) | Raise the cap (team editor → Limits) · resume |
 | `detenida` (stopped) | The person stopped it (or it was left ready to run again from a role) | Resume · hint · another tool |
 | `interno` (internal) | opensoma failed, not an agent | Resume |
-| `cortada` (cut) | The process was cut (Studio was closed, the PC was turned off) | Resume |
+| `cortada` (cut) | The process was cut (opensoma was closed, the PC was turned off) | Resume |
 
 ### The actions
 

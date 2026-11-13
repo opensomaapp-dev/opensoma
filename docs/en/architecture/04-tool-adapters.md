@@ -73,7 +73,7 @@ role), along the same path as a session (`buildTeam` + `runStep`):
 
 To repeat the test, the token goes **only** in the process's environment (as in the engine) and is never printed.
 Watch out: if Cursor is launched from Git Bash, Cursor's global hooks that other applications install can run with
-bash and block its tools; from Studio (or PowerShell) it does not happen.
+bash and block its tools; from opensoma (or PowerShell) it does not happen.
 
 **Cursor and its plugins:** Cursor merges remote MCP servers **by address**. If the person has a Cursor plugin for the
 same service installed (for example "Notion Workspace", with `https://mcp.notion.com/mcp` and without opensoma's
@@ -180,7 +180,7 @@ Freebuff, Command Code, Autohand, MiMo, ZCode, DeepSeek, Muse). Each entry has n
 icon when there is no logo), executable, how it is installed (`installUnix` for macOS and Linux when the `install`
 command is PowerShell's: when the catalog loads, outside Windows `install` already brings that one), documentation, how
 to sign in and a note if there is something important (terms of use, plans). The engine, the panel
-(`panel/src/lib/tools.ts`) and Studio read it.
+(`panel/src/lib/tools.ts`) and opensoma read it.
 
 | `status` | What it means | Where it is used |
 |----------|---------------|--------------|
@@ -216,7 +216,7 @@ description:
   `text`…), joins the assistant's messages if needed (also if the output is an array with the whole conversation, like
   Mistral Vibe), or takes the output as is (`output: "text"`).
 - The session (login) is handled by each tool: opensoma only knows whether it is installed.
-- Account (optional, `account` in the catalog): which account it uses, to show it in Studio. It comes from a loaded key
+- Account (optional, `account` in the catalog): which account it uses, to show it in opensoma. It comes from a loaded key
   (`secret`), from a command's output (`args` + `pattern`, e.g. `kilo profile`) or from a JSON without credentials
   (`file` + `key`). The ones with their own adapter return it in their session check (`*Login()` → `account`). The only
   exception to "do not touch credentials": Codex does not say the account, and the email and the plan are taken from
@@ -225,7 +225,7 @@ description:
   `qodercli status`), `timeoutMs` lengthens the wait and `cacheMinutes` remembers it for that long in
   `~/.opensoma/cuentas-lentas.json`, so as not to delay the tools screen every time.
 
-**Adding a tool** = one entry in the catalog. That is enough for it to appear on Studio's home screen, in Consoles and,
+**Adding a tool** = one entry in the catalog. That is enough for it to appear on opensoma's home screen, in Consoles and,
 if it has `headless`, as a role's tool. Test it in a test folder: each step's log saves the exact command to adjust the
 flags. When an experimental one is used seriously and needs something of its own (session check, usage reading,
 fallback on an exhausted plan), it moves to its own adapter with the checklist below and its `status` to `verificado`.
@@ -266,7 +266,7 @@ Example: `gemini` (Gemini CLI, experimental today). The concrete flags come from
 | `src/app/api/agent-chats/route.ts`, `api/tools/models`, `api/tools/limits` | API validation |
 | `src/components/observability/ObservabilityPage.tsx` | Name in observability |
 
-### 3. Studio and phone
+### 3. opensoma and phone
 
 | File | What |
 |---------|-----|
@@ -285,7 +285,7 @@ Copy the style of `engine/test/kiro.test.mjs`, `test/codex.test.mjs` or `test/co
 
 ### 5. Real test
 
-On a **copy** of the project (never the working one), open in Studio: save the team with a role on the new tool,
+On a **copy** of the project (never the working one), open in opensoma: save the team with a role on the new tool,
 **Revisar que esté todo listo** (Check that everything is ready) and a short session. Check `steps/NNN/output.log`:
 the exact command and all the output are there.
 

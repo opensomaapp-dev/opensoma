@@ -39,7 +39,7 @@ inside inherit it):
 
 ## 3. Connect in opensoma
 
-1. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
+1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
    **Notion (integración con token)** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. In **Credenciales** (Credentials), `NOTION_TOKEN`: paste the secret → **Guardar**. It stays encrypted in Keys: it does

@@ -155,7 +155,7 @@ export async function finishOAuth(state: string, code: string) {
   return r;
 }
 
-/** ¿El login se abrió en el navegador del sistema (desde Studio)? */
+/** ¿El login se abrió en el navegador del sistema (desde opensoma)? */
 export function loginIsExternal(state: string) {
   return isExternalLogin(getProjectRoot(), state);
 }

@@ -31,11 +31,11 @@ connection for agents. The agent publishes **through Buffer**, which is already 
 
 ## 2. Connect in opensoma
 
-1. Studio → **Integraciones** (Integrations) → **Redes sociales** (Social networks) → **Buffer** → **Agregar** (Add).
+1. opensoma → **Integraciones** (Integrations) → **Redes sociales** (Social networks) → **Buffer** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the role that will publish → **Guardar** (Save; at the top).
 3. **Conectar con Buffer (redes sociales)** (Connect with Buffer) → Buffer opens in your browser → sign in →
    **Allow**.
-4. The browser shows it is connected. Go back to Studio: the card appears in green (**Conectado**, Connected).
+4. The browser shows it is connected. Go back to opensoma: the card appears in green (**Conectado**, Connected).
 
 ## 3. Test
 

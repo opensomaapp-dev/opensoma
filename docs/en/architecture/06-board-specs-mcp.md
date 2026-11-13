@@ -133,7 +133,7 @@ command) and queried with `memoria`.
   a guide, not a compiler's analysis: the screen says so.
 
 `boardServer(root)` ([`src/run/board.mjs`](../../../engine/src/run/board.mjs)) builds the command: `process.execPath` +
-`engine/bin/opensoma.mjs mcp --root …`; inside Studio it adds `ELECTRON_RUN_AS_NODE=1` so Electron's executable runs as
+`engine/bin/opensoma.mjs mcp --root …`; inside opensoma it adds `ELECTRON_RUN_AS_NODE=1` so Electron's executable runs as
 Node and does not open another window. **All the steps** receive this server.
 
 ## Questions between roles and to the person
@@ -150,7 +150,7 @@ Node and does not open another window. **All the steps** receive this server.
 - **Local (stdio)**: `command`, `args`, `env`. **Remote (http)**: `url`, `headers`.
 - Secrets go as `${VARIABLE}`; the value is stored encrypted and injected into the process's environment (see
   [11](11-security-and-secrets.md)).
-- `auth: oauth` → the person connects from Studio → Integrations (`src/lib/mcp-oauth.mjs`); the token stays in
+- `auth: oauth` → the person connects from opensoma → Integrations (`src/lib/mcp-oauth.mjs`); the token stays in
   `.opensoma/oauth` and is passed as `Authorization: Bearer ${OPENSOMA_OAUTH_<NAME>}` (`withOAuthHeader`).
 - `auth: tool` → the service does not accept opensoma's login (Figma only registers clients on its list and answers
   403): **each tool signs in on its own** with `<tool> mcp login <name>` (Claude Code, Cursor, Codex), in a console that

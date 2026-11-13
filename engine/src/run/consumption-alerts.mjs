@@ -4,7 +4,7 @@ import { bigOutputs, collectConsumption, extractConsumption, summarize } from ".
 
 /**
  * Avisos de consumo raro durante una sesión: el motor los revisa al terminar cada paso y los deja como eventos
- * `consumption_alert` (los muestran la sesión en vivo del panel y el celular, y Studio avisa). Es agnóstico: compara
+ * `consumption_alert` (los muestran la sesión en vivo del panel y el celular, y opensoma avisa). Es agnóstico: compara
  * contra lo que suele gastar el mismo equipo en el mismo proyecto, sin saber de qué área es.
  *  - `salida_gigante`: un comando le devolvió más de 100 KB al agente en este paso (todo eso se paga en cada vuelta).
  *    Una vez por comando en la sesión: si se repite, ya está avisado.

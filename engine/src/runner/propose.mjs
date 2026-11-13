@@ -1,7 +1,7 @@
 import { c } from "../lib/ui.mjs";
 import { applySecrets } from "../lib/secrets.mjs";
 
-/** Corre el arquitecto de equipos sobre una propuesta de .opensoma/propuestas (Studio la crea y lanza esto). */
+/** Corre el arquitecto de equipos sobre una propuesta de .opensoma/propuestas (opensoma la crea y lanza esto). */
 export async function runPropose(projectRoot, id) {
   if (!id) {
     console.error(c.red("  Falta el id de la propuesta"));

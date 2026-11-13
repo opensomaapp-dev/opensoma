@@ -5,8 +5,8 @@ opensoma con la app del celular:
 
 - el **emulador de Android**, con la app;
 - el **puente** corriendo en la PC, en *modo prueba*;
-- **opensoma Studio** conectado a ese puente;
-- la **app** abierta en el emulador y vinculada a Studio con una cuenta de prueba.
+- **opensoma** conectado a ese puente;
+- la **app** abierta en el emulador y vinculada a opensoma con una cuenta de prueba.
 
 Sirve para desarrollar, para hacer demos y para probar cambios antes de publicarlos. Primero se explica cómo
 levantar cada parte **a mano**, entendiendo qué hace cada una. Al final, en la [sección 9](#9-opción-rápida-el-script),
@@ -40,7 +40,7 @@ está el **script** que hace todo de una vez.
 ┌──────────────────────────── tu PC ─────────────────────────────────────────────────────────────┐
 │                                                                                                 │
 │  ┌─────────────────────┐    adb reverse     ┌─────────────────────────┐   WebSocket   ┌───────────────────┐
-│  │ Emulador de Android │ ─── 127.0.0.1:8787 ─▶ │ Puente local (modo      │ ◀──────────── │ opensoma Studio   │
+│  │ Emulador de Android │ ─── 127.0.0.1:8787 ─▶ │ Puente local (modo      │ ◀──────────── │ opensoma   │
 │  │  └ Expo Go          │                    │ prueba) wrangler dev    │               │  └ panel (Next)   │
 │  │     └ app opensoma  │ ◀── código JS ───┐ │ puerto 8787             │               │  └ motor          │
 │  └─────────────────────┘                  │ └─────────────────────────┘               └───────────────────┘
@@ -57,16 +57,16 @@ está el **script** que hace todo de una vez.
 | **Emulador** | Un celular Android virtual (lo da Android Studio). Ahí corre la app | — | `emulator -avd <nombre>` |
 | **Puente local** | El mismo puente que se publica en Cloudflare, pero corriendo en tu PC con el simulador de Cloudflare (*wrangler dev*). En **modo prueba** no manda emails: el código de entrada aparece en su ventana | 8787 | `npx wrangler dev --port 8787 --var MODO_PRUEBA:1` |
 | **adb reverse** | Hace que, dentro del emulador, `127.0.0.1:8787` sea el puerto 8787 de **tu PC**. Sin esto, para el emulador "127.0.0.1" es él mismo y no encuentra el puente | — | `adb reverse tcp:8787 tcp:8787` |
-| **opensoma Studio** | La app de escritorio. Al abrir un proyecto arranca el **panel** (Next.js, en un puerto libre que elige solo) y se conecta al puente | elige uno | `npm start` en `desktop`, con `OPENSOMA_PUENTE` apuntando al puente local |
+| **opensoma** | La app de escritorio. Al abrir un proyecto arranca el **panel** (Next.js, en un puerto libre que elige solo) y se conecta al puente | elige uno | `npm start` en `desktop`, con `OPENSOMA_PUENTE` apuntando al puente local |
 | **Metro (Expo)** | El servidor de desarrollo de la app: le pasa el código a Expo Go en el emulador y lo recarga cuando cambiás algo | 8081 | `npx expo start` en `mobile/app`, con `EXPO_PUBLIC_PUENTE` apuntando al puente local |
 | **Expo Go** | La app de Expo que corre la app de opensoma sin instalarla. Expo la instala sola en el emulador la primera vez | — | La abre Expo al apretar `a` |
 
 **Las dos variables clave:**
 
-- `OPENSOMA_PUENTE=http://127.0.0.1:8787` → Studio usa el **puente local** en vez del publicado.
+- `OPENSOMA_PUENTE=http://127.0.0.1:8787` → opensoma usa el **puente local** en vez del publicado.
 - `EXPO_PUBLIC_PUENTE=http://127.0.0.1:8787` → la app usa el **puente local** en vez del publicado.
 
-Sin estas variables, Studio y la app usan el puente de opensoma publicado en Cloudflare. Ese manda los códigos por
+Sin estas variables, opensoma y la app usan el puente de opensoma publicado en Cloudflare. Ese manda los códigos por
 email de verdad.
 
 ---
@@ -77,14 +77,14 @@ email de verdad.
 
 | Programa | Para qué | Cómo verificar |
 |---|---|---|
-| **Node.js 22.6 o más nuevo** | Corre el motor, Studio, el panel, el puente y Expo | `node -v` |
+| **Node.js 22.6 o más nuevo** | Corre el motor, opensoma, el panel, el puente y Expo | `node -v` |
 | **Git** | Bajar y actualizar el código | `git --version` |
 | **Android Studio** | Trae el SDK de Android y el emulador | Se abre y muestra *Welcome to Android Studio* |
 | **VS Code** (opcional) | Editor; sus terminales sirven para todo esto | — |
 
 La instalación de Node y Git está en `docs/es/guia/01-preparar-windows.md`.
 
-> **Memoria:** el emulador usa unos 3 a 4 GB de RAM; Studio y el panel, otro tanto. Con 16 GB anda bien. Con 8 GB
+> **Memoria:** el emulador usa unos 3 a 4 GB de RAM; opensoma y el panel, otro tanto. Con 16 GB anda bien. Con 8 GB
 > va justo: cerrá lo que no uses.
 
 ### 2.2 Android Studio, el SDK y el celular virtual
@@ -136,7 +136,7 @@ comandos.
 
 ### 3.1 Instalar las dependencias de cada parte
 
-Cada parte tiene sus propias dependencias (motor, panel, Studio, puente y app). Un solo comando las instala todas:
+Cada parte tiene sus propias dependencias (motor, panel, opensoma, puente y app). Un solo comando las instala todas:
 
 ```powershell
 cd D:\Workspaces\opensoma
@@ -147,21 +147,21 @@ Repetilo cada vez que actualices el código con `git pull`, por si cambiaron las
 
 ### 3.2 Compilar el panel
 
-Con Studio cerrado:
+Con opensoma cerrado:
 
 ```powershell
 cd D:\Workspaces\opensoma
 npm run build:panel
 ```
 
-Studio usa el panel compilado, que es lo que encuentra en `panel\.next`. Después, cuando cambia el código del panel o
-del motor, Studio arma la versión nueva solo, en segundo plano ([Compilar y levantar](../desarrollo/compilar-y-levantar.md),
-sección 3.2). **Con Studio abierto, nunca compiles sobre `panel\.next`.**
+opensoma usa el panel compilado, que es lo que encuentra en `panel\.next`. Después, cuando cambia el código del panel o
+del motor, opensoma arma la versión nueva solo, en segundo plano ([Compilar y levantar](../desarrollo/compilar-y-levantar.md),
+sección 3.2). **Con opensoma abierto, nunca compiles sobre `panel\.next`.**
 
 ### 3.3 Un proyecto para probar
 
-Studio trabaja sobre un **proyecto**, una carpeta con un equipo de agentes. Para probar conviene uno que ya tenga una
-corrida hecha, por ejemplo `C:\Workspaces\prueba-documento`. Si no tenés ninguno, en Studio: **Abrir carpeta** → una
+opensoma trabaja sobre un **proyecto**, una carpeta con un equipo de agentes. Para probar conviene uno que ya tenga una
+corrida hecha, por ejemplo `C:\Workspaces\prueba-documento`. Si no tenés ninguno, en opensoma: **Abrir carpeta** → una
 carpeta vacía → **Inicializar**, y armá el equipo desde **Primeros pasos**.
 
 > No uses un proyecto real de un cliente para probar: usá una copia o una carpeta de prueba.
@@ -171,9 +171,9 @@ carpeta vacía → **Inicializar**, y armá el equipo desde **Primeros pasos**.
 ## 4. Levantar todo a mano, paso a paso
 
 Vas a usar **cinco terminales**. En VS Code: panel **Terminal** → botón **+** para cada una. Conviene ponerles
-nombre (clic derecho en la pestaña → *Rename*): `Emulador`, `Puente`, `adb`, `Studio`, `App`.
+nombre (clic derecho en la pestaña → *Rename*): `Emulador`, `Puente`, `adb`, `opensoma`, `App`.
 
-**El orden importa:** el emulador y el puente primero, después la conexión entre los dos, después Studio y por
+**El orden importa:** el emulador y el puente primero, después la conexión entre los dos, después opensoma y por
 último la app.
 
 ### 4.1 Terminal "Emulador": prender el celular virtual
@@ -226,15 +226,15 @@ Tiene que mostrar una línea con `tcp:8787 tcp:8787`.
 
 > **Repetilo cada vez que reinicies el emulador:** al apagarlo se pierde.
 
-### 4.4 Terminal "Studio": opensoma Studio con el puente local
+### 4.4 Terminal "opensoma": opensoma con el puente local
 
 ```powershell
 cd D:\Workspaces\opensoma\desktop
 $env:OPENSOMA_PUENTE="http://127.0.0.1:8787"; npm start
 ```
 
-- `$env:OPENSOMA_PUENTE=...` le dice a Studio que use el puente local. Vale solo para esta terminal.
-- `npm start` abre Studio desde el código (no la versión instalada).
+- `$env:OPENSOMA_PUENTE=...` le dice a opensoma que use el puente local. Vale solo para esta terminal.
+- `npm start` abre opensoma desde el código (no la versión instalada).
 
 Cuando abra:
 
@@ -269,14 +269,14 @@ email"**. Si ves la pantalla vieja, la que solo tiene el código QR, apretá **`
 
 La cuenta es solo de prueba: vive en el puente local y no tiene nada que ver con la publicada.
 
-### 5.1 En Studio
+### 5.1 En opensoma
 
 1. **Mobile** → escribí un email cualquiera, por ejemplo `prueba@opensoma.test` → **Enviarme el código**.
 2. En la terminal **"Puente"** aparece:
    ```
    [modo prueba] código para prueba@opensoma.test: 482913
    ```
-3. Escribí ese código en Studio → **Entrar**.
+3. Escribí ese código en opensoma → **Entrar**.
 
 **Verificación:** dice *"Entraste como prueba@opensoma.test. En la app del celular entrá con el mismo email y vas a
 ver esta PC."*
@@ -290,7 +290,7 @@ ver esta PC."*
 **Verificación:**
 
 - la app muestra el **Inicio** con el tablero de los proyectos de la PC;
-- en Studio → Mobile, en **Celulares vinculados** aparece el emulador (por ejemplo "Google sdk_gphone64").
+- en opensoma → Mobile, en **Celulares vinculados** aparece el emulador (por ejemplo "Google sdk_gphone64").
 
 > El código vence a los **10 minutos** y sirve **una sola vez**. Se pueden pedir **5 por hora** por email. Si te
 > pasás, usá otro email (`prueba2@opensoma.test`).
@@ -304,18 +304,18 @@ ver esta PC."*
 
 | Qué | Dónde | Qué tiene que pasar |
 |---|---|---|
-| Ver los proyectos | App → **Inicio** | El tablero de todos los proyectos de la PC (como el inicio de Studio), con las sesiones que están trabajando |
+| Ver los proyectos | App → **Inicio** | El tablero de todos los proyectos de la PC (como el inicio de opensoma), con las sesiones que están trabajando |
 | Ver las sesiones | **Inicio** → tocá un proyecto | La lista de sesiones del proyecto, con estado, tareas y costo |
 | Una sesión en vivo | Tocá una sesión | Estado, tareas, actividad (se actualiza sola) e informe de la entrega |
-| Aprobar | Una corrida que espera aprobación | **Aprobar y seguir** o **Pedir cambios**: en Studio la corrida sigue o vuelve a trabajar |
-| Consultas | App → **Consultas** | Las preguntas de los agentes. Al responder, en Studio la corrida sigue |
-| Orden nueva | App → **Nueva** (botón central) | Se crea una sesión en Studio, con especificación, equipo y de qué sesión parte si los elegís. **Ojo: pone a trabajar a los agentes de verdad y gasta uso de tus planes** |
+| Aprobar | Una corrida que espera aprobación | **Aprobar y seguir** o **Pedir cambios**: en opensoma la corrida sigue o vuelve a trabajar |
+| Consultas | App → **Consultas** | Las preguntas de los agentes. Al responder, en opensoma la corrida sigue |
+| Orden nueva | App → **Nueva** (botón central) | Se crea una sesión en opensoma, con especificación, equipo y de qué sesión parte si los elegís. **Ojo: pone a trabajar a los agentes de verdad y gasta uso de tus planes** |
 | Equipo y herramientas | App → **Más** | El equipo del proyecto y si alguna herramienta se quedó sin uso |
 | Arquitecto | App → **Más → Armar el equipo con IA** | Lista de propuestas; una nueva propuesta pone a trabajar al arquitecto (gasta uso) |
 | Vincular otra PC | App → **PCs** (al lado del nombre de la PC) → **Vincular otra PC** | Se suma a la lista; las que ya estaban siguen vinculadas y mandan avisos |
 | Cambiar de PC | App → **PCs** → elegí una | Pasa a mirar esa PC sin volver a vincular |
-| Desvincular | App → **Más → Desvincular** (la que mirás) o la **✕** en **PCs**, o Studio → Mobile → **Desvincular** | El celular deja de ver esa PC; las otras siguen |
-| Lista cerrada | — | Desde el celular no se puede abrir el Revisor, las terminales ni las claves (lo bloquea Studio) |
+| Desvincular | App → **Más → Desvincular** (la que mirás) o la **✕** en **PCs**, o opensoma → Mobile → **Desvincular** | El celular deja de ver esa PC; las otras siguen |
+| Lista cerrada | — | Desde el celular no se puede abrir el Revisor, las terminales ni las claves (lo bloquea opensoma) |
 
 **Probar una consulta sin gastar uso**, simulando la pregunta de un agente. En otra terminal, con una corrida
 existente:
@@ -326,7 +326,7 @@ node --input-type=module -e "import { askPerson } from 'file:///D:/Workspaces/op
 ```
 
 Cambiá `<id-de-la-corrida>` por uno de `.opensoma\runs`. La consulta aparece en la app (Consultas y la corrida) y en
-Studio. Después de probar, borrá la carpeta `.opensoma\runs\<id>\consultas` de esa corrida.
+opensoma. Después de probar, borrá la carpeta `.opensoma\runs\<id>\consultas` de esa corrida.
 
 **Los avisos push no se pueden probar en el emulador con Expo Go:** hacen falta la app instalada (APK) y las
 credenciales de FCM. Ver `docs/es/guia/09-celular-app.md`, sección 9.4.
@@ -337,7 +337,7 @@ credenciales de FCM. Ver `docs/es/guia/09-celular-app.md`, sección 9.4.
 
 ### Apagar a mano
 
-En cada terminal, **`Ctrl+C`**, en este orden: App, Studio (o cerrá su ventana), Puente. Por último cerrá el
+En cada terminal, **`Ctrl+C`**, en este orden: App, opensoma (o cerrá su ventana), Puente. Por último cerrá el
 emulador (su ventana o `Ctrl+C` en la terminal "Emulador").
 
 ### Apagar con el script
@@ -358,10 +358,10 @@ Remove-Item -Recurse -Force D:\Workspaces\opensoma\mobile\bridge\.wrangler\state
 
 Esto borra **solo** los datos del puente local de prueba. El puente publicado en Cloudflare no se toca.
 
-### Borrar la configuración de celular de Studio (id de PC, sesión)
+### Borrar la configuración de celular de opensoma (id de PC, sesión)
 
-Si querés que Studio arranque como una PC nueva: con Studio cerrado, borrá
-`%APPDATA%\opensoma Studio\movil.json`. Se vuelve a crear solo, con otro id.
+Si querés que opensoma arranque como una PC nueva: con opensoma cerrado, borrá
+`%APPDATA%\opensoma\movil.json`. Se vuelve a crear solo, con otro id.
 
 ### Borrar lo que guardó la app en el emulador
 
@@ -378,14 +378,14 @@ después **Salir de la cuenta**.
 | `adb` se queda colgado, o Expo no abre la app al apretar `a` | El emulador restauró un estado guardado y quedó trabado. Cerralo y prendelo **en frío**: `emulator -avd <nombre> -no-snapshot-load` (o Android Studio → Device Manager → ⋮ → **Cold Boot Now**) |
 | El emulador no arranca o va muy lento | Activá la **Plataforma del hipervisor de Windows** (2.2) y reiniciá. Cerrá programas pesados |
 | La terminal "Puente" dice que el puerto 8787 está ocupado | Quedó otro puente prendido. `Get-Process workerd \| Stop-Process` y repetí el 4.2 |
-| Studio → Mobile no pasa a **Conectado** | ¿La terminal "Puente" dice `Ready`? ¿Abriste Studio con `$env:OPENSOMA_PUENTE=...` **en la misma línea** que `npm start`? |
-| Studio muestra una versión vieja del panel | Esperá el aviso de versión nueva, o **Ver → Usar la versión nueva del panel** (3.2) |
+| opensoma → Mobile no pasa a **Conectado** | ¿La terminal "Puente" dice `Ready`? ¿Abriste opensoma con `$env:OPENSOMA_PUENTE=...` **en la misma línea** que `npm start`? |
+| opensoma muestra una versión vieja del panel | Esperá el aviso de versión nueva, o **Ver → Usar la versión nueva del panel** (3.2) |
 | En la app: **"Sin conexión a internet"** | Falta el `adb reverse` (4.3), o se reinició el emulador: repetilo |
 | La app muestra la **pantalla vieja** (solo QR) | `r` en la terminal "App"; si sigue, `Ctrl+C` y `npx expo start --clear`. Si sigue, cerrá Expo Go en el emulador y apretá `a` |
 | La app no usa el puente local (los códigos no aparecen en "Puente") | Arrancaste Expo sin `$env:EXPO_PUBLIC_PUENTE=...`. Repetí el 4.5 tal cual |
 | Al apretar `a`: *"Activity class … HomeActivity does not exist"*, o *"System UI isn't responding"* en el emulador | El emulador quedó trabado: apagalo, prendelo en frío (`-no-snapshot-load`), esperá la pantalla de inicio y apretá `a`. Si sigue: `adb uninstall host.exp.exponent` y `a` |
 | Al apretar `a`: "no hay ningún dispositivo" | El emulador todavía está arrancando: esperá la pantalla de inicio y apretá `a` de nuevo |
-| **"La PC no está conectada"** en la app | Estás mirando una PC vieja o con Studio cerrado: tocá **PCs** y elegí la que dice **Conectada** (la vieja la sacás con su **✕**) |
+| **"La PC no está conectada"** en la app | Estás mirando una PC vieja o con opensoma cerrado: tocá **PCs** y elegí la que dice **Conectada** (la vieja la sacás con su **✕**) |
 | **"Pediste muchos códigos"** | Límite de 5 por hora por email: usá otro email o esperá |
 | **"El código venció"** o **"Código incorrecto"** | Usá el **último** código que apareció en "Puente" (pedir uno nuevo anula el anterior) |
 | Expo avisa *"An update for expo is available"* | Se puede ignorar. Para actualizar: `npx expo install --fix` en `mobile/app` |
@@ -395,7 +395,7 @@ después **Salir de la cuenta**.
 
 ## 9. Opción rápida: el script
 
-Todo lo de la sección 4 (emulador, puente, adb reverse, Studio y la app) lo hace un solo script:
+Todo lo de la sección 4 (emulador, puente, adb reverse, opensoma y la app) lo hace un solo script:
 `mobile\run-local.ps1`.
 
 ### Requisitos
@@ -420,14 +420,14 @@ powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\run-local
 2. **Puente:** si no está corriendo ya, abre una ventana **"Puente (acá aparecen los códigos)"** con el puente local en modo prueba.
 3. **Conecta el emulador con la PC** (`adb reverse tcp:8787 tcp:8787`): reintenta hasta que Android esté listo, unos
    3 minutos como máximo. Si no puede, te muestra el comando para hacerlo a mano.
-4. **Studio:** abre una ventana **"Studio"** que arranca opensoma Studio con `OPENSOMA_PUENTE` apuntando al puente
+4. **opensoma:** abre una ventana **"opensoma"** que arranca opensoma con `OPENSOMA_PUENTE` apuntando al puente
    local.
 5. **App:** abre una ventana **"App"** que arranca Expo con `EXPO_PUBLIC_PUENTE` y `--clear`. Cuando el emulador
    muestre la pantalla de inicio, **apretá `a` en esa ventana** para abrir la app. No se abre sola a propósito: si el
    emulador todavía no respondía, Expo se cerraba entero.
 
 Cuando termina muestra **"Listo"** con los pasos que siguen. Desde ahí seguí con la
-[sección 5](#5-entrar-con-la-cuenta-de-prueba): en Studio abrí el proyecto y entrá con el email, y en la app, igual.
+[sección 5](#5-entrar-con-la-cuenta-de-prueba): en opensoma abrí el proyecto y entrá con el email, y en la app, igual.
 Los códigos aparecen en la ventana **"Puente"**.
 
 ### Si el script falla
@@ -453,14 +453,14 @@ powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\stop-loca
 ### Qué hace, en orden
 
 1. **App:** corta Expo / Metro (la ventana "App" o el `npx expo start` de tu terminal).
-2. **Studio:** cierra opensoma Studio (el de la carpeta `desktop`) y su panel.
+2. **opensoma:** cierra opensoma (el de la carpeta `desktop`) y su panel.
 3. **Puente:** corta el puente local (Wrangler y el simulador `workerd`).
 4. **Conexión emulador → PC:** quita el `adb reverse` del puerto 8787.
 5. **Emulador:** lo apaga (primero se lo pide por `adb`; si no responde, corta el proceso).
 
 Al final muestra **"Listo: todo apagado."** Cada parte dice ✓ si la apagó, o "no estaba corriendo".
 
-Solo corta procesos de **esta carpeta de opensoma** (Studio, `mobile\app`, `mobile\bridge`) y el emulador de
+Solo corta procesos de **esta carpeta de opensoma** (opensoma, `mobile\app`, `mobile\bridge`) y el emulador de
 Android. No toca otros programas de Node, otros paneles ni el puente publicado en Cloudflare.
 
 > Expo se reconoce por `expo start`: si tenés **otro** proyecto de Expo corriendo al mismo tiempo, también se corta.

@@ -1,4 +1,4 @@
-// Resumen de un proyecto para la pantalla de inicio de Studio (sesiones, tareas y consumo de los últimos días)
+// Resumen de un proyecto para la pantalla de inicio de opensoma (sesiones, tareas y consumo de los últimos días)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ test("projectOverview: cuenta sesiones y tareas; una 'running' sin proceso vivo 
   const root = mkdtempSync(join(tmpdir(), "soma-resumen-"));
   try {
     run(root, "a", { status: "done", team: "web", order: "Primera\nsegunda línea", createdAt: "2026-10-01T10:00:00Z", tasks: { "TASK-1": { status: "done" }, "TASK-2": { status: "done" } } });
-    // El pid 999999 no existe: Studio se cerró mientras trabajaba
+    // El pid 999999 no existe: opensoma se cerró mientras trabajaba
     run(root, "b", { status: "running", pid: 999999, team: "api", order: "Cortada", createdAt: "2026-10-02T10:00:00Z", tasks: { "TASK-3": { status: "running" } } });
     run(root, "c", { status: "waiting_approval", team: "api", order: "Espera", createdAt: "2026-10-03T10:00:00Z", tasks: {} });
     run(root, "d", { status: "running", pid: process.pid, team: "web", order: "Trabaja", createdAt: "2026-10-04T10:00:00Z", tasks: { "TASK-4": { status: "pending" } } });

@@ -1,7 +1,7 @@
 import type { Link } from './link';
 
 /**
- * Pedidos al panel de Studio a través del puente: el celular nunca habla directo con la PC. Studio decide qué se
+ * Pedidos al panel de opensoma a través del puente: el celular nunca habla directo con la PC. opensoma decide qué se
  * permite (lista cerrada) y contesta con lo mismo que contestaría el panel.
  */
 export class ApiError extends Error {
@@ -31,19 +31,19 @@ export async function request<T>(link: Link, metodo: 'GET' | 'POST' | 'DELETE', 
     return request<T>(link, metodo, ruta, cuerpo, false);
   }
   if (!res.ok) {
-    if (res.status === 401) throw new ApiError('Este celular ya no está vinculado. Vinculalo de nuevo desde Studio.', 401);
+    if (res.status === 401) throw new ApiError('Este celular ya no está vinculado. Vinculalo de nuevo desde opensoma.', 401);
     throw new ApiError(data?.message ?? data?.error ?? `Error ${res.status}`, res.status);
   }
   return data as T;
 }
 
-/** ¿La PC está conectada al puente? (Studio abierto). */
+/** ¿La PC está conectada al puente? (opensoma abierto). */
 export async function pcStatus(link: Link): Promise<{ enLinea: boolean; pc: string | null; proyecto: string | null }> {
   const res = await fetch(`${link.puente}/celular/estado?pc=${encodeURIComponent(link.pc)}`, {
     headers: { Authorization: `Bearer ${link.token}` },
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) throw new ApiError('Este celular ya no está vinculado. Vinculalo de nuevo desde Studio.', 401);
+  if (res.status === 401) throw new ApiError('Este celular ya no está vinculado. Vinculalo de nuevo desde opensoma.', 401);
   if (!res.ok) throw new ApiError(data.error ?? `Error ${res.status}`, res.status);
   return data;
 }

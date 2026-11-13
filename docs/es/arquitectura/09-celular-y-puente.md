@@ -1,13 +1,13 @@
 # 09 · Celular y puente
 
 ```
-celular (Expo) ──HTTPS──▶ puente (Cloudflare Worker) ◀──WebSocket (saliente)── Studio ──▶ panel del proyecto
+celular (Expo) ──HTTPS──▶ puente (Cloudflare Worker) ◀──WebSocket (saliente)── opensoma ──▶ panel del proyecto
                               │
                               └─ Expo Push ─▶ avisos al celular
 ```
 
-La PC **no abre puertos**: Studio se conecta hacia afuera al puente. El puente solo transporta; **qué se puede pedir
-lo decide Studio** con una lista cerrada.
+La PC **no abre puertos**: opensoma se conecta hacia afuera al puente. El puente solo transporta; **qué se puede pedir
+lo decide opensoma** con una lista cerrada.
 
 ## Puente (`mobile/bridge/`)
 
@@ -21,24 +21,24 @@ Cloudflare Worker con dos Durable Objects (`wrangler.toml`):
 Rutas principales (detalle en el encabezado de `src/index.js`):
 
 - `GET /pc/conectar?pc=ID` (WebSocket, `Bearer <secreto de la PC>`): la PC se conecta.
-- `POST /celular/vincular` con código de un solo uso (QR de Studio) → token del celular.
+- `POST /celular/vincular` con código de un solo uso (QR de opensoma) → token del celular.
 - `POST /celular/pedido` `{ metodo, ruta, cuerpo }` → se pasa a la PC, que lo contesta con su panel.
 - `/cuenta/*`: entrar con email + código (sin contraseñas) para ver las PCs de la cuenta y vincularse sin QR.
 
 Solo se guardan **hashes** de secretos y tokens. Desarrollo local y despliegue: [`docs/es/celular/`](../celular/).
 
 **La conexión de la PC va con la API de hibernación** (`state.acceptWebSocket`, `webSocketMessage`,
-`webSocketClose`): entre mensajes el `PcHub` se duerme y la conexión sigue abierta. El ping de Studio (cada 30 s) lo
-contesta Cloudflare solo (`setWebSocketAutoResponse`), sin despertarlo. Con `accept()` común cada Studio abierto
+`webSocketClose`): entre mensajes el `PcHub` se duerme y la conexión sigue abierta. El ping de opensoma (cada 30 s) lo
+contesta Cloudflare solo (`setWebSocketAutoResponse`), sin despertarlo. Con `accept()` común cada opensoma abierto
 mantenía su objeto despierto todo el día y el plan gratis se quedaba sin tiempo (*Exceeded allowed duration in
 Durable Objects free tier*): el puente dejaba de andar para todas las PCs hasta las 00:00 UTC. Como al despertarse no
 queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y no se guarda en el objeto.
 
-## Lado de Studio (`desktop/lib/mobile.cjs`)
+## Lado de opensoma (`desktop/lib/mobile.cjs`)
 
 - `createMobileLink(...)` mantiene el WebSocket, reintenta, recibe pedidos y los responde con el panel del proyecto.
 - `allowed(method, route, body)` = **la lista cerrada**: ver sesiones, tablero, equipo, consultas, chats y el
-  arquitecto; el resumen de todos los proyectos (`GET /api/mobile/summary`, lo arma Studio con
+  arquitecto; el resumen de todos los proyectos (`GET /api/mobile/summary`, lo arma opensoma con
   `projects-overview.mjs`), el consumo (`GET /api/observability` solo con `pagina`) y las herramientas; actuar
   sobre sesiones (aprobar, pedir cambios, retomar, detener, nueva orden y destrabarla: indicación, saltear una tarea,
   otra herramienta para un rol); el chat con un agente de una sesión (el de la
@@ -54,13 +54,13 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
 - El catálogo de herramientas de la app (`src/constants/tool-catalog.ts`, con su estado probada o experimental) se
   genera desde `engine/src/tools/catalog.mjs`: después de cambiar el catálogo, `node assets/tools/generate.mjs` desde
   `mobile/app`.
-- Sin un proyecto abierto en Studio, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
+- Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **Otras PCs de la cuenta (los «pisos»):** `floors(sesion)` lista las otras PCs de la cuenta y `floorRequest(...)`
   lee algo de una (solo `GET` de `allowed`): la primera vez esta PC se vincula como **visor** (`/cuenta/vincular` con
   la sesión de la PC) y guarda el token cifrado en `movil.json` (`visores`, por `main.cjs`); si el token deja de
   servir, se vincula de nuevo. Del otro lado, un `pedido` con `visor` que no sea `GET` se rechaza (el puente también
-  lo rechaza). Lo usan la Oficina (selector **Piso**, `panel/src/lib/floors.ts`) y el inicio de Studio (**Otros
+  lo rechaza). Lo usan la Oficina (selector **Piso**, `panel/src/lib/floors.ts`) y el inicio de opensoma (**Otros
   pisos**). Detalle: [puente, 3.7 bis](../celular/puente-opensoma.md).
 - Al agregar una función al celular, sumá su ruta a `allowed` **y** una prueba en `desktop/test/mobile.test.cjs`.
 - `run-watch.cjs` genera los avisos que salen como push.
@@ -70,7 +70,7 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
 Expo Router + React Native (ver `mobile/app/AGENTS.md`).
 
 ```
-src/app/(tabs)/        pestañas: index (inicio: tablero de todos los proyectos, como el de Studio, con las sesiones
+src/app/(tabs)/        pestañas: index (inicio: tablero de todos los proyectos, como el de opensoma, con las sesiones
                        en curso), new (orden nueva), questions (consultas), chat, more (más)
 src/app/sessions.tsx   lista de sesiones del proyecto
 src/app/run/           detalle de una sesión, preguntas, aprobar / pedir cambios / retomar (los botones se ocultan
@@ -95,7 +95,7 @@ src/constants/         tool-icons.ts y tool-catalog.ts (generados por assets/too
 **Varias PCs:** el celular guarda una lista de vínculos (`opensoma.vinculos` en SecureStore: `{ items, activa }`;
 la versión vieja `opensoma.vinculo`, de uno solo, se pasa sola la primera vez) y el proyecto elegido en cada PC
 (`opensoma.proyectos`). Cada vínculo es un celular distinto para el PcHub de esa PC, con su token: al abrir la app se
-registra el token de avisos en todas. Studio manda en cada aviso `datos.pc` (su id) y `pcNombre`, y el título
+registra el token de avisos en todas. opensoma manda en cada aviso `datos.pc` (su id) y `pcNombre`, y el título
 empieza con el nombre de la PC: al tocarlo, la app pasa a esa PC (`switchPc`) antes de abrir la corrida. Vincular de
 nuevo una PC que ya estaba reemplaza su token y borra el viejo en el puente. Desvincular borra solo esa PC.
 
@@ -117,11 +117,11 @@ observabilidad, puerta, rack, la sesión y el diario) y el chat son nativas, con
 `src/office/holo.tsx` (los colores del juego, no los de `theme.ts`). La pantalla va apaisada (`orientation:
 'landscape'` en su `Stack.Screen`; el resto de la app queda vertical con `orientation: 'portrait'`, y `app.json` deja
 las dos) y los `Modal` de encima declaran `supportedOrientations` (si no, iOS gira la pantalla al abrirlos). El chat es
-el de la sesión (`/api/runs/<id>/chat`): Studio lo deja leer, empezar, mandar y reintentar, nada más. Al entrar se
+el de la sesión (`/api/runs/<id>/chat`): opensoma lo deja leer, empezar, mandar y reintentar, nada más. Al entrar se
 pone en el estado de la sesión, como la del panel; sin ninguna en marcha muestra «Nueva sesión» (el formulario de la
 pestaña Nueva, `components/new-run-form.tsx`) y, frenada o esperándote, la barra y la ventana de **Cómo seguir**
 (`src/office/next-steps.tsx`: aprobar o pedir cambios, consultas con `QuestionCard`, retomar, detener y el
-diagnóstico de `?view=recovery` con indicación, saltear y otra herramienta: Studio permite `guide`, `skip` y `role`
+diagnóstico de `?view=recovery` con indicación, saltear y otra herramienta: opensoma permite `guide`, `skip` y `role`
 desde el celular). La consola (`src/office/console.tsx`) lee los eventos de la sesión de a poco (`?since=N`, cada 4 s) y los muestra con `describe`, como la pantalla de la sesión, más las consultas entre agentes y las devoluciones.
 Tocar un robot abre su **terminal** (`src/office/terminal.tsx`): un panel de vidrio al costado, del lado contrario al
 robot (la escena manda con lo tocado dónde fue, `onHit(hit, x)`), con las últimas líneas de `Actor.term` que viajan en

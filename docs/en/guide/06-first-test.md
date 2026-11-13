@@ -21,9 +21,9 @@ git clone https://github.com/malbarracin/wa-banking-channel
 cd C:\Workspaces\wa-banking-channel\services\wa-users-service
 ```
 
-Open the service in Studio: **Abrir carpeta…** (Open folder) →
+Open the service in opensoma: **Abrir carpeta…** (Open folder) →
 `C:\Workspaces\wa-banking-channel\services\wa-users-service`. The agents write the code **in this same folder**. The
-first time, Studio offers to prepare it: accept. It creates `.opensoma/` (board, specifications and library),
+first time, opensoma offers to prepare it: accept. It creates `.opensoma/` (board, specifications and library),
 `project.yaml`, `AGENTS.md` and writes the exclusions to `.git/info/exclude` (local: nothing of opensoma goes into the
 repository, and `.gitignore` is not touched).
 
@@ -60,7 +60,7 @@ the run and reminds you what to fill in (so the tech lead does not get stuck hal
 
 ## 6.3 Connect Notion (if the specification is there)
 
-In Studio, **Configuración → Integraciones → Notion → Conectar** (Settings → Integrations → Notion → Connect). The
+In opensoma, **Configuración → Integraciones → Notion → Conectar** (Settings → Integrations → Notion → Connect). The
 browser opens: authorize access to the specification's pages. The permission is saved in `.opensoma/` (outside the
 repository).
 
@@ -68,7 +68,7 @@ repository).
 
 ## 6.4 Review the team
 
-In Studio, **Equipos** (Teams): it has to list the 8 agents with their tool and model, for example:
+In opensoma, **Equipos** (Teams): it has to list the 8 agents with their tool and model, for example:
 
 ```
 analista       kiro · auto
@@ -86,7 +86,7 @@ In **Armar equipo** (Build team) you can change anything; for this test leave it
 ## 6.5 Check that everything is ready
 
 A check of everything needed, without spending anything: the project (git, identity, test command), each tool of the
-team with its session, the connections (Notion) and, if the team uses local models, Ollama. In Studio:
+team with its session, the connections (Notion) and, if the team uses local models, Ollama. In opensoma:
 **Sesiones → Nueva sesión → Revisar que esté todo listo** (Sessions → New session → Check that everything is ready). If
 something fails, it tells you what is missing and where to fix it.
 
@@ -130,7 +130,7 @@ does not start and tells you which files are changed.
 
 A small order, to measure without spending much:
 
-In Studio, **Sesiones → Nueva sesión** (Sessions → New session), or in the **Oficina** (Office):
+In opensoma, **Sesiones → Nueva sesión** (Sessions → New session), or in the **Oficina** (Office):
 
 - **Qué hay que construir** (What has to be built):
   `Agregar un endpoint GET /api/v1/users/search?email= que busque usuarios por email (coincidencia parcial, sin distinguir mayúsculas), con paginación y tests.`
@@ -146,7 +146,7 @@ Before starting, opensoma checks everything: tools installed and signed in, Olla
 the project's identity. If something is missing, it tells you exactly what and how to solve it, without spending
 anything. It also warns you if some plan is running low (for example, Claude at more than 80% of its 5-hour window).
 
-**How much is left in each plan:** on Studio's home screen, **Uso de los planes** (Plan usage): the percentage used of
+**How much is left in each plan:** on opensoma's home screen, **Uso de los planes** (Plan usage): the percentage used of
 Claude's and Codex's 5-hour window and week, when they renew and, at the current pace, at what time they would run out;
 Kiro's credits this month and how many it would be at the end of the month. It is filled in with the first step of
 each tool (it is what each one reports when it works).

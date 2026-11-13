@@ -445,7 +445,7 @@ vibe --setup
 ```
 
 It stores it in the system keychain (Credential Manager on Windows). Another option is to enter it in **opensoma →
-Configuración → Claves** (Settings → Keys) as `MISTRAL_API_KEY`; that way Studio shows "API key" as the account.
+Configuración → Claves** (Settings → Keys) as `MISTRAL_API_KEY`; that way opensoma shows "API key" as the account.
 
 **Check:**
 
@@ -514,14 +514,14 @@ opensoma asks it in the order of each step.
 ## Switch accounts
 
 To see which account each tool is using, sign out and sign in with another one, see
-[10. Switch accounts in each tool](10-switch-account.md). Each tool's account is also shown in Studio (the home
+[10. Switch accounts in each tool](10-switch-account.md). Each tool's account is also shown in opensoma (the home
 screen, the panel's Home and **Configuración → Herramientas de IA**, Settings → AI tools).
 
 ---
 
 ## Other tools
 
-opensoma supports more than 30 tools. Studio's home screen shows them all: the ones you have not installed appear
+opensoma supports more than 30 tools. opensoma's home screen shows them all: the ones you have not installed appear
 dimmed and, if you click one, it shows you how to install it and how to sign in. As we test them, they are added to
 this document.
 
@@ -529,14 +529,14 @@ this document.
 
 ## ✔ Step 3 check
 
-**1. That each one has a session.** Open Studio: the home screen (and **Herramientas**, Tools, in the panel) shows all
+**1. That each one has a session.** Open opensoma: the home screen (and **Herramientas**, Tools, in the panel) shows all
 the installed tools with their status (**lista**, ready, or **sin sesión**, no session) and **the account** (the
 email) each one is using. If one says "sin sesión", repeat its **Sign in** step.
 
 Once you have a project with its team (documents 5 and 6), **Revisar que esté todo listo** (Check that everything is
 ready, in **Sesiones → Nueva sesión**) checks the tools that team uses and tells you how to fix what is missing.
 
-**2. That they answer.** In Studio, **Herramientas**: each tool shows the models it has (opensoma asks it). There have
+**2. That they answer.** In opensoma, **Herramientas**: each tool shows the models it has (opensoma asks it). There have
 to be models in **claude-code**, **codex**, **opencode**, **cursor** and **kiro**. Kilo Code and MiMo Code list
 theirs; CodeBuddy, Qoder, GitHub Copilot and the others in the catalog (Antigravity, Qwen Code, Mistral Vibe) show
 **auto**: Antigravity's models are seen with `agy models`. If one says "no instalada" (not installed), check its

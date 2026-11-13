@@ -41,7 +41,7 @@ What each one allows:
 
 ## 2. Connect
 
-1. Studio → **Integraciones** (Integrations) → **Google** → **Google Calendar** → **Agregar** (Add).
+1. opensoma → **Integraciones** (Integrations) → **Google** → **Google Calendar** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the roles that need it → **Guardar** (Save; at the top).
 3. If it is the first Google one, in **Cuenta** (Account) load the **ID de cliente** (Client ID) and the **Secreto del
    cliente** (Client secret) (see the client's document, step 5). If you already loaded them for another one, they
@@ -49,7 +49,7 @@ What each one allows:
 4. **Conectar con Google Calendar** (Connect with Google Calendar) → Google opens in your browser → choose the account → **Continue** → tick
    the permissions → **Continue**. With an *External* audience, Google warns that it did not verify the app:
    **Continue** (it is yours).
-5. The browser shows *google-calendar quedó conectado* (google-calendar is connected). Go back to Studio: the card appears in green
+5. The browser shows *google-calendar quedó conectado* (google-calendar is connected). Go back to opensoma: the card appears in green
    (**Conectado**, Connected).
 
 ## 3. Test

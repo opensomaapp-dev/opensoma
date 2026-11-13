@@ -26,7 +26,7 @@ which Notion specification, which Penpot design and which order to give it.
 | What | For what | Where it is explained |
 |-----|----------|----------------------|
 | Node, Git, Java and Maven | The backend is Java (Spring) and the web and the app, Node | [1. Prepare Windows](01-prepare-windows.md) |
-| opensoma Studio | The program | [2. Install opensoma](02-install-opensoma.md) |
+| opensoma | The program | [2. Install opensoma](02-install-opensoma.md) |
 | Claude Code, Codex and Cursor, signed in | The teams' agents (Kiro and Copilot, optional) | [3. Install the agents](03-agents.md) |
 | **Docker Desktop**, open | The last two steps (start everything and test it) | https://www.docker.com/products/docker-desktop |
 
@@ -46,7 +46,7 @@ Copy the `.zip` files from `opensoma-packs` to the other PC (they are the ones t
 
 1. Create the folder (for example `C:\Workspaces\meridian`) and inside it `git init` with a first commit (a
    `README.md` is enough). opensoma works each session on its own branch.
-2. In Studio: **Abrir carpeta…** (Open folder) → the folder. If it asks, let it prepare it.
+2. In opensoma: **Abrir carpeta…** (Open folder) → the folder. If it asks, let it prepare it.
 3. **Packs → Importar** (Import) each of the five `.zip` files.
 4. **Datos del proyecto** (Project data, in Sessions): fill in what the packs ask for (product name, folders…).
 5. **Integrations:**

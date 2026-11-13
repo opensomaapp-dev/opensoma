@@ -28,7 +28,7 @@ an HTTP request.
 
 ## 2. Connect it in opensoma
 
-1. Studio → **Integraciones** (Integrations) → **Automatizaciones** (Automations) → **n8n (flujos y webhooks)** →
+1. opensoma → **Integraciones** (Integrations) → **Automatizaciones** (Automations) → **n8n (flujos y webhooks)** →
    **Agregar** (Add).
 2. Tick the agents that can use it → **Guardar** (Save; at the top).
 3. On the card, at the bottom: **Agregar flujo** (Add flow) and fill in:

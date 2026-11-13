@@ -9,7 +9,7 @@ import { tr } from "@/i18n/text";
 
 /**
  * Terminales del proyecto, abajo del Revisor (como en un editor): PowerShell en Windows, en la carpeta del proyecto,
- * para levantar la aplicación o correr los tests. Las mantiene Studio: siguen vivas al salir de la pantalla y se
+ * para levantar la aplicación o correr los tests. Las mantiene opensoma: siguen vivas al salir de la pantalla y se
  * vuelven a enganchar al volver.
  */
 
@@ -142,7 +142,7 @@ export function TerminalPanel({
       </div>
       <div className="relative min-h-0 flex-1 bg-black">
         {!api ? (
-          <p className="p-4 text-ui text-ink-muted">{tr("Las terminales funcionan dentro de opensoma Studio (la app de escritorio).")}</p>
+          <p className="p-4 text-ui text-ink-muted">{tr("Las terminales funcionan dentro de opensoma (la app de escritorio).")}</p>
         ) : (
           state.shells.map((s) => (
             <div key={s.key} className={cn("absolute inset-0 p-1", state.active === s.key ? "" : "invisible")}>
@@ -155,7 +155,7 @@ export function TerminalPanel({
   );
 }
 
-/** xterm.js enganchado a una terminal de Studio (node-pty). */
+/** xterm.js enganchado a una terminal de opensoma (node-pty). */
 function ShellView({ sessionKey, visible }: { sessionKey: string; visible: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const fitRef = useRef<(() => void) | null>(null);

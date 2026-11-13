@@ -16,10 +16,10 @@ const deviceName = () => [Device.manufacturer, Device.modelName].filter(Boolean)
 
 /**
  * Bienvenida y vinculación. Lo normal: entrar con la cuenta de opensoma (email y código) y elegir la PC. Otra forma:
- * escanear el código QR de Studio → Mobile (o pegar el texto de vinculación).
+ * escanear el código QR de opensoma → Mobile (o pegar el texto de vinculación).
  */
 export default function Vincular() {
-  // Lo normal: escanear el QR de Studio. El email (cuenta de opensoma) queda como otra forma
+  // Lo normal: escanear el QR de opensoma. El email (cuenta de opensoma) queda como otra forma
   const [mode, setMode] = useState<'cuenta' | 'qr'>('qr');
   const { adding, setAdding } = useSession();
   return (
@@ -38,7 +38,7 @@ export default function Vincular() {
       <Row style={{ justifyContent: 'center', gap: 6, flexWrap: 'nowrap', paddingHorizontal: Space.lg }}>
         <Ionicons name="lock-closed" size={12} color={C.faint} />
         <T kind="faint" style={{ textAlign: 'center' }}>
-          Tu PC no abre puertos. Studio decide qué se puede hacer desde acá.
+          Tu PC no abre puertos. opensoma decide qué se puede hacer desde acá.
         </T>
       </Row>
     </Screen>
@@ -150,7 +150,7 @@ function AccountFlow() {
           {!sent ? (
             <>
               <T kind="h2">Entrá con tu email</T>
-              <T kind="muted">El mismo con el que entraste en opensoma Studio → Mobile. Te llega un código de 6 dígitos, sin contraseñas.</T>
+              <T kind="muted">El mismo con el que entraste en opensoma → Mobile. Te llega un código de 6 dígitos, sin contraseñas.</T>
               <Field value={email} onChangeText={setEmail} placeholder="tu@email.com" icon="mail" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" />
               <Btn
                 title="Enviarme el código"
@@ -209,8 +209,8 @@ function AccountFlow() {
       <Card>
         <Steps step={3} />
         <T kind="h2">Elegí tu PC</T>
-        <T kind="muted">PCs donde entraste con {account.email} en opensoma Studio.</T>
-        {pcs && !pcs.length ? <T>Todavía no hay ninguna. En tu PC abrí opensoma Studio → Mobile, entrá con este mismo email y tocá Actualizar.</T> : null}
+        <T kind="muted">PCs donde entraste con {account.email} en opensoma.</T>
+        {pcs && !pcs.length ? <T>Todavía no hay ninguna. En tu PC abrí opensoma → Mobile, entrá con este mismo email y tocá Actualizar.</T> : null}
         {pcs?.map((pc) => (
           <Touch key={pc.id} disabled={busy} onPress={() => run(async () => (tap('success'), setLink(await linkPc(account, pc))))}>
             <View style={{ borderRadius: Radius.md, padding: Space.md, gap: 4, backgroundColor: pc.enLinea ? 'rgba(52,211,153,0.07)' : C.glass, borderWidth: 1, borderColor: pc.enLinea ? 'rgba(52,211,153,0.35)' : C.glassBorder }}>
@@ -219,7 +219,7 @@ function AccountFlow() {
                   <Ionicons name="desktop" size={18} color={pc.enLinea ? C.ok : C.faint} />
                   <T style={{ fontWeight: '800' }}>{pc.nombre}</T>
                 </Row>
-                <Badge label={links.some((l) => l.pc === pc.id) ? 'Ya vinculada' : pc.enLinea ? 'Conectada' : 'Studio cerrado'} tone={pc.enLinea ? 'ok' : 'neutral'} />
+                <Badge label={links.some((l) => l.pc === pc.id) ? 'Ya vinculada' : pc.enLinea ? 'Conectada' : 'opensoma cerrado'} tone={pc.enLinea ? 'ok' : 'neutral'} />
               </Row>
               {pc.proyecto ? <T kind="muted">Proyecto: {pc.proyecto}</T> : null}
               {pc.desde ? <T kind="faint">Entró con tu cuenta el {new Date(pc.desde).toLocaleDateString('es-AR')}</T> : null}
@@ -263,7 +263,7 @@ function Steps({ step }: { step: number }) {
   );
 }
 
-/** Código QR de Studio → Mobile (o el texto de vinculación pegado). */
+/** Código QR de opensoma → Mobile (o el texto de vinculación pegado). */
 function QrFlow() {
   const { setLink, adding } = useSession();
   const [permission, requestPermission] = useCameraPermissions();
@@ -282,7 +282,7 @@ function QrFlow() {
     const p = parsePairing(raw);
     if (!p) {
       tap('warning');
-      setError('Ese código no es de opensoma Studio. Abrí la pantalla Mobile en Studio y escaneá el QR que muestra.');
+      setError('Ese código no es de opensoma. Abrí la pantalla Mobile en opensoma y escaneá el QR que muestra.');
       return;
     }
     setBusy(true);
@@ -305,9 +305,9 @@ function QrFlow() {
   return (
     <Appear index={1}>
       <Card>
-        <T kind="h2">Escaneá el código de Studio</T>
+        <T kind="h2">Escaneá el código de opensoma</T>
         <T kind="muted">
-          En {adding ? 'la otra' : 'tu'} PC abrí opensoma Studio → Mobile: el código aparece ahí, grande.{adding ? ' Las PCs que ya tenés siguen vinculadas.' : ''}
+          En {adding ? 'la otra' : 'tu'} PC abrí opensoma → Mobile: el código aparece ahí, grande.{adding ? ' Las PCs que ya tenés siguen vinculadas.' : ''}
         </T>
         {!permission ? null : !permission.granted ? (
           <Btn title="Permitir la cámara" icon="camera" onPress={requestPermission} />

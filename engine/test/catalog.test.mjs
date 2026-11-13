@@ -24,7 +24,7 @@ test("catálogo: ids únicos, datos completos y estados coherentes", () => {
   assert.ok(GENERIC_TOOL_IDS.length >= 25, "más de 25 agentes además de los propios");
 });
 
-test("logos: los del catálogo están en Studio y en el panel (los mismos), y el panel los conoce", async () => {
+test("logos: los del catálogo están en opensoma y en el panel (los mismos), y el panel los conoce", async () => {
   const { existsSync, readdirSync, readFileSync } = await import("node:fs");
   // Las pruebas del motor corren desde engine/: la app y el panel están al lado
   const studio = "../desktop/ui/tools";
@@ -34,7 +34,7 @@ test("logos: los del catálogo están en Studio y en el panel (los mismos), y el
   assert.ok(ids.length >= 15, "la mayoría tiene logo");
   for (const id of ids) {
     assert.ok(existsSync(`${panel}/${id}.svg`), `${id}: falta en el panel`);
-    assert.equal(readFileSync(`${panel}/${id}.svg`, "utf8"), readFileSync(`${studio}/${id}.svg`, "utf8"), `${id}: distinto en Studio y en el panel`);
+    assert.equal(readFileSync(`${panel}/${id}.svg`, "utf8"), readFileSync(`${studio}/${id}.svg`, "utf8"), `${id}: distinto en opensoma y en el panel`);
     assert.doesNotMatch(readFileSync(`${studio}/${id}.svg`, "utf8"), /<script|\son\w+=/i, `${id}: SVG con código`);
   }
   const icon = readFileSync("../panel/src/components/runs/ToolIcon.tsx", "utf8");

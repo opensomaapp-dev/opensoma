@@ -31,7 +31,7 @@ app, cómo probar que los avisos lleguen y qué hacer si no llegan.
 ## 1. Cómo viaja un aviso
 
 ```
- Corrida en tu PC                Studio                       Puente (Cloudflare)          Expo Push           Google (FCM)        Celular
+ Corrida en tu PC                opensoma                       Puente (Cloudflare)          Expo Push           Google (FCM)        Celular
 ┌──────────────────┐  evento  ┌──────────────┐  "aviso"   ┌────────────────────┐  HTTPS  ┌───────────┐  FCM V1 ┌────────────┐  push ┌─────────┐
 │ events.jsonl:    │ ───────▶ │ run-watch    │ ─────────▶ │ PcHub: a cada      │ ──────▶ │ exp.host  │ ──────▶ │ Firebase   │ ────▶ │ app     │
 │ gate, consulta,  │          │ (vigila los  │ WebSocket  │ celular con token  │         │ (servicio │         │ Cloud      │       │ opensoma│
@@ -41,7 +41,7 @@ app, cómo probar que los avisos lleguen y qué hacer si no llegan.
 
 1. El **motor** escribe lo que pasa en `.opensoma/runs/<corrida>/events.jsonl`: una aprobación pendiente (`gate`), una
    consulta (`person_question`), el fin de la corrida (`run_status`)…
-2. **Studio** vigila las corridas de todos los proyectos recientes (`desktop/lib/run-watch.cjs`) y le manda al puente un
+2. **opensoma** vigila las corridas de todos los proyectos recientes (`desktop/lib/run-watch.cjs`) y le manda al puente un
    mensaje `aviso`.
 3. El **puente** (Durable Object `PcHub`) le pide a **Expo Push** que lo mande a cada celular vinculado que activó los
    avisos. Para eso usa el **token de avisos** de cada celular.
@@ -208,9 +208,9 @@ Los armados también se ven en https://expo.dev/accounts/opensoma-app/projects/o
 
 ## 8. Vincular el celular y activar los avisos
 
-### 8.1 Studio con el puente publicado
+### 8.1 opensoma con el puente publicado
 
-La app instalada usa el **puente publicado** (`https://opensoma-puente.opensoma-app.workers.dev`). Studio tiene que
+La app instalada usa el **puente publicado** (`https://opensoma-puente.opensoma-app.workers.dev`). opensoma tiene que
 usar el mismo: abrirlo **sin** variables.
 
 ```powershell
@@ -218,7 +218,7 @@ cd D:\Workspaces\opensoma\desktop
 npm start
 ```
 
-Studio → abrir el proyecto → **Mobile**: tiene que decir **Conectado**.
+opensoma → abrir el proyecto → **Mobile**: tiene que decir **Conectado**.
 
 > Si había un entorno de prueba local levantado, antes:
 > `powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\stop-local.ps1`.
@@ -228,7 +228,7 @@ Studio → abrir el proyecto → **Mobile**: tiene que decir **Conectado**.
 Mientras el puente publicado no tenga la clave de Resend (ver `docs/es/celular/puente-opensoma.md`, sección 6), el
 ingreso con email no funciona. Se vincula con el **código QR**:
 
-1. Studio → **Vincular celular…** (en el inicio) o **Mobile** (dentro de un proyecto): el código QR aparece ahí, grande.
+1. opensoma → **Vincular celular…** (en el inicio) o **Mobile** (dentro de un proyecto): el código QR aparece ahí, grande.
 2. App **opensoma** → **Permitir la cámara** → escanear el QR de la pantalla.
 
 ### 8.3 Activar los avisos
@@ -245,18 +245,18 @@ manda al puente (`POST /celular/push`). La app también lo intenta sola cada vez
 
 ### 9.1 Prueba rápida (sin agentes, sin gasto)
 
-Con Studio abierto (puente publicado) y el celular vinculado con los avisos activos:
+Con opensoma abierto (puente publicado) y el celular vinculado con los avisos activos:
 
 ```powershell
 node D:\Workspaces\opensoma\mobile\test-notification.mjs C:\Workspaces\prueba-documento
 ```
 
-- Crea en ese proyecto una corrida de prueba, espera 10 segundos (para que Studio la vea) y le agrega una "aprobación
+- Crea en ese proyecto una corrida de prueba, espera 10 segundos (para que opensoma la vea) y le agrega una "aprobación
   pendiente". A los 15 segundos la borra: no queda nada.
 - En el celular tiene que llegar **"Aprobación pendiente"** con el texto *"Este es un aviso de prueba de opensoma…"*.
-  Si tenés otro proyecto abierto en Studio, el título empieza con el nombre del proyecto.
+  Si tenés otro proyecto abierto en opensoma, el título empieza con el nombre del proyecto.
 - **Probalo con la app cerrada y el celular bloqueado:** es la prueba de verdad.
-- El proyecto tiene que estar entre los recientes de Studio (haberlo abierto alguna vez).
+- El proyecto tiene que estar entre los recientes de opensoma (haberlo abierto alguna vez).
 - Tocar ese aviso abre una corrida que ya no existe: es normal en la prueba.
 
 ### 9.2 Prueba de punta a punta (con agentes)
@@ -291,7 +291,7 @@ gastar ese equipo).
 
 El arquitecto y el equipo usan los planes de las herramientas (Claude, Codex…). Con un equipo chico es poco.
 
-### 9.4 Probar sin Studio (directo a Expo)
+### 9.4 Probar sin opensoma (directo a Expo)
 
 Para saber si el problema está en Expo/Firebase o en opensoma, se puede mandar un aviso directo a un token con la
 herramienta de Expo: https://expo.dev/notifications. Hace falta el token del celular (`ExponentPushToken[…]`); hoy la app
@@ -308,7 +308,7 @@ no lo muestra. Si con esa herramienta llega, Expo y Firebase están bien.
 | Dice **"No diste permiso"** | Ajustes del celular → Apps → opensoma → Notificaciones → activar |
 | Dice **"falta el proyecto de EAS"** | El APK se armó sin `projectId` en `app.json`. Revisar la sección 5 y armar de nuevo |
 | Dice **"No se pudieron activar los avisos: …"** | Sin internet, o problema con las credenciales. Revisar la sección 6 (FCM V1 cargada) y que el paquete sea `com.opensoma.app` en todos lados |
-| El script de prueba corre pero **no llega nada** | 1) ¿Studio abierto y **Conectado** al puente publicado? 2) ¿El celular aparece en Studio → Mobile → Celulares vinculados? 3) ¿Activaste los avisos en ese celular? 4) ¿El proyecto está entre los recientes de Studio? 5) ¿El celular tiene las notificaciones de opensoma activadas y no está en "No molestar"? |
+| El script de prueba corre pero **no llega nada** | 1) ¿opensoma abierto y **Conectado** al puente publicado? 2) ¿El celular aparece en opensoma → Mobile → Celulares vinculados? 3) ¿Activaste los avisos en ese celular? 4) ¿El proyecto está entre los recientes de opensoma? 5) ¿El celular tiene las notificaciones de opensoma activadas y no está en "No molestar"? |
 | Llegan con la app abierta pero no cerrada | Ajustes → Apps → opensoma → **Batería → Sin restricciones** (algunas marcas, como Xiaomi o Samsung, cortan las apps en segundo plano) |
 | El armado falla con *"Project config: owner…"* | Falta `"owner": "opensoma-app"` en `app.json` |
 | El armado falla con algo de `google-services.json` | El archivo no está en `mobile/app` o el `.easignore` de la raíz del repositorio lo excluye. Tiene que estar en la carpeta y no en `.easignore` |
@@ -359,5 +359,5 @@ Todos en `D:\Workspaces\opensoma\mobile\app`, salvo que se indique otra carpeta.
 | `npx eas-cli@latest credentials` | Ver y cargar credenciales: clave FCM V1, keystore |
 | `npx eas-cli@latest build --profile preview --platform android` | Armar el APK |
 | `npx eas-cli@latest build:list` | Ver los armados anteriores |
-| `node D:\Workspaces\opensoma\mobile\test-notification.mjs <proyecto>` | Aviso de prueba al celular, sin agentes (Studio abierto) |
-| `npm start` (en `D:\Workspaces\opensoma\desktop`) | Studio con el puente publicado |
+| `node D:\Workspaces\opensoma\mobile\test-notification.mjs <proyecto>` | Aviso de prueba al celular, sin agentes (opensoma abierto) |
+| `npm start` (en `D:\Workspaces\opensoma\desktop`) | opensoma con el puente publicado |

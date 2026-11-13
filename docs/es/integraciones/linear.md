@@ -23,10 +23,10 @@ que vos tenés acceso.
 
 ## 1. Conectar
 
-1. Studio → **Integraciones** → **Desarrollo y documentación** → **Linear** → **Agregar**.
+1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Linear** → **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 3. **Conectar con Linear** → se abre Linear en tu navegador → entrá → elegí el workspace → **Autorizar**.
-4. Volvé a Studio: la tarjeta aparece en verde (**Conectado**).
+4. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).
 
 
 ## 2. Probar

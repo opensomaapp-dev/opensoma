@@ -232,7 +232,7 @@ export function cursorPluginUrls(home = homedir()) {
 }
 
 let pluginUrlsCache = null;
-/** Se vuelve a mirar cada minuto (la persona puede instalar o sacar plugins con Studio abierto). */
+/** Se vuelve a mirar cada minuto (la persona puede instalar o sacar plugins con opensoma abierto). */
 function cachedPluginUrls() {
   // En las pruebas (node --test) no se mira el Cursor real de la PC: el resultado no depende de qué tenga instalado
   if (process.env.NODE_TEST_CONTEXT) return new Set();

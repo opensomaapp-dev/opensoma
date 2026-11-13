@@ -1,5 +1,5 @@
 /**
- * Puente de opensoma: conecta Studio (que corre en la PC de la persona) con la app del celular, sin abrir puertos
+ * Puente de opensoma: conecta opensoma (que corre en la PC de la persona) con la app del celular, sin abrir puertos
  * en la PC. La PC se conecta hacia afuera por WebSocket; el celular hace pedidos HTTP que el puente le pasa a la PC
  * y le devuelve la respuesta. Los avisos que manda la PC salen como notificaciones push (Expo Push) a los celulares
  * vinculados.
@@ -75,7 +75,7 @@ async function toAccount(req, env, url) {
   return env.CUENTA.get(env.CUENTA.idFromName(id)).fetch(req);
 }
 
-/** Lo que Studio sabe de cada dispositivo vinculado (sin el token): `visor` si es otra PC que solo mira. */
+/** Lo que opensoma sabe de cada dispositivo vinculado (sin el token): `visor` si es otra PC que solo mira. */
 const listed = (p) => ({ id: p.id, nombre: p.nombre, desde: p.desde, ...(p.visor ? { visor: true } : {}) });
 
 export class PcHub {
@@ -84,13 +84,13 @@ export class PcHub {
     this.env = env;
     this.pending = new Map(); // id de pedido → { resolve, timer }
     this.seq = 0;
-    // El ping de Studio (cada 30 s) lo contesta Cloudflare sin despertar al objeto
+    // El ping de opensoma (cada 30 s) lo contesta Cloudflare sin despertar al objeto
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"tipo":"ping"}', '{"tipo":"pong"}'));
   }
 
   /**
    * La conexión de la PC. Va con la API de hibernación: entre mensajes el objeto se duerme y la conexión sigue abierta.
-   * Con `accept()` común el objeto quedaba despierto todo el día por cada Studio abierto y el plan gratis de Cloudflare
+   * Con `accept()` común el objeto quedaba despierto todo el día por cada opensoma abierto y el plan gratis de Cloudflare
    * se quedaba sin tiempo ("Exceeded allowed duration in Durable Objects free tier"): el puente dejaba de andar para
    * todos hasta el otro día. Al despertarse no queda nada en memoria: la conexión se pide al runtime.
    */
@@ -260,10 +260,10 @@ export class PcHub {
   async pair(req) {
     const { codigo, nombre, push } = await req.json().catch(() => ({}));
     const p = await this.state.storage.get("pairing");
-    if (!p || Date.now() > p.vence) return json({ error: "No hay un código de vinculación vigente: generá uno nuevo en Studio" }, 410);
+    if (!p || Date.now() > p.vence) return json({ error: "No hay un código de vinculación vigente: generá uno nuevo en opensoma" }, 410);
     if (p.intentos >= MAX_PAIR_TRIES) {
       await this.state.storage.delete("pairing");
-      return json({ error: "Demasiados intentos: generá un código nuevo en Studio" }, 429);
+      return json({ error: "Demasiados intentos: generá un código nuevo en opensoma" }, 429);
     }
     if (!sameText(String(codigo ?? "").toUpperCase().replace(/\s|-/g, ""), p.codigo)) {
       await this.state.storage.put("pairing", { ...p, intentos: p.intentos + 1 });
@@ -315,16 +315,16 @@ export class PcHub {
     try {
       if (this.socket && this.socket.readyState === 1) this.socket.send(text);
     } catch {
-      /* se perdió la conexión: Studio pide el estado al reconectarse */
+      /* se perdió la conexión: opensoma pide el estado al reconectarse */
     }
   }
 
   /** Pasa el pedido del celular a la PC y espera su respuesta. */
   async forward(req, phone) {
-    if (!this.socket) return json({ error: "La PC no está conectada (¿Studio está abierto?)" }, 503);
+    if (!this.socket) return json({ error: "La PC no está conectada (¿opensoma está abierto?)" }, 503);
     const { metodo, ruta, cuerpo } = await req.json().catch(() => ({}));
     if (typeof ruta !== "string" || !ruta.startsWith("/")) return json({ error: "Pedido inválido" }, 400);
-    // Otra PC vinculada como visor solo mira (Studio también lo controla)
+    // Otra PC vinculada como visor solo mira (opensoma también lo controla)
     const method = String(metodo ?? "GET").toUpperCase();
     if (phone.visor && method !== "GET") return json({ error: "Desde otra PC solo se puede mirar" }, 403);
     const id = `${Date.now().toString(36)}-${++this.seq}`;

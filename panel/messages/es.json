@@ -68,7 +68,7 @@
         "es": "español",
         "en": "inglés"
       },
-      "help": "Ahora: {current}. Cambia el panel, el inicio de Studio y los avisos. Lo que todavía no está traducido se ve en español.",
+      "help": "Ahora: {current}. Cambia el panel, el inicio de opensoma y los avisos. Lo que todavía no está traducido se ve en español.",
       "error": "No se pudo guardar el idioma"
     },
     "appearance": {

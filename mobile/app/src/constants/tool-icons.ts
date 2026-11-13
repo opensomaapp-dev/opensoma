@@ -1,5 +1,5 @@
 // Generado por assets/tools/generate.mjs: no editar a mano.
-// Logos de las herramientas de IA (id → imagen). Origen: desktop/ui/tools (los mismos de Studio).
+// Logos de las herramientas de IA (id → imagen). Origen: desktop/ui/tools (los mismos de opensoma).
 
 export const TOOL_ICONS: Record<string, number> = {
   'claude-code': require('../../assets/tools/claude-code.png'),

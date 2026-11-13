@@ -17,7 +17,7 @@ import { getAccessToken } from "../lib/mcp-oauth.mjs";
 import { applySecrets } from "../lib/secrets.mjs";
 
 /**
- * Las sesiones, en un proceso aparte que lanza el panel (sigue aunque se cierre opensoma Studio). Lo que escribe va
+ * Las sesiones, en un proceso aparte que lanza el panel (sigue aunque se cierre opensoma). Lo que escribe va
  * al `cli.log` de la sesión:
  *
  *   run "<orden>"                 arranca el equipo (el id, el equipo, la sesión de la que parte y la especificación
@@ -38,7 +38,7 @@ export async function runRun(args) {
   // Claves cargadas desde la aplicación (y las del .env viejo del proyecto)
   applySecrets(projectRoot);
 
-  // Chat con un agente desde el Revisor (Studio crea el chat y el mensaje, y lanza esto)
+  // Chat con un agente desde el Revisor (opensoma crea el chat y el mensaje, y lanza esto)
   if (sub === "chat") {
     const { runChat } = await import("../run/chat.mjs");
     const chat = await runChat(projectRoot, requireId(rest[0]), rest[1], { log });
@@ -250,7 +250,7 @@ async function preflight(projectRoot, teamName = null, roleOverrides = null) {
     const list = [...missingEnv];
     throw new Error(
       `Faltan las claves ${list.join(", ")} que usan las herramientas del equipo.\n` +
-        "  Cargalas en opensoma Studio → Configuración → Claves.",
+        "  Cargalas en opensoma → Configuración → Claves.",
     );
   }
 

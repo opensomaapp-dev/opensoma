@@ -5,7 +5,7 @@ const path = require("node:path");
 const { format, normalize, translator, ATTRS } = require("../ui/i18n.js");
 
 /**
- * Los textos de Studio por fuera del panel (menú, avisos, inicio, cargando) se traducen con tr("texto en castellano").
+ * Los textos de opensoma por fuera del panel (menú, avisos, inicio, cargando) se traducen con tr("texto en castellano").
  * Esta prueba junta todos —los tr("…") del código y el HTML fijo de las pantallas— y revisa que el diccionario inglés
  * (ui/locales/en.json) tenga exactamente esos, con las mismas variables.
  */
@@ -44,7 +44,7 @@ function pageKeys() {
 
 const vars = (s) => [...new Set([...String(s).matchAll(/\{(\w+)\s*[,}]/g)].map((m) => m[1]))].sort();
 
-test("el diccionario inglés tiene todos los textos de Studio, y nada de más", () => {
+test("el diccionario inglés tiene todos los textos de opensoma, y nada de más", () => {
   const all = new Map([...pageKeys(), ...codeKeys()]);
   const faltan = [...all].filter(([k]) => !(k in EN)).map(([k, f]) => `${f}: ${k}`);
   assert.deepEqual(faltan, [], "textos sin traducir en ui/locales/en.json");
@@ -93,7 +93,7 @@ test("lib/i18n.cjs: sin preferencia sigue a la PC; la preferencia manda", () => 
     i18n.setSystemLocale("es-AR");
     fs.writeFileSync(path.join(dir, "preferencias.json"), JSON.stringify({ idioma: "en" }));
     assert.equal(i18n.reload(), "en");
-    // Elegirlo desde Studio no pisa lo demás (el agente por defecto)
+    // Elegirlo desde opensoma no pisa lo demás (el agente por defecto)
     fs.writeFileSync(path.join(dir, "preferencias.json"), JSON.stringify({ defaultTool: "codex", idioma: "en" }));
     assert.equal(i18n.setLanguage("sistema"), "es");
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, "preferencias.json"), "utf8")), { defaultTool: "codex", idioma: "sistema" });

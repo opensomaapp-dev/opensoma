@@ -6,9 +6,9 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
-  // SKILLFORGE_DIST: compilar en otra carpeta (pruebas) sin pisar el .next que está usando Studio abierto
+  // SKILLFORGE_DIST: compilar en otra carpeta (pruebas) sin pisar el .next que está usando opensoma abierto
   ...(process.env.SKILLFORGE_DIST ? { distDir: process.env.SKILLFORGE_DIST } : {}),
-  // Studio arma el panel al actualizarse: sin la revisión de tipos (se hace al programar), tarda la mitad
+  // opensoma arma el panel al actualizarse: sin la revisión de tipos (se hace al programar), tarda la mitad
   ...(process.env.SKILLFORGE_SIN_TIPOS === "1" ? { typescript: { ignoreBuildErrors: true } } : {}),
   // Raíz = el repositorio: el panel importa el motor (`@opensoma/*` → ../engine/src). No subir más para no tomar
   // lockfiles ajenos.

@@ -17,7 +17,7 @@ Figma only lets the programs on its list connect (Claude Code, Cursor, Codex, VS
 pudo registrar opensoma en el servidor (HTTP 403)"* (opensoma could not be registered on the server). That is why **each
 tool signs in on its own**, only once:
 
-1. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
+1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
    **Figma** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the design and front roles (if they come from the `ux` and
    `front` packs, they come ticked) → **Guardar** (Save). Those roles have to use **Claude Code, Cursor or Codex**
@@ -26,7 +26,7 @@ tool signs in on its own**, only once:
    the browser with Figma → sign in → **Allow access**. Repeat it for each tool in the list.
 4. **Probar conexión** (Test connection): shows which tools are already connected.
 
-Without Studio (the panel in the browser, for development), **Conectar** opens a system terminal with the same command.
+Without opensoma (the panel in the browser, for development), **Conectar** opens a system terminal with the same command.
 By hand, in the project's folder:
 
 ```bash

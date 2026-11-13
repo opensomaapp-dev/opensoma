@@ -154,10 +154,10 @@ cada herramienta se le copian **solo las skills de sus roles**. No es de ninguna
 repositorio.
 
 > Proyectos de versiones anteriores tenían esa biblioteca en `.opencode/`. opensoma la mueve sola a
-> `.opensoma/library/` la próxima vez que abras el proyecto en Studio, importes un pack o se compile el equipo.
+> `.opensoma/library/` la próxima vez que abras el proyecto en opensoma, importes un pack o se compile el equipo.
 >
 > Lo mismo con la carpeta `packs/` que quedaba en la raíz del proyecto (la copia de cada pack que guardaba el panel):
-> ahora va en `.opensoma/packs/` y se muda sola la próxima vez que abrís el proyecto en Studio (Proyecto → Packs) o
+> ahora va en `.opensoma/packs/` y se muda sola la próxima vez que abrís el proyecto en opensoma (Proyecto → Packs) o
 > importás un pack. Si en `packs/` tenías algo propio que no es un pack de opensoma, queda donde está.
 
 ## 5.7 Plantillas

@@ -3,7 +3,7 @@ import { secure, type Link } from './link';
 
 /**
  * Cuenta de opensoma en el celular: se entra con el email y un código que llega por email (sin contraseñas). Con la
- * cuenta, el celular ve las PCs donde se entró con el mismo email en Studio y se vincula a una sin escanear nada.
+ * cuenta, el celular ve las PCs donde se entró con el mismo email en opensoma y se vincula a una sin escanear nada.
  */
 
 /**

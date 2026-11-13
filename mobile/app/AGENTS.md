@@ -43,7 +43,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Reglas de opensoma (esta app)
 
 - **Todo pedido va por el puente:** `useSession().api(metodo, ruta, cuerpo)`. Nunca `fetch` directo a la PC. Lo que
-  la app puede pedir lo decide Studio con la lista cerrada `allowed()` de `desktop/lib/mobile.cjs`: una ruta nueva del
+  la app puede pedir lo decide opensoma con la lista cerrada `allowed()` de `desktop/lib/mobile.cjs`: una ruta nueva del
   panel se suma ahí, con su prueba en `desktop/test/mobile.test.cjs`.
 - **Varias PCs:** `useSession()` da `link` (la PC que se mira), `links` (todas), `switchPc`, `forget(pc?)` y
   `setAdding`. Lo que se guarda por PC (como el proyecto elegido) va por id de PC, nunca suelto.

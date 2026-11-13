@@ -6,7 +6,7 @@ import { GENERIC_TOOL_IDS, canRunSteps } from "../tools/catalog.mjs";
 /**
  * Preferencias de la persona en esta PC (valen para todos los proyectos): el agente por defecto —la herramienta de
  * IA y el modelo— con el que trabajan el arquitecto y los chats cuando no se elige otro. Lo elige en la pantalla de
- * inicio de Studio.
+ * inicio de opensoma.
  */
 
 /**
@@ -34,7 +34,7 @@ export function readPreferences() {
 /** Idiomas de la interfaz. «sistema» = el de la PC (o el del navegador). */
 export const LANGUAGES = ["es", "en", "sistema"];
 
-/** El idioma de la interfaz que eligió la persona (Studio, el panel y los avisos). Sin elegir: «sistema». */
+/** El idioma de la interfaz que eligió la persona (opensoma, el panel y los avisos). Sin elegir: «sistema». */
 export function readLanguage() {
   try {
     const p = JSON.parse(readFileSync(FILE(), "utf8"));

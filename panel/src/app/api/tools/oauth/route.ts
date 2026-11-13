@@ -7,7 +7,7 @@ import { tr } from "@/i18n/text";
 const bodySchema = z.object({
   action: z.enum(["start", "disconnect"]),
   name: z.string().regex(/^[a-z][a-z0-9_-]*$/),
-  // true desde Studio: el login se abre en el navegador del sistema y la vuelta solo avisa "volvé a Studio"
+  // true desde opensoma: el login se abre en el navegador del sistema y la vuelta solo avisa "volvé a opensoma"
   external: z.boolean().optional(),
 });
 

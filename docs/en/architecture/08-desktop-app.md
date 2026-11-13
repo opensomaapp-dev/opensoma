@@ -1,6 +1,6 @@
-# 08 · Studio (desktop app, `desktop/`)
+# 08 · opensoma (desktop app, `desktop/`)
 
-Electron (CommonJS `.cjs`). Studio is the person's entry door: it chooses or creates a project, starts the panel for that
+Electron (CommonJS `.cjs`). opensoma is the person's entry door: it chooses or creates a project, starts the panel for that
 project and adds what a browser cannot do (real terminals, dictation, system notices, connection with the phone).
 
 ## Files
@@ -9,7 +9,7 @@ project and adds what a browser cannot do (real terminals, dictation, system not
 |---------|----------|
 | `main.cjs` | Main process: window, menu, open project, IPC (`ipcMain.handle("studio:…")`), session notices, new panel version |
 | `preload.cjs` | Exposes `window.studio` to the panel and to the home screen (only specific functions through `ipcRenderer.invoke`) |
-| `ui/home.html`, `ui/loading.html`, `ui/studio.css` | Home screen (dashboard of all the projects with filters by period, project and tool —remembered in `localStorage`—: indicators, a card per tool that when touched shows its detail of tokens and credits, usage per day stacked by project or tool, split per tool and per project, statistics —performance per tool, token composition, sessions by status, calls and errors per day, activity map—, a card per project with its running session —its tasks' progress and who works now, refreshed every 15 s while it works—; **Otros pisos** (Other floors): the opensoma account's other PCs and their working sessions, through `studio.pisos` (with none linked, the card is still shown and says how to link them) —touching one opens the Office of a project on this PC with `?piso=…&proyecto=…&run=…`—; agents and the default one with its model) and loading screen. The charts are hand-built SVG (the screen does not load libraries). The **Vincular celular…** (Link phone…) button shows the QR code without opening a project: the home can ask for `studio:movil-estado` and `studio:movil-qr` (`fromHome` in `main.cjs` checks the request comes from `ui/home.html`; the rest of Mobile is still only the panel's) and Studio draws the QR with the panel's `qrcode` library, which travels in the installer |
+| `ui/home.html`, `ui/loading.html`, `ui/studio.css` | Home screen (dashboard of all the projects with filters by period, project and tool —remembered in `localStorage`—: indicators, a card per tool that when touched shows its detail of tokens and credits, usage per day stacked by project or tool, split per tool and per project, statistics —performance per tool, token composition, sessions by status, calls and errors per day, activity map—, a card per project with its running session —its tasks' progress and who works now, refreshed every 15 s while it works—; **Otros pisos** (Other floors): the opensoma account's other PCs and their working sessions, through `studio.pisos` (with none linked, the card is still shown and says how to link them) —touching one opens the Office of a project on this PC with `?piso=…&proyecto=…&run=…`—; agents and the default one with its model) and loading screen. The charts are hand-built SVG (the screen does not load libraries). The **Vincular celular…** (Link phone…) button shows the QR code without opening a project: the home can ask for `studio:movil-estado` and `studio:movil-qr` (`fromHome` in `main.cjs` checks the request comes from `ui/home.html`; the rest of Mobile is still only the panel's) and opensoma draws the QR with the panel's `qrcode` library, which travels in the installer |
 | `lib/server.cjs` | Starts the panel on a free `127.0.0.1` port and builds new versions |
 | `lib/project-panels.cjs` | Up to 2 live panels (one per project), turns off the one left unused for 10 min |
 | `lib/projects.cjs`, `lib/new-project.cjs` | Recent ones (`studio.json` in the app's data folder) and new project |
@@ -18,7 +18,7 @@ project and adds what a browser cannot do (real terminals, dictation, system not
 | `lib/mobile.cjs` | Connection with the phone bridge and closed list of allowed requests (see [09](09-mobile-and-bridge.md)) |
 | `lib/agents.cjs` + `lib/agents.mjs` | Status of the tools, their models and the summary of the recent projects (`proyectos` → `src/run/projects-overview.mjs`: 30-day usage, sessions and tasks) **in a child process** (it does not block the window) |
 | `lib/dictation.cjs` | System voice dictation: Windows (Win+H), macOS (`startDictation:`), Linux → message |
-| `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | Studio's language outside the panel (menu, notices, home, loading): see «Language» below |
+| `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | opensoma's language outside the panel (menu, notices, home, loading): see «Language» below |
 | `scripts/stage.cjs` | Prepares `build/opensoma` (`engine/` and the built `panel/`) for the installers: Windows (`npm run dist`) and Linux, built on Linux (`npm run dist:linux`: `.deb` and `.AppImage`, recompiling `node-pty` for Electron) |
 
 ## Slow queries on the home screen
@@ -46,7 +46,7 @@ When opensoma is updated (`isPanelStale`: the code is newer than `.next/BUILD_ID
 2. `main.cjs` notifies the panel (`studio:panel-nuevo`) → notice "Hay una versión nueva del panel · Usar ahora" (There
    is a new panel version · Use now; `PanelUpdateNotice.tsx`). There is no blocking dialog.
 3. "Usar ahora" (or the menu **Ver → Usar la versión nueva del panel**, View → Use the new panel version, or opening
-   Studio again) → `useNewBuild`: turns off the panels, renames `.next` → `.next-viejo-<date>` and `.next-nuevo` →
+   opensoma again) → `useNewBuild`: turns off the panels, renames `.next` → `.next-viejo-<date>` and `.next-nuevo` →
    `.next` (instant), and starts them again. The old one is deleted in the background.
 4. **Deleting a build** (a half-done `.next-nuevo`, a `.next-viejo-*`) always goes through `removeBuild` in
    `server.cjs`: Next leaves in `<build>/node_modules/` a link (on Windows, a junction) for each package it does not
@@ -54,7 +54,7 @@ When opensoma is updated (`isPanelStale`: the code is newer than `.next/BUILD_ID
    junctions and empties the real packages: the panel loses them and the next build fails ("Can't resolve 'sharp'").
    `removeBuild` removes those links first, one by one, and only then deletes the rest.
 
-> That is why you must **never** build over `panel/.next` while Studio is open (see
+> That is why you must **never** build over `panel/.next` while opensoma is open (see
 > [13](13-development-testing-conventions.md)).
 
 ## The `window.studio` bridge (preload)
@@ -69,14 +69,14 @@ When opensoma is updated (`isPanelStale`: the code is newer than `.next/BUILD_ID
 | `proyectosResumen()`, `planes()` | Home screen: each project's summary (`projects-overview.mjs`, with what needs your attention and the efficiency) and plan usage with its projection (`usage.mjs`); both in the separate process (`lib/agents.mjs`) |
 | `open(dir, route?)` | Opens a project; `route` (only panel routes, `safeRoute`) goes straight to a screen, e.g. `/sessions/<session>` from «Lo que necesita tu atención» (What needs your attention) |
 | `panelNuevo.{hay, usar, onListo}` | New panel version |
-| `i18n`, `idioma(v)`, `idiomaCambiado()` | The language (and the chosen one: `preference`) and its dictionary for Studio's own screens (the preload asks for them on load, synchronously: `studio:i18n`); choose it from the home (`studio:idioma`, home only: saved with `lib/i18n.cjs` → `setLanguage`, the menu is rebuilt and what is on screen reloads; **Ver → Idioma** (View → Language) in the menu does the same); tell Studio the panel changed it (`studio:idioma-cambiado`: the menu is rebuilt) |
+| `i18n`, `idioma(v)`, `idiomaCambiado()` | The language (and the chosen one: `preference`) and its dictionary for opensoma's own screens (the preload asks for them on load, synchronously: `studio:i18n`); choose it from the home (`studio:idioma`, home only: saved with `lib/i18n.cjs` → `setLanguage`, the menu is rebuilt and what is on screen reloads; **Ver → Idioma** (View → Language) in the menu does the same); tell opensoma the panel changed it (`studio:idioma-cambiado`: the menu is rebuilt) |
 
 Add a function: `ipcMain.handle("studio:<name>", …)` in `main.cjs` → expose it in `preload.cjs` → type it in
-`panel/src/lib/studio.ts` → use it in the panel with `window.studio?.…` (the panel has to work without Studio).
+`panel/src/lib/studio.ts` → use it in the panel with `window.studio?.…` (the panel has to work without opensoma).
 
 ## Language
 
-Studio uses the same language as the panel (Configuración → Apariencia → Idioma, Settings → Appearance → Language, in
+opensoma uses the same language as the panel (Configuración → Apariencia → Idioma, Settings → Appearance → Language, in
 `~/.opensoma/preferencias.json`; with «El de la PC» (The PC's), `app.getLocale()`). Outside the panel there is no
 next-intl: **the Spanish text is the key**.
 
@@ -97,7 +97,7 @@ next-intl: **the Spanish text is the key**.
 ## Process rules (Windows)
 
 - Every `spawn` of something that shows no window goes with `windowsHide: true`.
-- What Studio launches with the Electron executable as Node carries `ELECTRON_RUN_AS_NODE=1` (otherwise, it opens
+- What opensoma launches with the Electron executable as Node carries `ELECTRON_RUN_AS_NODE=1` (otherwise, it opens
   another instance of the app). The same for the board's MCP server and `ollamaStatus`.
 - Nothing heavy in the main process: slow queries (detect tools, list models) go to a child process (`agents.cjs`),
   otherwise the window freezes.

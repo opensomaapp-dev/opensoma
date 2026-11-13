@@ -1,6 +1,6 @@
 /**
  * Arma un texto con variables y plurales ICU: `"{n} en esta PC"`, `"{n, plural, one {# sesión} other {# sesiones}}"`
- * (también `=0 {…}`). Es el mismo formato que usa Studio (desktop/ui/i18n.js). Una variable que no vino queda como
+ * (también `=0 {…}`). Es el mismo formato que usa opensoma (desktop/ui/i18n.js). Una variable que no vino queda como
  * está ({x}), así se nota.
  */
 

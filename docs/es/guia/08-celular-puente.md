@@ -1,20 +1,20 @@
 # 8. Publicar tu propio puente del celular (Cloudflare)
 
-> **¿Hace falta?** Normalmente **no**. Studio ya trae el puente de opensoma: en Studio → **Mobile** entrás con tu
+> **¿Hace falta?** Normalmente **no**. opensoma ya trae el puente de opensoma: en opensoma → **Mobile** entrás con tu
 > email y un código, y en la app del celular entrás con el mismo email. Esta guía es para quien prefiere **su propio
 > puente**, por ejemplo una empresa que no quiere que nada pase por servidores de terceros.
 
-El **puente** es lo que conecta la app del celular con opensoma Studio en tu PC. Se publica **una sola vez**, en
+El **puente** es lo que conecta la app del celular con opensoma en tu PC. Se publica **una sola vez**, en
 tu propia cuenta de Cloudflare, en el plan **gratis**.
 
 ```
-celular ──internet──▶ tu puente (Cloudflare) ◀──conexión saliente── Studio (tu PC)
+celular ──internet──▶ tu puente (Cloudflare) ◀──conexión saliente── opensoma (tu PC)
 ```
 
-- **Tu PC no abre ningún puerto.** Studio se conecta hacia afuera al puente, como un navegador.
+- **Tu PC no abre ningún puerto.** opensoma se conecta hacia afuera al puente, como un navegador.
 - **El puente es tuyo.** Corre en tu cuenta. No guarda tus archivos ni tus corridas: solo pasa los pedidos del
-  celular a Studio y manda los avisos.
-- **Studio decide qué se puede hacer desde el celular.** Por ejemplo, el celular puede ver corridas, aprobar,
+  celular a opensoma y manda los avisos.
+- **opensoma decide qué se puede hacer desde el celular.** Por ejemplo, el celular puede ver corridas, aprobar,
   responder consultas o dar órdenes. No puede ver las claves, abrir terminales ni tocar archivos.
 - **Los secretos no viajan en claro.** El puente guarda solo un resumen (hash) del secreto de la PC y del token de
   cada celular, nunca el valor.
@@ -30,7 +30,7 @@ Tiempo: **10 minutos**.
 | Una cuenta de **Cloudflare** (gratis) | Ahí corre el puente |
 | **Node.js** | Ya lo tenés si instalaste opensoma (documento 1) |
 | La carpeta de **opensoma** | El puente está en `opensoma\mobile\bridge` |
-| **opensoma Studio** abierto con un proyecto | Para conectarlo al puente al final |
+| **opensoma** abierto con un proyecto | Para conectarlo al puente al final |
 
 No hace falta tarjeta de crédito: el plan gratis alcanza de sobra para una persona o un equipo chico.
 
@@ -102,9 +102,9 @@ Tiene que mostrar:
 {"ok":true,"servicio":"opensoma-puente"}
 ```
 
-## 8.6 Conectar Studio al puente
+## 8.6 Conectar opensoma al puente
 
-1. Abrí **opensoma Studio** con tu proyecto.
+1. Abrí **opensoma** con tu proyecto.
 2. En el menú de la izquierda: **Mobile**.
 3. Abrí **Otras formas → Usar mi propio puente**, pegá la dirección (sin `/salud`) y tocá **Guardar**.
 4. En unos segundos el estado pasa a **Conectado** (en verde).
@@ -115,8 +115,8 @@ email y código en tu puente, cargale una clave de Resend (`npx wrangler secret 
 
 Para volver al puente de opensoma: borrá la dirección y tocá **Guardar**.
 
-> Studio guarda la dirección del puente y el secreto de tu PC cifrados en tu usuario de Windows. Si cambiás de
-> proyecto en Studio, la conexión sigue: el celular ve el proyecto que tengas abierto.
+> opensoma guarda la dirección del puente y el secreto de tu PC cifrados en tu usuario de Windows. Si cambiás de
+> proyecto en opensoma, la conexión sigue: el celular ve el proyecto que tengas abierto.
 
 ## 8.6 bis Ver las sesiones de tus otras PCs (los pisos)
 
@@ -124,9 +124,9 @@ Para volver al puente de opensoma: borrá la dirección y tocá **Guardar**.
 
 Si tenés opensoma en varias PCs, cada una puede **mirar** las sesiones de las demás:
 
-1. En cada PC, Studio → un proyecto → Configuración → **Mobile** → **Tu cuenta de opensoma** → entrá con **el mismo
+1. En cada PC, opensoma → un proyecto → Configuración → **Mobile** → **Tu cuenta de opensoma** → entrá con **el mismo
    email** (te llega un código de 6 dígitos).
-2. En el **Inicio** de Studio aparece **Otros pisos**, con las otras PCs y sus sesiones trabajando; en la **Oficina**,
+2. En el **Inicio** de opensoma aparece **Otros pisos**, con las otras PCs y sus sesiones trabajando; en la **Oficina**,
    el selector **Piso**.
 
 Desde otra PC solo se mira: no se aprueba, ni se responde, ni se chatea (eso, en esa PC o desde el celular). En la
@@ -145,7 +145,7 @@ npm run deploy
 
 ## 8.8 Borrar el puente
 
-Si lo querés dar de baja: Studio → **Mobile**, borrá la dirección y tocá **Guardar**. Después corré:
+Si lo querés dar de baja: opensoma → **Mobile**, borrá la dirección y tocá **Guardar**. Después corré:
 
 ```powershell
 cd D:\Workspaces\opensoma\mobile\bridge
@@ -172,7 +172,7 @@ si no pusiste una tarjeta.
 | `npm run deploy` dice que falta el subdominio de workers.dev | Entrá a dash.cloudflare.com → **Workers & Pages**, elegí un subdominio y repetí `npm run deploy`. |
 | `npm run deploy` habla de **Durable Objects** o de un plan | Actualizá wrangler (`npm install` en la carpeta del puente) y repetí. El puente usa Durable Objects con SQLite, que están en el plan gratis. |
 | `/salud` no muestra `{"ok":true…}` | Esperá un minuto (recién publicado puede tardar) y probá de nuevo. Revisá que la dirección esté bien copiada. |
-| Studio no pasa a **Conectado** | 1) ¿La dirección empieza con `https://` y no tiene `/salud`? 2) ¿Tenés internet? 3) Un proxy o firewall de la empresa puede bloquear las conexiones WebSocket: probá desde otra red. |
-| Studio dice **Sin conexión** con un error de secreto inválido | Ese puente ya lo usó otra instalación de Studio con el mismo id de PC. Pasa si copiaste la carpeta de datos de Studio de otra PC. Publicá un puente nuevo con otro nombre (cambiá `name` en `wrangler.toml`) o avisame. |
-| Studio dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga (en todas las PCs a la vez) | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada Studio todo el día. Volvé a publicarlo (`npm run deploy` en la carpeta del puente) para tener la versión nueva, que no gasta cupo mientras no hay mensajes. Si ya se cortó, vuelve solo a las 21:00 (hora de Argentina). Detalle en [opensoma-bridge.md](../celular/puente-opensoma.md), Problemas frecuentes. |
-| El celular dice "La PC no está conectada" | Studio está cerrado, o la PC se suspendió o perdió internet. Abrí Studio: se reconecta solo. |
+| opensoma no pasa a **Conectado** | 1) ¿La dirección empieza con `https://` y no tiene `/salud`? 2) ¿Tenés internet? 3) Un proxy o firewall de la empresa puede bloquear las conexiones WebSocket: probá desde otra red. |
+| opensoma dice **Sin conexión** con un error de secreto inválido | Ese puente ya lo usó otra instalación de opensoma con el mismo id de PC. Pasa si copiaste la carpeta de datos de opensoma de otra PC. Publicá un puente nuevo con otro nombre (cambiá `name` en `wrangler.toml`) o avisame. |
+| opensoma dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga (en todas las PCs a la vez) | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada opensoma todo el día. Volvé a publicarlo (`npm run deploy` en la carpeta del puente) para tener la versión nueva, que no gasta cupo mientras no hay mensajes. Si ya se cortó, vuelve solo a las 21:00 (hora de Argentina). Detalle en [opensoma-bridge.md](../celular/puente-opensoma.md), Problemas frecuentes. |
+| El celular dice "La PC no está conectada" | opensoma está cerrado, o la PC se suspendió o perdió internet. Abrí opensoma: se reconecta solo. |

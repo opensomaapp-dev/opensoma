@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { tr } from "@/i18n/text";
 
 /**
- * Cuando Studio termina de armar una versión nueva del panel (opensoma se actualizó), un aviso abajo —sin bloquear—
- * ofrece usarla ya. Si no, se usa sola la próxima vez que se abra Studio.
+ * Cuando opensoma termina de armar una versión nueva del panel (opensoma se actualizó), un aviso abajo —sin bloquear—
+ * ofrece usarla ya. Si no, se usa sola la próxima vez que se abra opensoma.
  */
 export function PanelUpdateNotice() {
   useEffect(() => {

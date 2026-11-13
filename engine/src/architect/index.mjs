@@ -627,7 +627,7 @@ export function applyProposal(projectRoot, id, { frameworkPackRoot = null, asDef
     mkdirSync(join(lib, "rules"), { recursive: true });
     copyFileSync(join(dir, "rules", f), join(lib, "rules", f));
   }
-  const header = `# Equipo de agentes de opensoma, propuesto por el arquitecto (propuesta ${id}).\n# Se puede editar a mano o desde opensoma Studio → Equipo.\n`;
+  const header = `# Equipo de agentes de opensoma, propuesto por el arquitecto (propuesta ${id}).\n# Se puede editar a mano o desde opensoma → Equipo.\n`;
   // Uno o varios equipos: cada uno se suma como un equipo más; "como predeterminado" vale para el primero
   const installed = proposalTeamFiles(dir).map((file, i) => {
     const raw = readFileSync(join(dir, file), "utf8");

@@ -80,7 +80,7 @@ export function preinstalledNpx(m, { install = npmInstall, now = Date.now() } = 
       ...m,
       command: process.execPath,
       args: [join(dir, "node_modules", ...p.name.split("/"), rel), ...p.rest],
-      // Dentro de opensoma Studio el ejecutable es el de Electron: así corre como Node y no abre otra ventana
+      // Dentro de opensoma el ejecutable es el de Electron: así corre como Node y no abre otra ventana
       env: { ...m.env, ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}) },
     };
   } catch {

@@ -167,8 +167,8 @@ export function ollamaStatus(serverUrl = null) {
     `.then(r=>r.ok?r.json():Promise.reject(new Error("HTTP "+r.status)))` +
     `.then(j=>{process.stdout.write(JSON.stringify((j.models||[]).map(m=>m.name)));})` +
     `.catch(e=>{process.stderr.write(String(e.cause?.code||e.message));process.exit(1);})`;
-  // Dentro de opensoma Studio el ejecutable es el de Electron: con ELECTRON_RUN_AS_NODE corre como Node (si no,
-  // abriría otra copia de Studio y se quedaría esperando)
+  // Dentro de opensoma el ejecutable es el de Electron: con ELECTRON_RUN_AS_NODE corre como Node (si no,
+  // abriría otra copia de opensoma y se quedaría esperando)
   const env = process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env;
   const r = spawnSync(process.execPath, ["-e", script], { encoding: "utf8", windowsHide: true, timeout: 15_000, env });
   if (r.status !== 0) {
@@ -309,7 +309,7 @@ export function cursorLogin() {
  * @param {string[]|null} [only]
  */
 export function detectTools(only = null) {
-  // Con Studio abierto: una herramienta instalada o agregada al PATH después de arrancar también se ve
+  // Con opensoma abierto: una herramienta instalada o agregada al PATH después de arrancar también se ve
   refreshPathFromSystem();
   return Object.fromEntries(
     Object.entries(EXECUTABLES)
@@ -1240,7 +1240,7 @@ function tailOf(text) {
   return (text || "").trim().split(/\r?\n/).slice(-6).join("\n") || undefined;
 }
 
-/** Entorno para las herramientas: sin la marca de Studio (Electron como Node), que no es para ellas. */
+/** Entorno para las herramientas: sin la marca de opensoma (Electron como Node), que no es para ellas. */
 function toolEnv() {
   const e = { ...process.env };
   delete e.ELECTRON_RUN_AS_NODE;

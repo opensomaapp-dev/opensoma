@@ -1,5 +1,5 @@
 ﻿# Levanta todo para probar opensoma con la app en TU CELULAR (Expo Go), por el Wi-Fi, sin emulador ni emails:
-#   1. el puente local en modo prueba, abierto a la red   2. opensoma Studio usando ese puente
+#   1. el puente local en modo prueba, abierto a la red   2. opensoma usando ese puente
 #   3. la app (Expo) usando ese puente: se abre en el celular escaneando el QR con Expo Go
 #
 # El celular y la PC tienen que estar en la MISMA red Wi-Fi. Detalle: docs/mobile/development-with-phone.md
@@ -54,9 +54,9 @@ if (Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyCont
   Open-Window "Puente (acá aparecen los códigos)" (Join-Path $repo "mobile\puente") "npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1"
 }
 
-# 3. Studio con el mismo puente (con la dirección de red, así el código QR también sirve desde el celular)
-Write-Host "2/3  Abriendo opensoma Studio (ventana 'Studio')…" -ForegroundColor Cyan
-Open-Window "Studio" (Join-Path $repo "studio") "`$env:OPENSOMA_PUENTE='$puente'; npm start"
+# 3. opensoma con el mismo puente (con la dirección de red, así el código QR también sirve desde el celular)
+Write-Host "2/3  Abriendo opensoma (ventana 'opensoma')…" -ForegroundColor Cyan
+Open-Window "opensoma" (Join-Path $repo "studio") "`$env:OPENSOMA_PUENTE='$puente'; npm start"
 
 # 4. La app: Expo en modo red local (el QR lo escanea Expo Go en el celular)
 Write-Host "3/3  Arrancando la app (ventana 'App': ahí aparece el QR para Expo Go)…" -ForegroundColor Cyan
@@ -67,7 +67,7 @@ Write-Host "Listo. Ahora:" -ForegroundColor Green
 Write-Host "  1. En el celular, abrí el navegador y entrá a  $puente/salud  → tiene que decir {""ok"":true…}."
 Write-Host "     Si no carga: red Pública o firewall (ver arriba y docs/mobile/development-with-phone.md)."
 Write-Host "  2. En el celular, abrí Expo Go → Scan QR code → escaneá el QR de la ventana 'App'."
-Write-Host "  3. En Studio: abrí un proyecto → Celular → tu email → Enviarme el código (aparece en la ventana 'Puente') → Entrar."
+Write-Host "  3. En opensoma: abrí un proyecto → Celular → tu email → Enviarme el código (aparece en la ventana 'Puente') → Entrar."
 Write-Host "  4. En la app: el mismo email → el código nuevo de la ventana 'Puente' → Entrar → elegí la PC 'Conectada'."
 Write-Host ""
 Write-Host "Para apagar todo: powershell -ExecutionPolicy Bypass -File $repo\mobile\stop-local.ps1" -ForegroundColor DarkGray

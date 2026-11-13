@@ -63,7 +63,7 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("POST", "/api/runs/20261010-0faa", { action: "terminal", step: 3 }), /no se puede/);
   assert.match(allowed("POST", "/api/runs/20261010-0faa", { action: "open" }), /no se puede/);
   assert.match(allowed("GET", "/api/runs/20261010-0faa/revision"), /No permitido/);
-  // Consumo de IA: el resumen de todos los proyectos (lo contesta Studio) y el de un proyecto o sesión, por páginas
+  // Consumo de IA: el resumen de todos los proyectos (lo contesta opensoma) y el de un proyecto o sesión, por páginas
   assert.equal(allowed("GET", "/api/mobile/summary"), null);
   assert.match(allowed("POST", "/api/mobile/summary"), /No permitido/);
   assert.equal(allowed("GET", "/api/observability?pagina=1&desde=2026-10-01&sesiones=20261010-0faa&proyecto=abc"), null);
@@ -135,7 +135,7 @@ const until = async (cond, ms = 10_000) => {
   assert.ok(cond(), "no pasó a tiempo");
 };
 
-test("Studio se conecta al puente, vincula un celular con el código y le contesta solo lo permitido; los avisos llegan", { timeout: 120_000 }, async () => {
+test("opensoma se conecta al puente, vincula un celular con el código y le contesta solo lo permitido; los avisos llegan", { timeout: 120_000 }, async () => {
   const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
   const link = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }), getConfig: () => config });
   link.start();
@@ -184,7 +184,7 @@ test("Studio se conecta al puente, vincula un celular con el código y le contes
   }
 });
 
-test("cuenta: Studio entra con email y código; queda en la cuenta y la puede dejar", { timeout: 120_000 }, async () => {
+test("cuenta: opensoma entra con email y código; queda en la cuenta y la puede dejar", { timeout: 120_000 }, async () => {
   const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
   const link = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }), getConfig: () => config });
   link.start();
@@ -213,7 +213,7 @@ test("cuenta: Studio entra con email y código; queda en la cuenta y la puede de
 });
 
 test("varios proyectos: el celular pide la lista y mira otro proyecto (?proyecto=<id>) sin cambiar el abierto", { timeout: 120_000 }, async () => {
-  // Otro panel: el de un proyecto que no está abierto en Studio
+  // Otro panel: el de un proyecto que no está abierto en opensoma
   const other = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ items: [{ id: "otro-proyecto-run", url: req.url }] }));
@@ -247,7 +247,7 @@ test("varios proyectos: el celular pide la lista y mira otro proyecto (?proyecto
     assert.deepEqual(list.items.map((p) => [p.nombre, p.abierto]), [["wa-users-service", true], ["otro", false]]);
     assert.equal(list.carpeta, "C:/Workspaces");
 
-    // Resumen de todos los proyectos: lo contesta Studio (no va a ningún panel)
+    // Resumen de todos los proyectos: lo contesta opensoma (no va a ningún panel)
     const resumen = await (await ask("/api/mobile/summary")).json();
     assert.deepEqual(resumen.items.map((p) => [p.id, p.consumption.tokens]), [["aaa111", 1234]]);
 
@@ -266,7 +266,7 @@ test("varios proyectos: el celular pide la lista y mira otro proyecto (?proyecto
     assert.equal(runs.items[0].url, "/api/runs");
     const detail = await (await ask("/api/runs/20261010-0faa?since=3&proyecto=bbb222")).json();
     assert.equal(detail.items[0].url, "/api/runs/20261010-0faa?since=3");
-    // Sin proyecto: el abierto en Studio
+    // Sin proyecto: el abierto en opensoma
     assert.equal((await (await ask("/api/runs")).json()).items[0].status, "waiting_approval");
     // Un proyecto que ya no está
     assert.equal((await ask("/api/runs?proyecto=zzz999")).status, 404);
@@ -279,7 +279,7 @@ test("varios proyectos: el celular pide la lista y mira otro proyecto (?proyecto
   }
 });
 
-test("Studio sin proyecto abierto: el celular sin proyecto elegido ve el último que se abrió (no un error)", { timeout: 120_000 }, async () => {
+test("opensoma sin proyecto abierto: el celular sin proyecto elegido ve el último que se abrió (no un error)", { timeout: 120_000 }, async () => {
   const last = createServer((req, res) => {
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ tools: [{ id: "codex", status: "lista" }], url: req.url }));
@@ -290,7 +290,7 @@ test("Studio sin proyecto abierto: el celular sin proyecto elegido ve el último
   const asked = [];
   let projects = [{ id: "ddd444", nombre: "ultimo", ruta: "C:/Workspaces/ultimo", abierto: false, equipo: true }];
   const link = createMobileLink({
-    getPanel: () => null, // Studio en su pantalla de inicio
+    getPanel: () => null, // opensoma en su pantalla de inicio
     getConfig: () => config,
     listProjects: () => projects,
     panelFor: async (id) => (asked.push(id), id === "ddd444" ? { url: lastUrl, projectRoot: "C:/Workspaces/ultimo" } : null),
@@ -306,7 +306,7 @@ test("Studio sin proyecto abierto: el celular sin proyecto elegido ve el último
     assert.equal(res.status, 200);
     assert.equal((await res.json()).tools[0].id, "codex");
     assert.deepEqual(asked, ["ddd444"]);
-    // Sin ningún proyecto en Studio: un error que dice qué hacer
+    // Sin ningún proyecto en opensoma: un error que dice qué hacer
     projects = [];
     const none = await ask("/api/onboarding");
     assert.equal(none.status, 503);

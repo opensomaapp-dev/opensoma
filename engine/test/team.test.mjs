@@ -368,7 +368,7 @@ test("dos armados no se pisan: el candado espera, se suelta y uno abandonado no 
   const dir = makeProject();
   try {
     acquireBuildLock(dir)();
-    // Lo tiene otro proceso vivo (el panel, Studio): se espera y, pasado el tiempo, se sigue igual (una sesión nunca
+    // Lo tiene otro proceso vivo (el panel, opensoma): se espera y, pasado el tiempo, se sigue igual (una sesión nunca
     // queda colgada)
     mkdirSync(join(dir, ".opensoma"), { recursive: true });
     writeFileSync(join(dir, ".opensoma/build.lock"), String(process.ppid));

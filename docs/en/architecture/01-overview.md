@@ -5,13 +5,13 @@ team can use a different tool (Claude Code, Codex, Cursor, OpenCode, Kiro, GitHu
 Ollama). opensoma is not a model and does not call model APIs: **it orchestrates the AI tools** the person already has
 installed and signed in.
 
-The person uses **two apps**: **opensoma Studio** (desktop, with the whole interface) and **the phone app**. There is
+The person uses **two apps**: **opensoma** (desktop, with the whole interface) and **the phone app**. There is
 no CLI for the person and no web version.
 
 ## The pieces
 
 ```
-                ┌──────────────────────────── opensoma Studio (Electron, desktop/) ──────────────────────┐
+                ┌──────────────────────────── opensoma (Electron, desktop/) ──────────────────────┐
                 │  window · home · terminals (node-pty) · dictation · bridge connection · floors          │
                 │            │ starts (a local port)                                                     │
                 │            ▼                                                                           │
@@ -30,21 +30,21 @@ no CLI for the person and no web version.
                                      ▲
                        board MCP (opensoma.mjs mcp) ◀── the agents read and move tasks
 
-   phone (Expo, mobile/app) ◀──HTTPS──▶ bridge (Cloudflare Worker, mobile/bridge) ◀──WebSocket──▶ Studio
-   another PC of the account (Studio) ◀──HTTPS──▶ bridge  (watch only: the Office's «floors»)
+   phone (Expo, mobile/app) ◀──HTTPS──▶ bridge (Cloudflare Worker, mobile/bridge) ◀──WebSocket──▶ opensoma
+   another PC of the account (opensoma) ◀──HTTPS──▶ bridge  (watch only: the Office's «floors»)
 ```
 
 | Piece | Where | Technology | What it does |
 |-------|-------|------------|----------|
 | Engine | `engine/src/` | Node ≥ 22, ESM (`.mjs`), not compiled | Compile teams, run sessions, board, library, packs, architect. It is a library: the panel (importing it) and the internal runner use it |
-| Internal runner | `engine/bin/opensoma.mjs`, `engine/src/runner/` | Node | What has to run in a separate process: the sessions (they continue even if Studio closes), the architect, preparing a project and the MCP servers the agents use. It is not for the person |
-| Panel | `panel/` | Next.js 16 (App Router), React, Tailwind | The whole interface: sessions, tasks, editor, chat, Office, observability, settings. It runs inside Studio |
-| Studio | `desktop/` | Electron (CommonJS `.cjs`) | The desktop app: opens projects, starts the panel, terminals, dictation, connection with the phone and with the other PCs |
+| Internal runner | `engine/bin/opensoma.mjs`, `engine/src/runner/` | Node | What has to run in a separate process: the sessions (they continue even if opensoma closes), the architect, preparing a project and the MCP servers the agents use. It is not for the person |
+| Panel | `panel/` | Next.js 16 (App Router), React, Tailwind | The whole interface: sessions, tasks, editor, chat, Office, observability, settings. It runs inside opensoma |
+| opensoma | `desktop/` | Electron (CommonJS `.cjs`) | The desktop app: opens projects, starts the panel, terminals, dictation, connection with the phone and with the other PCs |
 | Phone app | `mobile/app/` | Expo / React Native | See sessions (and the Office), approve, answer, chat with an agent, give orders |
-| Bridge | `mobile/bridge/` | Cloudflare Worker + Durable Objects | Connects the phone and the account's other PCs with Studio, without opening ports |
+| Bridge | `mobile/bridge/` | Cloudflare Worker + Durable Objects | Connects the phone and the account's other PCs with opensoma, without opening ports |
 | Framework pack | `engine/pack/` | Markdown | Templates copied to each project when preparing it (the agents, skills and rules arrive with the packs) |
-| Tests | `engine/test/`, `desktop/test/`, `panel/src/lib/office/test/`, `mobile/bridge/test/` | `node:test` | Of the engine, Studio, the Office and the bridge |
-| Documentation | `docs/es/`, `docs/en/` | Markdown | User guide, integrations, phone, Studio and this architecture, in Spanish (reference) and English |
+| Tests | `engine/test/`, `desktop/test/`, `panel/src/lib/office/test/`, `mobile/bridge/test/` | `node:test` | Of the engine, opensoma, the Office and the bridge |
+| Documentation | `docs/es/`, `docs/en/` | Markdown | User guide, integrations, phone, opensoma and this architecture, in Spanish (reference) and English |
 
 ## Design principles
 
@@ -53,11 +53,11 @@ no CLI for the person and no web version.
 2. **Everything is a file.** The state lives in readable files inside the project (`.opensoma/`): tasks in Markdown,
    sessions in JSON + JSONL, logs of each step. There is no database or own server.
 3. **The engine runs apart from the panel.** A session is an independent internal runner process: if the panel or
-   Studio closes, the session continues. The panel reads files and writes requests (`control.json`, answers, orders).
+   opensoma closes, the session continues. The panel reads files and writes requests (`control.json`, answers, orders).
 4. **The person's work is never touched without permission.** The team works on its own branch/worktree
    (`feature/<id>`) or on a versioned copy; the person reviews and decides what goes in.
 5. **Secrets do not go in project files or on the command line** (see [11](11-security-and-secrets.md)).
-6. **Everything through the app.** What the person does, they do in Studio or on the phone; no message asks them to run
+6. **Everything through the app.** What the person does, they do in opensoma or on the phone; no message asks them to run
    an opensoma command.
 7. **Names in English, content in Spanish.** Files, folders, screens and API routes in English (except the Spanish
    documents, `docs/es/`, which have Spanish names); interface, comments and
@@ -91,7 +91,7 @@ engine/
   pack/                   framework: PACK.json and templates/ copied when preparing a project
   test/                   engine tests
 panel/                    the interface (Next.js)
-desktop/                  opensoma Studio (Electron) and its installers
+desktop/                  opensoma (Electron) and its installers
 mobile/app, mobile/bridge the phone app and the bridge
 assets/                   icon generators
 docs/es, docs/en          documentation (Spanish and English)
@@ -99,7 +99,7 @@ docs/es, docs/en          documentation (Spanish and English)
 
 ## A session's route, end to end
 
-1. The person writes an order in Studio (Sessions → New session, or the Office) or on the phone, and chooses the team.
+1. The person writes an order in opensoma (Sessions → New session, or the Office) or on the phone, and chooses the team.
 2. The panel (`panel/src/lib/fs/runs-fs.ts → startRun`) launches the internal runner (`run "<order>"`) detached
    (launcher → *sitter* with a hidden console) and with `OPENSOMA_RUN_TEAM=<team>`.
 3. The engine (`createEngine().start`) creates `.opensoma/runs/<id>/`, prepares the workspace and goes through the team:
@@ -107,5 +107,5 @@ docs/es, docs/en          documentation (Spanish and English)
 4. Each **step** is a call to a tool: the engine writes `prompt.md`, the adapter builds the arguments and launches the
    executable; the output is saved in `output.log` and the live activity in `events.jsonl`.
 5. The agent answers with the `RESULTADO: …` protocol and the engine decides the next step.
-6. The panel shows everything by reading those files; Studio and the phone receive notices.
+6. The panel shows everything by reading those files; opensoma and the phone receive notices.
 7. At the end there is a report, the branch with the changes and the observability of each call.

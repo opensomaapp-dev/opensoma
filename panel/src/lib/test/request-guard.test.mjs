@@ -6,10 +6,10 @@ import { guardApiRequest } from "../request-guard.ts";
 const HOST = "127.0.0.1:52110";
 const req = (over = {}) => guardApiRequest({ method: "POST", pathname: "/api/runs", host: HOST, origin: `http://${HOST}`, fetchSite: "same-origin", ...over });
 
-test("la interfaz del panel pasa, y también lo que no viene de un navegador (Studio reenviando lo del celular)", () => {
+test("la interfaz del panel pasa, y también lo que no viene de un navegador (opensoma reenviando lo del celular)", () => {
   assert.equal(req(), null);
   assert.equal(req({ method: "GET", origin: null }), null, "un GET del propio panel no trae Origin");
-  assert.equal(req({ origin: null, fetchSite: null }), null, "Studio (sin encabezados de navegador)");
+  assert.equal(req({ origin: null, fetchSite: null }), null, "opensoma (sin encabezados de navegador)");
   assert.equal(req({ host: "localhost:3000", origin: "http://localhost:3000" }), null, "el panel en desarrollo");
   assert.equal(req({ host: "[::1]:52110", origin: "http://[::1]:52110" }), null);
   assert.equal(req({ method: "GET", origin: null, fetchSite: "none" }), null, "escribir la dirección a mano");
@@ -42,10 +42,10 @@ test("la vuelta del login OAuth es la única que entra desde otro sitio, y solo 
   assert.match(req({ ...back, host: "sitio-malo.com" }) ?? "", /localhost/, "igual tiene que llegar a la máquina local");
 });
 
-test("con Studio, la API exige la credencial de ese arranque: otro programa de la PC no pasa", () => {
+test("con opensoma, la API exige la credencial de ese arranque: otro programa de la PC no pasa", () => {
   const T = "a".repeat(64);
   const local = { origin: null, fetchSite: null, expected: T };
-  assert.equal(req({ ...local, given: T }), null, "Studio (la ventana o lo que reenvía del celular)");
+  assert.equal(req({ ...local, given: T }), null, "opensoma (la ventana o lo que reenvía del celular)");
   assert.match(req({ ...local, given: null }) ?? "", /no viene de opensoma/, "un programa cualquiera: sin credencial");
   assert.match(req({ ...local, given: "b".repeat(64) }) ?? "", /no viene de opensoma/, "una credencial inventada");
   assert.match(req({ ...local, given: T.slice(0, 63) }) ?? "", /no viene de opensoma/, "casi igual");
@@ -56,6 +56,6 @@ test("con Studio, la API exige la credencial de ese arranque: otro programa de l
   assert.match(req({ expected: T, given: T, origin: "http://localhost:3000", fetchSite: "same-site" }) ?? "", /bloqueado/);
   // La vuelta del login OAuth viene del navegador del sistema, sin credencial: la cubre su `state`
   assert.equal(req({ expected: T, given: null, method: "GET", pathname: "/api/tools/oauth/callback", origin: null, fetchSite: "cross-site" }), null);
-  // Sin Studio (el panel abierto para desarrollar) no se exige
+  // Sin opensoma (el panel abierto para desarrollar) no se exige
   assert.equal(req({ origin: null, fetchSite: null, expected: null, given: null }), null);
 });

@@ -18,14 +18,14 @@ Figma solo deja conectarse a los programas de su lista (Claude Code, Cursor, Cod
 *"No se pudo registrar opensoma en el servidor (HTTP 403)"*. Por eso **cada herramienta inicia sesión por su cuenta**,
 una sola vez:
 
-1. Studio → **Integraciones** → **Desarrollo y documentación** → **Figma** → **Agregar**.
+1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Figma** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles de diseño y de front (si vienen de los packs `ux` y `front`, ya vienen
    tildados) → **Guardar**. Esos roles tienen que usar **Claude Code, Cursor o Codex** (Figma no acepta las demás).
 3. En **Cuenta** aparece una fila por herramienta: **Conectar** → se abre una consola con el login de esa herramienta
    y el navegador con Figma → entrá → **Allow access**. Repetilo en cada herramienta de la lista.
 4. **Probar conexión**: muestra qué herramientas ya quedaron conectadas.
 
-Sin Studio (panel en el navegador), **Conectar** abre una terminal del sistema con el mismo comando. A mano, en la
+Sin opensoma (panel en el navegador), **Conectar** abre una terminal del sistema con el mismo comando. A mano, en la
 carpeta del proyecto:
 
 ```bash

@@ -20,7 +20,7 @@ import { tr } from "@/i18n/text";
 
 /**
  * Arquitecto de equipos desde el panel: crea la propuesta, lanza al arquitecto en segundo plano (CLI, separado de
- * Studio), muestra cómo va y la instala cuando la persona la aprueba.
+ * opensoma), muestra cómo va y la instala cuando la persona la aprueba.
  */
 
 const asApi = (err: unknown, status = 400) => {

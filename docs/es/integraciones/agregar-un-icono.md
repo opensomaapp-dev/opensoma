@@ -1,6 +1,6 @@
 # Agregar el ícono de una integración
 
-Cada integración muestra su ícono en el panel (Studio → **Integraciones**, y en el editor del equipo) y en la app
+Cada integración muestra su ícono en el panel (opensoma → **Integraciones**, y en el editor del equipo) y en la app
 del celular (**Más → Ver las integraciones de cada agente**). Esta guía explica cómo sumar el ícono de una
 integración nueva, o cambiar uno.
 
@@ -116,7 +116,7 @@ Tiene que decir algo como `19 íconos → …\panel\public\integrations y …\mo
 1. Abrí `panel/public/integrations/<id>.svg` en el navegador (arrastralo a una pestaña): tiene que verse el
    mosaico con el logo centrado.
 2. Abrí `mobile/app/assets/integrations/<id>.png` con el visor de imágenes: lo mismo, nítido.
-3. En el panel: reiniciá Studio → **Integraciones**. Si la integración está en el catálogo, aparece con su ícono en
+3. En el panel: reiniciá opensoma → **Integraciones**. Si la integración está en el catálogo, aparece con su ícono en
    **Agregar integración**.
 
 Si el logo queda muy chico o muy grande, es por el margen de su SVG original. Probá con otra fuente del logo.
@@ -168,7 +168,7 @@ tabla de `docs/es/integraciones/README.md`.
 |---|---|
 | `Cannot find module 'sharp'` | El panel no tiene sus dependencias: `cd panel` y `npm install`, y volvé a correr el generador. |
 | `ENOENT … sources/<archivo>` | El `file` de la lista no coincide con el nombre del archivo en `sources/` (mayúsculas, extensión). |
-| El panel muestra el enchufe genérico | El id en `ICONS` no es igual al `name` de la integración (o no reiniciaste Studio después de generar). |
+| El panel muestra el enchufe genérico | El id en `ICONS` no es igual al `name` de la integración (o no reiniciaste opensoma después de generar). |
 | La app muestra la pieza genérica | Hace falta un APK nuevo, o el id no coincide. |
 | El logo sale todo blanco (un cuadrado lleno) | El SVG tiene un fondo propio: usá la versión de un solo color del logo (Simple Icons o el `mask-icon`), o `kind: "color"`. |
 | Se ve borroso en el celular | La fuente es un PNG chico: buscá un SVG o un PNG de al menos 128 px. |

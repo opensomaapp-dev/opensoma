@@ -13,7 +13,7 @@ const STATUS: Record<string, string> = { done: 'terminada', stopped: 'detenida',
 
 /**
  * La especificación como la escribe la persona en el celular: un link (Notion u otra URL) o archivos del proyecto,
- * uno por línea (ej. REQUEST.md). Los archivos de otras carpetas de la PC se eligen desde Studio.
+ * uno por línea (ej. REQUEST.md). Los archivos de otras carpetas de la PC se eligen desde opensoma.
  */
 function specOf(text: string): { kind: 'notion' | 'url' | 'file'; value: string } | null {
   const v = text.trim();
@@ -45,7 +45,7 @@ function Choice({ label, detail, selected, onPress }: { label: string; detail?: 
 
 /**
  * Darle una orden nueva al equipo: la orden, la especificación, el equipo y de qué sesión parte (lo mismo que en
- * Studio). Lo usan la pestaña Nueva y la pantalla de «Nueva sesión» de la Oficina: es uno solo, así piden lo mismo.
+ * opensoma). Lo usan la pestaña Nueva y la pantalla de «Nueva sesión» de la Oficina: es uno solo, así piden lo mismo.
  */
 export function NewRunForm({ onStarted, ideas = true }: { onStarted: (id: string) => void; ideas?: boolean }) {
   const { api } = useSession();
@@ -55,7 +55,7 @@ export function NewRunForm({ onStarted, ideas = true }: { onStarted: (id: string
   const [from, setFrom] = useState(''); // '' = donde está el proyecto ahora
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Equipos instalados y sesiones anteriores: para elegir con qué equipo y desde qué trabajo arrancar (como en Studio)
+  // Equipos instalados y sesiones anteriores: para elegir con qué equipo y desde qué trabajo arrancar (como en opensoma)
   const teams = usePoll(() => api<{ items: InstalledTeam[] }>('GET', '/api/teams'), 30_000);
   const runs = usePoll(() => api<RunsList>('GET', '/api/runs'), 15_000);
 

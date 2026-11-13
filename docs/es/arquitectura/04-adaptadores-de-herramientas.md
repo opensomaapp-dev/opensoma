@@ -71,7 +71,7 @@ rol `access: read-only`), por el mismo camino que una sesión (`buildTeam` + `ru
 
 Para repetir la prueba, el token va **solo** en el entorno del proceso (como en el motor) y nunca se imprime.
 Ojo: si se lanza Cursor desde Git Bash, los hooks globales de Cursor que instalan otras aplicaciones pueden correr con
-bash y bloquear sus herramientas; desde Studio (o PowerShell) no pasa.
+bash y bloquear sus herramientas; desde opensoma (o PowerShell) no pasa.
 
 **Cursor y sus plugins:** Cursor junta los servidores MCP remotos **por dirección**. Si la persona tiene instalado un
 plugin de Cursor del mismo servicio (por ejemplo "Notion Workspace", con `https://mcp.notion.com/mcp` y sin el acceso
@@ -177,7 +177,7 @@ Goose, Crush, Kilo Code, Continue, Kimi, Mistral Vibe, Grok, Pi, oh-my-pi, Herme
 Freebuff, Command Code, Autohand, MiMo, ZCode, DeepSeek, Muse). Cada entrada tiene nombre, empresa, color y letras
 (el ícono cuando no hay logo), ejecutable, cómo se instala (`installUnix` para macOS y Linux cuando el comando
 de `install` es de PowerShell: al cargarse el catálogo, fuera de Windows `install` ya trae ese), documentación, cómo se inicia sesión y una nota si hay
-algo importante (términos de uso, planes). Lo leen el motor, el panel (`panel/src/lib/tools.ts`) y Studio.
+algo importante (términos de uso, planes). Lo leen el motor, el panel (`panel/src/lib/tools.ts`) y opensoma.
 
 | `status` | Qué significa | Dónde se usa |
 |----------|---------------|--------------|
@@ -211,7 +211,7 @@ Las experimentales las corre el **adaptador genérico**, que se arma con la desc
   `text`…), junta los mensajes del asistente si hace falta (también si la salida es un arreglo con la conversación
   entera, como Mistral Vibe), o toma la salida tal cual (`output: "text"`).
 - La sesión (login) la maneja cada herramienta: opensoma solo sabe si está instalada.
-- Cuenta (opcional, `account` en el catálogo): con qué cuenta está, para mostrarla en Studio. Sale de una clave
+- Cuenta (opcional, `account` en el catálogo): con qué cuenta está, para mostrarla en opensoma. Sale de una clave
   cargada (`secret`), de la salida de un comando (`args` + `pattern`, ej. `kilo profile`) o de un JSON sin
   credenciales (`file` + `key`). Las de adaptador propio la devuelven en su chequeo de sesión (`*Login()` →
   `account`). Única excepción a "no tocar credenciales": Codex no dice la cuenta, y se toman el correo y el plan de
@@ -221,7 +221,7 @@ Las experimentales las corre el **adaptador genérico**, que se arma con la desc
   `~/.opensoma/cuentas-lentas.json`, para no demorar cada vez la pantalla de herramientas.
 
 **Sumar una herramienta** = una entrada en el catálogo. Eso alcanza para que aparezca en la pantalla de inicio de
-Studio, en Consolas y, si tiene `headless`, como herramienta de un rol. Probala en una carpeta de prueba: el registro
+opensoma, en Consolas y, si tiene `headless`, como herramienta de un rol. Probala en una carpeta de prueba: el registro
 de cada paso guarda el comando exacto para ajustar los flags. Cuando una experimental se usa en serio y necesita algo
 propio (chequeo de sesión, lectura de consumo, respaldo por plan agotado), pasa a adaptador propio con el checklist
 de abajo y su `status` a `verificado`.
@@ -262,7 +262,7 @@ sumándola a `NATIVE_TOOL_IDS` en el catálogo.
 | `src/app/api/agent-chats/route.ts`, `api/tools/models`, `api/tools/limits` | Validación de las APIs |
 | `src/components/observability/ObservabilityPage.tsx` | Nombre en la observabilidad |
 
-### 3. Studio y celular
+### 3. opensoma y celular
 
 | Archivo | Qué |
 |---------|-----|
@@ -281,7 +281,7 @@ Copiá el estilo de `engine/test/kiro.test.mjs`, `test/codex.test.mjs` o `test/c
 
 ### 5. Prueba real
 
-En una **copia** del proyecto (nunca el de trabajo), abierta en Studio: guardá el equipo con un rol en la herramienta
+En una **copia** del proyecto (nunca el de trabajo), abierta en opensoma: guardá el equipo con un rol en la herramienta
 nueva, **Revisar que esté todo listo** y una sesión corta. Revisá `steps/NNN/output.log`: ahí está el comando exacto y toda la salida.
 
 ### 6. Si la herramienta tiene sandbox (como Codex)

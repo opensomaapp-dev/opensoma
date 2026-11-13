@@ -29,11 +29,11 @@ TikTok, YouTube) use [Buffer](buffer.md).
 
 ## 2. Connect in opensoma
 
-1. Studio → **Integraciones** (Integrations) → **Redes sociales** (Social networks) → **Typefully** → **Agregar**
+1. opensoma → **Integraciones** (Integrations) → **Redes sociales** (Social networks) → **Typefully** → **Agregar**
    (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the role that will write → **Guardar** (Save; at the top).
 3. **Conectar con Typefully (X, LinkedIn, Threads)** → Typefully opens in your browser → sign in → **Allow**.
-4. Go back to Studio: the card appears in green (**Conectado**, Connected).
+4. Go back to opensoma: the card appears in green (**Conectado**, Connected).
 
 ## 3. Test
 

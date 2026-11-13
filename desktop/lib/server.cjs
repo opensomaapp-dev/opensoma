@@ -23,7 +23,7 @@ function freePort() {
 }
 
 /**
- * El encabezado con la credencial de la API del panel. Studio genera una al azar en cada arranque del panel
+ * El encabezado con la credencial de la API del panel. opensoma genera una al azar en cada arranque del panel
  * (`startPanel`) y el panel rechaza los pedidos a su API que no la traigan: así otro programa de la PC que encuentre
  * el puerto no puede usarla. La ventana la manda sola (`main.cjs` la agrega a cada pedido hacia un panel suyo).
  */
@@ -244,7 +244,7 @@ async function startPanel({ panelRoot, projectRoot, logFile, nodeExe = process.e
     cwd: panelRoot,
     env: {
       ...process.env,
-      // El idioma de la PC con el mismo criterio que el menú de Studio: el panel lo usa con «El de la PC»
+      // El idioma de la PC con el mismo criterio que el menú de opensoma: el panel lo usa con «El de la PC»
       OPENSOMA_LOCALE: require("./i18n.cjs").locale(),
       ...(runAsNode ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
       SKILLFORGE_PROJECT_ROOT: projectRoot,

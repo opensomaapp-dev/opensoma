@@ -29,10 +29,10 @@ Es la mejor opción para contenido de **texto** (hilos, posts largos de LinkedIn
 
 ## 2. Conectar en opensoma
 
-1. Studio → **Integraciones** → **Redes sociales** → **Typefully** → **Agregar**.
+1. opensoma → **Integraciones** → **Redes sociales** → **Typefully** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá el rol que va a escribir → **Guardar** (arriba).
 3. **Conectar con Typefully (X, LinkedIn, Threads)** → se abre Typefully en tu navegador → entrá → **Permitir**.
-4. Volvé a Studio: la tarjeta aparece en verde (**Conectado**).
+4. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).
 
 ## 3. Probar
 

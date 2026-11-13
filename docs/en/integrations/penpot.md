@@ -17,7 +17,7 @@ front team reads them to build them. It uses Penpot's official MCP server, the o
 
 1. In Penpot (design.penpot.app): **your account → Integrations → MCP Server** → generate the key. It is shown **only
    once**: copy it.
-2. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
+2. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
    **Penpot** → **Agregar** (Add).
 3. **¿Qué agentes la usan?** (Which agents use it?): tick the design and front roles (if they come from the `ux` and
    `front` packs, they come ticked). They have to use **Claude Code, Cursor, OpenCode or Copilot**: Codex and Kiro do

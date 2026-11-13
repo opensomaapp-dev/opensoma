@@ -73,7 +73,7 @@ export function HomePage() {
   const q = useQuery({ queryKey: ["inicio"], queryFn: () => get<Inicio>("/api/home"), refetchInterval: cada(5000) });
   const tools = useQuery({ queryKey: ["onboarding"], queryFn: () => get<{ tools: ToolOverview[]; project: { hasTeam: boolean } }>("/api/onboarding"), staleTime: 60_000 });
   const limits = useQuery({ queryKey: ["tool-limits"], queryFn: () => get<{ usage: Usage }>("/api/tools/limits"), refetchInterval: cada(60_000) });
-  // Dentro del proyecto solo las instaladas: el catálogo completo (para instalar otras) está en el inicio de Studio
+  // Dentro del proyecto solo las instaladas: el catálogo completo (para instalar otras) está en el inicio de opensoma
   const installedTools = (tools.data?.tools ?? []).filter((t) => t.status !== "no-instalada");
   const [mobile, setMobile] = useState<MobileStatus | null>(null);
   const [order, setOrder] = useState("");
@@ -272,7 +272,7 @@ export function HomePage() {
             <CardTitle icon={<Sparkles size={16} aria-hidden />} title={tr("Herramientas de IA")} href="/welcome" link={tr("Ver detalle")} />
             {tools.isLoading ? <Loading className="text-meta" label={tr("Revisando las herramientas…")} /> : null}
             {tools.data && !installedTools.length ? (
-              <p className="text-meta text-ink-faint">{tr("No hay ninguna herramienta instalada. Instalá una desde la pantalla de inicio de Studio.")}</p>
+              <p className="text-meta text-ink-faint">{tr("No hay ninguna herramienta instalada. Instalá una desde la pantalla de inicio de opensoma.")}</p>
             ) : null}
             <ul className="flex flex-col gap-2">
               {installedTools.map((t) => {

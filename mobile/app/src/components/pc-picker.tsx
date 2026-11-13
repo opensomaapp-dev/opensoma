@@ -19,7 +19,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
   const { link, links, switchPc, forget, setAdding } = useSession();
   const [status, setStatus] = useState<Record<string, Status>>({});
 
-  // Estado de cada PC al abrir la hoja (Studio abierto o no)
+  // Estado de cada PC al abrir la hoja (opensoma abierto o no)
   useEffect(() => {
     if (!visible) return;
     let alive = true;
@@ -75,7 +75,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
                       {s === undefined ? (
                         <ActivityIndicator size="small" color={C.faint} />
                       ) : (
-                        <Badge label={s !== 'error' && s.enLinea ? 'Conectada' : s === 'error' ? 'Sin respuesta' : 'Studio cerrado'} tone={s !== 'error' && s.enLinea ? 'ok' : 'neutral'} />
+                        <Badge label={s !== 'error' && s.enLinea ? 'Conectada' : s === 'error' ? 'Sin respuesta' : 'opensoma cerrado'} tone={s !== 'error' && s.enLinea ? 'ok' : 'neutral'} />
                       )}
                     </Row>
                     <T kind="faint" numberOfLines={1}>

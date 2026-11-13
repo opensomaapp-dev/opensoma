@@ -7,7 +7,7 @@ session: it uses the one each tool leaves on your PC. So, if you have several ac
 > **Important:** each service's terms of use say how its accounts can be used. Use accounts that are yours and respect
 > those terms.
 
-> **Which account each one is using** can be seen without opening the terminal: on Studio's home screen (under each
+> **Which account each one is using** can be seen without opening the terminal: on opensoma's home screen (under each
 > tool's status), in the **Herramientas de IA** (AI tools) box on the panel's Home and in **Configuración →
 > Herramientas de IA**. OpenCode and CodeBuddy do not report it: it does not appear there.
 
@@ -15,7 +15,7 @@ session: it uses the one each tool leaves on your PC. So, if you have several ac
 
 1. **Pause the opensoma session** that is working (the app → the session → **Detener**, Stop). An agent that is already
    running continues with the account it started with; switching in the middle can cut its step.
-2. Open a **PowerShell** (or Studio's terminal). The login commands open the browser to sign in.
+2. Open a **PowerShell** (or opensoma's terminal). The login commands open the browser to sign in.
 3. Switch the account with the commands below.
 4. **Tell opensoma** that tool has usage again (see [After switching](#after-switching)).
 5. **Resume** the session.
@@ -189,7 +189,7 @@ the keychain's.
 opensoma remembers which tools ran **out of usage** (and until what time), **without a session** and how many credits
 they spent in the month. That data is **the account's**: when opensoma sees that the tool has another account (when it
 shows the tools or when it starts a session), it clears it on its own and the new account starts clean. For it to see
-it right away, open **Herramientas** (Tools) or Studio's home screen: the new account's email appears there.
+it right away, open **Herramientas** (Tools) or opensoma's home screen: the new account's email appears there.
 
 If it still shows as out of usage or without a session (for example, a tool that does not say which account it uses):
 
@@ -199,7 +199,7 @@ If it still shows as out of usage or without a session (for example, a tool that
 | The tool shows as **sin sesión** (no session; Configuración → Bienvenida) | Click **Ya inicié sesión** (I signed in) |
 | The session got stopped or blocked | **Retomar** (Resume): when it resumes, opensoma tries again the tools that had lost their session |
 
-To check everything at once: in Studio, **Sesiones → Nueva sesión → Revisar que esté todo listo** (Sessions → New
+To check everything at once: in opensoma, **Sesiones → Nueva sesión → Revisar que esté todo listo** (Sessions → New
 session → Check that everything is ready). It tells you which tools are installed, signed in, and which are out of
 usage.
 

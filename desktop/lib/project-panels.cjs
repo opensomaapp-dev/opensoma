@@ -2,7 +2,7 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 
 /**
- * Paneles en segundo plano para el celular: el celular puede mirar cualquier proyecto reciente de Studio, no solo el
+ * Paneles en segundo plano para el celular: el celular puede mirar cualquier proyecto reciente de opensoma, no solo el
  * abierto en la ventana. Para un proyecto que no está abierto se arranca su panel (Next) sin mostrarlo, y se apaga
  * solo después de un rato sin pedidos. Hay un tope de paneles a la vez: si se pasa, se apaga el que se usó hace más.
  */

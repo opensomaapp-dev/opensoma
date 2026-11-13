@@ -1,10 +1,10 @@
 # 15 · Instalar opensoma en Linux (Ubuntu)
 
 > En Windows seguí los documentos [1](01-preparar-windows.md) y [2](02-instalar-opensoma.md); las herramientas de IA,
-> en [3](03-agentes.md). En Linux y macOS, Studio (**Configuración → Herramientas de IA**) sugiere el comando de
+> en [3](03-agentes.md). En Linux y macOS, opensoma (**Configuración → Herramientas de IA**) sugiere el comando de
 > instalación de ese sistema.
 
-Guía para instalar opensoma Studio en **Ubuntu 22.04 o 24.04** (escritorio), con las herramientas de IA en la nube
+Guía para instalar opensoma en **Ubuntu 22.04 o 24.04** (escritorio), con las herramientas de IA en la nube
 (sin modelos locales), y comprobar que todo funciona con un proyecto de prueba.
 
 ## Qué necesitás
@@ -22,7 +22,7 @@ Cómo se arman: [Instalador de Linux](../escritorio/instalador-linux.md). macOS 
 - Todo va en una **Terminal** (Ctrl+Alt+T). Cada comando en su bloque: copiá, pegá, Enter.
 - Después de instalar algo que agrega comandos, **cerrá la terminal y abrí una nueva**.
 - **Claves y contraseñas:** nunca en archivos, en el chat ni en la línea de comandos. Las claves de API se
-  cargan en Studio (**Configuración → Claves**). En Linux se guardan cifradas en el llavero del escritorio
+  cargan en opensoma (**Configuración → Claves**). En Linux se guardan cifradas en el llavero del escritorio
   (GNOME Keyring o KWallet) con `secret-tool`, del paquete `libsecret-tools` (paso 1.1). Si no está instalado o
   abrís opensoma sin escritorio (por SSH), quedan en `~/.opensoma/secrets.json`, un archivo que solo puede leer tu
   usuario (como las claves de ssh), y Claves te avisa que en esa PC están sin cifrar. Los inicios de sesión de cada
@@ -50,7 +50,7 @@ sudo apt install -y git python3 curl libsecret-tools
 
 ### 1.2 Node.js 22 con nvm (sin sudo)
 
-Studio no lo necesita (trae todo adentro), pero varias herramientas de IA se instalan con `npm` (paso 4).
+opensoma no lo necesita (trae todo adentro), pero varias herramientas de IA se instalan con `npm` (paso 4).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
@@ -82,7 +82,7 @@ git config --global user.email "tu@correo.com"
 
 ---
 
-## Paso 2 — Instalar opensoma Studio
+## Paso 2 — Instalar opensoma
 
 **Con el `.deb`** (Ubuntu, Debian), desde la carpeta donde lo tenés:
 
@@ -110,7 +110,7 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
 
 ## Paso 3 — Abrir opensoma
 
-Buscá **opensoma Studio** en las aplicaciones. Se abre el **Inicio**.
+Buscá **opensoma** en las aplicaciones. Se abre el **Inicio**.
 
 ---
 
@@ -159,7 +159,7 @@ codex exec --skip-git-repo-check "Respondé solo: hola"
 npm install -g opencode-ai
 ```
 
-Si tenés crédito en OpenRouter, cargá la clave en Studio: **Configuración → Claves** → nombre
+Si tenés crédito en OpenRouter, cargá la clave en opensoma: **Configuración → Claves** → nombre
 `OPENROUTER_API_KEY`. Después, en **Editar equipo**, un rol con **OpenCode** y un modelo `openrouter/…`.
 
 ### 4.4 Otras (opcionales)
@@ -171,7 +171,7 @@ Si tenés crédito en OpenRouter, cargá la clave en Studio: **Configuración �
 | Kiro | `curl -fsSL https://cli.kiro.dev/install \| bash` | `kiro-cli login` |
 | Qoder | `npm install -g @qoder-ai/qodercli` | `qodercli login` |
 
-Después de instalar, cerrá y abrí Studio: en **Configuración → Herramientas de IA** tienen que aparecer
+Después de instalar, cerrá y abrí opensoma: en **Configuración → Herramientas de IA** tienen que aparecer
 instaladas y con sesión.
 
 ---
@@ -206,7 +206,7 @@ python3 -m unittest
 
 Tiene que decir `OK` (3 pruebas).
 
-### 5.2 Correrlo desde Studio
+### 5.2 Correrlo desde opensoma
 
 1. **Abrir proyecto** → `~/gastos`.
 2. **Equipos**: tiene que aparecer **prueba-linux** con sus 4 roles.
@@ -226,14 +226,14 @@ git log --oneline --all | head
 
 | Qué | Dónde |
 |---|---|
-| Studio abre y muestra el proyecto | La app |
+| opensoma abre y muestra el proyecto | La app |
 | Elegir archivos abre el diálogo de archivos de Ubuntu | Nueva sesión → Especificación |
-| La terminal integrada de Studio funciona | Configuración → Consolas |
+| La terminal integrada de opensoma funciona | Configuración → Consolas |
 | Los pasos corren y se ven en vivo | La sesión → actividad |
 | La verificación (`python3 -m unittest`) se corre y su resultado aparece | La sesión |
 | Los commits salen con tu nombre, en `feature/<id>` | `git log` |
 
-Si algo de esto falla, anotá qué pantalla y el mensaje, y copiá el final del registro del panel de Studio:
+Si algo de esto falla, anotá qué pantalla y el mensaje, y copiá el final del registro del panel de opensoma:
 
 ```bash
 tail -50 ~/.config/opensoma/logs/panel.log
@@ -245,10 +245,10 @@ tail -50 ~/.config/opensoma/logs/panel.log
 
 | Qué pasa | Qué hacer |
 |---|---|
-| Studio no abre desde el menú | Abrilo desde la terminal para ver el error: `opensoma` (con el `.deb`) o el `.AppImage`. |
-| Error de "SUID sandbox" o "user namespaces" al abrir Studio | Ubuntu 24.04 restringe el sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrí el `.AppImage` con `--no-sandbox` para probar. |
+| opensoma no abre desde el menú | Abrilo desde la terminal para ver el error: `opensoma` (con el `.deb`) o el `.AppImage`. |
+| Error de "SUID sandbox" o "user namespaces" al abrir opensoma | Ubuntu 24.04 restringe el sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrí el `.AppImage` con `--no-sandbox` para probar. |
 | El `.AppImage` no abre y habla de FUSE | Instalá `libfuse2` (22.04) o `libfuse2t64` (24.04). |
 | Al abrir dice `error while loading shared libraries: libasound.so.2` (u otra `lib….so`) | Falta una librería del sistema que la app necesita. Pasa en un Ubuntu mínimo o en WSL con un instalador anterior a que el `.deb` la pidiera. Para esa: `sudo apt install -y libasound2t64` (24.04) o `libasound2` (22.04). Para todas de una vez: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
 | Elegir archivos no abre el diálogo | Escribí la ruta del archivo en el campo y tocá **Sumar**. |
-| Claves dice "En esta PC las claves quedan sin cifrar" | Falta `secret-tool`: `sudo apt install -y libsecret-tools` y volvé a abrir Studio. Si ya está, abrí Studio desde la sesión del escritorio (no por SSH) con el llavero desbloqueado. La próxima vez que guardes una clave, las que estaban en el archivo pasan al llavero. |
-| Una herramienta aparece "sin sesión" | Repetí su login (paso 4) y volvé a abrir Studio. |
+| Claves dice "En esta PC las claves quedan sin cifrar" | Falta `secret-tool`: `sudo apt install -y libsecret-tools` y volvé a abrir opensoma. Si ya está, abrí opensoma desde la sesión del escritorio (no por SSH) con el llavero desbloqueado. La próxima vez que guardes una clave, las que estaban en el archivo pasan al llavero. |
+| Una herramienta aparece "sin sesión" | Repetí su login (paso 4) y volvé a abrir opensoma. |

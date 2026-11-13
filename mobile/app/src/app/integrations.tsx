@@ -37,7 +37,7 @@ function IntegrationIcon({ name, size = 26 }: { name: string; size?: number }) {
 
 /**
  * Integraciones de cada agente, solo para mirar: qué tiene asignado cada rol del equipo y si está lista para usarse.
- * Se configuran en la PC (Studio → Integraciones).
+ * Se configuran en la PC (opensoma → Integraciones).
  */
 export default function Integraciones() {
   const { api } = useSession();
@@ -106,12 +106,12 @@ export default function Integraciones() {
     <Screen padTop={false} onRefresh={() => (team.reload(), tools.reload(), flows.reload())}>
       <T kind="muted">
         Qué integraciones puede usar cada agente del equipo{t?.name ? ` «${t.name}»` : ''} y si están listas. Se agregan y se conectan en la PC:
-        Studio → Integraciones.
+        opensoma → Integraciones.
       </T>
 
       {team.data && !team.data.exists ? <Empty icon="people" title="Sin equipo" text="Este proyecto todavía no tiene equipo." /> : null}
       {team.data?.exists && !Object.keys(servers).length ? (
-        <Empty icon="extension-puzzle" title="Sin integraciones" text="El equipo todavía no tiene integraciones. Se agregan en la PC: Studio → Integraciones." />
+        <Empty icon="extension-puzzle" title="Sin integraciones" text="El equipo todavía no tiene integraciones. Se agregan en la PC: opensoma → Integraciones." />
       ) : null}
 
       {Object.keys(servers).length

@@ -127,7 +127,7 @@ decisión): se anota con `recordar` (tipo `dato`, `decision`, `trampa` o `comand
   compilador: la pantalla lo dice.
 
 `boardServer(root)` ([`src/run/board.mjs`](../../../engine/src/run/board.mjs)) arma el comando: `process.execPath` +
-`engine/bin/opensoma.mjs mcp --root …`; dentro de Studio agrega `ELECTRON_RUN_AS_NODE=1` para que el ejecutable de Electron
+`engine/bin/opensoma.mjs mcp --root …`; dentro de opensoma agrega `ELECTRON_RUN_AS_NODE=1` para que el ejecutable de Electron
 corra como Node y no abra otra ventana. **Todos los pasos** reciben este servidor.
 
 ## Consultas entre roles y a la persona
@@ -144,7 +144,7 @@ corra como Node y no abra otra ventana. **Todos los pasos** reciben este servido
 - **Local (stdio)**: `command`, `args`, `env`. **Remoto (http)**: `url`, `headers`.
 - Los secretos van como `${VARIABLE}`; el valor está guardado cifrado y se inyecta en el entorno del proceso
   (ver [11](11-seguridad-y-secretos.md)).
-- `auth: oauth` → la persona conecta desde Studio → Integraciones (`src/lib/mcp-oauth.mjs`); el token queda en
+- `auth: oauth` → la persona conecta desde opensoma → Integraciones (`src/lib/mcp-oauth.mjs`); el token queda en
   `.opensoma/oauth` y se pasa como `Authorization: Bearer ${OPENSOMA_OAUTH_<NOMBRE>}` (`withOAuthHeader`).
 - `auth: tool` → el servicio no acepta el login de opensoma (Figma solo registra clientes de su lista y responde 403):
   **cada herramienta inicia sesión por su cuenta** con `<herramienta> mcp login <nombre>` (Claude Code, Cursor, Codex),

@@ -2,7 +2,7 @@
 
 The engine is in [`src/run/engine.mjs`](../../../engine/src/run/engine.mjs). A **session** (in the code: *run* or
 *corrida*) is the execution of an order by a team. It runs as its own internal runner process, separate from the
-panel: if the panel or Studio closes, the session continues.
+panel: if the panel or opensoma closes, the session continues.
 
 ## Input
 
@@ -186,7 +186,7 @@ its **own route**, the ordered list of roles that take part.
 | `ruta:a>b>c` | Route decided (by the AI or chosen by the person) |
 | `ruta-control` | The AI suggested the route and the person accepted it as is: it is checked at the end |
 
-- **Who decides:** the default AI (`readPreferences`, Studio's home) or, if there is none, the planning role's tool. It
+- **Who decides:** the default AI (`readPreferences`, opensoma's home) or, if there is none, the planning role's tool. It
   runs as a read-only step with a virtual "role" `despachador` (`role.virtual` → without `--agent`), with the same
   fallback between tools, budget and logging as any step.
 - **What it reads:** only what the team says about itself (description, stage, permissions, flow) and the request
@@ -250,7 +250,7 @@ A person can **take control** of a running step and give it back:
 1. The panel writes `steps/NNN/control.json` `{ action: "takeover" }`.
 2. `runStep` cuts the tool as soon as it knows its session id (`sessionFrom(ev)`) and writes `handoff.json` with the
    equivalent interactive command (`interactiveCommand`: same permissions and MCP).
-3. Studio opens a terminal with that command; the person works.
+3. opensoma opens a terminal with that command; the person works.
 4. When giving it back (`action: "return"`), the engine resumes the tool's **same session** with a closing message.
 
 Tools that support it: `HANDOFF_TOOLS` (all the current ones).

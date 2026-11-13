@@ -11,7 +11,7 @@ import EN from "../../messages/texts/en";
  * El idioma: en el navegador, el `lang` del `<html>` (lo pone el servidor antes de que corra cualquier script, así
  * también las constantes de los módulos salen bien); en el servidor, el que fija el layout en cada pedido
  * (`setTextLocale`). Las constantes que el servidor armó al cargar un módulo quedan en el idioma de ese momento: por
- * eso Studio vuelve a levantar el panel cuando cambia el idioma.
+ * eso opensoma vuelve a levantar el panel cuando cambia el idioma.
  *
  * `tx("…")` marca un texto que se traduce después, donde se muestra (`tr(variable)`): así la prueba
  * (src/i18n/test/texts.test.mjs) igual lo encuentra y revisa que tenga traducción.

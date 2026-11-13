@@ -210,7 +210,7 @@ export function readRouteCheck(text, team, route) {
 }
 
 /**
- * Con qué herramienta y modelo despachar: la IA por defecto de la persona (inicio de Studio); si no eligió, la del
+ * Con qué herramienta y modelo despachar: la IA por defecto de la persona (inicio de opensoma); si no eligió, la del
  * rol que planifica el equipo, o la del primero que trabaja tareas.
  * @param {{ defaultTool: string|null, defaultModel: string|null }} prefs
  */

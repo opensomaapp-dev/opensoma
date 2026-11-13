@@ -1,7 +1,7 @@
 # Run everything locally using your phone (instead of the emulator)
 
 How to test opensoma with the app on a **real Android phone**, connected over **Wi-Fi** to the PC, without Cloudflare
-and without sending emails. The phone opens the app with **Expo Go**, and the PC runs the local bridge, opensoma Studio
+and without sending emails. The phone opens the app with **Expo Go**, and the PC runs the local bridge, opensoma
 and the app's server.
 
 It is the recommended option when:
@@ -43,7 +43,7 @@ It is the recommended option when:
 │      │                   │                │  │ port 8081                │  code to the phone       │
 │      │                   │                │  └──────────────────────────┘                          │
 │      └───────────────────┼── :8787 ──────▶│  ┌──────────────────────────┐   WebSocket   ┌────────┐ │
-│                          │                │  │ Local bridge (test mode) │ ◀──────────── │ Studio │ │
+│                          │                │  │ Local bridge (test mode) │ ◀──────────── │ opensoma │ │
 └──────────────────────────┘                │  │ port 8787, open to       │               │ +panel │ │
                                             │  │ the network (0.0.0.0)    │               │ +engine│ │
                                             │  └──────────────────────────┘               └────────┘ │
@@ -55,7 +55,7 @@ It is the recommended option when:
 | **Expo Go** (phone) | Expo's app that runs the opensoma app without installing it | — | It is installed from Google Play |
 | **Metro** (PC) | The app's development server: it sends the code to the phone | 8081 | The phone arrives over the **network**, not through `adb` |
 | **Local bridge** (PC) | The opensoma bridge in test mode: it sends no emails, the codes appear in its window | 8787 | It is started with `--ip 0.0.0.0` so it accepts connections from the Wi-Fi |
-| **Studio** (PC) | The desktop app, with the panel and the engine | picks one | The same |
+| **opensoma** (PC) | The desktop app, with the panel and the engine | picks one | The same |
 
 **The key:** the phone has to reach the PC over the Wi-Fi, at the **PC's address on the network** (for example
 `192.168.1.5`), on ports **8081** (the app) and **8787** (the bridge). That is why everything depends on the network
@@ -81,7 +81,7 @@ Neither `adb reverse` nor Android Studio is needed.
 |---|---|
 | Node.js 22.6 or newer, and Git | `docs/en/guide/01-prepare-windows.md` |
 | The dependencies installed (`npm run install:all` at the root) | `docs/en/mobile/local-development.md`, section 3.1 |
-| The panel built (`npm run build:panel` at the root, with Studio closed) | `docs/en/mobile/local-development.md`, section 3.2 |
+| The panel built (`npm run build:panel` at the root, with opensoma closed) | `docs/en/mobile/local-development.md`, section 3.2 |
 | A project to test with (for example `C:\Workspaces\prueba-documento`) | `docs/en/mobile/local-development.md`, section 3.3 |
 
 Android Studio is **not** needed.
@@ -156,7 +156,7 @@ university networks, or the router's "guest networks". There the phone will neve
 ## 4. Start everything by hand, step by step
 
 You are going to use **three terminals** on the PC. In VS Code: **Terminal** panel → **+**. Naming them helps:
-`Bridge`, `Studio`, `App`. Remember to replace `192.168.1.5` with your IP (3.1).
+`Bridge`, `opensoma`, `App`. Remember to replace `192.168.1.5` with your IP (3.1).
 
 ### 4.1 "Bridge" terminal: the local bridge, open to the network
 
@@ -178,14 +178,14 @@ show `{"ok":true,"servicio":"opensoma-puente"}`.
 > If the phone does not load that page, **do not continue**: it is the network or the firewall (section 3). Nothing
 > that follows will work until this works.
 
-### 4.2 "Studio" terminal: opensoma Studio with the local bridge
+### 4.2 "opensoma" terminal: opensoma with the local bridge
 
 ```powershell
 cd D:\Workspaces\opensoma\desktop
 $env:OPENSOMA_PUENTE="http://192.168.1.5:8787"; npm start
 ```
 
-The **network** address is used, and not `127.0.0.1`, for a reason: the QR code Studio shows carries the bridge's
+The **network** address is used, and not `127.0.0.1`, for a reason: the QR code opensoma shows carries the bridge's
 address inside, and that way that QR also works from the phone.
 
 When it opens:
@@ -229,14 +229,14 @@ with your email).
 
 The account is a test one: it lives in your PC's local bridge.
 
-### 5.1 In Studio
+### 5.1 In opensoma
 
 1. **Mobile** → an email, for example `prueba@opensoma.test` → **Enviarme el código** (Send me the code).
 2. In the **"Bridge"** terminal this appears:
    ```
    [modo prueba] código para prueba@opensoma.test: 482913
    ```
-3. Type it in Studio → **Entrar** (Sign in). It has to say *"Entraste como prueba@opensoma.test"* (You signed in as
+3. Type it in opensoma → **Entrar** (Sign in). It has to say *"Entraste como prueba@opensoma.test"* (You signed in as
    …).
 
 ### 5.2 On the phone
@@ -245,7 +245,7 @@ The account is a test one: it lives in your PC's local bridge.
 2. A **new code** appears in the **"Bridge"** terminal: type it on the phone → **Entrar**.
 3. In **Elegí tu PC** (Choose your PC), tap your PC (the one that says **Conectada**, Connected).
 
-**Check:** the phone shows **Inicio** (Home) with your projects' dashboard, and in Studio → Mobile → **Celulares
+**Check:** the phone shows **Inicio** (Home) with your projects' dashboard, and in opensoma → Mobile → **Celulares
 vinculados** (Linked phones) your phone appears, with its brand and model.
 
 > The code expires after **10 minutes**, works **once**, and you can ask for **5 per hour** per email. Asking for a new
@@ -260,7 +260,7 @@ architect, several PCs, unlink). With the real phone, also:
 
 | What | How | What has to happen |
 |---|---|---|
-| **Link with the QR code** (with the camera) | If you are already linked: **PCs → Vincular otra PC** (Link another PC). If not, **Escanear el código QR → Permitir la cámara** (Scan the QR code → Allow the camera), and point at Studio's QR (**Vincular celular…**, Link phone…, on Home, or **Mobile** inside a project) | The phone scans the QR on the PC's screen and is linked without email |
+| **Link with the QR code** (with the camera) | If you are already linked: **PCs → Vincular otra PC** (Link another PC). If not, **Escanear el código QR → Permitir la cámara** (Scan the QR code → Allow the camera), and point at opensoma's QR (**Vincular celular…**, Link phone…, on Home, or **Mobile** inside a project) | The phone scans the QR on the PC's screen and is linked without email |
 | **Pull to refresh** | In Home, Sessions or Questions, swipe down | The list updates |
 | **Background** | Leave the app and come back | The app stops asking for data while you are not looking at it and resumes when you come back |
 | **Rotation and font sizes** | Phone settings → font size | The app stays readable |
@@ -289,7 +289,7 @@ router does it differently.
 
 ### Turn off
 
-**By hand:** `Ctrl+C` in the App, Studio and Bridge terminals (in that order). On the phone you can close Expo Go.
+**By hand:** `Ctrl+C` in the App, opensoma and Bridge terminals (in that order). On the phone you can close Expo Go.
 
 **With the script** (it works the same for this way and for the emulator one):
 
@@ -308,8 +308,8 @@ without turning anything off).
   `-BorrarDatos`.
 - **What the app saved on the phone:** **Más → Desvincular** and **Salir de la cuenta**. Or on the phone: Settings →
   Apps → Expo Go → Storage → **Clear data**.
-- **Studio's phone configuration** (PC id, session): with Studio closed, delete
-  `%APPDATA%\opensoma Studio\movil.json`.
+- **opensoma's phone configuration** (PC id, session): with opensoma closed, delete
+  `%APPDATA%\opensoma\movil.json`.
 
 ---
 
@@ -322,9 +322,9 @@ without turning anything off).
 | Expo Go: *"Project is incompatible with this version of Expo Go"* | Update Expo Go from Google Play (the app uses SDK 57) |
 | The app shows the **old screen** (only QR) | `r` in the App terminal, or restart it with `--clear`. On the phone: shake → **Reload** |
 | The app says **"Sin conexión a internet"** (No internet connection) when asking for the code | The phone does not reach the bridge: check `http://<IP>:8787/salud` from the phone (4.1) |
-| Studio → Mobile does not change to **Conectado** | Is the bridge running? Did you use the same IP in `OPENSOMA_PUENTE`? Did the PC's IP change (section 7)? |
-| **"La PC no está conectada"** (The PC is not connected) on the phone | You are watching a PC with Studio closed: tap **PCs** and choose one that says **Conectada**, or open Studio on that PC |
-| The codes do not appear in the **"Bridge"** terminal | The app or Studio are using another bridge: check that `EXPO_PUBLIC_PUENTE` and `OPENSOMA_PUENTE` have the same address, and restart with `--clear` |
+| opensoma → Mobile does not change to **Conectado** | Is the bridge running? Did you use the same IP in `OPENSOMA_PUENTE`? Did the PC's IP change (section 7)? |
+| **"La PC no está conectada"** (The PC is not connected) on the phone | You are watching a PC with opensoma closed: tap **PCs** and choose one that says **Conectada**, or open opensoma on that PC |
+| The codes do not appear in the **"Bridge"** terminal | The app or opensoma are using another bridge: check that `EXPO_PUBLIC_PUENTE` and `OPENSOMA_PUENTE` have the same address, and restart with `--clear` |
 | **"Pediste muchos códigos"** (You asked for too many codes) | Limit of 5 per hour per email: use another email (`prueba2@opensoma.test`) |
 | The script says the network is **PÚBLICA** (PUBLIC) | Mark it as Private (3.2), or use the phone's hotspot |
 | The firewall dialog does not appear and it does not connect | Check the rule by hand (end of 3.3) |
@@ -334,7 +334,7 @@ without turning anything off).
 ## 10. Quick option: the script
 
 `mobile\run-phone.ps1` does everything in section 4 on the PC: it detects the IP, starts the bridge open to the network,
-Studio and the app. The only thing you do is scan the QR with Expo Go.
+opensoma and the app. The only thing you do is scan the QR with Expo Go.
 
 ### Requirements
 
@@ -360,7 +360,7 @@ powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\run-phone
    it.
 3. **Bridge:** it opens the **"Puente (acá aparecen los códigos)"** window (Bridge: the codes appear here) with
    `wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1`. If there is already a bridge on port 8787, it warns.
-4. **Studio:** it opens the **"Studio"** window with `OPENSOMA_PUENTE=http://<IP>:8787`.
+4. **opensoma:** it opens the **"opensoma"** window with `OPENSOMA_PUENTE=http://<IP>:8787`.
 5. **App:** it opens the **"App (escaneá el QR con Expo Go)"** window (App: scan the QR with Expo Go) with
    `EXPO_PUBLIC_PUENTE=http://<IP>:8787` and `--clear`.
 
@@ -368,7 +368,7 @@ At the end it shows the next steps:
 
 1. open `http://<IP>:8787/salud` in the phone's browser to check;
 2. scan the QR with Expo Go;
-3. sign in on Studio and on the phone with the codes from the "Puente" window (section 5).
+3. sign in on opensoma and on the phone with the codes from the "Puente" window (section 5).
 
 ### Turn off
 
@@ -391,10 +391,10 @@ powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\stop-loca
 ## 11. Another way: with the published bridge
 
 If the Resend key is already loaded in the opensoma bridge (`docs/en/mobile/opensoma-bridge.md`, section 6), the local
-bridge is not needed: the phone and Studio use the bridge published on Cloudflare and **the phone does not need to
+bridge is not needed: the phone and opensoma use the bridge published on Cloudflare and **the phone does not need to
 reach the PC**. It works even if they are on different networks, or with the phone on mobile data.
 
-1. **Studio**, without variables:
+1. **opensoma**, without variables:
    ```powershell
    cd D:\Workspaces\opensoma\desktop
    npm start
@@ -405,7 +405,7 @@ reach the PC**. It works even if they are on different networks, or with the pho
    npx expo start --tunnel --clear
    ```
 3. Scan the QR with Expo Go.
-4. Sign in on Studio and on the phone with your email: **the code arrives by real email**. While there is no own
+4. Sign in on opensoma and on the phone with your email: **the code arrives by real email**. While there is no own
    domain, Resend only sends to the Resend account's email.
 
 In this way the accounts are the **real** ones of the published bridge, not the test ones.

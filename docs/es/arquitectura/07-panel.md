@@ -1,7 +1,7 @@
 # 07 · Panel (`panel/`)
 
 El panel es toda la interfaz de opensoma: una app **Next.js 16 (App Router) + React 19 + Tailwind**, que corre en
-`localhost` dentro de Studio (no hay versión web: para programarla se puede levantar con `next dev`). No tiene usuarios ni base de datos: lee y escribe
+`localhost` dentro de opensoma (no hay versión web: para programarla se puede levantar con `next dev`). No tiene usuarios ni base de datos: lee y escribe
 los archivos del proyecto abierto.
 
 > ⚠ Next 16 tiene cambios grandes respecto de versiones anteriores. Antes de tocar rutas, *proxy* o configuración,
@@ -25,7 +25,7 @@ navegador
 - **El panel no duplica lógica del motor.** Importa los módulos `.mjs` con el alias `@opensoma/*` (por ejemplo
   `import { collectConsumption } from "@opensoma/run/observability.mjs"`). `turbopack.root` apunta a la raíz del
   repo para que eso funcione.
-- `getProjectRoot()` (`lib/fs/packs-fs.ts`) = `SKILLFORGE_PROJECT_ROOT` (lo pasa Studio) o el directorio actual.
+- `getProjectRoot()` (`lib/fs/packs-fs.ts`) = `SKILLFORGE_PROJECT_ROOT` (lo pasa opensoma) o el directorio actual.
 - [`src/proxy.ts`](../../../panel/src/proxy.ts): solo acepta pedidos con `Host` local y `Origin` local
   (corta DNS rebinding y CSRF: otra web no puede hacer POST al panel).
 
@@ -322,7 +322,7 @@ El panel está en castellano (la referencia) y en inglés, con **next-intl** sin
 cambia). `src/i18n/request.ts` decide el idioma de cada pedido: el que la persona eligió en **Configuración →
 Apariencia → Idioma** (`~/.opensoma/preferencias.json`, `idioma`: `es`, `en` o `sistema`; lo leen y guardan
 `readLanguage` / `setLanguage` de `engine/src/lib/preferences.mjs`, por `api/preferences/language`) o, con «sistema»,
-el del navegador (`Accept-Language`; dentro de Studio es el de la PC). El layout raíz pone `<html lang>` y el
+el del navegador (`Accept-Language`; dentro de opensoma es el de la PC). El layout raíz pone `<html lang>` y el
 `NextIntlClientProvider`.
 
 - **Casi todos los textos**: `tr("Texto en castellano")` de `src/i18n/text.ts`. El castellano es la clave; el inglés
@@ -341,19 +341,19 @@ el del navegador (`Accept-Language`; dentro de Studio es el de la PC). El layout
 - **El idioma en cada lado**: en el navegador, el `lang` del `<html>` (lo pone el servidor antes de cualquier
   script, así también las constantes de los módulos salen bien); en el servidor, `globalThis` (Next carga el módulo
   varias veces por separado), fijado por `instrumentation.ts` al arrancar y por el layout en cada pedido, con
-  `serverLocale()` (`src/i18n/server-locale.ts`: la preferencia o, con «sistema», el idioma de la PC, que Studio pasa
+  `serverLocale()` (`src/i18n/server-locale.ts`: la preferencia o, con «sistema», el idioma de la PC, que opensoma pasa
   en `OPENSOMA_LOCALE`). El layout es `force-dynamic`: si no, Next armaría las páginas al compilar, con el idioma de
   ese momento.
-- Al cambiar el idioma, Configuración lo guarda y le avisa a Studio (`window.studio?.idiomaCambiado?.()`), que rearma
+- Al cambiar el idioma, Configuración lo guarda y le avisa a opensoma (`window.studio?.idiomaCambiado?.()`), que rearma
   su menú y **vuelve a levantar el panel**: lo que el servidor armó al cargar cada módulo queda en el idioma nuevo.
-  Sin Studio (`next dev`), la página se recarga.
+  Sin opensoma (`next dev`), la página se recarga.
 - Todavía en castellano: el juego de la Oficina (`lib/office/`, se copia al celular) y los textos que arma el motor
   (lo que necesita tu atención, notas del catálogo de herramientas, mensajes de las sesiones).
 
-## Integración con Studio
+## Integración con opensoma
 
 `lib/studio.ts` tipa `window.studio` (lo expone `desktop/preload.cjs`): terminales, celular, dictado, versión nueva
-del panel. El panel **siempre** tiene que funcionar sin Studio (en el navegador, `window.studio` no existe): todo
+del panel. El panel **siempre** tiene que funcionar sin opensoma (en el navegador, `window.studio` no existe): todo
 uso va con `?.` y una alternativa.
 
 ## Agregar una pantalla (receta)
@@ -373,6 +373,6 @@ uso va con `?.` y una alternativa.
 | Variable | Efecto |
 |----------|--------|
 | `SKILLFORGE_DIST` | Compila en otra carpeta (`distDir`). Para pruebas: `.next-prueba` |
-| `SKILLFORGE_SIN_TIPOS=1` | Compila sin revisar tipos (lo usa Studio al actualizar; tarda la mitad) |
+| `SKILLFORGE_SIN_TIPOS=1` | Compila sin revisar tipos (lo usa opensoma al actualizar; tarda la mitad) |
 | `SKILLFORGE_PROJECT_ROOT` | Proyecto que muestra el panel |
 | `SKILLFORGE_PACKS_ROOT` | Dónde están los packs portables (por defecto `<proyecto>/.opensoma/packs`) |

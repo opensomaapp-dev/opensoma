@@ -120,8 +120,8 @@ team.yaml ─▶ normalizeTeam ─▶ compileTeam(team, ctx) ─▶ { files, mer
   generado que ya no corresponde y se editó (copia y se borra) y con un JSON compartido roto (copia y se arma de nuevo).
   Así la app y las sesiones nunca quedan frenadas por "team build tiene conflictos". Con `backupConflicts: false`
   muestra el conflicto y no toca nada (con `force`, pisa sin copia).
-- **Un armado por vez.** El panel, Studio y la sesión pueden armar el equipo al mismo tiempo (por ejemplo, cuando
-  Studio actualiza el panel justo mientras arranca una sesión). Sin orden, el que termina último escribe el registro
+- **Un armado por vez.** El panel, opensoma y la sesión pueden armar el equipo al mismo tiempo (por ejemplo, cuando
+  opensoma actualiza el panel justo mientras arranca una sesión). Sin orden, el que termina último escribe el registro
   sin lo que anotó el otro y la sesión siguiente ve agentes "que no generó opensoma". `acquireBuildLock` usa
   `.opensoma/build.lock` (con el PID): los demás esperan; un candado de un proceso que ya no existe, del mismo proceso
   o de más de 3 minutos se toma; si en 60 s no se libera, se sigue igual. El registro se escribe a un temporal y se

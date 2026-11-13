@@ -21,7 +21,7 @@ tenés y cómo verifica cada uno. Así diseña para lo que existe y no rehace lo
 
 ## 2. Qué hace mientras trabaja
 
-Tarda unos minutos (sigue aunque cierres Studio). Además de diseñar:
+Tarda unos minutos (sigue aunque cierres opensoma). Además de diseñar:
 
 - **Verifica las tecnologías** que nombra (librerías, servicios) en su documentación actual, y te dice de dónde lo
   sacó.

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { delimiter } from "node:path";
 
 /**
- * Un programa abierto (Studio, el panel) no se entera de los cambios de PATH hechos después de arrancar.
+ * Un programa abierto (opensoma, el panel) no se entera de los cambios de PATH hechos después de arrancar.
  * En Windows se relee el PATH guardado (de la máquina y del usuario) y se suman al proceso las carpetas que falten:
  * así una herramienta recién instalada, o una carpeta recién agregada al PATH, se ve sin reiniciar.
  * En macOS y Linux no hace nada (el PATH sale de la terminal o del perfil al abrir la app).

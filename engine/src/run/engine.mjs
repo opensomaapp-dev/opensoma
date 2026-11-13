@@ -824,7 +824,7 @@ export function createEngine(projectRootIn, deps = {}) {
         timeoutMs: stepTimeoutMs(team, role),
         idleMs: Number(process.env.OPENSOMA_IDLE_MS) || (team.limits.idleMinutes ?? 10) * 60_000,
         logFile: join(stepDir, "output.log"),
-        // Una persona puede tomar el control del paso desde el panel o Studio (handoff.mjs)
+        // Una persona puede tomar el control del paso desde el panel o opensoma (handoff.mjs)
         stepDir,
         onHandoff: (h) => {
           emit(state, { type: h.status === "persona" ? "step_handoff" : "step_returned", step: n, role: role.id, task: taskId ?? null, tool, sessionId: h.sessionId });

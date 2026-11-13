@@ -74,7 +74,7 @@ on an 8 GB card. LM Studio stays next to the clock even if you close the window:
 
 ## 4.3 Download the team's models
 
-In Studio: **Equipos → Armar equipo → Calidad y límites → Modelos de Ollama** (Teams → Build team → Quality and
+In opensoma: **Equipos → Armar equipo → Calidad y límites → Modelos de Ollama** (Teams → Build team → Quality and
 limits → Ollama models). You see the models, whether they load entirely on the card and whether they work for agents
 (whether they use tools), and you download or delete them with one click. Download **qwen3:8b** and
 **qwen2.5-coder:7b** (about 10 GB in total).
@@ -236,6 +236,6 @@ curl.exe http://192.168.1.50:11434/api/tags
 ## ✔ Step 4 check
 
 - `ollama ps` shows `100% GPU` with `qwen3:8b`.
-- **Modelos de Ollama** (in Studio) shows `qwen3:8b` and `qwen2.5-coder:7b`, without warnings.
+- **Modelos de Ollama** (in opensoma) shows `qwen3:8b` and `qwen2.5-coder:7b`, without warnings.
 
 Continue with [5. The backend team](05-backend-team.md).

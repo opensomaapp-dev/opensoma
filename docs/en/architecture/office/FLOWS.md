@@ -146,7 +146,7 @@ today).
 ### FR · Session halted or waiting for you: resume or answer from the Office 🆕
 
 **What happens:** the session does not move forward because of something: it waits for your approval, an agent asked
-you a question, you stopped it, a task got stuck, a tool failed, the step cap ran out or it was cut (Studio closed, the
+you a question, you stopped it, a task got stuck, a tool failed, the step cap ran out or it was cut (opensoma closed, the
 PC turned off).
 **What you see:** the office in that same state (low lights if it is halted) and, at the top, the **«Cómo seguir»** bar
 with the reason in simple words (the same as the session's) and the buttons to unblock it. Also, each reason is seen in
@@ -162,7 +162,7 @@ the scene, and touching the right thing opens the same:
 | **The tool failed / no session / not installed** | The tool plate in red with a lock or an ✕ | **Another tool or model for the role** · **Resume** (and how to sign in, if that is it) |
 | **Whoever builds the tasks created none** | The planner in front of the empty whiteboard | **Run again from that role with a hint** · **Another tool** |
 | **The step cap ran out** | The usage screen's clock in red | How to raise the cap (goes to the team editor) · **Resume** |
-| **It was cut** (Studio closed, PC turned off) | Everyone still, low lights | **Resume** |
+| **It was cut** (opensoma closed, PC turned off) | Everyone still, low lights | **Resume** |
 | **An integration does not answer** (Notion…) | The role that uses it with the "!" | How to reconnect it · **Resume** |
 
 **How it looks when unblocking it:** as soon as you choose something, the window closes and the game looks blurred with

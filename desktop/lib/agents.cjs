@@ -4,7 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 /**
- * Corre una consulta de agents.mjs en otro proceso (Electron como Node), sin bloquear la ventana de Studio.
+ * Corre una consulta de agents.mjs en otro proceso (Electron como Node), sin bloquear la ventana de opensoma.
  * @param {string} opensomaRoot
  * @param {string[]} args
  * @param {{ execFileImpl?: typeof execFile, timeoutMs?: number }} [deps]
@@ -31,7 +31,7 @@ function queryAgents(opensomaRoot, args, { execFileImpl = execFile, timeoutMs = 
 /**
  * Una consulta lenta recordada (patrón *stale-while-revalidate*): si hay un resultado guardado, se devuelve al
  * instante —aunque sea viejo— y, si pasó `maxAgeMs`, se renueva por detrás para la próxima vez. También se guarda en
- * disco (`~/.opensoma/cache/studio/`), así al abrir Studio el inicio no espera los ~20 s de revisar las herramientas.
+ * disco (`~/.opensoma/cache/studio/`), así al abrir opensoma el inicio no espera los ~20 s de revisar las herramientas.
  * Dos pedidos a la vez comparten la misma consulta.
  * @param {string} key
  * @param {() => Promise<unknown>} run

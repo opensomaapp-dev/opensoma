@@ -42,7 +42,7 @@ test("consulta recordada: la primera espera; después devuelve lo guardado al in
     await new Promise((r) => setImmediate(r));
     assert.equal(n, 2, "…y lo renueva por detrás");
     assert.equal(await cachedQuery("estado", run, opts), 2);
-    // Studio se reabre: sin memoria, sale del disco (sin esperar la consulta)
+    // opensoma se reabre: sin memoria, sale del disco (sin esperar la consulta)
     delete require.cache[require.resolve("../lib/agents.cjs")];
     const fresh = require("../lib/agents.cjs");
     assert.equal(await fresh.cachedQuery("estado", () => new Promise(() => {}), opts), 2, "del disco, al instante");

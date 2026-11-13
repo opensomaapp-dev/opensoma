@@ -89,7 +89,7 @@ https://www.googleapis.com/auth/presentations
 
 ## 5. Load the client in opensoma
 
-1. Studio → **Integraciones** (Integrations) → **Google** → **Agregar** (Add) on any of them (for example Gmail) →
+1. opensoma → **Integraciones** (Integrations) → **Google** → **Agregar** (Add) on any of them (for example Gmail) →
    **Guardar** (Save).
 2. On the card, **Cuenta** (Account) section:
    - **ID de cliente** (`GOOGLE_OAUTH_CLIENT_ID`): paste the ID → **Guardar**.
@@ -119,6 +119,6 @@ Done: continue with **Conectar con …** (Connect with …) in each integration'
 | Google says **access_denied** or "the app is not available" | With an External audience, your email has to be in **Test users** (step 3.4). |
 | "Google hasn't verified this app" | It is your own app in test mode: **Continue**. |
 | Google rejects access to the MCP server | That integration's MCP service has to be enabled (step 2) or you have to sign up for the Developer Preview Program. |
-| "El puerto 47821 de la PC está ocupado" (Port 47821 on the PC is in use) | A login was left halfway: wait 15 minutes or restart Studio. |
+| "El puerto 47821 de la PC está ocupado" (Port 47821 on the PC is in use) | A login was left halfway: wait 15 minutes or restart opensoma. |
 | "Para conectar Google primero cargá GOOGLE_OAUTH_CLIENT_ID…" (To connect Google first load GOOGLE_OAUTH_CLIENT_ID…) | Step 5 is missing. |
 | It disconnects after a while | Disconnect and connect again. If it always happens, check that the secret in Keys is the same client's (if you regenerated it in Google, load the new one). |

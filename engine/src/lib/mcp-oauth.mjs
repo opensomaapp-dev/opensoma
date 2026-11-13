@@ -231,7 +231,7 @@ export async function startAuthorization({ projectRoot, name, url, redirectUri, 
     clientSecret: client.client_secret ?? null,
     tokenEndpoint: meta.tokenEndpoint,
     resource: meta.resource,
-    // El login se abrió en el navegador del sistema (desde Studio): la vuelta no puede volver a la ventana de Studio
+    // El login se abrió en el navegador del sistema (desde opensoma): la vuelta no puede volver a la ventana de opensoma
     external: Boolean(external),
     createdAt: Date.now(),
   });
@@ -303,7 +303,7 @@ export async function completeAuthorization({ projectRoot, state, code }) {
   return { name: p.name, external: Boolean(p.external) };
 }
 
-/** ¿El login de este `state` se abrió en el navegador del sistema (desde Studio)? Sin consumirlo. */
+/** ¿El login de este `state` se abrió en el navegador del sistema (desde opensoma)? Sin consumirlo. */
 export function isExternalLogin(projectRoot, state) {
   if (!/^[\w-]{10,}$/.test(state ?? "")) return false;
   try {
@@ -363,7 +363,7 @@ export function oauthStatus(projectRoot, name) {
  */
 export async function getAccessToken(projectRoot, name) {
   const f = tokenFile(projectRoot, name);
-  if (!existsSync(f)) throw new Error(`${name} no está conectado. Conectalo en opensoma Studio → Configuración → Integraciones.`);
+  if (!existsSync(f)) throw new Error(`${name} no está conectado. Conectalo en opensoma → Configuración → Integraciones.`);
   const { data: t, plain } = readPrivate(f);
   // Un archivo de antes, en texto plano: queda cifrado ahora (sin cambiar cuándo se actualizó)
   if (plain) writePrivate(f, t);

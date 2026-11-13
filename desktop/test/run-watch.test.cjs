@@ -20,7 +20,7 @@ test("avisa aprobaciones, fin de corrida y herramienta sin sesión, una sola vez
   let clock = Date.parse("2026-10-09T10:00:00Z");
   const at = () => new Date(clock).toISOString();
   try {
-    add({ at: at(), type: "gate", key: "viejo", message: "de antes de abrir Studio" });
+    add({ at: at(), type: "gate", key: "viejo", message: "de antes de abrir opensoma" });
     const w = createRunWatch(root, { now: () => clock });
     assert.deepEqual(w.tick(), [], "lo que ya había pasado no se avisa");
     add({ at: at(), type: "gate", key: "plan", message: "Aprobá el plan" });

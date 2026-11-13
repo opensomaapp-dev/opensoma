@@ -20,7 +20,7 @@ const bodySchema = z.object({
 });
 
 /**
- * Sin Studio: abre la consola nativa de una herramienta (como un rol, si se puede) en una ventana de terminal del
+ * Sin opensoma: abre la consola nativa de una herramienta (como un rol, si se puede) en una ventana de terminal del
  * sistema, en la carpeta del proyecto. El comando lo arma el motor; de la página solo llegan la herramienta y el rol.
  */
 export async function POST(req: Request) {

@@ -29,7 +29,7 @@ const { sameOrigin, opensOutside, isOwnScreen } = require("./lib/links.cjs");
 })();
 
 /**
- * Los paneles que levantó Studio (el del proyecto abierto y los de segundo plano) y la credencial de cada uno, por
+ * Los paneles que levantó opensoma (el del proyecto abierto y los de segundo plano) y la credencial de cada uno, por
  * su origen. La API de un panel solo atiende a quien traiga la suya: la ventana no la conoce, se la agrega acá el
  * proceso principal a cada pedido que va a uno de esos orígenes (`sendPanelTokens`).
  */
@@ -46,7 +46,7 @@ async function startPanel(opts) {
     },
   };
 }
-/** Agrega la credencial a los pedidos de la ventana (y de sus marcos) hacia un panel de Studio. Nunca a otro lado. */
+/** Agrega la credencial a los pedidos de la ventana (y de sus marcos) hacia un panel de opensoma. Nunca a otro lado. */
 function sendPanelTokens(ses) {
   ses.webRequest.onBeforeSendHeaders((details, done) => {
     let token = null;
@@ -69,7 +69,7 @@ const i18n = require("./lib/i18n.cjs");
 const { tr } = i18n;
 
 /**
- * opensoma Studio: la ventana de escritorio. Elige un proyecto, levanta el panel de opensoma para ese proyecto
+ * opensoma: la ventana de escritorio. Elige un proyecto, levanta el panel de opensoma para ese proyecto
  * (Next, en un puerto libre) y lo muestra. El motor (CLI) y el panel viajan con la app.
  */
 
@@ -136,7 +136,7 @@ const projectPanels = createProjectPanels({
   },
 });
 const sameDir = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
-// Carpeta donde se crean los proyectos nuevos que se piden desde el celular (se elige en Studio → Mobile)
+// Carpeta donde se crean los proyectos nuevos que se piden desde el celular (se elige en opensoma → Mobile)
 function readStudioSettings() {
   try {
     return JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
@@ -198,7 +198,7 @@ function createWindow() {
     openOutside(url);
     return { action: "deny" };
   });
-  // La ventana solo navega al panel y a las pantallas propias de Studio (el inicio, la de carga)
+  // La ventana solo navega al panel y a las pantallas propias de opensoma (el inicio, la de carga)
   win.webContents.on("will-navigate", (e, url) => {
     if (isPanelUrl(url) || isOwnScreen(url, path.join(__dirname, "ui"))) return;
     e.preventDefault();
@@ -255,11 +255,11 @@ let panelBuild = null;
 
 /**
  * Si opensoma se actualizó, la versión nueva del panel se arma en segundo plano (en otra carpeta) mientras se sigue
- * usando la actual. Se pone en uso sola al volver a abrir Studio (instantáneo), o antes desde Ver en el menú.
+ * usando la actual. Se pone en uso sola al volver a abrir opensoma (instantáneo), o antes desde Ver en el menú.
  */
 function updatePanelInBackground() {
   if (panelBuild || !isPanelStale(PANEL_ROOT)) return;
-  // Sin cartel: la versión nueva se usa sola la próxima vez que se abra Studio (o antes, desde Ver en el menú)
+  // Sin cartel: la versión nueva se usa sola la próxima vez que se abra opensoma (o antes, desde Ver en el menú)
   panelBuild = buildPanel({ panelRoot: PANEL_ROOT, logFile: logFile() }).then((r) => {
     panelBuild = null;
     if (!r.ok) return;
@@ -448,7 +448,7 @@ function buildMenu() {
 }
 
 /**
- * Cambia el idioma desde Studio (el inicio o el menú Ver): lo guarda donde lo lee el panel, rearma el menú y vuelve a
+ * Cambia el idioma desde opensoma (el inicio o el menú Ver): lo guarda donde lo lee el panel, rearma el menú y vuelve a
  * dibujar lo que se está viendo (el panel se arma en el servidor con el idioma nuevo; el inicio se vuelve a cargar).
  */
 function chooseLanguage(idioma) {
@@ -485,7 +485,7 @@ ipcMain.on("studio:i18n", (e) => {
 });
 // El selector de idioma del inicio
 ipcMain.handle("studio:idioma", (e, idioma) => {
-  if (!fromHome(e)) throw new Error("Solo desde el inicio de Studio");
+  if (!fromHome(e)) throw new Error("Solo desde el inicio de opensoma");
   chooseLanguage(String(idioma));
 });
 // El panel guardó otro idioma (Configuración): se rearma el menú; el panel ya se volvió a dibujar solo
@@ -545,7 +545,7 @@ ipcMain.handle("studio:agente-defecto", async (_e, { tool, model }) => {
   return setDefaultAgent(tool ?? null, model ?? null);
 });
 ipcMain.handle("studio:modelos", (_e, tool) => queryAgents(OPENSOMA_ROOT, ["modelos", String(tool)]));
-// Consumo, sesiones y tareas de los proyectos recientes (las rutas salen de la lista de Studio, no de la pantalla)
+// Consumo, sesiones y tareas de los proyectos recientes (las rutas salen de la lista de opensoma, no de la pantalla)
 // Uso de los planes (con a qué hora se termina al ritmo actual) para el inicio: en el proceso aparte
 ipcMain.handle("studio:planes", () => queryAgents(OPENSOMA_ROOT, ["planes"]));
 ipcMain.handle("studio:proyectos-resumen", () => queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]));
@@ -588,7 +588,7 @@ ipcMain.handle("studio:console-open", async (e, { tool, role, cols, rows, sessio
   return { ...res, title: c.title, hint: c.hint, asRole: c.asRole };
 });
 // Terminal del sistema en la carpeta del proyecto (para levantar la aplicación, correr los tests…). La carpeta y el
-// programa los decide Studio, nunca la página.
+// programa los decide opensoma, nunca la página.
 ipcMain.handle("studio:shell-open", async (e, { session, cols, rows }) => {
   if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
   if (!/^[\w:.-]{1,120}$/.test(String(session ?? ""))) throw new Error("Sesión inválida");
@@ -600,7 +600,7 @@ ipcMain.handle("studio:shell-open", async (e, { session, cols, rows }) => {
   });
   return { ...res, title: win32 ? "PowerShell" : path.basename(exe), cwd: panel.projectRoot };
 });
-// El inicio de Studio (sin proyecto abierto): puede vincular un celular, así no hace falta abrir un proyecto antes
+// El inicio de opensoma (sin proyecto abierto): puede vincular un celular, así no hace falta abrir un proyecto antes
 const HOME_FILE = path.join(__dirname, "ui", "home.html");
 const sameFile = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
 const fromHome = (e) => {
@@ -615,7 +615,7 @@ const fromHome = (e) => {
 // el panel en segundo plano de ese proyecto (el mismo que atiende al celular) y su pantalla mínima (`/mini`). Solo
 // desde el inicio, solo para un proyecto de la lista de recientes y con un id de sesión bien formado.
 ipcMain.handle("studio:oficina-mini", async (e, { dir, runId } = {}) => {
-  if (!fromHome(e)) throw new Error("Solo desde el inicio de Studio");
+  if (!fromHome(e)) throw new Error("Solo desde el inicio de opensoma");
   if (typeof runId !== "string" || !/^[\w-]{4,64}$/.test(runId) || typeof dir !== "string") return null;
   const r = recentProjects().find((x) => sameDir(x.path, dir));
   if (!r) return null;
@@ -643,13 +643,13 @@ ipcMain.handle("studio:oficina-mini", async (e, { dir, runId } = {}) => {
 // Celular: estado de la conexión con el puente, configurarlo, vincular y desvincular celulares (desde el panel; el
 // estado y el código QR, también desde el inicio)
 ipcMain.handle("studio:movil-estado", (e) => {
-  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de opensoma");
   return mobile.status();
 });
-// Código de vinculación con su QR ya dibujado (el inicio no tiene librerías: usa la del panel, que viaja con Studio)
+// Código de vinculación con su QR ya dibujado (el inicio no tiene librerías: usa la del panel, que viaja con opensoma)
 let qrLib = null;
 ipcMain.handle("studio:movil-qr", async (e) => {
-  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de opensoma");
   const c = await mobile.pairingCode();
   qrLib ??= require(path.join(PANEL_ROOT, "node_modules", "qrcode"));
   const qr = await qrLib.toDataURL(JSON.stringify({ v: 1, u: c.puente, p: c.pcId, c: c.codigo }), { margin: 2, width: 560, errorCorrectionLevel: "M" });
@@ -699,7 +699,7 @@ const saveFloorToken = (pc, token) => {
   saveMobileConfig({ ...f, visores });
 };
 ipcMain.handle("studio:pisos", async (e) => {
-  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de opensoma");
   const sesion = mobileConfig().sesion;
   if (!sesion) return { cuenta: null, pisos: [] };
   try {
@@ -709,7 +709,7 @@ ipcMain.handle("studio:pisos", async (e) => {
   }
 });
 ipcMain.handle("studio:piso-pedido", async (e, { pc, ruta }) => {
-  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de Studio");
+  if (!fromPanel(e) && !fromHome(e)) throw new Error("Solo desde el panel del proyecto o el inicio de opensoma");
   try {
     return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: String(ruta ?? ""), getToken: floorToken, saveToken: saveFloorToken });
   } catch (err) {
@@ -756,7 +756,7 @@ if (!app.requestSingleInstanceLock()) {
   // Windows: sin esto los avisos de escritorio no salen con el nombre de la app
   app.setAppUserModelId("app.opensoma.studio");
   app.whenReady().then(() => {
-    // Con «El de la PC» en Configuración, el idioma de Studio es el del sistema
+    // Con «El de la PC» en Configuración, el idioma de opensoma es el del sistema
     i18n.setSystemLocale(app.getLocale());
     buildMenu();
     createWindow();

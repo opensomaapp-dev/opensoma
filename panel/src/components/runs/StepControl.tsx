@@ -15,7 +15,7 @@ import { tr } from "@/i18n/text";
 // Herramientas que retoman una sesión por id (src/run/handoff.mjs)
 const HANDOFF_TOOLS: Tool[] = ["claude-code", "codex", "cursor", "opencode", "ollama", "kiro", "copilot"];
 
-// Sin novedades este tiempo: puede estar trabado (Studio avisa en el escritorio con el mismo umbral, run-watch.cjs)
+// Sin novedades este tiempo: puede estar trabado (opensoma avisa en el escritorio con el mismo umbral, run-watch.cjs)
 const QUIET_MS = 10 * 60 * 1000;
 
 type OpenStep = {
@@ -68,7 +68,7 @@ function useClock(everyMs: number) {
 
 /**
  * "Tomar el control": la persona entra a la sesión del agente en una terminal, trabaja con él y se la devuelve al equipo.
- * Dentro de Studio la terminal se ve acá; en el navegador se abre una ventana de terminal del sistema.
+ * Dentro de opensoma la terminal se ve acá; en el navegador se abre una ventana de terminal del sistema.
  */
 export function StepControl({ runId, events, active }: { runId: string; events: RunEvent[]; active: boolean }) {
   const steps = useMemo(() => openSteps(events), [events]);
@@ -170,7 +170,7 @@ export function StepControl({ runId, events, active }: { runId: string; events: 
   );
 }
 
-/** Terminal de Studio enganchada a la sesión del paso (xterm.js ↔ node-pty en Studio). */
+/** Terminal de opensoma enganchada a la sesión del paso (xterm.js ↔ node-pty en opensoma). */
 function StepTerminal({ runId, step }: { runId: string; step: number }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -207,7 +207,7 @@ function StepTerminal({ runId, step }: { runId: string; step: number }) {
         term.write(`\x1b[31m${err instanceof Error ? err.message : String(err)}\x1b[0m\r\n`);
       }
     })();
-    // Al ocultarla no se corta la sesión: sigue viva en Studio y se vuelve a enganchar
+    // Al ocultarla no se corta la sesión: sigue viva en opensoma y se vuelve a enganchar
     return () => {
       disposed = true;
       for (const c of cleanups.reverse()) c();

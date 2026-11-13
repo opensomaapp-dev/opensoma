@@ -1,12 +1,12 @@
 // Aviso de prueba al celular, sin poner a trabajar a ningún agente (no gasta uso de las herramientas).
 //
-// Simula en un proyecto una corrida que pide aprobación: Studio la ve (vigila los proyectos recientes) y manda el
+// Simula en un proyecto una corrida que pide aprobación: opensoma la ve (vigila los proyectos recientes) y manda el
 // aviso al celular vinculado, por el puente y Expo Push. Al final borra la corrida de prueba.
 //
-// Uso (con Studio abierto y el celular vinculado):
+// Uso (con opensoma abierto y el celular vinculado):
 //   node C:\Workspaces\opensoma\mobile\test-notification.mjs C:\Workspaces\prueba-documento
 //
-// El proyecto tiene que estar entre los recientes de Studio (haberlo abierto alguna vez).
+// El proyecto tiene que estar entre los recientes de opensoma (haberlo abierto alguna vez).
 
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -27,15 +27,15 @@ mkdirSync(dir, { recursive: true });
 writeFileSync(events, "");
 line({ type: "run_started", order: "Aviso de prueba de opensoma" });
 console.log(`  · Corrida de prueba creada en ${project}`);
-console.log("  · Esperando que Studio la vea (10 s)…");
-// Studio no avisa lo que ya había cuando ve una corrida por primera vez: primero la ve, después llega el aviso
+console.log("  · Esperando que opensoma la vea (10 s)…");
+// opensoma no avisa lo que ya había cuando ve una corrida por primera vez: primero la ve, después llega el aviso
 await sleep(10_000);
 
 line({ type: "gate", key: "prueba", message: "Este es un aviso de prueba de opensoma: si lo ves en el celular, los avisos funcionan." });
 console.log("  ✓ Aviso enviado: en unos segundos tiene que llegarte \"Aprobación pendiente\" al celular.");
-console.log("    (Si tenés otro proyecto abierto en Studio, el título empieza con el nombre de este.)");
+console.log("    (Si tenés otro proyecto abierto en opensoma, el título empieza con el nombre de este.)");
 
-// Se deja un rato para que Studio lo lea y después se borra (no queda nada en el proyecto)
+// Se deja un rato para que opensoma lo lea y después se borra (no queda nada en el proyecto)
 await sleep(15_000);
 rmSync(dir, { recursive: true, force: true });
 console.log("  · Corrida de prueba borrada.");

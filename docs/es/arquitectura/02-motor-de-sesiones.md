@@ -2,7 +2,7 @@
 
 El motor está en [`src/run/engine.mjs`](../../../engine/src/run/engine.mjs). Una **sesión** (en el código: *run* o *corrida*)
 es la ejecución de una orden por un equipo. Corre como proceso propio del ejecutor interno, separado del panel: si se
-cierra el panel o Studio, la sesión sigue.
+cierra el panel o opensoma, la sesión sigue.
 
 ## Entrada
 
@@ -184,7 +184,7 @@ una **ruta propia**, la lista ordenada de roles que intervienen.
 | `ruta:a>b>c` | Ruta decidida (por la IA o elegida por la persona) |
 | `ruta-control` | La ruta la sugirió la IA y la persona la aceptó tal cual: se controla al final |
 
-- **Quién decide:** la IA por defecto (`readPreferences`, inicio de Studio) o, si no hay, la herramienta del rol que
+- **Quién decide:** la IA por defecto (`readPreferences`, inicio de opensoma) o, si no hay, la herramienta del rol que
   planifica. Corre como un paso de solo lectura con un "rol" virtual `despachador` (`role.virtual` → sin `--agent`),
   con el mismo respaldo entre herramientas, presupuesto y registro que cualquier paso.
 - **Qué lee:** solo lo que el equipo dice de sí mismo (descripción, etapa, permisos, flujo) y el pedido
@@ -248,7 +248,7 @@ Una persona puede **tomar el control** de un paso en curso y devolverlo:
 1. El panel escribe `steps/NNN/control.json` `{ action: "takeover" }`.
 2. `runStep` corta la herramienta apenas conoce su id de sesión (`sessionFrom(ev)`) y escribe `handoff.json` con el
    comando interactivo equivalente (`interactiveCommand`: mismos permisos y MCP).
-3. Studio abre una terminal con ese comando; la persona trabaja.
+3. opensoma abre una terminal con ese comando; la persona trabaja.
 4. Al devolver (`action: "return"`), el motor retoma la **misma sesión** de la herramienta con un mensaje de cierre.
 
 Herramientas que lo soportan: `HANDOFF_TOOLS` (todas las actuales).

@@ -103,7 +103,7 @@ export default function Mas() {
                   (links.length > 1 ? 'Las otras PCs siguen vinculadas. ' : '') +
                     (account
                       ? 'Dejás de ver esta PC y de recibir sus avisos. Para volver, elegila de nuevo con tu cuenta.'
-                      : 'Dejás de ver esta PC y de recibir sus avisos. Para volver, escaneá un código nuevo desde Studio.'),
+                      : 'Dejás de ver esta PC y de recibir sus avisos. Para volver, escaneá un código nuevo desde opensoma.'),
                   [
                     { text: 'Cancelar', style: 'cancel' },
                     {

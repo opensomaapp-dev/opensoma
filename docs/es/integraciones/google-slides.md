@@ -43,13 +43,13 @@ Qué permite cada uno:
 
 ## 2. Conectar
 
-1. Studio → **Integraciones** → **Google** → **Google Slides** → **Agregar**.
+1. opensoma → **Integraciones** → **Google** → **Google Slides** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles que la necesitan → **Guardar** (arriba).
 3. Si es la primera de Google, en **Cuenta** cargá el **ID de cliente** y el **Secreto del cliente** (ver el
    documento del cliente, paso 5). Si ya los cargaste para otra, aparecen con ✓.
 4. **Conectar con Google Slides** → se abre Google en tu navegador → elegí la cuenta → **Continuar** → tildá
    los permisos → **Continuar**. Con público *Externo*, Google avisa que no verificó la app: **Continuar** (es la tuya).
-5. El navegador muestra *google-slides quedó conectado*. Volvé a Studio: la tarjeta aparece en verde (**Conectado**).
+5. El navegador muestra *google-slides quedó conectado*. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).
 
 ## 3. Probar
 

@@ -1,7 +1,7 @@
 const { spawn } = require("node:child_process");
 
 /**
- * Dictado por voz en el panel de Studio, con el dictado del sistema (escribe lo que decís en la caja que tiene el
+ * Dictado por voz en el panel de opensoma, con el dictado del sistema (escribe lo que decís en la caja que tiene el
  * foco, la del chat). Electron no trae el reconocimiento de voz de Chrome (necesita el servicio de Google), así que
  * se usa el de cada sistema:
  *  - Windows 11: el de Win+H (se aprieta Win+H con keybd_event desde PowerShell).

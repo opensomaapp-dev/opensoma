@@ -1,15 +1,15 @@
 # 12. opensoma's screens
 
-A tour of what you see in Studio and in the panel, what each screen is for and what to look at on each one.
+A tour of what you see in opensoma and in the panel, what each screen is for and what to look at on each one.
 
 The panel's screens **update on their own when something changes** in the project (a session moves forward, a task
 moves, usage changes): there is no need to reload or wait. What takes time to compute (checking the installed tools and
-their accounts) is remembered, also between one Studio start and the next, so Home appears instantly and is refreshed in
+their accounts) is remembered, also between one opensoma start and the next, so Home appears instantly and is refreshed in
 the background.
 
-## Studio's Home: all your projects
+## opensoma's Home: all your projects
 
-When you open Studio you see a dashboard with **all the projects** at once:
+When you open opensoma you see a dashboard with **all the projects** at once:
 
 - **Filters** at the top: period (7, 30 or 90 days, or all), projects and tools.
 - **Indicators** (projects, sessions, tasks, tokens, time and errors), with **how much they changed** against the
@@ -17,10 +17,10 @@ When you open Studio you see a dashboard with **all the projects** at once:
   to compare with).
 - **Lo que necesita tu atención** (What needs your attention), from all the projects: sessions waiting for your
   **approval**, unanswered **questions** from the agents, **stopped** sessions in the last 2 days and **very high usage**
-  warnings from the last day. Click one and Studio opens that project straight on that session.
+  warnings from the last day. Click one and opensoma opens that project straight on that session.
 - **The little Office window**: if a project has a session working, its office shows up small at the bottom right,
   live, without opening the project (the same little window you see in the panel when you leave the Office). Click
-  it (or the ⤢ button) and Studio opens that project straight in that session's Office; **–** leaves it as a pill
+  it (or the ⤢ button) and opensoma opens that project straight in that session's Office; **–** leaves it as a pill
   and **✕** closes it for that session. It takes a few seconds to show up the first time.
 - **Otros pisos** (Other floors): if you have opensoma on several PCs (for example, an office with several floors), the
   other PCs of your **opensoma account**, if they are connected, and their **working sessions** with their progress.
@@ -75,14 +75,14 @@ a revisar** (Welcome → Check again).
 opensoma is in Spanish and English. Choose **Español**, **English** or **El de la PC** (The PC's: the default, it
 follows the system language) from any of these places:
 
-- **Studio's home**: top right, **Idioma** (Language), next to «Vincular celular…» (Link phone…).
+- **opensoma's home**: top right, **Idioma** (Language), next to «Vincular celular…» (Link phone…).
 - **The window menu**: **Ver → Idioma** (View → Language); it works on the home and inside a project.
 - **Inside a project**: **Configuración → Apariencia → Idioma** (Settings → Appearance → Language).
 
 Once English is on, those same places show in English. What you are looking at and the window menu change right
 away. Desktop and phone notices also come in that language.
 
-The whole panel and Studio switch to the chosen language; for now the Office game labels, the phone app and some texts the engine builds (for example, each tool's notes) are still in Spanish. The language the agents of a team work in is a
+The whole panel and opensoma switch to the chosen language; for now the Office game labels, the phone app and some texts the engine builds (for example, each tool's notes) are still in Spanish. The language the agents of a team work in is a
 different thing and doesn't change with this.
 
 ## The Office

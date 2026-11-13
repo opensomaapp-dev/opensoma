@@ -33,7 +33,7 @@ export const useConsoles = () => useContext(ConsoleCtx);
 export { TOOL_NAMES };
 
 // ── Lista de sesiones: vive fuera de las pantallas y se guarda en la pestaña del navegador (sessionStorage), así sobrevive
-//    a navegar y a recargar; las terminales en sí las mantiene Studio y cada pestaña se vuelve a enganchar.
+//    a navegar y a recargar; las terminales en sí las mantiene opensoma y cada pestaña se vuelve a enganchar.
 const STORAGE = "opensoma.consolas";
 const EMPTY: State = { sessions: [], active: null, seq: 0 };
 let state: State = EMPTY;
@@ -66,7 +66,7 @@ function update(next: State) {
 const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
 /**
- * Sin Studio, cada consola se abre en una ventana de terminal del sistema.
+ * Sin opensoma, cada consola se abre en una ventana de terminal del sistema.
  */
 export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();

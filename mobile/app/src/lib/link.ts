@@ -2,14 +2,14 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 /**
- * Vínculo del celular con una PC (Studio) a través del puente. El token se guarda cifrado en el celular
+ * Vínculo del celular con una PC (opensoma) a través del puente. El token se guarda cifrado en el celular
  * (SecureStore); el puente solo guarda su hash.
  */
 export type Link = {
   puente: string;
   pc: string;
   token: string;
-  /** Nombre de la PC y proyecto abierto en Studio, para mostrarlos. */
+  /** Nombre de la PC y proyecto abierto en opensoma, para mostrarlos. */
   pcNombre: string | null;
   proyecto: string | null;
   celular: string;
@@ -62,7 +62,7 @@ export async function saveLinks(links: Links) {
   else await secure.del(KEY).catch(() => {});
 }
 
-/** Lo que trae el código QR de Studio: { v: 1, u: puente, p: pc, c: código }. */
+/** Lo que trae el código QR de opensoma: { v: 1, u: puente, p: pc, c: código }. */
 export type Pairing = { puente: string; pc: string; codigo: string };
 
 export function parsePairing(text: string): Pairing | null {

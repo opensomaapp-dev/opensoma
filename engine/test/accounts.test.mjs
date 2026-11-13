@@ -1,4 +1,4 @@
-// Con qué cuenta está cada herramienta (Studio la muestra para ver de dónde salen los créditos)
+// Con qué cuenta está cada herramienta (opensoma la muestra para ver de dónde salen los créditos)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

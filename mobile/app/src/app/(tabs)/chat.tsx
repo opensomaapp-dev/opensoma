@@ -20,7 +20,7 @@ export default function Chat() {
         <View style={{ gap: 6, marginBottom: Space.sm }}>
           <T kind="kicker">Agentes de tu PC</T>
           <T kind="hero">Chat</T>
-          <T kind="muted">Hablá con cualquiera de las herramientas instaladas en tu PC. Trabajan sobre el proyecto abierto en Studio.</T>
+          <T kind="muted">Hablá con cualquiera de las herramientas instaladas en tu PC. Trabajan sobre el proyecto abierto en opensoma.</T>
         </View>
       </Appear>
 

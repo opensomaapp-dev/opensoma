@@ -19,7 +19,7 @@ type Loaded = { key: string; world: OfficeWorld | null; version: number; error: 
 
 /**
  * La oficina de `source` para React: el mundo y un número que cambia en cada novedad (para volver a dibujar). Con
- * `piso`, la sesión es de otra PC de la cuenta y se lee por Studio (solo mirar).
+ * `piso`, la sesión es de otra PC de la cuenta y se lee por opensoma (solo mirar).
  */
 export function useOffice(source: OfficeSource | null, piso: PisoElegido | null = null) {
   const key = source ? JSON.stringify({ source, piso }) : "";

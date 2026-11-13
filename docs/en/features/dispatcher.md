@@ -2,7 +2,7 @@
 
 When you ask for a change on what the team did (comments in the **Código** (Code) editor, in the **Revisor** (Reviewer)
 or from the **phone**), opensoma does not always send it to the same role nor makes everything go through the full
-route. The **default AI** (the one you choose on Studio's home) reads your request and the team, and decides **the
+route. The **default AI** (the one you choose on opensoma's home) reads your request and the team, and decides **the
 route**: which roles take part and in what order.
 
 | Request | Route it chooses (real examples with a backend team) |

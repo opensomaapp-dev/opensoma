@@ -444,7 +444,7 @@ vibe --setup
 ```
 
 La guarda en el llavero del sistema (Administrador de credenciales en Windows). Otra opción es cargarla en
-**opensoma → Configuración → Claves** como `MISTRAL_API_KEY`; así Studio muestra "clave de API" como cuenta.
+**opensoma → Configuración → Claves** como `MISTRAL_API_KEY`; así opensoma muestra "clave de API" como cuenta.
 
 **Verificar:**
 
@@ -514,14 +514,14 @@ de solo lectura opensoma se lo pide en la orden de cada paso.
 ## Cambiar de cuenta
 
 Para ver con qué cuenta está cada herramienta, cerrar sesión y entrar con otra, mirá
-[10. Cambiar de cuenta en cada herramienta](10-cambiar-de-cuenta.md). La cuenta de cada una también se ve en Studio
+[10. Cambiar de cuenta en cada herramienta](10-cambiar-de-cuenta.md). La cuenta de cada una también se ve en opensoma
 (pantalla de inicio, Inicio del panel y Configuración → Herramientas de IA).
 
 ---
 
 ## Otras herramientas
 
-opensoma soporta más de 30 herramientas. La pantalla de inicio de Studio las muestra todas: las que no tenés
+opensoma soporta más de 30 herramientas. La pantalla de inicio de opensoma las muestra todas: las que no tenés
 instaladas aparecen apagadas y, si tocás una, te muestra cómo instalarla y cómo iniciar sesión. A medida que las
 probemos, se suman a este documento.
 
@@ -529,14 +529,14 @@ probemos, se suman a este documento.
 
 ## ✔ Verificación del paso 3
 
-**1. Que cada una tenga sesión.** Abrí Studio: la pantalla de inicio (y **Herramientas** en el panel) muestra
+**1. Que cada una tenga sesión.** Abrí opensoma: la pantalla de inicio (y **Herramientas** en el panel) muestra
 todas las herramientas instaladas con su estado (**lista** o **sin sesión**) y **la cuenta** (el correo) con la
 que está cada una. Si alguna dice "sin sesión", repetí su paso de **Iniciar sesión**.
 
 Cuando ya tengas un proyecto con su equipo (documentos 5 y 6), **Revisar que esté todo listo** (Sesiones → Nueva sesión) revisa las
 herramientas que usa ese equipo y dice cómo arreglar lo que falte.
 
-**2. Que respondan.** En Studio, **Herramientas**: cada herramienta muestra los modelos que tiene (opensoma se los
+**2. Que respondan.** En opensoma, **Herramientas**: cada herramienta muestra los modelos que tiene (opensoma se los
 pregunta). Tiene que haber modelos en **claude-code**, **codex**, **opencode**, **cursor** y **kiro**. Kilo Code y MiMo Code
 listan los suyos; CodeBuddy, Qoder, GitHub Copilot y las otras del catálogo (Antigravity, Qwen Code, Mistral Vibe) muestran
 **auto**: los modelos de Antigravity se ven con `agy models`. Si alguna dice "no instalada",

@@ -1,5 +1,5 @@
 ﻿# Apaga todo lo que levanta run-local.ps1 (o lo que levantaste a mano para probar con el emulador):
-#   la app (Expo/Metro), opensoma Studio y su panel, el puente local, la conexión emulador → PC y el emulador.
+#   la app (Expo/Metro), opensoma y su panel, el puente local, la conexión emulador → PC y el emulador.
 #
 # Uso (en PowerShell):
 #   powershell -ExecutionPolicy Bypass -File C:\Workspaces\opensoma\mobile\stop-local.ps1
@@ -20,7 +20,7 @@ $puenteDir = Join-Path $repo "mobile\puente"
 $appDir = Join-Path $repo "mobile\app"
 $studioDir = Join-Path $repo "studio"
 
-# Corta un proceso y todos sus hijos (Studio arranca el panel; npx arranca node; wrangler arranca workerd)
+# Corta un proceso y todos sus hijos (opensoma arranca el panel; npx arranca node; wrangler arranca workerd)
 function Stop-Tree([int]$id) {
   & taskkill /PID $id /T /F 2>$null | Out-Null
 }
@@ -61,8 +61,8 @@ Write-Host "Apagando la prueba local de opensoma…" -ForegroundColor Cyan
 # 1. La app: Expo / Metro de mobile\app y su ventana
 Stop-Part "App (Expo)" (Find-Procs @("WindowTitle = 'App", "expo start", "$appDir\node_modules"))
 
-# 2. Studio (Electron de esta carpeta) y su panel (next), y su ventana
-Stop-Part "opensoma Studio y su panel" (Find-Procs @("$studioDir\node_modules\electron", "WindowTitle = 'Studio'"))
+# 2. opensoma (Electron de esta carpeta) y su panel (next), y su ventana
+Stop-Part "opensoma y su panel" (Find-Procs @("$studioDir\node_modules\electron", "WindowTitle = 'opensoma'"))
 
 # 3. El puente local: wrangler dev y workerd de mobile\puente, y su ventana
 Stop-Part "Puente local" (Find-Procs @("$puenteDir\node_modules", "WindowTitle = 'Puente", "wrangler dev --port 8787"))

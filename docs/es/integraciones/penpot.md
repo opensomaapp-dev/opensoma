@@ -17,7 +17,7 @@ de front los lee para construirlos. Usa el servidor MCP oficial de Penpot, el qu
 
 1. En Penpot (design.penpot.app): **tu cuenta → Integraciones → MCP Server** → generá la clave. Se muestra **una sola
    vez**: copiala.
-2. Studio → **Integraciones** → **Desarrollo y documentación** → **Penpot** → **Agregar**.
+2. opensoma → **Integraciones** → **Desarrollo y documentación** → **Penpot** → **Agregar**.
 3. **¿Qué agentes la usan?**: tildá los roles de diseño y de front (si vienen de los packs `ux` y `front`, ya vienen
    tildados). Tienen que usar **Claude Code, Cursor, OpenCode o Copilot**: Codex y Kiro no completan la clave (que va
    dentro de la dirección) y el equipo avisa al compilar.

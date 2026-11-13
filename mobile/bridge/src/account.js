@@ -1,6 +1,6 @@
 /**
  * Cuentas de opensoma en el puente: la persona entra con su email y un código de un solo uso (sin contraseñas), en
- * Studio y en el celular. Así el celular ve las PCs de su cuenta y se vincula sin escanear nada.
+ * opensoma y en el celular. Así el celular ve las PCs de su cuenta y se vincula sin escanear nada.
  *
  * Una cuenta = un Durable Object (Cuenta), identificado por el hash del email. Guarda:
  *  - el código de entrada vigente (solo su hash; vence en 10 minutos, pocos intentos, pocos envíos por hora);
@@ -179,14 +179,14 @@ export class Cuenta {
       out.push({ id: p.id, nombre: info.nombre || p.nombre, proyecto: info.proyecto ?? null, enLinea: info.enLinea, desde: p.desde });
     }
     if (out.length !== pcs.length) await this.state.storage.put("pcs", pcs.filter((p) => out.some((o) => o.id === p.id)));
-    // Las conectadas primero (puede haber varias con el mismo nombre: la que tiene Studio abierto es la que sirve)
+    // Las conectadas primero (puede haber varias con el mismo nombre: la que tiene opensoma abierto es la que sirve)
     return out.sort((a, b) => Number(b.enLinea) - Number(a.enLinea));
   }
 
   /**
    * El celular elige una PC de la cuenta: la PC le da un token propio (como con el código QR). Otra PC de la cuenta
    * también se puede vincular, pero como **visor**: solo mira (la PC que la recibe rechaza todo lo que no sea leer) y
-   * no recibe avisos. Así, desde Studio se ven las sesiones de las otras PCs (los «pisos» de la Oficina).
+   * no recibe avisos. Así, desde opensoma se ven las sesiones de las otras PCs (los «pisos» de la Oficina).
    */
   async linkPhone(req, session) {
     if (!["celular", "pc"].includes(session.tipo)) return json({ error: "Solo un celular u otra PC se vinculan a una PC" }, 400);

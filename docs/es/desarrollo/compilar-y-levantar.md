@@ -1,11 +1,11 @@
 # Compilar y levantar opensoma, el puente y la app del celular
 
-Cómo armar todo **desde el código** (el repositorio), para desarrollar o probar: opensoma Studio (con el motor y su
+Cómo armar todo **desde el código** (el repositorio), para desarrollar o probar: opensoma (con el motor y su
 interfaz), el puente del celular (local o publicado) y la app del celular (en Expo Go o como APK instalable). Para
 instalar opensoma como usuario, con el instalador: [Instalador de Windows](../escritorio/instalador-windows.md) o
 [Instalador de Linux](../escritorio/instalador-linux.md).
 
-opensoma son **dos apps**: Studio (escritorio) y la del celular. No hay CLI para la persona ni versión web.
+opensoma son **dos apps**: opensoma (escritorio) y la del celular. No hay CLI para la persona ni versión web.
 
 Todo se hace en una terminal (PowerShell en Windows). Cada comando va en su bloque. Las rutas son las de este
 repositorio en `D:\Workspaces\opensoma`: cambialas si lo tenés en otra carpeta.
@@ -14,7 +14,7 @@ repositorio en `D:\Workspaces\opensoma`: cambialas si lo tenés en otra carpeta.
 
 1. [Qué necesitás](#1-qué-necesitás)
 2. [Cómo está armado el repositorio](#2-cómo-está-armado-el-repositorio)
-3. [opensoma Studio](#3-opensoma-studio)
+3. [opensoma](#3-opensoma)
 4. [El puente del celular](#4-el-puente-del-celular)
 5. [La app del celular](#5-la-app-del-celular)
 6. [Las pruebas](#6-las-pruebas)
@@ -26,7 +26,7 @@ repositorio en `D:\Workspaces\opensoma`: cambialas si lo tenés en otra carpeta.
 
 | Qué | Para qué | Cómo comprobarlo |
 |-----|----------|------------------|
-| **Node.js 22.6 o más nuevo** | Todo: el motor, el panel, Studio, el puente y la app | `node --version` |
+| **Node.js 22.6 o más nuevo** | Todo: el motor, el panel, opensoma, el puente y la app | `node --version` |
 | **git** | El motor trabaja con ramas en los proyectos | `git --version` |
 | **Cuenta de Cloudflare** | Solo para **publicar** el puente (sección 4.2) | — |
 | **Cuenta de Expo** | Solo para **armar el APK** de la app (sección 5.3) | — |
@@ -41,8 +41,8 @@ Cómo preparar Windows desde cero (Node, git, PowerShell): [guía 1](../guia/01-
 | Carpeta | Qué es | Sus dependencias |
 |---------|--------|------------------|
 | `engine\` | El motor: equipos, sesiones, tablero, biblioteca, arquitecto. Tiene un ejecutor interno (`engine\bin\opensoma.mjs`) que la app lanza en procesos aparte | `engine\package.json` |
-| `panel\` | La interfaz de Studio (Next.js): Studio la levanta en un puerto local y la muestra | `panel\package.json` |
-| `desktop\` | opensoma Studio (Electron) y sus instaladores | `desktop\package.json` |
+| `panel\` | La interfaz de opensoma (Next.js): opensoma la levanta en un puerto local y la muestra | `panel\package.json` |
+| `desktop\` | opensoma (Electron) y sus instaladores | `desktop\package.json` |
 | `mobile\app\` | La app del celular (Expo) | `mobile\app\package.json` |
 | `mobile\bridge\` | El puente (Cloudflare Worker) | `mobile\bridge\package.json` |
 
@@ -51,7 +51,7 @@ Cada parte tiene sus dependencias en su carpeta. El `package.json` de la raíz n
 
 ---
 
-## 3. opensoma Studio
+## 3. opensoma
 
 ### 3.1 Bajar las dependencias
 
@@ -63,12 +63,12 @@ cd D:\Workspaces\opensoma
 npm run install:all
 ```
 
-Instala las de cada parte (motor, panel, Studio, puente y app). Repetilo cada vez que actualices el código
+Instala las de cada parte (motor, panel, opensoma, puente y app). Repetilo cada vez que actualices el código
 (`git pull`), por si cambiaron.
 
 ### 3.2 Compilar la interfaz
 
-La interfaz (el panel, Next.js) tiene que estar compilada para que Studio la use. **La primera vez, con Studio
+La interfaz (el panel, Next.js) tiene que estar compilada para que opensoma la use. **La primera vez, con opensoma
 cerrado:**
 
 ```powershell
@@ -77,12 +77,12 @@ npm run build:panel
 
 Queda en `panel\.next`. Tarda unos minutos.
 
-**Después, Studio se encarga solo:** cuando cambia el código del panel o del motor, al abrir Studio arma la versión
+**Después, opensoma se encarga solo:** cuando cambia el código del panel o del motor, al abrir opensoma arma la versión
 nueva en segundo plano (en `panel\.next-nuevo`), sin cortar lo que estás usando. Cuando termina, aparece un aviso en
 la app, o **Ver → Usar la versión nueva del panel** en el menú. Si no la ponés en uso, queda puesta la próxima vez que
-abras Studio.
+abras opensoma.
 
-> **Con Studio abierto, nunca compiles sobre `panel\.next`**: lo está usando. Para comprobar que el panel compila sin
+> **Con opensoma abierto, nunca compiles sobre `panel\.next`**: lo está usando. Para comprobar que el panel compila sin
 > tocarlo, compilá en otra carpeta y después borrala:
 >
 > ```powershell
@@ -99,7 +99,7 @@ abras Studio.
 >
 > No toques `.next`, `.next-nuevo` ni las `.next-viejo-*`.
 
-### 3.3 Abrir Studio desde el código
+### 3.3 Abrir opensoma desde el código
 
 ```powershell
 cd D:\Workspaces\opensoma
@@ -109,10 +109,10 @@ cd D:\Workspaces\opensoma
 npm run desktop
 ```
 
-Se abre el **Inicio**. **Abrir carpeta…** abre un proyecto: Studio lo prepara la primera vez, levanta su panel en un
+Se abre el **Inicio**. **Abrir carpeta…** abre un proyecto: opensoma lo prepara la primera vez, levanta su panel en un
 puerto libre y lo muestra.
 
-Para que Studio use un puente propio o uno local (sección 4.1) en vez del de opensoma, en la misma línea:
+Para que opensoma use un puente propio o uno local (sección 4.1) en vez del de opensoma, en la misma línea:
 
 ```powershell
 $env:OPENSOMA_PUENTE="http://127.0.0.1:8787"; npm run desktop
@@ -120,7 +120,7 @@ $env:OPENSOMA_PUENTE="http://127.0.0.1:8787"; npm run desktop
 
 ### 3.4 Para programar la interfaz
 
-Con Studio no hace falta nada más: al cambiar el código, Studio arma la versión nueva (3.2). Si querés ver los cambios
+Con opensoma no hace falta nada más: al cambiar el código, opensoma arma la versión nueva (3.2). Si querés ver los cambios
 al instante, mientras programás, podés levantar el panel solo con recarga en vivo, sobre una **copia** de un proyecto
 (nunca uno real):
 
@@ -139,7 +139,7 @@ no aparece.
 
 ## 4. El puente del celular
 
-El puente conecta el celular (y las otras PCs de tu cuenta) con Studio. Es un Worker de Cloudflare
+El puente conecta el celular (y las otras PCs de tu cuenta) con opensoma. Es un Worker de Cloudflare
 (`mobile\bridge`). Cómo funciona por dentro: [Puente de opensoma](../celular/puente-opensoma.md).
 
 ### 4.1 Levantarlo en tu PC (para desarrollar)
@@ -161,9 +161,9 @@ npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1
   `{"ok":true,"servicio":"opensoma-puente"}`.
 - Guarda sus datos en `mobile\bridge\.wrangler\state`. Para empezar de cero, cortalo y borrá esa carpeta.
 
-Después abrí Studio apuntando a ese puente (sección 3.3, con `OPENSOMA_PUENTE`) y la app también (sección 5.1).
+Después abrí opensoma apuntando a ese puente (sección 3.3, con `OPENSOMA_PUENTE`) y la app también (sección 5.1).
 
-**Todo de una, con los scripts** (puente, Studio y la app, cada uno en su ventana):
+**Todo de una, con los scripts** (puente, opensoma y la app, cada uno en su ventana):
 
 | Para probar con… | Comando |
 |------------------|---------|
@@ -176,7 +176,7 @@ Con `-Ip 192.168.1.5` le indicás la IP si detecta mal la del Wi-Fi. El paso a p
 
 ### 4.2 Publicarlo en Cloudflare
 
-El puente publicado es el que usan la app instalada (APK) y Studio sin `OPENSOMA_PUENTE`. **Publicarlo lo pone en
+El puente publicado es el que usan la app instalada (APK) y opensoma sin `OPENSOMA_PUENTE`. **Publicarlo lo pone en
 internet: hacelo cuando cambie el código del puente.**
 
 La primera vez, entrá a Cloudflare (abre el navegador):
@@ -218,7 +218,7 @@ Más (logs, volver atrás, borrar el puente, costos): [guía 8](../guia/08-celul
 
 La app (`mobile\app`) está hecha con Expo (React Native).
 
-**La Oficina del celular es la misma de Studio:** el juego se copia de `panel\src\lib\office`. Cada vez que cambia la
+**La Oficina del celular es la misma de opensoma:** el juego se copia de `panel\src\lib\office`. Cada vez que cambia la
 Oficina o su arte, volvé a copiarlo antes de probar o de armar la app:
 
 ```powershell
@@ -294,7 +294,7 @@ npx eas-cli@latest build --profile preview --platform android
 - **Install and run on an emulator?** → **n**.
 - Los armados anteriores: `npx eas-cli@latest build:list`.
 
-La app instalada usa el **puente publicado** (sección 4.2): abrí Studio sin `OPENSOMA_PUENTE` y vinculala desde
+La app instalada usa el **puente publicado** (sección 4.2): abrí opensoma sin `OPENSOMA_PUENTE` y vinculala desde
 **Configuración → Mobile** (o **Vincular celular…** en el Inicio).
 
 Las notificaciones (Firebase), las credenciales y publicar en Google Play (perfil `production`, que arma un AAB, y
@@ -308,9 +308,9 @@ Antes de commitear tienen que pasar todas.
 
 | Qué | Comando |
 |-----|---------|
-| Motor, Studio y Oficina, todo junto | `npm test` (en la raíz) |
+| Motor, opensoma y Oficina, todo junto | `npm test` (en la raíz) |
 | Solo el motor | `cd engine && npm test` |
-| Solo Studio | `cd desktop && npm test` |
+| Solo opensoma | `cd desktop && npm test` |
 | Solo la Oficina (Node 22.6 o más nuevo) | `cd panel && npm test` |
 | Lint del panel | `cd panel && npm run lint` |
 | Tipos del panel (ignorá lo que venga de `.next*/`) | `cd panel && npx tsc --noEmit` |
@@ -327,8 +327,8 @@ temporal para no tocar tu `~/.opensoma`.
 | Para… | Dónde | Comando |
 |-------|-------|---------|
 | Dependencias de todo | raíz | `npm run install:all` |
-| Compilar la interfaz (Studio cerrado) | raíz | `npm run build:panel` |
-| Abrir Studio desde el código | raíz | `npm run desktop` |
+| Compilar la interfaz (opensoma cerrado) | raíz | `npm run build:panel` |
+| Abrir opensoma desde el código | raíz | `npm run desktop` |
 | Todas las pruebas | raíz | `npm test` |
 | Puente local | `mobile\bridge` | `npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1` |
 | Publicar el puente | `mobile\bridge` | `npm run deploy` |

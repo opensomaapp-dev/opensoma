@@ -23,12 +23,12 @@ projects and spaces you have access to. It works with **Atlassian Cloud** (`your
 
 ## 1. Connect
 
-1. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) → **Jira
+1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) → **Jira
    y Confluence** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. **Conectar con Jira y Confluence** (Connect with Jira and Confluence) → Atlassian opens in your browser → sign in →
    choose the **site** (`yourcompany.atlassian.net`) → **Accept**.
-4. Go back to Studio: the card appears in green (**Conectado**, Connected).
+4. Go back to opensoma: the card appears in green (**Conectado**, Connected).
 
 ## 2. Test
 

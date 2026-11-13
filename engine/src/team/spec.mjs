@@ -72,7 +72,7 @@ export class TeamSpecError extends Error {
  * @property {Record<string,string>} env   valores literales o ${VARIABLE} de entorno
  * @property {string|null} url       servidor remoto (http)
  * @property {Record<string,string>} headers
- * @property {"oauth"|"tool"|null} [auth]   "oauth": se conecta con login (Studio → Integraciones → Conectar);
+ * @property {"oauth"|"tool"|null} [auth]   "oauth": se conecta con login (opensoma → Integraciones → Conectar);
  *                                         "tool": cada herramienta inicia sesión por su cuenta (ej. Figma, que solo
  *                                         acepta clientes de su lista); opensoma solo pasa la dirección
  */

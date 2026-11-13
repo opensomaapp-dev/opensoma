@@ -55,7 +55,7 @@ export function diagnoseRun(projectRoot, id) {
   const roleText = at.role ? `«${at.role}»` : "el equipo";
 
   if (stale) {
-    return { ...base, kind: "cortada", title: "La sesión se cortó", explanation: "El proceso que la corría ya no existe (se cerró Studio o se apagó la PC). Lo hecho está guardado.", actions: ["resume"] };
+    return { ...base, kind: "cortada", title: "La sesión se cortó", explanation: "El proceso que la corría ya no existe (se cerró opensoma o se apagó la PC). Lo hecho está guardado.", actions: ["resume"] };
   }
   if (state.status === "done" && state.nothingPending) {
     const role = plan.taskProducer ?? at.role;
@@ -92,7 +92,7 @@ export function diagnoseRun(projectRoot, id) {
     return { ...base, kind: "interno", title: "Falló opensoma (no un agente)", explanation: "Lo hecho está guardado. Retomá; si se repite, mirá el registro de la sesión.", actions: ["resume"] };
   }
   if (/ninguna herramienta de .* tiene sesión iniciada/i.test(reason)) {
-    return { ...base, kind: "sesion", title: `Ninguna herramienta de ${roleText} tiene la sesión iniciada`, explanation: "Iniciá sesión en alguna (pantalla de inicio de Studio o Consolas) o usá otra herramienta para ese rol, y retomá.", actions: ["login", "change_tool", "resume"] };
+    return { ...base, kind: "sesion", title: `Ninguna herramienta de ${roleText} tiene la sesión iniciada`, explanation: "Iniciá sesión en alguna (pantalla de inicio de opensoma o Consolas) o usá otra herramienta para ese rol, y retomá.", actions: ["login", "change_tool", "resume"] };
   }
   if (/ninguna herramienta de .* está instalada/i.test(reason)) {
     return { ...base, kind: "instalar", title: `Ninguna herramienta de ${roleText} está instalada en esta PC`, explanation: "Usá otra herramienta para ese rol (Cambiar) o instalá una, y retomá.", actions: ["change_tool", "resume"] };

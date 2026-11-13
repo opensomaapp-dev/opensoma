@@ -122,7 +122,7 @@
   "Cerrar (termina la sesión)": "Close (ends the session)",
   "Sesión activa:": "Active session:",
   "Abrí una sesión de cualquiera de tus herramientas (o como un agente del equipo) desde la izquierda. Podés tener varias, y siguen abiertas aunque vayas a otra pantalla.": "Open a session of any of your tools (or as a team agent) from the left. You can have several, and they stay open even if you go to another screen.",
-  "Desde el navegador, cada sesión se abre en una ventana de terminal de tu sistema. En opensoma Studio se abren acá, en pestañas.": "From the browser, each session opens in a terminal window of your system. In opensoma Studio they open here, in tabs.",
+  "Desde el navegador, cada sesión se abre en una ventana de terminal de tu sistema. En opensoma se abren acá, en pestañas.": "From the browser, each session opens in a terminal window of your system. In opensoma they open here, in tabs.",
   "(con el agente del rol)": "(with the role's agent)",
   "\u001b[33m[La sesión terminó. Cerrá la pestaña o abrí otra desde la izquierda.]\u001b[0m": "\u001b[33m[The session ended. Close the tab or open another one from the left.]\u001b[0m",
   "Caché leída": "Cache read",

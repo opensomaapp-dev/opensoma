@@ -23,15 +23,15 @@ export default function ConfiguracionPage() {
   });
   const idioma = idiomaQ.data ?? null;
 
-  // El idioma se guarda en las preferencias de la persona (las mismas de Studio); refresh vuelve a pedir la página al
-  // servidor, que la arma con el idioma nuevo, y Studio rearma su menú y su inicio
+  // El idioma se guarda en las preferencias de la persona (las mismas de opensoma); refresh vuelve a pedir la página al
+  // servidor, que la arma con el idioma nuevo, y opensoma rearma su menú y su inicio
   async function chooseLanguage(next: Idioma) {
     setSaving(next);
     try {
       const res = await fetch("/api/preferences/language", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idioma: next }) });
       if (!res.ok) throw new Error(((await res.json()) as { message?: string }).message ?? t("language.error"));
       qc.setQueryData(["preferences", "language"], next);
-      // Con Studio, Studio vuelve a levantar el panel en el idioma nuevo; sin Studio (next dev), se recarga la página
+      // Dentro de la app, opensoma vuelve a levantar el panel en el idioma nuevo; con `next dev` (sin la app), se recarga la página
       if (window.studio?.idiomaCambiado) await window.studio.idiomaCambiado();
       else window.location.reload();
     } catch (err) {

@@ -4,7 +4,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 /**
- * Terminales de Studio: cuando una persona toma el control de un paso, la sesión de la herramienta se retoma acá
+ * Terminales de opensoma: cuando una persona toma el control de un paso, la sesión de la herramienta se retoma acá
  * (node-pty) y se dibuja en el panel. El comando NO lo manda la página: sale de handoff.json, que escribió el motor
  * en la carpeta del paso. Una terminal por paso; si la página se recarga, se vuelve a enganchar con lo que ya mostró.
  */
@@ -65,7 +65,7 @@ function createTerminals({ opensomaRoot, loadPty = () => require("node-pty") }) 
 
   async function spawnSession(id, command, { cols, rows }, send) {
     const env = { ...process.env };
-    delete env.ELECTRON_RUN_AS_NODE; // es de Studio, no de la herramienta
+    delete env.ELECTRON_RUN_AS_NODE; // es de opensoma, no de la herramienta
     let file = command.exe;
     let args = command.args;
     // Windows: los bins de npm son .cmd → por cmd.exe, con cada argumento escapado (línea literal para ConPTY)

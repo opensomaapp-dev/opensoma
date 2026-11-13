@@ -25,7 +25,7 @@ export function boardServer(root = null, type) {
     ...(type ? { type } : {}),
     command: process.execPath,
     args: [bin(), "mcp", ...(root ? ["--root", root] : [])],
-    // Dentro de opensoma Studio el ejecutable es el de Electron: así corre como Node y no abre otra ventana.
+    // Dentro de opensoma el ejecutable es el de Electron: así corre como Node y no abre otra ventana.
     ...(process.versions.electron ? { env: { ELECTRON_RUN_AS_NODE: "1" } } : {}),
   };
 }

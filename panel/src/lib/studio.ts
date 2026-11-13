@@ -1,4 +1,4 @@
-/** Lo que Studio (Electron) le ofrece al panel para las terminales. En el navegador, sin Studio, no existe. */
+/** Lo que opensoma (Electron) le ofrece al panel para las terminales. En el navegador, sin opensoma, no existe. */
 export type StudioTerminal = {
   /** Terminal de un paso que tomó una persona (sesión del agente) */
   open: (runId: string, step: number, cols: number, rows: number) => Promise<{ id: string; buffer: string; exited: boolean }>;
@@ -30,13 +30,13 @@ declare global {
       pisos?: StudioPisos;
       dictado?: () => Promise<{ ok: boolean; system?: "windows" | "mac"; error?: string }>;
       panelNuevo?: { hay: () => Promise<boolean>; usar: () => Promise<boolean>; onListo: (cb: () => void) => () => void };
-      /** Avisarle a Studio que cambió el idioma: rearma el menú de la ventana y el inicio (el panel ya lo guardó) */
+      /** Avisarle a opensoma que cambió el idioma: rearma el menú de la ventana y el inicio (el panel ya lo guardó) */
       idiomaCambiado?: () => Promise<void>;
     };
   }
 }
 
-/** Conexión de Studio con el puente del celular (pantalla Mobile). */
+/** Conexión de opensoma con el puente del celular (pantalla Mobile). */
 export type MobileStatus = {
   estado: "desconectado" | "conectando" | "conectado" | "error";
   error: string | null;

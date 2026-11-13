@@ -8,7 +8,7 @@ import { cmdLine } from "../lib/spawn-safe.mjs";
  * el motor retoma la sesión sin pantalla para que el agente cierre el paso como siempre (línea RESULTADO).
  *
  * Todo pasa por dos archivos en la carpeta del paso (.opensoma/runs/<id>/steps/<n>-<etiqueta>/):
- *   control.json  { action: "takeover" | "return" }   lo escribe el panel / Studio
+ *   control.json  { action: "takeover" | "return" }   lo escribe el panel / opensoma
  *   handoff.json  { status: "persona" | "devuelto", tool, sessionId, cwd, command: { exe, args } }   lo escribe el motor
  */
 

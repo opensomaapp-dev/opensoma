@@ -137,7 +137,7 @@ test("la PC se conecta, el celular se vincula con el código, hace un pedido que
   assert.equal(after.status, 401);
 });
 
-test("cuentas: Studio y el celular entran con el mismo email y código; el celular ve la PC y se vincula sin QR", { timeout: 90_000 }, async () => {
+test("cuentas: opensoma y el celular entran con el mismo email y código; el celular ve la PC y se vincula sin QR", { timeout: 90_000 }, async () => {
   const id = randomBytes(10).toString("hex");
   const sec = randomBytes(32).toString("hex");
   const email = `persona-${randomBytes(3).toString("hex")}@ejemplo.com`;
@@ -147,7 +147,7 @@ test("cuentas: Studio y el celular entran con el mismo email y código; el celul
   pc.send({ tipo: "hola", nombre: "Notebook", proyecto: "prueba" });
   await pc.next("bienvenida");
 
-  // Studio: pide el código (en modo prueba vuelve en la respuesta; de verdad llega por email) y entra
+  // opensoma: pide el código (en modo prueba vuelve en la respuesta; de verdad llega por email) y entra
   const c1 = await (await post("/cuenta/codigo", { email: email.toUpperCase() })).json();
   assert.match(c1.codigo, /^\d{6}$/);
   assert.equal((await post("/cuenta/entrar", { email, codigo: "000000x", tipo: "pc", nombre: "Notebook", pc: id, secreto: sec })).status, c1.codigo === "000000" ? 200 : 401);
@@ -184,7 +184,7 @@ test("cuentas: Studio y el celular entran con el mismo email y código; el celul
   // Sin sesión válida
   assert.equal((await fetch(`${BASE}/cuenta/pcs`, { headers: { Authorization: "Bearer nada" } })).status, 401);
 
-  // Studio cierra sesión: la PC deja la cuenta y el celular ya no la ve
+  // opensoma cierra sesión: la PC deja la cuenta y el celular ya no la ve
   assert.equal((await post("/cuenta/salir", {}, studio.sesion)).status, 200);
   assert.equal((await pc.next("cuenta")).email, null);
   const pcs = await (await fetch(`${BASE}/cuenta/pcs`, { headers: { Authorization: `Bearer ${phone.sesion}` } })).json();

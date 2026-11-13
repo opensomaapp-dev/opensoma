@@ -62,7 +62,7 @@ const TOOL_NAMES: Record<string, string> = { ...CATALOG_NAMES, ollama: tr("Ollam
 
 /**
  * Dentro del proyecto solo se ofrecen las instaladas (y la que el rol ya usa, aunque no esté: así se ve el aviso).
- * El catálogo completo, para instalar otras, está en la pantalla de inicio de Studio.
+ * El catálogo completo, para instalar otras, está en la pantalla de inicio de opensoma.
  */
 function experimentalChoices(data: TeamEditorData, current?: ToolId): ToolId[] {
   return EXPERIMENTAL_TOOLS.filter((t) => data.available.tools[t] || t === current);
@@ -745,7 +745,7 @@ function RoleCard({
         <div className="mt-1 text-[11px] text-danger">
           {TOOL_NAMES[role.tool]} {tr("no está instalado en esta máquina. Instalalo desde PowerShell:")}
           <code className="mt-0.5 block select-all break-all rounded bg-surface-sunk px-1.5 py-1 font-mono text-ink">{INSTALL[role.tool]}</code>
-          <span className="text-ink-faint">{tr("Después reiniciá opensoma Studio")}{role.tool === "cursor" ? " " + tr("y corré una vez: agent login") : ""}.</span>
+          <span className="text-ink-faint">{tr("Después reiniciá opensoma")}{role.tool === "cursor" ? " " + tr("y corré una vez: agent login") : ""}.</span>
         </div>
       ) : null}
 

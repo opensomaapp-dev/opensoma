@@ -19,7 +19,7 @@ export const TEAM_FILE = "team.yaml";
 /** Archivos de una skill que se copian a Claude Code (texto: guías, plantillas, scripts). */
 const TEXT_FILE = /\.(md|txt|ya?ml|json|xml|py|sh|ps1|js|mjs|ts|java|kt|properties|toml|ini|cfg|sql|gradle)$|^Dockerfile/i;
 export const LOCK_FILE = join(".opensoma", "team.lock.json");
-/** Mientras un armado escribe, los demás esperan (el panel, la sesión y Studio pueden armar a la vez). */
+/** Mientras un armado escribe, los demás esperan (el panel, la sesión y opensoma pueden armar a la vez). */
 const BUILD_LOCK = join(".opensoma", "build.lock");
 /** Copia de lo que un armado reemplazó sin haberlo generado (o que se editó a mano): nada se pierde. */
 export const BACKUP_DIR = join(".opensoma", "respaldo");
@@ -575,7 +575,7 @@ const BUILD_LOCK_WAIT_MS = 60_000;
 const BUILD_LOCK_STALE_MS = 3 * 60_000;
 
 /**
- * Candado del armado entre procesos (panel, sesión, Studio). Espera sin ocupar el procesador; si el dueño murió o
+ * Candado del armado entre procesos (panel, sesión, opensoma). Espera sin ocupar el procesador; si el dueño murió o
  * el candado quedó viejo, lo toma. Si igual no se libera a tiempo, sigue: un armado de más es mejor que una sesión
  * frenada. Devuelve la función que lo suelta.
  * @param {string} projectRoot

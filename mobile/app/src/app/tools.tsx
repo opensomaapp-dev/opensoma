@@ -85,7 +85,7 @@ export default function Herramientas() {
         </View>
       ))}
       <T kind="faint" style={{ textAlign: 'center' }}>
-        Instalar una herramienta o iniciar sesión se hace en la PC (Studio te muestra cómo).
+        Instalar una herramienta o iniciar sesión se hace en la PC (opensoma te muestra cómo).
       </T>
     </Screen>
   );

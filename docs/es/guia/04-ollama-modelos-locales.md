@@ -74,7 +74,7 @@ de 8 GB entra un solo modelo a la vez. LM Studio queda junto al reloj aunque cie
 
 ## 4.3 Bajar los modelos del equipo
 
-En Studio: **Equipos → Armar equipo → Calidad y límites → Modelos de Ollama**. Ves los modelos, si cargan enteros en
+En opensoma: **Equipos → Armar equipo → Calidad y límites → Modelos de Ollama**. Ves los modelos, si cargan enteros en
 la placa y si sirven para agentes (si usan herramientas), y bajás o borrás con un clic. Bajá **qwen3:8b** y
 **qwen2.5-coder:7b** (unos 10 GB en total).
 
@@ -236,6 +236,6 @@ curl.exe http://192.168.1.50:11434/api/tags
 ## ✔ Verificación del paso 4
 
 - `ollama ps` muestra `100% GPU` con `qwen3:8b`.
-- **Modelos de Ollama** (en Studio) muestra `qwen3:8b` y `qwen2.5-coder:7b`, sin avisos.
+- **Modelos de Ollama** (en opensoma) muestra `qwen3:8b` y `qwen2.5-coder:7b`, sin avisos.
 
 Seguí con [5. El equipo backend](05-equipo-backend.md).

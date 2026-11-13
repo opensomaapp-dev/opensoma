@@ -24,10 +24,10 @@ Es el servidor oficial de Sentry. Se conecta con **tu cuenta** (login).
 
 ## 1. Conectar
 
-1. Studio → **Integraciones** → **Desarrollo y documentación** → **Sentry** → **Agregar**.
+1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Sentry** → **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 3. **Conectar con Sentry** → se abre Sentry en tu navegador → entrá → elegí la **organización** → **Aprobar**.
-4. Volvé a Studio: la tarjeta aparece en verde (**Conectado**).
+4. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).
 
 
 ## 2. Probar

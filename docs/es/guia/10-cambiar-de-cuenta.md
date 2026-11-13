@@ -7,7 +7,7 @@ podés **cerrar sesión con una y entrar con otra** para usar el cupo o los cré
 > **Importante:** los términos de uso de cada servicio dicen cómo se pueden usar sus cuentas. Usá cuentas que sean
 > tuyas y respetá esos términos.
 
-> **Con qué cuenta está cada una** se ve sin abrir la terminal: en la pantalla de inicio de Studio (debajo del
+> **Con qué cuenta está cada una** se ve sin abrir la terminal: en la pantalla de inicio de opensoma (debajo del
 > estado de cada herramienta), en el cuadro **Herramientas de IA** del Inicio del panel y en **Configuración →
 > Herramientas de IA**. OpenCode y CodeBuddy no lo informan: ahí no aparece.
 
@@ -15,7 +15,7 @@ podés **cerrar sesión con una y entrar con otra** para usar el cupo o los cré
 
 1. **Pausá la sesión de opensoma** que esté trabajando (la app → la sesión → **Detener**). Un agente que ya está
    corriendo sigue con la cuenta con la que arrancó; cambiar en el medio puede cortarle el paso.
-2. Abrí una **PowerShell** (o la terminal de Studio). Los comandos de login abren el navegador para entrar.
+2. Abrí una **PowerShell** (o la terminal de opensoma). Los comandos de login abren el navegador para entrar.
 3. Cambiá la cuenta con los comandos de abajo.
 4. **Avisale a opensoma** que esa herramienta ya tiene uso (ver [Después de cambiar](#después-de-cambiar)).
 5. **Retomá** la sesión.
@@ -189,7 +189,7 @@ sobre la del llavero.
 opensoma recuerda qué herramientas se quedaron **sin uso** (y hasta qué hora), **sin sesión** y cuántos créditos
 gastaron en el mes. Esos datos son **de la cuenta** con la que pasaron: cuando opensoma ve que la herramienta tiene
 otra cuenta (al mostrar las herramientas o al arrancar una sesión), los borra solo y la cuenta nueva arranca limpia.
-Para que lo vea enseguida, abrí **Herramientas** o la pantalla de inicio de Studio: ahí aparece el correo de la cuenta
+Para que lo vea enseguida, abrí **Herramientas** o la pantalla de inicio de opensoma: ahí aparece el correo de la cuenta
 nueva.
 
 Si igual sigue figurando sin uso o sin sesión (por ejemplo, una herramienta que no dice con qué cuenta está):
@@ -200,7 +200,7 @@ Si igual sigue figurando sin uso o sin sesión (por ejemplo, una herramienta que
 | La herramienta figura **sin sesión** (Configuración → Bienvenida) | Tocá **Ya inicié sesión** |
 | La sesión quedó detenida o bloqueada | **Retomar**: al retomar, opensoma vuelve a probar las herramientas que habían perdido la sesión |
 
-Para revisar todo de una vez: en Studio, **Sesiones → Nueva sesión → Revisar que esté todo listo**. Te dice qué herramientas están instaladas, con sesión, y cuáles están sin uso.
+Para revisar todo de una vez: en opensoma, **Sesiones → Nueva sesión → Revisar que esté todo listo**. Te dice qué herramientas están instaladas, con sesión, y cuáles están sin uso.
 
 > **El "uso de los planes"** (los porcentajes de Claude y Codex en el panel) se actualiza con lo que informa la
 > herramienta **en su próximo paso**: hasta que la cuenta nueva trabaje una vez, puede seguir mostrando el número de la

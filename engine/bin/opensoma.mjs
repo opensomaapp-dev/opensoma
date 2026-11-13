@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// El ejecutor interno de opensoma Studio: lo lanzan la app, el panel y (los servidores MCP) las herramientas de IA.
+// El ejecutor interno de opensoma: lo lanzan la app, el panel y (los servidores MCP) las herramientas de IA.
 // No es una herramienta para la persona (ver src/runner/index.mjs).
 const argv = process.argv.slice(2);
 

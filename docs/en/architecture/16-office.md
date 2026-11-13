@@ -27,11 +27,11 @@ How the person sees it: [guide · Screens](../guide/12-screens.md#the-office) an
   `AppShell.tsx`) and the «Ver en la Oficina» (See in the Office) button on a session's screen (`VerEnLaOficina`, in
   `RunLive.tsx`) use it like any other screen.
 - **On the phone**: the same game (see below), with its own windows.
-- **Other PCs (the floors)**: with Studio and the opensoma account signed in, the **Piso** (Floor) selector watches the
+- **Other PCs (the floors)**: with opensoma and the opensoma account signed in, the **Piso** (Floor) selector watches the
   office of another PC of the account. `useOffice(source, floor)` reads the session with `leerPiso`
   (`src/lib/floors.ts`, which asks through `window.studio.pisos`), and that PC's list of sessions, usage and projects
   too. On another floor there is nothing that changes anything (`localRun` is `null`: without «Cómo seguir», console,
-  chat, new session or «Ir a la sesión»). The screen accepts `?piso=<pc>&proyecto=<id>&run=<id>` (Studio's home **Otros
+  chat, new session or «Ir a la sesión»). The screen accepts `?piso=<pc>&proyecto=<id>&run=<id>` (opensoma's home **Otros
   pisos**, Other floors, uses it).
 
 ## Where each thing is

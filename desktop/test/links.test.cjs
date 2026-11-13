@@ -31,7 +31,7 @@ test("afuera solo se abren páginas web y correos: nada que pueda ejecutar algo 
   }
 });
 
-test("la ventana solo navega a las pantallas propias de Studio, no a cualquier archivo", () => {
+test("la ventana solo navega a las pantallas propias de opensoma, no a cualquier archivo", () => {
   const ui = path.join(__dirname, "..", "ui");
   assert.equal(isOwnScreen(pathToFileURL(path.join(ui, "home.html")).href, ui), true);
   assert.equal(isOwnScreen(`${pathToFileURL(path.join(ui, "loading.html")).href}?proyecto=x`, ui), true, "con su consulta");

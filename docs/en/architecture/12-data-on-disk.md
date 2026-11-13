@@ -87,14 +87,14 @@ a repository's history is not rewritten on its own: cleaning it up is the person
 | `cuentas-lentas.json` | Remembered account of the tools that are slow to say it (the catalog's `cacheMinutes`; Qoder) |
 | `usage.json` | Used quota of the plans |
 | `models-cache.json` | Available models of each tool |
-| `preferencias.json` | Default agent (tool + model) chosen on Studio's home, and the app's language (`idioma`: `es`, `en` or `sistema`, from Settings → Appearance) |
+| `preferencias.json` | Default agent (tool + model) chosen on opensoma's home, and the app's language (`idioma`: `es`, `en` or `sistema`, from Settings → Appearance) |
 | `work/<project>-<hash>/<session>/` | Working copies (worktrees) of the parallel tasks (`OPENSOMA_WORK_DIR` changes it) |
 | `mcp-npx/<package>/` | `npx` MCP servers already installed for tools that cannot download them (Codex); refreshed every 7 days if they have no fixed version — `mcp-npx.mjs` |
 
 In the system's temporary folder, while they are used, the copies of Build with AI's **rehearsal** stay
 (`osm-ensayo-*`, deleted when it ends).
 
-## Studio's (Electron's data folder)
+## opensoma's (Electron's data folder)
 
 `studio.json` (recent projects), `movil.json` (linked phone), `logs/panel.log`.
 

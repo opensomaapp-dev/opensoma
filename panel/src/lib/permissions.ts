@@ -1,5 +1,5 @@
 /**
- * El panel es local (corre dentro de opensoma Studio): sin usuarios ni roles.
+ * El panel es local (corre dentro de opensoma): sin usuarios ni roles.
  */
 export type PackAction =
   | "pack:list"

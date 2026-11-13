@@ -256,6 +256,6 @@
   "Pasa lo seleccionado (o las últimas líneas) al chat con un agente": "Passes the selection (or the last lines) to the chat with an agent",
   "Ocultar (Ctrl+`)": "Hide (Ctrl+`)",
   "Ocultar las terminales": "Hide the terminals",
-  "Las terminales funcionan dentro de opensoma Studio (la app de escritorio).": "The terminals work inside opensoma Studio (the desktop app).",
+  "Las terminales funcionan dentro de opensoma (la app de escritorio).": "The terminals work inside opensoma (the desktop app).",
   "\u001b[33m[La terminal terminó. Cerrala o abrí otra con +]\u001b[0m": "\u001b[33m[The terminal ended. Close it or open another with +]\u001b[0m"
 }

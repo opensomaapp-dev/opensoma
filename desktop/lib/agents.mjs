@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 
 /**
  * Consultas de la pantalla de inicio que lanzan programas (el estado de cada herramienta, sus modelos). Corren en
- * un proceso aparte —no en el de Studio— para que la ventana no se congele mientras las herramientas responden.
+ * un proceso aparte —no en el de opensoma— para que la ventana no se congele mientras las herramientas responden.
  * Uso: agents.mjs estado | planes | modelos <herramienta> | proyectos '<["ruta", …]>'  → JSON por la salida.
  */
 const root = process.env.OPENSOMA_ROOT;

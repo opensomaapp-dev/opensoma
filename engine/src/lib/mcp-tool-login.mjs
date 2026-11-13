@@ -166,7 +166,7 @@ export async function loginStatus(projectRoot, tool, server) {
   return { tool, status, detail };
 }
 
-/** Texto para la persona cuando no hay Studio: los comandos para correr en una terminal, en la carpeta del proyecto. */
+/** Texto para la persona cuando no hay opensoma: los comandos para correr en una terminal, en la carpeta del proyecto. */
 export function manualLoginText(tool, server) {
   if (tool === "claude-code") return `claude mcp add --scope local --transport http ${server.name} ${server.url}  y después  claude mcp login ${server.name}`;
   if (tool === "cursor") return `cursor-agent mcp enable ${server.name}  y después  cursor-agent mcp login ${server.name}`;

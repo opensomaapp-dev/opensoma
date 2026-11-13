@@ -1,6 +1,6 @@
 import { Notifications } from './expo-go';
 
-/** pc: de qué PC vino el aviso (las versiones viejas de Studio no lo mandan: null = la que se mira). */
+/** pc: de qué PC vino el aviso (las versiones viejas de opensoma no lo mandan: null = la que se mira). */
 type Tapped = { runId: string; key: string; pc: string | null; project: { id: string; nombre: string } | null } | null;
 
 /** Corrida del último aviso que se tocó (para abrirla). En Expo Go no hay avisos: siempre null. */

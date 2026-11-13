@@ -56,7 +56,7 @@ export function MobilePage() {
   const connected = status?.estado === "conectado";
   const expired = pairing ? now >= pairing.vence : false;
 
-  // El QR aparece solo apenas Studio está conectado, y se renueva solo cuando vence
+  // El QR aparece solo apenas opensoma está conectado, y se renueva solo cuando vence
   useEffect(() => {
     if (!api || !connected || linked || (pairing && !expired)) return;
     let alive = true;
@@ -85,7 +85,7 @@ export function MobilePage() {
   if (!api) {
     return (
       <div className="p-6">
-        <p className="text-ui text-ink-muted">{tr("La vinculación con el celular se hace desde opensoma Studio (la app de escritorio).")}</p>
+        <p className="text-ui text-ink-muted">{tr("La vinculación con el celular se hace desde opensoma (la app de escritorio).")}</p>
       </div>
     );
   }
@@ -96,7 +96,7 @@ export function MobilePage() {
       const s = await api.configurar(url);
       setStatus(s);
       setPairing(null);
-      toast.success(url ? tr("Puente propio guardado: Studio se está conectando") : s.puente ? tr("Volviste al puente de opensoma") : tr("Puente quitado"));
+      toast.success(url ? tr("Puente propio guardado: opensoma se está conectando") : s.puente ? tr("Volviste al puente de opensoma") : tr("Puente quitado"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -113,13 +113,13 @@ export function MobilePage() {
             <Smartphone size={20} className="text-accent" aria-hidden /> {tr("Mobile")}
           </h1>
           <p className="mt-1 max-w-3xl text-ui text-ink-muted">
-            {tr("Con la app de opensoma en tu celular ves las sesiones, te llegan los avisos cuando el equipo necesita tu aprobación o tiene una consulta, y respondés desde ahí. Con tu cuenta de opensoma, además, cada PC mira las sesiones de las otras. Tu PC no abre ningún puerto: Studio se conecta hacia afuera.")}
+            {tr("Con la app de opensoma en tu celular ves las sesiones, te llegan los avisos cuando el equipo necesita tu aprobación o tiene una consulta, y respondés desde ahí. Con tu cuenta de opensoma, además, cada PC mira las sesiones de las otras. Tu PC no abre ningún puerto: opensoma se conecta hacia afuera.")}
           </p>
         </header>
 
         {status && !status.puente ? (
           <section className="rounded-container border border-warn bg-warn-tint p-4 text-ui text-ink">
-            {tr("Esta versión de Studio no tiene el puente de opensoma configurado. Podés usar uno propio (abajo, en")} <strong>{tr("Otras formas")}</strong>).
+            {tr("Esta versión de opensoma no tiene el puente de opensoma configurado. Podés usar uno propio (abajo, en")} <strong>{tr("Otras formas")}</strong>).
           </section>
         ) : null}
 
@@ -301,7 +301,7 @@ function AccountCard({
       {status.cuenta ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <p className="min-w-0 flex-1 text-ui text-ink">
-            {tr("Entraste como")} <strong>{status.cuenta}</strong>{tr(". Entrá con el mismo email en tus otras PCs: en el")} <strong>{tr("Inicio")}</strong> {tr("de Studio aparecen en")} <strong>{tr("Otros pisos")}</strong> {tr("y en la")} <strong>{tr("Oficina")}</strong>{tr(", en el selector")} <strong>{tr("Piso")}</strong> {tr("(solo mirar). En la app del celular, con el mismo email, ves esta PC.")}
+            {tr("Entraste como")} <strong>{status.cuenta}</strong>{tr(". Entrá con el mismo email en tus otras PCs: en el")} <strong>{tr("Inicio")}</strong> {tr("de opensoma aparecen en")} <strong>{tr("Otros pisos")}</strong> {tr("y en la")} <strong>{tr("Oficina")}</strong>{tr(", en el selector")} <strong>{tr("Piso")}</strong> {tr("(solo mirar). En la app del celular, con el mismo email, ves esta PC.")}
           </p>
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(async () => onStatus(await api.salir()))}>
             <LogOut aria-hidden /> {tr("Cerrar sesión")}

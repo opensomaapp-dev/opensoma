@@ -1,16 +1,16 @@
 "use strict";
 /**
- * Qué direcciones son de confianza para la ventana de Studio. Lo que se muestra en el panel puede traer enlaces
+ * Qué direcciones son de confianza para la ventana de opensoma. Lo que se muestra en el panel puede traer enlaces
  * escritos por otros (un documento del proyecto, la respuesta de un agente, una tarea): acá se decide cuáles son el
  * panel, cuáles se abren afuera y cuáles no se abren.
  *
  * - `sameOrigin`: ¿esta dirección es del mismo servidor (protocolo, máquina **y puerto**) que `base`? Se compara el
  *   origen entero y no el comienzo del texto: `http://127.0.0.1:52110.otro.com` *empieza* igual que el panel
  *   (`http://127.0.0.1:52110`) y es otro sitio. Con esa comparación floja, un enlace así se abría adentro de la
- *   ventana como si fuera el panel y recibía lo que el panel puede pedirle a Studio (hasta una terminal).
+ *   ventana como si fuera el panel y recibía lo que el panel puede pedirle a opensoma (hasta una terminal).
  * - `opensOutside`: solo `http`, `https` y `mailto` se le pasan al sistema. Un `file:` o el protocolo de otro programa
  *   instalado (`ms-…:`, `vscode:`…) puede ejecutar cosas con solo abrirse.
- * - `isOwnScreen`: las pantallas propias de Studio (su carpeta `ui/`), las únicas `file:` a las que la ventana navega.
+ * - `isOwnScreen`: las pantallas propias de opensoma (su carpeta `ui/`), las únicas `file:` a las que la ventana navega.
  */
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");

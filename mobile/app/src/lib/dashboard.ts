@@ -1,5 +1,5 @@
 /**
- * Cuentas del tablero de inicio (las mismas que la pantalla de inicio de Studio): el resumen de cada proyecto lo arma
+ * Cuentas del tablero de inicio (las mismas que la pantalla de inicio de opensoma): el resumen de cada proyecto lo arma
  * el motor (src/run/projects-overview.mjs) y llega por GET /api/mobile/summary; acá se filtra por período, proyecto y
  * herramienta y se suma.
  */

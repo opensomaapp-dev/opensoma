@@ -363,7 +363,7 @@ export function ToolAvatar({ tool, size = 40, dim }: { tool: string | null | und
       </View>
     );
   }
-  // Del catálogo, sin logo: sus letras sobre el color de su marca (como en Studio)
+  // Del catálogo, sin logo: sus letras sobre el color de su marca (como en opensoma)
   const cat = TOOL_CATALOG[tool ?? ''];
   if (cat && !TOOLS[tool ?? '']) {
     return (

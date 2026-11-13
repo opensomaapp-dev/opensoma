@@ -26,7 +26,7 @@ account to connect.
 
 ## 1. Connect
 
-1. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
+1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
    **Context7 (documentación)** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 

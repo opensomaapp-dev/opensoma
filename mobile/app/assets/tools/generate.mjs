@@ -1,7 +1,7 @@
 // Genera los logos de las herramientas de IA para la app (PNG: React Native no muestra SVG sin una librería nativa)
 // y la lista de herramientas del catálogo del motor (nombre, empresa, color, letras, estado).
 //
-// Origen de los logos: los mismos de Studio (desktop/ui/tools, versión para fondo oscuro: la app es oscura).
+// Origen de los logos: los mismos de opensoma (desktop/ui/tools, versión para fondo oscuro: la app es oscura).
 // Convierte con sharp, que ya está instalado en el panel (skillforge/node_modules).
 //
 // Uso (desde mobile/app):  node assets/tools/generate.mjs
@@ -39,7 +39,7 @@ for (const t of CATALOG) {
 const header = (what) => `// Generado por assets/tools/generate.mjs: no editar a mano.\n// ${what}\n\n`;
 writeFileSync(
   join(app, "src", "constants", "tool-icons.ts"),
-  header("Logos de las herramientas de IA (id → imagen). Origen: desktop/ui/tools (los mismos de Studio).") +
+  header("Logos de las herramientas de IA (id → imagen). Origen: desktop/ui/tools (los mismos de opensoma).") +
     `export const TOOL_ICONS: Record<string, number> = {\n${icons.map((id) => `  '${id}': require('../../assets/tools/${id}.png'),`).join("\n")}\n};\n`,
 );
 const catalog = CATALOG.map((t) => `  '${t.id}': { name: ${JSON.stringify(t.name)}, vendor: ${JSON.stringify(t.vendor)}, color: '${t.color}', mark: ${JSON.stringify(t.mark)}, status: '${t.status}' },`);

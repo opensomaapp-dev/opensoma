@@ -22,7 +22,7 @@ this guide are meant for this PC:
 
 ```
 Windows/
-├── opensoma-Setup-<version>.exe   ← the installer (engine + panel + Studio)
+├── opensoma-Setup-<version>.exe   ← the installer (engine + panel + opensoma)
 └── GUIA-INSTALACION.md                   ← short guide of the package
 Linux/
 ├── opensoma_<version>_amd64.deb   ← Linux: see document 15
@@ -38,7 +38,7 @@ Follow them in order. Each one ends with a **check**: do not move on to the next
 | # | Document | What you do | Time |
 |---|---|---|---|
 | 1 | [Prepare Windows](01-prepare-windows.md) | NVIDIA driver, Node, Git, Java, Maven | 30 min |
-| 2 | [Install opensoma](02-install-opensoma.md) | The Studio installer (engine and panel) and the packs | 10 min |
+| 2 | [Install opensoma](02-install-opensoma.md) | The opensoma installer (engine and panel) and the packs | 10 min |
 | 3 | [Install the agents](03-agents.md) | Claude Code, Codex, Cursor, OpenCode, Kiro, Kilo Code, CodeBuddy, Qoder and GitHub Copilot: install and sign in | 30 min |
 | 4 | [Ollama and local models (optional)](04-ollama-local-models.md) | Free and private models on the graphics card | 30 min (plus the download) |
 | 5 | [The backend team (pack java-v8.4)](05-backend-team.md) | Which agent uses what, and why | 10 min of reading |
@@ -48,7 +48,7 @@ Follow them in order. Each one ends with a **check**: do not move on to the next
 | 9 | [Try the phone app](09-mobile-app.md) | Android emulator from VS Code, your phone with Expo Go, and the APK | 30 to 60 min |
 | 10 | [Switch accounts in each tool](10-switch-account.md) | Sign in with another email in Claude Code, Codex, Cursor, Kiro, Copilot and OpenCode to use its quota | 5 min |
 | 11 | [Full example: Meridian](11-meridian-example.md) | The 14 steps to build Meridian from scratch (UX, backend, web, mobile, Docker and QA): which team, which Notion specification, which Penpot design and which order in each one | A couple of days of sessions |
-| 12 | [The opensoma screens](12-screens.md) | What is on the Studio home screen and on each panel screen (Progress, Memory, Observability, Office, Tools…) | 10 min of reading |
+| 12 | [The opensoma screens](12-screens.md) | What is on the opensoma home screen and on each panel screen (Progress, Memory, Observability, Office, Tools…) | 10 min of reading |
 | 13 | [Build teams with AI](13-build-teams-with-ai.md) | Let the architect read your source (Notion) and your project, propose one or more teams, rehearse them, and save them as a pack for another project | 20 min |
 | 14 | [Saving tokens](14-token-saving.md) | What opensoma does so the agents spend less (map, memory, specification index) and how to measure it | 10 min of reading |
 | 15 | [Install on Linux (Ubuntu)](15-install-on-linux.md) | The same as documents 1 to 3, on Ubuntu: requirements, the installer (`.deb` or `.AppImage`), the AI tools and a test project | 30 min |

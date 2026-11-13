@@ -1,7 +1,7 @@
 {
   "name": "opensoma-engine",
   "version": "0.1.0",
-  "description": "Motor de opensoma: compila los equipos de agentes para cada herramienta de IA y corre las sesiones. Lo usan opensoma Studio y su panel (no se instala solo)",
+  "description": "Motor de opensoma: compila los equipos de agentes para cada herramienta de IA y corre las sesiones. Lo usan opensoma y su panel (no se instala solo)",
   "type": "module",
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\""

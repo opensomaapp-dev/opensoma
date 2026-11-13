@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 /**
- * Proyectos recientes de Studio (un JSON en la carpeta de datos de la app). Sin Electron: se prueba con node.
+ * Proyectos recientes de opensoma (un JSON en la carpeta de datos de la app). Sin Electron: se prueba con node.
  */
 
 const MAX_RECENT = 8;
@@ -51,7 +51,7 @@ function projectInfo(dir) {
   return { initialized: has(".opensoma") || has(".opencode"), hasTeam: has("team.yaml") };
 }
 
-/** La primera vez que se abre un proyecto, Studio muestra "Primeros pasos". Devuelve true solo esa vez. */
+/** La primera vez que se abre un proyecto, opensoma muestra "Primeros pasos". Devuelve true solo esa vez. */
 function firstTime(file) {
   const s = readSettings(file);
   if (s.welcomed) return false;

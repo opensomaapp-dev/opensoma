@@ -293,7 +293,7 @@ function ToolCard({
   const [test, setTest] = useState<{ state: "idle" | "running" | "ok" | "fail"; detail?: string; logins?: ToolLogin[] }>({ state: "idle" });
   const { openConsole } = useConsoles();
   const [connecting, setConnecting] = useState(false);
-  // Desde Studio el login se hace en el navegador del sistema: mientras tanto se espera a que quede conectado
+  // Desde opensoma el login se hace en el navegador del sistema: mientras tanto se espera a que quede conectado
   const [waitingBrowser, setWaitingBrowser] = useState(false);
   const title = catalogItem?.title ?? mcp.name;
 
@@ -322,8 +322,8 @@ function ToolCard({
       const { authorizeUrl, waits } = await startToolLogin(mcp.name, inStudio);
       // waits: la vuelta no pasa por el panel (cliente propio, ej. Google): se abre aparte y se espera
       if (inStudio || waits) {
-        // Studio lo abre en el navegador del sistema (ahí están las sesiones de Google, Notion…);
-        // al autorizar, el navegador muestra "volvé a Studio" y acá se ve conectado solo
+        // opensoma lo abre en el navegador del sistema (ahí están las sesiones de Google, Notion…);
+        // al autorizar, el navegador muestra "volvé a opensoma" y acá se ve conectado solo
         window.open(authorizeUrl, "_blank");
         setWaitingBrowser(true);
         return;
@@ -591,7 +591,7 @@ const LOGIN_TEXT: Record<ToolLogin["status"], string> = {
 
 /**
  * Integraciones que no aceptan el login de opensoma (ej. Figma): cada herramienta que la usa inicia sesión una vez con
- * su propio login. "Conectar" abre ese login en una consola (en Studio, en Consolas; sin Studio, en una terminal).
+ * su propio login. "Conectar" abre ese login en una consola (en opensoma, en Consolas; sin opensoma, en una terminal).
  */
 function ToolLogins({
   title,

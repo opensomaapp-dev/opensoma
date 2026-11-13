@@ -45,7 +45,7 @@ const readJson = (p) => {
  * se muestran igual, con el motivo, pero no se pueden elegir.
  */
 export function chatTools(available = usableTools(), detected = detectTools()) {
-  // Solo las instaladas: el catálogo completo (para instalar otras) está en la pantalla de inicio de Studio
+  // Solo las instaladas: el catálogo completo (para instalar otras) está en la pantalla de inicio de opensoma
   const ids = CHAT_TOOLS.filter((id) => detected[id]);
   return ids.map((id) => ({ id, name: TOOL_NAMES[id], installed: Boolean(detected[id]), ready: Boolean(available[id]), experimental: catalogTool(id).status === "experimental" }));
 }

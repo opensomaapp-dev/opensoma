@@ -231,7 +231,7 @@ export async function saveTeam(team: TeamYaml) {
     throw err;
   }
   const header =
-    "# Equipo de agentes de opensoma (editado desde opensoma Studio).\n" +
+    "# Equipo de agentes de opensoma (editado desde opensoma).\n" +
     "# Se puede editar a mano; opensoma lo vuelve a leer.\n";
   fs.writeFileSync(teamPath(), header + toYaml(team, { lineWidth: 0 }));
   const result = await buildTeamAsync(getProjectRoot(), { frameworkPackRoot: frameworkPackRoot(), force: false });

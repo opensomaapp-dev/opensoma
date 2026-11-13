@@ -219,7 +219,7 @@
 </main>
 <script src="i18n.js"></script>
 <script>
-  // Idioma de Studio (lib/i18n.cjs, lo trae el preload): el HTML fijo se traduce acá y lo que arma el código, con tr()
+  // Idioma de opensoma (lib/i18n.cjs, lo trae el preload): el HTML fijo se traduce acá y lo que arma el código, con tr()
   const I18N = window.studio?.i18n ?? { locale: "es", messages: {} };
   const tr = studioI18n.translator(I18N.locale, I18N.messages);
   const LOC = I18N.locale === "en" ? "en-US" : "es-AR";
@@ -251,7 +251,7 @@
     const dir = await studio.pick(tr("Abrir proyecto"));
     if (dir) abrir(dir);
   };
-  // Idioma de toda la app (el mismo que Configuración → Apariencia en el panel): Studio lo guarda y recarga el inicio
+  // Idioma de toda la app (el mismo que Configuración → Apariencia en el panel): opensoma lo guarda y recarga el inicio
   if (studio.idioma) {
     $("idioma").value = I18N.preference ?? "sistema";
     $("idioma").onchange = (e) => studio.idioma(e.target.value);
@@ -263,7 +263,7 @@
   };
 
   // ── Vincular el celular desde el inicio ─────────────────────────────────────
-  // Sin esto había que abrir un proyecto para llegar a Mobile. Studio arma el QR (el inicio no tiene librerías).
+  // Sin esto había que abrir un proyecto para llegar a Mobile. opensoma arma el QR (el inicio no tiene librerías).
   {
     const dlg = $("dlg-celular");
     let timer = null;
@@ -303,7 +303,7 @@
       $("cel-vence").textContent = "";
       const s = await movil.estado().catch(() => null);
       if (!pintarEstado(s)) {
-        $("cel-qr").replaceChildren(el("p", { class: "vacio" }, s?.error ? tr("No hay conexión con el puente: {error}", { error: s.error }) : tr("No hay conexión con el puente. Revisá internet; Studio reintenta solo.")));
+        $("cel-qr").replaceChildren(el("p", { class: "vacio" }, s?.error ? tr("No hay conexión con el puente: {error}", { error: s.error }) : tr("No hay conexión con el puente. Revisá internet; opensoma reintenta solo.")));
         return;
       }
       $("cel-qr").replaceChildren(el("p", { class: "vacio" }, tr("Generando el código…")));
@@ -414,7 +414,7 @@
     try {
       localStorage.setItem("inicio.filtros", JSON.stringify(vista));
     } catch {
-      /* sin almacenamiento: los filtros duran hasta cerrar Studio */
+      /* sin almacenamiento: los filtros duran hasta cerrar opensoma */
     }
     pintarTablero();
   }
@@ -532,7 +532,7 @@
       dif = (actual - antes) / antes;
       texto = Math.abs(dif) < 0.005 ? "=" : Math.abs(dif) >= 10 ? `×${Math.round(actual / antes)}` : `${dif > 0 ? "+" : "−"}${Math.abs(Math.round(dif * 100))}%`;
     }
-    // «=»: sin cambio (se muestra «igual» en el idioma de Studio)
+    // «=»: sin cambio (se muestra «igual» en el idioma de opensoma)
     const igual = texto === "=";
     const tono = igual || !mejor ? "neutro" : (mejor === "sube") === dif > 0 ? "bien" : "mal";
     return el("span", { class: `cambio ${tono}`, title: tr("frente a los {n} días anteriores", { n: dias.length }) }, igual ? tr("igual") : texto);
@@ -976,7 +976,7 @@
   }
 
   // ── Otros pisos: las demás PCs de la cuenta (solo mirar) ──────────────────
-  // Studio las lee por el puente, como el celular (studio:pisos, studio:piso-pedido). Tocar una sesión la abre en la
+  // opensoma las lee por el puente, como el celular (studio:pisos, studio:piso-pedido). Tocar una sesión la abre en la
   // Oficina de un proyecto de esta PC (?piso=<pc>&proyecto=<id>&run=<id>): la Oficina necesita un panel abierto
   let timerPisos = null;
   async function cargarPisos() {
@@ -992,7 +992,7 @@
     $("pisos").hidden = !studio.pisos;
     if (!pisos.length) {
       const como = r?.cuenta
-        ? tr("Entraste como {account}. En tus otras PCs abrí Studio, un proyecto → Configuración → Mobile → «Tu cuenta de opensoma» y entrá con el mismo email: aparecen acá.", { account: r.cuenta })
+        ? tr("Entraste como {account}. En tus otras PCs abrí opensoma, un proyecto → Configuración → Mobile → «Tu cuenta de opensoma» y entrá con el mismo email: aparecen acá.", { account: r.cuenta })
         : tr("Para mirar las sesiones de tus otras PCs, entrá con el mismo email en cada una: abrí un proyecto → Configuración → Mobile → «Tu cuenta de opensoma».");
       $("pisos-cuenta").textContent = r?.error ? tr("No se pudieron leer") : tr("Ninguna vinculada");
       $("pisos-lista").replaceChildren(el("li", { class: "piso-cab", style: "cursor:default" }, el("div", { class: "atencion-texto" }, el("div", { class: "atencion-detalle" }, r?.error ?? como))));
@@ -1435,7 +1435,7 @@
 
   // ── La ventanita de la Oficina ──
   // Abajo a la derecha, como la del panel: el equipo de la sesión que está trabajando, en vivo, sin abrir el proyecto.
-  // Es un marco con la pantalla mínima del panel de ese proyecto (Studio lo levanta en segundo plano). Va fuera de las
+  // Es un marco con la pantalla mínima del panel de ese proyecto (opensoma lo levanta en segundo plano). Va fuera de las
   // tarjetas a propósito: las tarjetas se vuelven a armar cada 15 s y un marco que se mueve se recarga.
   const mini = { clave: null, cerradas: new Set(), chica: false, nodo: null, marco: null, titulo: null, cuerpo: null, proyecto: null, sesion: null, vivo: 0 };
   function miniArmar() {
@@ -1484,7 +1484,7 @@
       return miniPintar();
     }
     const k = `${clave(elegida.r.path)}|${elegida.c.id}`;
-    // La misma de antes: solo se le avisa a Studio cada tanto que se sigue mirando (si no, apaga ese panel a los 10 minutos)
+    // La misma de antes: solo se le avisa a opensoma cada tanto que se sigue mirando (si no, apaga ese panel a los 10 minutos)
     if (k === mini.clave && mini.marco.getAttribute("src") && Date.now() - mini.vivo < 4 * 60_000) return;
     const cambia = k !== mini.clave;
     mini.clave = k;

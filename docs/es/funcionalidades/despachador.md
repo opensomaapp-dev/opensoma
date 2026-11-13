@@ -2,7 +2,7 @@
 
 Cuando pedís un cambio sobre lo que hizo el equipo (comentarios en el editor **Código**, en el **Revisor** o desde el
 **celular**), opensoma no se lo manda siempre al mismo rol ni hace pasar todo por el recorrido completo. La **IA por
-defecto** (la que elegís en el inicio de Studio) lee tu pedido y el equipo, y decide **la ruta**: qué roles intervienen
+defecto** (la que elegís en el inicio de opensoma) lee tu pedido y el equipo, y decide **la ruta**: qué roles intervienen
 y en qué orden.
 
 | Pedido | Ruta que elige (ejemplos reales con un equipo backend) |

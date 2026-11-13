@@ -31,7 +31,7 @@ test that the notices arrive and what to do if they do not.
 ## 1. How a notice travels
 
 ```
- Run on your PC                  Studio                       Bridge (Cloudflare)          Expo Push           Google (FCM)        Phone
+ Run on your PC                  opensoma                       Bridge (Cloudflare)          Expo Push           Google (FCM)        Phone
 ┌──────────────────┐  event   ┌──────────────┐  "aviso"   ┌────────────────────┐  HTTPS  ┌───────────┐  FCM V1 ┌────────────┐  push ┌─────────┐
 │ events.jsonl:    │ ───────▶ │ run-watch    │ ─────────▶ │ PcHub: to each     │ ──────▶ │ exp.host  │ ──────▶ │ Firebase   │ ────▶ │ opensoma│
 │ gate, question,  │          │ (watches the │ WebSocket  │ phone with a       │         │ (Expo's   │         │ Cloud      │       │ app     │
@@ -41,7 +41,7 @@ test that the notices arrive and what to do if they do not.
 
 1. The **engine** writes what happens in `.opensoma/runs/<run>/events.jsonl`: a pending approval (`gate`), a question
    (`person_question`), the end of the run (`run_status`)…
-2. **Studio** watches the runs of all the recent projects (`desktop/lib/run-watch.cjs`) and sends the bridge an `aviso`
+2. **opensoma** watches the runs of all the recent projects (`desktop/lib/run-watch.cjs`) and sends the bridge an `aviso`
    (notice) message.
 3. The **bridge** (Durable Object `PcHub`) asks **Expo Push** to send it to each linked phone that turned on the
    notices. For that it uses each phone's **notice token**.
@@ -209,9 +209,9 @@ The builds are also seen at https://expo.dev/accounts/opensoma-app/projects/open
 
 ## 8. Link the phone and turn on the notices
 
-### 8.1 Studio with the published bridge
+### 8.1 opensoma with the published bridge
 
-The installed app uses the **published bridge** (`https://opensoma-puente.opensoma-app.workers.dev`). Studio has to use
+The installed app uses the **published bridge** (`https://opensoma-puente.opensoma-app.workers.dev`). opensoma has to use
 the same one: open it **without** variables.
 
 ```powershell
@@ -219,7 +219,7 @@ cd D:\Workspaces\opensoma\desktop
 npm start
 ```
 
-Studio → open the project → **Mobile**: it has to say **Conectado** (Connected).
+opensoma → open the project → **Mobile**: it has to say **Conectado** (Connected).
 
 > If a local test environment was running, first:
 > `powershell -ExecutionPolicy Bypass -File D:\Workspaces\opensoma\mobile\stop-local.ps1`.
@@ -229,7 +229,7 @@ Studio → open the project → **Mobile**: it has to say **Conectado** (Connect
 While the published bridge does not have the Resend key (see `docs/en/mobile/opensoma-bridge.md`, section 6), signing
 in with email does not work. Link with the **QR code**:
 
-1. Studio → **Vincular celular…** (Link phone…, on Home) or **Mobile** (inside a project): the QR code appears there,
+1. opensoma → **Vincular celular…** (Link phone…, on Home) or **Mobile** (inside a project): the QR code appears there,
    big.
 2. **opensoma** app → **Permitir la cámara** (Allow the camera) → scan the QR on the screen.
 
@@ -249,19 +249,19 @@ linked.
 
 ### 9.1 Quick test (no agents, no spending)
 
-With Studio open (published bridge) and the phone linked with the notices active:
+With opensoma open (published bridge) and the phone linked with the notices active:
 
 ```powershell
 node D:\Workspaces\opensoma\mobile\test-notification.mjs C:\Workspaces\prueba-documento
 ```
 
-- It creates a test run in that project, waits 10 seconds (so Studio sees it) and adds a "pending approval" to it.
+- It creates a test run in that project, waits 10 seconds (so opensoma sees it) and adds a "pending approval" to it.
   After 15 seconds it deletes it: nothing is left.
 - On the phone **"Aprobación pendiente"** (Pending approval) has to arrive with the text *"Este es un aviso de prueba de
-  opensoma…"* (This is an opensoma test notice…). If you have another project open in Studio, the title starts with the
+  opensoma…"* (This is an opensoma test notice…). If you have another project open in opensoma, the title starts with the
   project's name.
 - **Test it with the app closed and the phone locked:** it is the real test.
-- The project has to be among Studio's recent ones (having opened it at some point).
+- The project has to be among opensoma's recent ones (having opened it at some point).
 - Tapping that notice opens a run that no longer exists: it is normal in the test.
 
 ### 9.2 End-to-end test (with agents)
@@ -301,7 +301,7 @@ renew, and **very high usage** (a task or the session already consumed 3 times w
 
 The architect and the team use the tools' plans (Claude, Codex…). With a small team it is little.
 
-### 9.4 Test without Studio (straight to Expo)
+### 9.4 Test without opensoma (straight to Expo)
 
 To know whether the problem is in Expo/Firebase or in opensoma, you can send a notice straight to a token with Expo's
 tool: https://expo.dev/notifications. You need the phone's token (`ExponentPushToken[…]`); today the app does not show
@@ -318,7 +318,7 @@ it. If it arrives with that tool, Expo and Firebase are fine.
 | It says **"No diste permiso"** (You did not give permission) | Phone settings → Apps → opensoma → Notifications → turn on |
 | It says **"falta el proyecto de EAS"** (the EAS project is missing) | The APK was built without `projectId` in `app.json`. Check section 5 and build again |
 | It says **"No se pudieron activar los avisos: …"** (The notices could not be turned on: …) | No internet, or a problem with the credentials. Check section 6 (FCM V1 loaded) and that the package is `com.opensoma.app` everywhere |
-| The test script runs but **nothing arrives** | 1) Is Studio open and **Conectado** to the published bridge? 2) Does the phone appear in Studio → Mobile → Linked phones? 3) Did you turn on the notices on that phone? 4) Is the project among Studio's recent ones? 5) Does the phone have opensoma's notifications on and is it not in "Do not disturb"? |
+| The test script runs but **nothing arrives** | 1) Is opensoma open and **Conectado** to the published bridge? 2) Does the phone appear in opensoma → Mobile → Linked phones? 3) Did you turn on the notices on that phone? 4) Is the project among opensoma's recent ones? 5) Does the phone have opensoma's notifications on and is it not in "Do not disturb"? |
 | They arrive with the app open but not closed | Settings → Apps → opensoma → **Battery → Unrestricted** (some brands, like Xiaomi or Samsung, cut apps in the background) |
 | The build fails with *"Project config: owner…"* | `"owner": "opensoma-app"` is missing in `app.json` |
 | The build fails with something about `google-services.json` | The file is not in `mobile/app` or the repository root's `.easignore` excludes it. It has to be in the folder and not in `.easignore` |
@@ -369,5 +369,5 @@ All in `D:\Workspaces\opensoma\mobile\app`, unless another folder is indicated.
 | `npx eas-cli@latest credentials` | See and load credentials: FCM V1 key, keystore |
 | `npx eas-cli@latest build --profile preview --platform android` | Build the APK |
 | `npx eas-cli@latest build:list` | See the earlier builds |
-| `node D:\Workspaces\opensoma\mobile\test-notification.mjs <project>` | Test notice to the phone, without agents (Studio open) |
-| `npm start` (in `D:\Workspaces\opensoma\desktop`) | Studio with the published bridge |
+| `node D:\Workspaces\opensoma\mobile\test-notification.mjs <project>` | Test notice to the phone, without agents (opensoma open) |
+| `npm start` (in `D:\Workspaces\opensoma\desktop`) | opensoma with the published bridge |

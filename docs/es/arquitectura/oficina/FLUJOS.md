@@ -138,7 +138,7 @@ celular ya lo tiene); en la Oficina, «Ir a la sesión» lleva al detalle (como 
 ### FR · Sesión frenada o esperándote: reanudar o responder desde la Oficina 🆕
 
 **Qué pasa:** la sesión no avanza por algo: espera tu aprobación, un agente te hizo una consulta, la detuviste, se
-trabó una tarea, falló una herramienta, se terminó el tope de pasos o se cortó (se cerró Studio, se apagó la PC).
+trabó una tarea, falló una herramienta, se terminó el tope de pasos o se cortó (se cerró opensoma, se apagó la PC).
 **Qué ves:** la oficina en ese mismo estado (luces bajas si está frenada) y, arriba, la barra **«Cómo seguir»** con
 el motivo en palabras simples (el mismo de la sesión) y los botones para destrabarla. Además, cada motivo se ve en la
 escena, y tocar lo que corresponde abre lo mismo:
@@ -153,7 +153,7 @@ escena, y tocar lo que corresponde abre lo mismo:
 | **Falló la herramienta / sin sesión / no instalada** | La plaquita de la herramienta en rojo con un candado o una ✕ | **Otra herramienta o modelo para el rol** · **Reanudar** (y cómo iniciar sesión, si es eso) |
 | **Quien arma las tareas no creó ninguna** | El planificador frente al pizarrón vacío | **Volver a correr desde ese rol con una indicación** · **Otra herramienta** |
 | **Se terminó el tope de pasos** | El reloj de la pantalla de consumo en rojo | Cómo subir el tope (va al editor del equipo) · **Reanudar** |
-| **Se cortó** (Studio cerrado, PC apagada) | Todos quietos, luces bajas | **Reanudar** |
+| **Se cortó** (opensoma cerrado, PC apagada) | Todos quietos, luces bajas | **Reanudar** |
 | **Una integración no responde** (Notion…) | El rol que la usa con el "!" | Cómo reconectarla · **Reanudar** |
 
 **Cómo se ve al destrabarla:** apenas elegís algo, la ventana se cierra y el juego se ve borroso con la pantalla de

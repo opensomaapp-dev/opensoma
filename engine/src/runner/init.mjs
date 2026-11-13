@@ -11,7 +11,7 @@ import { LIBRARY, migrateLegacyLibrary } from "../lib/library.mjs";
 
 /**
  * Prepara la carpeta donde corre (cwd) como proyecto de opensoma: la biblioteca (.opensoma/library), project.yaml,
- * AGENTS.md y las exclusiones de git. Lo lanza opensoma Studio al abrir un proyecto por primera vez.
+ * AGENTS.md y las exclusiones de git. Lo lanza opensoma al abrir un proyecto por primera vez.
  */
 export async function runInit(opts = {}) {
   const force = Boolean(opts.force);

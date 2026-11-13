@@ -26,12 +26,12 @@
  *     format: "opencode" para las variantes de OpenCode ("mcp" con type local/remote en vez de "mcpServers").
  *   - { env, format: "vibe" }: la lista de servidores va en esa variable del proceso, por paso (Mistral Vibe).
  *   - null: no recibe MCP (sin el tablero no puede crear ni ver tareas: sirve para roles que trabajan tareas).
- * `account` (opcional: con qué cuenta está, para mostrarla en Studio). Se prueba en este orden:
+ * `account` (opcional: con qué cuenta está, para mostrarla en opensoma). Se prueba en este orden:
  *   - secret: si esa clave está cargada en Configuración → Claves, la cuenta es "clave de API".
  *   - args + pattern: corre la herramienta con esos argumentos y toma el primer grupo de la expresión.
  *   - file + key: lee ese JSON (~ = carpeta del usuario) y toma esa propiedad. Nunca un archivo de credenciales.
  *
- * Sin dependencias: lo importan el motor, el panel y Studio.
+ * Sin dependencias: lo importan el motor, el panel y opensoma.
  */
 
 /** @typedef {"verificado"|"experimental"|"consola"} ToolStatus */

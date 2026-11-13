@@ -84,14 +84,14 @@ en la historia de un repositorio no se reescribe solo: limpiarlo es decisión de
 | `cuentas-lentas.json` | Cuenta recordada de las herramientas que tardan en decirla (`cacheMinutes` del catálogo; Qoder) |
 | `usage.json` | Cupo usado de los planes |
 | `models-cache.json` | Modelos disponibles de cada herramienta |
-| `preferencias.json` | Agente (herramienta + modelo) por defecto elegido en el inicio de Studio, e idioma de la app (`idioma`: `es`, `en` o `sistema`, desde Configuración → Apariencia) |
+| `preferencias.json` | Agente (herramienta + modelo) por defecto elegido en el inicio de opensoma, e idioma de la app (`idioma`: `es`, `en` o `sistema`, desde Configuración → Apariencia) |
 | `work/<proyecto>-<hash>/<sesión>/` | Copias de trabajo (worktrees) de las tareas en paralelo (`OPENSOMA_WORK_DIR` la cambia) |
 | `mcp-npx/<paquete>/` | Servidores MCP de `npx` ya instalados para herramientas que no pueden bajarlos (Codex); se refrescan cada 7 días si no tienen versión fija — `mcp-npx.mjs` |
 
 En la carpeta temporal del sistema quedan, mientras se usan, las copias del **ensayo** de Armar con IA
 (`osm-ensayo-*`, se borran al terminar).
 
-## De Studio (carpeta de datos de Electron)
+## De opensoma (carpeta de datos de Electron)
 
 `studio.json` (proyectos recientes), `movil.json` (celular vinculado), `logs/panel.log`.
 

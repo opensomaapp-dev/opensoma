@@ -1,7 +1,7 @@
 # 16. Vincular tus PCs (los «pisos»)
 
 Si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), cada PC puede **mirar** las sesiones de
-las otras: en el **Inicio** de Studio aparecen en **Otros pisos**, y en la **Oficina** podés pasar a la oficina de otra
+las otras: en el **Inicio** de opensoma aparecen en **Otros pisos**, y en la **Oficina** podés pasar a la oficina de otra
 PC con el selector **Piso**. Desde otra PC **solo se mira**: aprobar, responder o chatear se hace en esa PC o desde el
 celular.
 
@@ -16,8 +16,8 @@ Tiempo: **20 minutos** la primera vez (la parte 1 se hace una sola vez); **2 min
 
 | Qué | Para qué |
 |---|---|
-| **Studio en la versión nueva en cada PC** (el instalador armado desde `D:\Workspaces\opensoma`, o `npm run desktop` desde esa carpeta) | Las versiones anteriores no tienen los pisos |
-| **Studio abierto en las PCs que querés mirar** | Una PC con Studio cerrado aparece como «Sin conexión» |
+| **opensoma en la versión nueva en cada PC** (el instalador armado desde `D:\Workspaces\opensoma`, o `npm run desktop` desde esa carpeta) | Las versiones anteriores no tienen los pisos |
+| **opensoma abierto en las PCs que querés mirar** | Una PC con opensoma cerrado aparece como «Sin conexión» |
 | Una cuenta de **Resend** (gratis) | Manda el código de entrada por email (parte 1) |
 | Acceso a la cuenta de **Cloudflare** del puente | Para publicar el puente (parte 1) |
 | Un email que puedas leer | El de tu cuenta de opensoma |
@@ -106,7 +106,7 @@ Tiene que mostrar `{"ok":true,"servicio":"opensoma-puente"}`.
 
 Repetilo en **cada** PC, con **el mismo email**.
 
-1. Abrí **opensoma Studio** (la versión nueva). **Sin** la variable `OPENSOMA_PUENTE`: así usa el puente publicado.
+1. Abrí **opensoma** (la versión nueva). **Sin** la variable `OPENSOMA_PUENTE`: así usa el puente publicado.
 2. Abrí cualquier proyecto.
 3. **Configuración → Mobile**.
 4. En **Tu cuenta de opensoma: tus PCs y el celular**, esperá que diga **Conectado** (en verde).
@@ -122,11 +122,11 @@ Repetilo en **cada** PC, con **el mismo email**.
 
 ## Parte 3 — Ver las otras PCs
 
-Con Studio abierto en al menos dos PCs que ya entraron con tu cuenta:
+Con opensoma abierto en al menos dos PCs que ya entraron con tu cuenta:
 
 | Dónde | Qué tenés que ver |
 |---|---|
-| **Inicio** de Studio → **Otros pisos** | Las otras PCs con su nombre y su estado (**En línea**, **N trabajando** o **Sin conexión**), y debajo, las sesiones que están trabajando con su avance |
+| **Inicio** de opensoma → **Otros pisos** | Las otras PCs con su nombre y su estado (**En línea**, **N trabajando** o **Sin conexión**), y debajo, las sesiones que están trabajando con su avance |
 | **Oficina** → selector **Piso** (arriba, a la izquierda) | «Piso: esta PC» y una opción por cada otra PC. Al elegir una aparece **Solo mirar**; si esa PC tiene varios proyectos, un segundo selector para elegir cuál |
 | **Configuración → Mobile → Celulares y PCs vinculados** (en la PC mirada) | La PC que la mira, como **otra PC · solo mira**. Ahí mismo se puede desvincular |
 
@@ -140,7 +140,7 @@ para abrir la Oficina).
 
 ## Guion para una demo
 
-1. Antes: Studio abierto y con la cuenta iniciada en todas las PCs (parte 2), y en cada una un proyecto.
+1. Antes: opensoma abierto y con la cuenta iniciada en todas las PCs (parte 2), y en cada una un proyecto.
 2. En la **PC 2**: lanzá una sesión (Sesiones → Nueva sesión) con una orden corta.
 3. En la **PC 1**: mostrá **Inicio → Otros pisos**: la PC 2 aparece con «1 trabajando» y el avance de la sesión.
 4. Tocá la sesión: se abre la **Oficina** de la PC 2 con **Solo mirar**. Se ven los robots trabajando, el pizarrón, las
@@ -166,18 +166,18 @@ para abrir la Oficina).
 
 | Qué pasa | Qué hacer |
 |---|---|
-| No aparece la sección **Tu cuenta de opensoma** en Mobile | Esa PC tiene una versión vieja de Studio: instalá o abrí la versión nueva |
-| La cuenta dice **Desconectado** o **Sin conexión** | ¿Hay internet? ¿Abriste Studio con la variable `OPENSOMA_PUENTE` puesta? Cerralo y abrilo sin ella |
+| No aparece la sección **Tu cuenta de opensoma** en Mobile | Esa PC tiene una versión vieja de opensoma: instalá o abrí la versión nueva |
+| La cuenta dice **Desconectado** o **Sin conexión** | ¿Hay internet? ¿Abriste opensoma con la variable `OPENSOMA_PUENTE` puesta? Cerralo y abrilo sin ella |
 | **«El puente no tiene configurado el envío de emails (falta RESEND_API_KEY)»** | Falta la parte 1.3 |
 | **«No se pudo mandar el email (403…)»** | El email que escribiste no es el de la cuenta de Resend (sin dominio propio, Resend solo manda a ese). Usá ese email |
 | El email no llega | Mirá en spam. En resend.com → **Emails** ves si salió y por qué falló |
 | **«Pediste muchos códigos»** | Límite de 5 por hora por email: esperá |
 | **«El código venció»** / **«Código incorrecto»** | Pedí uno nuevo y usá el último |
-| La cuenta entra pero **Otros pisos** dice «Ninguna vinculada» | La otra PC no entró con el **mismo** email, o tiene Studio cerrado. Esperá un minuto (se refresca solo) |
-| La otra PC aparece **Sin conexión** | Studio está cerrado en esa PC, la PC se suspendió o no tiene internet |
+| La cuenta entra pero **Otros pisos** dice «Ninguna vinculada» | La otra PC no entró con el **mismo** email, o tiene opensoma cerrado. Esperá un minuto (se refresca solo) |
+| La otra PC aparece **Sin conexión** | opensoma está cerrado en esa PC, la PC se suspendió o no tiene internet |
 | Aparece la PC pero dice **«Desde otra PC solo se puede mirar»** al tocar algo | Es lo esperado: desde otro piso no se aprueba, ni se responde, ni se chatea |
 | Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |
-| Studio dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |
+| opensoma dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |
 
 Cómo funciona por dentro (cuentas, visor, lista cerrada): [Puente de opensoma, 3.7 bis](../celular/puente-opensoma.md).
 Puente propio en tu cuenta de Cloudflare: [documento 8](08-celular-puente.md).

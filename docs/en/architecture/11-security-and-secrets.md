@@ -11,22 +11,22 @@
    `panel/src/lib/request-guard.ts`): local `Host` (stops DNS rebinding), `Origin` **equal to the panel's, port
    included**, and nothing with `Sec-Fetch-Site` `cross-site` or `same-site`. An origin being "localhost" is not
    enough: another page served on the same machine (the dev server of the project the agents are building) cannot
-   start sessions or overwrite keys. What does not come from a browser (Studio forwarding the phone's requests) goes
+   start sessions or overwrite keys. What does not come from a browser (opensoma forwarding the phone's requests) goes
    through; the only cross-site entry is the OAuth login return. On top of that, the API requires **a per-start
-   credential**: Studio generates a random token each time it starts a panel (`startPanel` in
+   credential**: opensoma generates a random token each time it starts a panel (`startPanel` in
    `desktop/lib/server.cjs`), hands it over in `OPENSOMA_PANEL_TOKEN`, and the panel answers 403 to anything that
    does not carry it in `x-opensoma-token`. So another program on the PC that finds the port cannot use it. The
    window does not know the token: the main process adds it to every request going to one of its panels
    (`sendPanelTokens` in `main.cjs`, also for frames and for what it forwards from the phone), and never anywhere
    else. The panel reads it once and **removes it from its environment** (`panel-token.ts`), so the sessions it
-   starts do not inherit it. Without Studio (the panel under `next dev`) it is not required.
-5. **Studio's window does not trust what it shows** (`desktop/lib/links.cjs`): the panel is recognized by its
+   starts do not inherit it. Without opensoma (the panel under `next dev`) it is not required.
+5. **opensoma's window does not trust what it shows** (`desktop/lib/links.cjs`): the panel is recognized by its
    **exact origin** (`sameOrigin`), not by how the address starts —`http://127.0.0.1:52110.other.com` starts the same
    and is another site: with the loose comparison it opened inside as if it were the panel and got what the panel
-   can ask Studio for, up to a terminal—; only `http`, `https` and `mailto` are opened outside (`opensOutside`: a
+   can ask opensoma for, up to a terminal—; only `http`, `https` and `mailto` are opened outside (`opensOutside`: a
    `file:` or another program's protocol can run things); and the window only navigates to the panel and to its own
    screens (`isOwnScreen`).
-6. **The phone can only do what Studio allows** (closed list in `desktop/lib/mobile.cjs`).
+6. **The phone can only do what opensoma allows** (closed list in `desktop/lib/mobile.cjs`).
 7. **The team does not touch the person's work without permission** (branch / worktree / own versions;
    `assertCleanProject`).
 
@@ -99,9 +99,9 @@ client is used (`OWN_CLIENTS`; id and secret in Keys).
 | Problem | Solution |
 |----------|----------|
 | Console windows that pop up | `windowsHide: true` in every `spawn` (gives `CREATE_NO_WINDOW` when stdio is not inherited) |
-| Closing Studio kills the session (libuv kills non-detached children with a *job object*) | Launcher → **sitter**: the launcher leaves the sitter `detached` and ends; the session stays outside the panel's tree |
+| Closing opensoma kills the session (libuv kills non-detached children with a *job object*) | Launcher → **sitter**: the launcher leaves the sitter `detached` and ends; the session stays outside the panel's tree |
 | A `detached` session has no console, and each `node`/`git` the tools launch would open its own | The **sitter** launches the session with a **hidden console** all its children inherit (`panel/src/lib/fs/runs-fs.ts`: `ORPHAN_LAUNCHER`, `SITTER`) |
-| Launching Node from Studio opens another Electron instance | `ELECTRON_RUN_AS_NODE=1` |
+| Launching Node from opensoma opens another Electron instance | `ELECTRON_RUN_AS_NODE=1` |
 | Stopping a session | `taskkill /F /T /PID` (whole tree) |
 
 ## Phone bridge
@@ -112,8 +112,8 @@ connects outward (without open ports). See [09](09-mobile-and-bridge.md).
 - **Each linked PC is a separate link:** the phone keeps one token per PC (encrypted in SecureStore). Unlinking a PC
   deletes only that token; linking the same PC again replaces the old token and deletes it in the bridge.
 - **Another PC of the account only watches:** it links as a viewer (its own token, encrypted in `movil.json`) and can
-  only ask for `GET` from the closed list. It is checked in three places: the watching Studio, the bridge (PcHub) and
-  the answering Studio. A PC does not link with itself or with a PC of another account.
-- **Which Studio screen can ask for what (IPC):** Mobile's belongs to the project's panel (`fromPanel`). Studio's home
+  only ask for `GET` from the closed list. It is checked in three places: the watching opensoma, the bridge (PcHub) and
+  the answering opensoma. A PC does not link with itself or with a PC of another account.
+- **Which opensoma screen can ask for what (IPC):** Mobile's belongs to the project's panel (`fromPanel`). opensoma's home
   (`ui/home.html`, `fromHome`) can only see the bridge's status and ask for the QR code: it does not unlink or change the
   bridge or the account.

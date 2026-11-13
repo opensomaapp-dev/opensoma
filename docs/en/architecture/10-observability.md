@@ -115,7 +115,7 @@ and Testcontainers' full logs doubled the dev's and the tester's usage.
 ## Projects summary (`src/run/projects-overview.mjs`)
 
 `projectOverview(root, { days })`: usage per day (`dailyRows`), sessions, tasks and the session that is working now
-(`workingNow`, from `events.jsonl`). Studio's home (all the projects) and the phone's use it. For Studio's home it also
+(`workingNow`, from `events.jsonl`). opensoma's home (all the projects) and the phone's use it. For opensoma's home it also
 brings:
 
 | Field | What it is |
@@ -181,7 +181,7 @@ Normalization rules:
 
 `src/run/usage.mjs` keeps how much of the **plans' quota** is left (Claude: `rate_limit` from its output; Codex: its
 session files; Kiro: credits) in `~/.opensoma/usage.json`, with warnings at 80 % (`usageWarnings`). The **Uso de los
-planes** (Plan usage) card shows it (Observability, Tools and Studio's home).
+planes** (Plan usage) card shows it (Observability, Tools and opensoma's home).
 
 **When it runs out, at the current pace.** `recordUsage` also keeps some samples of each window (`samples`: time and %
 used, only of the current window, up to 40). `projectWindow` estimates the time it reaches 100 %: with the pace of the
@@ -195,7 +195,7 @@ this pace (without knowing the plan's cap). It is an estimate: if work stops, it
 **A window that renewed stays without data, not at 0 %.** opensoma only reads the usage when a step runs with that
 tool; since the renewal, the person may have used it outside (another terminal, the web, another program) and that also
 consumes the plan. That is why `planUsage` returns it with `usedPercent: null` and `renewed: true`, and the screens (the
-panel's card, Studio's home, the phone's Tools) say «se renovó y no hay datos nuevos desde <the last reading>» (it
+panel's card, opensoma's home, the phone's Tools) say «se renovó y no hay datos nuevos desde <the last reading>» (it
 renewed and there is no new data since…) instead of showing 0 %.
 
 ## Odd usage notices (`src/run/consumption-alerts.mjs`)
@@ -206,8 +206,8 @@ leaves a `consumption_alert` event in the session:
 | `kind` | When | Where it is seen |
 |--------|--------|-------------|
 | `salida_gigante` (giant output) | A command returned more than 100 KB to the agent. Once per command in the session (without paths: the same `mvn verify` does not notify again) | Session activity (panel and phone) |
-| `tarea_cara` (expensive task) | The task already consumed `FACTOR` (3) times the median of the same team's finished tasks (with at least 5) | Activity + Studio notice (desktop and phone) |
-| `sesion_cara` (expensive session) | The session already consumed 3 times the median of the same team's sessions (with at least 3) | Activity + Studio notice |
+| `tarea_cara` (expensive task) | The task already consumed `FACTOR` (3) times the median of the same team's finished tasks (with at least 5) | Activity + opensoma notice (desktop and phone) |
+| `sesion_cara` (expensive session) | The session already consumed 3 times the median of the same team's sessions (with at least 3) | Activity + opensoma notice |
 
 Each notice goes out only once. The usual (`baselineOf`) comes from the project's observability, without the current
 session, and **only if its cache already exists** (`.opensoma/observabilidad.json`): reading the whole history without

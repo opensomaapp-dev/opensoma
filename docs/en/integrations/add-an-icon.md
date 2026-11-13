@@ -1,6 +1,6 @@
 # Add an integration's icon
 
-Each integration shows its icon in the panel (Studio → **Integraciones**, Integrations, and in the team editor) and in
+Each integration shows its icon in the panel (opensoma → **Integraciones**, Integrations, and in the team editor) and in
 the phone app (**Más → Ver las integraciones de cada agente**, More → See each agent's integrations). This guide
 explains how to add the icon of a new integration, or change one.
 
@@ -118,7 +118,7 @@ It has to say something like `19 íconos → …\panel\public\integrations y …
 1. Open `panel/public/integrations/<id>.svg` in the browser (drag it to a tab): the tile with the centered logo has to
    show.
 2. Open `mobile/app/assets/integrations/<id>.png` with the image viewer: the same, sharp.
-3. In the panel: restart Studio → **Integraciones**. If the integration is in the catalog, it appears with its icon in
+3. In the panel: restart opensoma → **Integraciones**. If the integration is in the catalog, it appears with its icon in
    **Agregar integración** (Add integration).
 
 If the logo ends up too small or too big, it is because of its original SVG's margin. Try another source for the logo.
@@ -170,7 +170,7 @@ structure of a similar one) and add it to the table in each language's `integrat
 |---|---|
 | `Cannot find module 'sharp'` | The panel does not have its dependencies: `cd panel` and `npm install`, and run the generator again. |
 | `ENOENT … sources/<file>` | The list's `file` does not match the file's name in `sources/` (uppercase, extension). |
-| The panel shows the generic plug | The id in `ICONS` is not equal to the integration's `name` (or you did not restart Studio after generating). |
+| The panel shows the generic plug | The id in `ICONS` is not equal to the integration's `name` (or you did not restart opensoma after generating). |
 | The app shows the generic piece | A new APK is needed, or the id does not match. |
 | The logo comes out all white (a filled square) | The SVG has its own background: use the logo's single-color version (Simple Icons or the `mask-icon`), or `kind: "color"`. |
 | It looks blurry on the phone | The source is a small PNG: look for an SVG or a PNG of at least 128 px. |

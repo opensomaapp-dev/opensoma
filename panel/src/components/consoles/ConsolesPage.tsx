@@ -36,7 +36,7 @@ export function ConsolesPage() {
         <section>
           <h2 className="text-meta font-medium uppercase text-ink-faint">{tr("Nueva sesión")}</h2>
           <ul className="mt-2 flex flex-col gap-1">
-            {/* Solo las instaladas (mientras carga, las probadas): las demás se instalan desde el inicio de Studio */}
+            {/* Solo las instaladas (mientras carga, las probadas): las demás se instalan desde el inicio de opensoma */}
             {(installed ? [...ORDER, ...OTHERS].filter((t) => installed[t]) : ORDER).map((t) => {
               const ok = installed ? Boolean(installed[t]) : true;
               return (
@@ -134,7 +134,7 @@ export function ConsolesPage() {
               <p className="mt-1 text-ui text-ink-muted">
                 {inStudio
                   ? tr("Abrí una sesión de cualquiera de tus herramientas (o como un agente del equipo) desde la izquierda. Podés tener varias, y siguen abiertas aunque vayas a otra pantalla.")
-                  : tr("Desde el navegador, cada sesión se abre en una ventana de terminal de tu sistema. En opensoma Studio se abren acá, en pestañas.")}
+                  : tr("Desde el navegador, cada sesión se abre en una ventana de terminal de tu sistema. En opensoma se abren acá, en pestañas.")}
               </p>
             </div>
           </div>
@@ -144,7 +144,7 @@ export function ConsolesPage() {
   );
 }
 
-/** Una sesión: xterm.js enganchado a la terminal de Studio (node-pty). Al volver a la pantalla, retoma lo que mostró. */
+/** Una sesión: xterm.js enganchado a la terminal de opensoma (node-pty). Al volver a la pantalla, retoma lo que mostró. */
 function ConsoleTerminal({
   sessionKey,
   tool,
@@ -199,7 +199,7 @@ function ConsoleTerminal({
         term.write(`\x1b[31m${err instanceof Error ? err.message : String(err)}\x1b[0m\r\n`);
       }
     })();
-    // Al salir de la pantalla se suelta la vista; la sesión sigue viva en Studio
+    // Al salir de la pantalla se suelta la vista; la sesión sigue viva en opensoma
     return () => {
       disposed = true;
       for (const c of cleanups.reverse()) c();

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * El idioma de la interfaz: `es`, `en` o `sistema` (el de la PC). Se guarda en las preferencias de la persona
- * (`~/.opensoma/preferencias.json`), las mismas que lee Studio: así el panel, el inicio y los avisos hablan igual.
+ * (`~/.opensoma/preferencias.json`), las mismas que lee opensoma: así el panel, el inicio y los avisos hablan igual.
  */
 export async function GET() {
   try {

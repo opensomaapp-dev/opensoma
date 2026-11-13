@@ -19,7 +19,7 @@ const greeting = () => {
 
 /**
  * Sesiones de un proyecto: lo que necesita tu atención, un resumen y sus corridas. Era el inicio de la app; el inicio
- * ahora es el tablero de todos los proyectos (como el de Studio) y abre esta pantalla al tocar un proyecto.
+ * ahora es el tablero de todos los proyectos (como el de opensoma) y abre esta pantalla al tocar un proyecto.
  */
 export default function Sesiones() {
   const { api, link, links, project } = useSession();
@@ -63,8 +63,8 @@ export default function Sesiones() {
             {offline ? <Ionicons name="cloud-offline" size={14} color={C.danger} /> : <LiveDot color={pc.data ? C.ok : C.faint} size={6} />}
             <T kind="muted" numberOfLines={1} style={{ flex: 1 }}>
               {offline
-                ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma Studio`
-                : `${pc.data?.pc ?? link?.pcNombre ?? 'Tu PC'} · ${project ? 'proyecto elegido' : 'el abierto en Studio'}`}
+                ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma`
+                : `${pc.data?.pc ?? link?.pcNombre ?? 'Tu PC'} · ${project ? 'proyecto elegido' : 'el abierto en opensoma'}`}
             </T>
             <PcChip count={links.length} onPress={() => setPickingPc(true)} />
           </Row>
@@ -74,7 +74,7 @@ export default function Sesiones() {
       {offline ? (
         <Card glow="danger">
           <T kind="h2">La PC no está conectada</T>
-          <T kind="muted">Abrí opensoma Studio en tu PC: se reconecta solo. Si esta no es la PC que querés ver, cambiala.</T>
+          <T kind="muted">Abrí opensoma en tu PC: se reconecta solo. Si esta no es la PC que querés ver, cambiala.</T>
           <Btn title="Cambiar de PC" variant="secondary" icon="swap-horizontal" onPress={() => setPickingPc(true)} />
         </Card>
       ) : null}

@@ -1,6 +1,6 @@
 # Integraciones de los agentes
 
-En opensoma Studio → **Integraciones** se conectan servicios externos para que los agentes los usen: leer
+En opensoma → **Integraciones** se conectan servicios externos para que los agentes los usen: leer
 especificaciones de Notion, mirar errores en Sentry, publicar en redes sociales, mandar un mail, disparar un flujo
 de n8n… Técnicamente cada una es un **servidor MCP** (Model Context Protocol), el estándar que entienden Claude Code,
 Codex, Cursor, OpenCode, Kiro y GitHub Copilot.
@@ -43,7 +43,7 @@ Para sumar el ícono de una integración nueva (o una integración nueva al cat�
 
 ### 1. Agregar y elegir quién la usa
 
-1. Studio → **Integraciones** → **Agregar integración** → **Agregar** en la que quieras.
+1. opensoma → **Integraciones** → **Agregar integración** → **Agregar** en la que quieras.
 2. En su tarjeta, **¿Qué agentes la usan?**: tildá los roles. Algunas se tildan solas en los roles que suelen
    necesitarlas (por ejemplo Notion en el analista).
 3. **Guardar** (arriba a la derecha). Recién ahí opensoma la configura en cada herramienta de los agentes.
@@ -56,7 +56,7 @@ Para sumar el ícono de una integración nueva (o una integración nueva al cat�
 
 | Forma | Integraciones | Qué hacés |
 |---|---|---|
-| **Login** | Notion, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** → se abre el login del servicio en tu navegador → **Permitir** → volvés a Studio y aparece **Conectado** solo. |
+| **Login** | Notion, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** → se abre el login del servicio en tu navegador → **Permitir** → volvés a opensoma y aparece **Conectado** solo. |
 | **Login con tu cliente** | Gmail, Drive, Calendar, Docs, Sheets, Slides | Una sola vez creás tu cliente de Google ([google-oauth-client.md](google-cliente-oauth.md)), lo cargás, y después es como un login. |
 | **Token** | GitHub, Notion (integración) | Creás un token en el servicio y lo pegás en la tarjeta → **Guardar**. |
 | **Local** | Playwright, Context7, n8n | Corre en tu PC. No hay cuenta que conectar (n8n pide la dirección y clave de cada flujo). |

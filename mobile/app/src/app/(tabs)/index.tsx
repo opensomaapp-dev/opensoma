@@ -61,7 +61,7 @@ const greeting = () => {
 type ToolOverview = { id: string; name: string; status: 'lista' | 'sin-sesion' | 'no-instalada' };
 
 /**
- * Inicio: el tablero de todos los proyectos (el mismo de la pantalla de inicio de Studio) con filtros por período,
+ * Inicio: el tablero de todos los proyectos (el mismo de la pantalla de inicio de opensoma) con filtros por período,
  * proyecto y herramienta. Arriba, lo que necesita tu atención; abajo, los proyectos (tocar uno abre sus sesiones).
  */
 export default function Inicio() {
@@ -122,7 +122,7 @@ export default function Inicio() {
           <Row style={{ gap: 6 }}>
             {offline ? <Ionicons name="cloud-offline" size={14} color={C.danger} /> : <LiveDot color={pc.data ? C.ok : C.faint} size={6} />}
             <T kind="muted" numberOfLines={1} style={{ flex: 1 }}>
-              {offline ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma Studio` : `${pc.data?.pc ?? link?.pcNombre ?? 'Tu PC'} · todos los proyectos`}
+              {offline ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma` : `${pc.data?.pc ?? link?.pcNombre ?? 'Tu PC'} · todos los proyectos`}
             </T>
             <PcChip count={links.length} onPress={() => setPickingPc(true)} />
           </Row>
@@ -132,7 +132,7 @@ export default function Inicio() {
       {offline ? (
         <Card glow="danger">
           <T kind="h2">La PC no está conectada</T>
-          <T kind="muted">Abrí opensoma Studio en tu PC: se reconecta solo. Si esta no es la PC que querés ver, cambiala.</T>
+          <T kind="muted">Abrí opensoma en tu PC: se reconecta solo. Si esta no es la PC que querés ver, cambiala.</T>
           <Btn title="Cambiar de PC" variant="secondary" icon="swap-horizontal" onPress={() => setPickingPc(true)} />
         </Card>
       ) : null}
@@ -188,7 +188,7 @@ export default function Inicio() {
       ) : resumen.error && !resumen.data ? (
         <Card glow="warn">
           <T kind="h2">No se pudo leer el resumen</T>
-          <T kind="muted">{/50[01]|no tiene el resumen/.test(resumen.error) ? 'Actualizá opensoma Studio en tu PC y reinicialo: el tablero necesita la versión nueva.' : resumen.error}</T>
+          <T kind="muted">{/50[01]|no tiene el resumen/.test(resumen.error) ? 'Actualizá opensoma en tu PC y reinicialo: el tablero necesita la versión nueva.' : resumen.error}</T>
         </Card>
       ) : (
         <>

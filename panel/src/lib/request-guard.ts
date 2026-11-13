@@ -1,5 +1,5 @@
 /**
- * Quién puede llamar a la API del panel. El panel es local y sin login (lo levanta Studio en 127.0.0.1) y su API hace
+ * Quién puede llamar a la API del panel. El panel es local y sin login (lo levanta opensoma en 127.0.0.1) y su API hace
  * cosas serias (lanza sesiones, guarda claves, instala packs): solo se aceptan pedidos hechos desde **la propia
  * interfaz del panel**. Sin dependencias (lo usa `proxy.ts` y se prueba suelto con `node --test`).
  *
@@ -8,11 +8,11 @@
  *   servida en la misma máquina (`http://localhost:3000`, el servidor de desarrollo del proyecto que arman los
  *   agentes, con dependencias de terceros). Antes alcanzaba con que fuera «localhost», en cualquier puerto.
  * - `Sec-Fetch-Site`: `cross-site` y `same-site` (otro puerto de localhost es «el mismo sitio» para el navegador) no
- *   pasan. Lo que no viene de un navegador (Studio, que le reenvía al panel lo que pide el celular) no trae ninguno
+ *   pasan. Lo que no viene de un navegador (opensoma, que le reenvía al panel lo que pide el celular) no trae ninguno
  *   de los dos encabezados.
  * - La vuelta del login OAuth llega desde el servicio (Notion, Linear…): es una navegación `GET` entre sitios por
  *   diseño, y solo canjea un código atado a un `state` que generó este panel.
- * - La **credencial** (`expected`, ver `panel-token.ts`): con Studio, cada pedido tiene que traer el token de este
+ * - La **credencial** (`expected`, ver `panel-token.ts`): con opensoma, cada pedido tiene que traer el token de este
  *   arranque. Lo anterior frena a las páginas web; esto frena a cualquier otro programa de la PC, que no manda
  *   `Origin` y antes pasaba. La vuelta del OAuth no lo trae (viene del navegador del sistema): la cubre su `state`.
  */
@@ -33,7 +33,7 @@ export type GuardInput = {
   host: string | null;
   origin: string | null;
   fetchSite: string | null;
-  /** La credencial de este arranque (`null`: no se exige, el panel abierto sin Studio para desarrollar). */
+  /** La credencial de este arranque (`null`: no se exige, el panel abierto sin opensoma para desarrollar). */
   expected?: string | null;
   /** La que trae el pedido (`x-opensoma-token`). */
   given?: string | null;

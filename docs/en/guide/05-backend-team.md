@@ -154,10 +154,10 @@ the framework and from the packs) and the teams the packs bring. Each agent is b
 **only its roles' skills**. It belongs to no tool and does not go into the repository.
 
 > Projects from earlier versions had that library in `.opencode/`. opensoma moves it to `.opensoma/library/` on its
-> own the next time you open the project in Studio, import a pack or the team is compiled.
+> own the next time you open the project in opensoma, import a pack or the team is compiled.
 >
 > The same with the `packs/` folder that was left at the project root (the copy of each pack the panel kept): it now
-> goes in `.opensoma/packs/` and moves on its own the next time you open the project in Studio (**Proyecto → Packs**)
+> goes in `.opensoma/packs/` and moves on its own the next time you open the project in opensoma (**Proyecto → Packs**)
 > or import a pack. If you had something of your own in `packs/` that is not an opensoma pack, it stays where it is.
 
 ## 5.7 Templates

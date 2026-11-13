@@ -143,7 +143,7 @@ export async function runDoctor(projectRoot, { team: teamName = null } = {}) {
     else tools.push(ok(NAMES[tool], who));
     if (busy[tool]) tools.push(warn(`${NAMES[tool]} sin uso hasta ${new Date(busy[tool].until).toLocaleString("es-AR", { hourCycle: "h23" })}`, "mientras tanto trabaja su respaldo"));
   }
-  for (const w of usageWarnings([...primary])) tools.push(warn(`A ${NAMES[w.tool] ?? w.tool} le queda poco`, w.message.replace(/^[^:]+:\s*/, ""), "Inicio de Studio → Uso de los planes"));
+  for (const w of usageWarnings([...primary])) tools.push(warn(`A ${NAMES[w.tool] ?? w.tool} le queda poco`, w.message.replace(/^[^:]+:\s*/, ""), "Inicio de opensoma → Uso de los planes"));
   sections.push({ title: "Herramientas", checks: tools });
 
   // ── Conexiones (MCP) ──────────────────────────────────────────────────────
@@ -166,7 +166,7 @@ export async function runDoctor(projectRoot, { team: teamName = null } = {}) {
     for (const v of [...Object.values(m.env ?? {}), ...Object.values(m.headers ?? {}), ...(m.url ? [m.url] : [])]) {
       for (const [, name] of String(v).matchAll(/\$\{([A-Z0-9_]+)\}/gi)) {
         if (name.startsWith("OPENSOMA_OAUTH_")) continue;
-        conn.push(hasSecret(name, projectRoot) ? ok(`${name} cargada`) : error(`Falta la clave ${name}`, `lo usa ${m.name}`, "cargala en opensoma Studio → Claves"));
+        conn.push(hasSecret(name, projectRoot) ? ok(`${name} cargada`) : error(`Falta la clave ${name}`, `lo usa ${m.name}`, "cargala en opensoma → Claves"));
       }
     }
   }
@@ -175,7 +175,7 @@ export async function runDoctor(projectRoot, { team: teamName = null } = {}) {
     conn.push(
       hasSecret(n.name, projectRoot)
         ? ok(`${n.tools.join(", ")}: clave cargada`, `roles: ${n.roles.join(", ")}`)
-        : error(`Falta la clave de ${n.tools.join(", ")} (${n.name})`, `la usan: ${n.roles.join(", ")}`, "cargala en opensoma Studio → Claves"),
+        : error(`Falta la clave de ${n.tools.join(", ")} (${n.name})`, `la usan: ${n.roles.join(", ")}`, "cargala en opensoma → Claves"),
     );
   }
   if (conn.length) sections.push({ title: "Conexiones", checks: conn });
@@ -247,11 +247,11 @@ const DOCS = {
 };
 export const TOOL_IDS = Object.keys(NAMES);
 
-/** Las del catálogo que no tienen chequeo propio (Ollama tiene su propia sección en Studio). */
+/** Las del catálogo que no tienen chequeo propio (Ollama tiene su propia sección en opensoma). */
 const CATALOG_IDS = CATALOG.map((t) => t.id).filter((id) => !TOOL_IDS.includes(id) && id !== "ollama");
 
 /**
- * Estado de cada herramienta para la bienvenida de Studio: instalada (y si está en el PATH), con sesión o no,
+ * Estado de cada herramienta para la bienvenida de opensoma: instalada (y si está en el PATH), con sesión o no,
  * y los comandos para instalarla o iniciar sesión. Iniciar sesión lo hace siempre la persona.
  * Incluye todo el catálogo: las verificadas primero, después las experimentales y las de solo consola.
  * @returns {{ id: string, name: string, status: "lista"|"sin-sesion"|"no-instalada", path: string|null, inPath: boolean,

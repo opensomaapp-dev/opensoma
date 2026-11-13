@@ -188,7 +188,7 @@
   "Una réplica menos de {id}": "One fewer replica of {id}",
   "Replicar {id}": "Replicate {id}",
   "no está instalado en esta máquina. Instalalo desde PowerShell:": "isn't installed on this machine. Install it from PowerShell:",
-  "Después reiniciá opensoma Studio": "Then restart opensoma Studio",
+  "Después reiniciá opensoma": "Then restart opensoma",
   "y corré una vez: agent login": "and run once: agent login",
   "modifica archivos": "modifies files",
   "aprobación": "approval",

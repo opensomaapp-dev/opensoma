@@ -26,12 +26,12 @@ workspace you choose. If you prefer to give it access only to some pages, use
 
 ## 1. Connect
 
-1. Studio → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
+1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
    **Notion** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. **Conectar con Notion** (Connect with Notion) → Notion opens in your browser → sign in → choose the **workspace** →
    **Allow**.
-4. The browser shows *notion quedó conectado* (notion is connected). Go back to Studio: the card appears in green
+4. The browser shows *notion quedó conectado* (notion is connected). Go back to opensoma: the card appears in green
    (**Conectado**, Connected).
 
 ## 2. Test

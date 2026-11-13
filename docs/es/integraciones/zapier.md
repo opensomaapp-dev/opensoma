@@ -29,11 +29,11 @@ Drive, Calendar y Sheets **sin** crear el cliente de Google (ver [google-oauth-c
 
 ## 2. Conectar en opensoma
 
-1. Studio → **Integraciones** → **Redes sociales** → **Zapier** → **Agregar**.
+1. opensoma → **Integraciones** → **Redes sociales** → **Zapier** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles → **Guardar** (arriba).
 3. **Conectar con Zapier (miles de apps)** → se abre Zapier en tu navegador → entrá → **Permitir**. Zapier arma
    solo el servidor para opensoma.
-4. Volvé a Studio: la tarjeta aparece en verde (**Conectado**).
+4. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).
 
 ## 3. Elegir las acciones (en Zapier)
 

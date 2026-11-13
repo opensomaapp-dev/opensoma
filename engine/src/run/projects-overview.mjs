@@ -4,7 +4,7 @@ import { collectConsumption, localDay, summarize } from "./observability.mjs";
 import { pendingQuestions } from "./questions.mjs";
 
 /**
- * Resumen de un proyecto para la pantalla de inicio de Studio, donde se comparan todos: consumo de IA de los últimos
+ * Resumen de un proyecto para la pantalla de inicio de opensoma, donde se comparan todos: consumo de IA de los últimos
  * días (tokens, llamadas, tiempo, créditos, por día y por herramienta), sesiones y tareas. Solo lee: la única
  * escritura es la caché de observabilidad del propio proyecto (la misma que usa el panel).
  */
@@ -22,7 +22,7 @@ function alive(pid) {
 
 /**
  * Trabajando de verdad: esperando la aprobación de la persona, o corriendo con el orquestador vivo. Una que quedó en
- * "running" con el proceso muerto se cortó (Studio o la PC se cerraron): no cuenta como activa.
+ * "running" con el proceso muerto se cortó (opensoma o la PC se cerraron): no cuenta como activa.
  */
 const isActive = (s) => s.status === "waiting_approval" || ((s.status === "running" || s.status === "starting") && alive(s.pid));
 
@@ -126,7 +126,7 @@ export function dailyRows(entries) {
 const DAY_MS = 86_400_000;
 
 /**
- * Lo que necesita a la persona en este proyecto (el inicio de Studio junta el de todos): sesiones que esperan su
+ * Lo que necesita a la persona en este proyecto (el inicio de opensoma junta el de todos): sesiones que esperan su
  * aprobación, consultas de los agentes sin responder, sesiones frenadas en los últimos 2 días y avisos de consumo muy
  * alto del último día. Las más nuevas primero.
  * @param {string} root

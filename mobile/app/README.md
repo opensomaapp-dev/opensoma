@@ -1,6 +1,6 @@
 # opensoma en el celular (Android)
 
-App propia de opensoma Studio para seguir al equipo desde el celular: el tablero de todos los proyectos, las
+App propia de opensoma para seguir al equipo desde el celular: el tablero de todos los proyectos, las
 sesiones en vivo, aprobar o pedir cambios, responder las consultas de los agentes, dar órdenes nuevas, chatear con
 una herramienta, armar el equipo con IA y recibir avisos. Puede tener **varias PCs vinculadas a la vez** y pasar de
 una a otra. El Revisor (el editor de archivos) queda solo en la PC.
@@ -8,19 +8,19 @@ una a otra. El Revisor (el editor de archivos) queda solo en la PC.
 ## Cómo se conecta
 
 ```
-celular ──https──▶ puente (Cloudflare, mobile/bridge) ◀──websocket── Studio (tu PC) ──▶ panel
+celular ──https──▶ puente (Cloudflare, mobile/bridge) ◀──websocket── opensoma (tu PC) ──▶ panel
 ```
 
-- La PC no abre puertos: Studio se conecta hacia afuera al puente.
-- El celular se vincula escaneando el QR de Studio (**Vincular celular…** en el inicio, o **Mobile** dentro de un
+- La PC no abre puertos: opensoma se conecta hacia afuera al puente.
+- El celular se vincula escaneando el QR de opensoma (**Vincular celular…** en el inicio, o **Mobile** dentro de un
   proyecto; código de un solo uso, vence en 10 minutos) o entrando con la cuenta de opensoma (email y código).
 - Cada PC vinculada tiene su propio token; todas mandan avisos. En la app: **PCs → Vincular otra PC**.
-- Studio decide qué se puede pedir desde el celular (lista cerrada en `desktop/lib/mobile.cjs`).
+- opensoma decide qué se puede pedir desde el celular (lista cerrada en `desktop/lib/mobile.cjs`).
 - Los avisos salen del puente con Expo Push.
 
 ## Probarla
 
-> Para levantar todo en la PC (emulador, puente local, Studio y la app) ver `docs/es/celular/desarrollo-local.md`,
+> Para levantar todo en la PC (emulador, puente local, opensoma y la app) ver `docs/es/celular/desarrollo-local.md`,
 > o el atajo `mobile/run-local.ps1`. Con tu celular por el Wi-Fi en vez del emulador:
 > `docs/es/celular/desarrollo-con-celular.md` y `mobile/run-phone.ps1`. Para apagar: `mobile/stop-local.ps1`.
 

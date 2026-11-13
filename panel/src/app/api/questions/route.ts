@@ -26,7 +26,7 @@ const schema = z.object({
 export async function POST(req: Request) {
   try {
     const b = schema.parse(await req.json());
-    // Studio marca los pedidos que llegan desde el celular (por el puente)
+    // opensoma marca los pedidos que llegan desde el celular (por el puente)
     const via = req.headers.get("x-opensoma-celular") ? "celular" : "panel";
     return NextResponse.json(answer(b.run, b.id, b.answer, via));
   } catch (err) {

@@ -1,6 +1,6 @@
 # The agents' integrations
 
-In opensoma Studio → **Integraciones** (Integrations) you connect external services for the agents to use: read
+In opensoma → **Integraciones** (Integrations) you connect external services for the agents to use: read
 specifications from Notion, look at errors in Sentry, publish on social networks, send an email, trigger an n8n
 flow… Technically each one is an **MCP server** (Model Context Protocol), the standard that Claude Code, Codex,
 Cursor, OpenCode, Kiro and GitHub Copilot understand.
@@ -43,7 +43,7 @@ To add the icon of a new integration (or a new integration to the catalog): [add
 
 ### 1. Add it and choose who uses it
 
-1. Studio → **Integraciones** → **Agregar integración** (Add integration) → **Agregar** (Add) on the one you want.
+1. opensoma → **Integraciones** → **Agregar integración** (Add integration) → **Agregar** (Add) on the one you want.
 2. On its card, **¿Qué agentes la usan?** (Which agents use it?): tick the roles. Some are ticked on their own in the
    roles that usually need them (for example Notion in the analyst).
 3. **Guardar** (Save; top right). Only then does opensoma configure it in each of the agents' tools.
@@ -56,7 +56,7 @@ To add the icon of a new integration (or a new integration to the catalog): [add
 
 | Way | Integrations | What you do |
 |---|---|---|
-| **Login** | Notion, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** (Connect with …) → the service's login opens in your browser → **Allow** → you go back to Studio and **Conectado** (Connected) appears on its own. |
+| **Login** | Notion, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** (Connect with …) → the service's login opens in your browser → **Allow** → you go back to opensoma and **Conectado** (Connected) appears on its own. |
 | **Login with your client** | Gmail, Drive, Calendar, Docs, Sheets, Slides | Only once you create your Google client ([google-oauth-client.md](google-oauth-client.md)), you load it, and afterwards it is like a login. |
 | **Token** | GitHub, Notion (integration) | You create a token in the service and paste it on the card → **Guardar**. |
 | **Local** | Playwright, Context7, n8n | It runs on your PC. There is no account to connect (n8n asks for each flow's address and key). |

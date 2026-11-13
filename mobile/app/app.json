@@ -42,7 +42,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "La cámara se usa para escanear el código QR de opensoma Studio y vincular el celular.",
+          "cameraPermission": "La cámara se usa para escanear el código QR de opensoma y vincular el celular.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -60,7 +60,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Las fotos se usan para adjuntarlas en los chats con los agentes.",
-          "cameraPermission": "La cámara se usa para escanear el código QR de opensoma Studio y para sacar fotos que adjuntás en los chats."
+          "cameraPermission": "La cámara se usa para escanear el código QR de opensoma y para sacar fotos que adjuntás en los chats."
         }
       ],
       [

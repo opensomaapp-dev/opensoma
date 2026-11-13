@@ -41,7 +41,7 @@ export type PackFileListItem = {
 
 /**
  * Proyecto que recibe los packs (Importar pack) en su biblioteca, `.opensoma/library/`.
- * Lo pasa opensoma Studio al levantar el panel (`SKILLFORGE_PROJECT_ROOT`).
+ * Lo pasa opensoma al levantar el panel (`SKILLFORGE_PROJECT_ROOT`).
  */
 export function getProjectRoot(): string {
   if (process.env.SKILLFORGE_PROJECT_ROOT) {
@@ -409,7 +409,7 @@ permission:
   glob: allow
   grep: allow
   list: allow
-# Cómo se suma este agente a un equipo (Studio lo ofrece al agregar un rol)
+# Cómo se suma este agente a un equipo (opensoma lo ofrece al agregar un rol)
 team:
   - label: "${title}"
     id: "${agentId}"
@@ -774,7 +774,7 @@ function buildPackReadme(name: string, profile: string, note: string): string {
     "",
     "Los **agentes** (planner, feature-executor, …) son **core del framework** — agnósticos. Este pack no debe incluir `agents/`.",
     "",
-    `Para usarlo: en opensoma Studio, abrí el proyecto → **Proyecto → Packs → Importar pack** → \`${name}.zip\`.`,
+    `Para usarlo: en opensoma, abrí el proyecto → **Proyecto → Packs → Importar pack** → \`${name}.zip\`.`,
     "",
     `Perfil: \`${profile}\`.`,
     "",

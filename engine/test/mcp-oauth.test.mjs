@@ -133,7 +133,7 @@ test("login OAuth completo: registro, PKCE, canje y renovación automática", as
   }
 });
 
-test("login abierto desde Studio (navegador del sistema): la vuelta lo sabe", async () => {
+test("login abierto desde opensoma (navegador del sistema): la vuelta lo sabe", async () => {
   const provider = await fakeProvider();
   const root = mkdtempSync(join(tmpdir(), "osm-oauth-"));
   try {

@@ -45,7 +45,7 @@ cierre o entrega) y **qué acciones** la destraban. Lo muestran la app (la sesi�
 | `presupuesto` | Se alcanzó el tope de pasos de la sesión (`limits.max_steps`; ya no hay tope en dólares) | Subir el tope (editor del equipo → Límites) · retomar |
 | `detenida` | La detuvo la persona (o quedó lista para volver a correr desde un rol) | Retomar · indicación · otra herramienta |
 | `interno` | Falló opensoma, no un agente | Retomar |
-| `cortada` | El proceso se cortó (se cerró Studio, se apagó la PC) | Retomar |
+| `cortada` | El proceso se cortó (se cerró opensoma, se apagó la PC) | Retomar |
 
 ### Las acciones
 

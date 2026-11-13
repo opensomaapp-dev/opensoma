@@ -21,8 +21,8 @@ git clone https://github.com/malbarracin/wa-banking-channel
 cd C:\Workspaces\wa-banking-channel\services\wa-users-service
 ```
 
-Abrí el servicio en Studio: **Abrir carpeta…** → `C:\Workspaces\wa-banking-channel\services\wa-users-service`. Los
-agentes escriben el código **en esta misma carpeta**. La primera vez Studio ofrece prepararla: aceptá. Crea
+Abrí el servicio en opensoma: **Abrir carpeta…** → `C:\Workspaces\wa-banking-channel\services\wa-users-service`. Los
+agentes escriben el código **en esta misma carpeta**. La primera vez opensoma ofrece prepararla: aceptá. Crea
 `.opensoma/` (tablero, especificaciones y biblioteca), `project.yaml`, `AGENTS.md` y anota las exclusiones en
 `.git/info/exclude` (local: nada de opensoma va al repositorio, y el `.gitignore` no se toca).
 
@@ -58,14 +58,14 @@ arranca la corrida y te recuerda qué completar (así no se frena el tech lead a
 
 ## 6.3 Conectar Notion (si la especificación está ahí)
 
-En Studio, **Configuración → Integraciones → Notion → Conectar**. Se abre el navegador: autorizá el acceso a las
+En opensoma, **Configuración → Integraciones → Notion → Conectar**. Se abre el navegador: autorizá el acceso a las
 páginas de la especificación. El permiso queda guardado en `.opensoma/` (fuera del repositorio).
 
 > ¿Sin Notion? Podés pasar la especificación como archivo o escribirla en la orden (6.6).
 
 ## 6.4 Revisar el equipo
 
-En Studio, **Equipos**: tiene que listar los 8 agentes con su herramienta y modelo, por ejemplo:
+En opensoma, **Equipos**: tiene que listar los 8 agentes con su herramienta y modelo, por ejemplo:
 
 ```
 analista       kiro · auto
@@ -83,7 +83,7 @@ En **Armar equipo** podés cambiar cualquier cosa; para esta prueba dejalo como 
 ## 6.5 Revisar que esté todo listo
 
 Un chequeo de todo lo necesario, sin gastar nada: el proyecto (git, identidad, comando de prueba), cada
-herramienta del equipo con su sesión, las conexiones (Notion) y, si el equipo usa modelos locales, Ollama. En Studio:
+herramienta del equipo con su sesión, las conexiones (Notion) y, si el equipo usa modelos locales, Ollama. En opensoma:
 **Sesiones → Nueva sesión → Revisar que esté todo listo**. Si algo falla, te dice qué falta y dónde se arregla.
 
 ### Solo con la variante local: prueba rápida del modelo (2 minutos)
@@ -125,7 +125,7 @@ opensoma no arranca y te dice qué archivos están cambiados.
 
 Una orden chica, para medir sin gastar mucho:
 
-En Studio, **Sesiones → Nueva sesión** (o en la **Oficina**):
+En opensoma, **Sesiones → Nueva sesión** (o en la **Oficina**):
 
 - **Qué hay que construir:**
   `Agregar un endpoint GET /api/v1/users/search?email= que busque usuarios por email (coincidencia parcial, sin distinguir mayúsculas), con paginación y tests.`
@@ -139,7 +139,7 @@ Antes de arrancar, opensoma revisa todo: herramientas instaladas y con sesión, 
 bajados y la identidad del proyecto. Si falta algo, te dice exactamente qué y cómo resolverlo, sin gastar nada.
 También te avisa si a algún plan le queda poco (por ejemplo, Claude con más del 80% de su ventana de 5 horas).
 
-**Cuánto queda de cada plan:** en el Inicio de Studio, **Uso de los planes** (porcentaje usado de la ventana de 5
+**Cuánto queda de cada plan:** en el Inicio de opensoma, **Uso de los planes** (porcentaje usado de la ventana de 5
 horas y de la semana de Claude y Codex, cuándo se renuevan y, al ritmo actual, a qué hora se terminarían; créditos de
 Kiro en el mes y cuántos serían a fin de mes). Se completa con el primer paso de cada herramienta (es lo que cada una
 informa al trabajar).

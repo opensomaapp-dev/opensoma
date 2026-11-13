@@ -1,6 +1,6 @@
 # Íconos de las integraciones
 
-Un ícono por cada integración del catálogo (`src/lib/mcp-probe.mjs` → `MCP_CATALOG`), para el panel de Studio y para
+Un ícono por cada integración del catálogo (`src/lib/mcp-probe.mjs` → `MCP_CATALOG`), para el panel de opensoma y para
 la app del celular. Cada uno es un **mosaico** de esquinas redondeadas con el logo en blanco sobre el color de la
 marca: se ve igual en tema claro y oscuro, y los logos negros (Notion, GitHub) no desaparecen sobre los paneles negros.
 
@@ -14,7 +14,7 @@ Escribe:
 
 | Archivo | Para |
 |---|---|
-| `panel/public/integrations/<id>.svg` | El panel (Studio): `IntegrationIcon` en `panel/src/components/team/IntegrationIcon.tsx` |
+| `panel/public/integrations/<id>.svg` | El panel (opensoma): `IntegrationIcon` en `panel/src/components/team/IntegrationIcon.tsx` |
 | `mobile/app/assets/integrations/<id>.png` (128 px) | La app del celular |
 | `mobile/app/src/constants/integration-icons.ts` | El mapa id → imagen de la app (generado, no editar) |
 | `panel/src/components/team/integration-icons.ts` | Las integraciones con ícono en el panel (generado, no editar) |

@@ -121,8 +121,8 @@ team.yaml ─▶ normalizeTeam ─▶ compileTeam(team, ctx) ─▶ { files, mer
   again). That way the app and the sessions are never stopped by "team build tiene conflictos" (team build has
   conflicts). With `backupConflicts: false` it shows the conflict and touches nothing (with `force`, it overwrites
   without a copy).
-- **One build at a time.** The panel, Studio and the session can build the team at the same time (for example, when
-  Studio updates the panel just while a session starts). Without order, the one that finishes last writes the record
+- **One build at a time.** The panel, opensoma and the session can build the team at the same time (for example, when
+  opensoma updates the panel just while a session starts). Without order, the one that finishes last writes the record
   without what the other noted and the next session sees agents "que no generó opensoma" (that opensoma did not
   generate). `acquireBuildLock` uses `.opensoma/build.lock` (with the PID): the others wait; a lock from a process that
   no longer exists, from the same process or older than 3 minutes is taken; if it is not released in 60 s, it

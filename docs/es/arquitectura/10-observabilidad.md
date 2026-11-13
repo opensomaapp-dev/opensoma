@@ -115,8 +115,8 @@ completos de Spring y Testcontainers duplicaron el consumo de dev y tester.
 ## Resumen de proyectos (`src/run/projects-overview.mjs`)
 
 `projectOverview(root, { days })`: consumo por día (`dailyRows`), sesiones, tareas y la sesión que está trabajando
-ahora (`workingNow`, desde `events.jsonl`). Lo usan el inicio de Studio (todos los proyectos) y el del celular. Para el
-inicio de Studio trae además:
+ahora (`workingNow`, desde `events.jsonl`). Lo usan el inicio de opensoma (todos los proyectos) y el del celular. Para el
+inicio de opensoma trae además:
 
 | Campo | Qué es |
 |-------|--------|
@@ -180,7 +180,7 @@ Reglas de normalización:
 
 `src/run/usage.mjs` lleva cuánto queda del **cupo de los planes** (Claude: `rate_limit` de su salida; Codex: sus
 archivos de sesión; Kiro: créditos) en `~/.opensoma/usage.json`, con avisos al 80 % (`usageWarnings`). Lo muestra
-la tarjeta **Uso de los planes** (Observabilidad, Herramientas y el inicio de Studio).
+la tarjeta **Uso de los planes** (Observabilidad, Herramientas y el inicio de opensoma).
 
 **Cuándo se termina, al ritmo actual.** `recordUsage` guarda además unas muestras de cada ventana (`samples`: hora y %
 usado, solo de la ventana actual, hasta 40). `projectWindow` estima la hora en que llega al 100 %: con el ritmo de la
@@ -194,7 +194,7 @@ a fin de mes a este ritmo (sin conocer el tope del plan). Es una estimación: si
 **Una ventana que se renovó queda sin dato, no en 0 %.** opensoma solo lee el uso cuando un paso corre con esa
 herramienta; desde la renovación, la persona pudo usarla por fuera (otra terminal, la web, otro programa) y eso también
 consume el plan. Por eso `planUsage` la devuelve con `usedPercent: null` y `renewed: true`, y las pantallas (la
-tarjeta del panel, el inicio de Studio, Herramientas del celular) dicen «se renovó y no hay datos
+tarjeta del panel, el inicio de opensoma, Herramientas del celular) dicen «se renovó y no hay datos
 nuevos desde <la última lectura>» en vez de mostrar 0 %.
 
 ## Avisos de consumo raro (`src/run/consumption-alerts.mjs`)
@@ -205,8 +205,8 @@ evento `consumption_alert` en la sesión:
 | `kind` | Cuándo | Dónde se ve |
 |--------|--------|-------------|
 | `salida_gigante` | Un comando le devolvió más de 100 KB al agente. Una vez por comando en la sesión (sin rutas: el mismo `mvn verify` no vuelve a avisar) | Actividad de la sesión (panel y celular) |
-| `tarea_cara` | La tarea ya consumió `FACTOR` (3) veces la mediana de las tareas terminadas del mismo equipo (con al menos 5) | Actividad + aviso de Studio (escritorio y celular) |
-| `sesion_cara` | La sesión ya consumió 3 veces la mediana de las sesiones del mismo equipo (con al menos 3) | Actividad + aviso de Studio |
+| `tarea_cara` | La tarea ya consumió `FACTOR` (3) veces la mediana de las tareas terminadas del mismo equipo (con al menos 5) | Actividad + aviso de opensoma (escritorio y celular) |
+| `sesion_cara` | La sesión ya consumió 3 veces la mediana de las sesiones del mismo equipo (con al menos 3) | Actividad + aviso de opensoma |
 
 Cada aviso sale una sola vez. Lo de siempre (`baselineOf`) sale de la observabilidad del proyecto, sin la sesión
 actual, y **solo si su caché ya existe** (`.opensoma/observabilidad.json`): leer todo el historial sin ella frenaría la

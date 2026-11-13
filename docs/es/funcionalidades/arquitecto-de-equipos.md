@@ -6,12 +6,12 @@ reglas.
 
 ## Cómo se usa
 
-Studio → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**).
+opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**).
 
 1. Contás la empresa, el proceso de punta a punta y, si querés, más contexto. Podés pegar el link de la fuente (una
    página de Notion, un tablero): el arquitecto la lee.
 2. El arquitecto (un agente que corre en una de tus herramientas de IA, la primera con sesión iniciada) diseña
-   el equipo. Tarda unos minutos y sigue aunque cierres Studio.
+   el equipo. Tarda unos minutos y sigue aunque cierres opensoma.
 3. opensoma revisa la propuesta (formato, flujo, skills y reglas que usa, que no pise lo que ya tiene el proyecto)
    y le devuelve los problemas al arquitecto para que los corrija (hasta 2 veces).
 4. Revisás la propuesta: cada equipo por etapas, las instrucciones de cada rol, las skills y reglas nuevas y la

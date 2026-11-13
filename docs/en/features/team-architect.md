@@ -6,13 +6,13 @@ skills and rules.
 
 ## How it is used
 
-Studio → **Equipo → Armar con IA** (Team → Build with AI; or **Primeros pasos → Armar con IA**, First steps → Build with
+opensoma → **Equipo → Armar con IA** (Team → Build with AI; or **Primeros pasos → Armar con IA**, First steps → Build with
 AI).
 
 1. You tell about the company, the process end to end and, if you want, more context. You can paste the source's link
    (a Notion page, a board): the architect reads it.
 2. The architect (an agent that runs in one of your AI tools, the first one with a session) designs the team. It takes
-   a few minutes and continues even if you close Studio.
+   a few minutes and continues even if you close opensoma.
 3. opensoma reviews the proposal (format, flow, skills and rules it uses, that it does not overwrite what the project
    already has) and sends the problems back to the architect to fix (up to 2 times).
 4. You review the proposal: each team by stages, each role's instructions, the new skills and rules and the explanation

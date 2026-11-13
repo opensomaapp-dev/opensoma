@@ -1,6 +1,6 @@
 ﻿# Levanta todo para probar opensoma con la app en el emulador de Android, en esta PC (sin Cloudflare ni emails):
 #   1. el emulador   2. el puente local en modo prueba   3. la conexión emulador → PC
-#   4. opensoma Studio usando ese puente   5. la app en el emulador
+#   4. opensoma usando ese puente   5. la app en el emulador
 #
 # Uso (en PowerShell):
 #   powershell -ExecutionPolicy Bypass -File C:\Workspaces\opensoma\mobile\run-local.ps1
@@ -73,9 +73,9 @@ if ($ok) {
   Write-Host "     & `"$adb`" reverse tcp:8787 tcp:8787" -ForegroundColor Yellow
 }
 
-# 4. Studio con el puente local
-Write-Host "4/5  Abriendo opensoma Studio (ventana 'Studio')…" -ForegroundColor Cyan
-Open-Window "Studio" (Join-Path $repo "studio") "`$env:OPENSOMA_PUENTE='$puente'; npm start"
+# 4. opensoma con el puente local
+Write-Host "4/5  Abriendo opensoma (ventana 'opensoma')…" -ForegroundColor Cyan
+Open-Window "opensoma" (Join-Path $repo "studio") "`$env:OPENSOMA_PUENTE='$puente'; npm start"
 
 # 5. La app en el emulador, sin nada guardado de antes (--clear)
 Write-Host "5/5  Arrancando la app (ventana 'App')…" -ForegroundColor Cyan
@@ -85,7 +85,7 @@ Open-Window "App (apretá a para abrir la app)" (Join-Path $repo "mobile\app") "
 Write-Host ""
 Write-Host "Listo. Ahora:" -ForegroundColor Green
 Write-Host "  · Cuando el emulador muestre la pantalla de inicio, en la ventana 'App' apretá  a  (abre la app en el emulador)."
-Write-Host "  · En Studio: abrí un proyecto → Celular → tu email → Enviarme el código."
-Write-Host "  · El código aparece en la ventana 'Puente'. Escribilo en Studio → Entrar."
+Write-Host "  · En opensoma: abrí un proyecto → Celular → tu email → Enviarme el código."
+Write-Host "  · El código aparece en la ventana 'Puente'. Escribilo en opensoma → Entrar."
 Write-Host "  · En la app (emulador): el mismo email → Enviarme el código → el código nuevo de la ventana 'Puente' → Entrar."
 Write-Host "  · Elegí la PC que dice 'Conectada'."

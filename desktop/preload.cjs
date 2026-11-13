@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 // Lo único que la pantalla de inicio puede pedirle a la app.
-// El idioma de Studio y su diccionario (ui/i18n.js): se piden al cargar para dibujar la pantalla ya traducida
+// El idioma de opensoma y su diccionario (ui/i18n.js): se piden al cargar para dibujar la pantalla ya traducida
 let i18n = { locale: "es", messages: {} };
 try {
   i18n = ipcRenderer.sendSync("studio:i18n") ?? i18n;
@@ -11,9 +11,9 @@ try {
 
 contextBridge.exposeInMainWorld("studio", {
   i18n,
-  // El panel cambió el idioma (Configuración): Studio rearma su menú
+  // El panel cambió el idioma (Configuración): opensoma rearma su menú
   idiomaCambiado: () => ipcRenderer.invoke("studio:idioma-cambiado"),
-  // Elegir el idioma desde el inicio ("es" | "en" | "sistema"): Studio lo guarda y vuelve a cargar el inicio
+  // Elegir el idioma desde el inicio ("es" | "en" | "sistema"): opensoma lo guarda y vuelve a cargar el inicio
   idioma: (idioma) => ipcRenderer.invoke("studio:idioma", idioma),
   recent: () => ipcRenderer.invoke("studio:recent"),
   pick: (title) => ipcRenderer.invoke("studio:pick", title),
@@ -41,7 +41,7 @@ contextBridge.exposeInMainWorld("studio", {
     estado: () => ipcRenderer.invoke("studio:movil-estado"),
     configurar: (url) => ipcRenderer.invoke("studio:movil-configurar", { url }),
     codigo: () => ipcRenderer.invoke("studio:movil-codigo"),
-    // Código con el QR ya dibujado (lo usa el inicio de Studio, que no tiene librerías)
+    // Código con el QR ya dibujado (lo usa el inicio de opensoma, que no tiene librerías)
     qr: () => ipcRenderer.invoke("studio:movil-qr"),
     desvincular: (id) => ipcRenderer.invoke("studio:movil-desvincular", { id }),
     pedirCodigo: (email) => ipcRenderer.invoke("studio:movil-cuenta-codigo", { email }),
@@ -61,7 +61,7 @@ contextBridge.exposeInMainWorld("studio", {
     pedir: (pc, ruta) => ipcRenderer.invoke("studio:piso-pedido", { pc, ruta }),
   },
   // Terminal de un paso tomado por una persona (la usa el panel)
-  // Versión nueva del panel armada en segundo plano: avisar y usarla sin cerrar Studio
+  // Versión nueva del panel armada en segundo plano: avisar y usarla sin cerrar opensoma
   panelNuevo: {
     hay: () => ipcRenderer.invoke("studio:panel-hay-nuevo"),
     usar: () => ipcRenderer.invoke("studio:panel-usar-nuevo"),

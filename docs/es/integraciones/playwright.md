@@ -90,7 +90,7 @@ Listo: no hace falta conectarlo en Integraciones.
 
 ### B. Desde Integraciones (para cualquier equipo)
 
-1. Studio → **Integraciones** → **Desarrollo y documentación** → **Playwright (navegador)** → **Agregar**.
+1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Playwright (navegador)** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles que tienen que mirar la app (revisores, testers, QA) → **Guardar**
    (arriba).
 
@@ -125,7 +125,7 @@ tienen la misma; con `@latest`, opensoma la actualiza para Codex cada 7 días.
 
 1. **Levantá la app** (por ejemplo, el stack de Docker de Meridian: la web en `http://localhost:3000`). El agente no
    la levanta solo.
-2. Studio → **Integraciones** → **Playwright** → **Probar conexión** → *Conectada: N funciones disponibles*.
+2. opensoma → **Integraciones** → **Playwright** → **Probar conexión** → *Conectada: N funciones disponibles*.
 3. En un chat con un rol que lo tenga, pedí:
 
 > *"Abrí http://localhost:3000 con el navegador, decime el título de la página y qué ves en pantalla."*

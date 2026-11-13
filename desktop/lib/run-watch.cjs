@@ -12,7 +12,7 @@ const QUIET_MS = 10 * 60 * 1000;
 // Corridas que se miran: las tocadas en las últimas 24 h (las viejas no avisan nada al abrir el proyecto)
 const RECENT_MS = 24 * 60 * 60 * 1000;
 
-// En el idioma de Studio (lib/i18n.cjs): se traduce al armar cada aviso
+// En el idioma de opensoma (lib/i18n.cjs): se traduce al armar cada aviso
 const RUN_END = {
   done: () => tr("Sesión terminada"),
   failed: () => tr("La sesión falló"),
@@ -134,7 +134,7 @@ function createRunWatch(projectRoot, { now = () => Date.now() } = {}) {
       const { r, fresh } = got;
       const candidates = [...(r.primed ? noticesFor(id, fresh) : []), ...quietNotices(id, r.events, now())];
       if (!r.primed) {
-        // Lo de antes de abrir Studio no se avisa (pero un paso trabado sí)
+        // Lo de antes de abrir opensoma no se avisa (pero un paso trabado sí)
         for (const n of noticesFor(id, fresh)) sent.add(n.key);
         r.primed = true;
       }

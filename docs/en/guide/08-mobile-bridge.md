@@ -1,20 +1,20 @@
 # 8. Deploy your own phone bridge (Cloudflare)
 
-> **Is it needed?** Usually **not**. Studio already comes with the opensoma bridge: in Studio → **Mobile** you sign in
+> **Is it needed?** Usually **not**. opensoma already comes with the opensoma bridge: in opensoma → **Mobile** you sign in
 > with your email and a code, and in the phone app you sign in with the same email. This guide is for whoever prefers
 > **their own bridge**, for example a company that does not want anything to go through third-party servers.
 
-The **bridge** is what connects the phone app with opensoma Studio on your PC. It is deployed **only once**, on your
+The **bridge** is what connects the phone app with opensoma on your PC. It is deployed **only once**, on your
 own Cloudflare account, on the **free** plan.
 
 ```
-phone ──internet──▶ your bridge (Cloudflare) ◀──outgoing connection── Studio (your PC)
+phone ──internet──▶ your bridge (Cloudflare) ◀──outgoing connection── opensoma (your PC)
 ```
 
-- **Your PC opens no port.** Studio connects outward to the bridge, like a browser.
+- **Your PC opens no port.** opensoma connects outward to the bridge, like a browser.
 - **The bridge is yours.** It runs on your account. It does not store your files or your runs: it only passes the
-  phone's requests to Studio and sends the notifications.
-- **Studio decides what can be done from the phone.** For example, the phone can see runs, approve, answer questions or
+  phone's requests to opensoma and sends the notifications.
+- **opensoma decides what can be done from the phone.** For example, the phone can see runs, approve, answer questions or
   give orders. It cannot see the keys, open terminals or touch files.
 - **Secrets do not travel in clear text.** The bridge stores only a summary (hash) of the PC's secret and of each
   phone's token, never the value.
@@ -30,7 +30,7 @@ Time: **10 minutes**.
 | A **Cloudflare** account (free) | The bridge runs there |
 | **Node.js** | You already have it if you installed the AI tools (document 1) |
 | The **opensoma** folder (the source code) | The bridge is in `opensoma\mobile\bridge` |
-| **opensoma Studio** open with a project | To connect it to the bridge at the end |
+| **opensoma** open with a project | To connect it to the bridge at the end |
 
 No credit card is needed: the free plan is more than enough for one person or a small team.
 
@@ -102,9 +102,9 @@ It has to show:
 {"ok":true,"servicio":"opensoma-puente"}
 ```
 
-## 8.6 Connect Studio to the bridge
+## 8.6 Connect opensoma to the bridge
 
-1. Open **opensoma Studio** with your project.
+1. Open **opensoma** with your project.
 2. In the menu on the left: **Mobile**.
 3. Open **Otras formas → Usar mi propio puente** (Other ways → Use my own bridge), paste the address (without
    `/salud`) and click **Guardar** (Save).
@@ -116,8 +116,8 @@ sign in with email and code on your bridge, give it a Resend key (`npx wrangler 
 
 To go back to the opensoma bridge: delete the address and click **Guardar**.
 
-> Studio stores the bridge's address and your PC's secret encrypted in your Windows user. If you change projects in
-> Studio, the connection stays: the phone sees the project you have open.
+> opensoma stores the bridge's address and your PC's secret encrypted in your Windows user. If you change projects in
+> opensoma, the connection stays: the phone sees the project you have open.
 
 ## 8.6 bis See the sessions of your other PCs (the floors)
 
@@ -125,9 +125,9 @@ To go back to the opensoma bridge: delete the address and click **Guardar**.
 
 If you have opensoma on several PCs, each one can **watch** the sessions of the others:
 
-1. On each PC, Studio → a project → **Configuración → Mobile** → **Tu cuenta de opensoma** (Your opensoma account) →
+1. On each PC, opensoma → a project → **Configuración → Mobile** → **Tu cuenta de opensoma** (Your opensoma account) →
    sign in with **the same email** (a 6-digit code arrives).
-2. On Studio's **Inicio** (Home) **Otros pisos** (Other floors) appears, with the other PCs and their working sessions;
+2. On opensoma's **Inicio** (Home) **Otros pisos** (Other floors) appears, with the other PCs and their working sessions;
    in the **Oficina** (Office), the **Piso** (Floor) selector.
 
 From another PC you only watch: you do not approve, answer or chat (that is done on that PC or from the phone). On each
@@ -147,7 +147,7 @@ npm run deploy
 
 ## 8.8 Delete the bridge
 
-If you want to take it down: Studio → **Mobile**, delete the address and click **Guardar**. Then run:
+If you want to take it down: opensoma → **Mobile**, delete the address and click **Guardar**. Then run:
 
 ```powershell
 cd D:\Workspaces\opensoma\mobile\bridge
@@ -174,7 +174,7 @@ add a card.
 | `npm run deploy` says the workers.dev subdomain is missing | Go to dash.cloudflare.com → **Workers & Pages**, choose a subdomain and repeat `npm run deploy`. |
 | `npm run deploy` talks about **Durable Objects** or a plan | Update wrangler (`npm install` in the bridge folder) and repeat. The bridge uses Durable Objects with SQLite, which are in the free plan. |
 | `/salud` does not show `{"ok":true…}` | Wait a minute (just deployed it may take a while) and try again. Check that the address was copied correctly. |
-| Studio does not change to **Conectado** | 1) Does the address start with `https://` and have no `/salud`? 2) Do you have internet? 3) A company proxy or firewall may block WebSocket connections: try from another network. |
-| Studio says **Sin conexión** (No connection) with an invalid secret error | Another Studio installation with the same PC id already used that bridge. It happens if you copied Studio's data folder from another PC. Deploy a new bridge with another name (change `name` in `wrangler.toml`) or let me know. |
-| Studio says **Sin conexión · Se cortó la conexión con el puente** (the connection with the bridge was cut) and the phone does not load (on all PCs at once) | The bridge ran out of the daily quota of Cloudflare's free plan. It happened with old versions of the bridge, which kept each Studio's connection awake all day. Deploy it again (`npm run deploy` in the bridge folder) to get the new version, which spends no quota while there are no messages. If it was already cut, it comes back on its own at 21:00 (Argentina time). Details in [opensoma-bridge.md](../mobile/opensoma-bridge.md), Common problems. |
-| The phone says "La PC no está conectada" (The PC is not connected) | Studio is closed, or the PC went to sleep or lost internet. Open Studio: it reconnects on its own. |
+| opensoma does not change to **Conectado** | 1) Does the address start with `https://` and have no `/salud`? 2) Do you have internet? 3) A company proxy or firewall may block WebSocket connections: try from another network. |
+| opensoma says **Sin conexión** (No connection) with an invalid secret error | Another opensoma installation with the same PC id already used that bridge. It happens if you copied opensoma's data folder from another PC. Deploy a new bridge with another name (change `name` in `wrangler.toml`) or let me know. |
+| opensoma says **Sin conexión · Se cortó la conexión con el puente** (the connection with the bridge was cut) and the phone does not load (on all PCs at once) | The bridge ran out of the daily quota of Cloudflare's free plan. It happened with old versions of the bridge, which kept each opensoma's connection awake all day. Deploy it again (`npm run deploy` in the bridge folder) to get the new version, which spends no quota while there are no messages. If it was already cut, it comes back on its own at 21:00 (Argentina time). Details in [opensoma-bridge.md](../mobile/opensoma-bridge.md), Common problems. |
+| The phone says "La PC no está conectada" (The PC is not connected) | opensoma is closed, or the PC went to sleep or lost internet. Open opensoma: it reconnects on its own. |

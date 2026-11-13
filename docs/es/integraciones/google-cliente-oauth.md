@@ -89,7 +89,7 @@ https://www.googleapis.com/auth/presentations
 
 ## 5. Cargar el cliente en opensoma
 
-1. Studio → **Integraciones** → **Google** → **Agregar** en cualquiera (por ejemplo Gmail) → **Guardar**.
+1. opensoma → **Integraciones** → **Google** → **Agregar** en cualquiera (por ejemplo Gmail) → **Guardar**.
 2. En la tarjeta, sección **Cuenta**:
    - **ID de cliente** (`GOOGLE_OAUTH_CLIENT_ID`): pegá el ID → **Guardar**.
    - **Secreto del cliente** (`GOOGLE_OAUTH_CLIENT_SECRET`): pegá el secreto → **Guardar**.
@@ -118,6 +118,6 @@ Listo: seguí con **Conectar con …** en el documento de cada integración.
 | Google dice **access_denied** o "la app no está disponible" | Con público Externo, tu email tiene que estar en **Usuarios de prueba** (paso 3.4). |
 | "Google no verificó esta app" | Es tu propia app en modo prueba: **Continuar**. |
 | Google rechaza el acceso al servidor MCP | Falta habilitar el servicio MCP de esa integración (paso 2) o anotarte en el Developer Preview Program. |
-| "El puerto 47821 de la PC está ocupado" | Quedó un login a medias: esperá 15 minutos o reiniciá Studio. |
+| "El puerto 47821 de la PC está ocupado" | Quedó un login a medias: esperá 15 minutos o reiniciá opensoma. |
 | "Para conectar Google primero cargá GOOGLE_OAUTH_CLIENT_ID…" | Falta el paso 5. |
 | Se desconecta después de un tiempo | Desconectá y conectá de nuevo. Si pasa siempre, revisá que el secreto en Claves sea el del mismo cliente (si lo regeneraste en Google, cargá el nuevo). |

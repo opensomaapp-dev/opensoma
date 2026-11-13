@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 /**
  * Adjuntos de los chats desde el celular: galería, cámara, archivo o pegar una imagen. Las fotos se achican antes de
- * subirlas (hasta 2048 px, JPEG) para que viajen rápido por datos. Cada archivo se sube en partes a Studio
+ * subirlas (hasta 2048 px, JPEG) para que viajen rápido por datos. Cada archivo se sube en partes a opensoma
  * (/api/attachments a través del puente, que no deja pasar mensajes de más de ~1 MB) apenas se agrega.
  */
 

@@ -8,7 +8,7 @@ import { tr, intlLocale } from "@/i18n/text";
 
 /**
  * Micrófono de los chats: dictar en vez de escribir.
- *  · Dentro de opensoma Studio: el dictado del sistema, que escribe en la caja con el foco (Windows 11: Win+H;
+ *  · Dentro de opensoma: el dictado del sistema, que escribe en la caja con el foco (Windows 11: Win+H;
  *    macOS: Iniciar dictado). Electron no trae el reconocimiento de voz de Chrome.
  *  · En Chrome o Edge: el reconocimiento de voz del navegador; el texto aparece en la caja mientras hablás.
  */

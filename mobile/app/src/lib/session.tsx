@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { type Link, type Links, loadLinks, saveLinks, secure } from './link';
 import { request, unpair } from './api';
 
-/** Proyecto que está mirando el celular. null = el que esté abierto en Studio en ese momento. */
+/** Proyecto que está mirando el celular. null = el que esté abierto en opensoma en ese momento. */
 export type Project = { id: string; nombre: string };
 
 type Session = {
@@ -117,7 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const api = useCallback(
     <T,>(metodo: 'GET' | 'POST' | 'DELETE', ruta: string, cuerpo?: unknown) => {
       if (!link) return Promise.reject(new Error('Celular sin vincular'));
-      // Otro proyecto que el abierto en Studio: Studio lo atiende con su panel en segundo plano
+      // Otro proyecto que el abierto en la PC: opensoma lo atiende con su panel en segundo plano
       const r = project && !ruta.startsWith('/api/mobile/') ? `${ruta}${ruta.includes('?') ? '&' : '?'}proyecto=${encodeURIComponent(project.id)}` : ruta;
       return request<T>(link, metodo, r, cuerpo);
     },

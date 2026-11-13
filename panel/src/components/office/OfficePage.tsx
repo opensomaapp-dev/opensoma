@@ -43,7 +43,7 @@ export async function fetchRuns(): Promise<RunItem[]> {
   return newestFirst(((await res.json()) as { items?: RunItem[] }).items);
 }
 
-/** Las sesiones de otra PC de la cuenta (un «piso»), leídas por Studio. */
+/** Las sesiones de otra PC de la cuenta (un «piso»), leídas por opensoma. */
 const fetchRunsOf = async (piso: PisoElegido) => newestFirst((await leerPiso<{ items?: RunItem[] }>(piso, "/api/runs")).items);
 
 const STATUS: Record<string, string> = {
@@ -70,7 +70,7 @@ const title = (order: string) => order.split("\n")[0].slice(0, 90) || tr("Sesió
 const APPLY_TIPS = [tr("Avisándole al equipo…"), tr("Guardando tu decisión…"), tr("El equipo retoma su trabajo…"), tr("Actualizando la oficina…")];
 
 export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: string | null; initialPiso?: PisoElegido | null }) {
-  // El piso: esta PC (null) u otra de la misma cuenta de opensoma, cuyas sesiones se miran sin cambiar nada (Studio
+  // El piso: esta PC (null) u otra de la misma cuenta de opensoma, cuyas sesiones se miran sin cambiar nada (opensoma
   // las lee por el puente). En otra PC no hay «Cómo seguir», chat, consola ni nueva sesión: como en la demo, la
   // Oficina muestra lo que sabe
   const [piso, setPiso] = useState<PisoElegido | null>(initialPiso);
@@ -268,7 +268,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         <h1 className="flex items-center gap-1.5 text-ui font-semibold text-ink" title={tr("Tu equipo de agentes trabajando como en una oficina. Tocá un robot (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.")}>
           <Building2 size={16} className="text-accent" aria-hidden /> {tr("Oficina")}
         </h1>
-        {/* Los pisos: esta PC y las otras de tu cuenta de opensoma (solo con Studio y con la cuenta iniciada) */}
+        {/* Los pisos: esta PC y las otras de tu cuenta de opensoma (solo con opensoma y con la cuenta iniciada) */}
         {pisos.length > 0 && (
           <select
             value={piso?.pc ?? ""}

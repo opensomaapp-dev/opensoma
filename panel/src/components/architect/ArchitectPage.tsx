@@ -201,7 +201,7 @@ function NewProposal() {
             <Button size="lg" className="w-full" onClick={() => start.mutateAsync().catch(() => {})} disabled={Boolean(missing) || start.isPending}>
               {start.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Wand2 aria-hidden />} {tr("Diseñar el equipo")}
             </Button>
-            <p className="text-center text-meta text-ink-faint">{missing ?? tr("Tarda de 2 a 6 minutos y sigue aunque cierres Studio.")}</p>
+            <p className="text-center text-meta text-ink-faint">{missing ?? tr("Tarda de 2 a 6 minutos y sigue aunque cierres opensoma.")}</p>
           </div>
         </aside>
       </div>
@@ -482,7 +482,7 @@ function WorkingPanel({ d }: { d: ProposalDetail }) {
         <Loader2 size={16} className="animate-spin text-accent" aria-hidden />
         {tr("El arquitecto está diseñando tu equipo")}{d.state.tool ? ` (${TOOL_LABEL[d.state.tool as Tool] ?? d.state.tool})` : ""}…
       </p>
-      <p className="mt-1 text-meta text-ink-muted">{tr("Suele tardar de 2 a 6 minutos. Podés salir de esta pantalla: sigue trabajando aunque cierres Studio.")}</p>
+      <p className="mt-1 text-meta text-ink-muted">{tr("Suele tardar de 2 a 6 minutos. Podés salir de esta pantalla: sigue trabajando aunque cierres opensoma.")}</p>
       {items.length ? (
         <ol className="mt-3 flex flex-col gap-1 border-t border-line pt-2">
           {items.map((a, i) => (

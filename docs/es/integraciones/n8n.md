@@ -27,7 +27,7 @@ dirección que reciba un pedido HTTP.
 
 ## 2. Conectarlo en opensoma
 
-1. Studio → **Integraciones** → **Automatizaciones** → **n8n (flujos y webhooks)** → **Agregar**.
+1. opensoma → **Integraciones** → **Automatizaciones** → **n8n (flujos y webhooks)** → **Agregar**.
 2. Tildá los agentes que lo pueden usar → **Guardar** (arriba).
 3. En la tarjeta, abajo: **Agregar flujo** y completá:
    - **Nombre:** ej. *Alta de cliente*. El identificador se arma solo; el agente ve la acción como `flujo_alta_de_cliente`.

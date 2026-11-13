@@ -1,13 +1,13 @@
 # 09 · Phone and bridge
 
 ```
-phone (Expo) ──HTTPS──▶ bridge (Cloudflare Worker) ◀──WebSocket (outgoing)── Studio ──▶ the project's panel
+phone (Expo) ──HTTPS──▶ bridge (Cloudflare Worker) ◀──WebSocket (outgoing)── opensoma ──▶ the project's panel
                               │
                               └─ Expo Push ─▶ notices to the phone
 ```
 
-The PC **opens no ports**: Studio connects outward to the bridge. The bridge only carries; **what can be asked for is
-decided by Studio** with a closed list.
+The PC **opens no ports**: opensoma connects outward to the bridge. The bridge only carries; **what can be asked for is
+decided by opensoma** with a closed list.
 
 ## Bridge (`mobile/bridge/`)
 
@@ -21,24 +21,24 @@ Cloudflare Worker with two Durable Objects (`wrangler.toml`):
 Main routes (detail in the header of `src/index.js`):
 
 - `GET /pc/conectar?pc=ID` (WebSocket, `Bearer <the PC's secret>`): the PC connects.
-- `POST /celular/vincular` with a single-use code (Studio's QR) → the phone's token.
+- `POST /celular/vincular` with a single-use code (opensoma's QR) → the phone's token.
 - `POST /celular/pedido` `{ metodo, ruta, cuerpo }` → passed to the PC, which answers it with its panel.
 - `/cuenta/*`: sign in with email + code (without passwords) to see the account's PCs and link without a QR.
 
 Only **hashes** of secrets and tokens are stored. Local development and deployment: [`docs/en/mobile/`](../mobile/).
 
 **The PC's connection goes with the hibernation API** (`state.acceptWebSocket`, `webSocketMessage`, `webSocketClose`):
-between messages the `PcHub` sleeps and the connection stays open. Studio's ping (every 30 s) is answered by Cloudflare
-on its own (`setWebSocketAutoResponse`), without waking it up. With a plain `accept()` each open Studio kept its object
+between messages the `PcHub` sleeps and the connection stays open. opensoma's ping (every 30 s) is answered by Cloudflare
+on its own (`setWebSocketAutoResponse`), without waking it up. With a plain `accept()` each open opensoma kept its object
 awake all day and the free plan ran out of time (*Exceeded allowed duration in Durable Objects free tier*): the bridge
 stopped working for all the PCs until 00:00 UTC. Since nothing stays in memory when it wakes up, the connection is
 asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
 
-## Studio's side (`desktop/lib/mobile.cjs`)
+## opensoma's side (`desktop/lib/mobile.cjs`)
 
 - `createMobileLink(...)` keeps the WebSocket, retries, receives requests and answers them with the project's panel.
 - `allowed(method, route, body)` = **the closed list**: see sessions, board, team, questions, chats and the architect;
-  the summary of all the projects (`GET /api/mobile/summary`, Studio builds it with `projects-overview.mjs`), the usage
+  the summary of all the projects (`GET /api/mobile/summary`, opensoma builds it with `projects-overview.mjs`), the usage
   (`GET /api/observability` only with `pagina`) and the tools; act on sessions (approve, ask for changes, resume, stop,
   new order and unblock it: hint, skip a task, another tool for a role); the chat with a session's agent (the Office's:
   `GET`/`POST /api/runs/<id>/chat` and `/chat/<chat>` only with `send` or `retry`, without deleting); and the cards of a session's agents (`GET /api/runs/<id>/cards`: their tool, skills and integrations, without keys; read only). The
@@ -52,14 +52,14 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   integration), add it in both.
 - The app's tool catalog (`src/constants/tool-catalog.ts`, with its tested or experimental status) is generated from
   `engine/src/tools/catalog.mjs`: after changing the catalog, `node assets/tools/generate.mjs` from `mobile/app`.
-- Without a project open in Studio, the requests go to the most recent one (`listProjects()[0]`); without any, the
+- Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
 - **The account's other PCs (the «floors»):** `floors(session)` lists the account's other PCs and
   `floorRequest(...)` reads something from one (only `GET` from `allowed`): the first time this PC links as a
   **viewer** (`/cuenta/vincular` with the PC's session) and stores the token encrypted in `movil.json` (`visores`,
   through `main.cjs`); if the token stops working, it links again. On the other side, a `pedido` with `visor` that is
   not a `GET` is rejected (the bridge rejects it too). The Office (the **Piso** (Floor) selector,
-  `panel/src/lib/floors.ts`) and Studio's home (**Otros pisos**, Other floors) use it. Detail:
+  `panel/src/lib/floors.ts`) and opensoma's home (**Otros pisos**, Other floors) use it. Detail:
   [bridge, 3.7 bis](../mobile/opensoma-bridge.md).
 - When adding a function to the phone, add its route to `allowed` **and** a test in `desktop/test/mobile.test.cjs`.
 - `run-watch.cjs` generates the notices that go out as push.
@@ -69,7 +69,7 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
 Expo Router + React Native (see `mobile/app/AGENTS.md`).
 
 ```
-src/app/(tabs)/        tabs: index (home: dashboard of all the projects, like Studio's, with the running
+src/app/(tabs)/        tabs: index (home: dashboard of all the projects, like opensoma's, with the running
                        sessions), new (new order), questions, chat, more
 src/app/sessions.tsx   the project's list of sessions
 src/app/run/           a session's detail, questions, approve / ask for changes / resume (the buttons hide
@@ -94,7 +94,7 @@ src/constants/         tool-icons.ts and tool-catalog.ts (generated by assets/to
 **Several PCs:** the phone keeps a list of links (`opensoma.vinculos` in SecureStore: `{ items, activa }`; the old
 `opensoma.vinculo` version, with only one, is converted on its own the first time) and the project chosen on each PC
 (`opensoma.proyectos`). Each link is a different phone for that PC's PcHub, with its token: when the app opens, the
-notice token is registered on all of them. Studio sends in each notice `datos.pc` (its id) and `pcNombre`, and the
+notice token is registered on all of them. opensoma sends in each notice `datos.pc` (its id) and `pcNombre`, and the
 title starts with the PC's name: when tapping it, the app switches to that PC (`switchPc`) before opening the run.
 Linking a PC that was already there again replaces its token and deletes the old one in the bridge. Unlinking deletes
 only that PC.
@@ -118,11 +118,11 @@ agent card, observability, door, rack, the session and the diary) and the chat a
 of `src/office/holo.tsx` (the game's colors, not `theme.ts`'s). The screen goes in landscape (`orientation:
 'landscape'` in its `Stack.Screen`; the rest of the app stays portrait with `orientation: 'portrait'`, and `app.json`
 allows both) and the `Modal`s on top declare `supportedOrientations` (otherwise, iOS rotates the screen when opening
-them). The chat is the session's (`/api/runs/<id>/chat`): Studio lets it read, start, send and retry, nothing more. On
+them). The chat is the session's (`/api/runs/<id>/chat`): opensoma lets it read, start, send and retry, nothing more. On
 entering it puts itself in the session's state, like the panel's; with none running it shows «Nueva sesión» (New
 session; the New tab's form, `components/new-run-form.tsx`) and, halted or waiting for you, the **Cómo seguir** (How to
 continue) bar and window (`src/office/next-steps.tsx`: approve or ask for changes, questions with `QuestionCard`,
-resume, stop and the `?view=recovery` diagnosis with hint, skip and another tool: Studio allows `guide`, `skip` and
+resume, stop and the `?view=recovery` diagnosis with hint, skip and another tool: opensoma allows `guide`, `skip` and
 `role` from the phone). The console (`src/office/console.tsx`) reads the session's events gradually (`?since=N`, every
 4 s) and shows them with `describe`, like the session's screen, plus the questions between agents and the send-backs.
 Touching a robot opens its **terminal** (`src/office/terminal.tsx`): a glass panel on the side, opposite the robot (the
