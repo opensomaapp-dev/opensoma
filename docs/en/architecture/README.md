@@ -22,6 +22,7 @@ opensoma there is the [installation guide](../guide/README.md); this is for whoe
 | 15 | [Source code structure](15-source-code.md) | **What is in each folder and file** (engine, panel, opensoma, phone, bridge, tests) and where to touch for each thing |
 | 16 | [The Office](16-office.md) | The team as a game: how it is integrated, where each thing is (game, screens, phone, art) and its tests. With [the flows](office/FLOWS.md), [the design for large teams](office/BIG-MAP.md) and [the art requests for Qwen](office/ART-REQUESTS.md) |
 | 17 | [Proposal: the gatekeeper](17-gatekeeper-proposal.md) | **Not implemented.** Use the tools' hooks to control the agents from inside: support per tool, pros, cons and plan |
+| 18 | [Proposal: one project, several offices](18-multi-office-proposal.md) | **Not implemented.** Several opensoma instances working on the same project: starting point, what prevents it today, principles and the staged plan |
 
 > The source code, its comments and the app's interface are in Spanish (rioplatense). These documents quote code
 > identifiers, data names and on-screen labels exactly as they are, with an English gloss where it helps.

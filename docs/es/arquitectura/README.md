@@ -22,6 +22,7 @@ Para **usar** opensoma está la [guía de instalación](../guia/README.md); esto
 | 15 | [Estructura del código fuente](15-codigo-fuente.md) | **Qué hay en cada carpeta y archivo** (motor, panel, opensoma, celular, puente, pruebas) y dónde tocar para cada cosa |
 | 16 | [La Oficina](16-oficina.md) | El equipo como juego: cómo se integra, dónde está cada cosa (juego, pantallas, celular, arte) y sus pruebas. Con [los flujos](oficina/FLUJOS.md), [el diseño para equipos grandes](oficina/MAPA-GRANDE.md) y [los pedidos de arte para Qwen](oficina/PEDIDOS-DE-ARTE.md) |
 | 17 | [Propuesta: el portero](17-propuesta-portero.md) | **Sin implementar.** Usar los hooks de las herramientas para controlar a los agentes desde adentro: soporte por herramienta, pros, contras y plan |
+| 18 | [Propuesta: un proyecto, varias oficinas](18-propuesta-varias-oficinas.md) | **Sin implementar.** Varias instancias de opensoma trabajando sobre un mismo proyecto: de dónde se parte, qué lo impide hoy, principios y el plan por etapas |
 
 ## Rutas en estos documentos
 

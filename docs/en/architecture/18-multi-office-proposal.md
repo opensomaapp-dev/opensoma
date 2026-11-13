@@ -1,0 +1,229 @@
+# Proposal: one project, several offices
+
+> **Status: proposal, not implemented.** Analysed in November 2026 to start after the demo. There is no code; when a
+> stage is implemented, its section becomes a description of what was built.
+
+## The idea
+
+Today opensoma coordinates a team of agents **inside one PC**. The proposal is to go one level up: a company with a
+large project, spread across several offices, each with its computers and its opensoma, **all working on the same
+project**.
+
+It is the idea the product already has, repeated one floor up:
+
+| Level | Who coordinates | What it coordinates | Status |
+|---|---|---|---|
+| Session | The session engine | The roles of a team of agents | Done |
+| Project on one PC | The person, with chained sessions | Several teams, one after another | Done |
+| **Project on several PCs** | **opensoma, between instances** | **Several offices at once** | **This proposal** |
+
+It is what turns opensoma from one person's tool into an organization's platform.
+
+## Starting point (what the code already does)
+
+- **Account and bridge.** Each PC connects through an outgoing WebSocket to the bridge (a Cloudflare Worker with one
+  object per PC and one per account). The account is an email with a one-time code; it keeps the list of PCs
+  (`mobile/bridge/src/account.js`, `index.js`).
+- **Floors.** A PC already sees the others of the account: the "Other floors" card on the home screen and the "Floor"
+  selector in the Office show their open project, active sessions, finished tasks and who is working. It is
+  **read-only**: the bridge and the PC reject anything that is not a read (`desktop/lib/mobile.cjs`, `allowed()`).
+- **The work already travels through git.** Each session leaves its commits on a `feature/<id>` branch; the
+  specifications (`specs/`) are versioned. Parallel tasks are integrated with `git merge` and an agent resolves the
+  conflicts.
+- **Chained sessions.** A session can start from another: it continues on its branch and receives its `ENTREGA.md`.
+
+## What prevents it today
+
+Everything that coordinates lives **on one PC's disk** and outside git:
+
+| What | Where it is | Why it is not enough |
+|---|---|---|
+| The task board | `<project>/.opensoma/board/tasks/TASK-N.md` | Local and excluded from git. Numbering uses a disk lock: two PCs would hand out the same number |
+| A session's state | `<project>/.opensoma/runs/<id>/` | Local. "Start from" another session requires its `state.json` in that same folder |
+| The team's memory | `<project>/.opensoma/memoria.json` | Local: what one office learns does not reach another |
+| The team and the packs | `team.yaml`, `.opensoma/` | Excluded from git on purpose (nothing of opensoma stays in the repository) |
+| Which project is which | The folder path on each PC | Two PCs cannot tell they work on the same project |
+| Who approved | Not recorded | `approve()` records the decision, not the person |
+| People and permissions | Do not exist | There is only "the account" and the closed list of what the phone may do |
+| The engine does not publish | It never runs `push` | Branches stay on the PC until a delivery role (or the person) pushes them |
+| The bridge sees the content | No end-to-end encryption | Fine for looking at a summary; not for a company's board to go through it |
+
+## Design principles
+
+1. **Git is where the work meets.** Code, documents and specifications already travel through the project's
+   repository. No other channel and no central server holding code are invented.
+2. **The bridge notifies, it does not store.** It tells who is there, what they do and that "something changed". The
+   truth is in the repository and on each PC.
+3. **Each office stays autonomous.** If the connection drops, it keeps working on its own part and catches up when it
+   returns. Nothing depends on being connected all the time.
+4. **Nothing of opensoma stays in the project's branches** (rule 6 in `AGENTS.md`). Whatever opensoma needs to share
+   goes in git references of its own (`refs/opensoma/…`), which do not show up as branches or clutter the history.
+5. **Publishing is a person's decision.** Pushing a branch or the board to the remote is an explicit action, just like
+   a `push` today.
+6. **What one PC may ask of another remains a closed list**, with its test (rule 8).
+7. **It stays agnostic**: each office uses whatever AI tools it has.
+
+## What each thing is called
+
+Today a **floor** is a PC. The proposal adds two levels, keeping the Office metaphor:
+
+- **Organization**: the company. It groups people's accounts.
+- **Office** (or site): a group of floors that works together.
+- **Floor**: a PC with its opensoma (what exists today).
+- **Front**: a part of the large project assigned to an office.
+
+## Stages
+
+Each stage is useful on its own and brings the next one closer. Sizes are relative (small: days; medium: one or two
+weeks; large: several weeks).
+
+### Stage 0 · Foundations (small)
+
+What every other stage needs.
+
+- **Project identity.** An identifier that is the same on every PC. It is derived from the remote repository's address
+  (normalized); with no remote, the project cannot be shared and the app says so.
+- **Record who.** Every approval, rejection, order or instruction stores who did it (the account) and from where
+  (panel, phone, which floor). Today only questions store "phone" or "panel".
+- **Tests** for both.
+
+*Done when:* two PCs with the same repository cloned show the same project identifier, and a session's history says who
+approved each step.
+
+### Stage 1 · See the whole project from one place (small)
+
+Read-only: no security change.
+
+- A screen **"The project across all offices"**: for one project, each floor's sessions (active and recent), which team
+  is working, the tasks, what awaits approval and the consumption per floor and per tool.
+- It uses what exists (the floor viewer and `/api/mobile/summary`), grouped by the identifier from stage 0.
+- In the Office: a map with the floors working on that project.
+- On the phone, the same.
+
+*Done when:* from a PC or the phone you can see, without opening each floor, who does what on the project and how much
+it spent.
+
+### Stage 2 · Hand-off between offices (medium)
+
+Let a session on one PC **start from** one that finished on another.
+
+- **Publish a session**: an action by the person that pushes the `feature/<id>` branch to the remote and, in a
+  reference of its own (`refs/opensoma/sesiones/<id>`), the minimum needed to resume it: `ENTREGA.md`, the summary, the
+  team that did it and the final commit. None of that appears in the branches.
+- **Bring a session**: on another PC, "New session → start from…" also lists the project's published sessions. On
+  choosing one, opensoma fetches the branch and the reference, and starts from there.
+- The engine no longer requires the local `state.json` to "start from": the hand-off is enough.
+
+*Done when:* office A finishes the backend, publishes it, and office B launches its QA session starting from it, without
+copying folders by hand.
+
+### Stage 3 · Shared board (large)
+
+The heart of the proposal.
+
+- **Where it lives.** In the repository, in a reference of its own (`refs/opensoma/tablero`). Since each task is already
+  a file, two offices touching different tasks merge without conflict.
+- **Numbering without clashes.** Each floor numbers with its prefix (`TASK-A-12`), so two PCs never hand out the same
+  number without talking to each other.
+- **Taking a task.** A floor marks it as its own and pushes the change. If another took it first, git rejects the push:
+  the floor finds out, fetches the board and picks another. No arbitrating server is needed.
+- **Notifications.** After pushing a change, the floor tells the bridge "the board changed" and the others fetch it.
+  The bridge does not see the content.
+- **Two boards.** The **project** one (shared: the fronts and their large tasks) and the **session** one (local, as
+  today: each team's small tasks). The session reports its progress to the project one.
+- **Shared memory**, with the same mechanism: what one office learns helps the others.
+
+*Done when:* two offices see the same project board, neither takes the other's task, and with the connection down each
+keeps going and catches up when it returns.
+
+### Stage 4 · Splitting the work: fronts and director (large)
+
+- **Front**: a part of the project with its scope, its deliverables, which other fronts it depends on and the
+  **contracts** with them (the specifications, already in git).
+- **Director**: whoever splits the project into fronts and assigns them. It can be a person or a team of agents (a
+  "program" pack, in line with the existing review pack), always with a person's approval.
+- Each office sees its fronts and launches sessions for them with whatever team it wants.
+- A **program** screen: fronts, status, dependencies and what blocks what.
+
+*Done when:* a large request is split into fronts, each office receives its own and you can see which front waits for
+which.
+
+### Stage 5 · Integration between offices (medium)
+
+- An **integration order** between fronts, derived from their dependencies.
+- An **integration** session (the release pack is the starting point) that joins the published branches, verifies
+  everything together and leaves the delivery ready.
+- Conflicts between offices go back to the owning front as a task; not just anyone resolves them.
+- **Contract** verification: that what one office produces matches what the other expects, before integrating.
+
+*Done when:* three fronts built in three offices are integrated into one verified branch without anyone joining code by
+hand.
+
+### Stage 6 · People, permissions and audit (large)
+
+What a company asks for before buying.
+
+- **Organization** with several accounts, and each person belonging to an office.
+- **Permissions per person**: view, launch, approve, administer; per project and per office.
+- **Directing another office remotely** (today another PC can only look): extend the closed list, operation by
+  operation, with its test and according to the requester's permission.
+- **End-to-end encryption in the bridge** (already listed as pending): a prerequisite before anything more than a
+  summary or an order goes through it.
+- **Audit**: who requested, approved or changed what, in which office, exportable.
+
+*Done when:* a person with permission approves from their office a step of another one, it is recorded, and someone
+without permission cannot.
+
+### Stage 7 · Costs and operation (medium)
+
+- Consumption per project, per office, per front and per tool, adding up every floor.
+- Spending caps per front and per office.
+- If an office runs out of quota on a tool, suggest moving the front to another with capacity.
+- Health of each floor (opensoma version, tools with a session, connection).
+
+## Order and dependencies
+
+```
+0 Foundations ─┬─▶ 1 See everything
+               ├─▶ 2 Hand-off ──▶ 3 Shared board ──▶ 4 Fronts and director ──▶ 5 Integration
+               └─▶ 6 People and permissions (in parallel from 3) ──▶ 7 Costs and operation
+```
+
+- Stages **0, 1 and 2** are small or medium and already show "several offices" credibly.
+- Stage **3** is the bet: from there on opensoma is a different product.
+- Stage **6** can be brought forward if a company customer asks for it.
+
+## Risks
+
+- **It is a distributed system.** Synchronization, network cuts and two people deciding the same thing at once. That is
+  why the design leans on git (which already solves that) and not on a server of its own.
+- **Building too much before having users.** Each stage has to be used before the next one starts.
+- **It depends on the project having a remote repository** every office can reach. Without it there is no meeting point.
+- **Security.** Today the possible damage from another PC is zero because it only reads. Every write operation that is
+  opened enlarges the surface: it comes with permission, test and record.
+- **Git references of its own.** Some servers or company policies might restrict them. It has to be tried on GitHub,
+  GitLab and Bitbucket before committing; the alternative is a dedicated branch, which breaks the rule of leaving
+  nothing of opensoma in sight.
+- **Work that is not code.** Document or spreadsheet projects that run today with `versioning: carpeta` have no git: to
+  share them they would need a repository.
+
+## What is not done
+
+- A central server that stores customers' code or board.
+- Shared or synced folders (OneDrive, Dropbox) as the meeting point: the guide already warns against it.
+- Real-time editing of the same file from two offices.
+- opensoma publishing or integrating without a person deciding it.
+
+## Open questions
+
+1. Is an organization **one shared account** or **several accounts** of people? (Defines stage 6 and affects stage 0.)
+2. Do the offices always work on **the same repository**, or is a large project several repositories?
+3. Is the director a person with a screen, a team of agents, or both?
+4. Do projects **without git** need to be supported between offices, or is a repository required?
+5. Where does a company's bridge run: opensoma's or one of the customer's own?
+6. How is it charged: per floor, per office, per person?
+
+## To start
+
+When it is decided to begin: stage 0 and stage 1 together (they are small and do not touch security), with answers to
+questions 1 and 2. Before stage 3, a short test of git references of its own on the three most used servers.

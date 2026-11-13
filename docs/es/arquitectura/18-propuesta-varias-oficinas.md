@@ -1,0 +1,227 @@
+# Propuesta: un proyecto, varias oficinas
+
+> **Estado: propuesta, sin implementar.** Analizada en noviembre de 2026 para arrancarla después de la demo. No hay
+> código; cuando se implemente una etapa, su sección pasa a describir lo hecho.
+
+## La idea
+
+Hoy opensoma coordina un equipo de agentes **dentro de una PC**. La propuesta es subir un nivel: una empresa con un
+proyecto grande, repartido en varias oficinas, cada una con sus computadoras y su opensoma, **todas trabajando sobre
+el mismo proyecto**.
+
+Es la misma idea que ya tiene el producto, repetida un piso más arriba:
+
+| Nivel | Quién coordina | Qué coordina | Estado |
+|---|---|---|---|
+| Sesión | El motor de sesiones | Los roles de un equipo de agentes | Hecho |
+| Proyecto en una PC | La persona, con sesiones en cadena | Varios equipos, uno después de otro | Hecho |
+| **Proyecto en varias PCs** | **opensoma, entre instancias** | **Varias oficinas a la vez** | **Esta propuesta** |
+
+Es lo que convierte a opensoma de la herramienta de una persona en la plataforma de una organización.
+
+## De dónde se parte (lo que el código ya hace)
+
+- **Cuenta y puente.** Cada PC se conecta por un WebSocket saliente al puente (un Worker de Cloudflare con un objeto
+  por PC y uno por cuenta). La cuenta es un correo con un código de un solo uso; guarda la lista de PCs
+  (`mobile/bridge/src/account.js`, `index.js`).
+- **Pisos.** Una PC ya ve a las otras de la cuenta: la tarjeta «Otros pisos» del inicio y el selector «Piso» de la
+  Oficina muestran su proyecto abierto, sus sesiones activas, las tareas hechas y quién trabaja. Es **solo lectura**:
+  el puente y la PC rechazan todo lo que no sea leer (`desktop/lib/mobile.cjs`, `allowed()`).
+- **El trabajo ya viaja por git.** Cada sesión deja sus commits en una rama `feature/<id>`; las especificaciones
+  (`specs/`) están versionadas. Las tareas paralelas se integran con `git merge` y un agente resuelve los conflictos.
+- **Sesiones en cadena.** Una sesión puede partir de otra: sigue en su rama y recibe su `ENTREGA.md`.
+
+## Lo que hoy lo impide
+
+Todo lo que coordina vive **en el disco de una PC** y fuera de git:
+
+| Qué | Dónde está | Por qué no alcanza |
+|---|---|---|
+| El tablero de tareas | `<proyecto>/.opensoma/board/tasks/TASK-N.md` | Local y excluido de git. La numeración usa un candado del disco: dos PCs darían el mismo número |
+| El estado de una sesión | `<proyecto>/.opensoma/runs/<id>/` | Local. «Partir de» otra sesión exige su `state.json` en esa misma carpeta |
+| La memoria del equipo | `<proyecto>/.opensoma/memoria.json` | Local: lo que aprende una oficina no le llega a otra |
+| El equipo y los packs | `team.yaml`, `.opensoma/` | Excluidos de git a propósito (en el repositorio no queda nada de opensoma) |
+| Qué proyecto es cuál | La ruta de la carpeta en cada PC | Dos PCs no tienen forma de saber que trabajan sobre el mismo proyecto |
+| Quién aprobó | No se registra | `approve()` anota la decisión, no la persona |
+| Personas y permisos | No existen | Solo hay «la cuenta» y la lista cerrada de lo que puede el celular |
+| El motor no publica | No hace `push` | Las ramas quedan en la PC hasta que un rol de entrega (o la persona) las sube |
+| El puente ve el contenido | Sin cifrado de punta a punta | Aceptable para mirar un resumen; no para que por ahí pase el tablero de una empresa |
+
+## Principios del diseño
+
+1. **Git es el punto de encuentro del trabajo.** El código, los documentos y las especificaciones ya viajan por el
+   repositorio del proyecto. No se inventa otro canal ni un servidor central que guarde código.
+2. **El puente avisa, no guarda.** Sirve para saber quién está, qué hace y que «algo cambió». La verdad está en el
+   repositorio y en cada PC.
+3. **Cada oficina sigue siendo autónoma.** Si se corta la conexión, sigue trabajando en lo suyo y se pone al día al
+   volver. Nada depende de estar conectado todo el tiempo.
+4. **En las ramas del proyecto no queda nada de opensoma** (regla 6 de `AGENTS.md`). Lo que opensoma necesite
+   compartir va en referencias propias de git (`refs/opensoma/…`), que no aparecen como ramas ni ensucian la historia.
+5. **Publicar lo decide una persona.** Subir una rama o el tablero al repositorio remoto es una acción explícita, igual
+   que hoy un `push`.
+6. **Lo que una PC puede pedirle a otra sigue siendo una lista cerrada**, con su prueba (regla 8).
+7. **Sigue siendo agnóstico**: cada oficina usa las herramientas de IA que tenga.
+
+## Cómo se llama cada cosa
+
+Hoy un **piso** es una PC. Se propone sumar dos niveles, con la misma metáfora de la Oficina:
+
+- **Organización**: la empresa. Agrupa cuentas de personas.
+- **Oficina** (o sede): un grupo de pisos que trabaja junto.
+- **Piso**: una PC con su opensoma (lo que hay hoy).
+- **Frente**: una parte del proyecto grande asignada a una oficina.
+
+## Etapas
+
+Cada etapa sirve sola y deja a la siguiente más cerca. El tamaño es relativo (chica: días; mediana: una o dos
+semanas; grande: varias semanas).
+
+### Etapa 0 · Cimientos (chica)
+
+Lo que necesitan todas las demás.
+
+- **Identidad del proyecto.** Un identificador que sea el mismo en todas las PCs. Se deriva de la dirección del
+  repositorio remoto (normalizada); si no hay remoto, el proyecto no se puede compartir y la app lo dice.
+- **Registrar quién.** Cada aprobación, rechazo, orden o indicación guarda quién la hizo (la cuenta) y desde dónde
+  (panel, celular, qué piso). Hoy solo las consultas guardan «celular» o «panel».
+- **Pruebas** de las dos cosas.
+
+*Listo cuando:* dos PCs con el mismo repositorio clonado muestran el mismo identificador de proyecto, y el historial de
+una sesión dice quién aprobó cada paso.
+
+### Etapa 1 · Ver todo el proyecto desde un lugar (chica)
+
+Solo lectura: no cambia nada de seguridad.
+
+- Una pantalla **«El proyecto en todas las oficinas»**: para un mismo proyecto, las sesiones de cada piso (activas y
+  recientes), qué equipo trabaja, las tareas, lo que espera aprobación y el consumo por piso y por herramienta.
+- Usa lo que ya existe (el visor de pisos y `/api/mobile/summary`), agrupado por el identificador de la etapa 0.
+- En la Oficina: un mapa con los pisos que trabajan en ese proyecto.
+- En el celular, lo mismo.
+
+*Listo cuando:* desde una PC o el celular se ve, sin abrir cada piso, quién hace qué en el proyecto y cuánto gastó.
+
+### Etapa 2 · Relevo entre oficinas (mediana)
+
+Que una sesión en una PC pueda **partir de** una que terminó en otra.
+
+- **Publicar una sesión**: una acción de la persona que sube la rama `feature/<id>` al remoto y, en una referencia
+  propia (`refs/opensoma/sesiones/<id>`), lo mínimo para retomarla: `ENTREGA.md`, el resumen, el equipo que la hizo y
+  el commit final. Nada de eso aparece en las ramas.
+- **Traer una sesión**: en otra PC, «Nueva sesión → partir de…» lista también las sesiones publicadas del proyecto. Al
+  elegir una, opensoma trae la rama y la referencia, y arranca desde ahí.
+- El motor deja de exigir el `state.json` local para «partir de»: le alcanza con el relevo.
+
+*Listo cuando:* la oficina A termina el backend, lo publica, y la oficina B lanza su sesión de QA partiendo de esa,
+sin copiar carpetas a mano.
+
+### Etapa 3 · Tablero compartido (grande)
+
+El corazón de la propuesta.
+
+- **Dónde vive.** En el repositorio, en una referencia propia (`refs/opensoma/tablero`). Como cada tarea ya es un
+  archivo, dos oficinas que tocan tareas distintas se juntan sin conflicto.
+- **Numeración sin choques.** Cada piso numera con su prefijo (`TASK-A-12`), así dos PCs no dan el mismo número sin
+  hablarse.
+- **Tomar una tarea.** Un piso la marca como suya y sube el cambio. Si otro la tomó antes, git rechaza la subida: el
+  piso se entera, trae el tablero y elige otra. No hace falta un servidor que arbitre.
+- **Avisos.** Al subir un cambio, el piso avisa por el puente «el tablero cambió» y los demás lo traen. El puente no
+  ve el contenido.
+- **Dos tableros.** El del **proyecto** (compartido: los frentes y sus tareas grandes) y el de la **sesión** (local,
+  como hoy: las tareas chicas de cada equipo). La sesión reporta su avance al del proyecto.
+- **Memoria compartida**, con el mismo mecanismo: lo que aprende una oficina le sirve a las demás.
+
+*Listo cuando:* dos oficinas ven el mismo tablero del proyecto, ninguna toma la tarea de la otra, y con la conexión
+cortada cada una sigue y se pone al día al volver.
+
+### Etapa 4 · Reparto del trabajo: frentes y director (grande)
+
+- **Frente**: una parte del proyecto con su alcance, sus entregables, de qué otros frentes depende y los **contratos**
+  con ellos (las especificaciones, que ya están en git).
+- **Director**: quien parte el proyecto en frentes y los asigna. Puede ser una persona o un equipo de agentes (un
+  pack «programa», en la línea del pack de revisión que ya existe), siempre con aprobación de una persona.
+- Cada oficina ve sus frentes y lanza sesiones para ellos con el equipo que quiera.
+- Una pantalla del **programa**: frentes, estado, dependencias y qué bloquea a quién.
+
+*Listo cuando:* un pedido grande se parte en frentes, cada oficina recibe los suyos y se ve qué frente espera a cuál.
+
+### Etapa 5 · Integración entre oficinas (mediana)
+
+- Un **orden de integración** entre frentes, que sale de sus dependencias.
+- Una sesión de **integración** (el pack de release es el punto de partida) que junta las ramas publicadas, verifica
+  todo junto y deja lista la entrega.
+- Los conflictos entre oficinas vuelven al frente dueño como una tarea, no los resuelve cualquiera.
+- Verificación de **contratos**: que lo que una oficina produce coincide con lo que la otra espera, antes de integrar.
+
+*Listo cuando:* tres frentes hechos en tres oficinas se integran en una sola rama verificada sin que nadie junte código
+a mano.
+
+### Etapa 6 · Personas, permisos y auditoría (grande)
+
+Lo que pide una empresa antes de comprar.
+
+- **Organización** con varias cuentas, y pertenencia de cada persona a una oficina.
+- **Permisos por persona**: mirar, lanzar, aprobar, administrar; por proyecto y por oficina.
+- **Dirigir otra oficina a distancia** (hoy otra PC solo mira): ampliar la lista cerrada, operación por operación, con
+  su prueba y según el permiso de quien pide.
+- **Cifrado de punta a punta en el puente** (ya figura como pendiente): requisito previo para que por ahí pase algo
+  más que un resumen o una orden.
+- **Auditoría**: quién pidió, aprobó o cambió qué, en qué oficina, exportable.
+
+*Listo cuando:* una persona con permiso aprueba desde su oficina un paso de otra, queda registrado, y alguien sin
+permiso no puede.
+
+### Etapa 7 · Costos y operación (mediana)
+
+- Consumo por proyecto, por oficina, por frente y por herramienta, sumando todos los pisos.
+- Topes de gasto por frente y por oficina.
+- Si una oficina se queda sin cupo en una herramienta, proponer pasar el frente a otra con capacidad.
+- Estado de salud de cada piso (versión de opensoma, herramientas con sesión, conexión).
+
+## Orden y dependencias
+
+```
+0 Cimientos ─┬─▶ 1 Ver todo
+             ├─▶ 2 Relevo ──▶ 3 Tablero compartido ──▶ 4 Frentes y director ──▶ 5 Integración
+             └─▶ 6 Personas y permisos (en paralelo desde la 3) ──▶ 7 Costos y operación
+```
+
+- Las etapas **0, 1 y 2** son chicas o medianas y ya muestran «varias oficinas» de forma creíble.
+- La **3** es la apuesta: de ahí en adelante opensoma es otro producto.
+- La **6** se puede adelantar si aparece un cliente empresa que la pida.
+
+## Riesgos
+
+- **Es un sistema distribuido.** Sincronización, cortes de red y dos personas decidiendo lo mismo a la vez. Por eso el
+  diseño se apoya en git (que ya resuelve eso) y no en un servidor propio.
+- **Construir de más antes de tener usuarios.** Cada etapa tiene que usarse antes de empezar la siguiente.
+- **Depende de que el proyecto tenga un repositorio remoto** al que todas las oficinas lleguen. Sin eso no hay punto de
+  encuentro.
+- **Seguridad.** Hoy el daño posible desde otra PC es cero porque solo lee. Cada operación de escritura que se abra
+  agranda la superficie: va con permiso, prueba y registro.
+- **Referencias propias de git.** Algunos servidores o políticas de empresa podrían restringirlas. Hay que probarlo en
+  GitHub, GitLab y Bitbucket antes de comprometerse; la alternativa es una rama dedicada, que rompe la regla de no
+  dejar nada de opensoma a la vista.
+- **Trabajo que no es código.** Los proyectos de documentos o planillas que hoy corren con `versioning: carpeta` no
+  tienen git: para compartirlos habría que pedirles un repositorio.
+
+## Lo que no se hace
+
+- Un servidor central que guarde el código o el tablero de los clientes.
+- Carpetas compartidas o sincronizadas (OneDrive, Dropbox) como punto de encuentro: la guía ya advierte contra eso.
+- Edición en tiempo real del mismo archivo desde dos oficinas.
+- Que opensoma publique o integre sin que una persona lo decida.
+
+## Preguntas abiertas
+
+1. ¿Una organización es **una cuenta** compartida o **varias cuentas** de personas? (Define la etapa 6 y afecta la 0.)
+2. ¿Las oficinas trabajan siempre sobre **el mismo repositorio**, o un proyecto grande son varios repositorios?
+3. ¿El director es una persona con una pantalla, un equipo de agentes, o las dos cosas?
+4. ¿Hace falta soportar proyectos **sin git** entre oficinas, o se exige repositorio?
+5. ¿Dónde corre el puente de una empresa: el de opensoma o uno propio de cada cliente?
+6. ¿Cómo se cobra: por piso, por oficina, por persona?
+
+## Para arrancar
+
+Cuando se decida empezar: etapa 0 y etapa 1 juntas (son chicas y no tocan seguridad), con respuesta a las preguntas 1
+y 2. Antes de la etapa 3, una prueba corta de las referencias propias de git en los tres servidores más usados.
