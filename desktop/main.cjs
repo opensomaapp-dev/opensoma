@@ -187,6 +187,9 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: "opensoma",
+    // El ícono de la ventana y de la barra de tareas. Instalada en Windows ya lo trae el .exe, pero abierta desde el
+    // código (y en Linux) sin esto se ve el de Electron. macOS lo ignora: usa el del paquete.
+    icon: path.join(__dirname, "resources", process.platform === "win32" ? "icon.ico" : "icon.png"),
     backgroundColor: "#0b0b0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true },
   });

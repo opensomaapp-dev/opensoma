@@ -35,6 +35,8 @@
       "preload.cjs",
       "lib/**",
       "ui/**",
+      "resources/icon.png",
+      "resources/icon.ico",
       "package.json"
     ],
     "extraResources": [
