@@ -180,7 +180,11 @@ const mobile = createMobileLink({
   },
 });
 
+// El identificador de la app para Windows (agrupa sus ventanas en la barra de tareas y les pone nombre a los avisos)
+const APP_ID = "app.opensoma.studio";
+
 function createWindow() {
+  const icon = path.join(__dirname, "resources", process.platform === "win32" ? "icon.ico" : "icon.png");
   win = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -189,10 +193,13 @@ function createWindow() {
     title: "opensoma",
     // El ícono de la ventana y de la barra de tareas. Instalada en Windows ya lo trae el .exe, pero abierta desde el
     // código (y en Linux) sin esto se ve el de Electron. macOS lo ignora: usa el del paquete.
-    icon: path.join(__dirname, "resources", process.platform === "win32" ? "icon.ico" : "icon.png"),
+    icon,
     backgroundColor: "#0b0b0f",
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true },
   });
+  // Windows, abierta desde el código: como la app tiene identificador propio, la barra de tareas no usa el ícono de la
+  // ventana sino el del programa que la abrió (Electron). Hay que decirle cuál es. Instalada lo saca del acceso directo.
+  if (process.platform === "win32" && !app.isPackaged) win.setAppDetails({ appId: APP_ID, appIconPath: icon, appIconIndex: 0 });
   sendPanelTokens(win.webContents.session);
   // Links de afuera (Notion, GitHub, docs) en el navegador del sistema, y solo si son web o un correo: lo que se
   // muestra en el panel puede traer enlaces escritos por otros (ver `lib/links.cjs`)
@@ -757,7 +764,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   // Windows: sin esto los avisos de escritorio no salen con el nombre de la app
-  app.setAppUserModelId("app.opensoma.studio");
+  app.setAppUserModelId(APP_ID);
   app.whenReady().then(() => {
     // Con «El de la PC» en Configuración, el idioma de opensoma es el del sistema
     i18n.setSystemLocale(app.getLocale());
