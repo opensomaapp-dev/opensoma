@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -110,7 +110,17 @@ test("login OAuth completo: registro, PKCE, canje y renovación automática", as
     const t = JSON.parse(readFileSync(f, "utf8"));
     writeFileSync(f, JSON.stringify({ ...t, expiresAt: Date.now() + 60_000 }));
     assert.equal(await getAccessToken(root, "notion"), "at_2");
-    assert.equal(JSON.parse(readFileSync(f, "utf8")).refreshToken, "rt_1", "conserva el refresh token");
+    // En el disco no queda ningún token a la vista (en Windows van cifrados con el almacén del sistema; en macOS y
+    // Linux, por ahora, el archivo va con permisos 600)
+    const enDisco = readFileSync(f, "utf8");
+    assert.equal(JSON.parse(enDisco).accessToken, undefined, "el token no es un campo a la vista");
+    assert.equal(JSON.parse(enDisco).refreshToken, undefined);
+    assert.equal(JSON.parse(enDisco).renewable, true, "se sabe que se puede renovar sin descifrar nada");
+    if (process.platform === "win32") assert.doesNotMatch(enDisco, /at_1|at_2|rt_1/, "ni el acceso ni el de renovación aparecen en el archivo");
+    assert.equal(oauthStatus(root, "notion").renewable, true);
+    // Conserva el de renovación: vuelve a vencer y se renueva otra vez
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(enDisco), expiresAt: Date.now() + 60_000 }));
+    assert.match(await getAccessToken(root, "notion"), /^at_\d+$/, "se renueva de nuevo con el mismo token de renovación");
 
     // Un código no se puede reusar
     await assert.rejects(
@@ -202,4 +212,27 @@ test("el encabezado de autorización va por variable, nunca con el valor", () =>
   const s = withOAuthHeader({ name: "notion", auth: "oauth", url: "https://mcp.notion.com/mcp", headers: {} });
   assert.deepEqual(s.headers, { Authorization: "Bearer ${OPENSOMA_OAUTH_NOTION}" });
   assert.equal(oauthEnvVar("jira-cloud"), "OPENSOMA_OAUTH_JIRA_CLOUD");
+});
+
+test("un acceso guardado antes (en texto plano) se sigue leyendo y queda cifrado la primera vez que se usa", async () => {
+  const root = mkdtempSync(join(tmpdir(), "osm-oauth-viejo-"));
+  try {
+    const f = join(root, ".opensoma", "oauth", "linear.json");
+    mkdirSync(join(root, ".opensoma", "oauth"), { recursive: true });
+    const viejo = { url: "https://mcp.linear.app/mcp", clientId: "c1", tokenEndpoint: "https://x/token", accessToken: "acceso-de-antes", refreshToken: "renovacion-de-antes", expiresAt: Date.now() + 3_600_000, updatedAt: "2026-01-01T00:00:00.000Z" };
+    writeFileSync(f, JSON.stringify(viejo));
+    assert.deepEqual(oauthStatus(root, "linear"), { connected: true, expiresAt: viejo.expiresAt, renewable: true, updatedAt: viejo.updatedAt }, "se ve conectada sin tocar nada");
+    assert.equal(await getAccessToken(root, "linear"), "acceso-de-antes");
+    const ahora = JSON.parse(readFileSync(f, "utf8"));
+    assert.equal(ahora.accessToken, undefined);
+    assert.equal(ahora.refreshToken, undefined);
+    assert.ok(ahora.sealed, "quedó con sus campos sensibles aparte");
+    assert.equal(ahora.url, viejo.url, "lo que no es secreto sigue a la vista");
+    if (process.platform === "win32") assert.doesNotMatch(readFileSync(f, "utf8"), /acceso-de-antes|renovacion-de-antes/, "ya no están en texto plano");
+    // Y se sigue pudiendo usar
+    assert.equal(await getAccessToken(root, "linear"), "acceso-de-antes");
+    assert.equal(oauthStatus(root, "linear").renewable, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -50,6 +50,14 @@ Standard MCP flow: discover the authorization server → dynamic client registra
 client is used (`OWN_CLIENTS`; id and secret in Keys).
 
 - Tokens in `<project>/.opensoma/oauth/<name>.json` (outside git); they are renewed on their own before each step.
+- **They are encrypted with the system store, like the keys** (`sealItems` / `unsealItems` in `secrets.mjs`): the
+  access token, the refresh token, the client secret and the login verifier live in `sealed` (on Windows, your
+  user's DPAPI; on macOS and Linux, for now, the file with `600` permissions). What is not secret (which server it
+  is for, until when it is valid, whether it can be renewed) stays readable: knowing whether it is connected decrypts
+  nothing. They used to be plain text, within reach of anyone opening the project folder, a copy or a zip. An older
+  file is still read and gets encrypted the first time it is used (`readPrivate` reports `plain`).
+- **What it does not cover:** the encryption belongs to your Windows user, so a program running as you can decrypt
+  it, and the agent receives the current access token in its environment because it needs it to use the integration.
 - The agents receive `Authorization: Bearer ${OPENSOMA_OAUTH_<NAME>}` (`withOAuthHeader`, `oauthEnvVar`): the variable
   is filled in when each agent is launched.
 - Services that only accept clients from their list (Figma): `auth: tool`. opensoma does not pass itself off as another

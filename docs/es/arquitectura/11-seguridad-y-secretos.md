@@ -48,6 +48,14 @@ con PKCE (S256) → access + refresh token. Para Google (no deja registrar clien
 propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
 
 - Tokens en `<proyecto>/.opensoma/oauth/<nombre>.json` (fuera de git); se renuevan solos antes de cada paso.
+- **Van cifrados con el almacén del sistema, como las claves** (`sealItems` / `unsealItems` de `secrets.mjs`): el
+  token de acceso, el de renovación, el secreto del cliente y el verificador del login quedan en `sealed` (en Windows,
+  DPAPI de tu usuario; en macOS y Linux, por ahora, el archivo con permisos `600`). Lo que no es secreto (de qué
+  servidor es, hasta cuándo vale, si se puede renovar) va a la vista: saber si está conectada no descifra nada. Antes
+  iban en texto plano, al alcance de quien abriera la carpeta del proyecto, una copia o un zip. Un archivo de antes se
+  sigue leyendo y queda cifrado la primera vez que se usa (`readPrivate` avisa `plain`).
+- **Qué no cubre:** el cifrado es de tu usuario de Windows, así que un programa que corra como vos puede descifrarlo, y
+  el agente recibe el token de acceso vigente en su entorno porque lo necesita para usar la integración.
 - A los agentes les llega `Authorization: Bearer ${OPENSOMA_OAUTH_<NOMBRE>}` (`withOAuthHeader`, `oauthEnvVar`):
   la variable se completa al lanzar cada agente.
 - Servicios que solo aceptan clientes de su lista (Figma): `auth: tool`. opensoma no se hace pasar por otro cliente

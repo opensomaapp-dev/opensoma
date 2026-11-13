@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { loadSecrets } from "./secrets.mjs";
+import { loadSecrets, sealItems, unsealItems } from "./secrets.mjs";
 
 /**
  * Conexión por login (OAuth) a servidores MCP remotos: Notion, Linear, Atlassian, Sentry…
@@ -16,8 +16,11 @@ import { loadSecrets } from "./secrets.mjs";
  * Servidores que no dejan registrar clientes solos (Google): se usa un cliente OAuth propio del usuario (su id y
  * secreto en Claves) y una vuelta fija en la PC, que hay que anotar una vez en la consola de Google (ver OWN_CLIENTS).
  *
- * Los tokens quedan en <proyecto>/.opensoma/oauth/<nombre>.json (fuera de git) y se renuevan
- * solos antes de cada paso de una corrida. A los agentes les llega como encabezado
+ * Los tokens quedan en <proyecto>/.opensoma/oauth/<nombre>.json (fuera de git), **cifrados con el almacén del
+ * sistema** como las claves (`SEALED`: el acceso, el de renovación y el secreto del cliente; lo demás —hasta cuándo
+ * vale, de qué servidor es— va a la vista, así saber si está conectada no tiene que descifrar nada), y se renuevan
+ * solos antes de cada paso de una corrida. Antes iban en texto plano: cualquiera que abriera la carpeta del proyecto
+ * (o una copia, o un zip) se los llevaba. Un archivo de antes se sigue leyendo y queda cifrado la primera vez que se usa. A los agentes les llega como encabezado
  * `Authorization: Bearer ${OPENSOMA_OAUTH_<NOMBRE>}`: la variable se completa al lanzar
  * cada agente, el valor nunca se escribe en la configuración de Claude Code, OpenCode ni Cursor.
  */
@@ -92,9 +95,33 @@ function tokenFile(projectRoot, name) {
   return join(oauthDir(projectRoot), `${name}.json`);
 }
 
+/** Lo que nunca va a la vista en un archivo de esta carpeta: los tokens, el secreto del cliente y el verificador del login. */
+const SEALED = ["accessToken", "refreshToken", "clientSecret", "verifier"];
+
+/** Guarda `data` con sus campos sensibles cifrados (`sealed`); el resto, a la vista. */
 function writePrivate(file, data) {
+  const open = {};
+  const secret = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (k === "sealed") continue;
+    if (SEALED.includes(k) && typeof v === "string" && v) secret[k] = v;
+    else open[k] = v;
+  }
   mkdirSync(join(file, ".."), { recursive: true });
-  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
+  // Si hay con qué renovar se anota a la vista (solo el dato, no el token): lo usa `oauthStatus`
+  const body = { ...open, ...(secret.refreshToken ? { renewable: true } : {}), sealed: sealItems(secret) };
+  writeFileSync(file, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
+}
+
+/**
+ * Lee un archivo de esta carpeta con sus campos sensibles ya descifrados. Uno de antes (en texto plano) se devuelve
+ * igual y `plain` lo avisa, para volver a guardarlo cifrado.
+ */
+function readPrivate(file) {
+  const raw = JSON.parse(readFileSync(file, "utf8"));
+  const { sealed, renewable: _renewable, ...open } = raw;
+  const plain = !sealed && SEALED.some((k) => typeof raw[k] === "string" && raw[k]);
+  return { data: sealed ? { ...open, ...unsealItems(sealed) } : open, plain };
 }
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -249,7 +276,7 @@ export async function completeAuthorization({ projectRoot, state, code }) {
   if (!/^[\w-]{10,}$/.test(state ?? "")) throw new Error("Respuesta de login inválida");
   const pendingFile = join(oauthDir(projectRoot), "pending", `${state}.json`);
   if (!existsSync(pendingFile)) throw new Error("El login expiró o ya se usó. Volvé a apretar Conectar.");
-  const p = JSON.parse(readFileSync(pendingFile, "utf8"));
+  const { data: p } = readPrivate(pendingFile);
   rmSync(pendingFile, { force: true });
   if (Date.now() - p.createdAt > 15 * 60_000) throw new Error("El login expiró. Volvé a apretar Conectar.");
 
@@ -325,8 +352,9 @@ function cleanupPending(projectRoot) {
 export function oauthStatus(projectRoot, name) {
   const f = tokenFile(projectRoot, name);
   if (!existsSync(f)) return { connected: false };
+  // Sin descifrar nada: lo que hace falta para mostrarla está a la vista (un archivo de antes trae el token mismo)
   const t = JSON.parse(readFileSync(f, "utf8"));
-  return { connected: true, expiresAt: t.expiresAt, renewable: Boolean(t.refreshToken), updatedAt: t.updatedAt };
+  return { connected: true, expiresAt: t.expiresAt, renewable: Boolean(t.renewable ?? t.refreshToken), updatedAt: t.updatedAt };
 }
 
 /**
@@ -336,7 +364,9 @@ export function oauthStatus(projectRoot, name) {
 export async function getAccessToken(projectRoot, name) {
   const f = tokenFile(projectRoot, name);
   if (!existsSync(f)) throw new Error(`${name} no está conectado. Conectalo en opensoma Studio → Configuración → Integraciones.`);
-  const t = JSON.parse(readFileSync(f, "utf8"));
+  const { data: t, plain } = readPrivate(f);
+  // Un archivo de antes, en texto plano: queda cifrado ahora (sin cambiar cuándo se actualizó)
+  if (plain) writePrivate(f, t);
   if (!t.expiresAt || t.expiresAt - Date.now() > 5 * 60_000) return t.accessToken;
   if (!t.refreshToken) throw new Error(`El acceso a ${name} venció. Volvé a conectarlo en Integraciones.`);
   try {

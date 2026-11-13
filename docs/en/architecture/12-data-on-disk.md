@@ -36,7 +36,7 @@ All of opensoma's state is readable files. There is no database.
     adjuntos/                       files attached to chats and proposals
     codigo/comentarios.json         comments from the "Código" (Code) editor (→ tasks)
     versions/                       own versions (projects without git)
-    oauth/<name>.json               MCP servers' OAuth tokens
+    oauth/<name>.json               MCP servers' OAuth tokens (encrypted with the system store)
     flujos.json                     configured n8n flows
     observabilidad.json             observability cache
     .env                            (old) per-project secrets: still read, no longer written

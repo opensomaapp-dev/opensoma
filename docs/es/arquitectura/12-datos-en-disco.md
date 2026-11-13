@@ -33,7 +33,7 @@ Todo el estado de opensoma son archivos legibles. No hay base de datos.
     adjuntos/                       archivos adjuntos de chats y propuestas
     codigo/comentarios.json         comentarios del editor "Código" (→ tareas)
     versions/                       versiones propias (proyectos sin git)
-    oauth/<nombre>.json             tokens OAuth de servidores MCP
+    oauth/<nombre>.json             tokens OAuth de servidores MCP (cifrados con el almacén del sistema)
     flujos.json                     flujos de n8n configurados
     observabilidad.json             caché de la observabilidad
     .env                            (viejo) secretos por proyecto: se sigue leyendo, ya no se escribe

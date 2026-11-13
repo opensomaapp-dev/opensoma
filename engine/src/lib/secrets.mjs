@@ -77,6 +77,26 @@ foreach ($p in $in.items.PSObject.Properties) {
 const protect = (store, items) => (store.protection === "dpapi" ? dpapi("protect", items) : items);
 const unprotect = (store, items) => (store.protection === "dpapi" && Object.keys(items).length ? dpapi("unprotect", items) : items);
 
+/**
+ * Cifra unos textos con el almacén del sistema, para guardarlos en otro archivo que no es el de las claves (los
+ * accesos OAuth de las integraciones). Devuelve cómo quedaron protegidos y los valores: en Windows, cifrados con DPAPI
+ * (solo tu usuario de Windows los abre; copiados a otra PC o a otra cuenta no sirven); en macOS y Linux, por ahora, tal
+ * cual (el archivo va con permisos 600, como las claves). Una sola llamada para todos: cada una arranca PowerShell.
+ * @param {Record<string, string>} items
+ * @returns {{ protection: "dpapi" | "file", items: Record<string, string> }}
+ */
+export function sealItems(items) {
+  const clean = Object.fromEntries(Object.entries(items).filter(([, v]) => typeof v === "string" && v !== ""));
+  if (!isWin || !Object.keys(clean).length) return { protection: isWin ? "dpapi" : "file", items: clean };
+  return { protection: "dpapi", items: dpapi("protect", clean) };
+}
+
+/** Lo inverso de `sealItems`. */
+export function unsealItems(sealed) {
+  const items = sealed?.items ?? {};
+  return sealed?.protection === "dpapi" && Object.keys(items).length ? dpapi("unprotect", items) : { ...items };
+}
+
 /** Lee `KEY=valor` por línea (el .env viejo de un proyecto). */
 export function readEnvFile(p) {
   if (!existsSync(p)) return {};
