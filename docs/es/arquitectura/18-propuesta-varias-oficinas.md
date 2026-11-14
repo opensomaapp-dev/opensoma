@@ -177,6 +177,19 @@ El corazón de la propuesta.
 >   que vuelve a preguntar cada 30 segundos.
 > - No se puede desde el celular ni desde otra PC (la lista cerrada lo rechaza por defecto, con su prueba).
 >
+> **Hecho: una sesión atada a una tarea del proyecto** (`engine/src/run/project-task.mjs`).
+> - En el tablero, **Lanzar sesión** lleva a Sesiones con la tarea elegida (`/sessions?tarea=P-3`). Sin escribir nada,
+>   la orden es la tarea (título y detalle).
+> - Al lanzar, el panel **primero toma la tarea** para esta PC, con el id de la sesión, y recién después arranca. Si
+>   otra PC la tomó antes, la sesión no arranca. Si la sesión no llega a arrancar, la tarea se suelta.
+> - La sesión guarda la tarea en su estado (`projectTask`; llega al ejecutor por `OPENSOMA_RUN_PROJECT_TASK`). Cuando
+>   termina con todas sus tareas hechas, el ejecutor la **da por terminada** en el tablero, con una nota (la sesión y
+>   su rama), y deja el evento `project_task` en la sesión. Lo hace el ejecutor y no el motor porque el tablero
+>   compartido usa el relevo, y el relevo usa el motor.
+> - Si no se llega al remoto, la tarea queda «en curso» y la sesión lo dice: se termina a mano desde Pisos, o sola
+>   cuando la sesión se retome y vuelva a terminar.
+> - Desde el celular no se puede lanzar una sesión atada a una tarea (la lista cerrada lo rechaza, con su prueba).
+>
 > **Pendiente de esta etapa:**
 > - Avisar por el puente que el tablero cambió (hoy cada PC pregunta cada 30 segundos). Pide cambiar y publicar el puente.
 > - Atar una sesión a una tarea del proyecto: lanzarla desde la tarea y que al terminar la marque sola.

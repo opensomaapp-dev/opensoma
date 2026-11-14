@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Hand, ListTodo, Plus, RotateCcw, Trash2, Undo2, WifiOff } from "lucide-react";
+import { Check, Hand, ListTodo, Play, Plus, RotateCcw, Trash2, Undo2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,6 +140,7 @@ export function SharedBoard() {
                 <Button type="button" variant="secondary" disabled={busy !== null || data.offline} onClick={() => void run("claim", { id: t.id }, tr("{id} es de esta PC", { id: t.id }))} title={tr("La marca como en curso en esta PC")}>
                   <Hand aria-hidden /> {busy === `claim:${t.id}` ? tr("Tomando…") : tr("Tomar")}
                 </Button>
+                <LaunchLink id={t.id} disabled={data.offline} />
                 <IconAction label={tr("Quitar del tablero")} disabled={busy !== null || data.offline} onClick={() => void run("remove", { id: t.id })}>
                   <Trash2 size={14} aria-hidden />
                 </IconAction>
@@ -156,6 +158,13 @@ export function SharedBoard() {
                       <Button type="button" variant="secondary" disabled={busy !== null || data.offline} onClick={() => void run("finish", { id: t.id }, tr("{id} terminada", { id: t.id }))}>
                         <Check aria-hidden /> {busy === `finish:${t.id}` ? tr("Guardando…") : tr("Terminar")}
                       </Button>
+                      {t.claim?.run ? (
+                        <Link href={`/sessions/${t.claim.run}`} className="inline-flex h-control items-center rounded px-2 text-[13px] font-medium text-accent hover:underline">
+                          {tr("Ver su sesión")}
+                        </Link>
+                      ) : (
+                        <LaunchLink id={t.id} disabled={data.offline} />
+                      )}
                       <IconAction label={tr("Soltarla (vuelve a «Por hacer»)")} disabled={busy !== null || data.offline} onClick={() => void run("release", { id: t.id })}>
                         <Undo2 size={14} aria-hidden />
                       </IconAction>
@@ -216,6 +225,20 @@ function TaskRow({ task, detail, tone, muted, children }: { task: SharedTask; de
       </div>
       <div className="flex flex-wrap items-center gap-1.5 pl-8">{children}</div>
     </li>
+  );
+}
+
+/** Lanzar una sesión atada a la tarea: al lanzarla se toma para esta PC y, al terminar, la sesión la da por hecha. */
+function LaunchLink({ id, disabled }: { id: string; disabled?: boolean }) {
+  if (disabled) return null;
+  return (
+    <Link
+      href={"/sessions?tarea=" + encodeURIComponent(id)}
+      title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
+      className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover"
+    >
+      <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
+    </Link>
   );
 }
 

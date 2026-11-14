@@ -343,7 +343,7 @@ export function createEngine(projectRootIn, deps = {}) {
     return p;
   };
 
-  function newRun(order, { id, spec, team: teamName = null, from = null } = {}) {
+  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null } = {}) {
     assertNoOtherActiveRun(projectRoot, null, "empezar otra");
     const team = loadTeam(projectRoot, teamName);
     const versioning = chooseKind(projectRoot, team.versioning ?? null);
@@ -423,6 +423,8 @@ export function createEngine(projectRootIn, deps = {}) {
       team: team.name,
       // La sesión anterior que esta continúa (su trabajo es el punto de partida)
       continuesFrom: prev ? previousRunInfo(projectRoot, prev) : null,
+      // La tarea del tablero del proyecto (el compartido entre PCs) que esta sesión trabaja: al terminar, la da por hecha
+      projectTask: cleanProjectTask(projectTask),
       teamSnapshot: {
         roles: team.roles.map((r) => ({
           id: r.id,
@@ -460,7 +462,7 @@ export function createEngine(projectRootIn, deps = {}) {
       }
     }
     save(state);
-    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}) });
+    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
     if (state.prReview) emit(state, { type: "pr_review_loaded", prs: state.prReview.prs, pending: state.prReview.pending, file: state.prReview.file, errors: state.prReview.errors });
     return state;
   }
@@ -2578,6 +2580,30 @@ export function personBy(by) {
     account: shortText(b.account, 200),
     floor: shortText(b.floor, 80),
   };
+}
+
+/**
+ * La tarea del tablero del proyecto que trabaja una sesión, tal como la manda el panel al lanzarla: su id, su título y
+ * quién la tomó (la PC y la cuenta: con ese nombre se la da por terminada). Saneada: llega por una variable de entorno.
+ * @param {unknown} v
+ * @returns {{ id: string, title: string|null, by: { account: string|null, floor: string|null }, doneAt: string|null, error: string|null }|null}
+ */
+export function cleanProjectTask(v) {
+  if (!v || typeof v !== "object" || !/^P-\d{1,6}$/.test(String(v.id))) return null;
+  return { id: String(v.id), title: shortText(v.title, 200), by: { account: shortText(v.by?.account, 200), floor: shortText(v.by?.floor, 80) }, doneAt: null, error: null };
+}
+
+/**
+ * Anota en la sesión cómo salió dar por terminada su tarea del proyecto (lo hace `run/project-task.mjs` al cerrar).
+ * @param {{ ok: boolean, error?: string|null }} result
+ */
+export function noteProjectTask(projectRoot, id, { ok, error = null }) {
+  const state = loadRun(projectRoot, id);
+  if (!state.projectTask) return;
+  state.projectTask.doneAt = ok ? new Date().toISOString() : null;
+  state.projectTask.error = ok ? null : shortText(error, 400);
+  save(state);
+  appendEvent(state, { type: "project_task", task: state.projectTask.id, title: state.projectTask.title, ok, ...(ok ? {} : { error: state.projectTask.error }) });
 }
 
 /**

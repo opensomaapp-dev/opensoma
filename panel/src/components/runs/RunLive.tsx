@@ -128,6 +128,20 @@ export function RunLive({ id }: { id: string }) {
                   {state.continuesFrom.team ? " " + tr("(equipo {team})", { team: state.continuesFrom.team }) : ""}
                 </p>
               ) : null}
+              {state.projectTask ? (
+                <p className="mt-1 text-meta text-ink-muted">
+                  {tr("Trabaja la tarea del proyecto")} <span className="font-mono">{state.projectTask.id}</span>
+                  {state.projectTask.title ? " · " + state.projectTask.title : ""}
+                  {" — "}
+                  {state.projectTask.doneAt ? (
+                    <span className="text-ok">{tr("ya se dio por terminada en el tablero del proyecto")}</span>
+                  ) : state.projectTask.error ? (
+                    <span className="text-warn">{tr("no se pudo dar por terminada ({error}): terminala desde Pisos", { error: state.projectTask.error })}</span>
+                  ) : (
+                    tr("al terminar, se da por hecha sola")
+                  )}
+                </p>
+              ) : null}
               {state.imported ? (
                 <p className="mt-1 text-meta text-ink-muted">
                   {tr("Esta sesión se hizo en {from}. Acá está su resultado, para que otra sesión parta de él: no se retoma en esta PC.", { from: state.imported.from.floor ?? state.imported.from.account ?? tr("otra PC") })}
@@ -977,6 +991,16 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
       icon = <PauseCircle size={13} />;
       tone = "text-warn";
       body = <span className="font-medium text-ink">{tr("Esperando aprobación:")} {e.message}</span>;
+      break;
+    case "project_task":
+      icon = e.ok ? <Check size={13} /> : <CircleDot size={13} />;
+      tone = e.ok ? "text-ok" : "text-warn";
+      body = (
+        <span className="text-ink">
+          {e.ok ? tr("{task} se dio por terminada en el tablero del proyecto: las otras PCs ya lo ven", { task: e.task }) : tr("{task} no se pudo dar por terminada en el tablero del proyecto", { task: e.task })}
+          {!e.ok && e.error ? <span className="block text-ink-muted">{e.error}</span> : null}
+        </span>
+      );
       break;
     case "person_action":
       icon = <UserRound size={13} />;

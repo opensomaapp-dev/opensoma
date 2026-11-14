@@ -160,6 +160,12 @@ one, press **Tomar** (Take): it stays under that PC and the others see it "in pr
 done, **Terminar** (Finish). If two PCs take it at the same time, the first wins and the other gets the notice.
 Offline you see the last copy, but cannot change it. It refreshes on its own every 30 seconds.
 
+**Launch a session from a task.** On the task, press **Lanzar sesión** (Launch session): Sesiones opens with the task
+already chosen. If you don't write an order, the order is the task. On launch, this PC takes the task, and when the
+session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and
+the branch where the work is. If there is no connection at that moment, the session says so and you finish it from
+Pisos. This is done on the PC, not from the phone.
+
 **Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
 PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
 [Chained sessions](../features/chained-sessions.md#start-from-a-session-of-another-pc).

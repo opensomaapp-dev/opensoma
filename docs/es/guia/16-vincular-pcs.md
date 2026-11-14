@@ -153,6 +153,11 @@ las PCs con este repositorio. Creá ahí las tareas grandes (una por parte del p
 Si dos PCs la toman al mismo tiempo, gana la primera y la otra recibe el aviso. Sin conexión se ve la última copia,
 pero no se puede cambiar. Se actualiza solo cada 30 segundos.
 
+**Lanzar una sesión desde una tarea.** En la tarea, apretá **Lanzar sesión**: se abre Sesiones con la tarea ya elegida.
+Si no escribís una orden, la orden es la tarea. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
+se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese
+momento no hay conexión, la sesión lo avisa y la terminás vos desde Pisos. Esto se hace en la PC, no desde el celular.
+
 **Seguir en una PC lo que hizo otra.** En la sesión terminada, **Publicar para otras PCs**; en la otra PC, Sesiones →
 **Sesiones de otras PCs** → **Traer y partir de esta**. El detalle está en
 [Sesiones en cadena](../funcionalidades/sesiones-en-cadena.md#partir-de-una-sesión-de-otra-pc).

@@ -51,6 +51,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `consumption-alerts.mjs` | Odd usage notices when each step finishes: giant output, task or session far above the usual |
 | `recovery.mjs` | Diagnosis of a halted session and how to unblock it |
 | `relay.mjs` | Hand-off between PCs: publish a finished session to the remote repository (its branch and `refs/opensoma/sesiones/<id>`), list the published ones and bring one to start from it (`publishRun`, `listPublished`, `bringRun`). See [18](18-multi-office-proposal.md) |
+| `project-task.mjs` | A session tied to a task of the project board: the task that arrives on launch (`OPENSOMA_RUN_PROJECT_TASK`) and, when the session finishes, marking it done on the shared board (`closeProjectTask`, called by the runner) |
 | `../board/shared.mjs` | The project board, shared between PCs through the remote repository (`refs/opensoma/tablero`): create, take, release, finish. Each change is pushed without forcing and, if another PC pushed first, it is applied again on the new state |
 | `dispatch.mjs`, `dispatch-suggest.mjs` | Dispatcher: whose turn a request from the person is |
 | `questions.mjs` | An agent's questions to the person (the app or the phone answers them) |

@@ -62,6 +62,8 @@ export type RunState = {
   team: string;
   /** Vino de otra PC (se trajo del repositorio remoto): no se retoma ni se publica desde acá. Ver `run/relay.mjs` */
   imported?: { from: { account: string | null; floor: string | null }; publishedAt: string | null; head: string; tasks: { done: number; total: number }; at: string } | null;
+  /** La tarea del tablero del proyecto (el compartido entre PCs) que trabaja: al terminar la da por hecha. `doneAt`: ya lo hizo; `error`: no pudo */
+  projectTask?: { id: string; title: string | null; by: { account: string | null; floor: string | null }; doneAt: string | null; error: string | null } | null;
   /** La sesión anterior que esta continúa (su trabajo es el punto de partida) */
   continuesFrom?: { id: string; order: string; team: string | null; status: string; branch: string | null } | null;
   baseBranch: string;
@@ -218,4 +220,6 @@ export type RunEvent =
   | (Base & { type: "gate_resolved"; key: string; decision: "approved" | "rejected"; feedback?: string })
   // Quién hizo algo sobre la sesión (lo anota el panel al recibir el pedido: `lib/who.ts`)
   | (Base & { type: "person_action"; action: string; by: { via: "panel" | "celular"; device: string | null; deviceName: string | null; account: string | null; floor: string | null }; gate?: string; task?: string; role?: string; tool?: string; step?: number })
+  // La sesión terminó y dio por hecha su tarea del tablero del proyecto (o no pudo: sin conexión, la tomó otra PC)
+  | (Base & { type: "project_task"; task: string; title: string | null; ok: boolean; error?: string | null })
   | (Base & { type: "run_status"; status: RunStatus; reason: string; totalCostUsd?: number });

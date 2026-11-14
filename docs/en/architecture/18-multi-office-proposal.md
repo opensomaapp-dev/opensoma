@@ -181,6 +181,19 @@ The heart of the proposal.
 >   (`SharedBoard.tsx`, `/api/shared-board`), which asks again every 30 seconds.
 > - Not possible from the phone or another PC (the closed list rejects it by default, with its test).
 >
+> **Done: a session tied to a project task** (`engine/src/run/project-task.mjs`).
+> - On the board, **Lanzar sesión** (Launch session) goes to Sesiones with the task chosen (`/sessions?tarea=P-3`).
+>   With nothing typed, the order is the task (title and details).
+> - On launch, the panel **first takes the task** for this PC, with the session id, and only then starts. If another
+>   PC took it first, the session does not start. If the session fails to start, the task is released.
+> - The session keeps the task in its state (`projectTask`; it reaches the runner through
+>   `OPENSOMA_RUN_PROJECT_TASK`). When it finishes with all its tasks done, the runner **marks it finished** on the
+>   board, with a note (the session and its branch), and leaves the `project_task` event in the session. The runner
+>   does it, not the engine, because the shared board uses the relay, and the relay uses the engine.
+> - If the remote cannot be reached, the task stays "in progress" and the session says so: finish it by hand from
+>   Pisos, or it is done on its own when the session is resumed and finishes again.
+> - A session tied to a task cannot be launched from the phone (the closed list rejects it, with its test).
+>
 > **Pending in this stage:**
 > - Notify through the bridge that the board changed (today each PC asks every 30 seconds). It requires changing and
 >   publishing the bridge.

@@ -52,6 +52,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `consumption-alerts.mjs` | Avisos de consumo raro al terminar cada paso: salida gigante, tarea o sesión muy por encima de lo de siempre |
 | `recovery.mjs` | Diagnóstico de una sesión frenada y cómo destrabarla |
 | `relay.mjs` | Relevo entre PCs: publicar una sesión terminada en el repositorio remoto (su rama y `refs/opensoma/sesiones/<id>`), listar las publicadas y traer una para partir de ella (`publishRun`, `listPublished`, `bringRun`). Ver [18](18-propuesta-varias-oficinas.md) |
+| `project-task.mjs` | Una sesión atada a una tarea del tablero del proyecto: la tarea que llega al lanzarla (`OPENSOMA_RUN_PROJECT_TASK`) y, cuando la sesión termina, darla por hecha en el tablero compartido (`closeProjectTask`, lo llama el ejecutor) |
 | `../board/shared.mjs` | El tablero del proyecto, compartido entre PCs por el repositorio remoto (`refs/opensoma/tablero`): crear, tomar, soltar, terminar. Cada cambio se sube sin forzar y, si otra PC subió antes, se vuelve a aplicar sobre lo nuevo |
 | `dispatch.mjs`, `dispatch-suggest.mjs` | Despachador: a quién le toca un pedido de la persona |
 | `questions.mjs` | Consultas de un agente a la persona (las responde la app o el celular) |

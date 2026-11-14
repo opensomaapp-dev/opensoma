@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DownloadCloud, FileCog, Play } from "lucide-react";
+import { DownloadCloud, FileCog, ListTodo, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { type PublishedRun, type SpecInput, bringRun, listPublishedRuns, listRun
 import { listInstalledTeams } from "@/lib/api/teams";
 import { getTeam } from "@/lib/api/team";
 import { specKey, specLabel } from "@/lib/spec";
+import type { SharedBoard } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
 import { ProjectDataDialog } from "@/components/project/ProjectDataDialog";
 import { DoctorButton } from "./DoctorButton";
@@ -34,8 +35,11 @@ export const RUN_STATUS_TEXT: Record<string, string> = { done: "terminada", stop
  * «Nueva sesión: una orden para el equipo»: el formulario para arrancar una sesión (equipo, de qué sesión parte, la
  * orden y la especificación, con el chequeo y los datos del proyecto). Lo usan la pantalla Sesiones y la Oficina
  * (su pantalla de «Nueva sesión»): es uno solo, así las dos piden lo mismo y validan igual.
+ *
+ * `projectTask`: la tarea del tablero del proyecto (el compartido entre PCs) desde la que se lanza. La sesión queda
+ * atada a ella: al lanzar se toma para esta PC y, cuando la sesión termina, se da por hecha sola.
  */
-export function NewRunForm({ onStarted, className }: { onStarted: (id: string) => void; className?: string }) {
+export function NewRunForm({ onStarted, className, projectTask = null, onClearProjectTask }: { onStarted: (id: string) => void; className?: string; projectTask?: string | null; onClearProjectTask?: () => void }) {
   // Con los avisos de cambios conectados, preguntar es solo el respaldo (ver lib/live/live.tsx)
   const cada = useCada();
   const [order, setOrder] = useState("");
@@ -46,6 +50,34 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
   const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: 30_000 });
   const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
   const [teamChoice, setTeamChoice] = useState(""); // "" = el por defecto
+  // La tarea del proyecto desde la que se lanza (misma consulta que la pantalla Pisos)
+  const board = useQuery({
+    queryKey: ["pisos", "tablero"],
+    queryFn: async () => {
+      const r = await fetch("/api/shared-board", { cache: "no-store" });
+      if (!r.ok) throw new Error((await r.json().catch(() => null))?.message ?? tr("No se pudo leer"));
+      return (await r.json()) as SharedBoard;
+    },
+    enabled: Boolean(projectTask),
+    staleTime: 10_000,
+  });
+  const task = projectTask ? (board.data?.tasks.find((t) => t.id === projectTask) ?? null) : null;
+  const taskFromOther = Boolean(task?.status === "doing" && task.claim?.floor && task.claim.floor !== board.data?.floor);
+  const taskProblem = !projectTask
+    ? null
+    : board.isLoading
+      ? tr("Leyendo el tablero del proyecto…")
+      : board.data?.offline || board.isError
+        ? tr("No se pudo llegar al repositorio remoto: para tomar la tarea hace falta conexión.")
+        : !task
+          ? tr("La tarea {id} ya no está en el tablero del proyecto.", { id: projectTask })
+          : task.status === "done"
+            ? tr("La tarea {id} ya está terminada.", { id: projectTask })
+            : taskFromOther
+              ? tr("La tarea {id} ya la tomó {who}.", { id: projectTask, who: task.claim?.floor ?? tr("otra PC") })
+              : null;
+  // Sin escribir nada, la orden es la tarea misma
+  const taskOrder = task ? tr("Tarea {id} del proyecto: {title}", { id: task.id, title: task.title }) + (task.description ? "\n\n" + task.description : "") : "";
   const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
   // Sesiones publicadas por otras PCs (se buscan en el repositorio remoto recién cuando la persona lo pide: tarda)
   const queryClient = useQueryClient();
@@ -87,10 +119,12 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
   const key = hasSpec ? specKey({ kind: specKind, value: specValue }) : null;
   const sameSpec = key ? (runs.data?.items ?? []).filter((r) => r.status === "done" && specKey(r.spec) === key) : [];
   // Con especificación, la orden es opcional: el equipo construye lo que ella pide
-  const effectiveOrder = order.trim() || (hasSpec ? tr("Implementar todo lo que pide la especificación.") : "");
+  const effectiveOrder = order.trim() || taskOrder || (hasSpec ? tr("Implementar todo lo que pide la especificación.") : "");
   const missingSecrets = (team.data?.secrets ?? []).filter((s) => !s.set).map((s) => s.name);
   const blockedReason = !team.data?.exists
     ? tr("Primero armá el equipo.")
+    : taskProblem
+      ? taskProblem
     : busyRun
       ? tr("Ya hay una sesión trabajando: «{v1}». Una sesión a la vez: esperá a que termine o detenela.", { v1: busyRun.order.slice(0, 60) })
     : missingSecrets.length
@@ -111,7 +145,7 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
     try {
       const value = specKind === "file" ? specFileList(specValue).join("\n") : specValue.trim();
       const spec: SpecInput = hasSpec ? { kind: specKind as NonNullable<SpecInput>["kind"], value } : null;
-      const { id } = await startRun(effectiveOrder, spec, teamChoice || null, fromChoice || null);
+      const { id } = await startRun(effectiveOrder, spec, teamChoice || null, fromChoice || null, projectTask);
       toast.success(tr("El equipo empezó a trabajar"));
       onStarted(id);
     } catch (err) {
@@ -129,6 +163,23 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
           <p className="mt-1 text-ui text-ink-muted">
             {tr("El equipo trabaja solo en su propia rama (opensoma/…), en la carpeta del proyecto: se consulta entre sí, prueba cada integración y se frena en tus puntos de aprobación. La rama de la que partís queda intacta.")}
           </p>
+          {projectTask ? (
+            <div className="mt-3 flex items-start gap-2 rounded border border-accent bg-accent-tint px-3 py-2" role="status">
+              <ListTodo size={15} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
+              <span className="min-w-0 flex-1 text-meta text-ink">
+                <span className="font-medium">
+                  {tr("Para la tarea del proyecto")} <span className="font-mono">{projectTask}</span>
+                  {task ? " · " + task.title : ""}
+                </span>
+                <span className="block text-ink-muted">{tr("Al lanzar, la tarea queda tomada por esta PC; cuando la sesión termina, se da por hecha sola y las otras PCs lo ven.")}</span>
+              </span>
+              {onClearProjectTask ? (
+                <Button type="button" variant="ghost" size="icon" onClick={onClearProjectTask} title={tr("Lanzar sin atarla a la tarea")} aria-label={tr("Lanzar sin atarla a la tarea")}>
+                  <X size={14} aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {(teams.data?.items.length ?? 0) > 1 ? (
             <div className="mt-4 flex flex-col gap-1.5">
               <Label htmlFor="team-choice">{tr("Equipo")}</Label>
@@ -228,7 +279,9 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
             value={order}
             onChange={(e) => setOrder(e.target.value)}
             placeholder={
-              hasSpec
+              taskOrder
+                ? tr("Si lo dejás vacío, la orden es la tarea: «{title}». Escribí acá si querés precisar algo.", { title: task?.title ?? "" })
+                : hasSpec
                 ? tr("Si lo dejás vacío, el equipo implementa todo lo que pide la especificación.")
                 : tr("Ej.: Implementar el módulo de auditoría de usuarios según la especificación.")
             }

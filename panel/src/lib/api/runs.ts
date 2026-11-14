@@ -36,12 +36,13 @@ export async function getRecovery(id: string): Promise<Recovery | null> {
 
 export type SpecInput ={ kind: "notion" | "url" | "file" | "text"; value: string } | null;
 
-export async function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null): Promise<{ id: string }> {
+/** `projectTask`: la tarea del tablero del proyecto (P-n) que va a trabajar: se toma para esta PC y la sesión la termina sola. */
+export async function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null, projectTask: string | null = null): Promise<{ id: string }> {
   return parseJson(
     await fetch("/api/runs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ order, spec, team, from }),
+      body: JSON.stringify({ order, spec, team, from, ...(projectTask ? { projectTask } : {}) }),
     }),
   );
 }

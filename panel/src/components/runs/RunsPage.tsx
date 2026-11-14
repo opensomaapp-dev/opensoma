@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { Users, Sparkles } from "lucide-react";
@@ -43,6 +43,9 @@ export function RunsPage() {
   // Con los avisos de cambios conectados, preguntar es solo el respaldo (ver lib/live/live.tsx)
   const cada = useCada();
   const router = useRouter();
+  // Se llegó desde una tarea del tablero del proyecto (Pisos → «Lanzar sesión»): la sesión queda atada a ella
+  const wanted = useSearchParams().get("tarea");
+  const projectTask = wanted && /^P-\d{1,6}$/.test(wanted) ? wanted : null;
   const runs = useQuery({ queryKey: ["runs"], queryFn: listRuns, refetchInterval: cada(5000) });
   const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: 30_000 });
   const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
@@ -59,7 +62,7 @@ export function RunsPage() {
         {team.data && !team.data.exists ? <NoTeam /> : null}
         <PlanUsage />
 
-        <NewRunForm onStarted={(id) => router.push(`/sessions/${id}`)} />
+        <NewRunForm onStarted={(id) => router.push(`/sessions/${id}`)} projectTask={projectTask} onClearProjectTask={() => router.replace("/sessions")} />
 
         <section className="rounded-container border border-line bg-panel">
           <h2 className="border-b border-line px-4 py-3 text-[15px] font-semibold text-ink">

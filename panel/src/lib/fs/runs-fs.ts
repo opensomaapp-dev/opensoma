@@ -453,9 +453,18 @@ function startingRun(): string | null {
 
 /**
  * Empieza una sesión. `from`: la sesión anterior cuyo trabajo es el punto de partida (ej. el equipo de front sobre lo
- * que construyó el de backend); sin elegir, parte de donde esté la carpeta del proyecto.
+ * que construyó el de backend); sin elegir, parte de donde esté la carpeta del proyecto. `opts.projectTask`: la tarea del
+ * tablero del proyecto que trabaja (ya tomada por esta PC): al terminar, la sesión la da por hecha.
  */
-export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null): string {
+/** El id de una sesión nueva (el panel lo elige para poder mostrarla apenas arranca). */
+export function newRunId(): string {
+  return `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
+}
+
+/** La tarea del tablero del proyecto que va a trabajar una sesión, con quién la tomó (ver `run/project-task.mjs`). */
+export type RunProjectTask = { id: string; title: string | null; by: { account: string | null; floor: string | null } };
+
+export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null, opts: { id?: string; projectTask?: RunProjectTask | null } = {}): string {
   const text = order.trim();
   if (text.length < 10) throw new ApiError(tr("Escribí una orden un poco más detallada"), 400);
   if (text.length > 4000) throw new ApiError(tr("La orden es demasiado larga (máx. 4000 caracteres)"), 400);
@@ -490,11 +499,12 @@ export function startRun(order: string, spec: SpecInput = null, team: string | n
   // trabajan). Sin esto, dos pedidos casi juntos lanzaban dos: la segunda la frenaba el motor, pero su carpeta quedaba
   // como una sesión que «no pudo arrancar»
   if (startingRun()) throw new ApiError(tr("Ya se está arrancando una sesión: esperá un momento."), 409);
-  const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
+  const id = opts.id ?? newRunId();
   const env = {
     OPENSOMA_RUN_ID: id,
     ...(team ? { OPENSOMA_RUN_TEAM: team } : {}),
     ...(from ? { OPENSOMA_RUN_FROM: from } : {}),
+    ...(opts.projectTask ? { OPENSOMA_RUN_PROJECT_TASK: JSON.stringify(opts.projectTask) } : {}),
     ...(spec?.value.trim() ? { OPENSOMA_RUN_SPEC: JSON.stringify({ kind: spec.kind, value: spec.value.trim() }) } : {}),
   };
   // Cómo se lanzó: si el CLI falla antes de arrancar (ej. una integración sin acceso), se reintenta igual

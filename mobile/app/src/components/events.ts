@@ -52,6 +52,10 @@ export function describe(e: RunEvent): EventLine | null {
     }
     case 'gate':
       return { who: 'opensoma', text: 'Espera tu aprobación', detail: s(e.message), icon: 'pause-circle', tone: 'warn' };
+    case 'project_task':
+      return e.ok
+        ? { who: 'opensoma', text: `${s(e.task)} se dio por terminada en el tablero del proyecto`, icon: 'checkmark-done', tone: 'ok' }
+        : { who: 'opensoma', text: `${s(e.task)} no se pudo dar por terminada en el tablero del proyecto`, detail: s(e.error) || undefined, icon: 'pause-circle', tone: 'warn' };
     case 'person_action': {
       const by = (e.by ?? {}) as { via?: string; deviceName?: string | null; account?: string | null; floor?: string | null };
       const what: Record<string, string> = {

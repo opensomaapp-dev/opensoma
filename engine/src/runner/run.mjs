@@ -5,6 +5,7 @@ import { resolvePackRoot } from "../lib/pack.mjs";
 import { resolveProjectTarget } from "../lib/resolve-target.mjs";
 import { applyRoleOverrides, buildTeam, listTeams, loadTeam, runRoleOverrides } from "../team/build.mjs";
 import { createEngine, loadRun } from "../run/engine.mjs";
+import { closeProjectTask, projectTaskFromEnv } from "../run/project-task.mjs";
 import { diagnoseRun } from "../run/recovery.mjs";
 import { specInline } from "../run/prompts.mjs";
 import { ollamaStatus, ollamaUrl, usableTools } from "../run/runners.mjs";
@@ -21,7 +22,8 @@ import { applySecrets } from "../lib/secrets.mjs";
  * al `cli.log` de la sesión:
  *
  *   run "<orden>"                 arranca el equipo (el id, el equipo, la sesión de la que parte y la especificación
- *                                 llegan por entorno: OPENSOMA_RUN_ID, OPENSOMA_RUN_TEAM, OPENSOMA_RUN_FROM, OPENSOMA_RUN_SPEC)
+ *                                 llegan por entorno: OPENSOMA_RUN_ID, OPENSOMA_RUN_TEAM, OPENSOMA_RUN_FROM, OPENSOMA_RUN_SPEC,
+ *                                 OPENSOMA_RUN_PROJECT_TASK)
  *   run approve <id>              aprueba el punto de control y sigue
  *   run reject <id> "…"           rehace el paso con la devolución
  *   run resume <id>               retoma una sesión cortada o frenada
@@ -100,8 +102,11 @@ export async function runRun(args) {
     console.log("");
     // El panel elige el id para poder mostrar la sesión apenas arranca
     const id = /^[\w-]{4,64}$/.test(process.env.OPENSOMA_RUN_ID ?? "") ? process.env.OPENSOMA_RUN_ID : undefined;
-    state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from });
+    state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from, projectTask: projectTaskFromEnv() });
   }
+  // La sesión trabajaba una tarea del tablero del proyecto y terminó: la da por hecha, así las otras PCs lo ven
+  const closed = closeProjectTask(projectRoot, state);
+  if (closed) console.log(closed.ok ? c.green(`  ✓ ${closed.task} terminada en el tablero del proyecto`) : c.yellow(`  ! ${closed.task} no se pudo dar por terminada en el tablero del proyecto: ${closed.error}`));
   printOutcome(state);
 }
 

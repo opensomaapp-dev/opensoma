@@ -65,7 +65,7 @@ function allowed(method, route, body) {
   }
   if (m === "POST") {
     if (is("/api/mobile/projects")) return null; // proyecto nuevo (solo el nombre: opensoma decide dónde)
-    if (is("/api/runs")) return specFromPhone(body?.spec); // nueva orden (con su equipo y de qué sesión parte)
+    if (is("/api/runs")) return body?.projectTask ? "Las tareas del proyecto se toman y se lanzan desde la PC" : specFromPhone(body?.spec); // nueva orden (con su equipo y de qué sesión parte)
     if (is(`/api/runs/${RUN_ID}`)) return RUN_ACTIONS.has(body?.action) ? null : "Esa acción no se puede hacer desde el celular";
     if (is("/api/architect")) return null;
     if (is(`/api/architect/${RUN_ID}`)) return ARCHITECT_ACTIONS.has(body?.action) ? null : "Esa acción no se puede hacer desde el celular";
