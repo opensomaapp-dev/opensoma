@@ -1,6 +1,6 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: en marcha.** Las etapas **0, 1 y 2 están hechas**, y la **3 y la 4 por la mitad** (noviembre de 2026); de
+> **Estado: en marcha.** Las etapas **0, 1, 2 y 4 están hechas**, y la **3 por la mitad** (noviembre de 2026); de
 > la 5 en adelante, sin implementar.
 > Cuando se implementa una etapa, su sección pasa a describir lo hecho.
 
@@ -226,7 +226,7 @@ El corazón de la propuesta.
 *Listo cuando:* dos oficinas ven el mismo tablero del proyecto, ninguna toma la tarea de la otra, y con la conexión
 cortada cada una sigue y se pone al día al volver.
 
-### Etapa 4 · Reparto del trabajo: frentes y director (grande) — primera parte hecha
+### Etapa 4 · Reparto del trabajo: frentes y director (grande) — hecha
 
 > **Hecho: los frentes, en el tablero del proyecto.** No hay una lista aparte: cada tarea del tablero compartido **es**
 > un frente (`engine/src/board/shared.mjs`).
@@ -242,10 +242,24 @@ cortada cada una sigue y se pone al día al volver.
 > - Una sesión lanzada desde un frente recibe en su orden lo que tiene que entregar y lo que dejaron los frentes de
 >   los que depende (su entrega, su sesión y su rama).
 >
+> **Hecho: el director** (`engine/src/board/plan.mjs`).
+> - El director es un **equipo de agentes** como cualquier otro: una sesión que deja en el proyecto
+>   `specs/programa/frentes.json` (los frentes, de cuáles depende cada uno y qué entrega) y `specs/programa/programa.md`
+>   (lo mismo, para leer). El pack **programa** trae ese equipo (un director y un revisor); también lo puede escribir
+>   una persona.
+> - **No entra solo al tablero.** En Pisos aparece «El equipo propone N frentes», con la lista y sus dependencias; una
+>   persona aprieta **Sumar al tablero** o **Descartar**. Al sumar, todos los frentes entran en **un solo cambio** del
+>   tablero compartido (`createSharedTasks`): o entran todos o ninguno.
+> - El archivo lo escribe un agente: se lee tolerante (nombres en castellano o en inglés) y lo que no cierra (claves
+>   repetidas, una dependencia que no existe, un círculo, JSON roto) se muestra como problema y no deja sumar.
+> - opensoma no toca el archivo del proyecto. Qué propuestas ya se sumaron o descartaron se recuerda por su contenido
+>   en `.opensoma/programa/vistas.json`; si el director la cambia, es una propuesta nueva.
+> - Desde el celular u otra PC no se puede ver ni sumar (lista cerrada, con su prueba).
+>
 > **Pendiente de esta etapa:**
-> - El **director**: que un equipo de agentes parta un pedido grande en frentes y los proponga, para que una persona
->   los apruebe antes de que entren al tablero.
 > - Los contratos entre frentes como especificaciones enlazadas (hoy van escritos en «qué entrega»).
+> - Una sesión real con el pack programa (el formato y la instalación del pack están probados; la calidad de lo que
+>   propone un modelo, no).
 
 - **Frente**: una parte del proyecto con su alcance, sus entregables, de qué otros frentes depende y los **contratos**
   con ellos (las especificaciones, que ya están en git).

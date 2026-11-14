@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Trash2, Undo2, WifiOff } from "lucide-react";
+import { Check, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { Pager, usePaged } from "@/components/ui/pager";
 import { Textarea } from "@/components/ui/textarea";
 import { Markdown } from "@/components/board/Markdown";
 import { Loading } from "@/components/feedback/Loading";
-import type { SharedBoard as Board, SharedOp, SharedTask } from "@/lib/fs/shared-board-fs";
+import type { PlanProposal, SharedBoard as Board, SharedOp, SharedTask } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
 import { dateLocale, tr } from "@/i18n/text";
 
@@ -128,6 +128,8 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
           </span>
         </p>
       ) : null}
+
+      <Proposal offline={data.offline} />
 
       {draft ? (
         <form className="flex flex-col gap-3 border-b border-line px-4 py-3" onSubmit={save}>
@@ -269,6 +271,86 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * La **propuesta de frentes** de un director: un equipo de agentes (una sesión con un equipo que parte el pedido en
+ * frentes) deja el plan en el proyecto, y acá una persona lo mira y decide. Recién al sumarla entran las tareas al
+ * tablero, todas juntas. Sin propuesta, no se muestra nada.
+ */
+function Proposal({ offline }: { offline: boolean }) {
+  const queryClient = useQueryClient();
+  const plan = useQuery({
+    queryKey: ["pisos", "propuesta"],
+    queryFn: async () => {
+      const r = await fetch("/api/shared-board/plan", { cache: "no-store" });
+      if (!r.ok) return null;
+      return ((await r.json()) as { plan: PlanProposal | null }).plan;
+    },
+    refetchInterval: 30_000,
+  });
+  const [busy, setBusy] = useState<"apply" | "discard" | null>(null);
+  const p = plan.data;
+  if (!p) return null;
+
+  async function act(action: "apply" | "discard") {
+    setBusy(action);
+    try {
+      const r = await fetch("/api/shared-board/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const body = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(body?.message ?? tr("No se pudo completar la operación. Reintentar"));
+      if (action === "apply") toast.success(tr("{n, plural, one {# frente sumado al tablero} other {# frentes sumados al tablero}}", { n: body?.created?.length ?? 0 }));
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["pisos", "propuesta"] }), queryClient.invalidateQueries({ queryKey: ["pisos", "tablero"] })]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-b border-line bg-accent-tint px-4 py-3" role="region" aria-label={tr("Propuesta de frentes")}>
+      <div className="flex flex-wrap items-start gap-2">
+        <Sparkles size={16} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-ui font-medium text-ink">{tr("{n, plural, one {El equipo propone # frente} other {El equipo propone # frentes}}", { n: p.fronts.length })}</p>
+          <p className="text-meta text-ink-muted">{p.summary ?? tr("Miralos y decidí: recién al sumarlos entran al tablero y los ven las otras PCs.")}</p>
+        </div>
+        <Button type="button" disabled={busy !== null || offline || p.problems.length > 0 || !p.fronts.length} onClick={() => void act("apply")}>
+          <Check aria-hidden /> {busy === "apply" ? tr("Sumando…") : tr("Sumar al tablero")}
+        </Button>
+        <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void act("discard")}>
+          {tr("Descartar")}
+        </Button>
+      </div>
+      {p.problems.length ? (
+        <ul className="rounded border border-warn bg-warn-tint px-3 py-2 text-meta text-ink" role="alert">
+          {p.problems.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      ) : null}
+      <ol className="flex flex-col gap-1">
+        {p.fronts.map((f, i) => (
+          <li key={f.key} className="flex items-start gap-2 text-meta">
+            <span className="mt-px w-5 shrink-0 text-right tabular-nums text-ink-faint">{i + 1}.</span>
+            <span className="min-w-0 flex-1">
+              <span className="font-medium text-ink">{f.title}</span>
+              {f.deliverables ? <span className="text-ink-muted"> — {f.deliverables}</span> : null}
+              <span className="block text-ink-faint">
+                {[
+                  f.dependsOn.length ? tr("depende de {list}", { list: f.dependsOn.map((d) => p.fronts.find((x) => x.key === d)?.title ?? d).join(", ") }) : tr("no depende de nada: puede empezar ya"),
+                  f.assignedTo ? tr("para {pc}", { pc: f.assignedTo }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

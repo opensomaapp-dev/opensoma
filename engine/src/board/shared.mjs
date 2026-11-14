@@ -238,6 +238,43 @@ export function createSharedTask(projectRoot, { title, description = null, depen
   );
 }
 
+/**
+ * Crea varios frentes de una vez (una propuesta aprobada, `board/plan.mjs`), en **un solo cambio** del tablero: o
+ * entran todos o ninguno. Entre ellos se nombran por una clave propia (`key`), que acá se cambia por el número que
+ * le toca a cada uno.
+ * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, dependsOn?: string[], assignedTo?: string|null }[]} fronts
+ * @returns {{ key: string, id: string, title: string }[]}
+ */
+export function createSharedTasks(projectRoot, fronts, { by = {} } = {}, hooks) {
+  const list = Array.isArray(fronts) ? fronts : [];
+  if (!list.length) throw new BoardError("No hay frentes para sumar");
+  return apply(
+    projectRoot,
+    `Tablero: se sumaron ${list.length} frentes de una propuesta`,
+    (doc) => {
+      const ids = new Map(list.map((f, i) => [String(f.key), `P-${doc.seq + i + 1}`]));
+      doc.seq += list.length;
+      const created = [];
+      for (const f of list) {
+        const id = ids.get(String(f.key));
+        const t = text(f.title, 200);
+        if (!t || t.length < 3) throw new BoardError(`El frente «${f.key}» no tiene título`);
+        // Todavía sin dependencias: se validan cuando ya están todos (pueden nombrarse en cualquier orden)
+        doc.tasks.push({ id, title: t, description: text(f.description, 8000), dependsOn: [], assignedTo: text(f.assignedTo, 80), deliverables: text(f.deliverables, 2000), status: "todo", createdAt: now(), createdBy: person(by), claim: null, doneAt: null, doneBy: null, note: null, updatedAt: now() });
+        created.push({ key: String(f.key), id, title: t });
+      }
+      for (const f of list) {
+        const task = doc.tasks.find((x) => x.id === ids.get(String(f.key)));
+        const deps = (f.dependsOn ?? []).map((d) => ids.get(String(d)));
+        if (deps.some((d) => !d)) throw new BoardError(`El frente «${f.key}» depende de uno que no está en la propuesta`);
+        task.dependsOn = checkedDeps(doc, task.id, deps);
+      }
+      return created;
+    },
+    hooks,
+  );
+}
+
 /** Cambia el título, la descripción o lo del frente (de qué depende, a qué PC le toca, qué entrega). Lo que no se pasa, queda. */
 export function editSharedTask(projectRoot, id, { title, description, dependsOn, assignedTo, deliverables }, hooks) {
   return apply(

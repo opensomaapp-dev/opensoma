@@ -1,6 +1,6 @@
 # Proposal: one project, several offices
 
-> **Status: in progress.** Stages **0, 1 and 2 are done**, and **3 and 4 are halfway** (November 2026); from 5 onwards,
+> **Status: in progress.** Stages **0, 1, 2 and 4 are done**, and **3 is halfway** (November 2026); from 5 onwards,
 > not implemented. When a stage
 > is implemented, its section becomes a description of what was built.
 
@@ -231,7 +231,7 @@ The heart of the proposal.
 *Done when:* two offices see the same project board, neither takes the other's task, and with the connection down each
 keeps going and catches up when it returns.
 
-### Stage 4 · Splitting the work: fronts and director (large) — first part done
+### Stage 4 · Splitting the work: fronts and director (large) — done
 
 > **Done: fronts, on the project board.** There is no separate list: each task of the shared board **is** a front
 > (`engine/src/board/shared.mjs`).
@@ -248,10 +248,25 @@ keeps going and catches up when it returns.
 > - A session launched from a front gets in its order what it must deliver and what the fronts it depends on left
 >   (their deliverable, session and branch).
 >
+> **Done: the director** (`engine/src/board/plan.mjs`).
+> - The director is a **team of agents** like any other: a session that leaves in the project
+>   `specs/programa/frentes.json` (the fronts, which ones each depends on and what it delivers) and
+>   `specs/programa/programa.md` (the same, to read). The **programa** pack brings that team (a director and a
+>   reviewer); a person can write it too.
+> - **It does not enter the board on its own.** Pisos shows "El equipo propone N frentes" (The team proposes N
+>   fronts), with the list and its dependencies; a person presses **Sumar al tablero** (Add to the board) or
+>   **Descartar** (Discard). On adding, all fronts enter in **a single change** of the shared board
+>   (`createSharedTasks`): all or none.
+> - An agent writes the file: it is read tolerantly (Spanish or English names) and what does not add up (repeated
+>   keys, a missing dependency, a cycle, broken JSON) is shown as a problem and blocks adding.
+> - opensoma does not touch the project's file. Which proposals were already added or discarded is remembered by
+>   their content in `.opensoma/programa/vistas.json`; if the director changes it, it is a new proposal.
+> - It cannot be seen or added from the phone or another PC (closed list, with its test).
+>
 > **Pending in this stage:**
-> - The **director**: a team of agents splitting a big request into fronts and proposing them, for a person to
->   approve before they enter the board.
 > - Contracts between fronts as linked specifications (today they are written in "what it delivers").
+> - A real session with the programa pack (the format and the pack installation are tested; the quality of what a
+>   model proposes is not).
 
 - **Front**: a part of the project with its scope, its deliverables, which other fronts it depends on and the
   **contracts** with them (the specifications, already in git).

@@ -93,3 +93,30 @@ export async function sharedBoardOp(op: SharedOp, input: { id?: string; title?: 
     forgetEngineCache(key());
   }
 }
+
+// ─── La propuesta de frentes de un director (`board/plan.mjs` del motor) ─────────────────────────────────────────
+
+export type PlanProposal = {
+  summary: string | null;
+  fronts: { key: string; title: string; description: string | null; deliverables: string | null; dependsOn: string[]; assignedTo: string | null }[];
+  /** Lo que impide sumarla (se le muestra a la persona) */
+  problems: string[];
+};
+
+/** La propuesta de frentes que haya en el proyecto (la deja un equipo director en `specs/programa/frentes.json`), o null. */
+export function getPlan(): Promise<PlanProposal | null> {
+  return engineCall<PlanProposal | null>("board/plan.mjs", "readPlan", [getProjectRoot()], { timeoutMs: 30_000 });
+}
+
+/** Sumar la propuesta al tablero del proyecto (todos los frentes en un solo cambio) o descartarla. Lo decide una persona. */
+export async function planAction(action: "apply" | "discard", who: Who) {
+  const root = getProjectRoot();
+  try {
+    if (action === "discard") return await engineCall<{ ok: boolean }>("board/plan.mjs", "discardPlan", [root], { timeoutMs: 30_000 });
+    return await engineCall<{ created: { key: string; id: string; title: string }[] }>("board/plan.mjs", "applyPlan", [root, { by: { account: who.account, floor: floorOf(who) } }], { timeoutMs: NETWORK_MS });
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  } finally {
+    forgetEngineCache(key());
+  }
+}

@@ -129,7 +129,6 @@
   "Escribí un título para la tarea": "Write a title for the task",
   "Leyendo el tablero del proyecto…": "Reading the project board…",
   "El trabajo del proyecto": "The project's work",
-  "Lo ven todas las PCs que tienen este repositorio. Tomá una tarea antes de empezarla, así otra PC no hace lo mismo.": "Every PC that has this repository sees it. Take a task before starting it, so another PC doesn't do the same.",
   "No se pudo llegar al repositorio remoto: se muestra la última copia. Para cambiar algo hace falta conexión.": "Couldn't reach the remote repository: showing the last copy. Changing something needs a connection.",
   "Tarea creada: ya la ven las otras PCs": "Task created: the other PCs can see it now",
   "Qué hay que hacer (ej. Backend de turnos)": "What needs doing (e.g. Appointments backend)",
@@ -204,5 +203,14 @@
   "La tarea {id} espera a {ids}: tienen que terminar antes.": "Task {id} is waiting for {ids}: they must finish first.",
   "La tarea {id} le toca a {pc}.": "Task {id} belongs to {pc}.",
   "Qué hay que entregar: {text}": "What must be delivered: {text}",
-  "Se apoya en estos trabajos ya terminados del proyecto:": "It builds on these finished pieces of the project:"
+  "Se apoya en estos trabajos ya terminados del proyecto:": "It builds on these finished pieces of the project:",
+  "{n, plural, one {# frente sumado al tablero} other {# frentes sumados al tablero}}": "{n, plural, one {# front added to the board} other {# fronts added to the board}}",
+  "Propuesta de frentes": "Proposed fronts",
+  "{n, plural, one {El equipo propone # frente} other {El equipo propone # frentes}}": "{n, plural, one {The team proposes # front} other {The team proposes # fronts}}",
+  "Miralos y decidí: recién al sumarlos entran al tablero y los ven las otras PCs.": "Look at them and decide: only when you add them do they enter the board and the other PCs see them.",
+  "Sumando…": "Adding…",
+  "Sumar al tablero": "Add to the board",
+  "depende de {list}": "depends on {list}",
+  "no depende de nada: puede empezar ya": "depends on nothing: it can start now",
+  "para {pc}": "for {pc}"
 }

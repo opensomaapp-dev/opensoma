@@ -171,6 +171,13 @@ a P-1" (Waiting for P-1) and cannot be taken until that one finishes; one assign
 and only that PC takes it. This way you lay out the project plan once and each PC sees what it can start now and what
 is holding whom.
 
+**Have a team propose the plan.** For a big request, install the **programa** pack and launch a session with that
+team and your request. It builds nothing: it splits the request into fronts, with their dependencies and what each
+delivers. When it finishes, **Pisos → El trabajo del proyecto** shows "El equipo propone N frentes" (The team proposes
+N fronts): look at them and press **Sumar al tablero** (Add to the board; they all enter together and the other PCs
+see them) or **Descartar** (Discard). Then assign each to a PC if you want, and each PC launches its session from its
+own.
+
 **Launch a session from a task.** On the task, press **Lanzar sesión** (Launch session): Sesiones opens with the task
 already chosen. If you don't write an order, the order is the task. On launch, this PC takes the task, and when the
 session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and

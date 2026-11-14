@@ -164,6 +164,12 @@ depende**, **a qué PC le toca** y **qué entrega**. Una tarea que depende de ot
 tomar hasta que esa termine; una asignada a otra PC muestra «Le toca a …» y solo esa PC la toma. Así armás el plan del
 proyecto una vez y cada PC ve qué puede empezar ya y qué está frenando a quién.
 
+**Que un equipo te proponga el plan.** Para un pedido grande, instalá el pack **programa** y lanzá una sesión con ese
+equipo y tu pedido. No construye nada: parte el pedido en frentes, con sus dependencias y lo que entrega cada uno.
+Cuando termina, en **Pisos → El trabajo del proyecto** aparece «El equipo propone N frentes»: miralos y apretá
+**Sumar al tablero** (entran todos juntos y los ven las otras PCs) o **Descartar**. Después asignás cada uno a una PC
+si querés, y cada PC lanza su sesión desde el suyo.
+
 **Lanzar una sesión desde una tarea.** En la tarea, apretá **Lanzar sesión**: se abre Sesiones con la tarea ya elegida.
 Si no escribís una orden, la orden es la tarea. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
 se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese
