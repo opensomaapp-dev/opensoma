@@ -26,9 +26,11 @@ export const RELAY_REFS = "refs/opensoma/sesiones/";
 const RUN_ID = /^[\w-]{4,64}$/;
 // Solo ramas de sesión: nunca se publica (ni se pisa) main u otra rama de la persona por este camino
 const RELAY_BRANCH = /^feature\/[\w.-]{1,80}$/;
-const NETWORK_MS = 120_000;
+export const NETWORK_MS = 120_000;
+const g = (...a) => gitRemote(...a);
 
-function g(cwd, args, { input, allowFail = false, timeoutMs = 60_000 } = {}) {
+/** `git` para hablar con el repositorio remoto: sin terminal (no se queda esperando una clave) y con tope de tiempo. */
+export function gitRemote(cwd, args, { input, allowFail = false, timeoutMs = 60_000 } = {}) {
   const r = spawnSync("git", args, {
     cwd,
     input,
@@ -56,7 +58,7 @@ const text = (v, max) => {
  * al que lleguen las dos PCs (también una carpeta de red); que además se reconozca como el mismo proyecto en «Pisos»
  * pide uno en un servidor (`sharedProject`).
  */
-function remoteOf(projectRoot) {
+export function remoteOf(projectRoot) {
   const listed = g(projectRoot, ["remote"], { allowFail: true });
   const names = listed.ok ? listed.out.split(/\r?\n/).filter(Boolean) : [];
   if (!names.length) throw new Error("Este proyecto no tiene un repositorio remoto (por ejemplo, en GitHub): sin eso no se puede compartir una sesión con otra PC");

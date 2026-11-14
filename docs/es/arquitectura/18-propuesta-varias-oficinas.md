@@ -1,6 +1,7 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: en marcha.** Las etapas **0, 1 y 2 están hechas** (noviembre de 2026); de la 3 en adelante, sin implementar.
+> **Estado: en marcha.** Las etapas **0, 1 y 2 están hechas** y la **3 por la mitad** (noviembre de 2026); de la 4 en
+> adelante, sin implementar.
 > Cuando se implementa una etapa, su sección pasa a describir lo hecho.
 
 ## La idea
@@ -156,9 +157,32 @@ Que una sesión en una PC pueda **partir de** una que terminó en otra.
 *Listo cuando:* la oficina A termina el backend, lo publica, y la oficina B lanza su sesión de QA partiendo de esa,
 sin copiar carpetas a mano.
 
-### Etapa 3 · Tablero compartido (grande)
+### Etapa 3 · Tablero compartido (grande) — primera parte hecha
 
 El corazón de la propuesta.
+
+> **Hecho: el tablero del proyecto** (`engine/src/board/shared.mjs`), aparte del tablero de cada sesión, que sigue
+> local.
+> - Vive en `refs/opensoma/tablero` del repositorio remoto: un commit por cambio, con un solo archivo
+>   (`tablero.json`). No es una rama.
+> - **Sin servidor que arbitre, y sin mezclar versiones.** Cada cambio baja lo último, aplica la operación y sube sin
+>   forzar. Si otra PC subió en el medio, git rechaza la subida y la operación **se vuelve a aplicar** sobre lo nuevo
+>   (hasta 6 veces). Dos PCs que toman la misma tarea a la vez: la segunda, al reintentar, la encuentra tomada. Por eso
+>   alcanza con un archivo y no hace falta un archivo por tarea ni un prefijo por piso: la numeración (`P-1`, `P-2`…)
+>   tampoco choca.
+> - Operaciones: crear, editar, **tomar** (queda a nombre de la PC, la cuenta y, si hay, la sesión), soltar (la que
+>   la tiene; otra solo a la fuerza), terminar con una nota, reabrir y quitar.
+> - Leer funciona sin conexión, con la última copia que se bajó; cambiar algo pide llegar al remoto.
+> - En el panel: la sección **El trabajo del proyecto** de la pantalla Pisos (`SharedBoard.tsx`, `/api/shared-board`),
+>   que vuelve a preguntar cada 30 segundos.
+> - No se puede desde el celular ni desde otra PC (la lista cerrada lo rechaza por defecto, con su prueba).
+>
+> **Pendiente de esta etapa:**
+> - Avisar por el puente que el tablero cambió (hoy cada PC pregunta cada 30 segundos). Pide cambiar y publicar el puente.
+> - Atar una sesión a una tarea del proyecto: lanzarla desde la tarea y que al terminar la marque sola.
+> - Guardar cambios hechos sin conexión para subirlos al volver.
+> - La memoria compartida.
+> - Probar las referencias propias contra GitHub, GitLab y Bitbucket.
 
 - **Dónde vive.** En el repositorio, en una referencia propia (`refs/opensoma/tablero`). Como cada tarea ya es un
   archivo, dos oficinas que tocan tareas distintas se juntan sin conflicto.

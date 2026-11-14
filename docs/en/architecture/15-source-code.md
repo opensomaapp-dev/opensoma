@@ -51,6 +51,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `consumption-alerts.mjs` | Odd usage notices when each step finishes: giant output, task or session far above the usual |
 | `recovery.mjs` | Diagnosis of a halted session and how to unblock it |
 | `relay.mjs` | Hand-off between PCs: publish a finished session to the remote repository (its branch and `refs/opensoma/sesiones/<id>`), list the published ones and bring one to start from it (`publishRun`, `listPublished`, `bringRun`). See [18](18-multi-office-proposal.md) |
+| `../board/shared.mjs` | The project board, shared between PCs through the remote repository (`refs/opensoma/tablero`): create, take, release, finish. Each change is pushed without forcing and, if another PC pushed first, it is applied again on the new state |
 | `dispatch.mjs`, `dispatch-suggest.mjs` | Dispatcher: whose turn a request from the person is |
 | `questions.mjs` | An agent's questions to the person (the app or the phone answers them) |
 | `handoff.mjs` | Take control of a step and give it back |
@@ -174,6 +175,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/lib/floors.ts` | Read from another PC of the account (a «floor»), only `GET`, through opensoma (`window.studio.pisos`): `leerPiso`, `conProyecto`. The Office uses it |
 | `src/components/floors/ProjectFloorsPage.tsx`, `src/lib/floors-project.ts`, `src/lib/fs/project-overview.ts` | The **Pisos** (Floors) screen (`/floors`): this project on every PC of the account. `floorsOfProject` picks from each PC the project with the same shared identity and adds up; this PC's summary comes from `/api/project/overview` (in a separate process) |
 | `src/lib/who.ts` | Who makes a request to the panel (window or phone, account, PC), from the headers opensoma sets. It is stored with every action on a session (`notePerson` → the engine's `recordPersonAction`) |
+| `src/components/floors/SharedBoard.tsx`, `src/lib/fs/shared-board-fs.ts`, `src/app/api/shared-board/` | The **El trabajo del proyecto** (The project's work) section of Pisos: the board shared between PCs. It reads and changes through `engineCall` (it talks to the remote repository) |
 | `src/components/office/ViewInOffice.tsx`, `OfficeFloating.tsx` | What the rest of the panel uses from the Office: the session's button and the small window when one starts (the menu and the bar's title name it directly, like any screen) `OfficeMini.tsx` with the screen `src/app/mini/page.tsx` (`/mini?run=<id>`, outside `(app)`: without the panel's frame) is a session's office on its own with nothing to click: opensoma's home frames it in its little window. |
 | `src/lib/hooks/use-office.ts`, `office-preferences.ts` | The Office for React (reads the session with `fetch`) and «Abrir sola al iniciar una sesión» (Open on its own when a session starts) |
 | `src/components/observability/` | Observability screen: `ObservabilityPage.tsx` (usage, charts, tables, calls, reads, giant outputs), `PerformanceSection.tsx` (**Performance**: per finished task, stage, rework, tool and role) and `trend-parts.tsx` (weekly trend and how much each number changed against the previous period) |

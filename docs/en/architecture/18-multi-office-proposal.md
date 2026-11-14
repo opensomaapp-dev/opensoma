@@ -1,6 +1,7 @@
 # Proposal: one project, several offices
 
-> **Status: in progress.** Stages **0, 1 and 2 are done** (November 2026); from 3 onwards, not implemented. When a stage
+> **Status: in progress.** Stages **0, 1 and 2 are done** and **3 is halfway** (November 2026); from 4 onwards, not
+> implemented. When a stage
 > is implemented, its section becomes a description of what was built.
 
 ## The idea
@@ -161,9 +162,32 @@ Let a session on one PC **start from** one that finished on another.
 *Done when:* office A finishes the backend, publishes it, and office B launches its QA session starting from it, without
 copying folders by hand.
 
-### Stage 3 · Shared board (large)
+### Stage 3 · Shared board (large) — first part done
 
 The heart of the proposal.
+
+> **Done: the project board** (`engine/src/board/shared.mjs`), separate from each session's board, which stays local.
+> - It lives in `refs/opensoma/tablero` of the remote repository: one commit per change, with a single file
+>   (`tablero.json`). It is not a branch.
+> - **No arbitrating server, and no merging of versions.** Each change fetches the latest, applies the operation and
+>   pushes without forcing. If another PC pushed in between, git rejects the push and the operation **is applied again**
+>   on the new state (up to 6 times). Two PCs taking the same task at once: the second, on retrying, finds it taken.
+>   That is why one file is enough and neither a file per task nor a prefix per floor is needed: numbering (`P-1`,
+>   `P-2`…) does not clash either.
+> - Operations: create, edit, **take** (it stays under the PC, the account and, if any, the session), release (the
+>   one that has it; another only by force), finish with a note, reopen and remove.
+> - Reading works offline, with the last fetched copy; changing something needs to reach the remote.
+> - In the panel: the **El trabajo del proyecto** (The project's work) section of the Pisos screen
+>   (`SharedBoard.tsx`, `/api/shared-board`), which asks again every 30 seconds.
+> - Not possible from the phone or another PC (the closed list rejects it by default, with its test).
+>
+> **Pending in this stage:**
+> - Notify through the bridge that the board changed (today each PC asks every 30 seconds). It requires changing and
+>   publishing the bridge.
+> - Tie a session to a project task: launch it from the task and have it mark it on finishing.
+> - Keep changes made offline to push them on return.
+> - Shared memory.
+> - Try the custom references against GitHub, GitLab and Bitbucket.
 
 - **Where it lives.** In the repository, in a reference of its own (`refs/opensoma/tablero`). Since each task is already
   a file, two offices touching different tasks merge without conflict.

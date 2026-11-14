@@ -147,6 +147,12 @@ su repositorio remoto; la carpeta puede llamarse distinto en cada una). Abrí el
 Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo aparece esta PC: opensoma no tiene cómo
 reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
 
+**Repartir el trabajo entre las PCs.** En **Pisos**, la sección **El trabajo del proyecto** es un tablero que ven todas
+las PCs con este repositorio. Creá ahí las tareas grandes (una por parte del proyecto). Antes de empezar una, apretá
+**Tomar**: queda a nombre de esa PC y las demás la ven «en curso», así nadie hace lo mismo. Al terminar, **Terminar**.
+Si dos PCs la toman al mismo tiempo, gana la primera y la otra recibe el aviso. Sin conexión se ve la última copia,
+pero no se puede cambiar. Se actualiza solo cada 30 segundos.
+
 **Seguir en una PC lo que hizo otra.** En la sesión terminada, **Publicar para otras PCs**; en la otra PC, Sesiones →
 **Sesiones de otras PCs** → **Traer y partir de esta**. El detalle está en
 [Sesiones en cadena](../funcionalidades/sesiones-en-cadena.md#partir-de-una-sesión-de-otra-pc).

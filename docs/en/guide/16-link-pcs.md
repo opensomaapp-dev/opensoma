@@ -154,6 +154,12 @@ repository's address; the folder may have a different name on each). Open the pr
 If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
 recognise it on another. And if a PC says it has an earlier opensoma version, update it.
 
+**Split the work between the PCs.** In **Pisos**, the **El trabajo del proyecto** (The project's work) section is a
+board every PC with this repository sees. Create the big tasks there (one per part of the project). Before starting
+one, press **Tomar** (Take): it stays under that PC and the others see it "in progress", so nobody does the same. When
+done, **Terminar** (Finish). If two PCs take it at the same time, the first wins and the other gets the notice.
+Offline you see the last copy, but cannot change it. It refreshes on its own every 30 seconds.
+
 **Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
 PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
 [Chained sessions](../features/chained-sessions.md#start-from-a-session-of-another-pc).

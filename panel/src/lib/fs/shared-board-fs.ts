@@ -1,0 +1,85 @@
+import os from "node:os";
+import { ApiError } from "@/lib/api/client";
+import { cachedEngineCall, engineCall, forgetEngineCache } from "@/lib/engine-worker";
+import { getProjectRoot } from "@/lib/fs/packs-fs";
+import type { Who } from "@/lib/who";
+
+/**
+ * El tablero del proyecto, compartido entre las PCs por el repositorio remoto (`board/shared.mjs` del motor). Cada
+ * lectura y cada cambio hablan con el remoto: van en un proceso aparte. La lectura se recuerda unos segundos y se
+ * renueva por detrás, así la pantalla no espera a la red cada vez.
+ */
+export type SharedPerson = { account: string | null; floor: string | null };
+export type SharedTask = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: "todo" | "doing" | "done";
+  createdAt: string | null;
+  createdBy: SharedPerson;
+  claim: (SharedPerson & { run: string | null; at: string | null }) | null;
+  doneAt: string | null;
+  doneBy: SharedPerson | null;
+  note: string | null;
+  updatedAt: string | null;
+};
+export type SharedBoard = {
+  tasks: SharedTask[];
+  /** No se llegó al remoto: se muestra la última copia */
+  offline: boolean;
+  error: string | null;
+  /** false: el proyecto no tiene repositorio remoto (no hay tablero compartido) */
+  shared: boolean;
+  /** El nombre de esta PC en el tablero (para saber cuáles tareas son suyas) */
+  floor: string;
+};
+
+const READ_MS = 8_000;
+const NETWORK_MS = 5 * 60_000;
+const key = () => `tablero-compartido:${getProjectRoot()}`;
+
+/** Con qué nombre figura esta PC: el que manda opensoma, o el de la máquina si el panel se abrió sin opensoma. */
+const floorOf = (who: Who) => who.floor ?? os.hostname();
+
+export async function getSharedBoard(who: Who): Promise<SharedBoard> {
+  const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
+  return { ...board, floor: floorOf(who) };
+}
+
+const OPS = {
+  create: "createSharedTask",
+  edit: "editSharedTask",
+  claim: "claimSharedTask",
+  release: "releaseSharedTask",
+  finish: "finishSharedTask",
+  reopen: "reopenSharedTask",
+  remove: "removeSharedTask",
+} as const;
+export type SharedOp = keyof typeof OPS;
+
+/** Un cambio en el tablero del proyecto (lo sube al remoto). El autor sale del pedido, no lo elige la pantalla. */
+export async function sharedBoardOp(op: SharedOp, input: { id?: string; title?: string; description?: string | null; note?: string | null; force?: boolean; run?: string | null }, who: Who) {
+  const by = { account: who.account, floor: floorOf(who) };
+  const root = getProjectRoot();
+  const args: unknown[] =
+    op === "create"
+      ? [root, { title: input.title, description: input.description ?? null, by }]
+      : op === "edit"
+        ? [root, input.id, { title: input.title, description: input.description }]
+        : op === "claim"
+          ? [root, input.id, { by, run: input.run ?? null }]
+          : op === "release"
+            ? [root, input.id, { by, force: Boolean(input.force) }]
+            : op === "finish"
+              ? [root, input.id, { by, note: input.note ?? null }]
+              : [root, input.id, { by }];
+  try {
+    return await engineCall<SharedTask | { id: string }>("board/shared.mjs", OPS[op], args, { timeoutMs: NETWORK_MS });
+  } catch (err) {
+    // Ya tomada, sin conexión, no existe: se le muestra a la persona tal cual
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  } finally {
+    // Haya salido bien o mal, lo que se recordaba ya no sirve (si falló, quizá porque otra PC lo cambió)
+    forgetEngineCache(key());
+  }
+}

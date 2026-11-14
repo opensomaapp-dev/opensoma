@@ -7,6 +7,7 @@ import { AlertTriangle, Building2, CircleDot, Layers, MonitorSmartphone, Users }
 import { Loading } from "@/components/feedback/Loading";
 import { RunStatusBadge } from "@/components/runs/run-parts";
 import { floorsOfProject, type FloorInput, type FloorRow } from "@/lib/floors-project";
+import { SharedBoard } from "./SharedBoard";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
 import { useCada } from "@/lib/live/live";
 import { studioPisos, type Piso } from "@/lib/studio";
@@ -134,6 +135,9 @@ export function ProjectFloorsPage() {
             </ul>
           </section>
         ) : null}
+
+        {/* El trabajo del proyecto: el tablero que comparten todas las PCs */}
+        <SharedBoard />
 
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">

@@ -23,6 +23,10 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("GET", "/api/runs/published?proyecto=abc"), /desde la PC/);
   assert.match(allowed("POST", "/api/runs/published", { id: "20261010-0faa" }), /desde la PC/);
   assert.match(allowed("POST", "/api/runs/20261010-0faa", { action: "publish" }), /no se puede hacer desde el celular/);
+  // El tablero del proyecto (compartido por el repositorio) lo lee y lo cambia cada PC por su cuenta
+  assert.match(allowed("GET", "/api/shared-board"), /No permitido/);
+  assert.match(allowed("POST", "/api/shared-board", { op: "claim", id: "P-1" }), /No permitido/);
+  assert.match(allowed("GET", "/api/project/overview"), /No permitido/);
   assert.match(allowed("DELETE", "/api/team"), /No permitido/);
   assert.equal(allowed("DELETE", "/api/agent-chats/abc123def0"), null);
   assert.equal(allowed("GET", "/api/runs/20261010-0faa?since=10"), null);
