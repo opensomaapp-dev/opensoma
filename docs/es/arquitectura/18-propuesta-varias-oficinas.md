@@ -157,6 +157,20 @@ Que una sesión en una PC pueda **partir de** una que terminó en otra.
 *Listo cuando:* la oficina A termina el backend, lo publica, y la oficina B lanza su sesión de QA partiendo de esa,
 sin copiar carpetas a mano.
 
+> **Hecho (de la etapa 1): el edificio.** Arriba de la pantalla Pisos, el proyecto se ve como un **edificio en corte**:
+> un piso por PC que lo tiene (esta PC es la planta 1) y, abajo, la planta baja con el tablero del proyecto.
+> - En cada piso están los robots de su equipo, los mismos de la Oficina: los que trabajan flotan frente a su pantalla
+>   con la tarea que hacen; los demás descansan. Sin sesión en curso, descansa el equipo de la última.
+> - Un piso que espera a una persona late en ámbar; uno sin conexión queda apagado. Al costado, la sesión, su avance y
+>   la tarea del proyecto que el piso tiene tomada.
+> - Tocando un piso se abre su sesión (la de esta PC) o su Oficina (la de otra PC, por el puente).
+> - Qué muestra cada piso lo arma `panel/src/lib/floors-building.ts` (con su prueba); el dibujo es
+>   `panel/src/components/floors/Building.tsx`. Para eso el resumen de cada proyecto (`projectOverview`) ahora manda,
+>   por sesión en curso, el equipo (`roles`) y su tarea del proyecto (`projectTask`). Una PC con un opensoma anterior
+>   no los manda: se ven solo los robots que están trabajando.
+> - Lo de las otras PCs llega resumido cada 20 segundos: el detalle fino (cada paso de cada agente) está al entrar al
+>   piso. En el celular todavía no está.
+
 ### Etapa 3 · Tablero compartido (grande) — primera parte hecha
 
 El corazón de la propuesta.

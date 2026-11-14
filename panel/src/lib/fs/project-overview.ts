@@ -14,10 +14,16 @@ export type ProjectOverview = {
   /** La identidad compartida: igual en todas las PCs con el mismo repositorio. null: no se comparte. */
   shared?: { id: string; repo: string } | null;
   consumption: { tokens: number; calls: number; failed: number; byTool: { tool: string; tokens: number; calls: number }[] };
-  sessions: { total: number; active: number; done: number; withProblems: number; teams: string[] };
+  sessions: { total: number; active: number; done: number; withProblems: number; teams: string[]; last?: { roles?: { id: string; tool: string | null }[] } | null };
   tasks: { done: number; total: number };
   attention: { kind: string; run: string; title: string; text: string; at: string }[];
-  current: { id: string; title: string; team: string | null; status: string; startedAt: string; tasksDone: number; tasksTotal: number; working: string[] }[];
+  current: { id: string; title: string; team: string | null; status: string; startedAt: string; tasksDone: number; tasksTotal: number;
+    /** Quién trabaja ahora (un opensoma anterior manda solo el nombre del rol) */
+    working: ({ role: string; tool: string; task: string | null; since: string } | string)[];
+    /** El equipo de la sesión y la tarea del tablero del proyecto que trabaja (un opensoma anterior no los manda) */
+    roles?: { id: string; tool: string | null }[];
+    projectTask?: { id: string; title: string | null } | null;
+  }[];
   lastAt: string | null;
 };
 

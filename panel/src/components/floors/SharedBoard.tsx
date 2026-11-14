@@ -24,7 +24,7 @@ import { dateLocale, tr } from "@/i18n/text";
  */
 const card = "rounded-container border border-line bg-panel";
 
-async function call(body?: Record<string, unknown>): Promise<Board> {
+export async function call(body?: Record<string, unknown>): Promise<Board> {
   const r = await fetch("/api/shared-board", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
   const data = await r.json().catch(() => null);
   if (!r.ok) throw new Error(data?.message ?? tr("No se pudo leer"));
@@ -81,7 +81,7 @@ export function SharedBoard() {
   if (!data || !data.shared) return null; // sin repositorio remoto ya lo avisa la pantalla
 
   return (
-    <section className={cn(card)} aria-label={tr("El trabajo del proyecto")}>
+    <section id="trabajo-del-proyecto" className={cn(card)} aria-label={tr("El trabajo del proyecto")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <span className="text-ink-muted">
           <ListTodo size={16} aria-hidden />

@@ -7,7 +7,9 @@ import { AlertTriangle, Building2, CircleDot, Layers, MonitorSmartphone, Users }
 import { Loading } from "@/components/feedback/Loading";
 import { RunStatusBadge } from "@/components/runs/run-parts";
 import { floorsOfProject, type FloorInput, type FloorRow } from "@/lib/floors-project";
-import { SharedBoard } from "./SharedBoard";
+import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
+import { Building } from "./Building";
+import { buildingLevels } from "@/lib/floors-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
 import { useCada } from "@/lib/live/live";
 import { studioPisos, type Piso } from "@/lib/studio";
@@ -71,6 +73,9 @@ export function ProjectFloorsPage() {
   // Lo de las otras PCs no avisa cuando cambia: se pregunta cada tanto (va por el puente, no conviene más seguido)
   const others = useQuery({ queryKey: ["pisos", "otros"], queryFn: readOthers, refetchInterval: 20_000, enabled: inStudio });
 
+  // El tablero del proyecto (la misma consulta que su sección): qué tarea tiene tomada cada piso y la planta baja
+  const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => readSharedBoard(), refetchInterval: 30_000 });
+
   if (mine.isLoading || local.isLoading) {
     return (
       <div className="p-6">
@@ -85,6 +90,9 @@ export function ProjectFloorsPage() {
   ]);
   const t = summary.totals;
   const otherCount = others.data?.floors.length ?? 0;
+  const tasks = board.data?.shared ? board.data.tasks : [];
+  const levels = buildingLevels(summary.withProject, tasks, board.data?.floor ?? null);
+  const count = (status: string) => tasks.filter((x) => x.status === status).length;
 
   return (
     <div className="h-full overflow-auto">
@@ -111,6 +119,9 @@ export function ProjectFloorsPage() {
                 : tr("Para ver tus otras PCs, entrá con el mismo email en cada una: Configuración → Mobile → «Tu cuenta de opensoma»."))}
           </Notice>
         ) : null}
+
+        {/* El edificio: un piso por PC, con su equipo trabajando */}
+        {levels.length ? <Building levels={levels} repo={shared?.repo ?? null} board={board.data?.shared ? { todo: count("todo"), doing: count("doing"), done: count("done") } : null} boardHref="#trabajo-del-proyecto" /> : null}
 
         {/* La suma de todos los pisos que tienen este proyecto */}
         <section className={cn(card, "grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4")} aria-label={tr("El proyecto, sumando todas las PCs")}>
@@ -237,7 +248,7 @@ function FloorCard({ row }: { row: FloorRow }) {
                     <span className="tabular-nums">{c.tasksTotal ? tr("{a} de {b} tareas", { a: c.tasksDone, b: c.tasksTotal }) : tr("Planificando")}</span>
                     {c.working.length ? (
                       <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                        <Users size={12} aria-hidden /> {c.working.join(", ")}
+                        <Users size={12} aria-hidden /> {c.working.map((w) => (typeof w === "string" ? w : w.role)).join(", ")}
                       </span>
                     ) : null}
                   </span>

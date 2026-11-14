@@ -162,6 +162,20 @@ Let a session on one PC **start from** one that finished on another.
 *Done when:* office A finishes the backend, publishes it, and office B launches its QA session starting from it, without
 copying folders by hand.
 
+> **Done (from stage 1): the building.** At the top of the Pisos screen, the project is shown as a **building in
+> cross-section**: one floor per PC that has it (this PC is floor 1) and, below, the ground floor with the project board.
+> - Each floor has the robots of its team, the same as in the Office: the ones working float in front of their screen
+>   with the task they are doing; the rest are resting. With no session in progress, the team of the last one rests.
+> - A floor waiting for a person pulses in amber; an offline one stays dark. On the side, the session, its progress
+>   and the project task the floor has taken.
+> - Clicking a floor opens its session (this PC's) or its Office (another PC's, through the bridge).
+> - What each floor shows is built by `panel/src/lib/floors-building.ts` (with its test); the drawing is
+>   `panel/src/components/floors/Building.tsx`. For that, each project's summary (`projectOverview`) now sends, per
+>   session in progress, the team (`roles`) and its project task (`projectTask`). A PC with an earlier opensoma does
+>   not send them: only the robots that are working are shown.
+> - What comes from other PCs arrives summarized every 20 seconds: the fine detail (each step of each agent) is seen
+>   on entering the floor. It is not on the phone yet.
+
 ### Stage 3 · Shared board (large) — first part done
 
 The heart of the proposal.

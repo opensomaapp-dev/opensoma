@@ -169,5 +169,22 @@
   "no se pudo dar por terminada ({error}): terminala desde Pisos": "couldn't be marked finished ({error}): finish it from Pisos",
   "al terminar, se da por hecha sola": "on finishing, it is marked done on its own",
   "{task} se dio por terminada en el tablero del proyecto: las otras PCs ya lo ven": "{task} was marked finished on the project board: the other PCs can see it now",
-  "{task} no se pudo dar por terminada en el tablero del proyecto": "{task} couldn't be marked finished on the project board"
+  "{task} no se pudo dar por terminada en el tablero del proyecto": "{task} couldn't be marked finished on the project board",
+  "El edificio del proyecto: un piso por PC": "The project building: one floor per PC",
+  "El edificio del proyecto": "The project building",
+  "{n, plural, one {# piso} other {# pisos}}": "{n, plural, one {# floor} other {# floors}}",
+  "Planta baja · El trabajo del proyecto": "Ground floor · The project's work",
+  "por hacer": "to do",
+  "terminadas": "finished",
+  "Las tareas grandes del proyecto, para repartir entre los pisos": "The project's big tasks, to split across the floors",
+  "sin conexión": "offline",
+  "te espera": "waiting for you",
+  "en reposo": "idle",
+  "Esta PC no está conectada": "This PC is not connected",
+  "El equipo está trabajando (esta PC todavía no informa quiénes)": "The team is working (this PC doesn't report who yet)",
+  "Sin sesiones todavía en este piso": "No sessions on this floor yet",
+  "{role} está trabajando{task}": "{role} is working{task}",
+  "{role} descansa": "{role} is resting",
+  "No se sabe qué está haciendo": "Unknown what it is doing",
+  "La tarea del proyecto que tiene tomada este piso": "The project task this floor has taken"
 }

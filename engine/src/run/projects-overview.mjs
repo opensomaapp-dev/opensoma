@@ -86,6 +86,9 @@ function projectRuns(root) {
       updatedAt: s.updatedAt ?? s.createdAt,
       tasksDone: tasks.filter((t) => t.status === "done").length,
       tasksTotal: tasks.length,
+      // El equipo de la sesión (rol y herramienta) y la tarea del tablero del proyecto que trabaja: para el edificio de Pisos
+      roles: (Array.isArray(s.teamSnapshot?.roles) ? s.teamSnapshot.roles : []).slice(0, 24).map((r) => ({ id: String(r.id), tool: r.tool ?? null })),
+      projectTask: s.projectTask?.id ? { id: String(s.projectTask.id), title: s.projectTask.title ?? null } : null,
       // En curso: tareas trabajándose y quién está trabajando (para seguir la sesión desde el inicio)
       ...(active ? { tasksRunning: tasks.filter((t) => t.status === "running").length, working: workingNow(join(dir, id)) } : {}),
     });
@@ -238,7 +241,7 @@ export function projectOverview(root, { days = 30, now = new Date() } = {}) {
     // Las sesiones trabajando ahora (una por proyecto, salvo que se lancen varias): su avance y quién trabaja
     current: runs
       .filter((r) => r.active)
-      .map((r) => ({ id: r.id, title: r.title, team: r.team, status: r.status, startedAt: r.createdAt, tasksDone: r.tasksDone, tasksRunning: r.tasksRunning ?? 0, tasksTotal: r.tasksTotal, working: r.working ?? [] })),
+      .map((r) => ({ id: r.id, title: r.title, team: r.team, status: r.status, startedAt: r.createdAt, tasksDone: r.tasksDone, tasksRunning: r.tasksRunning ?? 0, tasksTotal: r.tasksTotal, working: r.working ?? [], roles: r.roles, projectTask: r.projectTask })),
     lastAt,
   };
 }

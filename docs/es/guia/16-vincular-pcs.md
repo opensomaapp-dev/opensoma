@@ -147,6 +147,12 @@ su repositorio remoto; la carpeta puede llamarse distinto en cada una). Abrí el
 Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo aparece esta PC: opensoma no tiene cómo
 reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
 
+**El edificio.** Arriba de **Pisos** el proyecto se ve como un edificio: cada PC es un piso (esta es el 1). En cada
+piso están los robots de su equipo: los que trabajan flotan frente a su pantalla, los demás descansan. Si un piso late
+en ámbar, está esperando a una persona; si está apagado, esa PC no está conectada. Al costado ves su sesión, cuánto
+avanzó y qué tarea del proyecto tiene tomada. Tocá un piso para entrar a su sesión. La planta baja es el tablero del
+proyecto.
+
 **Repartir el trabajo entre las PCs.** En **Pisos**, la sección **El trabajo del proyecto** es un tablero que ven todas
 las PCs con este repositorio. Creá ahí las tareas grandes (una por parte del proyecto). Antes de empezar una, apretá
 **Tomar**: queda a nombre de esa PC y las demás la ven «en curso», así nadie hace lo mismo. Al terminar, **Terminar**.

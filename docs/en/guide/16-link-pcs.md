@@ -154,6 +154,11 @@ repository's address; the folder may have a different name on each). Open the pr
 If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
 recognise it on another. And if a PC says it has an earlier opensoma version, update it.
 
+**The building.** At the top of **Pisos** the project is shown as a building: each PC is a floor (this one is 1). Each
+floor has its team's robots: the ones working float in front of their screen, the rest are resting. If a floor pulses
+in amber, it is waiting for a person; if it is dark, that PC is not connected. On the side you see its session, how far
+it got and which project task it has taken. Click a floor to enter its session. The ground floor is the project board.
+
 **Split the work between the PCs.** In **Pisos**, the **El trabajo del proyecto** (The project's work) section is a
 board every PC with this repository sees. Create the big tasks there (one per part of the project). Before starting
 one, press **Tomar** (Take): it stays under that PC and the others see it "in progress", so nobody does the same. When

@@ -59,7 +59,7 @@ Las rutas del motor son desde `engine/`.
 | Servidor del panel (lee el proyecto) | `panel/src/lib/fs/*-fs.ts` (importa el motor con `@opensoma/*` → `engine/src/*`) |
 | opensoma: proceso principal / IPC | `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/lib/` |
 | El celular y el puente | `mobile/app/src/`, `desktop/lib/mobile.cjs` (lista cerrada `allowed()`), `mobile/bridge/src/` |
-| Un proyecto en varias PCs (qué proyecto es el mismo, quién hizo qué, la pantalla Pisos, publicar una sesión y traerla en otra PC, el tablero compartido) | `engine/src/lib/shared-project.mjs`, `recordPersonAction` en `engine/src/run/engine.mjs`, `engine/src/run/relay.mjs`, `engine/src/board/shared.mjs` (el tablero del proyecto), `engine/src/run/project-task.mjs` (una sesión atada a una de sus tareas), `panel/src/lib/who.ts`, `panel/src/components/floors/`, [doc 18](docs/es/arquitectura/18-propuesta-varias-oficinas.md) |
+| Un proyecto en varias PCs (qué proyecto es el mismo, quién hizo qué, la pantalla Pisos, publicar una sesión y traerla en otra PC, el tablero compartido) | `engine/src/lib/shared-project.mjs`, `recordPersonAction` en `engine/src/run/engine.mjs`, `engine/src/run/relay.mjs`, `engine/src/board/shared.mjs` (el tablero del proyecto), `engine/src/run/project-task.mjs` (una sesión atada a una de sus tareas), `panel/src/lib/who.ts`, `panel/src/components/floors/` (con el edificio: `Building.tsx` y `panel/src/lib/floors-building.ts`), [doc 18](docs/es/arquitectura/18-propuesta-varias-oficinas.md) |
 
 **Agregar una herramienta de IA nueva** es una entrada en el catálogo `engine/src/tools/catalog.mjs` (la corre el
 adaptador genérico como experimental). Pasarla a adaptador propio toca muchos lugares: seguí el checklist de
