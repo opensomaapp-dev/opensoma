@@ -1,7 +1,7 @@
 # Proposal: one project, several offices
 
-> **Status: in progress.** Stages **0, 1 and 2 are done** and **3 is halfway** (November 2026); from 4 onwards, not
-> implemented. When a stage
+> **Status: in progress.** Stages **0, 1 and 2 are done**, and **3 and 4 are halfway** (November 2026); from 5 onwards,
+> not implemented. When a stage
 > is implemented, its section becomes a description of what was built.
 
 ## The idea
@@ -211,10 +211,10 @@ The heart of the proposal.
 > **Pending in this stage:**
 > - Notify through the bridge that the board changed (today each PC asks every 30 seconds). It requires changing and
 >   publishing the bridge.
-> - Tie a session to a project task: launch it from the task and have it mark it on finishing.
 > - Keep changes made offline to push them on return.
 > - Shared memory.
-> - Try the custom references against GitHub, GitLab and Bitbucket.
+> - Try the custom references against GitLab and Bitbucket (against **GitHub it was already tried** with a real
+>   project: creating, taking and finishing a task from a session).
 
 - **Where it lives.** In the repository, in a reference of its own (`refs/opensoma/tablero`). Since each task is already
   a file, two offices touching different tasks merge without conflict.
@@ -231,7 +231,27 @@ The heart of the proposal.
 *Done when:* two offices see the same project board, neither takes the other's task, and with the connection down each
 keeps going and catches up when it returns.
 
-### Stage 4 · Splitting the work: fronts and director (large)
+### Stage 4 · Splitting the work: fronts and director (large) — first part done
+
+> **Done: fronts, on the project board.** There is no separate list: each task of the shared board **is** a front
+> (`engine/src/board/shared.mjs`).
+> - Each task can say **which ones it depends on** (`dependsOn`), **which PC it belongs to** (`assignedTo`) and **what
+>   it delivers** (`deliverables`). Dependencies must exist and cannot form a cycle.
+> - A task **cannot be taken** while any of its dependencies is not finished, nor from a PC that is not the assigned
+>   one. The engine decides when pushing the change, so it holds for every PC.
+> - **The program** is computed when reading the board (`withProgram`): for each task, which ones it waits for, which
+>   ones it blocks and its place in the **integration order** (first what depends on nothing). It is the basis of
+>   stage 5.
+> - In the panel (El trabajo del proyecto section): when creating or editing a task you choose its dependencies, the
+>   PC and what it delivers; each task shows "Espera a P-1", "Le toca a PC-X" and "Bloquea a P-3"; columns follow the
+>   program order.
+> - A session launched from a front gets in its order what it must deliver and what the fronts it depends on left
+>   (their deliverable, session and branch).
+>
+> **Pending in this stage:**
+> - The **director**: a team of agents splitting a big request into fronts and proposing them, for a person to
+>   approve before they enter the board.
+> - Contracts between fronts as linked specifications (today they are written in "what it delivers").
 
 - **Front**: a part of the project with its scope, its deliverables, which other fronts it depends on and the
   **contracts** with them (the specifications, already in git).

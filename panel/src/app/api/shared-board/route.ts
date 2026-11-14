@@ -25,9 +25,11 @@ export async function GET(req: Request) {
 }
 
 const id = z.string().regex(/^P-\d{1,6}$/, tr("Tarea inválida"));
+// Lo del frente: de qué depende, a qué PC le toca y qué entrega
+const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional() };
 const schema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("create"), title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200), description: z.string().max(8000).nullable().optional() }),
-  z.object({ op: z.literal("edit"), id, title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200).optional(), description: z.string().max(8000).nullable().optional() }),
+  z.object({ op: z.literal("create"), title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200), description: z.string().max(8000).nullable().optional(), ...front }),
+  z.object({ op: z.literal("edit"), id, title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200).optional(), description: z.string().max(8000).nullable().optional(), ...front }),
   z.object({ op: z.literal("claim"), id, run: z.string().regex(/^[\w-]{4,64}$/).nullable().optional() }),
   z.object({ op: z.literal("release"), id, force: z.boolean().optional() }),
   z.object({ op: z.literal("finish"), id, note: z.string().max(2000).nullable().optional() }),

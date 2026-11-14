@@ -159,6 +159,11 @@ las PCs con este repositorio. Creá ahí las tareas grandes (una por parte del p
 Si dos PCs la toman al mismo tiempo, gana la primera y la otra recibe el aviso. Sin conexión se ve la última copia,
 pero no se puede cambiar. Se actualiza solo cada 30 segundos.
 
+**Ordenar el trabajo: qué depende de qué.** Al crear una tarea (o con el lápiz, para editarla) podés decir **de cuáles
+depende**, **a qué PC le toca** y **qué entrega**. Una tarea que depende de otra muestra «Espera a P-1» y no se puede
+tomar hasta que esa termine; una asignada a otra PC muestra «Le toca a …» y solo esa PC la toma. Así armás el plan del
+proyecto una vez y cada PC ve qué puede empezar ya y qué está frenando a quién.
+
 **Lanzar una sesión desde una tarea.** En la tarea, apretá **Lanzar sesión**: se abre Sesiones con la tarea ya elegida.
 Si no escribís una orden, la orden es la tarea. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
 se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese

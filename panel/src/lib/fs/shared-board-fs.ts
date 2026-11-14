@@ -14,6 +14,14 @@ export type SharedTask = {
   id: string;
   title: string;
   description: string | null;
+  /** El frente: de qué otras depende, a qué PC le toca y qué entrega */
+  dependsOn?: string[];
+  assignedTo?: string | null;
+  deliverables?: string | null;
+  /** El programa (lo calcula el motor al leer): a cuáles espera, a cuáles bloquea y su lugar en el orden de integración */
+  waitingFor?: string[];
+  blocks?: string[];
+  order?: number;
   status: "todo" | "doing" | "done";
   createdAt: string | null;
   createdBy: SharedPerson;
@@ -58,14 +66,16 @@ const OPS = {
 export type SharedOp = keyof typeof OPS;
 
 /** Un cambio en el tablero del proyecto (lo sube al remoto). El autor sale del pedido, no lo elige la pantalla. */
-export async function sharedBoardOp(op: SharedOp, input: { id?: string; title?: string; description?: string | null; note?: string | null; force?: boolean; run?: string | null }, who: Who) {
+export async function sharedBoardOp(op: SharedOp, input: { id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; note?: string | null; force?: boolean; run?: string | null },
+  who: Who,
+) {
   const by = { account: who.account, floor: floorOf(who) };
   const root = getProjectRoot();
   const args: unknown[] =
     op === "create"
-      ? [root, { title: input.title, description: input.description ?? null, by }]
+      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, by }]
       : op === "edit"
-        ? [root, input.id, { title: input.title, description: input.description }]
+        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
         : op === "claim"
           ? [root, input.id, { by, run: input.run ?? null }]
           : op === "release"

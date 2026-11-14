@@ -148,7 +148,7 @@ export function ProjectFloorsPage() {
         ) : null}
 
         {/* El trabajo del proyecto: el tablero que comparten todas las PCs */}
-        <SharedBoard />
+        <SharedBoard floors={(others.data?.floors ?? []).map((f) => f.name)} />
 
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">

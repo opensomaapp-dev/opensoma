@@ -165,6 +165,12 @@ one, press **Tomar** (Take): it stays under that PC and the others see it "in pr
 done, **Terminar** (Finish). If two PCs take it at the same time, the first wins and the other gets the notice.
 Offline you see the last copy, but cannot change it. It refreshes on its own every 30 seconds.
 
+**Order the work: what depends on what.** When creating a task (or with the pencil, to edit it) you can say **which
+ones it depends on**, **which PC it belongs to** and **what it delivers**. A task that depends on another shows "Espera
+a P-1" (Waiting for P-1) and cannot be taken until that one finishes; one assigned to another PC shows "Le toca a …"
+and only that PC takes it. This way you lay out the project plan once and each PC sees what it can start now and what
+is holding whom.
+
 **Launch a session from a task.** On the task, press **Lanzar sesión** (Launch session): Sesiones opens with the task
 already chosen. If you don't write an order, the order is the task. On launch, this PC takes the task, and when the
 session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and

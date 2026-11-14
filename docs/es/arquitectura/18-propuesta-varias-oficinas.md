@@ -1,7 +1,7 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: en marcha.** Las etapas **0, 1 y 2 están hechas** y la **3 por la mitad** (noviembre de 2026); de la 4 en
-> adelante, sin implementar.
+> **Estado: en marcha.** Las etapas **0, 1 y 2 están hechas**, y la **3 y la 4 por la mitad** (noviembre de 2026); de
+> la 5 en adelante, sin implementar.
 > Cuando se implementa una etapa, su sección pasa a describir lo hecho.
 
 ## La idea
@@ -206,10 +206,10 @@ El corazón de la propuesta.
 >
 > **Pendiente de esta etapa:**
 > - Avisar por el puente que el tablero cambió (hoy cada PC pregunta cada 30 segundos). Pide cambiar y publicar el puente.
-> - Atar una sesión a una tarea del proyecto: lanzarla desde la tarea y que al terminar la marque sola.
 > - Guardar cambios hechos sin conexión para subirlos al volver.
 > - La memoria compartida.
-> - Probar las referencias propias contra GitHub, GitLab y Bitbucket.
+> - Probar las referencias propias contra GitLab y Bitbucket (contra **GitHub ya se probó** con un proyecto real:
+>   crear, tomar y terminar una tarea desde una sesión).
 
 - **Dónde vive.** En el repositorio, en una referencia propia (`refs/opensoma/tablero`). Como cada tarea ya es un
   archivo, dos oficinas que tocan tareas distintas se juntan sin conflicto.
@@ -226,7 +226,26 @@ El corazón de la propuesta.
 *Listo cuando:* dos oficinas ven el mismo tablero del proyecto, ninguna toma la tarea de la otra, y con la conexión
 cortada cada una sigue y se pone al día al volver.
 
-### Etapa 4 · Reparto del trabajo: frentes y director (grande)
+### Etapa 4 · Reparto del trabajo: frentes y director (grande) — primera parte hecha
+
+> **Hecho: los frentes, en el tablero del proyecto.** No hay una lista aparte: cada tarea del tablero compartido **es**
+> un frente (`engine/src/board/shared.mjs`).
+> - Cada tarea puede decir **de cuáles depende** (`dependsOn`), **a qué PC le toca** (`assignedTo`) y **qué entrega**
+>   (`deliverables`). Las dependencias tienen que existir y no pueden cerrar un círculo.
+> - **No se toma** una tarea mientras alguna de sus dependencias no esté terminada, ni desde una PC que no es la
+>   asignada. Lo decide el motor al subir el cambio, así vale para todas las PCs.
+> - **El programa** se calcula al leer el tablero (`withProgram`): para cada tarea, a cuáles espera, a cuáles bloquea
+>   y su lugar en el **orden de integración** (primero lo que no depende de nada). Es la base de la etapa 5.
+> - En el panel (sección El trabajo del proyecto): al crear o editar una tarea se eligen sus dependencias, la PC y lo
+>   que entrega; cada tarea muestra «Espera a P-1», «Le toca a PC-X» y «Bloquea a P-3»; las columnas van en el orden
+>   del programa.
+> - Una sesión lanzada desde un frente recibe en su orden lo que tiene que entregar y lo que dejaron los frentes de
+>   los que depende (su entrega, su sesión y su rama).
+>
+> **Pendiente de esta etapa:**
+> - El **director**: que un equipo de agentes parta un pedido grande en frentes y los proponga, para que una persona
+>   los apruebe antes de que entren al tablero.
+> - Los contratos entre frentes como especificaciones enlazadas (hoy van escritos en «qué entrega»).
 
 - **Frente**: una parte del proyecto con su alcance, sus entregables, de qué otros frentes depende y los **contratos**
   con ellos (las especificaciones, que ya están en git).

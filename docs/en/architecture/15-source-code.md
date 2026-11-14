@@ -52,7 +52,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `recovery.mjs` | Diagnosis of a halted session and how to unblock it |
 | `relay.mjs` | Hand-off between PCs: publish a finished session to the remote repository (its branch and `refs/opensoma/sesiones/<id>`), list the published ones and bring one to start from it (`publishRun`, `listPublished`, `bringRun`). See [18](18-multi-office-proposal.md) |
 | `project-task.mjs` | A session tied to a task of the project board: the task that arrives on launch (`OPENSOMA_RUN_PROJECT_TASK`) and, when the session finishes, marking it done on the shared board (`closeProjectTask`, called by the runner) |
-| `../board/shared.mjs` | The project board, shared between PCs through the remote repository (`refs/opensoma/tablero`): create, take, release, finish. Each change is pushed without forcing and, if another PC pushed first, it is applied again on the new state |
+| `../board/shared.mjs` | The project board, shared between PCs through the remote repository (`refs/opensoma/tablero`): create, take, release, finish. Each change is pushed without forcing and, if another PC pushed first, it is applied again on the new state. Each task is a **front**: which ones it depends on, which PC it belongs to and what it delivers; `withProgram` computes what waits for what and the integration order |
 | `dispatch.mjs`, `dispatch-suggest.mjs` | Dispatcher: whose turn a request from the person is |
 | `questions.mjs` | An agent's questions to the person (the app or the phone answers them) |
 | `handoff.mjs` | Take control of a step and give it back |

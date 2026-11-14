@@ -75,9 +75,20 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
             ? tr("La tarea {id} ya está terminada.", { id: projectTask })
             : taskFromOther
               ? tr("La tarea {id} ya la tomó {who}.", { id: projectTask, who: task.claim?.floor ?? tr("otra PC") })
-              : null;
+              : task.waitingFor?.length
+                ? tr("La tarea {id} espera a {ids}: tienen que terminar antes.", { id: projectTask, ids: task.waitingFor.join(", ") })
+                : task.assignedTo && task.assignedTo !== board.data?.floor
+                  ? tr("La tarea {id} le toca a {pc}.", { id: projectTask, pc: task.assignedTo })
+                  : null;
   // Sin escribir nada, la orden es la tarea misma
-  const taskOrder = task ? tr("Tarea {id} del proyecto: {title}", { id: task.id, title: task.title }) + (task.description ? "\n\n" + task.description : "") : "";
+  // Con lo que tiene que entregar y lo que ya dejaron los frentes de los que depende (su sesión y su rama)
+  const taskDeps = (task?.dependsOn ?? []).map((d) => board.data?.tasks.find((t) => t.id === d)).filter((t) => t !== undefined);
+  const taskOrder = task
+    ? tr("Tarea {id} del proyecto: {title}", { id: task.id, title: task.title }) +
+      (task.description ? "\n\n" + task.description : "") +
+      (task.deliverables ? "\n\n" + tr("Qué hay que entregar: {text}", { text: task.deliverables }) : "") +
+      (taskDeps.length ? "\n\n" + tr("Se apoya en estos trabajos ya terminados del proyecto:") + taskDeps.map((d) => `\n- ${d.id} ${d.title}${d.deliverables ? ` — ${d.deliverables}` : ""}${d.note ? ` (${d.note})` : ""}`).join("") : "")
+    : "";
   const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
   // Sesiones publicadas por otras PCs (se buscan en el repositorio remoto recién cuando la persona lo pide: tarda)
   const queryClient = useQueryClient();

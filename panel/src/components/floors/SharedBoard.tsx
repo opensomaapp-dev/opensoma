@@ -4,12 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Hand, ListTodo, Play, Plus, RotateCcw, Trash2, Undo2, WifiOff } from "lucide-react";
+import { Check, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Trash2, Undo2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { Textarea } from "@/components/ui/textarea";
+import { Markdown } from "@/components/board/Markdown";
 import { Loading } from "@/components/feedback/Loading";
 import type { SharedBoard as Board, SharedOp, SharedTask } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
@@ -20,9 +22,13 @@ import { dateLocale, tr } from "@/i18n/text";
  * repositorio remoto). Acá van los trabajos grandes, los que se reparten: cada PC los ve, **toma** uno para que otra no
  * haga lo mismo, y lo da por terminado. No es el tablero de una sesión (ese sigue en «Avance»).
  *
- * Etapa 3 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md).
+ * Cada tarea es un **frente** del proyecto: puede depender de otras (no se toma hasta que terminen), estar asignada a
+ * una PC (solo esa la toma) y decir qué entrega. Con eso se ve el programa: qué espera a qué y qué bloquea a quién.
+ *
+ * Etapas 3 y 4 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md).
  */
 const card = "rounded-container border border-line bg-panel";
+const select = "h-control rounded border border-line-strong bg-surface px-2 text-ui text-ink";
 
 export async function call(body?: Record<string, unknown>): Promise<Board> {
   const r = await fetch("/api/shared-board", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
@@ -38,14 +44,17 @@ const ago = (iso: string | null) => {
 };
 const who = (p: { account: string | null; floor: string | null } | null) => p?.floor ?? p?.account ?? tr("otra PC");
 
-export function SharedBoard() {
+type Draft = { id: string | null; title: string; description: string; deliverables: string; assignedTo: string; dependsOn: string[] };
+const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", assignedTo: "", dependsOn: [] };
+
+/** @param floors  los nombres de las otras PCs de la cuenta (para asignarles un frente) */
+export function SharedBoard({ floors = [] }: { floors?: string[] }) {
   const queryClient = useQueryClient();
   // Los cambios de otras PCs no avisan: se vuelve a preguntar cada tanto (habla con el repositorio remoto)
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 30_000 });
   const [busy, setBusy] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  // El formulario: para una tarea nueva (id null) o para editar una
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   async function run(op: SharedOp, input: Record<string, unknown> = {}, ok?: string) {
     setBusy(`${op}:${String(input.id ?? "")}`);
@@ -65,8 +74,10 @@ export function SharedBoard() {
 
   const data = board.data;
   const tasks = data?.tasks ?? [];
-  const todo = tasks.filter((t) => t.status === "todo");
-  const doing = tasks.filter((t) => t.status === "doing");
+  // En el orden del programa: primero lo que no depende de nada
+  const byOrder = (a: SharedTask, b: SharedTask) => (a.order ?? 0) - (b.order ?? 0);
+  const todo = tasks.filter((t) => t.status === "todo").sort(byOrder);
+  const doing = tasks.filter((t) => t.status === "doing").sort(byOrder);
   const done = tasks.filter((t) => t.status === "done").sort((a, b) => String(b.doneAt ?? "").localeCompare(String(a.doneAt ?? "")));
   const donePaged = usePaged(done, 6);
   const todoPaged = usePaged(todo, 8);
@@ -80,6 +91,19 @@ export function SharedBoard() {
   }
   if (!data || !data.shared) return null; // sin repositorio remoto ya lo avisa la pantalla
 
+  // Las PCs a las que se puede asignar: esta, las otras de la cuenta y las que ya figuran en el tablero
+  const pcs = [...new Set([data.floor, ...floors, ...tasks.flatMap((t) => [t.assignedTo, t.claim?.floor ?? null])].filter((x): x is string => Boolean(x)))];
+  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [] });
+  const off = busy !== null || data.offline;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draft) return;
+    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn };
+    const ok = draft.id ? await run("edit", { id: draft.id, ...input }, tr("{id} guardada", { id: draft.id })) : await run("create", input, tr("Tarea creada: ya la ven las otras PCs"));
+    if (ok) setDraft(null);
+  }
+
   return (
     <section id="trabajo-del-proyecto" className={cn(card)} aria-label={tr("El trabajo del proyecto")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
@@ -88,9 +112,9 @@ export function SharedBoard() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold text-ink">{tr("El trabajo del proyecto")}</h2>
-          <p className="text-meta text-ink-muted">{tr("Lo ven todas las PCs que tienen este repositorio. Tomá una tarea antes de empezarla, así otra PC no hace lo mismo.")}</p>
+          <p className="text-meta text-ink-muted">{tr("Lo ven todas las PCs que tienen este repositorio. Cada tarea es un frente: decí de cuáles depende y a qué PC le toca, y tomala antes de empezarla.")}</p>
         </div>
-        <Button type="button" variant="secondary" onClick={() => setAdding((v) => !v)}>
+        <Button type="button" variant="secondary" onClick={() => setDraft((d) => (d && !d.id ? null : { ...emptyDraft }))}>
           <Plus aria-hidden /> {tr("Nueva tarea")}
         </Button>
       </div>
@@ -105,25 +129,58 @@ export function SharedBoard() {
         </p>
       ) : null}
 
-      {adding ? (
-        <form
-          className="flex flex-col gap-2 border-b border-line px-4 py-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await run("create", { title, description: description.trim() || null }, tr("Tarea creada: ya la ven las otras PCs"))) {
-              setTitle("");
-              setDescription("");
-              setAdding(false);
-            }
-          }}
-        >
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("Qué hay que hacer (ej. Backend de turnos)")} maxLength={200} autoFocus aria-label={tr("Título de la tarea")} />
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr("Detalle, si hace falta: alcance, de qué depende, dónde está la especificación")} rows={3} maxLength={8000} aria-label={tr("Detalle de la tarea")} />
+      {draft ? (
+        <form className="flex flex-col gap-3 border-b border-line px-4 py-3" onSubmit={save}>
+          {draft.id ? <p className="text-meta font-medium text-ink">{tr("Editar {id}", { id: draft.id })}</p> : null}
+          <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={tr("Qué hay que hacer (ej. Backend de turnos)")} maxLength={200} autoFocus aria-label={tr("Título de la tarea")} />
+          <Textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder={tr("Detalle, si hace falta: alcance, de qué depende, dónde está la especificación")} rows={3} maxLength={8000} aria-label={tr("Detalle de la tarea")} />
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="frente-entrega">{tr("Qué entrega")}</Label>
+              <Input id="frente-entrega" value={draft.deliverables} onChange={(e) => setDraft({ ...draft, deliverables: e.target.value })} placeholder={tr("Ej.: la API funcionando y su contrato en specs/turnos-api.md")} maxLength={2000} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="frente-pc">{tr("A qué PC le toca")}</Label>
+              <select id="frente-pc" className={select} value={draft.assignedTo} onChange={(e) => setDraft({ ...draft, assignedTo: e.target.value })}>
+                <option value="">{tr("A cualquiera (la que la tome primero)")}</option>
+                {pcs.map((p) => (
+                  <option key={p} value={p}>
+                    {p === data.floor ? tr("{pc} (esta PC)", { pc: p }) : p}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {tasks.some((t) => t.id !== draft.id) ? (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-ui font-medium text-ink">{tr("Depende de")}</legend>
+              <p className="text-meta text-ink-faint">{tr("No se va a poder tomar hasta que estas terminen.")}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {tasks
+                  .filter((t) => t.id !== draft.id)
+                  .map((t) => {
+                    const on = draft.dependsOn.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setDraft({ ...draft, dependsOn: on ? draft.dependsOn.filter((d) => d !== t.id) : [...draft.dependsOn, t.id] })}
+                        className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-meta", on ? "border-accent bg-accent-tint text-accent-text" : "border-line text-ink-muted hover:bg-surface-hover")}
+                      >
+                        <span className="font-mono">{t.id}</span>
+                        <span className="truncate">{t.title}</span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </fieldset>
+          ) : null}
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy !== null || title.trim().length < 3}>
-              {busy === "create:" ? tr("Guardando…") : tr("Crear")}
+            <Button type="submit" disabled={off || draft.title.trim().length < 3}>
+              {busy === "create:" || (draft.id && busy === `edit:${draft.id}`) ? tr("Guardando…") : draft.id ? tr("Guardar") : tr("Crear")}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+            <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
               {tr("Cancelar")}
             </Button>
           </div>
@@ -135,27 +192,39 @@ export function SharedBoard() {
       {tasks.length ? (
         <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
           <Column title={tr("Por hacer")} count={todo.length}>
-            {todoPaged.rows.map((t) => (
-              <TaskRow key={t.id} task={t}>
-                <Button type="button" variant="secondary" disabled={busy !== null || data.offline} onClick={() => void run("claim", { id: t.id }, tr("{id} es de esta PC", { id: t.id }))} title={tr("La marca como en curso en esta PC")}>
-                  <Hand aria-hidden /> {busy === `claim:${t.id}` ? tr("Tomando…") : tr("Tomar")}
-                </Button>
-                <LaunchLink id={t.id} disabled={data.offline} />
-                <IconAction label={tr("Quitar del tablero")} disabled={busy !== null || data.offline} onClick={() => void run("remove", { id: t.id })}>
-                  <Trash2 size={14} aria-hidden />
-                </IconAction>
-              </TaskRow>
-            ))}
+            {todoPaged.rows.map((t) => {
+              const waiting = t.waitingFor ?? [];
+              const forOther = Boolean(t.assignedTo && t.assignedTo !== data.floor);
+              const blocked = waiting.length > 0 || forOther;
+              return (
+                <TaskRow key={t.id} task={t} mine={data.floor}>
+                  {!blocked ? (
+                    <>
+                      <Button type="button" variant="secondary" disabled={off} onClick={() => void run("claim", { id: t.id }, tr("{id} es de esta PC", { id: t.id }))} title={tr("La marca como en curso en esta PC")}>
+                        <Hand aria-hidden /> {busy === `claim:${t.id}` ? tr("Tomando…") : tr("Tomar")}
+                      </Button>
+                      <LaunchLink id={t.id} disabled={data.offline} />
+                    </>
+                  ) : null}
+                  <IconAction label={tr("Editar")} disabled={off} onClick={() => edit(t)}>
+                    <Pencil size={14} aria-hidden />
+                  </IconAction>
+                  <IconAction label={tr("Quitar del tablero")} disabled={off} onClick={() => void run("remove", { id: t.id })}>
+                    <Trash2 size={14} aria-hidden />
+                  </IconAction>
+                </TaskRow>
+              );
+            })}
             <Pager {...todoPaged.pager} label={tr("Páginas de tareas por hacer")} className="px-3 py-2" />
           </Column>
           <Column title={tr("En curso")} count={doing.length}>
             {doing.map((t) => {
               const mine = Boolean(t.claim?.floor && t.claim.floor === data.floor);
               return (
-                <TaskRow key={t.id} task={t} detail={`${mine ? tr("En esta PC") : tr("La tiene {who}", { who: who(t.claim) })}${ago(t.claim?.at ?? null) ? ` · ${ago(t.claim?.at ?? null)}` : ""}`} tone={mine ? "accent" : undefined}>
+                <TaskRow key={t.id} task={t} mine={data.floor} detail={`${mine ? tr("En esta PC") : tr("La tiene {who}", { who: who(t.claim) })}${ago(t.claim?.at ?? null) ? ` · ${ago(t.claim?.at ?? null)}` : ""}`} tone={mine ? "accent" : undefined}>
                   {mine ? (
                     <>
-                      <Button type="button" variant="secondary" disabled={busy !== null || data.offline} onClick={() => void run("finish", { id: t.id }, tr("{id} terminada", { id: t.id }))}>
+                      <Button type="button" variant="secondary" disabled={off} onClick={() => void run("finish", { id: t.id }, tr("{id} terminada", { id: t.id }))}>
                         <Check aria-hidden /> {busy === `finish:${t.id}` ? tr("Guardando…") : tr("Terminar")}
                       </Button>
                       {t.claim?.run ? (
@@ -165,14 +234,17 @@ export function SharedBoard() {
                       ) : (
                         <LaunchLink id={t.id} disabled={data.offline} />
                       )}
-                      <IconAction label={tr("Soltarla (vuelve a «Por hacer»)")} disabled={busy !== null || data.offline} onClick={() => void run("release", { id: t.id })}>
+                      <IconAction label={tr("Editar")} disabled={off} onClick={() => edit(t)}>
+                        <Pencil size={14} aria-hidden />
+                      </IconAction>
+                      <IconAction label={tr("Soltarla (vuelve a «Por hacer»)")} disabled={off} onClick={() => void run("release", { id: t.id })}>
                         <Undo2 size={14} aria-hidden />
                       </IconAction>
                     </>
                   ) : (
                     <IconAction
                       label={tr("Soltarla a la fuerza (si esa PC ya no la está haciendo)")}
-                      disabled={busy !== null || data.offline}
+                      disabled={off}
                       onClick={() => {
                         if (window.confirm(tr("{id} la tiene {who}. ¿La soltás igual? Hacelo solo si esa PC ya no la está haciendo.", { id: t.id, who: who(t.claim) }))) void run("release", { id: t.id, force: true });
                       }}
@@ -186,8 +258,8 @@ export function SharedBoard() {
           </Column>
           <Column title={tr("Terminadas")} count={done.length}>
             {donePaged.rows.map((t) => (
-              <TaskRow key={t.id} task={t} detail={`${who(t.doneBy)}${ago(t.doneAt) ? ` · ${ago(t.doneAt)}` : ""}`} muted>
-                <IconAction label={tr("Volver a abrirla")} disabled={busy !== null || data.offline} onClick={() => void run("reopen", { id: t.id })}>
+              <TaskRow key={t.id} task={t} mine={data.floor} detail={`${who(t.doneBy)}${ago(t.doneAt) ? ` · ${ago(t.doneAt)}` : ""}`} muted>
+                <IconAction label={tr("Volver a abrirla")} disabled={off} onClick={() => void run("reopen", { id: t.id })}>
                   <RotateCcw size={14} aria-hidden />
                 </IconAction>
               </TaskRow>
@@ -211,14 +283,51 @@ function Column({ title, count, children }: { title: string; count: number; chil
   );
 }
 
-function TaskRow({ task, detail, tone, muted, children }: { task: SharedTask; detail?: string; tone?: "accent"; muted?: boolean; children: React.ReactNode }) {
+function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTask; /** el nombre de esta PC */ mine: string; detail?: string; tone?: "accent"; muted?: boolean; children: React.ReactNode }) {
+  // El detalle puede ser largo (se pega de una especificación): recortado, y entero al tocar «Ver todo»
+  const [open, setOpen] = useState(false);
+  const long = (task.description?.length ?? 0) > 180 || (task.description?.split("\n").length ?? 0) > 3;
+  const waiting = task.waitingFor ?? [];
+  const blocks = task.blocks ?? [];
   return (
     <li className="flex flex-col gap-1.5 border-t border-line px-4 py-2.5">
       <div className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0 font-mono text-[11px] text-ink-faint">{task.id}</span>
         <div className="min-w-0 flex-1">
           <p className={cn("text-ui", muted ? "text-ink-muted" : "text-ink")}>{task.title}</p>
-          {task.description ? <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-meta text-ink-muted">{task.description}</p> : null}
+          {task.description ? (
+            <div className="mt-0.5 text-meta text-ink-muted">
+              <div className={cn("[&_p]:my-0.5 [&_p]:text-meta", !open && long && "max-h-14 overflow-hidden")}>
+                <Markdown text={task.description} />
+              </div>
+              {long ? (
+                <button type="button" className="mt-0.5 text-accent hover:underline" onClick={() => setOpen((v) => !v)}>
+                  {open ? tr("Ver menos") : tr("Ver todo")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {task.deliverables ? (
+            <p className="mt-0.5 text-meta text-ink-muted">
+              <span className="font-medium text-ink">{tr("Entrega:")}</span> {task.deliverables}
+            </p>
+          ) : null}
+          {/* El programa: a qué espera, a quién le toca y a qué bloquea */}
+          {task.status !== "done" && (waiting.length || task.assignedTo || blocks.length) ? (
+            <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+              {waiting.length ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={tr("No se puede tomar hasta que terminen")}>
+                  <Hourglass size={11} aria-hidden /> {tr("Espera a {ids}", { ids: waiting.join(", ") })}
+                </span>
+              ) : null}
+              {task.assignedTo ? (
+                <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5", task.assignedTo === mine ? "border-accent text-accent-text" : "border-line text-ink-muted")}>
+                  <MonitorSmartphone size={11} aria-hidden /> {task.assignedTo === mine ? tr("Le toca a esta PC") : tr("Le toca a {pc}", { pc: task.assignedTo })}
+                </span>
+              ) : null}
+              {blocks.length ? <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-ink-muted">{tr("Bloquea a {ids}", { ids: blocks.join(", ") })}</span> : null}
+            </p>
+          ) : null}
           {detail ? <p className={cn("mt-0.5 text-meta", tone === "accent" ? "text-accent-text" : "text-ink-faint")}>{detail}</p> : null}
           {task.note ? <p className="mt-0.5 text-meta text-ink-muted">{task.note}</p> : null}
         </div>

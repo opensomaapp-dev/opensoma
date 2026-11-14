@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BOARD_REF, claimSharedTask, createSharedTask, editSharedTask, finishSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, sharedBoard } from "../src/board/shared.mjs";
+import { BOARD_REF, claimSharedTask, createSharedTask, editSharedTask, finishSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, sharedBoard, withProgram } from "../src/board/shared.mjs";
 
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
@@ -182,6 +182,52 @@ test("lo que no corresponde se rechaza con un mensaje claro; un tablero roto en 
     git(a, "push", "-q", "-f", "origin", `${git(a, "commit-tree", tree, "-m", "roto")}:${BOARD_REF}`);
     assert.deepEqual(sharedBoard(b).tasks, []);
     assert.equal(createSharedTask(b, { title: "De nuevo", by: B }).id, "P-1");
+  } finally {
+    clean(base);
+  }
+});
+
+// ── Frentes (etapa 4): dependencias, a qué PC le toca y el orden de integración
+
+test("el programa: a qué espera cada frente, a cuál bloquea y en qué orden se integra", () => {
+  const t = (id, status, dependsOn = []) => ({ id, title: id, status, dependsOn });
+  const p = Object.fromEntries(withProgram([t("P-1", "done"), t("P-2", "doing", ["P-1"]), t("P-3", "todo", ["P-1", "P-2"]), t("P-4", "todo"), t("P-5", "todo", ["P-3", "P-99"])]).map((x) => [x.id, x]));
+  assert.deepEqual(p["P-2"].waitingFor, [], "lo que ya terminó no se espera");
+  assert.deepEqual(p["P-3"].waitingFor, ["P-2"]);
+  assert.deepEqual(p["P-5"].waitingFor, ["P-3"], "una dependencia que ya no existe no frena");
+  assert.deepEqual([p["P-1"].blocks, p["P-2"].blocks, p["P-3"].blocks], [[], ["P-3"], ["P-5"]], "una terminada ya no bloquea a nadie");
+  assert.deepEqual([p["P-1"].order, p["P-4"].order, p["P-2"].order, p["P-3"].order, p["P-5"].order], [1, 2, 3, 4, 5], "primero lo que no depende de nada");
+  // Un círculo (no debería llegar a guardarse) no cuelga el cálculo
+  assert.equal(withProgram([t("P-1", "todo", ["P-2"]), t("P-2", "todo", ["P-1"])]).length, 2);
+});
+
+test("un frente no se toma hasta que termine aquello de lo que depende, ni desde una PC que no es la asignada", () => {
+  const { base, a, b } = twoOffices();
+  try {
+    createSharedTask(a, { title: "Backend de turnos", deliverables: "API y contrato OpenAPI", assignedTo: "PC-OFICINA-A", by: A });
+    const front = createSharedTask(a, { title: "Frontend de turnos", dependsOn: ["P-1", "P-1", "P-2"], assignedTo: "PC-OFICINA-B", by: A });
+    assert.deepEqual([front.dependsOn, front.assignedTo], [["P-1"], "PC-OFICINA-B"], "sin repetir y sin depender de sí misma");
+    assert.throws(() => createSharedTask(a, { title: "Pruebas", dependsOn: ["P-9"], by: A }), /P-9 no está en el tablero/);
+    assert.throws(() => editSharedTask(a, "P-1", { dependsOn: ["P-2"] }), /P-1 no puede depender de P-2: P-2 ya depende de P-1/);
+
+    const seen = byId(b);
+    assert.deepEqual([seen["P-1"].deliverables, seen["P-1"].blocks, seen["P-2"].waitingFor, seen["P-1"].order, seen["P-2"].order], ["API y contrato OpenAPI", ["P-2"], ["P-1"], 1, 2]);
+    assert.throws(() => claimSharedTask(b, "P-1", { by: B }), /P-1 está asignada a PC-OFICINA-A/);
+    assert.throws(() => claimSharedTask(b, "P-2", { by: B }), /P-2 espera a P-1: tiene que terminar antes/);
+    claimSharedTask(a, "P-1", { by: A });
+    assert.throws(() => editSharedTask(b, "P-1", { assignedTo: "PC-OFICINA-B" }), /soltala antes de asignarla a otra PC/);
+    finishSharedTask(a, "P-1", { by: A });
+    assert.equal(claimSharedTask(b, "P-2", { by: B }).status, "doing", "terminado el backend, el frontend arranca");
+
+    // Editar sin tocar el frente no lo borra; quitar una tarea libera a las que la esperaban
+    editSharedTask(a, "P-2", { title: "Frontend de turnos (web)" });
+    assert.deepEqual(byId(a)["P-2"].dependsOn, ["P-1"]);
+    createSharedTask(a, { title: "Pruebas de punta a punta", dependsOn: ["P-1", "P-2"], by: A });
+    releaseSharedTask(b, "P-2", { by: B });
+    removeSharedTask(a, "P-2", { by: A });
+    assert.deepEqual([byId(b)["P-3"].dependsOn, byId(b)["P-3"].waitingFor], [["P-1"], []]);
+    editSharedTask(a, "P-3", { assignedTo: null, dependsOn: [] });
+    assert.deepEqual([byId(b)["P-3"].assignedTo, byId(b)["P-3"].dependsOn], [null, []]);
   } finally {
     clean(base);
   }

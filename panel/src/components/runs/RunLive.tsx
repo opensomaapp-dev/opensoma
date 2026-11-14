@@ -175,7 +175,7 @@ export function RunLive({ id }: { id: string }) {
             ) : (
               <DeleteRunButton id={id} branch={state.branch} working={false} onDone={() => router.push("/sessions")} />
             )}
-            {(state.deliverables ?? []).filter((d) => /^https?:\/\//.test(d.value)).map((d) => (
+            {uniqueLinks(state.deliverables ?? []).map((d) => (
               <a key={d.value} href={d.value} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary" })} title={tr("Entregado por {role}", { role: d.role })}>
                 <FileText aria-hidden /> {/\/pull\/\d+/.test(d.value) ? tr("Ver pull request") : tr("Ver entrega")}
               </a>
@@ -1518,6 +1518,21 @@ function personFrom(by: { via: "panel" | "celular"; deviceName: string | null; f
  * Publicar la sesión para otras PCs: sube su rama y su relevo al repositorio remoto del proyecto (un push: por eso es
  * un botón que aprieta la persona). En otra PC, «Nueva sesión → sesiones de otras PCs» la trae para partir de ella.
  */
+/**
+ * Los enlaces entregados, uno por destino: el equipo puede dejar el pull request y también el enlace a su revisión
+ * (…/pull/2#pullrequestreview-…), que es el mismo PR. Sin esto salían dos botones iguales.
+ */
+function uniqueLinks<T extends { value: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((d) => {
+    if (!/^https?:\/\//.test(d.value)) return false;
+    const key = d.value.match(/^(.*\/pull\/\d+)/)?.[1] ?? d.value;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function PublishButton({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   return (
