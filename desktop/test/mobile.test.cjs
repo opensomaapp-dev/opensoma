@@ -30,6 +30,9 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   // La propuesta de frentes de un director la aprueba una persona en la PC
   assert.match(allowed("GET", "/api/shared-board/plan"), /No permitido/);
   assert.match(allowed("POST", "/api/shared-board/plan", { action: "apply" }), /No permitido/);
+  // Integrar los frentes crea una rama en la PC: tampoco
+  assert.match(allowed("GET", "/api/shared-board/integration"), /No permitido/);
+  assert.match(allowed("POST", "/api/shared-board/integration", {}), /No permitido/);
   // Ni tomar una tarea del proyecto de costado, lanzando una sesión atada a ella
   assert.match(allowed("POST", "/api/runs", { order: "Hacer el backend de turnos", projectTask: "P-1" }), /desde la PC/);
   assert.match(allowed("DELETE", "/api/team"), /No permitido/);

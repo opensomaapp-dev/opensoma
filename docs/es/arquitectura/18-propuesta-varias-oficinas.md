@@ -1,7 +1,7 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: en marcha.** Las etapas **0, 1, 2 y 4 están hechas**, y la **3 por la mitad** (noviembre de 2026); de
-> la 5 en adelante, sin implementar.
+> **Estado: en marcha.** Las etapas **0, 1, 2, 4 y 5 están hechas**, y la **3 por la mitad** (noviembre de 2026); la
+> 6 y la 7, sin implementar.
 > Cuando se implementa una etapa, su sección pasa a describir lo hecho.
 
 ## La idea
@@ -270,7 +270,29 @@ cortada cada una sigue y se pone al día al volver.
 
 *Listo cuando:* un pedido grande se parte en frentes, cada oficina recibe los suyos y se ve qué frente espera a cuál.
 
-### Etapa 5 · Integración entre oficinas (mediana)
+### Etapa 5 · Integración entre oficinas (mediana) — hecha
+
+> **Hecho** (`engine/src/run/integrate.mjs`, sección **Integración** de la pantalla Pisos).
+> - **Qué se junta:** los frentes terminados del tablero que se hicieron con una sesión, es decir la rama de esa sesión
+>   (`feature/<sesión>`). Si la sesión es de esta PC se usa la rama local; si es de otra, la que esa PC publicó. La
+>   pantalla dice de cada frente de dónde sale su rama, o qué falta (no terminó, se terminó sin sesión, esa PC no la
+>   publicó).
+> - **En qué orden:** el del programa (`withProgram`), que sale de las dependencias.
+> - **Dónde:** en una copia de trabajo aparte (un *worktree* temporal) sobre una rama nueva `feature/<id>`, desde la
+>   rama principal del remoto. La carpeta del proyecto no se toca: se puede integrar con una sesión trabajando.
+> - **Si dos frentes chocan**, no se resuelve ahí: la integración se frena, no queda ninguna rama a medias, y el
+>   choque vuelve al tablero como una tarea asignada a la PC que hizo ese frente, con los archivos en conflicto.
+> - **Contratos:** los archivos que cada frente nombró en «qué entrega» tienen que estar en lo integrado; los que
+>   falten se informan (no frenan).
+> - **Lo integrado queda como una sesión terminada** (sin pasos: la armó opensoma), con su informe: se ve en
+>   Sesiones, otra sesión puede partir de ella y se puede publicar para las otras PCs. La **verificación de todo
+>   junto** se hace así: una sesión de un equipo de pruebas o de entrega que parte de la integración. No se corre el
+>   comando de pruebas en la copia temporal porque no tiene las dependencias instaladas y daría fallas falsas.
+> - No publica ni abre un pull request: eso lo decide una persona. Desde el celular u otra PC no se puede (lista
+>   cerrada, con su prueba).
+>
+> **Pendiente de esta etapa:** verificar los contratos por su contenido (hoy solo que el archivo exista), y volver a
+> integrar sobre una integración anterior en vez de empezar de la rama principal.
 
 - Un **orden de integración** entre frentes, que sale de sus dependencias.
 - Una sesión de **integración** (el pack de release es el punto de partida) que junta las ramas publicadas, verifica

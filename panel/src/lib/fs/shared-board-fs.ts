@@ -120,3 +120,52 @@ export async function planAction(action: "apply" | "discard", who: Who) {
     forgetEngineCache(key());
   }
 }
+
+// ─── Integración entre oficinas (`run/integrate.mjs` del motor) ──────────────────────────────────────────────────
+
+export type IntegrationFront = {
+  id: string;
+  title: string;
+  status: string;
+  order: number;
+  run: string | null;
+  branch: string | null;
+  /** De dónde sale su rama: de esta PC, publicada por otra, sin publicar, terminada sin sesión, o todavía sin terminar */
+  source: "local" | "remote" | "unpublished" | "none" | "pending";
+  by: string;
+};
+export type IntegrationResult = {
+  ok: boolean;
+  at: string;
+  base: string;
+  merged: { front: string; title: string; branch: string; by: string; already: boolean }[];
+  skipped: { front: string; title: string; why: string; by: string }[];
+  conflict: { front: string; title: string; with: string[]; files: string[]; task: string | null } | null;
+  missingContracts: { front: string; file: string }[];
+  run: string | null;
+  branch: string | null;
+};
+export type IntegrationView = { shared: boolean; offline: boolean; error: string | null; fronts: IntegrationFront[]; ready: number; pending: number; last: IntegrationResult | null };
+
+/** Qué hay para integrar (los frentes en el orden del programa y de dónde sale la rama de cada uno) y cómo salió la última. */
+export async function getIntegration(): Promise<IntegrationView> {
+  const root = getProjectRoot();
+  const [plan, last] = await Promise.all([
+    cachedEngineCall(`integracion:${root}`, READ_MS, () => engineCall<Omit<IntegrationView, "last">>("run/integrate.mjs", "integrationPlan", [root], { timeoutMs: NETWORK_MS })),
+    engineCall<IntegrationResult | null>("run/integrate.mjs", "lastIntegration", [root], { timeoutMs: 30_000 }),
+  ]);
+  return { ...plan, last };
+}
+
+/** Junta los frentes terminados en una rama nueva (en una copia aparte: la carpeta del proyecto no se toca). */
+export async function integrateNow(who: Who): Promise<IntegrationResult> {
+  const root = getProjectRoot();
+  try {
+    return await engineCall<IntegrationResult>("run/integrate.mjs", "integrate", [root, { by: { account: who.account, floor: floorOf(who) } }], { timeoutMs: 2 * NETWORK_MS });
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  } finally {
+    forgetEngineCache(key());
+    forgetEngineCache(`integracion:${root}`);
+  }
+}

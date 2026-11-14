@@ -175,6 +175,13 @@ Si no escribís una orden, la orden es la tarea. Al lanzar, la tarea queda tomad
 se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese
 momento no hay conexión, la sesión lo avisa y la terminás vos desde Pisos. Esto se hace en la PC, no desde el celular.
 
+**Juntar todo.** Cuando hay frentes terminados, en **Pisos** aparece la sección **Integración**: la lista de frentes
+en el orden en que se juntan y, de cada uno, si su rama ya está disponible. Para que entre lo que hizo otra PC, esa PC
+tiene que **publicar** su sesión. Apretá **Integrar**: opensoma junta las ramas en una rama nueva, sin tocar la carpeta
+del proyecto, y la deja como una sesión terminada. Desde ahí lanzá una sesión de pruebas o de entrega que parta de ella
+para verificar todo junto. Si dos frentes chocan, no queda nada a medias: en el tablero aparece una tarea para la PC
+que hizo ese frente, con los archivos en conflicto; cuando la resuelva, integrá de nuevo.
+
 **Seguir en una PC lo que hizo otra.** En la sesión terminada, **Publicar para otras PCs**; en la otra PC, Sesiones →
 **Sesiones de otras PCs** → **Traer y partir de esta**. El detalle está en
 [Sesiones en cadena](../funcionalidades/sesiones-en-cadena.md#partir-de-una-sesión-de-otra-pc).

@@ -1,6 +1,6 @@
 # Proposal: one project, several offices
 
-> **Status: in progress.** Stages **0, 1, 2 and 4 are done**, and **3 is halfway** (November 2026); from 5 onwards,
+> **Status: in progress.** Stages **0, 1, 2, 4 and 5 are done**, and **3 is halfway** (November 2026); 6 and 7 are
 > not implemented. When a stage
 > is implemented, its section becomes a description of what was built.
 
@@ -278,7 +278,29 @@ keeps going and catches up when it returns.
 *Done when:* a large request is split into fronts, each office receives its own and you can see which front waits for
 which.
 
-### Stage 5 · Integration between offices (medium)
+### Stage 5 · Integration between offices (medium) — done
+
+> **Done** (`engine/src/run/integrate.mjs`, **Integración** section of the Pisos screen).
+> - **What is joined:** the finished fronts of the board that were done with a session, that is, that session's branch
+>   (`feature/<session>`). If the session belongs to this PC the local branch is used; if it is another's, the one
+>   that PC published. The screen says for each front where its branch comes from, or what is missing (not finished,
+>   finished without a session, that PC did not publish it).
+> - **In which order:** the program's (`withProgram`), which comes from the dependencies.
+> - **Where:** in a separate working copy (a temporary *worktree*) on a new branch `feature/<id>`, from the remote's
+>   main branch. The project folder is not touched: you can integrate with a session working.
+> - **If two fronts conflict**, it is not resolved there: the integration stops, no half-done branch is left, and the
+>   conflict goes back to the board as a task assigned to the PC that did that front, with the conflicting files.
+> - **Contracts:** the files each front named in "what it delivers" must be in the integrated result; the missing
+>   ones are reported (they do not stop it).
+> - **The integrated result stays as a finished session** (no steps: opensoma built it), with its report: it shows in
+>   Sesiones, another session can start from it and it can be published for the other PCs. **Verifying everything
+>   together** is done this way: a session of a testing or delivery team that starts from the integration. The test
+>   command is not run in the temporary copy because it has no dependencies installed and would give false failures.
+> - It does not publish or open a pull request: a person decides that. Not possible from the phone or another PC
+>   (closed list, with its test).
+>
+> **Pending in this stage:** verifying contracts by their content (today only that the file exists), and integrating
+> again on top of a previous integration instead of starting from the main branch.
 
 - An **integration order** between fronts, derived from their dependencies.
 - An **integration** session (the release pack is the starting point) that joins the published branches, verifies

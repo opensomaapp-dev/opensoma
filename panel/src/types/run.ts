@@ -64,6 +64,8 @@ export type RunState = {
   imported?: { from: { account: string | null; floor: string | null }; publishedAt: string | null; head: string; tasks: { done: number; total: number }; at: string } | null;
   /** La tarea del tablero del proyecto (el compartido entre PCs) que trabaja: al terminar la da por hecha. `doneAt`: ya lo hizo; `error`: no pudo */
   projectTask?: { id: string; title: string | null; by: { account: string | null; floor: string | null }; doneAt: string | null; error: string | null } | null;
+  /** No la hizo un equipo: es la rama donde opensoma juntó lo de varios frentes del proyecto (`run/integrate.mjs`) */
+  integration?: { fronts: string[]; head: string; by: { account: string | null; floor: string | null } } | null;
   /** La sesión anterior que esta continúa (su trabajo es el punto de partida) */
   continuesFrom?: { id: string; order: string; team: string | null; status: string; branch: string | null } | null;
   baseBranch: string;

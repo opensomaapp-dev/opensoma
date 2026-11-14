@@ -184,6 +184,13 @@ session finishes it is marked done on its own: the other PCs see it under "Termi
 the branch where the work is. If there is no connection at that moment, the session says so and you finish it from
 Pisos. This is done on the PC, not from the phone.
 
+**Join everything.** When there are finished fronts, **Pisos** shows the **Integración** (Integration) section: the
+list of fronts in the order they are joined and, for each, whether its branch is available. For another PC's work to
+get in, that PC must **publish** its session. Press **Integrar** (Integrate): opensoma joins the branches into a new
+branch, without touching the project folder, and leaves it as a finished session. From there launch a testing or
+delivery session that starts from it to verify everything together. If two fronts conflict, nothing is left half-done:
+the board gets a task for the PC that did that front, with the conflicting files; once it is resolved, integrate again.
+
 **Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
 PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
 [Chained sessions](../features/chained-sessions.md#start-from-a-session-of-another-pc).

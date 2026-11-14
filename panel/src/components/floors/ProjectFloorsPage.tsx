@@ -9,6 +9,7 @@ import { RunStatusBadge } from "@/components/runs/run-parts";
 import { floorsOfProject, type FloorInput, type FloorRow } from "@/lib/floors-project";
 import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
 import { Building } from "./Building";
+import { Integration } from "./Integration";
 import { buildingLevels } from "@/lib/floors-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
 import { useCada } from "@/lib/live/live";
@@ -149,6 +150,9 @@ export function ProjectFloorsPage() {
 
         {/* El trabajo del proyecto: el tablero que comparten todas las PCs */}
         <SharedBoard floors={(others.data?.floors ?? []).map((f) => f.name)} />
+
+        {/* Juntar lo que hicieron los frentes en una sola rama */}
+        <Integration />
 
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">

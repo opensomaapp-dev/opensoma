@@ -142,6 +142,11 @@ export function RunLive({ id }: { id: string }) {
                   )}
                 </p>
               ) : null}
+              {state.integration ? (
+                <p className="mt-1 text-meta text-ink-muted">
+                  {tr("Acá se juntó lo que hicieron los frentes {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.", { list: state.integration.fronts.join(", ") })}
+                </p>
+              ) : null}
               {state.imported ? (
                 <p className="mt-1 text-meta text-ink-muted">
                   {tr("Esta sesión se hizo en {from}. Acá está su resultado, para que otra sesión parta de él: no se retoma en esta PC.", { from: state.imported.from.floor ?? state.imported.from.account ?? tr("otra PC") })}
