@@ -89,9 +89,10 @@ starts, for this browser).
 ## The phone
 
 The app (`mobile/app/`) has the same Office. `engine.ts`, `draw.ts`, `camera.ts`, `minimap.ts`, `sprites.ts`,
-`desk.ts`, `stats.ts`, `demo.ts`, `source.ts` and `art/atlas.ts` are copied to `mobile/app/src/office/game/` with
-`node scripts/copy-office.mjs` (from `mobile/app/`): after changing them or regenerating the art, they have to be copied
-again. That is why `lib/office/` cannot import anything from the panel. The phone's windows are its own
+`desk.ts`, `stats.ts`, `demo.ts`, `source.ts` and `art/atlas.ts`, and the building's files (`building.ts`,
+`building-draw.ts` and `art/building-atlas.ts`), are copied to `mobile/app/src/office/game/` with
+`node scripts/copy-office.mjs` (from `mobile/app/`): after changing them or regenerating the art, they have to be
+copied again. That is why `lib/office/` cannot import anything from the panel. The phone's windows are its own
 (`mobile/app/src/office/`), adapted from the panel's. More in [09 · Phone and bridge](09-mobile-and-bridge.md).
 
 ## The building (several offices)
@@ -120,8 +121,18 @@ Clicking one opens its card (status, who it waits for, who it is assigned to, wh
 (Launch session), the same launch as in Floors (`/sessions?tarea=<id>`).
 
 The **demo** is still there (Office → Demo → **Varias oficinas**, Several offices): nine invented offices, to show it
-without other PCs. Still to do: make the lift trips mean something (a session starting, a front finishing), replace
-the flat building on the Floors screen (`components/floors/Building.tsx`) and take it to the phone.
+without other PCs.
+
+**On the phone** there is the same building, on the **Pisos** (Floors) screen
+(`mobile/app/src/office/building.tsx`, a DOM component like the Office scene, with the logic, the drawing and the art
+copied from the panel). It appears at the top when the project is on two or more of the linked PCs: each PC is an
+office with its team, with its name written over the wing (`labels`: there is no pointer to hover with), and the
+fronts are on the pavement. Tapping an office switches to that PC (the one already being watched opens its Office) and
+tapping a front shows what it is; one finger drags and two pinch to zoom. From the phone the fronts are viewed: they
+are taken and launched from the PC.
+
+Still to do: make the lift trips mean something (a session starting, a front finishing) and replace the flat building
+on the panel's Floors screen (`components/floors/Building.tsx`).
 
 | What | Where |
 |------|-------|

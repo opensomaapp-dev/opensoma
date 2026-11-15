@@ -4,7 +4,8 @@
  * la de la PC. Se copia (no se importa de afuera) para que la app se arme sola, sin depender de otra carpeta.
  *
  * Uso (desde `mobile/app/`): node scripts/copy-office.mjs
- * Correrlo cada vez que cambie la Oficina del panel o su arte (`art/clean.mjs` regenera `art/atlas.ts`).
+ * Correrlo cada vez que cambie la Oficina del panel o su arte (`art/clean.mjs` regenera `art/atlas.ts`;
+ * `art/building.mjs`, `art/building-atlas.ts`).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,7 +16,22 @@ const FROM = join(HERE, "..", "..", "..", "panel", "src", "lib", "office");
 const TO = join(HERE, "..", "src", "office", "game");
 
 /** Lo que usa el juego: sin React ni nada del panel (lo demás de la Oficina del celular está en `src/office/`). */
-const FILES = ["engine.ts", "draw.ts", "camera.ts", "minimap.ts", "sprites.ts", "desk.ts", "stats.ts", "demo.ts", "source.ts", "art/atlas.ts"];
+const FILES = [
+  "engine.ts",
+  "draw.ts",
+  "camera.ts",
+  "minimap.ts",
+  "sprites.ts",
+  "desk.ts",
+  "stats.ts",
+  "demo.ts",
+  "source.ts",
+  "art/atlas.ts",
+  // El edificio (el proyecto con varias oficinas): su lógica, su dibujo y su arte
+  "building.ts",
+  "building-draw.ts",
+  "art/building-atlas.ts",
+];
 
 for (const f of FILES) {
   const src = readFileSync(join(FROM, f), "utf8");

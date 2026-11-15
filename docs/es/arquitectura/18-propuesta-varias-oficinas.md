@@ -120,6 +120,11 @@ Solo lectura: no cambia nada de seguridad.
 > `panel/src/lib/floors-building.ts`): un piso por PC, con los robots de su equipo; la planta baja es el tablero del
 > proyecto. Es el «mapa de pisos»: vive en Pisos, no adentro del juego de la Oficina.
 >
+> **Hecho después: el edificio del juego.** La Oficina, con el proyecto en dos o más PCs, arranca en un edificio hecho
+> con el arte del juego: una oficina por PC (dos por piso), con su equipo adentro, y los frentes del tablero como
+> cubos en la vereda de la planta baja, que se lanzan desde ahí. Está también en la pantalla Pisos del celular.
+> Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
+>
 > **Hecho: en el celular.** La pantalla **Pisos** de la app (`mobile/app/src/app/floors.tsx`, con la cuenta en
 > `mobile/app/src/lib/floors.ts`): un piso por cada PC que el celular tiene vinculada y que tiene el mismo proyecto,
 > con su sesión, su equipo y las tareas del proyecto que tomó; la planta baja es el tablero. Le pide a cada PC su

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -9,6 +9,8 @@ import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTit
 import { pcStatus, request } from '@/lib/api';
 import type { ProjectOverview } from '@/lib/dashboard';
 import { boardSummary, buildLevels, pickProject, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
+import Edificio from '@/office/building';
+import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { useSession } from '@/lib/session';
 import { usePoll } from '@/lib/use-poll';
 
@@ -18,6 +20,10 @@ import { usePoll } from '@/lib/use-poll';
  *
  * Es para mirar todo de un vistazo. Lo de cada PC se lee de esa PC (por el puente); el tablero, de la que se está
  * mirando. Tocar un piso pasa a esa PC, y tocar una sesión de la PC actual la abre.
+ *
+ * Con el proyecto en dos o más PCs, arriba va **el edificio del juego** (`office/building.tsx`, el mismo de la PC):
+ * cada PC es una oficina con su equipo adentro, y en la vereda de la planta baja están los frentes del tablero.
+ * Tocando una oficina se pasa a esa PC; tocando un frente se ve qué es. Se mueve con un dedo y se acerca con dos.
  *
  * Etapa 1 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md).
  */
@@ -62,6 +68,55 @@ export default function Pisos() {
   const versions = versionsOf(levels);
   const withProject = levels.filter((l) => l.project);
 
+  // El edificio del juego: las PCs que tienen el proyecto, la que se mira primero y las demás por nombre (siempre en
+  // el mismo lugar), y los frentes del tablero para la planta baja (primero los que se pueden empezar)
+  // (la lista se arma de nuevo en cada lectura: para no rehacer el edificio, se mira solo lo que la cambia)
+  const changes = JSON.stringify(withProject.map((l) => [l.pc, l.name, l.state, l.sessions[0]?.id, l.sessions[0]?.status, l.sessions[0]?.working.map((w) => w.role), l.sessions[0]?.roles?.map((r) => r.id), l.tasks[0]?.id]));
+  const inBuilding = useMemo(() => {
+    const mineFirst = withProject.filter((l) => l.pc === link?.pc);
+    const rest = withProject.filter((l) => l.pc !== link?.pc).sort((a, b) => a.name.localeCompare(b.name));
+    return [...mineFirst, ...rest];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changes, link?.pc]);
+  const offices = useMemo<BuildingOffice[]>(
+    () =>
+      inBuilding.map((l) => {
+        const session = l.sessions[0] ?? null;
+        const roles = session?.roles?.length ? session.roles : (session?.working ?? []).map((w) => ({ id: w.role, tool: w.tool }));
+        return {
+          key: l.pc,
+          name: l.name,
+          person: l.name,
+          mine: l.pc === link?.pc,
+          offline: l.state === 'offline',
+          team: {
+            roles,
+            working: (session?.working ?? []).map((w) => w.role),
+            title: session?.title ?? null,
+            status: session?.status ?? null,
+            waiting: l.state === 'waiting',
+            tasksDone: session?.tasksDone ?? 0,
+            tasksTotal: session?.tasksTotal ?? 0,
+            front: session?.projectTask ?? (l.tasks[0] ? { id: l.tasks[0].id, title: l.tasks[0].title } : null),
+          },
+        };
+      }),
+    [inBuilding, link?.pc],
+  );
+  const boardTasks = board.data?.shared ? board.data.tasks : null;
+  const fronts = useMemo<BuildingFront[]>(() => {
+    const rank = { ready: 0, doing: 1, blocked: 2, done: 3 } as const;
+    return (boardTasks ?? [])
+      .map((t): BuildingFront => {
+        const waitingFor = t.waitingFor ?? [];
+        return { id: t.id, title: t.title, state: t.status === 'done' ? 'done' : t.status === 'doing' ? 'doing' : waitingFor.length ? 'blocked' : 'ready', office: t.claim?.floor ?? t.assignedTo ?? null, waitingFor, deliverables: null };
+      })
+      .sort((a, b) => rank[a.state] - rank[b.state]);
+  }, [boardTasks]);
+  // El frente que se tocó en la planta baja (se muestra debajo del edificio)
+  const [front, setFront] = useState<string | null>(null);
+  const picked = front ? (fronts.find((f) => f.id === front) ?? null) : null;
+
   return (
     <Screen padTop={false} onRefresh={() => (floors.reload(), board.reload())}>
       <Appear>
@@ -90,6 +145,54 @@ export default function Pisos() {
           <Card glow="warn">
             <T kind="muted">Tus PCs tienen versiones distintas de opensoma ({versions.join(', ')}). Conviene que todas tengan la misma.</T>
           </Card>
+        </Appear>
+      ) : null}
+
+      {/* El edificio del juego: cada PC, una oficina; en la vereda, los frentes del proyecto */}
+      {offices.length >= 2 ? (
+        <Appear index={1}>
+          <View style={{ height: 380, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.glassBorder, backgroundColor: '#050b14' }}>
+            <Edificio
+              offices={offices}
+              fronts={fronts}
+              onOpen={async (i) => {
+                const l = inBuilding[i];
+                if (!l) return;
+                if (l.pc !== link?.pc) return void switchPc(l.pc);
+                // La que se está mirando: a su Oficina
+                router.push('/office');
+              }}
+              onFront={async (i) => setFront(fronts[i]?.id ?? null)}
+              dom={{ scrollEnabled: false, bounces: false, overScrollMode: 'never', style: { flex: 1, backgroundColor: '#050b14' }, containerStyle: { flex: 1 } }}
+            />
+          </View>
+          <T kind="faint" style={{ marginTop: Space.xs }}>
+            Tocá una oficina para pasar a esa PC, o un cubo de la vereda para ver ese frente. Con dos dedos se acerca.
+          </T>
+          {picked ? (
+            <Card style={{ marginTop: Space.sm }}>
+              <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
+                <T kind="faint">{picked.id}</T>
+                <T style={{ flex: 1, fontWeight: '700' }} numberOfLines={2}>
+                  {picked.title}
+                </T>
+                <Touch onPress={() => setFront(null)} accessibilityLabel="Cerrar">
+                  <Ionicons name="close" size={18} color={C.faint} />
+                </Touch>
+              </Row>
+              <Row style={{ gap: Space.xs, marginTop: Space.xs }}>
+                <Badge
+                  label={picked.state === 'ready' ? 'Se puede empezar' : picked.state === 'doing' ? 'En curso' : picked.state === 'done' ? 'Terminado' : 'Espera a otro frente'}
+                  tone={picked.state === 'ready' ? 'brand' : picked.state === 'doing' ? 'warn' : picked.state === 'done' ? 'ok' : 'neutral'}
+                />
+                {picked.office ? <Badge label={picked.office} icon="desktop-outline" /> : null}
+              </Row>
+              {picked.state === 'blocked' && picked.waitingFor.length ? <T kind="muted" style={{ marginTop: Space.xs }}>Espera a {picked.waitingFor.join(', ')}</T> : null}
+              <T kind="faint" style={{ marginTop: Space.xs }}>
+                Las tareas del proyecto se toman y se lanzan desde la PC.
+              </T>
+            </Card>
+          ) : null}
         </Appear>
       ) : null}
 

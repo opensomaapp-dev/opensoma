@@ -132,6 +132,13 @@ foto trae `level` (`levelResult`, calculado en la escena) y aparece la **pantall
 ambiente, mapa del código, panel de consumo, tubos de luz, robot de limpieza, teletransportador, máquina de café)
 llega solo con `game/`.
 
+**El edificio del proyecto en el celular** (pantalla **Pisos**, `src/app/floors.tsx`): con el proyecto en dos o más
+de las PCs vinculadas, arriba va el edificio del juego (`src/office/building.tsx`, otro componente DOM). Su lógica,
+su dibujo y su arte también se copian del panel (`building.ts`, `building-draw.ts`, `art/building-atlas.ts`). Las
+oficinas y los frentes se arman del lado nativo con lo que ya lee la pantalla (el resumen de cada PC, por el puente,
+y el tablero del proyecto) y cruzan en JSON; de vuelta llega lo que se tocó. No pide nada nuevo a la PC: no hubo que
+sumar rutas a la lista cerrada. Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
+
 **Lo que la Oficina del celular tiene igual que la del panel** (además del juego, que es el mismo código): el **mazo de
 cartas** de cada agente en su ficha y los **logros** al terminar (`src/office/cards.tsx`; las cartas las pide cada 15 s a
 `GET /api/runs/<id>/cards` y los logros salen de la foto del mundo, `OfficeSnap.achievements`), y el **chat como parte

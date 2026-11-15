@@ -86,10 +86,11 @@ React, leyendo con `fetch`) y `office-preferences.ts` («Abrir sola al iniciar u
 ## El celular
 
 La app (`mobile/app/`) tiene la misma Oficina. `engine.ts`, `draw.ts`, `camera.ts`, `minimap.ts`, `sprites.ts`,
-`desk.ts`, `stats.ts`, `demo.ts`, `source.ts` y `art/atlas.ts` se copian a `mobile/app/src/office/game/`
-con `node scripts/copy-office.mjs` (desde `mobile/app/`): después de cambiarlos o de regenerar el arte, hay que
-volver a copiarlos. Por eso `lib/office/` no puede importar nada del panel. Las ventanas del celular son propias
-(`mobile/app/src/office/`), adaptadas de las del panel. Más en [09 · Celular y puente](09-celular-y-puente.md).
+`desk.ts`, `stats.ts`, `demo.ts`, `source.ts` y `art/atlas.ts`, y lo del edificio (`building.ts`, `building-draw.ts`
+y `art/building-atlas.ts`), se copian a `mobile/app/src/office/game/` con `node scripts/copy-office.mjs` (desde
+`mobile/app/`): después de cambiarlos o de regenerar el arte, hay que volver a copiarlos. Por eso `lib/office/` no
+puede importar nada del panel. Las ventanas del celular son propias (`mobile/app/src/office/`), adaptadas de las del
+panel. Más en [09 · Celular y puente](09-celular-y-puente.md).
 
 ## El edificio (varias oficinas)
 
@@ -116,8 +117,17 @@ el terminado. Tocando uno se abre su ficha (cómo está, a quién espera, a qui�
 sesión**, que es el mismo lanzamiento que el de Pisos (`/sessions?tarea=<id>`).
 
 La **demo** sigue estando (Oficina → Demo → **Varias oficinas**): nueve oficinas inventadas, para mostrarlo sin otras
-PCs. Falta: que los viajes del ascensor signifiquen algo (una sesión que arranca, un frente que termina), reemplazar
-el edificio plano de la pantalla Pisos (`components/floors/Building.tsx`) y llevarlo al celular.
+PCs.
+
+**En el celular** está el mismo edificio, en la pantalla **Pisos** (`mobile/app/src/office/building.tsx`, un
+componente DOM como la escena de la Oficina, con la lógica, el dibujo y el arte copiados del panel). Aparece arriba
+cuando el proyecto está en dos o más de las PCs vinculadas: cada PC es una oficina con su equipo, con su nombre
+escrito sobre el ala (`labels`: ahí no hay puntero para pasar por encima), y en la vereda están los frentes. Tocando
+una oficina se pasa a esa PC (la que ya se mira abre su Oficina) y tocando un frente se ve qué es; un dedo arrastra y
+dos pellizcan para acercar. Desde el celular los frentes se miran: se toman y se lanzan desde la PC.
+
+Falta: que los viajes del ascensor signifiquen algo (una sesión que arranca, un frente que termina) y reemplazar el
+edificio plano de la pantalla Pisos del panel (`components/floors/Building.tsx`).
 
 | Qué | Dónde |
 |-----|-------|

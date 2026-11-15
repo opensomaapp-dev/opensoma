@@ -186,7 +186,10 @@ last `TERM_MAX`, also the ones from before opening the Office). Up to three can 
 **verification** (`Verification.tsx`, in a `HoloDialog`): it comes from `world.verifs`, which the engine builds with
 `verify_started` (task, command, who took it, time) and completes with `verify` (passed or not, `durationMs` and the
 end of `output`); the last `VERIFS_MAX` are remembered with up to `VERIF_OUTPUT_MAX` characters of output, because the
-world is saved in the browser. Your door (with nothing to approve) also opens a `HoloDialog`. **Large teams**
+world is saved in the browser. Your door (with nothing to approve) also opens a `HoloDialog`. **Several offices:** with the project on
+two or more PCs, the Office starts in **the building** (`BuildingScene.tsx`, `lib/office/building.ts`,
+`lib/hooks/use-project-building.ts`): one office per PC and the board's fronts on the ground floor, to launch them
+from there ([16 · The Office](16-office.md), "The building"). **Large teams**
 ([`office/BIG-MAP.md`](office/BIG-MAP.md), step 1): if the whole room does not fit on the screen with the readable zoom
 (`LEGIBLE`, screen pixels per art pixel), the Office screen's canvas creates a camera (`camera.ts`) and notes it in the
 world (`attachCam`, a `WeakMap`: it is not saved and the engine does not see it). `draw.ts`'s `viewFor` uses it in the

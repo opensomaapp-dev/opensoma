@@ -259,6 +259,8 @@ export type BuildingView = {
   /** Los frentes del tablero del proyecto (los cubos de la planta baja) y cuál está bajo el puntero. */
   fronts?: BuildingFront[];
   hoverFront?: number | null;
+  /** Escribir el nombre de cada oficina sobre su ala (el celular: ahí no hay puntero para pasar por encima). */
+  labels?: boolean;
 };
 
 /**
@@ -404,6 +406,16 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     }
     if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
   });
+
+  // El nombre de cada oficina, arriba de su ala, del lado de afuera
+  if (view.labels) {
+    offices.forEach((office, k) => {
+      const { floor, wing } = slotOf(k);
+      const [x0, x1] = wingX(a, wing);
+      const at = project(a, { x: wing === 0 ? x0 + 1.9 : x1 - 1.9, y: -m.fondo / 2, z: floorZ(a, floor + 1) - 0.25 });
+      tag(ctx, office.name, at, office.offline ? "rgba(120, 140, 190, 0.8)" : view.waiting[k] ? `rgba(${AMBER}, 0.95)` : office.mine ? `rgba(${CYAN}, 1)` : `rgba(${CYAN}, 0.5)`);
+    });
+  }
 }
 
 /** Dónde poner el cartel de la oficina `k` cuando se la elige con el teclado: el medio del frente de su ala. */

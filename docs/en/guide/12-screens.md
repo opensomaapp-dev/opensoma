@@ -295,8 +295,11 @@ and delivery):
   what is happening), **Repetir sesión** (Replay session: from the beginning, with its pace compressed, ×1 or ×3) or
   **Demo** (an invented team, to show opensoma without a project; with **Equipo grande**, Large team, about 50 agents,
   to see how the camera moves through the office and the minimap; with **Varias oficinas**, Several offices, a
-  building with one floor per office (each floor shows that office at work) and its lifts: click a floor to go into
-  that office and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
+  building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
+  click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
+- **With the project on two or more PCs**, the Office starts in that building with the real offices, one per PC, and
+  the project's fronts on the pavement to launch them from there. It is explained in
+  [16 · Link your PCs](16-link-pcs.md).
 
 ### Windows
 

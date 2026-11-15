@@ -279,6 +279,11 @@ it took; the one that pulses is waiting for you. The ground floor is the project
 what is in progress and what can be started. Tap a floor to switch to that PC. From the phone the board is viewed;
 tasks are taken and launched from the PC.
 
+If the project is on two or more PCs, **the game's building** appears at the very top, the same one as in the PC's
+Office: each PC is an office with its team inside and its name on top, and the project's fronts are on the pavement
+as cubes. Tap an office to switch to that PC (if it is the one you are already watching, it opens its Office) and tap
+a cube to see that front. One finger moves it and two zoom.
+
 ### Encryption
 
 What the phone (or another PC) asks a PC, and what it answers, is **end-to-end encrypted**: the bridge carries it

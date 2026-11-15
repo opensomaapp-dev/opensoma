@@ -121,6 +121,11 @@ Read-only: no security change.
 > `panel/src/lib/floors-building.ts`): one floor per PC, with its team's robots; the ground floor is the project
 > board. This is the "map of floors": it lives in Pisos, not inside the Office game.
 >
+> **Done later: the game's building.** The Office, with the project on two or more PCs, starts in a building made with
+> the game's art: one office per PC (two per floor), with its team inside, and the board's fronts as cubes on the
+> ground-floor pavement, launched from there. It is also on the phone's Pisos screen. Detail:
+> [16 · The Office](16-office.md), "The building".
+>
 > **Done: on the phone.** The app's **Pisos** screen (`mobile/app/src/app/floors.tsx`, with the math in
 > `mobile/app/src/lib/floors.ts`): one floor for each PC linked to the phone that has the same project, with its
 > session, its team and the project tasks it claimed; the ground floor is the board. It asks each PC for its

@@ -134,6 +134,13 @@ well, the snapshot brings `level` (`levelResult`, computed in the scene) and the
 in the scene (ambient lights, code map, usage panel, light tubes, cleaning robot, teleporter, coffee machine) arrives on
 its own with `game/`.
 
+**The project's building on the phone** (the **Pisos** screen, `src/app/floors.tsx`): with the project on two or more
+of the linked PCs, the game's building goes on top (`src/office/building.tsx`, another DOM component). Its logic, its
+drawing and its art are also copied from the panel (`building.ts`, `building-draw.ts`, `art/building-atlas.ts`). The
+offices and the fronts are built on the native side from what the screen already reads (each PC's summary, through
+the bridge, and the project board) and cross as JSON; what was tapped comes back. It asks the PC for nothing new: no
+routes had to be added to the closed list. Detail: [16 · The Office](16-office.md), "The building".
+
 **What the phone's Office has just like the panel's** (besides the game, which is the same code): each agent's **deck
 of cards** on its card and the **achievements** at the end (`src/office/cards.tsx`; it asks for the cards every 15 s
 from `GET /api/runs/<id>/cards` and the achievements come from the world snapshot, `OfficeSnap.achievements`), and the

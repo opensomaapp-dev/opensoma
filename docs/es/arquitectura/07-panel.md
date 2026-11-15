@@ -150,7 +150,10 @@ las líneas que guarda el motor en `Actor.term` (acciones, lo que escribe, inici
 **verificación** (`Verification.tsx`, en un `HoloDialog`): sale de `world.verifs`, que el motor arma con `verify_started`
 (tarea, comando, quién la llevó, hora) y completa con `verify` (pasó o no, `durationMs` y el final de `output`); se
 recuerdan las últimas `VERIFS_MAX` con hasta `VERIF_OUTPUT_MAX` caracteres de salida, porque el mundo se guarda en el
-navegador. Tu puerta (sin nada que aprobar) también abre un `HoloDialog`. **Equipos grandes** ([`office/BIG-MAP.md`](oficina/MAPA-GRANDE.md), paso 1): si la sala
+navegador. Tu puerta (sin nada que aprobar) también abre un `HoloDialog`. **Varias oficinas:** con el proyecto en dos o más PCs, la Oficina arranca en **el edificio**
+(`BuildingScene.tsx`, `lib/office/building.ts`, `lib/hooks/use-project-building.ts`): una oficina por PC y los frentes
+del tablero en la planta baja, para lanzarlos desde ahí ([16 · La Oficina](16-oficina.md), «El edificio»).
+**Equipos grandes** ([`office/BIG-MAP.md`](oficina/MAPA-GRANDE.md), paso 1): si la sala
 entera no entra en la pantalla con el zoom legible (`LEGIBLE`, píxeles de pantalla por píxel de arte), el lienzo de la
 pantalla Oficina crea una cámara (`camera.ts`) y la anota en el mundo (`attachCam`, un `WeakMap`: no se guarda ni la ve
 el motor). `viewFor` de `draw.ts` la usa en el dibujo, en `hitOffice` y en `actorScreen` (las terminales); sin cámara
