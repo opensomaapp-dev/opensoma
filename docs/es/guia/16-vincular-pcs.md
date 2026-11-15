@@ -180,7 +180,17 @@ en el orden en que se juntan y, de cada uno, si su rama ya está disponible. Par
 tiene que **publicar** su sesión. Apretá **Integrar**: opensoma junta las ramas en una rama nueva, sin tocar la carpeta
 del proyecto, y la deja como una sesión terminada. Desde ahí lanzá una sesión de pruebas o de entrega que parta de ella
 para verificar todo junto. Si dos frentes chocan, no queda nada a medias: en el tablero aparece una tarea para la PC
-que hizo ese frente, con los archivos en conflicto; cuando la resuelva, integrá de nuevo.
+que hizo ese frente, con los archivos en conflicto; cuando la resuelva (con una sesión lanzada desde esa tarea, que
+parta de la suya), integrá de nuevo.
+
+**Los contratos entre frentes.** Si en «qué entrega» nombrás un archivo del proyecto (por ejemplo
+`specs/turnos/api.md`), ese archivo es el contrato del frente. Los frentes que dependen de él muestran «Tiene que
+respetar: …» y su sesión recibe la indicación de no cambiarlo. Al integrar, opensoma avisa si un contrato falta, está
+vacío, o si el frente que lo usa trabajó sin tenerlo, lo cambió o tuvo otra versión.
+
+**Integrar de nuevo sin perder lo verificado.** Si ya integraste y una sesión arregló algo al verificar, en
+**Partir de** elegí esa sesión (o la integración anterior) en vez de la rama principal: los frentes nuevos se suman
+encima.
 
 **Seguir en una PC lo que hizo otra.** En la sesión terminada, **Publicar para otras PCs**; en la otra PC, Sesiones →
 **Sesiones de otras PCs** → **Traer y partir de esta**. El detalle está en

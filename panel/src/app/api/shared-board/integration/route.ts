@@ -22,10 +22,12 @@ export async function GET() {
   }
 }
 
-/** POST → integra ahora. Devuelve cómo salió (con el choque, si lo hubo). */
+/** POST { onto? } → integra ahora (`onto`: la sesión terminada de la que partir). Devuelve cómo salió (con el choque, si lo hubo). */
 export async function POST(req: Request) {
   try {
-    return NextResponse.json(await integrateNow(whoFrom(req)));
+    const body = (await req.json().catch(() => null)) as { onto?: unknown } | null;
+    const onto = typeof body?.onto === "string" && /^[\w-]{4,64}$/.test(body.onto) ? body.onto : null;
+    return NextResponse.json(await integrateNow(whoFrom(req), onto));
   } catch (err) {
     return errorResponse(err);
   }

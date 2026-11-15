@@ -256,8 +256,13 @@ cortada cada una sigue y se pone al día al volver.
 >   en `.opensoma/programa/vistas.json`; si el director la cambia, es una propuesta nueva.
 > - Desde el celular u otra PC no se puede ver ni sumar (lista cerrada, con su prueba).
 >
-> **Pendiente de esta etapa:**
-> - Los contratos entre frentes como especificaciones enlazadas (hoy van escritos en «qué entrega»).
+> **Hecho: los contratos, enlazados.** Los archivos del proyecto que un frente nombra en «qué entrega»
+> (`specs/turnos/api.md`) son sus **contratos** (`contractFiles`). El programa calcula para cada frente los que
+> entrega (`contracts`) y los que tiene que respetar, que son los de los frentes de los que depende (`expects`). El
+> tablero los muestra («Tiene que respetar: …») y la orden de una sesión lanzada desde el frente los nombra: cuáles
+> tiene que dejar escritos y cuáles no puede cambiar.
+>
+> **Sin probar de esta etapa:**
 > - Una sesión real con el pack programa (el formato y la instalación del pack están probados; la calidad de lo que
 >   propone un modelo, no).
 
@@ -291,8 +296,14 @@ cortada cada una sigue y se pone al día al volver.
 > - No publica ni abre un pull request: eso lo decide una persona. Desde el celular u otra PC no se puede (lista
 >   cerrada, con su prueba).
 >
-> **Pendiente de esta etapa:** verificar los contratos por su contenido (hoy solo que el archivo exista), y volver a
-> integrar sobre una integración anterior en vez de empezar de la rama principal.
+> - **Contratos, por su contenido** (`contractIssues`): para cada contrato se compara el archivo en la rama del frente
+>   que lo entrega con el de cada frente que depende de él. Se informa si está vacío, si el que lo usa trabajó sin
+>   tenerlo, si lo cambió, o si tuvo una versión que no es la final. No frena: queda en el informe y en la pantalla.
+> - **El choque ya resuelto no vuelve.** Si la rama de un frente está adentro de la de otro que también se integra (el
+>   que resolvió el choque partió de él y trajo lo demás), no se junta aparte: entra con ese otro.
+> - **Partir de una integración anterior** (`onto`): en vez de la rama principal, la integración puede partir de una
+>   integración terminada de esta PC o de una sesión que siguió a partir de ella (la que verificó todo junto y arregló
+>   algo). Así no se pierde lo que se arregló al verificar.
 
 - Un **orden de integración** entre frentes, que sale de sus dependencias.
 - Una sesión de **integración** (el pack de release es el punto de partida) que junta las ramas publicadas, verifica

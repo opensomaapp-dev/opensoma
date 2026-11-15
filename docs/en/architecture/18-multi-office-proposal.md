@@ -263,8 +263,13 @@ keeps going and catches up when it returns.
 >   their content in `.opensoma/programa/vistas.json`; if the director changes it, it is a new proposal.
 > - It cannot be seen or added from the phone or another PC (closed list, with its test).
 >
-> **Pending in this stage:**
-> - Contracts between fronts as linked specifications (today they are written in "what it delivers").
+> **Done: contracts, linked.** The project files a front names in "what it delivers" (`specs/turnos/api.md`) are its
+> **contracts** (`contractFiles`). The program computes for each front the ones it delivers (`contracts`) and the ones
+> it must honor, which are those of the fronts it depends on (`expects`). The board shows them ("Must honor: …") and
+> the order of a session launched from the front names them: which ones it must leave written and which ones it
+> cannot change.
+>
+> **Untested in this stage:**
 > - A real session with the programa pack (the format and the pack installation are tested; the quality of what a
 >   model proposes is not).
 
@@ -299,8 +304,16 @@ which.
 > - It does not publish or open a pull request: a person decides that. Not possible from the phone or another PC
 >   (closed list, with its test).
 >
-> **Pending in this stage:** verifying contracts by their content (today only that the file exists), and integrating
-> again on top of a previous integration instead of starting from the main branch.
+> - **Contracts, by their content** (`contractIssues`): for each contract, the file in the branch of the front that
+>   delivers it is compared with the one in each front that depends on it. It reports whether it is empty, whether the
+>   front using it worked without it, changed it, or had a version that is not the final one. It does not stop
+>   anything: it goes into the report and the screen.
+> - **A resolved conflict does not come back.** If a front's branch is inside the branch of another front that is also
+>   being integrated (the one that resolved the conflict started from it and brought in the rest), it is not merged
+>   separately: it comes in with that other one.
+> - **Starting from a previous integration** (`onto`): instead of the main branch, the integration can start from a
+>   finished integration of this PC or from a session that continued from it (the one that verified everything
+>   together and fixed something). That way what was fixed while verifying is not lost.
 
 - An **integration order** between fronts, derived from their dependencies.
 - An **integration** session (the release pack is the starting point) that joins the published branches, verifies

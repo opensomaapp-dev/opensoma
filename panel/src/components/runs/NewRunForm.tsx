@@ -87,7 +87,10 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
     ? tr("Tarea {id} del proyecto: {title}", { id: task.id, title: task.title }) +
       (task.description ? "\n\n" + task.description : "") +
       (task.deliverables ? "\n\n" + tr("Qué hay que entregar: {text}", { text: task.deliverables }) : "") +
-      (taskDeps.length ? "\n\n" + tr("Se apoya en estos trabajos ya terminados del proyecto:") + taskDeps.map((d) => `\n- ${d.id} ${d.title}${d.deliverables ? ` — ${d.deliverables}` : ""}${d.note ? ` (${d.note})` : ""}`).join("") : "")
+      (taskDeps.length ? "\n\n" + tr("Se apoya en estos trabajos ya terminados del proyecto:") + taskDeps.map((d) => `\n- ${d.id} ${d.title}${d.deliverables ? ` — ${d.deliverables}` : ""}${d.note ? ` (${d.note})` : ""}`).join("") : "") +
+      // Los contratos: los que este frente escribe (otros van a trabajar contra ellos) y los que tiene que respetar
+      (task.contracts?.length ? "\n\n" + tr("Contratos que este trabajo tiene que dejar escritos (otros frentes van a trabajar contra ellos): {list}", { list: task.contracts.join(", ") }) : "") +
+      (task.expects?.length ? "\n\n" + tr("Contratos que tiene que respetar tal como están, sin cambiarlos (si alguno no alcanza, avisá en vez de modificarlo): {list}", { list: task.expects.map((c) => `${c.file} (${c.from})`).join(", ") }) : "")
     : "";
   const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
   // Sesiones publicadas por otras PCs (se buscan en el repositorio remoto recién cuando la persona lo pide: tarda)

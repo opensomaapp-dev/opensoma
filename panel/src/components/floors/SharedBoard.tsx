@@ -394,6 +394,18 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
               <span className="font-medium text-ink">{tr("Entrega:")}</span> {task.deliverables}
             </p>
           ) : null}
+          {/* Los contratos de los frentes de los que depende: lo que tiene que respetar */}
+          {task.status !== "done" && task.expects?.length ? (
+            <p className="mt-0.5 text-meta text-ink-muted">
+              <span className="font-medium text-ink">{tr("Tiene que respetar:")}</span>{" "}
+              {task.expects.map((c, i) => (
+                <span key={`${c.from}-${c.file}`}>
+                  {i ? " · " : ""}
+                  <span className="font-mono text-[11px]">{c.file}</span> <span className="text-ink-faint">({c.from})</span>
+                </span>
+              ))}
+            </p>
+          ) : null}
           {/* El programa: a qué espera, a quién le toca y a qué bloquea */}
           {task.status !== "done" && (waiting.length || task.assignedTo || blocks.length) ? (
             <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">

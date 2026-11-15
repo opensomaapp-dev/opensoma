@@ -233,5 +233,18 @@
   "Ver": "View",
   "Quedó como una sesión terminada: lanzá otra que parta de ella para verificar todo junto, o publicala para las otras PCs.": "It was left as a finished session: launch another that starts from it to verify everything together, or publish it for the other PCs.",
   "Faltan archivos que los frentes dijeron que entregaban:": "Files the fronts said they would deliver are missing:",
-  "Acá se juntó lo que hicieron los frentes {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.": "This is where the work of fronts {list} was joined. No team did it: launch another session that starts from this one to verify everything together, or publish it for the other PCs."
+  "Acá se juntó lo que hicieron los frentes {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.": "This is where the work of fronts {list} was joined. No team did it: launch another session that starts from this one to verify everything together, or publish it for the other PCs.",
+  "Partir de": "Start from",
+  "la rama principal": "the main branch",
+  "la integración {id}": "integration {id}",
+  "la sesión {id} (siguió a una integración)": "session {id} (continued from an integration)",
+  "Contratos para revisar:": "Contracts to review:",
+  "({front}) está vacío": "({front}) is empty",
+  "lo entrega {from}; {front} trabajó sin tenerlo": "delivered by {from}; {front} worked without it",
+  "lo entrega {from}; {front} lo cambió": "delivered by {from}; {front} changed it",
+  "lo entrega {from}; {front} tuvo una versión que no es la final": "delivered by {from}; {front} had a version that is not the final one",
+  "sobre la sesión {id}": "on top of session {id}",
+  "Tiene que respetar:": "Must honor:",
+  "Contratos que este trabajo tiene que dejar escritos (otros frentes van a trabajar contra ellos): {list}": "Contracts this work must leave written (other fronts will work against them): {list}",
+  "Contratos que tiene que respetar tal como están, sin cambiarlos (si alguno no alcanza, avisá en vez de modificarlo): {list}": "Contracts it must honor as they are, without changing them (if one falls short, report it instead of modifying it): {list}"
 }

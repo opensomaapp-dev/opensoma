@@ -90,6 +90,9 @@ test("junta en una rama los frentes terminados, en el orden del programa: lo de 
     assert.deepEqual(r.merged.map((m) => [m.front, m.already]), [["P-1", false], ["P-2", false]]);
     assert.deepEqual(r.skipped.map((s) => [s.front, s.why]).sort(), [["P-3", "pending"], ["P-4", "none"]]);
     assert.deepEqual(r.missingContracts, [{ front: "P-1", file: "specs/turnos/errores.md" }], "el contrato que el frente dijo que entregaba y no está");
+    // El frontend depende del backend y trabajó sin tener su contrato (partió de la rama principal, antes de que existiera)
+    assert.deepEqual(r.contractIssues, [{ front: "P-2", from: "P-1", file: "specs/turnos/api.md", kind: "unseen" }]);
+    assert.match(readFileSync(join(a, ".opensoma", "runs", r.run, "ENTREGA.md"), "utf8"), /Contratos para revisar[\s\S]*P-2 trabajó sin tenerlo/);
     // La rama nueva tiene lo de los dos frentes; la carpeta del proyecto no se tocó
     assert.match(r.branch, /^feature\/\d{8}-[0-9a-f]{4}$/);
     const files = git(a, "ls-tree", "-r", "--name-only", r.branch).split("\n");
@@ -141,6 +144,70 @@ test("sin nada terminado con su sesión, o sin remoto, lo dice claro", () => {
     git(solo, "init", "-q");
     assert.equal(integrationPlan(solo).shared, false);
     assert.throws(() => integrate(solo), /no tiene un repositorio remoto/);
+  } finally {
+    clean(base);
+  }
+});
+
+test("el choque ya resuelto no vuelve: el frente que lo resolvió trae adentro a los otros, y se integra ese", () => {
+  const { base, a, b } = twoOffices();
+  try {
+    session(a, "20261114-aaaa", { "config.json": '{ "puerto": 3000 }\n' }, { push: true });
+    session(b, "20261114-bbbb", { "config.json": '{ "puerto": 8080 }\n' }, { push: true });
+    front(a, { title: "Backend" }, A, "20261114-aaaa");
+    front(b, { title: "Frontend" }, B, "20261114-bbbb");
+    const first = integrate(a, { by: A });
+    assert.equal(first.ok, false);
+    // B resuelve: una sesión que parte de la suya, trae lo de A y deja el archivo como tiene que quedar
+    git(b, "fetch", "-q", "origin");
+    git(b, "checkout", "-q", "-b", "feature/20261115-cccc", "feature/20261114-bbbb");
+    spawnSync("git", ["merge", "--no-edit", "origin/feature/20261114-aaaa"], { cwd: b, windowsHide: true });
+    writeFileSync(join(b, "config.json"), '{ "puerto": 3000, "web": 8080 }\n');
+    git(b, "add", "-A");
+    git(b, "commit", "-q", "-m", "choque resuelto");
+    git(b, "push", "-q", "origin", "feature/20261115-cccc");
+    git(b, "checkout", "-q", "main");
+    mkdirSync(join(b, ".opensoma", "runs", "20261115-cccc"), { recursive: true });
+    writeFileSync(join(b, ".opensoma", "runs", "20261115-cccc", "state.json"), JSON.stringify({ id: "20261115-cccc", order: "resolver", status: "done", projectRoot: b, branch: "feature/20261115-cccc", baseBranch: "main", tasks: {} }));
+    claimSharedTask(b, first.conflict.task, { by: B, run: "20261115-cccc" });
+    finishSharedTask(b, first.conflict.task, { by: B });
+
+    const r = integrate(a, { by: A });
+    assert.equal(r.ok, true, JSON.stringify(r.conflict));
+    assert.deepEqual(r.merged.map((m) => [m.front, m.already, m.via ?? null]), [["P-1", true, "P-3"], ["P-2", true, "P-3"], ["P-3", false, null]]);
+    assert.equal(git(a, "show", `${r.branch}:config.json`), '{ "puerto": 3000, "web": 8080 }');
+  } finally {
+    clean(base);
+  }
+});
+
+test("se puede partir de la integración anterior (o de la sesión que la verificó) en vez de la rama principal", () => {
+  const { base, a } = twoOffices();
+  try {
+    session(a, "20261114-aaaa", { "api/turnos.js": "export const turnos = [];\n" });
+    front(a, { title: "Backend" }, A, "20261114-aaaa");
+    const first = integrate(a, { by: A });
+    assert.equal(first.ok, true);
+    assert.deepEqual(integrationPlan(a).bases.map((x) => [x.run, x.integration]), [[first.run, true]]);
+    // Una sesión que verificó lo integrado y arregló algo: parte de la integración
+    git(a, "checkout", "-q", "-b", "feature/20261115-dddd", first.branch);
+    writeFileSync(join(a, "api", "turnos.js"), "export const turnos = [];\nexport const version = 2;\n");
+    git(a, "add", "-A");
+    git(a, "commit", "-q", "-m", "arreglo al verificar");
+    git(a, "checkout", "-q", "main");
+    mkdirSync(join(a, ".opensoma", "runs", "20261115-dddd"), { recursive: true });
+    writeFileSync(join(a, ".opensoma", "runs", "20261115-dddd", "state.json"), JSON.stringify({ id: "20261115-dddd", order: "verificar", status: "done", projectRoot: a, branch: "feature/20261115-dddd", baseBranch: "main", tasks: {}, continuesFrom: { id: first.run }, updatedAt: "2099-01-01T00:00:00.000Z" }));
+    assert.equal(integrationPlan(a).bases[0].run, "20261115-dddd");
+    // Después termina otro frente: se integra encima de lo verificado, sin perder el arreglo
+    session(a, "20261115-eeee", { "web/index.html": "<h1>Turnos</h1>\n" });
+    front(a, { title: "Frontend" }, A, "20261115-eeee");
+    const r = integrate(a, { by: A, onto: "20261115-dddd" });
+    assert.equal(r.ok, true);
+    assert.deepEqual([r.base, r.onto], ["feature/20261115-dddd", "20261115-dddd"]);
+    assert.deepEqual(r.merged.map((m) => [m.front, m.already]), [["P-1", true], ["P-2", false]]);
+    assert.match(git(a, "show", `${r.branch}:api/turnos.js`), /version = 2/);
+    assert.equal(loadRun(a, r.run).continuesFrom.id, "20261115-dddd");
+    assert.throws(() => integrate(a, { by: A, onto: "20261114-aaaa" }), /ya no sirve para partir/);
   } finally {
     clean(base);
   }

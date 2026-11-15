@@ -41,6 +41,8 @@ export function Integration() {
   // Mira el repositorio remoto: se pregunta cada tanto, no a cada rato
   const view = useQuery({ queryKey: ["pisos", "integracion"], queryFn: read, refetchInterval: 60_000 });
   const [busy, setBusy] = useState(false);
+  // De dónde parte: "" = la rama principal; si no, una integración anterior (o la sesión que la verificó)
+  const [onto, setOnto] = useState("");
   const data = view.data;
   // Sin tablero compartido, o sin ningún frente con sesión todavía, no hay nada que integrar
   if (!data?.shared || !data.fronts.some((f) => f.run)) return null;
@@ -48,7 +50,7 @@ export function Integration() {
   async function integrate() {
     setBusy(true);
     try {
-      const r = await fetch("/api/shared-board/integration", { method: "POST" });
+      const r = await fetch("/api/shared-board/integration", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ onto: onto || null }) });
       const body = (await r.json().catch(() => null)) as (IntegrationResult & { message?: string }) | null;
       if (!r.ok || !body) throw new Error(body?.message ?? tr("No se pudo completar la operación. Reintentar"));
       if (body.ok) toast.success(tr("{n, plural, one {# frente integrado} other {# frentes integrados}}", { n: body.merged.length }));
@@ -63,6 +65,7 @@ export function Integration() {
   }
 
   const last = data.last;
+  const bases = data.bases ?? [];
   return (
     <section className={cn(card)} aria-label={tr("Integración de los frentes")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
@@ -73,6 +76,19 @@ export function Integration() {
           <h2 className="text-[15px] font-semibold text-ink">{tr("Integración")}</h2>
           <p className="text-meta text-ink-muted">{tr("Junta en una sola rama lo que hicieron los frentes terminados, en el orden del plan. No toca la carpeta del proyecto ni publica nada.")}</p>
         </div>
+        {bases.length ? (
+          <label className="flex items-center gap-1.5 text-meta text-ink-muted">
+            {tr("Partir de")}
+            <select className="h-control max-w-56 rounded border border-line-strong bg-surface px-2 text-ui text-ink" value={bases.some((b) => b.run === onto) ? onto : ""} onChange={(e) => setOnto(e.target.value)} disabled={busy}>
+              <option value="">{tr("la rama principal")}</option>
+              {bases.map((b) => (
+                <option key={b.run} value={b.run}>
+                  {b.integration ? tr("la integración {id}", { id: b.run }) : tr("la sesión {id} (siguió a una integración)", { id: b.run })}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <Button type="button" disabled={busy || data.offline || data.ready === 0} onClick={() => void integrate()} title={data.ready === 0 ? tr("Todavía no hay ningún frente terminado con su rama disponible") : undefined}>
           <GitMerge aria-hidden /> {busy ? tr("Integrando…") : tr("{n, plural, one {Integrar # frente} other {Integrar # frentes}}", { n: data.ready })}
         </Button>
@@ -122,6 +138,7 @@ function LastResult({ r }: { r: IntegrationResult }) {
       <p className="flex flex-wrap items-center gap-1.5 text-ink">
         <Check size={14} className="text-ok" aria-hidden />
         <span className="font-medium">{tr("Última integración: {list}", { list: r.merged.map((m) => m.front).join(", ") })}</span>
+        {r.onto ? <span>{tr("sobre la sesión {id}", { id: r.onto })}</span> : null}
         <span className="font-mono text-[11px] text-ink-muted">{r.branch}</span>
         <Link href={`/sessions/${r.run}`} className="text-accent hover:underline">
           {tr("Ver")}
@@ -132,6 +149,25 @@ function LastResult({ r }: { r: IntegrationResult }) {
         <p className="mt-1 text-warn">
           {tr("Faltan archivos que los frentes dijeron que entregaban:")} <span className="font-mono text-[11px]">{r.missingContracts.map((c) => `${c.file} (${c.front})`).join(" · ")}</span>
         </p>
+      ) : null}
+      {r.contractIssues?.length ? (
+        <div className="mt-1 text-warn">
+          <p>{tr("Contratos para revisar:")}</p>
+          <ul className="mt-0.5 list-disc pl-5">
+            {r.contractIssues.map((c) => (
+              <li key={`${c.front}-${c.from}-${c.file}`}>
+                <span className="font-mono text-[11px]">{c.file}</span>{" "}
+                {c.kind === "empty"
+                  ? tr("({front}) está vacío", { front: c.front })
+                  : c.kind === "unseen"
+                    ? tr("lo entrega {from}; {front} trabajó sin tenerlo", { from: c.from, front: c.front })
+                    : c.kind === "changed"
+                      ? tr("lo entrega {from}; {front} lo cambió", { from: c.from, front: c.front })
+                      : tr("lo entrega {from}; {front} tuvo una versión que no es la final", { from: c.from, front: c.front })}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </div>
   );

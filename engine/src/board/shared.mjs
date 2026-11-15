@@ -53,11 +53,23 @@ function cleanDeps(v, self) {
 }
 
 /**
+ * Los **contratos** de un frente: los archivos del proyecto que dice que entrega (las rutas que nombra en «qué
+ * entrega», como `specs/turnos/api.md`). Son lo que los frentes que dependen de él tienen que respetar.
+ */
+export function contractFiles(deliverables) {
+  // Los enlaces no son archivos del proyecto
+  const found = String(deliverables ?? "").replace(/https?:\/\/\S+/gi, " ").match(/[\w.@-]+(?:\/[\w.@-]+)+\.[a-z0-9]{1,8}\b/gi) ?? [];
+  return [...new Set(found.filter((p) => !/^https?:/i.test(p) && !p.includes("..")))].slice(0, 20);
+}
+
+/**
  * El **programa** del proyecto: para cada tarea, a cuáles espera (dependencias sin terminar), a cuáles bloquea (las que
- * dependen de ella y no terminaron) y su lugar en el **orden de integración** (primero lo que no depende de nada).
+ * dependen de ella y no terminaron), su lugar en el **orden de integración** (primero lo que no depende de nada) y sus
+ * **contratos**: los archivos que entrega y los que tiene que respetar (los de los frentes de los que depende).
  * No toca el tablero: se calcula al leerlo.
  * @param {object[]} tasks
- * @returns {object[]}  las mismas tareas con `waitingFor: string[]`, `blocks: string[]` y `order: number` (1 = primero)
+ * @returns {object[]}  las mismas tareas con `waitingFor: string[]`, `blocks: string[]`, `order: number` (1 = primero),
+ *   `contracts: string[]` y `expects: { from: string, file: string }[]`
  */
 export function withProgram(tasks) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -80,6 +92,8 @@ export function withProgram(tasks) {
     waitingFor: deps(t).filter((d) => byId.get(d).status !== "done"),
     blocks: t.status === "done" ? [] : tasks.filter((o) => o.status !== "done" && (o.dependsOn ?? []).includes(t.id)).map((o) => o.id),
     order: order.get(t.id),
+    contracts: contractFiles(t.deliverables),
+    expects: deps(t).flatMap((d) => contractFiles(byId.get(d).deliverables).map((file) => ({ from: d, file }))),
   }));
 }
 

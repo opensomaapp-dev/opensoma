@@ -22,6 +22,9 @@ export type SharedTask = {
   waitingFor?: string[];
   blocks?: string[];
   order?: number;
+  /** Sus contratos: los archivos que entrega, y los que tiene que respetar (de los frentes de los que depende) */
+  contracts?: string[];
+  expects?: { from: string; file: string }[];
   status: "todo" | "doing" | "done";
   createdAt: string | null;
   createdBy: SharedPerson;
@@ -138,14 +141,21 @@ export type IntegrationResult = {
   ok: boolean;
   at: string;
   base: string;
-  merged: { front: string; title: string; branch: string; by: string; already: boolean }[];
+  /** La sesión de la que partió (una integración anterior o la que la verificó); null: de la rama principal */
+  onto?: string | null;
+  /** `via`: entró con otro frente, que partió de él (el que resolvió un choque) */
+  merged: { front: string; title: string; branch: string; by: string; already: boolean; via?: string }[];
   skipped: { front: string; title: string; why: string; by: string }[];
   conflict: { front: string; title: string; with: string[]; files: string[]; task: string | null } | null;
   missingContracts: { front: string; file: string }[];
+  /** Contratos para revisar: vacío, o el frente que lo usa trabajó sin tenerlo, lo cambió o tuvo otra versión */
+  contractIssues?: { front: string; from: string; file: string; kind: "empty" | "unseen" | "changed" | "stale" }[];
   run: string | null;
   branch: string | null;
 };
-export type IntegrationView = { shared: boolean; offline: boolean; error: string | null; fronts: IntegrationFront[]; ready: number; pending: number; last: IntegrationResult | null };
+/** Una sesión terminada de esta PC de la que puede partir la integración (una integración anterior, o la que la verificó) */
+export type IntegrationBase = { run: string; order: string; branch: string; at: string | null; integration: boolean };
+export type IntegrationView = { shared: boolean; offline: boolean; error: string | null; fronts: IntegrationFront[]; ready: number; pending: number; bases?: IntegrationBase[]; last: IntegrationResult | null };
 
 /** Qué hay para integrar (los frentes en el orden del programa y de dónde sale la rama de cada uno) y cómo salió la última. */
 export async function getIntegration(): Promise<IntegrationView> {
@@ -158,10 +168,10 @@ export async function getIntegration(): Promise<IntegrationView> {
 }
 
 /** Junta los frentes terminados en una rama nueva (en una copia aparte: la carpeta del proyecto no se toca). */
-export async function integrateNow(who: Who): Promise<IntegrationResult> {
+export async function integrateNow(who: Who, onto: string | null = null): Promise<IntegrationResult> {
   const root = getProjectRoot();
   try {
-    return await engineCall<IntegrationResult>("run/integrate.mjs", "integrate", [root, { by: { account: who.account, floor: floorOf(who) } }], { timeoutMs: 2 * NETWORK_MS });
+    return await engineCall<IntegrationResult>("run/integrate.mjs", "integrate", [root, { by: { account: who.account, floor: floorOf(who) }, onto }], { timeoutMs: 2 * NETWORK_MS });
   } catch (err) {
     throw new ApiError(err instanceof Error ? err.message : String(err), 409);
   } finally {

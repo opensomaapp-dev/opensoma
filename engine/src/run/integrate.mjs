@@ -11,7 +11,11 @@
  * - **Si dos frentes chocan**, no se resuelve acá (lo arregla quien conoce ese frente): la integración se frena, no
  *   queda ninguna rama a medias, y el choque vuelve al tablero como una tarea para la PC dueña del frente.
  * - **Contratos.** Los archivos que cada frente dijo que entregaba (los que nombra en «qué entrega») tienen que estar
- *   en lo integrado: los que falten se informan.
+ *   en lo integrado: los que falten se informan. Y se mira su **contenido**: si un frente que depende de otro trabajó
+ *   sin tener ese contrato, con una versión que no es la final, o lo cambió, también se informa (`contractIssues`).
+ * - **Volver a integrar.** Un frente cuya rama ya está adentro de la de otro (el que resolvió un choque partió de él)
+ *   no se junta aparte: entra con ese otro, así el choque ya resuelto no vuelve a aparecer. Y se puede partir de una
+ *   sesión terminada (la integración anterior, o la que la verificó) en vez de la rama principal (`onto`).
  *
  * Lo integrado queda como una **sesión terminada** más (sin pasos: la armó opensoma, no agentes): se ve en Sesiones,
  * otra sesión puede partir de ella (verificar todo junto, entregar) y se puede publicar para las otras PCs.
@@ -20,13 +24,15 @@
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RUN_BRANCH_PREFIX, loadRun, runsDir } from "./engine.mjs";
 import { identityArgs } from "./git.mjs";
 import { NETWORK_MS, gitRemote as g, remoteOf } from "./relay.mjs";
-import { createSharedTask, sharedBoard } from "../board/shared.mjs";
+import { contractFiles, createSharedTask, sharedBoard } from "../board/shared.mjs";
+
+export { contractFiles };
 
 const RUN_ID = /^[\w-]{4,64}$/;
 const LAST_FILE = join(".opensoma", "programa", "integracion.json");
@@ -70,9 +76,45 @@ export function integrationPlan(projectRoot) {
       const branch = run ? `${RUN_BRANCH_PREFIX}${run}` : null;
       const own = run ? ownRun(projectRoot, run) : null;
       const source = t.status !== "done" ? "pending" : !run ? "none" : own?.branch === branch && g(projectRoot, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { allowFail: true }).ok ? "local" : remoteBranches.has(branch) ? "remote" : "unpublished";
-      return { id: t.id, title: t.title, status: t.status, order: t.order ?? 0, run, branch, source, by: person(t.doneBy ?? t.claim), deliverables: t.deliverables ?? null, floor: t.doneBy?.floor ?? t.claim?.floor ?? null };
+      return { id: t.id, title: t.title, status: t.status, order: t.order ?? 0, run, branch, source, by: person(t.doneBy ?? t.claim), deliverables: t.deliverables ?? null, floor: t.doneBy?.floor ?? t.claim?.floor ?? null, dependsOn: t.dependsOn ?? [] };
     });
-  return { shared: true, offline, error, fronts, ready: fronts.filter((f) => f.source === "local" || f.source === "remote").length, pending: fronts.filter((f) => f.source === "pending").length };
+  return { shared: true, offline, error, fronts, ready: fronts.filter((f) => f.source === "local" || f.source === "remote").length, pending: fronts.filter((f) => f.source === "pending").length, bases: integrationBases(projectRoot) };
+}
+
+/**
+ * De qué sesiones terminadas de esta PC puede partir una integración, además de la rama principal: las integraciones
+ * anteriores y las sesiones que siguieron a partir de una (la que verificó todo junto y arregló algo).
+ * @returns {{ run: string, order: string, branch: string, at: string|null, integration: boolean }[]}  la más nueva primero
+ */
+export function integrationBases(projectRoot) {
+  let ids = [];
+  try {
+    ids = readdirSync(runsDir(projectRoot));
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const id of ids) {
+    if (!RUN_ID.test(id)) continue;
+    let s;
+    try {
+      s = JSON.parse(readFileSync(join(runsDir(projectRoot), id, "state.json"), "utf8"));
+    } catch {
+      continue;
+    }
+    if (s?.status !== "done" || s.imported || typeof s.branch !== "string") continue;
+    const follows = typeof s.continuesFrom?.id === "string" ? s.continuesFrom.id : null;
+    if (!s.integration && !follows) continue;
+    out.push({ run: id, order: String(s.order ?? id).slice(0, 200), branch: s.branch, at: s.updatedAt ?? s.createdAt ?? null, integration: Boolean(s.integration), follows });
+  }
+  // Solo las que vienen de una integración (directa o por una cadena de sesiones)
+  const byId = new Map(out.map((o) => [o.run, o]));
+  const fromIntegration = (o, seen = new Set()) => o.integration || (o.follows && !seen.has(o.run) && byId.has(o.follows) && fromIntegration(byId.get(o.follows), seen.add(o.run)));
+  return out
+    .filter((o) => fromIntegration(o) && g(projectRoot, ["rev-parse", "--verify", "--quiet", `refs/heads/${o.branch}`], { allowFail: true }).ok)
+    .sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")))
+    .slice(0, 20)
+    .map(({ follows: _f, ...o }) => o);
 }
 
 /** La rama principal del proyecto, de donde arranca la integración. */
@@ -87,11 +129,40 @@ function baseOf(projectRoot, remote) {
   throw new Error("No encuentro la rama principal del proyecto (main o master) para arrancar la integración");
 }
 
-/** Los archivos que un frente dijo que entregaba: las rutas que nombra en «qué entrega» (`specs/turnos/api.md`). */
-export function contractFiles(deliverables) {
-  // Los enlaces no son archivos del proyecto
-  const found = String(deliverables ?? "").replace(/https?:\/\/\S+/gi, " ").match(/[\w.@-]+(?:\/[\w.@-]+)+\.[a-z0-9]{1,8}\b/gi) ?? [];
-  return [...new Set(found.filter((p) => !/^https?:/i.test(p) && !p.includes("..")))].slice(0, 20);
+/**
+ * ¿Cada frente trabajó con el contrato que el otro terminó entregando? Para cada frente integrado y cada contrato de
+ * los frentes de los que depende, compara el archivo en la rama de uno y de otro:
+ *  - `empty`: el contrato está, pero vacío;
+ *  - `unseen`: el que lo usa trabajó sin tenerlo (su rama no lo trae);
+ *  - `changed`: el que lo usa lo cambió (partió del que lo entrega y lo tocó);
+ *  - `stale`: el que lo usa tuvo una versión que no es la final.
+ * @param {string} dir  dónde correr git
+ * @param {{ id: string, dependsOn: string[], deliverables: string|null }[]} fronts  los integrados
+ * @param {Map<string, string>} tips  la punta de la rama de cada uno
+ * @returns {{ front: string, from: string, file: string, kind: string }[]}
+ */
+function contractIssues(dir, fronts, tips) {
+  const blob = (rev, file) => {
+    const r = g(dir, ["rev-parse", "--verify", "--quiet", `${rev}:${file}`], { allowFail: true });
+    return r.ok ? r.out : null;
+  };
+  const byId = new Map(fronts.map((f) => [f.id, f]));
+  const out = [];
+  for (const maker of fronts) {
+    for (const file of contractFiles(maker.deliverables)) {
+      const final = blob(tips.get(maker.id), file);
+      if (!final) continue; // que falte ya se informa aparte
+      if (g(dir, ["cat-file", "-s", final], { allowFail: true }).out === "0") out.push({ front: maker.id, from: maker.id, file, kind: "empty" });
+      for (const user of fronts) {
+        if (user.id === maker.id || !(user.dependsOn ?? []).includes(maker.id) || !byId.has(user.id)) continue;
+        const seen = blob(tips.get(user.id), file);
+        if (seen === final) continue;
+        const startedFromMaker = g(dir, ["merge-base", "--is-ancestor", tips.get(maker.id), tips.get(user.id)], { allowFail: true }).ok;
+        out.push({ front: user.id, from: maker.id, file, kind: !seen ? "unseen" : startedFromMaker ? "changed" : "stale" });
+      }
+    }
+  }
+  return out;
 }
 
 function saveLast(projectRoot, result) {
@@ -117,18 +188,26 @@ export function lastIntegration(projectRoot) {
 /**
  * Integra los frentes terminados, en el orden del programa.
  * @param {string} projectRoot
- * @param {{ by?: { account?: string|null, floor?: string|null } }} [opts]  quién lo pide (queda en la tarea del choque)
- * @returns {object}  `{ ok, at, base, merged, skipped, conflict, missingContracts, run, branch }`
+ * @param {{ by?: { account?: string|null, floor?: string|null }, onto?: string|null }} [opts]  `by`: quién lo pide
+ *   (queda en la tarea del choque) · `onto`: la sesión terminada de la que partir (una de `integrationBases`); sin
+ *   ella, parte de la rama principal
+ * @returns {object}  `{ ok, at, base, onto, merged, skipped, conflict, missingContracts, contractIssues, run, branch }`
  *   `ok: false` con `conflict` (`{ front, title, with, files, task }`): no quedó ninguna rama
  */
-export function integrate(projectRoot, { by = {} } = {}) {
+export function integrate(projectRoot, { by = {}, onto = null } = {}) {
   const plan = integrationPlan(projectRoot);
   if (!plan.shared) throw new Error("Este proyecto no tiene un repositorio remoto: no hay frentes de otras PCs para integrar");
   if (plan.offline) throw new Error(`No se pudo llegar al repositorio remoto: para integrar hace falta conexión\n${plan.error ?? ""}`.trim());
   const ready = plan.fronts.filter((f) => f.source === "local" || f.source === "remote");
   if (!ready.length) throw new Error("Todavía no hay ningún frente terminado con su sesión para integrar");
   const remote = remoteOf(projectRoot);
-  const base = baseOf(projectRoot, remote);
+  let base = baseOf(projectRoot, remote);
+  let from = null;
+  if (onto) {
+    from = integrationBases(projectRoot).find((b) => b.run === onto);
+    if (!from) throw new Error(`La sesión ${onto} ya no sirve para partir de ella: tiene que ser una integración terminada de esta PC (o una sesión que siguió a partir de una)`);
+    base = { ref: from.branch, sha: g(projectRoot, ["rev-parse", "--verify", `refs/heads/${from.branch}`]).out };
+  }
   const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
   const branch = `${RUN_BRANCH_PREFIX}${id}`;
   const dir = join(mkdtempSync(join(tmpdir(), "opensoma-integra-")), "w");
@@ -143,20 +222,30 @@ export function integrate(projectRoot, { by = {} } = {}) {
   };
   try {
     g(projectRoot, ["worktree", "add", "-b", branch, dir, base.sha]);
+    // La punta de la rama de cada frente (las de otras PCs se bajan)
+    const tips = new Map();
     for (const f of ready) {
-      let tip;
-      if (f.source === "local") tip = g(projectRoot, ["rev-parse", "--verify", `refs/heads/${f.branch}`]).out;
+      if (f.source === "local") tips.set(f.id, g(projectRoot, ["rev-parse", "--verify", `refs/heads/${f.branch}`]).out);
       else {
         const got = g(projectRoot, ["fetch", "--no-tags", remote, `refs/heads/${f.branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
-        if (!got.ok) {
-          skipped.push({ front: f.id, title: f.title, why: "unpublished", by: f.by });
-          continue;
-        }
-        tip = g(projectRoot, ["rev-parse", "--verify", "FETCH_HEAD"]).out;
+        if (got.ok) tips.set(f.id, g(projectRoot, ["rev-parse", "--verify", "FETCH_HEAD"]).out);
+        else skipped.push({ front: f.id, title: f.title, why: "unpublished", by: f.by });
       }
+    }
+    const within = (a, b) => a !== b && g(projectRoot, ["merge-base", "--is-ancestor", a, b], { allowFail: true }).ok;
+    for (const f of ready) {
+      const tip = tips.get(f.id);
+      if (!tip) continue;
       // Ya está adentro (ej. otro frente partió de esta sesión): nada que juntar
       if (g(dir, ["merge-base", "--is-ancestor", tip, "HEAD"], { allowFail: true }).ok) {
         merged.push({ front: f.id, title: f.title, branch: f.branch, by: f.by, already: true });
+        continue;
+      }
+      // Su rama está adentro de la de otro frente que también se integra (el que resolvió un choque partió de él):
+      // entra con ese otro. Juntarla acá, sola, volvería a chocar con lo que ese otro ya resolvió.
+      const carrier = ready.find((o) => o.id !== f.id && tips.get(o.id) && within(tip, tips.get(o.id)));
+      if (carrier) {
+        merged.push({ front: f.id, title: f.title, branch: f.branch, by: f.by, already: true, via: carrier.id });
         continue;
       }
       const m = g(dir, [...identityArgs(projectRoot), "merge", "--no-ff", "--no-edit", "-m", `Integración: ${f.id} ${f.title}`, tip], { allowFail: true });
@@ -177,7 +266,7 @@ export function integrate(projectRoot, { by = {} } = {}) {
         } catch {
           /* sin conexión justo ahora: el choque igual queda informado */
         }
-        return saveLast(projectRoot, { ok: false, at, base: base.ref, merged, skipped, conflict: { front: f.id, title: f.title, with: withFronts, files, task, detail: (m.err || m.out).split(/\r?\n/).slice(-3).join("\n") }, missingContracts: [], run: null, branch: null });
+        return saveLast(projectRoot, { ok: false, at, base: base.ref, onto: from?.run ?? null, merged, skipped, conflict: { front: f.id, title: f.title, with: withFronts, files, task, detail: (m.err || m.out).split(/\r?\n/).slice(-3).join("\n") }, missingContracts: [], contractIssues: [], run: null, branch: null });
       }
       merged.push({ front: f.id, title: f.title, branch: f.branch, by: f.by, already: false });
     }
@@ -190,11 +279,14 @@ export function integrate(projectRoot, { by = {} } = {}) {
     for (const f of ready.filter((x) => merged.some((m) => m.front === x.id))) {
       for (const file of contractFiles(f.deliverables)) if (!g(dir, ["cat-file", "-e", `HEAD:${file}`], { allowFail: true }).ok) missingContracts.push({ front: f.id, file });
     }
+    // …y cada frente tiene que haber trabajado con el contrato que el otro terminó entregando
+    const issues = contractIssues(dir, ready.filter((x) => merged.some((m) => m.front === x.id)), tips);
+    const ISSUE = { empty: "está vacío", unseen: "trabajó sin tenerlo", changed: "lo cambió", stale: "tuvo una versión que no es la final" };
     const head = g(dir, ["rev-parse", "HEAD"]).out;
     cleanup(true);
     // Queda como una sesión terminada más: se ve en Sesiones, otra puede partir de ella y se puede publicar
     const order = `Integración de ${merged.map((m) => m.front).join(", ")}`;
-    const reason = `Integración de ${merged.length} frente(s) en ${branch}, desde ${base.ref}.${missingContracts.length ? ` Faltan ${missingContracts.length} archivo(s) que los frentes dijeron que entregaban.` : ""}`;
+    const reason = `Integración de ${merged.length} frente(s) en ${branch}, desde ${base.ref}.${missingContracts.length ? ` Faltan ${missingContracts.length} archivo(s) que los frentes dijeron que entregaban.` : ""}${issues.length ? ` Hay ${issues.length} contrato(s) para revisar.` : ""}`;
     const runDir = join(runsDir(projectRoot), id);
     mkdirSync(runDir, { recursive: true });
     const report = [
@@ -204,10 +296,11 @@ export function integrate(projectRoot, { by = {} } = {}) {
       "",
       "## Qué se juntó, en este orden",
       "",
-      ...merged.map((m, i) => `${i + 1}. **${m.front} ${m.title}** — \`${m.branch}\`, de ${m.by}${m.already ? " (ya estaba incluido en otro frente)" : ""}`),
+      ...merged.map((m, i) => `${i + 1}. **${m.front} ${m.title}** — \`${m.branch}\`, de ${m.by}${m.via ? ` (entró con ${m.via}, que partió de él)` : m.already ? " (ya estaba incluido)" : ""}`),
       "",
       ...(skipped.length ? ["## Qué quedó afuera", "", ...skipped.map((s) => `- **${s.front} ${s.title}** — ${{ pending: "todavía no terminó", none: "se terminó sin una sesión: no tiene rama", unpublished: `${s.by} no publicó su sesión` }[s.why] ?? s.why}`), ""] : []),
       ...(missingContracts.length ? ["## Archivos que faltan", "", "Los frentes dijeron que los entregaban y no están en lo integrado:", "", ...missingContracts.map((c) => `- \`${c.file}\` (${c.front})`), ""] : []),
+      ...(issues.length ? ["## Contratos para revisar", "", ...issues.map((c) => (c.kind === "empty" ? `- \`${c.file}\` (${c.front}) ${ISSUE.empty}` : `- \`${c.file}\`, que entrega ${c.from}: ${c.front} ${ISSUE[c.kind] ?? c.kind}`)), ""] : []),
       "## Cómo seguir",
       "",
       "Lanzá una sesión que parta de esta para verificar todo junto y preparar la entrega. Para que la vean las otras PCs, publicala.",
@@ -219,7 +312,7 @@ export function integrate(projectRoot, { by = {} } = {}) {
         {
           id, order, spec: null, projectRoot, mode: "project", versioning: "git", team: null, baseBranch: base.ref, branch, startSha: base.sha, status: "done", reason, costUsd: 0,
           runLevel: { index: 0 }, closeIndex: 0, approvedGates: [], gate: null, feedback: {}, tasks: {}, steps: [], stepSeq: 0, questions: 0, verify: null, report: null,
-          continuesFrom: null, teamSnapshot: null,
+          continuesFrom: from ? { id: from.run, order: from.order, team: null, status: "done", branch: from.branch, report: null } : null, teamSnapshot: null,
           // La armó opensoma juntando ramas, no un equipo: no hay nada que retomar
           integration: { fronts: merged.map((m) => m.front), head, by: { account: by?.account ?? null, floor: by?.floor ?? null } },
           createdAt: at, updatedAt: new Date().toISOString(),
@@ -230,7 +323,7 @@ export function integrate(projectRoot, { by = {} } = {}) {
     );
     writeFileSync(join(runDir, "ENTREGA.md"), report);
     writeFileSync(join(runDir, "events.jsonl"), `${JSON.stringify({ at, type: "run_status", status: "done", reason })}\n`);
-    return saveLast(projectRoot, { ok: true, at, base: base.ref, merged, skipped, conflict: null, missingContracts, run: id, branch });
+    return saveLast(projectRoot, { ok: true, at, base: base.ref, onto: from?.run ?? null, merged, skipped, conflict: null, missingContracts, contractIssues: issues, run: id, branch });
   } catch (err) {
     cleanup(false);
     throw err;

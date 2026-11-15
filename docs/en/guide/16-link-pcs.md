@@ -189,7 +189,17 @@ list of fronts in the order they are joined and, for each, whether its branch is
 get in, that PC must **publish** its session. Press **Integrar** (Integrate): opensoma joins the branches into a new
 branch, without touching the project folder, and leaves it as a finished session. From there launch a testing or
 delivery session that starts from it to verify everything together. If two fronts conflict, nothing is left half-done:
-the board gets a task for the PC that did that front, with the conflicting files; once it is resolved, integrate again.
+the board gets a task for the PC that did that front, with the conflicting files; once it is resolved (with a session launched from
+that task, starting from its own session), integrate again.
+
+**Contracts between fronts.** If "what it delivers" names a project file (for example `specs/turnos/api.md`), that
+file is the front's contract. The fronts that depend on it show "Must honor: …" and their session is told not to
+change it. When integrating, opensoma reports whether a contract is missing, empty, or whether the front using it
+worked without it, changed it or had another version.
+
+**Integrating again without losing what was verified.** If you already integrated and a session fixed something while
+verifying, in **Start from** pick that session (or the previous integration) instead of the main branch: the new
+fronts are added on top.
 
 **Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
 PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
