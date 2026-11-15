@@ -179,6 +179,13 @@ const mobile = createMobileLink({
   panelFor: (id) => projectPanels.panelFor(id),
   projectsRoot,
   createProject: createProjectFromPhone,
+  getSession: () => mobileConfig().sesion ?? null,
+  // El estado de esta PC, para la pantalla Pisos de las otras
+  health: () => ({ version: app.getVersion(), sistema: process.platform }),
+  // Otra PC cambió algo (el tablero del proyecto): que el panel lo vuelva a leer
+  onNews: (n) => {
+    if (win && !win.isDestroyed()) win.webContents.send("studio:piso-novedad", n);
+  },
   // El mismo resumen del tablero de inicio (en un proceso hijo), con el id que usa el celular para elegir proyecto
   projectsSummary: async () => {
     const list = await queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]);
@@ -741,6 +748,32 @@ ipcMain.handle("studio:piso-pedido", async (e, { pc, ruta }) => {
   } catch (err) {
     return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
   }
+});
+// Pedirle a otra PC que haga algo sobre una de sus sesiones (aprobar, pedir cambios, detener…): solo lo de la lista
+// cerrada de otra PC; si el permiso alcanza lo decide ella
+ipcMain.handle("studio:piso-operar", async (e, { pc, ruta, cuerpo }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  try {
+    return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: String(ruta ?? ""), metodo: "POST", cuerpo: cuerpo && typeof cuerpo === "object" ? cuerpo : {}, getToken: floorToken, saveToken: saveFloorToken });
+  } catch (err) {
+    return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
+  }
+});
+// Avisarles a las otras PCs que cambió algo (sin contenido: el tema)
+ipcMain.on("studio:piso-avisar", (e, { tema }) => {
+  if (fromPanel(e)) mobile.announce(String(tema ?? ""));
+});
+// La organización de la cuenta: verla, crearla, y sumar, cambiar o quitar miembros (lo controla el puente)
+ipcMain.handle("studio:organizacion", async (e) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  return { cuenta: mobile.status().cuenta, organizacion: await mobile.organization() };
+});
+ipcMain.handle("studio:organizacion-cambiar", async (e, { accion, datos }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  const d = datos && typeof datos === "object" ? datos : {};
+  // Solo los campos que cada acción usa
+  const body = accion === "crear" ? { nombre: String(d.nombre ?? "") } : accion === "miembro" ? { email: String(d.email ?? ""), permiso: String(d.permiso ?? ""), oficina: String(d.oficina ?? "") } : { email: String(d.email ?? "") };
+  return { organizacion: await mobile.organizationChange(String(accion ?? ""), body) };
 });
 // Carpeta de proyectos nuevos desde el celular
 ipcMain.handle("studio:movil-carpeta", (e) => {

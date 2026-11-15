@@ -1,12 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { AlertTriangle, Building2, CircleDot, Layers, MonitorSmartphone, Users } from "lucide-react";
+import { AlertTriangle, Building2, Check, CircleDot, Layers, MonitorSmartphone, Play, Square, Undo2, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/feedback/Loading";
 import { RunStatusBadge } from "@/components/runs/run-parts";
-import { floorsOfProject, type FloorInput, type FloorRow } from "@/lib/floors-project";
+import { floorsOfProject, type FloorHealth, type FloorInput, type FloorRow } from "@/lib/floors-project";
+import { Audit } from "./Audit";
+import { Organization } from "./Organization";
 import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
 import { Building } from "./Building";
 import { Integration } from "./Integration";
@@ -21,9 +26,11 @@ import type { RunStatus } from "@/types/run";
 import { dateLocale, intlLocale, tr } from "@/i18n/text";
 
 /**
- * **Pisos**: este proyecto en todas las PCs de la cuenta. Cada PC («piso») que tiene el mismo repositorio aparece con
- * sus sesiones, lo que espera a una persona y lo que consumió; arriba, la suma. Es solo para mirar: lo de las otras
- * PCs se lee por el puente, con la misma lista cerrada del celular (`lib/floors.ts`).
+ * **Pisos**: este proyecto en todas las PCs de la cuenta y de la organización. Cada PC («piso») que tiene el mismo
+ * repositorio aparece con sus sesiones, lo que espera a una persona, lo que consumió y su estado (versión de opensoma,
+ * herramientas listas); arriba, la suma. Lo de las otras PCs se lee por el puente. Además de mirar, desde acá se puede
+ * **dirigir** una sesión de otra PC (aprobar, pedir cambios, detener, retomar): solo eso, y si el permiso de quien
+ * pide alcanza (lo decide la otra PC, `desktop/lib/mobile.cjs`).
  *
  * Es la etapa 1 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md). Qué proyecto
  * de cada PC es «el mismo» lo decide su identidad compartida (`engine/src/lib/shared-project.mjs`).
@@ -39,6 +46,28 @@ async function getJson<T>(url: string): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+type ToolRow = { id: string; name: string; status?: string };
+/** Las herramientas de cada PC que están listas para trabajar (instaladas y con sesión): `{ pc → nombres }`. `""` es esta PC. */
+async function readTools(pcs: string[]): Promise<Record<string, string[] | null>> {
+  const api = studioPisos();
+  const ready = (tools: ToolRow[] | undefined) => (tools ?? []).filter((t) => t.status === "lista").map((t) => t.name);
+  const out: Record<string, string[] | null> = {};
+  out[""] = await getJson<{ tools?: ToolRow[] }>("/api/onboarding")
+    .then((b) => ready(b.tools))
+    .catch(() => null);
+  await Promise.all(
+    pcs.map(async (pc) => {
+      try {
+        const res = await api!.pedir(pc, "/api/onboarding");
+        out[pc] = res.status === 200 ? ready((res.body as { tools?: ToolRow[] } | null)?.tools) : null;
+      } catch {
+        out[pc] = null;
+      }
+    }),
+  );
+  return out;
+}
+
 /** El resumen de los proyectos de cada una de las otras PCs (las que no contestan quedan con su error). */
 async function readOthers(): Promise<Others> {
   const api = studioPisos();
@@ -46,12 +75,13 @@ async function readOthers(): Promise<Others> {
   const lista = await api.lista();
   const floors = await Promise.all(
     (lista.pisos ?? []).map(async (p: Piso): Promise<FloorInput> => {
-      const base = { pc: p.id, name: p.nombre, online: p.enLinea, openProject: p.proyecto };
+      const base = { pc: p.id, name: p.nombre, online: p.enLinea, openProject: p.proyecto, owner: p.de ?? null };
       if (!p.enLinea) return { ...base, items: null };
       try {
         const res = await api.pedir(p.id, "/api/mobile/summary");
         if (res.status !== 200) return { ...base, items: null, error: (res.body as { error?: string } | null)?.error ?? tr("La otra PC respondió {status}", { status: res.status }) };
-        return { ...base, items: ((res.body as { items?: ProjectOverview[] } | null)?.items ?? []) as ProjectOverview[] };
+        const body = res.body as { items?: ProjectOverview[]; salud?: FloorHealth } | null;
+        return { ...base, items: (body?.items ?? []) as ProjectOverview[], health: body?.salud ?? null };
       } catch (e) {
         return { ...base, items: null, error: e instanceof Error ? e.message : String(e) };
       }
@@ -74,6 +104,12 @@ export function ProjectFloorsPage() {
   const local = useQuery({ queryKey: ["pisos", "local"], queryFn: () => getJson<ProjectOverview>("/api/project/overview"), refetchInterval: cada(15_000) });
   // Lo de las otras PCs no avisa cuando cambia: se pregunta cada tanto (va por el puente, no conviene más seguido)
   const others = useQuery({ queryKey: ["pisos", "otros"], queryFn: readOthers, refetchInterval: 20_000, enabled: inStudio });
+
+  // El estado de cada piso: su versión viene con su resumen; sus herramientas listas se preguntan muy cada tanto
+  // (revisarlas tarda, y cada PC ya las recuerda 10 minutos)
+  const online = (others.data?.floors ?? []).filter((f) => f.online && f.pc).map((f) => f.pc as string);
+  const tools = useQuery({ queryKey: ["pisos", "herramientas", online.join(",")], queryFn: () => readTools(online), refetchInterval: 5 * 60_000, staleTime: 4 * 60_000 });
+  const myVersion = useQuery({ queryKey: ["pisos", "version"], queryFn: async () => (await window.studio?.version?.()) ?? null, staleTime: Infinity });
 
   // El tablero del proyecto (la misma consulta que su sección): qué tarea tiene tomada cada piso y la planta baja
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => readSharedBoard(), refetchInterval: 30_000 });
@@ -103,7 +139,7 @@ export function ProjectFloorsPage() {
           <p className="text-meta text-ink-muted">{shared ? <span className="font-mono">{shared.repo}</span> : tr("Sin repositorio remoto")}</p>
           <h1 className="text-[22px] font-semibold leading-8 text-ink">{tr("Este proyecto en todas tus PCs")}</h1>
           <p className="mt-1 max-w-3xl text-ui text-ink-muted">
-            {tr("Cada PC de tu cuenta que tiene este mismo repositorio aparece acá con lo que está haciendo. Desde acá se mira; cada sesión se dirige en su PC o desde el celular.")}
+            {tr("Cada PC de tu cuenta (y de tu organización) que tiene este mismo repositorio aparece acá con lo que está haciendo. Desde acá se mira y, si tu permiso alcanza, se aprueba o se detiene una sesión de otra PC.")}
           </p>
         </header>
 
@@ -161,9 +197,12 @@ export function ProjectFloorsPage() {
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {summary.withProject.map((r) => (
-            <FloorCard key={r.pc ?? "esta"} row={r} />
+            <FloorCard key={r.pc ?? "esta"} row={r} tools={tools.data?.[r.pc ?? ""]} version={r.pc === null ? (myVersion.data ?? null) : (r.health?.version ?? null)} myVersion={myVersion.data ?? null} />
           ))}
         </section>
+
+        {/* Con quién se trabaja este proyecto, y qué puede cada uno */}
+        <Organization />
 
         {summary.others.length ? (
           <section className={cn(card)}>
@@ -192,6 +231,9 @@ export function ProjectFloorsPage() {
             </ul>
           </section>
         ) : null}
+
+        {/* Quién hizo qué */}
+        <Audit />
       </div>
     </div>
   );
@@ -220,10 +262,37 @@ function OnlineDot({ online }: { online: boolean }) {
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", online ? "bg-ok" : "bg-line-strong")} title={online ? tr("En línea") : tr("Sin conexión")} aria-hidden />;
 }
 
-/** Un piso: sus sesiones en curso, lo que espera a una persona y su consumo de este proyecto. */
-function FloorCard({ row }: { row: FloorRow }) {
+/** Lo que se le puede pedir a otra PC sobre una de sus sesiones (la lista cerrada de otra PC; el permiso lo controla ella). */
+type RemoteAction = "approve" | "reject" | "stop" | "resume";
+
+/** Un piso: sus sesiones en curso, lo que espera a una persona, su consumo de este proyecto y su estado. */
+function FloorCard({ row, tools, version, myVersion }: { row: FloorRow; /** sus herramientas listas (undefined: todavía no se sabe; null: no se pudo leer) */ tools?: string[] | null; version: string | null; myVersion: string | null }) {
   const p = row.project!;
   const mine = row.pc === null;
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const canOperate = !mine && Boolean(studioPisos()?.operar);
+
+  /** Le pide a la otra PC que haga algo sobre su sesión. Si el permiso no alcanza, ella lo dice. */
+  async function operate(run: string, action: RemoteAction) {
+    let feedback: string | undefined;
+    if (action === "reject") {
+      feedback = window.prompt(tr("¿Qué hay que cambiar? Se lo pasa al equipo de {pc}.", { pc: row.name }))?.trim();
+      if (!feedback) return;
+    }
+    if (action === "stop" && !window.confirm(tr("¿Detener esta sesión de {pc}?", { pc: row.name }))) return;
+    setBusy(`${run}:${action}`);
+    try {
+      const res = await studioPisos()!.operar!(row.pc!, `/api/runs/${encodeURIComponent(run)}${p.id ? `?proyecto=${encodeURIComponent(p.id)}` : ""}`, { action, ...(feedback ? { feedback } : {}) });
+      if (res.status < 200 || res.status >= 300) throw new Error((res.body as { error?: string; message?: string } | null)?.error ?? (res.body as { message?: string } | null)?.message ?? tr("La otra PC respondió {status}", { status: res.status }));
+      toast.success(action === "approve" ? tr("Aprobado en {pc}", { pc: row.name }) : action === "reject" ? tr("Cambios pedidos en {pc}", { pc: row.name }) : action === "stop" ? tr("Sesión detenida en {pc}", { pc: row.name }) : tr("Sesión retomada en {pc}", { pc: row.name }));
+      void queryClient.invalidateQueries({ queryKey: ["pisos", "otros"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
   // Una sesión de esta PC se abre en su pantalla; la de otra, en la Oficina (que la mira por el puente)
   const hrefOf = (run: string) => (mine ? `/sessions/${run}` : `/office?piso=${encodeURIComponent(row.pc!)}${p.id ? `&proyecto=${encodeURIComponent(p.id)}` : ""}&run=${encodeURIComponent(run)}`);
   const last = ago(p.lastAt);
@@ -233,6 +302,7 @@ function FloorCard({ row }: { row: FloorRow }) {
         <span className="text-ink-muted">{mine ? <Building2 size={16} aria-hidden /> : <MonitorSmartphone size={16} aria-hidden />}</span>
         <h2 className="text-[15px] font-semibold text-ink">{row.name}</h2>
         <OnlineDot online={row.online} />
+        {row.owner ? <span className="text-meta text-ink-muted">{tr("de {who}", { who: row.owner })}</span> : null}
         <span className="flex-1 text-meta text-ink-muted">{p.current.length ? tr("{n, plural, one {# sesión en curso} other {# sesiones en curso}}", { n: p.current.length }) : tr("Sin sesiones en curso")}</span>
         {last ? <span className="text-meta text-ink-faint">{tr("última actividad {when}", { when: last })}</span> : null}
       </div>
@@ -261,6 +331,29 @@ function FloorCard({ row }: { row: FloorRow }) {
                     ) : null}
                   </span>
                 </Link>
+                {canOperate ? (
+                  <div className="flex flex-wrap items-center gap-1.5 px-4 pb-2.5">
+                    {c.status === "waiting_approval" ? (
+                      <>
+                        <Button type="button" variant="secondary" disabled={busy !== null} onClick={() => void operate(c.id, "approve")}>
+                          <Check aria-hidden /> {busy === `${c.id}:approve` ? tr("Aprobando…") : tr("Aprobar")}
+                        </Button>
+                        <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void operate(c.id, "reject")}>
+                          <Undo2 aria-hidden /> {tr("Pedir cambios")}
+                        </Button>
+                      </>
+                    ) : null}
+                    {c.status === "running" || c.status === "waiting_approval" ? (
+                      <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void operate(c.id, "stop")}>
+                        <Square aria-hidden /> {tr("Detener")}
+                      </Button>
+                    ) : (
+                      <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void operate(c.id, "resume")}>
+                        <Play aria-hidden /> {tr("Retomar")}
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -289,6 +382,24 @@ function FloorCard({ row }: { row: FloorRow }) {
         <Fact label={tr("Tareas")} value={`${p.tasks.done}/${p.tasks.total}`} detail={p.sessions.teams.length ? p.sessions.teams.join(", ") : tr("sin equipo todavía")} />
         <Fact label={tr("Consumo de 30 días")} value={compact(p.consumption.tokens)} detail={p.consumption.byTool.length ? p.consumption.byTool.slice(0, 3).map((b) => toolInfo(b.tool)?.name ?? b.tool).join(", ") : tr("sin consumo")} />
       </dl>
+
+      {/* El estado del piso: su versión de opensoma (si no es la de esta PC, lo avisa) y sus herramientas listas */}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line px-4 py-2 text-meta text-ink-muted">
+        {version ? (
+          <span className={cn(myVersion && version !== myVersion ? "text-warn" : undefined)} title={myVersion && version !== myVersion ? tr("Esta PC tiene opensoma {v}: conviene que todas tengan la misma versión", { v: myVersion }) : undefined}>
+            opensoma {version}
+          </span>
+        ) : !mine ? (
+          <span className="text-warn">{tr("opensoma anterior: no informa su versión")}</span>
+        ) : null}
+        {tools === undefined ? null : tools === null ? (
+          <span>{tr("No se pudieron leer sus herramientas")}</span>
+        ) : tools.length ? (
+          <span title={tools.join(", ")}>{tr("{n, plural, one {# herramienta lista} other {# herramientas listas}}: {list}", { n: tools.length, list: tools.slice(0, 4).join(", ") + (tools.length > 4 ? "…" : "") })}</span>
+        ) : (
+          <span className="text-warn">{tr("Ninguna herramienta lista: instalá una o iniciá sesión en esa PC")}</span>
+        )}
+      </p>
     </article>
   );
 }

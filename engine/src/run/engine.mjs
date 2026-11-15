@@ -2588,12 +2588,15 @@ const shortText = (v, max) => {
  * Quién pide algo, tal como lo arma el panel desde el pedido (`panel/src/lib/who.ts`): por dónde llegó, desde qué
  * celular, con qué cuenta de opensoma y en qué PC. Se guarda lo justo y saneado: viene de encabezados.
  * @param {unknown} by
- * @returns {{ via: "panel"|"celular", device: string|null, deviceName: string|null, account: string|null, floor: string|null }}
+ * @returns {{ via: "panel"|"celular"|"pc", device: string|null, deviceName: string|null, account: string|null, floor: string|null, fromFloor?: string }}
+ *   `via: "pc"`: lo pidió otra PC (de la cuenta o de la organización); `fromFloor`: cuál
  */
 export function personBy(by) {
   const b = by && typeof by === "object" ? by : {};
+  const fromFloor = b.via === "pc" ? shortText(b.fromFloor, 80) : null;
   return {
-    via: b.via === "celular" ? "celular" : "panel",
+    via: b.via === "celular" ? "celular" : b.via === "pc" ? "pc" : "panel",
+    ...(fromFloor ? { fromFloor } : {}),
     device: shortText(b.device, 80),
     deviceName: shortText(b.deviceName, 80),
     account: shortText(b.account, 200),

@@ -55,10 +55,23 @@ contextBridge.exposeInMainWorld("studio", {
       return () => ipcRenderer.removeListener("studio:movil-cambio", h);
     },
   },
-  // Las otras PCs de la cuenta (los «pisos» de la Oficina): la lista y leer algo de una (solo mirar)
+  // Las otras PCs (los «pisos»): la lista, leer algo de una, pedirle que haga algo sobre una de sus sesiones (según
+  // el permiso de quien pide) y los avisos de que algo cambió
   pisos: {
     lista: () => ipcRenderer.invoke("studio:pisos"),
     pedir: (pc, ruta) => ipcRenderer.invoke("studio:piso-pedido", { pc, ruta }),
+    operar: (pc, ruta, cuerpo) => ipcRenderer.invoke("studio:piso-operar", { pc, ruta, cuerpo }),
+    avisar: (tema) => ipcRenderer.send("studio:piso-avisar", { tema }),
+    alCambiar: (cb) => {
+      const h = (_e, n) => cb(n);
+      ipcRenderer.on("studio:piso-novedad", h);
+      return () => ipcRenderer.removeListener("studio:piso-novedad", h);
+    },
+  },
+  // La organización de la cuenta: varias personas, cada una con su cuenta y su permiso
+  organizacion: {
+    ver: () => ipcRenderer.invoke("studio:organizacion"),
+    cambiar: (accion, datos) => ipcRenderer.invoke("studio:organizacion-cambiar", { accion, datos }),
   },
   // Terminal de un paso tomado por una persona (la usa el panel)
   // Versión nueva del panel armada en segundo plano: avisar y usarla sin cerrar opensoma

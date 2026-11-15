@@ -57,14 +57,14 @@ export function describe(e: RunEvent): EventLine | null {
         ? { who: 'opensoma', text: `${s(e.task)} se dio por terminada en el tablero del proyecto`, icon: 'checkmark-done', tone: 'ok' }
         : { who: 'opensoma', text: `${s(e.task)} no se pudo dar por terminada en el tablero del proyecto`, detail: s(e.error) || undefined, icon: 'pause-circle', tone: 'warn' };
     case 'person_action': {
-      const by = (e.by ?? {}) as { via?: string; deviceName?: string | null; account?: string | null; floor?: string | null };
+      const by = (e.by ?? {}) as { via?: string; deviceName?: string | null; account?: string | null; floor?: string | null; fromFloor?: string | null };
       const what: Record<string, string> = {
         start: 'lanzó la sesión', approve: 'aprobó', reject: 'pidió cambios', resume: 'retomó la sesión', stop: 'detuvo la sesión',
         guide: 'dio una indicación', skip: 'salteó una tarea', role: 'cambió la herramienta de un rol', changes: 'pidió correcciones sobre el código',
         answer: 'respondió una consulta', takeover: 'tomó el control de un paso', return: 'devolvió el control de un paso',
         publish: 'publicó la sesión para otras PCs', bring: 'trajo esta sesión de otra PC',
       };
-      const from = by.via === 'celular' ? `desde el celular${by.deviceName ? ` ${s(by.deviceName)}` : ''}` : `desde opensoma${by.floor ? ` en ${s(by.floor)}` : ''}`;
+      const from = by.via === 'pc' ? `desde otra PC${by.fromFloor ? ` (${s(by.fromFloor)})` : ''}` : by.via === 'celular' ? `desde el celular${by.deviceName ? ` ${s(by.deviceName)}` : ''}` : `desde opensoma${by.floor ? ` en ${s(by.floor)}` : ''}`;
       return { who: s(by.account) || 'alguien', text: `${what[s(e.action)] ?? s(e.action)} · ${from}`, icon: 'person', tone: 'neutral' };
     }
     case 'gate_resolved':

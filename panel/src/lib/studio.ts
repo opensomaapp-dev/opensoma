@@ -27,7 +27,10 @@ declare global {
     studio?: {
       terminal?: StudioTerminal;
       movil?: StudioMobile;
+      /** La versión de opensoma de esta PC */
+      version?: () => Promise<string>;
       pisos?: StudioPisos;
+      organizacion?: StudioOrganizacion;
       dictado?: () => Promise<{ ok: boolean; system?: "windows" | "mac"; error?: string }>;
       panelNuevo?: { hay: () => Promise<boolean>; usar: () => Promise<boolean>; onListo: (cb: () => void) => () => void };
       /** Avisarle a opensoma que cambió el idioma: rearma el menú de la ventana y el inicio (el panel ya lo guardó) */
@@ -63,12 +66,27 @@ export type StudioMobile = {
   onCambio: (cb: (s: MobileStatus) => void) => () => void;
 };
 /** Otra PC de la misma cuenta de opensoma: un «piso» de la Oficina. */
-export type Piso = { id: string; nombre: string; proyecto: string | null; enLinea: boolean };
-/** Las otras PCs de la cuenta: la lista y leer algo de una (solo mirar, con la lista cerrada del celular). */
+/** `de`: de quién es, si es de otro miembro de la organización (sin `de`: de esta cuenta) */
+export type Piso = { id: string; nombre: string; proyecto: string | null; enLinea: boolean; de?: string };
+/**
+ * Las otras PCs (de la cuenta y de la organización): la lista, leer algo de una, pedirle que haga algo sobre una de
+ * sus sesiones (`operar`: lo de la lista cerrada de otra PC, según el permiso de quien pide) y los avisos de cambios.
+ */
 export type StudioPisos = {
   lista: () => Promise<{ cuenta: string | null; pisos: Piso[]; error?: string }>;
   pedir: (pc: string, ruta: string) => Promise<{ status: number; body: unknown }>;
+  operar?: (pc: string, ruta: string, cuerpo: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
+  avisar?: (tema: string) => void;
+  alCambiar?: (cb: (n: { tema: string; proyecto: string | null }) => void) => () => void;
 };
+/** Lo que un miembro puede hacer sobre las PCs de los otros, de menos a más */
+export type Permiso = "mirar" | "lanzar" | "aprobar" | "administrar";
+export type Organizacion = { nombre: string; admin: string; miembros: { email: string; permiso: Permiso; oficina: string | null }[]; yo: { email: string; permiso: Permiso } };
+export type StudioOrganizacion = {
+  ver: () => Promise<{ cuenta: string | null; organizacion: Organizacion | null }>;
+  cambiar: (accion: "crear" | "miembro" | "quitar", datos: Record<string, string>) => Promise<{ organizacion: Organizacion | null }>;
+};
+export const studioOrganizacion = () => (typeof window !== "undefined" ? window.studio?.organizacion ?? null : null);
 export const studioPisos = () => (typeof window !== "undefined" ? window.studio?.pisos ?? null : null);
 
 export const studioMobile = () => (typeof window !== "undefined" ? window.studio?.movil ?? null : null);

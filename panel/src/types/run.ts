@@ -221,7 +221,7 @@ export type RunEvent =
   | (Base & { type: "gate"; key: string; message: string })
   | (Base & { type: "gate_resolved"; key: string; decision: "approved" | "rejected"; feedback?: string })
   // Quién hizo algo sobre la sesión (lo anota el panel al recibir el pedido: `lib/who.ts`)
-  | (Base & { type: "person_action"; action: string; by: { via: "panel" | "celular"; device: string | null; deviceName: string | null; account: string | null; floor: string | null }; gate?: string; task?: string; role?: string; tool?: string; step?: number })
+  | (Base & { type: "person_action"; action: string; by: { via: "panel" | "celular" | "pc"; device: string | null; deviceName: string | null; account: string | null; floor: string | null; fromFloor?: string | null }; gate?: string; task?: string; role?: string; tool?: string; step?: number })
   // La sesión terminó y dio por hecha su tarea del tablero del proyecto (o no pudo: sin conexión, la tomó otra PC)
   | (Base & { type: "project_task"; task: string; title: string | null; ok: boolean; error?: string | null })
   | (Base & { type: "run_status"; status: RunStatus; reason: string; totalCostUsd?: number });

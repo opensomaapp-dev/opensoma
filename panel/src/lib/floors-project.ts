@@ -15,7 +15,12 @@ export type FloorInput = {
   /** El resumen de sus proyectos recientes; null si no se pudo leer (sin conexión, o falló). */
   items: ProjectOverview[] | null;
   error?: string | null;
+  /** De quién es, si es de otro miembro de la organización (su email). */
+  owner?: string | null;
+  /** Su estado: la versión de opensoma y el sistema (un opensoma anterior no lo manda). */
+  health?: FloorHealth | null;
 };
+export type FloorHealth = { version?: string | null; sistema?: string | null };
 
 export type FloorRow = {
   pc: string | null;
@@ -27,6 +32,8 @@ export type FloorRow = {
   project: ProjectOverview | null;
   /** Contestó, pero ninguno de sus proyectos dice su identidad: tiene un opensoma anterior a esta función. */
   outdated: boolean;
+  owner: string | null;
+  health: FloorHealth | null;
 };
 
 export type FloorsSummary = {
@@ -53,6 +60,8 @@ export function floorsOfProject(sharedId: string | null, floors: FloorInput[]): 
       error: f.error ?? null,
       project,
       outdated: f.pc !== null && f.items !== null && items.length > 0 && items.every((o) => o.shared === undefined),
+      owner: f.owner ?? null,
+      health: f.health ?? null,
     };
   });
   const withProject = rows

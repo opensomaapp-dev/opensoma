@@ -25,6 +25,13 @@
  *   GET  /cuenta/pcs                             Bearer <sesión> → PCs de la cuenta
  *   POST /cuenta/vincular                        Bearer <sesión del celular> { pc } → { token, celular, pc, proyecto }
  *   POST /cuenta/salir                           Bearer <sesión> → cierra la sesión (una PC deja la cuenta)
+ *   GET  /cuenta/organizacion                    Bearer <sesión> → { organizacion: { nombre, admin, miembros, yo } | null }
+ *   POST /cuenta/organizacion                    Bearer <sesión> { nombre } → la crea (esta cuenta queda como dueña)
+ *   POST /cuenta/organizacion/miembro            Bearer <sesión> { email, permiso, oficina? } → suma o cambia (administrar)
+ *   POST /cuenta/organizacion/quitar             Bearer <sesión> { email } → lo quita (administrar, o uno mismo)
+ *
+ * La PC también manda `{ tipo: "novedad", tema, proyecto }` por su conexión: el puente se lo pasa a las otras PCs de
+ * la cuenta y de la organización (sin contenido: solo que algo cambió).
  */
 
 import { ACCOUNT_ID, CORS, Cuenta, accountIdFor, bearer, json, randomToken, sameText, sha256 } from "./account.js";
@@ -75,8 +82,10 @@ async function toAccount(req, env, url) {
   return env.CUENTA.get(env.CUENTA.idFromName(id)).fetch(req);
 }
 
-/** Lo que opensoma sabe de cada dispositivo vinculado (sin el token): `visor` si es otra PC que solo mira. */
-const listed = (p) => ({ id: p.id, nombre: p.nombre, desde: p.desde, ...(p.visor ? { visor: true } : {}) });
+/** Lo que opensoma sabe de cada dispositivo vinculado (sin el token): `visor` si es otra PC; `miembro`, de quién (si es de otra cuenta de la organización). */
+const listed = (p) => ({ id: p.id, nombre: p.nombre, desde: p.desde, ...(p.visor ? { visor: true } : {}), ...(p.miembro ? { miembro: p.miembro } : {}) });
+const MAX_NEWS_PER_MINUTE = 30;
+const TOPIC = /^[a-z][a-z-]{1,30}$/;
 
 export class PcHub {
   constructor(state, env) {
@@ -164,7 +173,12 @@ export class PcHub {
     }
     if (path === "/interno/celular") {
       if (!owner || owner.id !== body.cuenta) return json({ error: "Esa PC ya no es de tu cuenta" }, 403);
-      return json(await this.addPhone(body.nombre, body.push, body.visor === true));
+      return json(await this.addPhone(body.nombre, body.push, body.visor === true, { opera: body.opera === true, miembro: typeof body.miembro === "string" ? body.miembro.slice(0, 200) : null }));
+    }
+    if (path === "/interno/avisar") {
+      // Otra PC de la cuenta (o de la organización) cambió algo: que esta lo vuelva a leer
+      this.tellPc(JSON.stringify({ tipo: "novedad", tema: String(body.tema ?? ""), proyecto: body.proyecto ?? null }));
+      return json({ ok: true });
     }
     return json({ error: "Ruta desconocida" }, 404);
   }
@@ -188,6 +202,8 @@ export class PcHub {
         /* ya estaba cerrada */
       }
     }
+    // Su propio id (para decir de quién es una novedad): el objeto no lo sabe de otra forma
+    await this.state.storage.put("id", new URL(req.url).searchParams.get("pc"));
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server, ["pc"]);
     return new Response(null, { status: 101, webSocket: client });
@@ -250,6 +266,17 @@ export class PcHub {
       const phones = ((await this.state.storage.get("phones")) ?? []).filter((p) => p.id !== msg.celular);
       await this.state.storage.put("phones", phones);
       ws.send(JSON.stringify({ tipo: "celulares", celulares: phones.map(listed) }));
+    } else if (msg.tipo === "novedad" && TOPIC.test(String(msg.tema ?? ""))) {
+      // «Cambió el tablero»: a las otras PCs de la cuenta y de la organización. Sin cuenta no hay a quién avisar.
+      const owner = await this.state.storage.get("cuenta");
+      const now = Date.now();
+      this.news = (this.news ?? []).filter((t) => now - t < 60_000);
+      if (!owner?.id || this.news.length >= MAX_NEWS_PER_MINUTE) return;
+      this.news.push(now);
+      await this.env.CUENTA.get(this.env.CUENTA.idFromName(owner.id)).fetch("https://interno/interno/novedad", {
+        method: "POST",
+        body: JSON.stringify({ de: await this.state.storage.get("id"), tema: msg.tema, proyecto: typeof msg.proyecto === "string" ? msg.proyecto.slice(0, 80) : null }),
+      });
     } else if (msg.tipo === "ping") {
       ws.send(JSON.stringify({ tipo: "pong" }));
     }
@@ -274,10 +301,11 @@ export class PcHub {
   }
 
   /**
-   * Celular nuevo (por código QR o por la cuenta): token propio, del que se guarda solo el hash. `visor`: otra PC de la
-   * misma cuenta, que solo mira (sin avisos; `forward` le rechaza todo lo que no sea leer).
+   * Celular nuevo (por código QR o por la cuenta): token propio, del que se guarda solo el hash. `visor`: otra PC
+   * (sin avisos). `opera`: ese visor puede pedir algo más que leer (la PC decide qué, según quién sea);
+   * `miembro`: el email de quien pide, si es de otra cuenta de la organización.
    */
-  async addPhone(nombre, push, visor = false) {
+  async addPhone(nombre, push, visor = false, { opera = false, miembro = null } = {}) {
     const token = randomToken();
     const phone = {
       id: randomToken(8),
@@ -286,6 +314,8 @@ export class PcHub {
       push: !visor && typeof push === "string" ? push.slice(0, 300) : null,
       desde: new Date().toISOString(),
       ...(visor ? { visor: true } : {}),
+      ...(visor && opera ? { opera: true } : {}),
+      ...(visor && miembro ? { miembro } : {}),
     };
     const phones = (await this.state.storage.get("phones")) ?? [];
     await this.state.storage.put("phones", [...phones, phone]);
@@ -324,9 +354,10 @@ export class PcHub {
     if (!this.socket) return json({ error: "La PC no está conectada (¿opensoma está abierto?)" }, 503);
     const { metodo, ruta, cuerpo } = await req.json().catch(() => ({}));
     if (typeof ruta !== "string" || !ruta.startsWith("/")) return json({ error: "Pedido inválido" }, 400);
-    // Otra PC vinculada como visor solo mira (opensoma también lo controla)
+    // Otra PC vinculada como visor: las de antes solo miran; las nuevas pueden pedir más, y la PC decide qué les deja
+    // según quién sea (el puente solo dice quién pide)
     const method = String(metodo ?? "GET").toUpperCase();
-    if (phone.visor && method !== "GET") return json({ error: "Desde otra PC solo se puede mirar" }, 403);
+    if (phone.visor && method !== "GET" && !phone.opera) return json({ error: "Desde otra PC solo se puede mirar" }, 403);
     const id = `${Date.now().toString(36)}-${++this.seq}`;
     const result = await new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -334,7 +365,7 @@ export class PcHub {
         resolve({ status: 504, body: { error: "La PC no respondió a tiempo" } });
       }, RPC_TIMEOUT_MS);
       this.pending.set(id, { resolve, timer });
-      this.socket.send(JSON.stringify({ tipo: "pedido", id, metodo: method, ruta, cuerpo: cuerpo ?? null, celular: phone.id, ...(phone.visor ? { visor: true } : {}) }));
+      this.socket.send(JSON.stringify({ tipo: "pedido", id, metodo: method, ruta, cuerpo: cuerpo ?? null, celular: phone.id, ...(phone.visor ? { visor: true, visorNombre: phone.nombre, miembro: phone.miembro ?? null } : {}) }));
     });
     return json(result.body, result.status);
   }

@@ -8,9 +8,15 @@ const path = require("node:path");
  * (aprobar, pedir cambios, retomar, detener, nueva orden) y el arquitecto. Nada del Revisor, archivos, claves ni
  * terminales. Los avisos de las corridas (aprobación pendiente, fin, etc.) salen como notificaciones al celular.
  *
- * Otras PCs de la misma cuenta (los «pisos» de la Oficina): esta PC puede mirar las sesiones de otra (`floors`,
- * `floorRequest`) y otra puede mirar las de esta. El puente las vincula como **visor**: solo leer, con la misma lista
- * cerrada (este archivo rechaza todo lo que no sea GET de un visor, aunque el puente ya lo haga).
+ * Otras PCs (los «pisos»): las de la misma cuenta y las de los otros miembros de la **organización**. Esta PC puede
+ * mirar las sesiones de otra (`floors`, `floorRequest`) y otra las de esta; el puente las vincula como **visor**.
+ * Además de mirar, otra PC puede **dirigir** una sesión de esta, pero solo lo de una lista cerrada más corta que la del
+ * celular (`allowedRemote`) y según el **permiso** de quien pide: mirar, lanzar, aprobar o administrar. El puente dice
+ * quién pide; qué se le deja lo decide esta PC. Otra PC de la misma cuenta es la misma persona: puede todo lo de esa
+ * lista. Un miembro que ya no está en la organización no puede nada, ni mirar.
+ *
+ * **Novedades**: cuando esta PC cambia el tablero del proyecto, avisa por el puente (`announce`) y las otras lo
+ * vuelven a leer (`onNews`). El aviso no lleva contenido.
  */
 
 // Actuar sobre una sesión. guide/skip/role son los de «Cómo seguir» (indicación al rol, saltear una tarea, otra
@@ -35,6 +41,40 @@ function specFromPhone(spec) {
   return outside ? `Desde el celular la especificación tiene que ser un archivo del proyecto (no ${outside})` : null;
 }
 
+/** Lo que puede cada permiso, de menos a más: cada uno incluye lo de los anteriores. */
+const PERMISSIONS = ["mirar", "lanzar", "aprobar", "administrar"];
+const can = (have, need) => PERMISSIONS.indexOf(have) >= PERMISSIONS.indexOf(need) && PERMISSIONS.includes(have);
+// Lo que otra PC puede hacer sobre una sesión de esta, y qué permiso pide cada cosa
+const REMOTE_RUN_ACTIONS = { approve: "aprobar", reject: "aprobar", resume: "lanzar", stop: "lanzar", guide: "lanzar", skip: "lanzar" };
+
+/**
+ * ¿Este pedido de **otra PC** está permitido? Devuelve el motivo si no. Mirar es lo mismo que puede el celular (más el
+ * tablero del proyecto, que ya comparten). Cambiar algo es una lista más corta: actuar sobre una sesión, responder una
+ * consulta del equipo y lanzar una orden; nada de chats, arquitecto, adjuntos ni borrar.
+ * @param {string|null} permiso  el de quien pide (null: ya no es de la organización)
+ */
+function allowedRemote(method, route, body, permiso) {
+  const [p] = String(route).split("?");
+  const m = String(method).toUpperCase();
+  const is = (re) => new RegExp(`^${re}$`).test(p);
+  const need = (level, what) => (can(permiso, level) ? null : `Para ${what} en esta PC hace falta el permiso «${level}» (tenés «${permiso}»)`);
+  if (!PERMISSIONS.includes(permiso)) return "Ya no sos parte de la organización de esta PC";
+  if (m === "GET") {
+    const why = allowed("GET", route, body);
+    return why ? why.replace("desde el celular", "desde otra PC") : null;
+  }
+  if (m === "POST") {
+    if (is(`/api/runs/${RUN_ID}`)) {
+      const level = REMOTE_RUN_ACTIONS[body?.action];
+      return level ? need(level, level === "aprobar" ? "aprobar o pedir cambios" : "retomar, detener o destrabar una sesión") : "Esa acción no se puede hacer desde otra PC";
+    }
+    if (is("/api/questions")) return need("aprobar", "responder una consulta del equipo");
+    if (is("/api/runs")) return need("lanzar", "lanzar una sesión") ?? (body?.projectTask ? "Las tareas del proyecto las toma y las lanza cada PC" : specFromPhone(body?.spec)?.replace("Desde el celular", "Desde otra PC") ?? null);
+    return "No permitido desde otra PC";
+  }
+  return "Desde otra PC eso no se puede";
+}
+
 /** ¿Este pedido del celular está permitido? Devuelve el motivo si no. */
 function allowed(method, route, body) {
   const [p] = String(route).split("?");
@@ -50,6 +90,9 @@ function allowed(method, route, body) {
     if (is("/api/observability")) return /[?&]pagina=\d+/.test(String(route)) ? null : "Desde el celular el consumo se pide por páginas (pagina)";
     if (is("/api/runs") || is(`/api/runs/${RUN_ID}`)) return null;
     if (is("/api/team") || is("/api/onboarding") || is("/api/tools/limits") || is("/api/board") || is("/api/project")) return null;
+    // El tablero del proyecto y sus costos: solo verlo (es lo que ya comparten todas las PCs por el repositorio).
+    // Cambiarlo, la propuesta del director y la integración siguen siendo de cada PC.
+    if (is("/api/shared-board")) return null;
     if (is("/api/teams")) return null; // los equipos instalados, para elegir con cuál trabajar (instalar o quitar, solo en la PC)
     // Integraciones: solo ver qué tiene cada agente y si está conectada (sin claves; no se editan desde el celular)
     if (is("/api/tools") || is("/api/tools/flows")) return null;
@@ -95,10 +138,13 @@ function allowed(method, route, body) {
  *   projectsRoot?: () => string | null,
  *   createProject?: (nombre: string) => Promise<{ id: string, nombre: string, ruta: string }>,
  *   projectsSummary?: () => Promise<object[]>,
+ *   getSession?: () => string | null,
+ *   health?: () => object,
+ *   onNews?: (n: { tema: string, proyecto: string | null }) => void,
  *   WebSocketImpl?: typeof WebSocket, fetchImpl?: typeof fetch, log?: (s: string) => void,
  * }} deps
  */
-function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
+function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
   let ws = null;
   let state = "desconectado"; // desconectado | conectando | conectado | error
   let lastError = null;
@@ -134,11 +180,33 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null });
   }
 
+  // La organización de esta cuenta (quién tiene qué permiso), recordada un minuto para no preguntarle al puente por
+  // cada pedido. Si el puente no contesta, vale lo último que se supo.
+  let orgCache = { at: 0, org: null };
+  async function organization(fresh = false) {
+    const sesion = getSession();
+    if (!sesion) return null;
+    if (!fresh && Date.now() - orgCache.at < 60_000) return orgCache.org;
+    try {
+      const { status, data } = await bridgeCall("/cuenta/organizacion", { method: "GET", token: sesion });
+      if (status === 200) orgCache = { at: Date.now(), org: data.organizacion ?? null };
+    } catch {
+      /* sin puente: lo último que se supo */
+    }
+    return orgCache.org;
+  }
+  /** El permiso de quien pide desde otra PC: la misma cuenta es la misma persona; un miembro, el que le dieron. */
+  async function permissionOf(member) {
+    if (!member) return "administrar";
+    const find = (org) => org?.miembros?.find((x) => x.email === member)?.permiso ?? null;
+    // Si no figura, se pregunta de nuevo antes de decirle que no (lo pudieron sumar recién)
+    return find(await organization()) ?? find(await organization(true));
+  }
+
   async function answer(msg) {
     const reply = (status, cuerpo) => send({ tipo: "respuesta", id: msg.id, status, cuerpo });
-    // Otra PC de la cuenta (visor): solo mira
-    if (msg.visor && String(msg.metodo).toUpperCase() !== "GET") return reply(403, { error: "Desde otra PC solo se puede mirar" });
-    const why = allowed(msg.metodo, msg.ruta, msg.cuerpo);
+    // Otra PC (visor): su propia lista cerrada, según el permiso de quien pide
+    const why = msg.visor ? allowedRemote(msg.metodo, msg.ruta, msg.cuerpo, await permissionOf(msg.miembro ?? null)) : allowed(msg.metodo, msg.ruta, msg.cuerpo);
     if (why) return reply(403, { error: why });
     // ?proyecto=<id>: el celular puede mirar cualquier proyecto reciente de opensoma, no solo el abierto
     const url = new URL(String(msg.ruta), "http://celular");
@@ -157,7 +225,8 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     if (url.pathname === "/api/mobile/summary") {
       if (!projectsSummary) return reply(501, { error: "Esta versión de opensoma no tiene el resumen de los proyectos" });
       try {
-        return reply(200, { items: await projectsSummary() });
+        // Con el estado de esta PC (versión de opensoma, herramientas listas): lo muestra Pisos en cada piso
+        return reply(200, { items: await projectsSummary(), salud: health() });
       } catch (err) {
         return reply(500, { error: err instanceof Error ? err.message : String(err) });
       }
@@ -180,10 +249,15 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
         // Quién pide: el celular (su id y su nombre), la cuenta de esta PC y la PC. El panel lo guarda con cada acción
         headers: {
           "Content-Type": "application/json",
-          "X-Opensoma-Celular": String(msg.celular ?? ""),
-          "x-opensoma-celular-nombre": encodeURIComponent(String(phones.find((p) => p.id === msg.celular)?.nombre ?? "")),
+          // Desde otra PC: de qué PC viene y de quién es (un miembro de la organización, o la misma cuenta)
+          ...(msg.visor
+            ? { "x-opensoma-otra-pc": encodeURIComponent(String(msg.visorNombre ?? "otra PC")), ...(msg.miembro || account ? { "x-opensoma-cuenta": encodeURIComponent(String(msg.miembro ?? account)) } : {}) }
+            : {
+                "X-Opensoma-Celular": String(msg.celular ?? ""),
+                "x-opensoma-celular-nombre": encodeURIComponent(String(phones.find((p) => p.id === msg.celular)?.nombre ?? "")),
+                ...(account ? { "x-opensoma-cuenta": encodeURIComponent(String(account)) } : {}),
+              }),
           "x-opensoma-piso": encodeURIComponent(os.hostname()),
-          ...(account ? { "x-opensoma-cuenta": encodeURIComponent(String(account)) } : {}),
           ...(panel.token ? { "x-opensoma-token": panel.token } : {}),
         },
         body: msg.metodo === "GET" || msg.metodo === "DELETE" ? undefined : JSON.stringify(msg.cuerpo ?? {}),
@@ -209,6 +283,14 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       return;
     }
     if (msg.tipo === "pedido") return void answer(msg);
+    if (msg.tipo === "novedad") {
+      try {
+        onNews({ tema: String(msg.tema ?? ""), proyecto: typeof msg.proyecto === "string" ? msg.proyecto : null });
+      } catch {
+        /* una pantalla que falla no corta nada */
+      }
+      return;
+    }
     if (msg.tipo === "bienvenida" || msg.tipo === "celulares") phones = msg.celulares ?? [];
     if (msg.tipo === "bienvenida" || msg.tipo === "cuenta") account = msg.cuenta ?? msg.email ?? null;
     if (msg.tipo === "vinculado") phones = [...phones.filter((p) => p.id !== msg.celular.id), msg.celular];
@@ -304,6 +386,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
 
   return {
     allowed,
+    allowedRemote,
     status,
     /** Manda el código de entrada al email. */
     requestCode: (email) => accountCall("/cuenta/codigo", { email }),
@@ -360,18 +443,39 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       if (!sesion) return [];
       const r = await accountCall("/cuenta/pcs", null, sesion, "GET");
       const me = getConfig().pcId;
-      return (r.pcs ?? []).filter((p) => p.id !== me).map((p) => ({ id: String(p.id), nombre: p.nombre ?? "PC", proyecto: p.proyecto ?? null, enLinea: Boolean(p.enLinea) }));
+      const row = (p) => ({ id: String(p.id), nombre: p.nombre ?? "PC", proyecto: p.proyecto ?? null, enLinea: Boolean(p.enLinea), ...(p.de ? { de: String(p.de) } : {}) });
+      // Las de la cuenta y, si hay organización, las de los otros miembros (`de`: de quién es)
+      return [...(r.pcs ?? []).filter((p) => p.id !== me).map(row), ...(r.deLaOrganizacion ?? []).map(row)];
+    },
+    /** Les avisa a las otras PCs (de la cuenta y de la organización) que algo cambió. Sin contenido: el tema y qué proyecto. */
+    announce(tema, proyecto = null) {
+      if (/^[a-z][a-z-]{1,30}$/.test(String(tema))) send({ tipo: "novedad", tema, proyecto: proyecto ? String(proyecto).slice(0, 80) : null });
+    },
+    /** La organización de esta cuenta: `{ nombre, admin, miembros: [{ email, permiso, oficina }], yo }` o null. */
+    organization: () => organization(true),
+    /** Crear la organización, sumar o cambiar un miembro, o quitarlo. Devuelve cómo quedó. */
+    async organizationChange(accion, body) {
+      const sesion = getSession();
+      if (!sesion) throw new Error("Entrá con tu cuenta de opensoma (Configuración → Mobile)");
+      const path = { crear: "/cuenta/organizacion", miembro: "/cuenta/organizacion/miembro", quitar: "/cuenta/organizacion/quitar" }[accion];
+      if (!path) throw new Error("Acción desconocida");
+      const r = await accountCall(path, body, sesion);
+      orgCache = { at: Date.now(), org: r.organizacion ?? null };
+      return orgCache.org;
     },
     /**
-     * Lee algo de otra PC de la cuenta (solo GET y de la lista cerrada). La primera vez esta PC se vincula como visor
-     * (`/cuenta/vincular`) y guarda su token con `saveToken`; si el token ya no sirve (la otra PC lo desvinculó), se
-     * vincula de nuevo una vez. Devuelve `{ status, body }`, como le respondería el panel de esa PC.
+     * Lee algo de otra PC, o le pide que haga algo sobre una de sus sesiones (`metodo: "POST"`, con su `cuerpo`):
+     * solo lo de la lista cerrada de otra PC. Acá se corta lo que no está en esa lista; si el permiso alcanza lo
+     * decide la otra PC. La primera vez esta PC se vincula como visor (`/cuenta/vincular`) y guarda su token con
+     * `saveToken`; si el token ya no sirve (la otra PC lo desvinculó), se vincula de nuevo una vez. Devuelve
+     * `{ status, body }`, como le respondería el panel de esa PC.
      */
-    async floorRequest({ sesion, pc, ruta, getToken, saveToken }) {
+    async floorRequest({ sesion, pc, ruta, metodo = "GET", cuerpo = null, getToken, saveToken }) {
       if (!sesion) return { status: 401, body: { error: "Entrá con tu cuenta de opensoma (Configuración → Mobile) para ver otras PCs" } };
       if (!/^[A-Za-z0-9]{4,64}$/.test(String(pc ?? ""))) return { status: 400, body: { error: "PC inválida" } };
-      const why = allowed("GET", ruta);
-      if (why) return { status: 403, body: { error: why.replace("desde el celular", "desde otra PC") } };
+      const method = String(metodo).toUpperCase();
+      const why = allowedRemote(method, ruta, cuerpo, "administrar");
+      if (why) return { status: 403, body: { error: why } };
       for (let attempt = 0; attempt < 2; attempt++) {
         let token = getToken(pc);
         if (!token) {
@@ -380,7 +484,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
           token = link.data.token;
           saveToken(pc, token);
         }
-        const r = await bridgeCall(`/celular/pedido?pc=${encodeURIComponent(pc)}`, { body: { metodo: "GET", ruta }, token });
+        const r = await bridgeCall(`/celular/pedido?pc=${encodeURIComponent(pc)}`, { body: { metodo: method, ruta, ...(method === "GET" ? {} : { cuerpo }) }, token });
         if (r.status === 401 && attempt === 0) {
           saveToken(pc, null);
           continue;
@@ -400,4 +504,4 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
   };
 }
 
-module.exports = { createMobileLink, allowed };
+module.exports = { createMobileLink, allowed, allowedRemote, PERMISSIONS };

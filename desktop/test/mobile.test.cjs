@@ -5,7 +5,7 @@ const { createServer } = require("node:http");
 const { randomBytes } = require("node:crypto");
 const path = require("node:path");
 const os = require("node:os");
-const { createMobileLink, allowed } = require("../lib/mobile.cjs");
+const { createMobileLink, allowed, allowedRemote } = require("../lib/mobile.cjs");
 
 test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, terminales o abrir cosas en la PC no", () => {
   assert.equal(allowed("GET", "/api/runs"), null);
@@ -23,8 +23,9 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("GET", "/api/runs/published?proyecto=abc"), /desde la PC/);
   assert.match(allowed("POST", "/api/runs/published", { id: "20261010-0faa" }), /desde la PC/);
   assert.match(allowed("POST", "/api/runs/20261010-0faa", { action: "publish" }), /no se puede hacer desde el celular/);
-  // El tablero del proyecto (compartido por el repositorio) lo lee y lo cambia cada PC por su cuenta
-  assert.match(allowed("GET", "/api/shared-board"), /No permitido/);
+  // El tablero del proyecto (compartido por el repositorio) se puede ver; cambiarlo, lo hace cada PC por su cuenta
+  assert.equal(allowed("GET", "/api/shared-board"), null);
+  assert.equal(allowed("GET", "/api/shared-board?proyecto=abc"), null);
   assert.match(allowed("POST", "/api/shared-board", { op: "claim", id: "P-1" }), /No permitido/);
   assert.match(allowed("GET", "/api/project/overview"), /No permitido/);
   // La propuesta de frentes de un director la aprueba una persona en la PC
@@ -33,6 +34,9 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   // Integrar los frentes crea una rama en la PC: tampoco
   assert.match(allowed("GET", "/api/shared-board/integration"), /No permitido/);
   assert.match(allowed("POST", "/api/shared-board/integration", {}), /No permitido/);
+  // La auditoría (quién hizo qué) se mira en la PC
+  assert.match(allowed("GET", "/api/audit"), /No permitido/);
+  assert.match(allowed("GET", "/api/audit?formato=csv"), /No permitido/);
   // Ni tomar una tarea del proyecto de costado, lanzando una sesión atada a ella
   assert.match(allowed("POST", "/api/runs", { order: "Hacer el backend de turnos", projectTask: "P-1" }), /desde la PC/);
   assert.match(allowed("DELETE", "/api/team"), /No permitido/);
@@ -109,7 +113,7 @@ before(async () => {
     let body = "";
     req.on("data", (d) => (body += d));
     req.on("end", () => {
-      panelHits.push({ method: req.method, url: req.url, body, celular: req.headers["x-opensoma-celular"], piso: req.headers["x-opensoma-piso"], nombreCelular: req.headers["x-opensoma-celular-nombre"] });
+      panelHits.push({ method: req.method, url: req.url, body, headers: req.headers, celular: req.headers["x-opensoma-celular"], piso: req.headers["x-opensoma-piso"], nombreCelular: req.headers["x-opensoma-celular-nombre"] });
       res.setHeader("Content-Type", "application/json");
       if (req.url === "/api/runs") return res.end(JSON.stringify({ items: [{ id: "20261010-0faa", status: "waiting_approval" }] }));
       res.end(JSON.stringify({ ok: true }));
@@ -338,7 +342,48 @@ test("opensoma sin proyecto abierto: el celular sin proyecto elegido ve el últi
   }
 });
 
-test("pisos: otra PC de la misma cuenta mira las sesiones de esta (visor), sin poder cambiar nada", { timeout: 120_000 }, async () => {
+test("lista cerrada de otra PC: mirar siempre; lanzar, aprobar o detener según el permiso; lo demás, nunca", () => {
+  const run = "/api/runs/20261010-0faa";
+  // Mirar: lo mismo que el celular, con cualquier permiso
+  for (const p of ["mirar", "lanzar", "aprobar", "administrar"]) {
+    assert.equal(allowedRemote("GET", "/api/runs", null, p), null);
+    assert.equal(allowedRemote("GET", "/api/shared-board", null, p), null);
+    assert.match(allowedRemote("GET", "/api/secrets", null, p), /No permitido desde otra PC/);
+  }
+  // Aprobar y pedir cambios, y responder una consulta: desde «aprobar»
+  for (const body of [{ action: "approve" }, { action: "reject", feedback: "falta el caso vacío" }]) {
+    assert.match(allowedRemote("POST", run, body, "mirar"), /hace falta el permiso «aprobar» \(tenés «mirar»\)/);
+    assert.match(allowedRemote("POST", run, body, "lanzar"), /hace falta el permiso «aprobar»/);
+    assert.equal(allowedRemote("POST", run, body, "aprobar"), null);
+    assert.equal(allowedRemote("POST", run, body, "administrar"), null);
+  }
+  assert.match(allowedRemote("POST", "/api/questions", { id: "q1", answer: "sí" }, "lanzar"), /permiso «aprobar»/);
+  assert.equal(allowedRemote("POST", "/api/questions", { id: "q1", answer: "sí" }, "aprobar"), null);
+  // Retomar, detener, destrabar y lanzar una orden: desde «lanzar»
+  for (const action of ["resume", "stop", "guide", "skip"]) {
+    assert.match(allowedRemote("POST", run, { action }, "mirar"), /hace falta el permiso «lanzar»/);
+    assert.equal(allowedRemote("POST", run, { action }, "lanzar"), null);
+  }
+  assert.match(allowedRemote("POST", "/api/runs", { order: "Hacé algo" }, "mirar"), /permiso «lanzar»/);
+  assert.equal(allowedRemote("POST", "/api/runs", { order: "Hacé algo" }, "lanzar"), null);
+  assert.match(allowedRemote("POST", "/api/runs", { order: "x", projectTask: "P-1" }, "administrar"), /las toma y las lanza cada PC/);
+  assert.match(allowedRemote("POST", "/api/runs", { order: "x", spec: { kind: "file", value: "C:\\Users\\x\\secreto.txt" } }, "administrar"), /Desde otra PC la especificación tiene que ser un archivo del proyecto/);
+  // Lo que el celular puede y otra PC no, ni administrando: cambiar la herramienta de un rol, publicar, chats, arquitecto,
+  // adjuntos, el tablero del proyecto y borrar
+  const admin = "administrar";
+  assert.match(allowedRemote("POST", run, { action: "role" }, admin), /no se puede hacer desde otra PC/);
+  assert.match(allowedRemote("POST", run, { action: "publish" }, admin), /no se puede hacer desde otra PC/);
+  for (const [m, r, b] of [["POST", "/api/agent-chats", {}], ["POST", "/api/architect", {}], ["POST", "/api/attachments", {}], ["POST", "/api/shared-board", { op: "claim", id: "P-1" }], ["POST", "/api/shared-board/integration", {}], ["POST", "/api/mobile/projects", { nombre: "x" }], [`${"POST"}`, run + "/chat", {}]]) {
+    assert.match(allowedRemote(m, r, b, admin), /No permitido desde otra PC/, `${m} ${r}`);
+  }
+  assert.match(allowedRemote("DELETE", run, null, admin), /Desde otra PC eso no se puede/);
+  assert.match(allowedRemote("PUT", run, null, admin), /Desde otra PC eso no se puede/);
+  // Quien ya no es de la organización no puede nada, ni mirar
+  assert.match(allowedRemote("GET", "/api/runs", null, null), /Ya no sos parte de la organización/);
+  assert.match(allowedRemote("POST", run, { action: "approve" }, "dueño"), /Ya no sos parte de la organización/);
+});
+
+test("pisos: otra PC de la misma cuenta mira las sesiones de esta y las puede dirigir, solo con lo de su lista cerrada", { timeout: 120_000 }, async () => {
   const email = `pisos-${randomBytes(3).toString("hex")}@ejemplo.com`;
   // Esta PC (la que tiene las sesiones) y la otra (la que mira)
   const here = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
@@ -365,17 +410,30 @@ test("pisos: otra PC de la misma cuenta mira las sesiones de esta (visor), sin p
     assert.ok(tokens.get(here.pcId));
     await until(() => linkHere.status().celulares.some((c) => c.visor));
 
-    // Solo mirar: ni la lista cerrada ni otro método
+    // Lo que no está en la lista cerrada no sale de esta PC…
     assert.equal((await linkThere.floorRequest({ ...opts, ruta: "/api/secrets" })).status, 403);
+    assert.equal((await linkThere.floorRequest({ ...opts, ruta: "/api/agent-chats", metodo: "POST", cuerpo: { tool: "codex" } })).status, 403);
+    // …y si alguien arma el pedido a mano con el token, la otra PC lo rechaza igual, sin pasarlo al panel
     const hitsBefore = panelHits.length;
-    const post = await fetch(`${BRIDGE}/celular/pedido?pc=${here.pcId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokens.get(here.pcId)}` },
-      body: JSON.stringify({ metodo: "POST", ruta: "/api/runs/20261010-0faa", cuerpo: { action: "approve" } }),
-    });
-    assert.equal(post.status, 403);
-    assert.match((await post.json()).error, /solo se puede mirar/);
-    assert.ok(!panelHits.slice(hitsBefore).some((h) => h.method === "POST"), "no llegó al panel");
+    const raw = (metodo, ruta, cuerpo) =>
+      fetch(`${BRIDGE}/celular/pedido?pc=${here.pcId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokens.get(here.pcId)}` },
+        body: JSON.stringify({ metodo, ruta, cuerpo }),
+      });
+    for (const [metodo, ruta, cuerpo] of [["POST", "/api/agent-chats", { tool: "codex" }], ["DELETE", "/api/runs/20261010-0faa", null], ["POST", "/api/runs/20261010-0faa", { action: "publish" }], ["POST", "/api/shared-board", { op: "claim", id: "P-1" }]]) {
+      const r = await raw(metodo, ruta, cuerpo);
+      assert.equal(r.status, 403, `${metodo} ${ruta}`);
+      assert.match((await r.json()).error, /otra PC/);
+    }
+    assert.ok(!panelHits.slice(hitsBefore).some((h) => h.method !== "GET"), "no llegó al panel");
+
+    // Dirigir: es la misma persona en otra PC, así que puede aprobar. Al panel le llega de qué PC vino y con qué cuenta
+    const approved = await linkThere.floorRequest({ ...opts, ruta: "/api/runs/20261010-0faa", metodo: "POST", cuerpo: { action: "approve" } });
+    assert.equal(approved.status, 200);
+    const hit = panelHits.slice(hitsBefore).find((h) => h.method === "POST");
+    assert.ok(hit, "llegó al panel");
+    assert.deepEqual([hit.url, decodeURIComponent(hit.headers["x-opensoma-otra-pc"]), decodeURIComponent(hit.headers["x-opensoma-cuenta"]), hit.headers["x-opensoma-celular"]], ["/api/runs/20261010-0faa", os.hostname(), email, undefined]);
 
     // Si esta PC lo desvincula, la otra se vuelve a vincular sola
     const visor = linkHere.status().celulares.find((c) => c.visor);
@@ -391,5 +449,81 @@ test("pisos: otra PC de la misma cuenta mira las sesiones de esta (visor), sin p
   } finally {
     linkHere.stop();
     linkThere.stop();
+  }
+});
+
+test("organización: la PC de otro miembro mira y dirige según su permiso; si lo quitan, no puede nada; las novedades llegan", { timeout: 120_000 }, async () => {
+  const tag = randomBytes(3).toString("hex");
+  const ana = `ana-${tag}@ejemplo.com`;
+  const beto = `beto-${tag}@ejemplo.com`;
+  const sessions = {};
+  const news = [];
+  const make = (who, withPanel) => {
+    const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
+    const link = createMobileLink({
+      getPanel: () => (withPanel ? { url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" } : null),
+      getConfig: () => config,
+      getSession: () => sessions[who] ?? null,
+      health: () => ({ version: "9.9.9", sistema: "prueba" }),
+      projectsSummary: async () => [{ path: "C:/x", name: "x" }],
+      onNews: (n) => news.push([who, n.tema]),
+    });
+    link.start();
+    return { link, config };
+  };
+  const a = make("ana", true);
+  const b = make("beto", false);
+  try {
+    await until(() => a.link.status().estado === "conectado" && b.link.status().estado === "conectado");
+    sessions.ana = (await a.link.signIn(ana, (await a.link.requestCode(ana)).codigo)).sesion;
+    sessions.beto = (await b.link.signIn(beto, (await b.link.requestCode(beto)).codigo)).sesion;
+    assert.equal(await a.link.organization(), null);
+    assert.deepEqual(await b.link.floors(sessions.beto), [], "sin organización no se ven");
+
+    // Ana crea la organización y suma a Beto solo para mirar
+    const org = await a.link.organizationChange("crear", { nombre: "Estudio Sur" });
+    assert.deepEqual([org.nombre, org.yo.permiso], ["Estudio Sur", "administrar"]);
+    await a.link.organizationChange("miembro", { email: beto, permiso: "mirar", oficina: "Piso 2" });
+    await assert.rejects(() => b.link.organizationChange("miembro", { email: beto, permiso: "administrar" }), /permiso de administrar/);
+    await assert.rejects(() => a.link.organizationChange("borrar", {}), /Acción desconocida/);
+
+    // Beto ve la PC de Ana entre sus pisos (con de quién es) y la mira
+    const floors = await b.link.floors(sessions.beto);
+    assert.deepEqual(floors.map((p) => [p.id, p.de, p.enLinea]), [[a.config.pcId, ana, true]]);
+    const tokens = new Map();
+    const opts = { sesion: sessions.beto, pc: a.config.pcId, getToken: (pc) => tokens.get(pc) ?? null, saveToken: (pc, t) => (t ? tokens.set(pc, t) : tokens.delete(pc)) };
+    assert.equal((await b.link.floorRequest({ ...opts, ruta: "/api/runs" })).status, 200);
+    // El resumen de los proyectos trae el estado de esa PC
+    const summary = await b.link.floorRequest({ ...opts, ruta: "/api/mobile/summary" });
+    assert.deepEqual(summary.body.salud, { version: "9.9.9", sistema: "prueba" });
+
+    // Con «mirar» no aprueba: lo rechaza la PC de Ana, sin pasarlo al panel
+    const before = panelHits.length;
+    const denied = await b.link.floorRequest({ ...opts, ruta: "/api/runs/20261010-0faa", metodo: "POST", cuerpo: { action: "approve" } });
+    assert.equal(denied.status, 403);
+    assert.match(denied.body.error, /hace falta el permiso «aprobar» \(tenés «mirar»\)/);
+    assert.ok(!panelHits.slice(before).some((h) => h.method === "POST"));
+
+    // Ana le da «aprobar»: ahora sí, y queda con la cuenta de Beto y el nombre de su PC
+    await a.link.organizationChange("miembro", { email: beto, permiso: "aprobar" });
+    const ok = await b.link.floorRequest({ ...opts, ruta: "/api/runs/20261010-0faa", metodo: "POST", cuerpo: { action: "approve" } });
+    assert.equal(ok.status, 200);
+    const hit = panelHits.slice(before).find((h) => h.method === "POST");
+    assert.deepEqual([decodeURIComponent(hit.headers["x-opensoma-cuenta"]), decodeURIComponent(hit.headers["x-opensoma-otra-pc"])], [beto, os.hostname()]);
+
+    // Una PC avisa que cambió el tablero: la otra se entera (ella misma no)
+    b.link.announce("tablero", "abc");
+    await until(() => news.length > 0);
+    assert.deepEqual(news, [["ana", "tablero"]]);
+    b.link.announce("<mal>");
+
+    // Ana lo quita de la organización: con el mismo token ya no puede ni mirar
+    await a.link.organizationChange("quitar", { email: beto });
+    const gone = await b.link.floorRequest({ ...opts, ruta: "/api/runs" });
+    assert.equal(gone.status, 403);
+    assert.match(gone.body.error, /Ya no sos parte de la organización/);
+  } finally {
+    a.link.stop();
+    b.link.stop();
   }
 });

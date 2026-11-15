@@ -9,7 +9,8 @@
  * Sin opensoma (el panel abierto con `next dev`) no hay encabezados: queda «panel», sin cuenta ni PC.
  */
 export type Who = {
-  via: "panel" | "celular";
+  /** Por dónde llegó: la ventana de esta PC, el celular, u otra PC (de la cuenta o de la organización) */
+  via: "panel" | "celular" | "pc";
   /** El id del celular vinculado (si vino del celular). */
   device: string | null;
   deviceName: string | null;
@@ -17,6 +18,8 @@ export type Who = {
   account: string | null;
   /** El nombre de la PC que atendió el pedido. */
   floor: string | null;
+  /** El nombre de la PC desde la que se pidió (si vino de otra PC). */
+  fromFloor?: string | null;
 };
 
 // Los valores viajan codificados (un encabezado no lleva acentos ni eñes)
@@ -35,8 +38,10 @@ function header(req: Request, name: string, max: number): string | null {
 
 export function whoFrom(req: Request): Who {
   const device = header(req, "x-opensoma-celular", 80);
+  const fromFloor = header(req, "x-opensoma-otra-pc", 80);
   return {
-    via: device ? "celular" : "panel",
+    via: fromFloor ? "pc" : device ? "celular" : "panel",
+    ...(fromFloor ? { fromFloor } : {}),
     device,
     deviceName: header(req, "x-opensoma-celular-nombre", 80),
     account: header(req, "x-opensoma-cuenta", 200),

@@ -1513,8 +1513,9 @@ function personActionText(action: string, who: string): string {
   }
 }
 
-/** Desde dónde: el celular (con su nombre) o la ventana de opensoma (con el nombre de la PC). */
-function personFrom(by: { via: "panel" | "celular"; deviceName: string | null; floor: string | null }): string {
+/** Desde dónde: el celular (con su nombre), otra PC (con el suyo) o la ventana de opensoma (con el nombre de la PC). */
+function personFrom(by: { via: "panel" | "celular" | "pc"; deviceName: string | null; floor: string | null; fromFloor?: string | null }): string {
+  if (by.via === "pc") return by.fromFloor ? tr("desde otra PC ({name})", { name: by.fromFloor }) : tr("desde otra PC");
   if (by.via === "celular") return by.deviceName ? tr("desde el celular {name}", { name: by.deviceName }) : tr("desde el celular");
   return by.floor ? tr("desde opensoma en {floor}", { floor: by.floor }) : tr("desde opensoma");
 }
