@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanProjectTask, loadRun } from "../src/run/engine.mjs";
-import { closeProjectTask, projectTaskFromEnv } from "../src/run/project-task.mjs";
+import { cleanProjectTask, createEngine, loadRun } from "../src/run/engine.mjs";
+import { closeProjectTask, projectTaskEvents, projectTaskFromEnv } from "../src/run/project-task.mjs";
 import { claimSharedTask, createSharedTask, sharedBoard } from "../src/board/shared.mjs";
 
 const A = { account: "ana@empresa.test", floor: "PC-OFICINA-A" };
@@ -36,13 +36,15 @@ test("la tarea que llega al lanzar la sesión se guarda saneada (viene de una va
     id: "P-12",
     title: "Backend de turnos",
     by: { account: "a".repeat(200), floor: "7" },
+    budgetUsd: null,
     doneAt: null,
     error: null,
   });
   const before = process.env.OPENSOMA_RUN_PROJECT_TASK;
   try {
-    process.env.OPENSOMA_RUN_PROJECT_TASK = JSON.stringify({ id: "P-3", title: "Pruebas", by: A });
-    assert.deepEqual(projectTaskFromEnv(), { id: "P-3", title: "Pruebas", by: A, doneAt: null, error: null });
+    process.env.OPENSOMA_RUN_PROJECT_TASK = JSON.stringify({ id: "P-3", title: "Pruebas", by: A, budgetUsd: "4.567" });
+    assert.deepEqual(projectTaskFromEnv(), { id: "P-3", title: "Pruebas", by: A, budgetUsd: 4.57, doneAt: null, error: null });
+    assert.equal(cleanProjectTask({ id: "P-3", budgetUsd: -1 }).budgetUsd, null);
     process.env.OPENSOMA_RUN_PROJECT_TASK = "{no es json";
     assert.equal(projectTaskFromEnv(), null);
     delete process.env.OPENSOMA_RUN_PROJECT_TASK;
@@ -58,9 +60,9 @@ test("al terminar, la sesión da su tarea por hecha una sola vez y deja cómo sa
   try {
     const calls = [];
     const finish = (...args) => calls.push(args);
-    const state = session(root);
+    const state = session(root, { costUsd: 1.5, steps: [{ tool: "claude-code", costUsd: 0.5 }, { tool: "codex", costUsd: 0.25 }, { tool: "claude-code", costUsd: 0.75 }] });
     assert.deepEqual(closeProjectTask(root, state, { finish }), { task: "P-1", ok: true, error: null });
-    assert.deepEqual(calls, [[root, "P-1", { by: A, note: `Sesión ${RUN} · rama feature/${RUN}` }]], "con el nombre de la PC que la tomó y dónde quedó el trabajo");
+    assert.deepEqual(calls, [[root, "P-1", { by: A, note: `Sesión ${RUN} · rama feature/${RUN}`, run: RUN, usd: 1.5, tools: { "claude-code": 1.25, codex: 0.25 } }]], "con el nombre de la PC que la tomó, dónde quedó el trabajo y lo que gastó");
     const saved = loadRun(root, RUN);
     assert.ok(saved.projectTask.doneAt);
     assert.deepEqual(events(root).map((e) => [e.type, e.task, e.ok]), [["project_task", "P-1", true]]);
@@ -77,7 +79,7 @@ test("no se marca si la sesión no terminó, le quedaron tareas o no está atada
   try {
     const finish = () => assert.fail("no tenía que marcarla");
     for (const extra of [{ status: "blocked" }, { status: "waiting_approval" }, { tasks: { "TASK-1": { status: "done" }, "TASK-2": { status: "blocked" } } }, { projectTask: null }]) {
-      assert.equal(closeProjectTask(root, session(root, extra), { finish }), null);
+      assert.equal(closeProjectTask(root, session(root, extra), { finish, report: () => assert.fail("sin gasto no hay nada que informar") }), null);
     }
   } finally {
     clean(root);
@@ -134,5 +136,69 @@ test("con git de verdad: la tarea tomada al lanzar queda terminada en el tablero
     assert.deepEqual([seen.status, seen.doneBy.floor, seen.claim.run, seen.note], ["done", "PC-OFICINA-A", RUN, `Sesión ${RUN} · rama feature/${RUN}`]);
   } finally {
     clean(base);
+  }
+});
+
+test("una sesión que no terminó informa igual lo que lleva gastado; sin conexión, terminar queda en la cola", () => {
+  const root = temp();
+  try {
+    const reports = [];
+    const report = (...args) => reports.push(args);
+    assert.equal(closeProjectTask(root, session(root, { status: "stopped", costUsd: 0.8, steps: [{ tool: "codex", costUsd: 0.8 }] }), { finish: () => assert.fail("no terminó"), report }), null);
+    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0.8, tools: { codex: 0.8 } }]]);
+    // El tablero devolvió el cambio como pendiente (no había conexión): la sesión lo da por hecho igual
+    assert.deepEqual(closeProjectTask(root, session(root), { finish: () => ({ id: "P-1", pending: true }) }), { task: "P-1", ok: true, error: null, queued: true });
+  } finally {
+    clean(root);
+  }
+});
+
+test("si la sesión queda esperando cupo, el frente lo dice; cuando vuelve a trabajar, se saca", () => {
+  const reports = [];
+  const onEvent = projectTaskEvents("/proyecto", { report: (...args) => reports.push(args) });
+  const state = { id: RUN, costUsd: 2, steps: [{ tool: "codex" }], projectTask: cleanProjectTask({ id: "P-1", title: "Backend", by: A }) };
+  onEvent(state, { type: "step_started" });
+  // Un límite momentáneo (se reintenta en minutos) no cuenta
+  onEvent(state, { type: "waiting_limit", role: "dev", tools: ["codex"], until: "2026-11-15T18:00:00.000Z", retry: 1 });
+  assert.equal(reports.length, 0);
+  onEvent(state, { type: "waiting_limit", role: "dev", tools: ["codex", "cursor"], until: "2026-11-15T18:00:00.000Z" });
+  onEvent(state, { type: "waiting_limit", role: "dev", tools: ["codex", "cursor"], until: "2026-11-15T18:00:00.000Z" });
+  assert.equal(reports.length, 1, "una sola vez");
+  assert.deepEqual([reports[0][1], reports[0][2].usd, reports[0][2].stalled.tool], ["P-1", 2, "codex, cursor"]);
+  assert.match(reports[0][2].stalled.text, /^dev sin cupo hasta las \d\d:\d\d$/);
+  onEvent(state, { type: "step_started" });
+  assert.deepEqual(reports[1][2].stalled, null);
+  // Una sesión sin tarea del proyecto no avisa nada
+  projectTaskEvents("/proyecto", { report: () => assert.fail("no") })({ id: RUN, projectTask: null }, { type: "waiting_limit", until: "x" });
+});
+
+test("el tope de gasto del frente frena la sesión antes del paso siguiente, y quien lanzó el motor ve sus eventos", { timeout: 120000 }, async () => {
+  const root = temp();
+  const sh = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+  try {
+    sh("init", "-q", "-b", "main");
+    writeFileSync(join(root, "README.md"), "# demo\n");
+    sh("add", "-A");
+    sh("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+    writeFileSync(
+      join(root, "team.yaml"),
+      ["version: 1", "name: prueba", "roles:", "  analista:", "    tool: claude-code", "    produces: [spec]", "    access: write", "  tech-lead:", "    tool: claude-code", "    consumes: [spec]", "    produces: [tasks]", "  dev:", "    tool: opencode", "    consumes: [tasks]", "    produces: [code]", "flow:", "  - analista -> tech-lead", "  - tech-lead -> dev", ""].join("\n"),
+    );
+    const ran = [];
+    const seen = [];
+    const engine = createEngine(root, {
+      runStep: async (step) => {
+        ran.push(step.roleId);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0.01, durationMs: 1, exitCode: 0 };
+      },
+      onEvent: (state, event) => seen.push(event.type),
+    });
+    const state = await engine.start("Agregar suma", { id: "t-tope", projectTask: { id: "P-1", title: "Backend", by: A, budgetUsd: 0.01 } });
+    assert.deepEqual(ran, ["analista"], "el paso siguiente ya no arranca");
+    assert.equal(state.status, "stopped");
+    assert.match(state.reason, /se alcanzó el tope de gasto de P-1 \(USD 0\.01; la sesión lleva USD 0\.01\)/);
+    assert.ok(seen.includes("run_started") && seen.includes("step_started"));
+  } finally {
+    clean(root);
   }
 });

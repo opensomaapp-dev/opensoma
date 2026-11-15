@@ -6,7 +6,8 @@ import { dirname, join } from "node:path";
  * compila, una trampa del entorno, una decisión tomada). Evita que cada rol lo vuelva a descubrir explorando.
  *
  * Se anota con la herramienta `recordar` del MCP de opensoma y opensoma la pasa resumida en cada paso
- * (prompts.mjs → knownBlock). Vive en .opensoma/memoria.json (fuera de git, como todo .opensoma).
+ * (prompts.mjs → knownBlock). Vive en .opensoma/memoria.json (fuera de git, como todo .opensoma). En un proyecto que
+ * se trabaja entre varias PCs, se junta con la de las otras (`memory/shared.mjs`): cada nota dice de qué PC salió (`de`).
  */
 
 export const MEMORY_KINDS = ["dato", "decision", "trampa", "comando"];
@@ -45,18 +46,52 @@ export function remember(root, { texto, tipo = "dato", rol = null, run = null })
   else items.unshift({ id: Math.random().toString(36).slice(2, 10), texto: text, tipo: kind, rol, run, at, veces: 1 });
   const kept = items.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, MAX_ITEMS);
   // Escribir y renombrar: si dos agentes anotan a la vez, nadie lee un archivo a medias
-  mkdirSync(dirname(file(root)), { recursive: true });
-  const tmp = `${file(root)}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ items: kept }, null, 1));
-  renameSync(tmp, file(root));
+  // (si esta nota se había sacado a mano, vuelve: alguien la anotó de nuevo)
+  const forgotten = forgottenMemory(root);
+  delete forgotten[norm(text)];
+  write(root, kept, forgotten);
   return same ?? kept.find((i) => i.texto === text);
 }
 
-/** Saca una nota (desde el panel, si quedó vieja o equivocada). */
+/** La forma de comparar dos notas: la misma dicha con otra puntuación o mayúsculas es la misma. */
+export const memoryKey = (texto) => norm(texto);
+
+/** Las notas que se sacaron a mano (su clave → cuándo): la memoria compartida las saca también en las otras PCs. */
+export function forgottenMemory(root) {
+  try {
+    const f = JSON.parse(readFileSync(file(root), "utf8")).forgotten;
+    return f && typeof f === "object" && !Array.isArray(f) ? f : {};
+  } catch {
+    return {};
+  }
+}
+
+function write(root, items, forgotten) {
+  mkdirSync(dirname(file(root)), { recursive: true });
+  const tmp = `${file(root)}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ items, ...(Object.keys(forgotten).length ? { forgotten } : {}) }, null, 1));
+  renameSync(tmp, file(root));
+}
+
+/** Saca una nota (desde el panel, si quedó vieja o equivocada). Queda anotado que se sacó, para que no vuelva de otra PC. */
 export function forget(root, id) {
-  const items = listMemory(root).filter((i) => i.id !== id);
   if (!existsSync(file(root))) return;
-  writeFileSync(file(root), JSON.stringify({ items }, null, 1));
+  const all = listMemory(root);
+  const gone = all.find((i) => i.id === id);
+  const forgotten = forgottenMemory(root);
+  if (gone) forgotten[norm(gone.texto)] = new Date().toISOString();
+  // Solo las últimas: es para que no vuelvan, no un historial
+  const kept = Object.fromEntries(Object.entries(forgotten).sort((a, b) => String(b[1]).localeCompare(String(a[1]))).slice(0, 300));
+  write(root, all.filter((i) => i.id !== id), kept);
+}
+
+/**
+ * Reemplaza la memoria por la que resultó de juntarla con la de las otras PCs (`memory/shared.mjs`).
+ * @param {object[]} items  las notas ya juntadas
+ * @param {Record<string, string>} forgotten  las que se sacaron (clave → cuándo)
+ */
+export function replaceMemory(root, items, forgotten = {}) {
+  write(root, items.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, MAX_ITEMS), forgotten);
 }
 
 const LABEL = { dato: "dato", decision: "decisión", trampa: "ojo", comando: "comando" };

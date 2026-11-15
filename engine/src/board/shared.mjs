@@ -7,31 +7,47 @@
  * mismo, y los da por terminados.
  *
  * Vive en el repositorio remoto del proyecto, en una referencia propia de git (`refs/opensoma/tablero`): no es una
- * rama ni aparece en la historia. Cada cambio es un commit sobre el anterior.
+ * rama ni aparece en la historia. Cada cambio es un commit sobre el anterior (`board/shared-ref.mjs`).
  *
- * **Sin servidor que arbitre.** Cada cambio se hace así: se baja lo último, se aplica la operación y se sube. Si en el
- * medio otra PC subió algo, git rechaza la subida (no es la continuación de lo que hay): se baja de nuevo y se
- * **vuelve a aplicar la operación** sobre lo nuevo. Así dos PCs no pueden tomar la misma tarea: la segunda, al
- * reintentar, la encuentra tomada. No hay que mezclar versiones a mano.
+ * **Sin servidor que arbitre.** Cada cambio baja lo último, aplica la operación y sube. Si en el medio otra PC subió
+ * algo, git rechaza la subida: se baja de nuevo y se **vuelve a aplicar la operación** sobre lo nuevo. Así dos PCs no
+ * pueden tomar la misma tarea: la segunda, al reintentar, la encuentra tomada.
  *
- * Leer funciona sin conexión (con la última copia que se bajó). Cambiar algo pide llegar al remoto.
+ * **Sin conexión se sigue trabajando.** Leer usa la última copia que se bajó. Un cambio que no llega al remoto queda
+ * en una **cola** de esta PC (`.opensoma/tablero/pendientes.json`) y se ve en el tablero como «sin subir». Cuando
+ * vuelve la conexión, la cola se sube sola, en orden, antes de cualquier otra cosa. Si mientras tanto otra PC hizo
+ * algo que la contradice (tomó esa tarea), ese cambio no entra y queda un **aviso** para la persona.
  *
  * **Frentes** (etapa 4). Cada tarea del proyecto es un frente: puede **depender** de otras (no se toma hasta que
  * estén terminadas), estar **asignada** a una PC (solo esa la toma) y decir qué **entrega**. Con eso el tablero es el
  * programa del proyecto: qué espera a qué, qué bloquea a quién y en qué orden se integra (`withProgram`).
+ *
+ * **Costos** (etapa 7). Cada frente puede tener un **tope de gasto** y lleva lo que gastaron sus sesiones; cada PC
+ * (oficina) puede tener el suyo. Si una sesión se frena porque su herramienta se quedó sin cupo, el frente lo dice
+ * (`stalled`) para que se lo pueda pasar a otra PC.
+ *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
-import { gitRemote as g, NETWORK_MS, remoteOf } from "../run/relay.mjs";
-import { identityArgs } from "../run/git.mjs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { remoteOf } from "../run/relay.mjs";
+import { OfflineError, sharedRef } from "./shared-ref.mjs";
+
+export { OfflineError };
 
 export const BOARD_REF = "refs/opensoma/tablero";
-/** La última copia que se bajó del remoto (para leer sin conexión). */
-const LOCAL_COPY = "refs/opensoma/remoto/tablero";
 const FILE = "tablero.json";
 const STATUSES = ["todo", "doing", "done"];
 const TASK_ID = /^P-\d{1,6}$/;
+const RUN_ID = /^[\w-]{4,64}$/;
 const MAX_TASKS = 2000;
-const TRIES = 6;
+const MAX_QUEUE = 200;
+const MAX_NOTES = 20;
+const MAX_OFFICES = 100;
+
+/** La referencia del tablero en el remoto, y la última copia que se bajó (para leer sin conexión). */
+const store = sharedRef({ ref: BOARD_REF, localCopy: "refs/opensoma/remoto/tablero", file: FILE, what: "el tablero del proyecto" });
 
 const text = (v, max) => {
   const s = String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
@@ -40,6 +56,11 @@ const text = (v, max) => {
 const person = (by) => ({ account: text(by?.account, 200), floor: text(by?.floor, 80) });
 const sameFloor = (a, b) => Boolean(a?.floor && b?.floor && a.floor === b.floor);
 const whoText = (p) => p?.floor ?? p?.account ?? "otra PC";
+/** Un monto en dólares, o null: positivo, con centavos, con un tope sensato. */
+const money = (v) => {
+  const n = Number(v);
+  return v !== null && v !== "" && Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, 1_000_000) : null;
+};
 
 const MAX_DEPS = 20;
 /** Las dependencias de una tarea, saneadas: ids del tablero, sin repetir y sin ella misma. */
@@ -116,19 +137,42 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [] });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {} });
 
-/** El tablero tal como está en una referencia, validado (lo escribe otra PC: no se confía en su forma). */
-function readAt(projectRoot, ref) {
-  const raw = g(projectRoot, ["show", `${ref}:${FILE}`], { allowFail: true });
-  if (!raw.ok) return empty();
+const usd4 = (n) => Math.round(n * 10000) / 10000;
+/** Cuánto gastó cada herramienta: `{ herramienta: dólares }`, saneado. */
+function cleanTools(v) {
+  const out = {};
+  for (const [tool, usd] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 12)) {
+    const name = text(tool, 60);
+    const n = Number(usd);
+    if (name && Number.isFinite(n) && n >= 0) out[name] = usd4(n);
+  }
+  return out;
+}
+/**
+ * Lo gastado en un frente: el total y lo que puso cada sesión, con su PC y sus herramientas. Va por sesión para que
+ * una que informa dos veces no sume doble, y para poder sumarlo después por oficina y por herramienta.
+ */
+function cleanSpent(s) {
+  const runs = {};
+  for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, 50)) {
+    const n = Number(r?.usd);
+    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools) };
+  }
+  return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), runs };
+}
+
+/** El tablero a partir de su archivo, validado (lo escribe otra PC: no se confía en su forma). */
+function parse(raw) {
   let doc;
   try {
-    doc = JSON.parse(raw.out);
+    doc = raw ? JSON.parse(raw) : null;
   } catch {
-    return empty();
+    doc = null;
   }
-  const tasks = (Array.isArray(doc?.tasks) ? doc.tasks : [])
+  if (!doc || typeof doc !== "object") return empty();
+  const tasks = (Array.isArray(doc.tasks) ? doc.tasks : [])
     .filter((t) => t && TASK_ID.test(String(t.id)) && typeof t.title === "string")
     .slice(0, MAX_TASKS)
     .map((t) => ({
@@ -147,81 +191,23 @@ function readAt(projectRoot, ref) {
       doneAt: text(t.doneAt, 40),
       doneBy: t.doneBy ? person(t.doneBy) : null,
       note: text(t.note, 2000),
+      // Costos: su tope de gasto, lo que llevan gastado sus sesiones y, si se frenó por falta de cupo, con qué herramienta
+      budgetUsd: money(t.budgetUsd),
+      spent: t.spent && typeof t.spent === "object" ? cleanSpent(t.spent) : null,
+      stalled: t.stalled && typeof t.stalled === "object" ? { tool: text(t.stalled.tool, 60), floor: text(t.stalled.floor, 80), text: text(t.stalled.text, 300), at: text(t.stalled.at, 40) } : null,
       updatedAt: text(t.updatedAt, 40),
     }));
-  const seq = Math.max(Number(doc?.seq) || 0, ...tasks.map((t) => Number(t.id.slice(2))), 0);
-  return { version: 1, seq, tasks };
-}
-
-/**
- * Baja lo último del remoto. `tip`: el commit del tablero (null si todavía nadie creó una tarea).
- * @returns {{ remote: string, tip: string|null }}
- */
-function fetchBoard(projectRoot) {
-  const remote = remoteOf(projectRoot);
-  const listed = g(projectRoot, ["ls-remote", remote, BOARD_REF], { allowFail: true, timeoutMs: NETWORK_MS });
-  if (!listed.ok) throw new Error(`No se pudo llegar al repositorio remoto:\n${listed.err || listed.out}`);
-  const tip = listed.out.split(/\s+/)[0] || null;
-  if (!tip) return { remote, tip: null };
-  const got = g(projectRoot, ["fetch", "--no-tags", remote, `+${BOARD_REF}:${LOCAL_COPY}`], { allowFail: true, timeoutMs: NETWORK_MS });
-  if (!got.ok) throw new Error(`No se pudo bajar el tablero del proyecto:\n${got.err || got.out}`);
-  return { remote, tip: g(projectRoot, ["rev-parse", "--verify", LOCAL_COPY]).out };
-}
-
-/**
- * El tablero del proyecto. Intenta ponerse al día con el remoto; si no llega, devuelve la última copia que tenía
- * (`offline: true`) con el motivo.
- * @returns {{ tasks: object[], offline: boolean, error: string|null, shared: boolean }}  `shared: false`: el proyecto
- *   no tiene repositorio remoto (no hay tablero compartido)
- */
-export function sharedBoard(projectRoot) {
-  try {
-    remoteOf(projectRoot);
-  } catch (err) {
-    return { tasks: [], offline: false, error: err.message, shared: false };
+  const seq = Math.max(Number(doc.seq) || 0, ...tasks.map((t) => Number(t.id.slice(2))), 0);
+  const offices = {};
+  for (const [name, o] of Object.entries(doc.offices && typeof doc.offices === "object" ? doc.offices : {}).slice(0, MAX_OFFICES)) {
+    const floor = text(name, 80);
+    if (floor && o && typeof o === "object" && money(o.budgetUsd) !== null) offices[floor] = { budgetUsd: money(o.budgetUsd) };
   }
-  try {
-    const { tip } = fetchBoard(projectRoot);
-    return { tasks: tip ? withProgram(readAt(projectRoot, LOCAL_COPY).tasks) : [], offline: false, error: null, shared: true };
-  } catch (err) {
-    const copy = g(projectRoot, ["rev-parse", "--verify", "--quiet", LOCAL_COPY], { allowFail: true });
-    return { tasks: copy.ok ? withProgram(readAt(projectRoot, LOCAL_COPY).tasks) : [], offline: true, error: err.message, shared: true };
-  }
+  return { version: 1, seq, tasks, offices };
 }
 
-const REJECTED = /non-fast-forward|fetch first|rejected|stale info|already exists|cannot lock ref|failed to update ref/i;
-
-/**
- * Aplica una operación sobre lo último del remoto y la sube. Si otra PC subió algo en el medio, la vuelve a aplicar
- * sobre lo nuevo (ver arriba).
- * @param {string} projectRoot
- * @param {string} message  el mensaje del commit (qué se hizo)
- * @param {(doc: { seq: number, tasks: object[] }) => any} op  cambia `doc` y devuelve lo que la operación informa;
- *   tira `BoardError` si no se puede (ya tomada, no existe)
- * @param {{ beforePush?: (attempt: number) => void }} [hooks]  para las pruebas: algo que pasa justo antes de subir
- */
-function apply(projectRoot, message, op, { beforePush } = {}) {
-  let last = "";
-  for (let attempt = 1; attempt <= TRIES; attempt++) {
-    const { remote, tip } = fetchBoard(projectRoot);
-    const doc = tip ? readAt(projectRoot, tip) : empty();
-    const result = op(doc);
-    if (doc.tasks.length > MAX_TASKS) throw new BoardError(`El tablero del proyecto llegó a su tope (${MAX_TASKS} tareas): eliminá las que ya no sirven`);
-    const blob = g(projectRoot, ["hash-object", "-w", "--stdin"], { input: `${JSON.stringify(doc, null, 2)}\n` }).out;
-    const tree = g(projectRoot, ["mktree"], { input: `100644 blob ${blob}\t${FILE}\n` }).out;
-    const commit = g(projectRoot, [...identityArgs(projectRoot), "commit-tree", tree, ...(tip ? ["-p", tip] : []), "-m", message]).out;
-    beforePush?.(attempt);
-    // Sin forzar: si lo que hay en el remoto ya no es `tip`, git lo rechaza y se vuelve a empezar
-    const pushed = g(projectRoot, ["push", remote, `${commit}:${BOARD_REF}`], { allowFail: true, timeoutMs: NETWORK_MS });
-    if (pushed.ok) {
-      g(projectRoot, ["update-ref", LOCAL_COPY, commit]);
-      return result;
-    }
-    last = pushed.err || pushed.out;
-    if (!REJECTED.test(last)) throw new Error(`No se pudo guardar en el tablero del proyecto:\n${last}`);
-  }
-  throw new Error(`El tablero del proyecto está cambiando mucho ahora mismo: probá de nuevo en un momento\n${last}`);
-}
+const serialize = (doc) => `${JSON.stringify(doc, null, 2)}\n`;
+const now = () => new Date().toISOString();
 
 const find = (doc, id) => {
   if (!TASK_ID.test(String(id))) throw new BoardError("Tarea inválida");
@@ -229,92 +215,495 @@ const find = (doc, id) => {
   if (!t) throw new BoardError(`La tarea ${id} ya no está en el tablero del proyecto`);
   return t;
 };
-const now = () => new Date().toISOString();
+
+const newTask = (id, f, by) => ({
+  id,
+  title: f.title,
+  description: text(f.description, 8000),
+  dependsOn: [],
+  assignedTo: text(f.assignedTo, 80),
+  deliverables: text(f.deliverables, 2000),
+  status: "todo",
+  createdAt: now(),
+  createdBy: person(by),
+  claim: null,
+  doneAt: null,
+  doneBy: null,
+  note: null,
+  budgetUsd: money(f.budgetUsd),
+  spent: null,
+  stalled: null,
+  updatedAt: now(),
+});
+
+/** Suma a lo gastado en un frente lo que lleva una sesión (reemplaza lo que esa sesión había informado antes). */
+function addSpent(task, { run, usd, tools, floor }) {
+  const n = Number(usd);
+  if (!run || !RUN_ID.test(String(run)) || usd === null || !Number.isFinite(n) || n < 0) return;
+  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools } } });
+}
 
 /**
- * Crea un trabajo del proyecto (un frente).
- * @param {{ title: string, description?: string|null, dependsOn?: string[], assignedTo?: string|null, deliverables?: string|null, by?: object }} input
+ * Los **costos** del proyecto, sumando lo que informaron todas las PCs: el total, por frente, por PC (con su tope) y
+ * por herramienta. Sale del tablero: no hace falta preguntarle nada a las otras PCs.
+ * @param {{ tasks: object[], offices?: object }} board
+ * @returns {{ usd: number, fronts: { id: string, title: string, status: string, usd: number, budgetUsd: number|null, over: boolean }[], offices: { floor: string, usd: number, budgetUsd: number|null, over: boolean }[], tools: { tool: string, usd: number }[] }}
  */
-export function createSharedTask(projectRoot, { title, description = null, dependsOn = [], assignedTo = null, deliverables = null, by = {} }, hooks) {
-  const t = text(title, 200);
-  if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
-  return apply(
+export function boardCosts(board) {
+  const byFloor = new Map();
+  const byTool = new Map();
+  const fronts = [];
+  for (const t of board?.tasks ?? []) {
+    const usd = t.spent?.usd ?? 0;
+    if (usd > 0 || t.budgetUsd) fronts.push({ id: t.id, title: t.title, status: t.status, usd, budgetUsd: t.budgetUsd ?? null, over: Boolean(t.budgetUsd && usd >= t.budgetUsd) });
+    for (const r of Object.values(t.spent?.runs ?? {})) {
+      const floor = r.floor ?? "—";
+      byFloor.set(floor, (byFloor.get(floor) ?? 0) + r.usd);
+      for (const [tool, n] of Object.entries(r.tools ?? {})) byTool.set(tool, (byTool.get(tool) ?? 0) + n);
+    }
+  }
+  const caps = board?.offices ?? {};
+  const floors = new Set([...byFloor.keys(), ...Object.keys(caps)]);
+  const offices = [...floors].map((floor) => {
+    const usd = usd4(byFloor.get(floor) ?? 0);
+    const budgetUsd = caps[floor]?.budgetUsd ?? null;
+    return { floor, usd, budgetUsd, over: Boolean(budgetUsd && usd >= budgetUsd) };
+  });
+  return {
+    usd: usd4(fronts.reduce((a, f) => a + f.usd, 0)),
+    fronts: fronts.sort((a, b) => b.usd - a.usd),
+    offices: offices.sort((a, b) => b.usd - a.usd),
+    tools: [...byTool].map(([tool, usd]) => ({ tool, usd: usd4(usd) })).sort((a, b) => b.usd - a.usd),
+  };
+}
+
+/**
+ * Cuánto le queda para gastar a una sesión de `floor` que va a trabajar el frente `id`: lo que falta para el tope
+ * del frente y para el de su PC, lo que sea menor. null: no hay ningún tope. 0 o menos: ya no se puede lanzar.
+ * @returns {{ budgetUsd: number|null, why: string|null }}  `why`: qué tope manda («el tope de P-3», «el tope de PC-A»)
+ */
+export function remainingBudget(board, id, floor) {
+  const task = (board?.tasks ?? []).find((t) => t.id === id);
+  const costs = boardCosts(board);
+  const left = [];
+  if (task?.budgetUsd) left.push({ usd: task.budgetUsd - (task.spent?.usd ?? 0), why: `el tope de ${id} (USD ${task.budgetUsd.toFixed(2)})` });
+  const office = costs.offices.find((o) => o.floor === floor);
+  if (office?.budgetUsd) left.push({ usd: office.budgetUsd - office.usd, why: `el tope de ${floor} en este proyecto (USD ${office.budgetUsd.toFixed(2)})` });
+  if (!left.length) return { budgetUsd: null, why: null };
+  const min = left.sort((a, b) => a.usd - b.usd)[0];
+  return { budgetUsd: Math.round(min.usd * 100) / 100, why: min.why };
+}
+
+/**
+ * Las operaciones del tablero, como cambios sobre el documento: `(doc, args) => lo que informa`. Tiran `BoardError`
+ * si no se puede (ya tomada, no existe). Son las mismas cuando el cambio se sube en el momento y cuando sale de la
+ * cola de lo hecho sin conexión.
+ */
+const OPS = {
+  create(doc, { title, description = null, dependsOn = [], assignedTo = null, deliverables = null, budgetUsd = null, by = {} }) {
+    const t = text(title, 200);
+    if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
+    doc.seq += 1;
+    const id = `P-${doc.seq}`;
+    const task = newTask(id, { title: t, description, assignedTo, deliverables, budgetUsd }, by);
+    task.dependsOn = checkedDeps(doc, id, dependsOn);
+    doc.tasks.push(task);
+    return task;
+  },
+  createMany(doc, { fronts, by = {} }) {
+    const list = Array.isArray(fronts) ? fronts : [];
+    if (!list.length) throw new BoardError("No hay frentes para sumar");
+    const ids = new Map(list.map((f, i) => [String(f.key), `P-${doc.seq + i + 1}`]));
+    doc.seq += list.length;
+    const created = [];
+    for (const f of list) {
+      const id = ids.get(String(f.key));
+      const t = text(f.title, 200);
+      if (!t || t.length < 3) throw new BoardError(`El frente «${f.key}» no tiene título`);
+      // Todavía sin dependencias: se validan cuando ya están todos (pueden nombrarse en cualquier orden)
+      doc.tasks.push(newTask(id, { ...f, title: t }, by));
+      created.push({ key: String(f.key), id, title: t });
+    }
+    for (const f of list) {
+      const task = doc.tasks.find((x) => x.id === ids.get(String(f.key)));
+      const deps = (f.dependsOn ?? []).map((d) => ids.get(String(d)));
+      if (deps.some((d) => !d)) throw new BoardError(`El frente «${f.key}» depende de uno que no está en la propuesta`);
+      task.dependsOn = checkedDeps(doc, task.id, deps);
+    }
+    return created;
+  },
+  edit(doc, { id, patch = {} }) {
+    const { title, description, dependsOn, assignedTo, deliverables, budgetUsd } = patch;
+    const task = find(doc, id);
+    if (title !== undefined) {
+      const t = text(title, 200);
+      if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
+      task.title = t;
+    }
+    if (description !== undefined) task.description = text(description, 8000);
+    if (dependsOn !== undefined) task.dependsOn = checkedDeps(doc, id, dependsOn);
+    if (assignedTo !== undefined) {
+      const to = text(assignedTo, 80);
+      // En curso en una PC no se le pasa a otra: primero se suelta
+      if (to && task.status === "doing" && task.claim?.floor && task.claim.floor !== to) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: soltala antes de asignarla a otra PC`);
+      task.assignedTo = to;
+    }
+    if (deliverables !== undefined) task.deliverables = text(deliverables, 2000);
+    if (budgetUsd !== undefined) task.budgetUsd = money(budgetUsd);
+    task.updatedAt = now();
+    return task;
+  },
+  claim(doc, { id, by = {}, run = null }) {
+    const me = person(by);
+    if (!me.floor) throw new BoardError("No se sabe qué PC la toma");
+    const task = find(doc, id);
+    if (task.status === "done") throw new BoardError(`${id} ya está terminada`);
+    if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} ya la tomó ${whoText(task.claim)}`);
+    if (task.assignedTo && task.assignedTo !== me.floor) throw new BoardError(`${id} está asignada a ${task.assignedTo}`);
+    // Un frente no arranca hasta que estén terminados aquellos de los que depende
+    const waiting = (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && o.status !== "done"));
+    if (waiting.length) throw new BoardError(`${id} espera a ${waiting.join(", ")}: ${waiting.length > 1 ? "tienen" : "tiene"} que terminar antes`);
+    task.status = "doing";
+    task.claim = { ...me, run: text(run, 80) ?? task.claim?.run ?? null, at: task.claim?.at ?? now() };
+    task.stalled = null;
+    task.updatedAt = now();
+    return task;
+  },
+  release(doc, { id, by = {}, force = false }) {
+    const me = person(by);
+    const task = find(doc, id);
+    if (task.status !== "doing") throw new BoardError(`${id} no está en curso`);
+    if (task.claim && !sameFloor(task.claim, me) && !force) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: solo esa PC la suelta`);
+    task.status = "todo";
+    task.claim = null;
+    task.updatedAt = now();
+    return task;
+  },
+  /** Pasar un frente a otra PC (la que lo tenía se quedó sin cupo): se suelta y queda asignado a esa. */
+  move(doc, { id, to }) {
+    const task = find(doc, id);
+    const floor = text(to, 80);
+    if (!floor) throw new BoardError("Elegí a qué PC pasarla");
+    if (task.status === "done") throw new BoardError(`${id} ya está terminada`);
+    task.status = "todo";
+    task.claim = null;
+    task.assignedTo = floor;
+    task.updatedAt = now();
+    return task;
+  },
+  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null }) {
+    const me = person(by);
+    const task = find(doc, id);
+    if (task.status === "done") return task;
+    if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: la termina esa PC`);
+    task.status = "done";
+    task.doneAt = now();
+    task.doneBy = me;
+    if (note !== null) task.note = text(note, 2000);
+    addSpent(task, { run, usd, tools, floor: me.floor });
+    task.stalled = null;
+    task.updatedAt = now();
+    return task;
+  },
+  /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
+  report(doc, { id, by = {}, run = null, usd = null, tools = null, stalled = undefined }) {
+    const me = person(by);
+    const task = find(doc, id);
+    if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}`);
+    addSpent(task, { run, usd, tools, floor: me.floor });
+    if (stalled !== undefined) task.stalled = stalled ? { tool: text(stalled.tool, 60), floor: me.floor, text: text(stalled.text, 300), at: now() } : null;
+    task.updatedAt = now();
+    return task;
+  },
+  reopen(doc, { id }) {
+    const task = find(doc, id);
+    if (task.status !== "done") throw new BoardError(`${id} no está terminada`);
+    task.status = "todo";
+    task.claim = null;
+    task.doneAt = null;
+    task.doneBy = null;
+    task.updatedAt = now();
+    return task;
+  },
+  remove(doc, { id, by = {} }) {
+    const me = person(by);
+    const task = find(doc, id);
+    if (task.status === "doing" && task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la está haciendo ${whoText(task.claim)}: no se quita`);
+    doc.tasks = doc.tasks.filter((t) => t.id !== id);
+    // Las que dependían de ella dejan de esperarla
+    for (const t of doc.tasks) if ((t.dependsOn ?? []).includes(id)) t.dependsOn = t.dependsOn.filter((d) => d !== id);
+    return { id };
+  },
+  /** El tope de gasto de una PC (una oficina) en este proyecto; null lo saca. */
+  office(doc, { floor, budgetUsd = null }) {
+    const name = text(floor, 80);
+    if (!name) throw new BoardError("Falta el nombre de la PC");
+    doc.offices ??= {};
+    if (money(budgetUsd) === null) delete doc.offices[name];
+    else {
+      if (!doc.offices[name] && Object.keys(doc.offices).length >= MAX_OFFICES) throw new BoardError("Hay demasiadas PCs con tope en este proyecto");
+      doc.offices[name] = { budgetUsd: money(budgetUsd) };
+    }
+    return { floor: name, budgetUsd: money(budgetUsd) };
+  },
+};
+
+/** Lo que dice el commit de cada operación (y el aviso, si después no entra). */
+const MESSAGE = {
+  create: (a) => `nueva tarea «${String(a.title ?? "").trim().slice(0, 60)}»`,
+  createMany: (a) => `se sumaron ${a.fronts?.length ?? 0} frentes de una propuesta`,
+  edit: (a) => `se editó ${a.id}`,
+  claim: (a) => `${a.by?.floor ?? "una PC"} toma ${a.id}`,
+  release: (a) => `se soltó ${a.id}`,
+  move: (a) => `${a.id} pasa a ${a.to}`,
+  finish: (a) => `se terminó ${a.id}`,
+  report: (a) => `gasto de ${a.id}`,
+  reopen: (a) => `se reabrió ${a.id}`,
+  remove: (a) => `se quitó ${a.id}`,
+  office: (a) => `tope de gasto de ${a.floor}`,
+};
+
+// ─── Lo hecho sin conexión: la cola y los avisos ────────────────────────────────────────────────────────────────
+
+const localDir = (projectRoot) => join(projectRoot, ".opensoma", "tablero");
+const queueFile = (projectRoot) => join(localDir(projectRoot), "pendientes.json");
+const notesFile = (projectRoot) => join(localDir(projectRoot), "avisos.json");
+
+function readList(file, key) {
+  try {
+    const v = JSON.parse(readFileSync(file, "utf8"))?.[key];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function writeList(projectRoot, file, key, list) {
+  if (!list.length) return void rmSync(file, { force: true });
+  mkdirSync(localDir(projectRoot), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify({ [key]: list }, null, 2)}\n`);
+  renameSync(tmp, file);
+}
+
+/** Una tarea creada sin conexión todavía no tiene número: en la cola se la nombra por la clave de su creación. */
+const REF = /^@[a-f0-9]{8}$/;
+/**
+ * Los argumentos de una operación de la cola, con las claves cambiadas por los números que ya se conocen.
+ * @param {boolean} strict  una clave sin número es un error (la tarea no se llegó a crear); si no, se deja como está
+ */
+function resolve(args, ids, strict = true) {
+  const one = (id) => {
+    if (!REF.test(String(id))) return id;
+    if (ids.has(id)) return ids.get(id);
+    if (strict) throw new BoardError("la tarea de la que dependía no se llegó a crear");
+    return id;
+  };
+  const out = { ...args };
+  if (out.id !== undefined) out.id = one(out.id);
+  if (Array.isArray(out.dependsOn)) out.dependsOn = out.dependsOn.map(one);
+  if (out.patch && Array.isArray(out.patch.dependsOn)) out.patch = { ...out.patch, dependsOn: out.patch.dependsOn.map(one) };
+  return out;
+}
+
+/**
+ * La última copia del tablero con lo de la cola aplicado encima: lo que la persona ve mientras no hay conexión.
+ * @returns {{ doc: object, pending: Set<string>, provisional: Map<string, string> }}  `pending`: las tareas con algo
+ *   sin subir · `provisional`: el número provisorio de cada tarea creada sin conexión → su clave en la cola
+ */
+function offlineView(projectRoot) {
+  const doc = parse(store.copyTip(projectRoot) ? store.show(projectRoot) : null);
+  const ids = new Map();
+  const pending = new Set();
+  const provisional = new Map();
+  for (const q of readList(queueFile(projectRoot), "ops")) {
+    try {
+      const args = resolve(q.args ?? {}, ids);
+      const r = OPS[q.kind]?.(doc, args);
+      if (q.kind === "create" && r?.id) {
+        ids.set(`@${q.key}`, r.id);
+        provisional.set(r.id, `@${q.key}`);
+      }
+      for (const id of q.kind === "createMany" ? (r ?? []).map((x) => x.id) : [r?.id ?? args.id]) if (id) pending.add(id);
+    } catch {
+      /* ya no cierra con la copia: se va a informar cuando se intente subir */
+    }
+  }
+  return { doc, pending, provisional };
+}
+
+/** Guarda en la cola un cambio que no llegó al remoto. Devuelve lo que la operación informa, visto sobre la última copia. */
+function enqueue(projectRoot, kind, args) {
+  const queue = readList(queueFile(projectRoot), "ops");
+  if (queue.length >= MAX_QUEUE) throw new Error("Hay demasiados cambios sin subir en esta PC: esperá a que vuelva la conexión");
+  const view = offlineView(projectRoot);
+  // Lo que se pide tiene que cerrar con lo que se ve (si no, se le dice ya a la persona)
+  const result = OPS[kind](view.doc, args);
+  // Las tareas creadas sin conexión se nombran por su clave: su número definitivo se sabe al subir
+  const ref = (id) => view.provisional.get(id) ?? id;
+  const stored = { ...args };
+  if (stored.id !== undefined) stored.id = ref(stored.id);
+  if (Array.isArray(stored.dependsOn)) stored.dependsOn = stored.dependsOn.map(ref);
+  if (stored.patch && Array.isArray(stored.patch.dependsOn)) stored.patch = { ...stored.patch, dependsOn: stored.patch.dependsOn.map(ref) };
+  writeList(projectRoot, queueFile(projectRoot), "ops", [...queue, { key: randomBytes(4).toString("hex"), kind, args: stored, at: now() }]);
+  return Array.isArray(result) ? result : { ...result, pending: true };
+}
+
+/** Un cambio sobre lo último del remoto (se vuelve a aplicar si otra PC subió algo en el medio). */
+function push(projectRoot, kind, args, hooks) {
+  return store.apply(
     projectRoot,
-    `Tablero: nueva tarea «${t.slice(0, 60)}»`,
-    (doc) => {
-      doc.seq += 1;
-      const id = `P-${doc.seq}`;
-      const task = { id, title: t, description: text(description, 8000), dependsOn: checkedDeps(doc, id, dependsOn), assignedTo: text(assignedTo, 80), deliverables: text(deliverables, 2000), status: "todo", createdAt: now(), createdBy: person(by), claim: null, doneAt: null, doneBy: null, note: null, updatedAt: now() };
-      doc.tasks.push(task);
-      return task;
+    `Tablero: ${MESSAGE[kind](args)}`,
+    (raw) => {
+      const doc = parse(raw);
+      const result = OPS[kind](doc, args);
+      if (doc.tasks.length > MAX_TASKS) throw new BoardError(`El tablero del proyecto llegó a su tope (${MAX_TASKS} tareas): eliminá las que ya no sirven`);
+      return { text: serialize(doc), result };
     },
     hooks,
   );
+}
+
+/**
+ * Sube lo que quedó en la cola, en orden. Lo que ya no se puede (otra PC hizo algo que lo contradice) no entra y queda
+ * como aviso. Si todavía no hay conexión, tira `OfflineError` y la cola queda como estaba.
+ */
+function flush(projectRoot) {
+  const file = queueFile(projectRoot);
+  if (!existsSync(file)) return;
+  let queue = readList(file, "ops");
+  const ids = new Map();
+  const notes = [];
+  try {
+    while (queue.length) {
+      const q = queue[0];
+      try {
+        if (!OPS[q.kind]) throw new BoardError("operación desconocida");
+        const r = push(projectRoot, q.kind, resolve(q.args ?? {}, ids));
+        if (q.kind === "create" && r?.id) ids.set(`@${q.key}`, r.id);
+      } catch (err) {
+        if (!(err instanceof BoardError)) throw err;
+        notes.push({ at: now(), text: `No entró un cambio hecho sin conexión (${MESSAGE[q.kind]?.(q.args ?? {}) ?? q.kind}): ${err.message}` });
+      }
+      // Lo que ya subió sale de la cola; las claves de lo recién creado quedan resueltas, por si se corta a la mitad
+      queue = queue.slice(1).map((x) => ({ ...x, args: resolve(x.args ?? {}, ids, false) }));
+      writeList(projectRoot, file, "ops", queue);
+    }
+  } finally {
+    if (notes.length) writeList(projectRoot, notesFile(projectRoot), "notes", [...readList(notesFile(projectRoot), "notes"), ...notes].slice(-MAX_NOTES));
+  }
+}
+
+/** Los avisos de cambios hechos sin conexión que no entraron (la persona los descarta con `clearSharedNotes`). */
+const readNotes = (projectRoot) =>
+  readList(notesFile(projectRoot), "notes")
+    .filter((n) => n && typeof n.text === "string")
+    .map((n) => ({ at: String(n.at ?? ""), text: n.text.slice(0, 500) }));
+
+/** Da por leídos los avisos de cambios que no entraron. */
+export function clearSharedNotes(projectRoot) {
+  rmSync(notesFile(projectRoot), { force: true });
+  return { ok: true };
+}
+
+// ─── Leer ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * El tablero del proyecto. Intenta ponerse al día con el remoto (y subir lo que quedó sin subir); si no llega,
+ * devuelve la última copia que tenía (`offline: true`) con lo de la cola aplicado encima, y el motivo.
+ * @returns {{ tasks: object[], offices: object, costs: object, offline: boolean, error: string|null, shared: boolean, queued: number, notes: { at: string, text: string }[] }}
+ *   `costs`: lo gastado, sumando todas las PCs (`boardCosts`) · `shared: false`: el proyecto no tiene repositorio remoto (no hay tablero compartido) · `queued`: cuántos cambios
+ *   de esta PC esperan conexión (sus tareas vienen con `pending: true`) · `notes`: cambios hechos sin conexión que
+ *   no entraron
+ */
+export function sharedBoard(projectRoot) {
+  try {
+    remoteOf(projectRoot);
+  } catch (err) {
+    return { tasks: [], offices: {}, costs: boardCosts(null), offline: false, error: err.message, shared: false, queued: 0, notes: [] };
+  }
+  try {
+    flush(projectRoot);
+    const { tip } = store.fetch(projectRoot);
+    const doc = parse(tip ? store.show(projectRoot, tip) : null);
+    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
+  } catch (err) {
+    const view = offlineView(projectRoot);
+    const tasks = withProgram(view.doc.tasks).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
+    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
+  }
+}
+
+/** El commit del tablero en el remoto, sin bajarlo (un solo viaje a la red): para saber si cambió. null si no hay o no se llega. */
+export function sharedBoardTip(projectRoot) {
+  try {
+    return store.fetch(projectRoot).tip;
+  } catch {
+    return null;
+  }
+}
+
+/** Cuánto le queda para gastar a una sesión de `floor` que va a trabajar `id`, con el tablero como está ahora en el remoto. */
+export function launchBudget(projectRoot, id, floor) {
+  const board = sharedBoard(projectRoot);
+  return { ...remainingBudget(board, id, floor), offline: board.offline };
+}
+
+/** ¿Este proyecto ya usa el tablero compartido? (alguna vez se bajó): es un proyecto que se trabaja entre varias PCs. */
+export function usesSharedBoard(projectRoot) {
+  try {
+    return Boolean(store.copyTip(projectRoot));
+  } catch {
+    return false;
+  }
+}
+
+/** Quién subió qué al tablero y cuándo (de la última copia que se bajó; la más nueva primero). Para la auditoría. */
+export function sharedBoardHistory(projectRoot, opts) {
+  return store.history(projectRoot, opts);
+}
+
+// ─── Cambiar ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Hace un cambio en el tablero: sube primero lo que hubiera quedado sin subir, y después este. Si no hay conexión, lo
+ * deja en la cola (y devuelve lo que informa, con `pending: true`).
+ * @param {{ beforePush?: (attempt: number) => void }} [hooks]  para las pruebas
+ */
+function change(projectRoot, kind, args, hooks) {
+  try {
+    flush(projectRoot);
+    return push(projectRoot, kind, args, hooks);
+  } catch (err) {
+    if (!(err instanceof OfflineError)) throw err;
+    return enqueue(projectRoot, kind, args);
+  }
+}
+
+/**
+ * Crea un trabajo del proyecto (un frente).
+ * @param {{ title: string, description?: string|null, dependsOn?: string[], assignedTo?: string|null, deliverables?: string|null, budgetUsd?: number|null, by?: object }} input
+ */
+export function createSharedTask(projectRoot, input, hooks) {
+  const t = text(input?.title, 200);
+  if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
+  return change(projectRoot, "create", { ...input, title: t }, hooks);
 }
 
 /**
  * Crea varios frentes de una vez (una propuesta aprobada, `board/plan.mjs`), en **un solo cambio** del tablero: o
  * entran todos o ninguno. Entre ellos se nombran por una clave propia (`key`), que acá se cambia por el número que
  * le toca a cada uno.
- * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, dependsOn?: string[], assignedTo?: string|null }[]} fronts
+ * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, dependsOn?: string[], assignedTo?: string|null, budgetUsd?: number|null }[]} fronts
  * @returns {{ key: string, id: string, title: string }[]}
  */
 export function createSharedTasks(projectRoot, fronts, { by = {} } = {}, hooks) {
-  const list = Array.isArray(fronts) ? fronts : [];
-  if (!list.length) throw new BoardError("No hay frentes para sumar");
-  return apply(
-    projectRoot,
-    `Tablero: se sumaron ${list.length} frentes de una propuesta`,
-    (doc) => {
-      const ids = new Map(list.map((f, i) => [String(f.key), `P-${doc.seq + i + 1}`]));
-      doc.seq += list.length;
-      const created = [];
-      for (const f of list) {
-        const id = ids.get(String(f.key));
-        const t = text(f.title, 200);
-        if (!t || t.length < 3) throw new BoardError(`El frente «${f.key}» no tiene título`);
-        // Todavía sin dependencias: se validan cuando ya están todos (pueden nombrarse en cualquier orden)
-        doc.tasks.push({ id, title: t, description: text(f.description, 8000), dependsOn: [], assignedTo: text(f.assignedTo, 80), deliverables: text(f.deliverables, 2000), status: "todo", createdAt: now(), createdBy: person(by), claim: null, doneAt: null, doneBy: null, note: null, updatedAt: now() });
-        created.push({ key: String(f.key), id, title: t });
-      }
-      for (const f of list) {
-        const task = doc.tasks.find((x) => x.id === ids.get(String(f.key)));
-        const deps = (f.dependsOn ?? []).map((d) => ids.get(String(d)));
-        if (deps.some((d) => !d)) throw new BoardError(`El frente «${f.key}» depende de uno que no está en la propuesta`);
-        task.dependsOn = checkedDeps(doc, task.id, deps);
-      }
-      return created;
-    },
-    hooks,
-  );
+  if (!Array.isArray(fronts) || !fronts.length) throw new BoardError("No hay frentes para sumar");
+  return change(projectRoot, "createMany", { fronts, by }, hooks);
 }
 
-/** Cambia el título, la descripción o lo del frente (de qué depende, a qué PC le toca, qué entrega). Lo que no se pasa, queda. */
-export function editSharedTask(projectRoot, id, { title, description, dependsOn, assignedTo, deliverables }, hooks) {
-  return apply(
-    projectRoot,
-    `Tablero: se editó ${id}`,
-    (doc) => {
-      const task = find(doc, id);
-      if (title !== undefined) {
-        const t = text(title, 200);
-        if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
-        task.title = t;
-      }
-      if (description !== undefined) task.description = text(description, 8000);
-      if (dependsOn !== undefined) task.dependsOn = checkedDeps(doc, id, dependsOn);
-      if (assignedTo !== undefined) {
-        const to = text(assignedTo, 80);
-        // En curso en una PC no se le pasa a otra: primero se suelta
-        if (to && task.status === "doing" && task.claim?.floor && task.claim.floor !== to) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: soltala antes de asignarla a otra PC`);
-        task.assignedTo = to;
-      }
-      if (deliverables !== undefined) task.deliverables = text(deliverables, 2000);
-      task.updatedAt = now();
-      return task;
-    },
-    hooks,
-  );
+/** Cambia el título, la descripción o lo del frente (de qué depende, a qué PC le toca, qué entrega, su tope). Lo que no se pasa, queda. */
+export function editSharedTask(projectRoot, id, patch, hooks) {
+  return change(projectRoot, "edit", { id, patch: Object.fromEntries(Object.entries(patch ?? {}).filter(([, v]) => v !== undefined)) }, hooks);
 }
 
 /**
@@ -323,101 +712,48 @@ export function editSharedTask(projectRoot, id, { title, description, dependsOn,
  * @param {{ by: { account?: string|null, floor?: string|null }, run?: string|null }} opts  `run`: la sesión que la trabaja
  */
 export function claimSharedTask(projectRoot, id, { by = {}, run = null } = {}, hooks) {
-  const me = person(by);
-  if (!me.floor) throw new BoardError("No se sabe qué PC la toma");
-  return apply(
-    projectRoot,
-    `Tablero: ${me.floor} toma ${id}`,
-    (doc) => {
-      const task = find(doc, id);
-      if (task.status === "done") throw new BoardError(`${id} ya está terminada`);
-      if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} ya la tomó ${whoText(task.claim)}`);
-      if (task.assignedTo && task.assignedTo !== me.floor) throw new BoardError(`${id} está asignada a ${task.assignedTo}`);
-      // Un frente no arranca hasta que estén terminados aquellos de los que depende
-      const waiting = (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && o.status !== "done"));
-      if (waiting.length) throw new BoardError(`${id} espera a ${waiting.join(", ")}: ${waiting.length > 1 ? "tienen" : "tiene"} que terminar antes`);
-      task.status = "doing";
-      task.claim = { ...me, run: text(run, 80) ?? task.claim?.run ?? null, at: task.claim?.at ?? now() };
-      task.updatedAt = now();
-      return task;
-    },
-    hooks,
-  );
+  if (!TASK_ID.test(String(id))) throw new BoardError("Tarea inválida");
+  if (!person(by).floor) throw new BoardError("No se sabe qué PC la toma");
+  return change(projectRoot, "claim", { id, by, run }, hooks);
 }
 
 /** Suelta una tarea (vuelve a «por hacer»). La suelta la PC que la tiene; otra solo con `force` (una PC que ya no está). */
 export function releaseSharedTask(projectRoot, id, { by = {}, force = false } = {}, hooks) {
-  const me = person(by);
-  return apply(
-    projectRoot,
-    `Tablero: se soltó ${id}`,
-    (doc) => {
-      const task = find(doc, id);
-      if (task.status !== "doing") throw new BoardError(`${id} no está en curso`);
-      if (task.claim && !sameFloor(task.claim, me) && !force) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: solo esa PC la suelta`);
-      task.status = "todo";
-      task.claim = null;
-      task.updatedAt = now();
-      return task;
-    },
-    hooks,
-  );
+  return change(projectRoot, "release", { id, by, force }, hooks);
 }
 
-/** Da una tarea por terminada, con una nota opcional (qué quedó, dónde). */
-export function finishSharedTask(projectRoot, id, { by = {}, note = null } = {}, hooks) {
-  const me = person(by);
-  return apply(
-    projectRoot,
-    `Tablero: se terminó ${id}`,
-    (doc) => {
-      const task = find(doc, id);
-      if (task.status === "done") return task;
-      if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: la termina esa PC`);
-      task.status = "done";
-      task.doneAt = now();
-      task.doneBy = me;
-      if (note !== null) task.note = text(note, 2000);
-      task.updatedAt = now();
-      return task;
-    },
-    hooks,
-  );
+/** Pasa un frente a otra PC: se suelta (si estaba en curso) y queda asignado a `to`. */
+export function moveSharedTask(projectRoot, id, { to, by = {} } = {}, hooks) {
+  return change(projectRoot, "move", { id, to, by }, hooks);
+}
+
+/**
+ * Da una tarea por terminada, con una nota opcional (qué quedó, dónde) y lo que gastó la sesión que la hizo.
+ * @param {{ by?: object, note?: string|null, run?: string|null, usd?: number|null, tools?: Record<string, number>|null }} [opts]  `tools`: cuánto gastó cada herramienta
+ */
+export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null } = {}, hooks) {
+  return change(projectRoot, "finish", { id, by, note, run, usd, tools }, hooks);
+}
+
+/**
+ * Lo que una sesión lleva gastado en su frente, sin terminarlo, y si se frenó porque su herramienta se quedó sin cupo.
+ * @param {{ by?: object, run?: string|null, usd?: number|null, tools?: Record<string, number>|null, stalled?: { tool?: string, text?: string }|null }} [opts]
+ */
+export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, stalled } = {}, hooks) {
+  return change(projectRoot, "report", { id, by, run, usd, tools, ...(stalled !== undefined ? { stalled } : {}) }, hooks);
 }
 
 /** Vuelve a abrir una tarea terminada. */
 export function reopenSharedTask(projectRoot, id, _opts = {}, hooks) {
-  return apply(
-    projectRoot,
-    `Tablero: se reabrió ${id}`,
-    (doc) => {
-      const task = find(doc, id);
-      if (task.status !== "done") throw new BoardError(`${id} no está terminada`);
-      task.status = "todo";
-      task.claim = null;
-      task.doneAt = null;
-      task.doneBy = null;
-      task.updatedAt = now();
-      return task;
-    },
-    hooks,
-  );
+  return change(projectRoot, "reopen", { id }, hooks);
 }
 
 /** Saca una tarea del tablero. Una que está en curso en otra PC no se saca. */
 export function removeSharedTask(projectRoot, id, { by = {} } = {}, hooks) {
-  const me = person(by);
-  return apply(
-    projectRoot,
-    `Tablero: se quitó ${id}`,
-    (doc) => {
-      const task = find(doc, id);
-      if (task.status === "doing" && task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la está haciendo ${whoText(task.claim)}: no se quita`);
-      doc.tasks = doc.tasks.filter((t) => t.id !== id);
-      // Las que dependían de ella dejan de esperarla
-      for (const t of doc.tasks) if ((t.dependsOn ?? []).includes(id)) t.dependsOn = t.dependsOn.filter((d) => d !== id);
-      return { id };
-    },
-    hooks,
-  );
+  return change(projectRoot, "remove", { id, by }, hooks);
+}
+
+/** El tope de gasto de una PC (una oficina) en este proyecto, en dólares; null lo saca. */
+export function setOfficeBudget(projectRoot, floor, budgetUsd, hooks) {
+  return change(projectRoot, "office", { floor, budgetUsd }, hooks);
 }

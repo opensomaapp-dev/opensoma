@@ -32,10 +32,30 @@ export type SharedTask = {
   doneAt: string | null;
   doneBy: SharedPerson | null;
   note: string | null;
+  /** Costos: su tope de gasto, lo que gastaron sus sesiones (cada una con su PC y sus herramientas) y si se frenó sin cupo */
+  budgetUsd?: number | null;
+  spent?: { usd: number; runs: Record<string, { usd: number; floor: string | null; tools: Record<string, number> }> } | null;
+  stalled?: { tool: string | null; floor: string | null; text: string | null; at: string | null } | null;
+  /** Tiene un cambio de esta PC que todavía no subió (se hizo sin conexión) */
+  pending?: boolean;
   updatedAt: string | null;
+};
+/** Lo gastado en el proyecto, sumando lo que informaron todas las PCs (`boardCosts` del motor) */
+export type BoardCosts = {
+  usd: number;
+  fronts: { id: string; title: string; status: string; usd: number; budgetUsd: number | null; over: boolean }[];
+  offices: { floor: string; usd: number; budgetUsd: number | null; over: boolean }[];
+  tools: { tool: string; usd: number }[];
 };
 export type SharedBoard = {
   tasks: SharedTask[];
+  /** El tope de gasto de cada PC en este proyecto */
+  offices?: Record<string, { budgetUsd: number | null }>;
+  costs?: BoardCosts;
+  /** Cuántos cambios de esta PC esperan conexión para subir */
+  queued?: number;
+  /** Cambios hechos sin conexión que no entraron (otra PC hizo algo que los contradice) */
+  notes?: { at: string; text: string }[];
   /** No se llegó al remoto: se muestra la última copia */
   offline: boolean;
   error: string | null;
@@ -52,7 +72,9 @@ const key = () => `tablero-compartido:${getProjectRoot()}`;
 /** Con qué nombre figura esta PC: el que manda opensoma, o el de la máquina si el panel se abrió sin opensoma. */
 const floorOf = (who: Who) => who.floor ?? os.hostname();
 
-export async function getSharedBoard(who: Who): Promise<SharedBoard> {
+export async function getSharedBoard(who: Who, { fresh = false }: { fresh?: boolean } = {}): Promise<SharedBoard> {
+  // `fresh`: otra PC avisó que el tablero cambió; lo que se recordaba ya no sirve
+  if (fresh) forgetEngineCache(key());
   const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
   return { ...board, floor: floorOf(who) };
 }
@@ -65,20 +87,31 @@ const OPS = {
   finish: "finishSharedTask",
   reopen: "reopenSharedTask",
   remove: "removeSharedTask",
+  move: "moveSharedTask",
+  office: "setOfficeBudget",
+  notes: "clearSharedNotes",
 } as const;
 export type SharedOp = keyof typeof OPS;
 
 /** Un cambio en el tablero del proyecto (lo sube al remoto). El autor sale del pedido, no lo elige la pantalla. */
-export async function sharedBoardOp(op: SharedOp, input: { id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; note?: string | null; force?: boolean; run?: string | null },
+export async function sharedBoardOp(
+  op: SharedOp,
+  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; budgetUsd?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string },
   who: Who,
 ) {
   const by = { account: who.account, floor: floorOf(who) };
   const root = getProjectRoot();
   const args: unknown[] =
     op === "create"
-      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, by }]
+      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, budgetUsd: input.budgetUsd ?? null, by }]
       : op === "edit"
-        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
+        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables", "budgetUsd"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
+        : op === "move"
+          ? [root, input.id, { to: input.to, by }]
+          : op === "office"
+            ? [root, input.floor, input.budgetUsd ?? null]
+            : op === "notes"
+              ? [root]
         : op === "claim"
           ? [root, input.id, { by, run: input.run ?? null }]
           : op === "release"
@@ -95,6 +128,12 @@ export async function sharedBoardOp(op: SharedOp, input: { id?: string; title?: 
     // Haya salido bien o mal, lo que se recordaba ya no sirve (si falló, quizá porque otra PC lo cambió)
     forgetEngineCache(key());
   }
+}
+
+/** Cuánto le queda para gastar a una sesión de esta PC que va a trabajar esa tarea (el tope del frente o el de la PC). */
+export function launchBudget(id: string, who: Who): Promise<{ budgetUsd: number | null; why: string | null; offline: boolean }> {
+  forgetEngineCache(key());
+  return engineCall("board/shared.mjs", "launchBudget", [getProjectRoot(), id, floorOf(who)], { timeoutMs: NETWORK_MS });
 }
 
 // ─── La propuesta de frentes de un director (`board/plan.mjs` del motor) ─────────────────────────────────────────

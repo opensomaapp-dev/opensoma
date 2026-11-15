@@ -16,9 +16,10 @@ function errorResponse(err: unknown) {
   return NextResponse.json({ message: tr("No se pudo completar la operación. Reintentar") }, { status: 500 });
 }
 
+/** GET → el tablero. Con `?fresco=1` no usa lo que recordaba (otra PC avisó que cambió). */
 export async function GET(req: Request) {
   try {
-    return NextResponse.json(await getSharedBoard(whoFrom(req)));
+    return NextResponse.json(await getSharedBoard(whoFrom(req), { fresh: new URL(req.url).searchParams.get("fresco") === "1" }));
   } catch (err) {
     return errorResponse(err);
   }
@@ -26,7 +27,8 @@ export async function GET(req: Request) {
 
 const id = z.string().regex(/^P-\d{1,6}$/, tr("Tarea inválida"));
 // Lo del frente: de qué depende, a qué PC le toca y qué entrega
-const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional() };
+const money = z.number().positive().max(1_000_000).nullable().optional();
+const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional(), budgetUsd: money };
 const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("create"), title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200), description: z.string().max(8000).nullable().optional(), ...front }),
   z.object({ op: z.literal("edit"), id, title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200).optional(), description: z.string().max(8000).nullable().optional(), ...front }),
@@ -35,6 +37,10 @@ const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("finish"), id, note: z.string().max(2000).nullable().optional() }),
   z.object({ op: z.literal("reopen"), id }),
   z.object({ op: z.literal("remove"), id }),
+  // Pasar un frente a otra PC, el tope de gasto de una PC, y dar por leídos los avisos de cambios que no entraron
+  z.object({ op: z.literal("move"), id, to: z.string().trim().min(1).max(80) }),
+  z.object({ op: z.literal("office"), floor: z.string().trim().min(1).max(80), budgetUsd: money }),
+  z.object({ op: z.literal("notes") }),
 ]);
 
 /** POST { op, … } → un cambio en el tablero del proyecto. Devuelve el tablero como quedó. */

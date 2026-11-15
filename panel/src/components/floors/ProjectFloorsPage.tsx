@@ -10,6 +10,7 @@ import { floorsOfProject, type FloorInput, type FloorRow } from "@/lib/floors-pr
 import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
 import { Building } from "./Building";
 import { Integration } from "./Integration";
+import { Costs } from "./Costs";
 import { buildingLevels } from "@/lib/floors-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
 import { useCada } from "@/lib/live/live";
@@ -153,6 +154,9 @@ export function ProjectFloorsPage() {
 
         {/* Juntar lo que hicieron los frentes en una sola rama */}
         <Integration />
+
+        {/* Lo que gastaron los frentes, sumando todas las PCs, con sus topes */}
+        <Costs floors={(others.data?.floors ?? []).map((f) => f.name)} />
 
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">

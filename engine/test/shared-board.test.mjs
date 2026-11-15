@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BOARD_REF, claimSharedTask, createSharedTask, editSharedTask, finishSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, sharedBoard, withProgram } from "../src/board/shared.mjs";
+import { BOARD_REF, claimSharedTask, clearSharedNotes, createSharedTask, editSharedTask, finishSharedTask, moveSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, reportSharedTask, setOfficeBudget, boardCosts, remainingBudget, sharedBoard, sharedBoardHistory, withProgram } from "../src/board/shared.mjs";
 
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
@@ -40,7 +40,7 @@ const byId = (root) => Object.fromEntries(sharedBoard(root).tasks.map((t) => [t.
 test("lo que crea una oficina lo ve la otra; se toma, se termina y queda quién hizo cada cosa", () => {
   const { base, remote, a, b } = twoOffices();
   try {
-    assert.deepEqual(sharedBoard(a), { tasks: [], offline: false, error: null, shared: true }, "vacío hasta la primera tarea");
+    assert.deepEqual(sharedBoard(a), { tasks: [], offices: {}, costs: { usd: 0, fronts: [], offices: [], tools: [] }, offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
     const t1 = createSharedTask(a, { title: "Backend de turnos", description: "API con las tres reglas", by: A });
     const t2 = createSharedTask(b, { title: "Pruebas de punta a punta", by: B });
     assert.deepEqual([t1.id, t2.id], ["P-1", "P-2"], "la numeración no choca entre PCs");
@@ -137,20 +137,94 @@ test("dos oficinas cambian tareas distintas a la vez: las dos quedan, ninguna pi
   }
 });
 
-test("sin llegar al remoto se lee la última copia; cambiar algo avisa por qué no se puede", () => {
-  const { base, remote, a } = twoOffices();
+test("sin conexión se sigue: se lee la última copia, los cambios quedan en una cola y se suben solos al volver", () => {
+  const { base, remote, a, b } = twoOffices();
   try {
     createSharedTask(a, { title: "Backend", by: A });
-    // Se corta la conexión: el remoto deja de estar
+    createSharedTask(a, { title: "Frontend", by: A });
+    sharedBoard(b);
+    // Se corta la conexión de A: el remoto deja de estar
     git(a, "remote", "set-url", "origin", join(base, "no-existe.git"));
     const offline = sharedBoard(a);
     assert.equal(offline.offline, true);
-    assert.deepEqual(offline.tasks.map((t) => t.title), ["Backend"], "la última copia");
+    assert.deepEqual(offline.tasks.map((t) => t.title), ["Backend", "Frontend"], "la última copia");
     assert.match(offline.error, /No se pudo llegar al repositorio remoto/);
-    assert.throws(() => claimSharedTask(a, "P-1", { by: A }), /No se pudo llegar al repositorio remoto/);
-    // Vuelve la conexión
+    // Lo que se hace sin conexión queda en la cola y se ve como «sin subir»
+    assert.deepEqual([claimSharedTask(a, "P-1", { by: A }).status, claimSharedTask(a, "P-1", { by: A }).pending], ["doing", true]);
+    claimSharedTask(a, "P-2", { by: A });
+    const nueva = createSharedTask(a, { title: "Pruebas", by: A });
+    assert.deepEqual([nueva.id, nueva.pending], ["P-3", true], "con un número provisorio");
+    editSharedTask(a, "P-3", { dependsOn: ["P-1"], deliverables: "Las pruebas en tests/e2e.md" });
+    // Lo que no cierra con lo que se ve se rechaza en el momento, sin encolarlo
+    assert.throws(() => finishSharedTask(a, "P-9", { by: A }), /ya no está en el tablero/);
+    const view = sharedBoard(a);
+    assert.equal(view.queued, 5);
+    assert.deepEqual(view.tasks.map((t) => [t.id, t.status, Boolean(t.pending)]), [["P-1", "doing", true], ["P-2", "doing", true], ["P-3", "todo", true]]);
+    assert.deepEqual(view.tasks[2].waitingFor, ["P-1"]);
+    // Mientras tanto, la otra oficina toma P-2 y crea una tarea (se queda con el número P-3)
+    claimSharedTask(b, "P-2", { by: B });
+    createSharedTask(b, { title: "Documentación", by: B });
+    // Vuelve la conexión: la cola sube sola al leer el tablero
     git(a, "remote", "set-url", "origin", remote);
-    assert.equal(claimSharedTask(a, "P-1", { by: A }).status, "doing");
+    const back = sharedBoard(a);
+    assert.deepEqual([back.offline, back.queued], [false, 0]);
+    const tasks = Object.fromEntries(back.tasks.map((t) => [t.id, t]));
+    assert.equal(tasks["P-1"].claim.floor, "PC-OFICINA-A", "lo que tomó sin conexión entró");
+    assert.equal(tasks["P-2"].claim.floor, "PC-OFICINA-B", "la que tomó la otra oficina antes sigue siendo suya");
+    assert.equal(tasks["P-3"].title, "Documentación");
+    assert.deepEqual([tasks["P-4"].title, tasks["P-4"].dependsOn, tasks["P-4"].deliverables], ["Pruebas", ["P-1"], "Las pruebas en tests/e2e.md"], "la creada sin conexión recibió su número definitivo, y su edición la siguió");
+    assert.equal(back.notes.length, 1);
+    assert.match(back.notes[0].text, /No entró un cambio hecho sin conexión \(PC-OFICINA-A toma P-2\): P-2 ya la tomó PC-OFICINA-B/);
+    clearSharedNotes(a);
+    assert.deepEqual(sharedBoard(a).notes, []);
+    assert.equal(sharedBoard(b).tasks.length, 4);
+    // Quién subió qué queda en la historia del tablero
+    const history = sharedBoardHistory(a);
+    assert.equal(history[0].name, "oficina-a");
+    assert.ok(history.some((h) => /oficina-b/.test(h.name) && /toma P-2/.test(h.text)));
+  } finally {
+    clean(base);
+  }
+});
+
+test("costos: el tope de cada frente y de cada PC, lo que gastó cada sesión, y pasar a otra PC un frente frenado por falta de cupo", () => {
+  const { base, a, b } = twoOffices();
+  try {
+    const t = createSharedTask(a, { title: "Backend", budgetUsd: 5, by: A });
+    assert.equal(t.budgetUsd, 5);
+    claimSharedTask(a, "P-1", { by: A, run: "20261115-aaaa" });
+    // La sesión informa lo que lleva; si informa de nuevo, reemplaza (no suma doble)
+    reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", usd: 1.25, tools: { "claude-code": 1.25 } });
+    reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", usd: 2.5, tools: { "claude-code": 2, codex: 0.5 }, stalled: { tool: "codex", text: "Sin cupo hasta las 18:00" } });
+    let task = sharedBoard(b).tasks[0];
+    assert.deepEqual([task.spent.usd, task.spent.runs["20261115-aaaa"], task.stalled.tool, task.stalled.floor], [2.5, { usd: 2.5, floor: "PC-OFICINA-A", tools: { "claude-code": 2, codex: 0.5 } }, "codex", "PC-OFICINA-A"]);
+    // A esta sesión le queda lo que falta para el tope del frente
+    assert.deepEqual(remainingBudget(sharedBoard(b), "P-1", "PC-OFICINA-B"), { budgetUsd: 2.5, why: "el tope de P-1 (USD 5.00)" });
+    // Otra PC no informa sobre un frente que no es suyo
+    assert.throws(() => reportSharedTask(b, "P-1", { by: B, run: "20261115-bbbb", usd: 9 }), /la tiene PC-OFICINA-A/);
+    // Se lo pasan a la otra oficina: queda por hacer, asignado a ella, con lo gastado
+    moveSharedTask(a, "P-1", { to: "PC-OFICINA-B", by: A });
+    claimSharedTask(b, "P-1", { by: B, run: "20261115-bbbb" });
+    finishSharedTask(b, "P-1", { by: B, run: "20261115-bbbb", usd: 1, tools: { cursor: 1 } });
+    task = sharedBoard(a).tasks[0];
+    assert.deepEqual([task.status, task.spent.usd, Object.keys(task.spent.runs), task.stalled], ["done", 3.5, ["20261115-aaaa", "20261115-bbbb"], null]);
+    // El tope de una oficina
+    setOfficeBudget(a, "PC-OFICINA-B", 20);
+    assert.deepEqual(sharedBoard(b).offices, { "PC-OFICINA-B": { budgetUsd: 20 } });
+    // Los costos del proyecto, sumando lo de todas las PCs: por frente, por PC y por herramienta
+    const costs = boardCosts(sharedBoard(a));
+    assert.deepEqual([costs.usd, costs.fronts], [3.5, [{ id: "P-1", title: "Backend", status: "done", usd: 3.5, budgetUsd: 5, over: false }]]);
+    assert.deepEqual(costs.offices, [{ floor: "PC-OFICINA-A", usd: 2.5, budgetUsd: null, over: false }, { floor: "PC-OFICINA-B", usd: 1, budgetUsd: 20, over: false }]);
+    assert.deepEqual(costs.tools, [{ tool: "claude-code", usd: 2 }, { tool: "cursor", usd: 1 }, { tool: "codex", usd: 0.5 }]);
+    // El tope de la PC manda si es el que queda más cerca
+    setOfficeBudget(a, "PC-OFICINA-A", 3);
+    assert.deepEqual(remainingBudget(sharedBoard(a), "P-1", "PC-OFICINA-A"), { budgetUsd: 0.5, why: "el tope de PC-OFICINA-A en este proyecto (USD 3.00)" });
+    assert.deepEqual(remainingBudget(sharedBoard(a), "P-9", "PC-OTRA"), { budgetUsd: null, why: null });
+    setOfficeBudget(a, "PC-OFICINA-A", null);
+    setOfficeBudget(b, "PC-OFICINA-B", null);
+    assert.deepEqual(sharedBoard(a).offices, {});
+    editSharedTask(a, "P-1", { budgetUsd: null });
+    assert.equal(sharedBoard(a).tasks[0].budgetUsd, null);
   } finally {
     clean(base);
   }

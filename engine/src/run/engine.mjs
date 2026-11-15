@@ -486,6 +486,13 @@ export function createEngine(projectRootIn, deps = {}) {
     } catch {
       /* el panel es informativo: nunca corta la corrida */
     }
+    // Quien lanzó el motor puede enterarse de lo que pasa (el ejecutor avisa al tablero del proyecto que una sesión
+    // se quedó sin cupo: el motor no puede, porque el tablero compartido usa el relevo y el relevo usa el motor)
+    try {
+      deps.onEvent?.(state, event);
+    } catch {
+      /* informativo */
+    }
   }
 
   function prepareWorktree(state, dir, branch, from) {
@@ -558,6 +565,18 @@ export function createEngine(projectRootIn, deps = {}) {
     // Sin tope en dólares: con planes (Claude Pro, ChatGPT Plus…) el "costo" que informan algunas herramientas es un
     // equivalente que no se paga, y frenaba sesiones por plata que nadie gasta. El freno es max_steps (pasos) y el
     // límite de cada plan. limits.max_cost_usd se sigue aceptando en el team.yaml, pero no se usa.
+    // El tope que sí frena es el que una persona le puso al frente del proyecto que trabaja esta sesión (o a su PC),
+    // en el tablero compartido: es explícito y de esa tarea, no un número del equipo.
+    const cap = state.projectTask?.budgetUsd;
+    if (cap && state.costUsd >= cap) {
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de gasto de ${state.projectTask.id} (USD ${cap.toFixed(2)}; la sesión lleva USD ${state.costUsd.toFixed(2)}): subí el tope en el tablero del proyecto y retomá, o dala por terminada`,
+        budget: true,
+      };
+    }
     const maxSteps = team.limits.maxSteps ?? 150;
     if (state.steps.length >= maxSteps) {
       return {
@@ -2590,7 +2609,9 @@ export function personBy(by) {
  */
 export function cleanProjectTask(v) {
   if (!v || typeof v !== "object" || !/^P-\d{1,6}$/.test(String(v.id))) return null;
-  return { id: String(v.id), title: shortText(v.title, 200), by: { account: shortText(v.by?.account, 200), floor: shortText(v.by?.floor, 80) }, doneAt: null, error: null };
+  // `budgetUsd`: lo que le queda para gastar a esta sesión (el tope del frente o de su PC, menos lo ya gastado)
+  const budget = Number(v.budgetUsd);
+  return { id: String(v.id), title: shortText(v.title, 200), by: { account: shortText(v.by?.account, 200), floor: shortText(v.by?.floor, 80) }, budgetUsd: Number.isFinite(budget) && budget > 0 ? Math.round(budget * 100) / 100 : null, doneAt: null, error: null };
 }
 
 /**

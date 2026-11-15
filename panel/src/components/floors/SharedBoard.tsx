@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { Check, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
+import { BatteryWarning, Check, CloudUpload, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,8 @@ import { Markdown } from "@/components/board/Markdown";
 import { Loading } from "@/components/feedback/Loading";
 import type { PlanProposal, SharedBoard as Board, SharedOp, SharedTask } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
-import { dateLocale, tr } from "@/i18n/text";
+import { announceFloorNews, useFloorNews } from "@/lib/floor-news";
+import { dateLocale, intlLocale, tr } from "@/i18n/text";
 
 /**
  * **El trabajo del proyecto**: el tablero compartido entre todas las PCs (`board/shared.mjs` del motor, por el
@@ -30,8 +31,9 @@ import { dateLocale, tr } from "@/i18n/text";
 const card = "rounded-container border border-line bg-panel";
 const select = "h-control rounded border border-line-strong bg-surface px-2 text-ui text-ink";
 
-export async function call(body?: Record<string, unknown>): Promise<Board> {
-  const r = await fetch("/api/shared-board", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+/** @param fresh  otra PC avisó que el tablero cambió: que no use lo que recordaba */
+export async function call(body?: Record<string, unknown>, fresh = false): Promise<Board> {
+  const r = await fetch(fresh ? "/api/shared-board?fresco=1" : "/api/shared-board", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
   const data = await r.json().catch(() => null);
   if (!r.ok) throw new Error(data?.message ?? tr("No se pudo leer"));
   return data as Board;
@@ -43,15 +45,21 @@ const ago = (iso: string | null) => {
   return Number.isNaN(d.getTime()) ? null : formatDistanceToNow(d, { addSuffix: true, locale: dateLocale() });
 };
 const who = (p: { account: string | null; floor: string | null } | null) => p?.floor ?? p?.account ?? tr("otra PC");
+export const usd = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 
-type Draft = { id: string | null; title: string; description: string; deliverables: string; assignedTo: string; dependsOn: string[] };
-const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", assignedTo: "", dependsOn: [] };
+type Draft = { id: string | null; title: string; description: string; deliverables: string; assignedTo: string; dependsOn: string[]; budget: string };
+const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", assignedTo: "", dependsOn: [], budget: "" };
 
 /** @param floors  los nombres de las otras PCs de la cuenta (para asignarles un frente) */
 export function SharedBoard({ floors = [] }: { floors?: string[] }) {
   const queryClient = useQueryClient();
-  // Los cambios de otras PCs no avisan: se vuelve a preguntar cada tanto (habla con el repositorio remoto)
+  // Se vuelve a preguntar cada tanto (habla con el repositorio remoto)…
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 30_000 });
+  // …y enseguida si otra PC de la cuenta avisa por el puente que lo cambió
+  useFloorNews("tablero", () => {
+    void call(undefined, true).then((b) => queryClient.setQueryData(["pisos", "tablero"], b)).catch(() => {});
+    void queryClient.invalidateQueries({ queryKey: ["pisos", "integracion"] });
+  });
   const [busy, setBusy] = useState<string | null>(null);
   // El formulario: para una tarea nueva (id null) o para editar una
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -59,8 +67,13 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
   async function run(op: SharedOp, input: Record<string, unknown> = {}, ok?: string) {
     setBusy(`${op}:${String(input.id ?? "")}`);
     try {
-      queryClient.setQueryData(["pisos", "tablero"], await call({ op, ...input }));
-      if (ok) toast.success(ok);
+      const after = await call({ op, ...input });
+      queryClient.setQueryData(["pisos", "tablero"], after);
+      // Sin conexión el cambio no se pierde: queda en esta PC y sube solo al volver
+      if (after.offline && after.queued) toast.message(tr("Sin conexión: el cambio quedó guardado en esta PC y sube solo cuando vuelva."));
+      else if (ok) toast.success(ok);
+      // Que las otras PCs de la cuenta se enteren ya (por el puente), sin esperar a su próxima consulta
+      if (!after.offline) announceFloorNews("tablero");
       return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -93,13 +106,15 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
 
   // Las PCs a las que se puede asignar: esta, las otras de la cuenta y las que ya figuran en el tablero
   const pcs = [...new Set([data.floor, ...floors, ...tasks.flatMap((t) => [t.assignedTo, t.claim?.floor ?? null])].filter((x): x is string => Boolean(x)))];
-  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [] });
-  const off = busy !== null || data.offline;
+  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [], budget: t.budgetUsd ? String(t.budgetUsd) : "" });
+  // Sin conexión se sigue: los cambios quedan en la cola de esta PC
+  const off = busy !== null;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft) return;
-    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn };
+    const budget = Number(draft.budget.replace(",", "."));
+    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn, budgetUsd: Number.isFinite(budget) && budget > 0 ? budget : null };
     const ok = draft.id ? await run("edit", { id: draft.id, ...input }, tr("{id} guardada", { id: draft.id })) : await run("create", input, tr("Tarea creada: ya la ven las otras PCs"));
     if (ok) setDraft(null);
   }
@@ -123,10 +138,29 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
         <p className="flex items-start gap-2 border-b border-line px-4 py-2 text-meta text-warn" role="status">
           <WifiOff size={14} className="mt-0.5 shrink-0" aria-hidden />
           <span>
-            {tr("No se pudo llegar al repositorio remoto: se muestra la última copia. Para cambiar algo hace falta conexión.")}
+            {data.queued
+              ? tr("{n, plural, one {Sin conexión: se muestra la última copia. Hay # cambio de esta PC sin subir; sube solo cuando vuelva.} other {Sin conexión: se muestra la última copia. Hay # cambios de esta PC sin subir; suben solos cuando vuelva.}}", { n: data.queued })
+              : tr("Sin conexión con el repositorio remoto: se muestra la última copia. Podés seguir: lo que cambies queda en esta PC y sube solo cuando vuelva.")}
             {data.error ? <span className="block whitespace-pre-wrap text-ink-faint">{data.error.split("\n").slice(-2).join("\n")}</span> : null}
           </span>
         </p>
+      ) : null}
+
+      {data.notes?.length ? (
+        <div className="flex items-start gap-2 border-b border-line bg-warn-tint px-4 py-2 text-meta text-ink" role="alert">
+          <CloudUpload size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{tr("Algunos cambios hechos sin conexión no entraron, porque otra PC cambió lo mismo antes:")}</p>
+            <ul className="mt-0.5 list-disc pl-5 text-ink-muted">
+              {data.notes.map((n, i) => (
+                <li key={`${n.at}-${i}`}>{n.text}</li>
+              ))}
+            </ul>
+          </div>
+          <Button type="button" variant="ghost" disabled={off} onClick={() => void run("notes")}>
+            {tr("Entendido")}
+          </Button>
+        </div>
       ) : null}
 
       <Proposal offline={data.offline} />
@@ -152,6 +186,11 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
                 ))}
               </select>
             </div>
+          </div>
+          <div className="flex flex-col gap-1.5 lg:max-w-xs">
+            <Label htmlFor="frente-tope">{tr("Tope de gasto (USD), opcional")}</Label>
+            <Input id="frente-tope" inputMode="decimal" value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value.replace(/[^0-9.,]/g, "") })} placeholder={tr("Sin tope")} maxLength={12} />
+            <p className="text-meta text-ink-faint">{tr("Si sus sesiones llegan a ese gasto, se frenan antes del paso siguiente.")}</p>
           </div>
           {tasks.some((t) => t.id !== draft.id) ? (
             <fieldset className="flex flex-col gap-1.5">
@@ -224,6 +263,8 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
               const mine = Boolean(t.claim?.floor && t.claim.floor === data.floor);
               return (
                 <TaskRow key={t.id} task={t} mine={data.floor} detail={`${mine ? tr("En esta PC") : tr("La tiene {who}", { who: who(t.claim) })}${ago(t.claim?.at ?? null) ? ` · ${ago(t.claim?.at ?? null)}` : ""}`} tone={mine ? "accent" : undefined}>
+                  {/* Se quedó sin cupo: pasarla a una PC que tenga */}
+                  {t.stalled ? <MoveTo pcs={pcs.filter((p) => p !== t.claim?.floor)} mine={data.floor} disabled={off} onMove={(to) => void run("move", { id: t.id, to }, tr("{id} pasó a {pc}", { id: t.id, pc: to }))} /> : null}
                   {mine ? (
                     <>
                       <Button type="button" variant="secondary" disabled={off} onClick={() => void run("finish", { id: t.id }, tr("{id} terminada", { id: t.id }))}>
@@ -422,6 +463,26 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
               {blocks.length ? <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-ink-muted">{tr("Bloquea a {ids}", { ids: blocks.join(", ") })}</span> : null}
             </p>
           ) : null}
+          {/* Costos: lo gastado contra su tope, y si su sesión se quedó sin cupo */}
+          {task.spent?.usd || task.budgetUsd || task.stalled || task.pending ? (
+            <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+              {task.pending ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-warn px-2 py-0.5 text-warn" title={tr("Tiene un cambio de esta PC hecho sin conexión: sube solo cuando vuelva")}>
+                  <CloudUpload size={11} aria-hidden /> {tr("Sin subir")}
+                </span>
+              ) : null}
+              {task.spent?.usd || task.budgetUsd ? (
+                <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetUsd && (task.spent?.usd ?? 0) >= task.budgetUsd ? "border-danger text-danger" : "border-line text-ink-muted")}>
+                  {task.budgetUsd ? tr("Gastó {spent} de {cap}", { spent: usd(task.spent?.usd ?? 0), cap: usd(task.budgetUsd) }) : tr("Gastó {spent}", { spent: usd(task.spent?.usd ?? 0) })}
+                </span>
+              ) : null}
+              {task.stalled ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={task.stalled.tool ?? undefined}>
+                  <BatteryWarning size={11} aria-hidden /> {task.stalled.text ?? tr("Sin cupo")}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
           {detail ? <p className={cn("mt-0.5 text-meta", tone === "accent" ? "text-accent-text" : "text-ink-faint")}>{detail}</p> : null}
           {task.note ? <p className="mt-0.5 text-meta text-ink-muted">{task.note}</p> : null}
         </div>
@@ -442,6 +503,30 @@ function LaunchLink({ id, disabled }: { id: string; disabled?: boolean }) {
     >
       <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
     </Link>
+  );
+}
+
+/** Pasar a otra PC un frente cuya sesión se quedó sin cupo: se suelta y queda asignado a la que se elija. */
+function MoveTo({ pcs, mine, disabled, onMove }: { pcs: string[]; mine: string; disabled?: boolean; onMove: (to: string) => void }) {
+  if (!pcs.length) return null;
+  return (
+    <select
+      className={select}
+      value=""
+      disabled={disabled}
+      aria-label={tr("Pasar a otra PC")}
+      onChange={(e) => {
+        const to = e.target.value;
+        if (to && window.confirm(tr("¿Pasarla a {pc}? Se suelta acá y queda asignada a esa PC. Su sesión actual no sigue sola: en {pc} se lanza otra, que puede partir de esta si la publicás.", { pc: to }))) onMove(to);
+      }}
+    >
+      <option value="">{tr("Pasar a otra PC…")}</option>
+      {pcs.map((p) => (
+        <option key={p} value={p}>
+          {p === mine ? tr("{pc} (esta PC)", { pc: p }) : p}
+        </option>
+      ))}
+    </select>
   );
 }
 
