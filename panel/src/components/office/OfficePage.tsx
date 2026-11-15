@@ -119,14 +119,14 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const effective = noRuns && mode !== "demo" ? "vivo" : mode;
   // En el edificio no hay una oficina abierta: no corre ninguna sesión de muestra por detrás
   const inTower = effective === "demo" && tower && floorOpen === null && !showNew;
-  const demoOffices = useMemo<BuildingOffice[]>(() => {
-    const team = (ids: string[]) => ids.map((id, i) => ({ id, tool: ["claude-code", "codex", "cursor", "opencode", "kiro", "copilot"][i % 6] }));
-    return [
-      { key: "a", name: tr("Oficina de Ana"), person: "Ana", roles: team(["lider", "dev-backend", "dev-frontend", "tester", "revisor", "documentador", "publicador"]), working: ["dev-backend", "dev-frontend", "tester"], state: "working", doing: tr("Arma la base del servicio") },
-      { key: "b", name: tr("Oficina de Bruno"), person: "Bruno", roles: team(["analista", "arquitecto", "dev-datos", "dev-backend", "tester", "revisor"]), working: ["analista", "arquitecto"], state: "waiting", doing: tr("Espera que apruebes la especificación") },
-      { key: "c", name: tr("Oficina de Carla"), person: "Carla", roles: team(["lider", "dev-mobile", "dev-frontend", "dev-backend", "tester", "seguridad", "revisor", "devops", "documentador"]), working: ["dev-mobile", "dev-frontend", "dev-backend", "tester"], state: "working", doing: tr("Construye la app del celular") },
-    ];
-  }, []);
+  const demoOffices = useMemo<BuildingOffice[]>(
+    () => [
+      { key: "a", name: tr("Oficina de Ana"), person: "Ana" },
+      { key: "b", name: tr("Oficina de Bruno"), person: "Bruno" },
+      { key: "c", name: tr("Oficina de Carla"), person: "Carla" },
+    ],
+    [],
+  );
   const source: OfficeSource | null = showNew || inTower
     ? null
     : effective === "demo"

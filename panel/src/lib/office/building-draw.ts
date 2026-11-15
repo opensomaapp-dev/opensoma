@@ -1,10 +1,13 @@
 /**
  * El dibujo del **edificio** (ver `building.ts`): apila las piezas hechas en Blender (planta baja, un piso por
- * oficina, terraza), pone en cada piso los robots de su equipo y a su persona, y por delante los ascensores con quien
- * viaja. Todo en píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a
- * escala (`BuildingScene.tsx`).
+ * oficina, terraza), pone en cada piso **la oficina de verdad** de ese equipo (la dibuja `drawOffice`, la misma de la
+ * pantalla Oficina, en un lienzo aparte que acá se pega achicado) y por delante los ascensores con quien viaja. Todo
+ * en píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
+ * (`BuildingScene.tsx`).
  */
-import { boxOutline, depthOf, floorFaces, floorZ, groundZ, project, robotSpots, type BuildingAtlas, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { boxOutline, floorFaces, floorZ, groundZ, project, roomPlace, type BuildingAtlas, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { drawOffice, roomBounds, viewFor } from "./draw";
+import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
 
 type Ctx = CanvasRenderingContext2D;
@@ -31,9 +34,32 @@ export function loadBuildingArt(): Promise<BuildingArt | null> {
 
 const CYAN = "62, 230, 240";
 const AMBER = "246, 201, 69";
-/** A qué tamaño van los robots y las personas dentro del edificio (un piso mide menos que una sala de la Oficina). */
-const ROBOT_SCALE = 0.78;
-const VOS_SCALE = 0.72;
+
+/** La sala de una oficina ya dibujada: su lienzo, dónde quedó la baldosa (0, 0) y con cuántos píxeles por píxel del juego. */
+export type RoomShot = { canvas: HTMLCanvasElement; ox: number; oy: number; s: number; gx: number; gy: number };
+
+/**
+ * Dibuja la oficina de `world` en su lienzo aparte, con unos `px` píxeles por cada píxel del juego (lo justo para
+ * que, pegada en su piso, se vea nítida). Es la sala entera, con sus paredes, sus puestos y su equipo, sin fondo.
+ */
+export function renderRoom(shot: RoomShot | null, world: OfficeWorld, art: Art | null, px: number): RoomShot {
+  const b = roomBounds(world);
+  const cw = Math.max(8, Math.ceil((b.maxX - b.minX) * px));
+  const ch = Math.max(8, Math.ceil((b.maxY - b.minY) * px));
+  const canvas = shot?.canvas ?? document.createElement("canvas");
+  if (canvas.width !== cw || canvas.height !== ch) {
+    canvas.width = cw;
+    canvas.height = ch;
+  }
+  const ctx = canvas.getContext("2d");
+  const out: RoomShot = { canvas, ox: 0, oy: 0, s: px, gx: world.room.gx, gy: world.room.gy };
+  if (!ctx) return out;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  drawOffice(ctx, world, cw, ch, { art, compact: true, bare: true });
+  const v = viewFor(world, cw, ch);
+  return { ...out, ox: v.ox, oy: v.oy, s: v.s };
+}
 
 function piece(ctx: Ctx, b: BuildingArt, name: keyof BuildingAtlas["piezas"], at: Vec3) {
   const r = b.atlas.piezas[name];
@@ -48,20 +74,19 @@ function path(ctx: Ctx, pts: Point[]) {
   ctx.closePath();
 }
 
-/** Un dibujo de la hoja de un robot (o de Vos), achicado, con el centro de su base en `p`. */
-function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, p: Point, scale: number, variant: number) {
+/** Un dibujo de la hoja de Vos, achicado, con el centro de su base en `p`. */
+function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, p: Point, scale: number) {
   const sheet = art.atlas.robots[name];
   if (!sheet) return false;
   const row = sheet.filas.includes(f.row) ? f.row : 1;
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.scale(scale, scale);
-  const ok = robot(ctx, art, name, { ...f, row }, 0, 0, variant);
+  const ok = robot(ctx, art, name, { ...f, row }, 0, 0, 0);
   ctx.restore();
   return ok;
 }
 
-/** La sombra de quien está parado en un piso. */
 function shadow(ctx: Ctx, p: Point, w: number) {
   ctx.fillStyle = "rgba(0, 4, 12, 0.45)";
   ctx.beginPath();
@@ -70,107 +95,88 @@ function shadow(ctx: Ctx, p: Point, w: number) {
 }
 
 function tag(ctx: Ctx, text: string, p: Point, color: string) {
-  ctx.font = "600 5px ui-sans-serif, system-ui, sans-serif";
-  const w = ctx.measureText(text).width + 6;
+  ctx.font = "600 6px ui-sans-serif, system-ui, sans-serif";
+  const w = ctx.measureText(text).width + 7;
   ctx.fillStyle = "rgba(2, 6, 12, 0.86)";
   ctx.strokeStyle = color;
   ctx.lineWidth = 0.5;
   ctx.beginPath();
-  ctx.roundRect(p.x - w / 2, p.y - 8, w, 8, 2);
+  ctx.roundRect(p.x - w / 2, p.y - 9.5, w, 9.5, 2.5);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#d8fbff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, p.x, p.y - 3.8);
+  ctx.fillText(text, p.x, p.y - 4.5);
 }
 
 export type BuildingView = {
   /** El piso bajo el puntero (0 = el de más abajo), o null. */
   hover: number | null;
+  /** Qué pisos esperan a una persona (laten en ámbar). */
+  waiting: boolean[];
 };
 
 /**
- * Dibuja el edificio entero. `t`: milisegundos (para las animaciones); `art`: el arte de la Oficina (los robots y
- * Vos); si falta, el edificio se ve igual, sin ellos.
+ * Dibuja el edificio entero. `t`: milisegundos (para las animaciones); `rooms`: la oficina de cada piso ya dibujada
+ * (`renderRoom`), o null si no hay; `art`: el arte de la Oficina (para quien viaja en el ascensor).
  */
-export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices: BuildingOffice[], state: BuildingState, t: number, view: BuildingView) {
+export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices: BuildingOffice[], rooms: (RoomShot | null)[], state: BuildingState, t: number, view: BuildingView) {
   const a = b.atlas;
   const m = a.medidas;
   const n = offices.length;
+  const small = m.sala[2];
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
 
-  // Quien camina por la vereda, detrás de las cabinas pero delante de la planta baja
   const drawPerson = (i: number) => {
     const p = state.people[i];
-    if (!art || !p || p.stage === "away") return;
+    if (!art || !p || p.stage === "away" || p.stage === "inside") return;
     const at = project(a, p.pos);
-    if (p.stage !== "up" && p.stage !== "down") shadow(ctx, at, 5.5);
+    shadow(ctx, at, 7 * small);
     const row = p.walking ? (p.back ? 3 : 2) : 1;
     const col = p.walking ? Math.floor(t / 140) % 4 : Math.floor(t / 500) % 4;
     const flip = p.walking ? (p.back ? !p.flip : p.flip) : false;
     // (sin cambiarle el color: girar los tonos de una persona le deja la piel verde; se la reconoce por su cartel)
-    sprite(ctx, art, "vos-hoja", { row, col, flip }, at, VOS_SCALE, 0);
+    sprite(ctx, art, "vos-hoja", { row, col, flip }, at, small);
   };
+  // Quien camina por la vereda: delante de la planta baja
   state.people.forEach((p, i) => {
     if (p.stage === "arriving" || p.stage === "waiting" || p.stage === "going") drawPerson(i);
   });
 
   for (let i = 0; i < n; i++) {
     const office = offices[i];
-    const z = floorZ(a, i);
-    piece(ctx, b, "piso", { x: 0, y: 0, z });
-    const off = office.state === "offline";
-    // Lo que hay en el piso, de atrás hacia adelante: los robots y la persona de esa oficina
-    const things: { depth: number; draw: () => void }[] = [];
-    if (art && !off) {
-      for (const r of robotSpots(a, office)) {
-        const at = project(a, { x: r.x, y: r.y, z: z + m.losa });
-        const model = art.robots.length ? art.robots[r.index % art.robots.length] : null;
-        if (!model) continue;
-        const variant = Math.floor(r.index / art.robots.length);
-        things.push({
-          depth: depthOf(r),
-          draw: () => {
-            shadow(ctx, at, 6.5);
-            // Trabajando: de espaldas, frente a su pantalla; descansando: flotando de frente
-            const bob = r.working ? 0 : Math.sin(t / 420 + r.index) * 0.8;
-            sprite(ctx, art, model, { row: r.working ? 2 : 1, col: Math.floor(t / (r.working ? 150 : 400) + r.index) % 4, flip: false }, { x: at.x, y: at.y - 3 + bob }, ROBOT_SCALE, variant);
-          },
-        });
-      }
+    piece(ctx, b, "piso", { x: 0, y: 0, z: floorZ(a, i) });
+    const off = Boolean(office.offline);
+    // La oficina de verdad de ese equipo, apoyada en la losa
+    const room = rooms[i];
+    if (room && !off) {
+      const place = roomPlace(a, i, room.gx, room.gy);
+      const k = place.scale / room.s;
+      ctx.drawImage(room.canvas, place.at.x - room.ox * k, place.at.y - room.oy * k, room.canvas.width * k, room.canvas.height * k);
     }
+    // Quien va del ascensor a la sala o vuelve
     const person = state.people[i];
-    if (person && (person.stage === "entering" || person.stage === "inside" || person.stage === "leaving" || person.stage === "calling")) {
-      things.push({ depth: depthOf(person.pos), draw: () => drawPerson(i) });
-    }
-    things.sort((p, q) => p.depth - q.depth).forEach((x) => x.draw());
+    if (person && (person.stage === "entering" || person.stage === "leaving" || person.stage === "calling")) drawPerson(i);
 
     // El vidrio de las dos caras que dan a la cámara, y cómo está el piso
     const faces = floorFaces(a, i);
     const hover = view.hover === i;
+    const waiting = Boolean(view.waiting[i]) && !off;
     const pulse = 0.5 + 0.5 * Math.sin(t / 380);
     for (const f of [faces.front, faces.side]) {
       path(ctx, f);
-      ctx.fillStyle = off ? "rgba(2, 5, 10, 0.62)" : `rgba(${CYAN}, ${hover ? 0.16 : office.state === "idle" ? 0.03 : 0.07})`;
+      ctx.fillStyle = off ? "rgba(2, 5, 10, 0.7)" : `rgba(${CYAN}, ${hover ? 0.12 : 0.035})`;
       ctx.fill();
-      if (office.state === "waiting") {
+      if (waiting) {
         ctx.strokeStyle = `rgba(${AMBER}, ${0.35 + 0.6 * pulse})`;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.2;
         ctx.stroke();
       } else if (hover) {
         ctx.strokeStyle = `rgba(${CYAN}, 0.95)`;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.2;
         ctx.stroke();
       }
-    }
-    // Un reflejo en el vidrio del frente
-    if (!off) {
-      const [p0, p1, p2, p3] = faces.front;
-      const mix = (u: Point, v: Point, k: number) => ({ x: u.x + (v.x - u.x) * k, y: u.y + (v.y - u.y) * k });
-      path(ctx, [mix(p3, p2, 0.08), mix(p3, p2, 0.16), mix(p0, p1, 0.06), mix(p0, p1, -0.0)]);
-      ctx.fillStyle = `rgba(${CYAN}, 0.05)`;
-      ctx.fill();
     }
   }
   piece(ctx, b, "techo", { x: 0, y: 0, z: floorZ(a, n) });
@@ -181,7 +187,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   ctx.shadowColor = "#ff5d6c";
   ctx.shadowBlur = on ? 6 : 0;
   ctx.beginPath();
-  ctx.arc(beacon.x, beacon.y, 1.4, 0, Math.PI * 2);
+  ctx.arc(beacon.x, beacon.y, 1.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
 
@@ -189,7 +195,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const [cw, cd, ch] = m.cabina;
   state.cabins.forEach((c, ci) => {
     const base = { x: m.cabinaX, y: c.y, z: c.z };
-    // El resplandor del hueco, de la planta baja a la terraza
+    // La luz que recorre el hueco, de la planta baja a la terraza
     const foot = project(a, { x: m.ancho / 2 + 0.12, y: c.y, z: groundZ(a) });
     const head = project(a, { x: m.ancho / 2 + 0.12, y: c.y, z: floorZ(a, n) });
     const g = ctx.createLinearGradient(0, head.y, 0, foot.y);
@@ -207,11 +213,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     ctx.stroke();
 
     piece(ctx, b, "cabina", { x: 0, y: c.y - m.cabinasY[0], z: c.z });
-    if (c.rider !== null) {
-      const i = c.rider;
-      const p = state.people[i];
-      if (art && p) sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, project(a, { ...base, z: c.z + 0.1 }), VOS_SCALE, 0);
-    }
+    // En el ascensor la persona va un poco más grande que en la sala: es lo que se mira
+    if (c.rider !== null && art) sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, project(a, { ...base, z: c.z + 0.1 }), small * 1.3);
     const q = (dx: number, dy: number, dz: number) => project(a, { x: base.x + dx, y: base.y + dy, z: base.z + dz });
     const moving = c.target !== null && c.pause <= 0;
     for (const f of [
@@ -225,13 +228,12 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
-    if (c.rider !== null && offices[c.rider]) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.5), `rgba(${AMBER}, 0.9)`);
+    if (c.rider !== null && offices[c.rider]) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
   });
 }
 
-/** El contorno del piso `i` en pantalla (para poner su cartel al costado). */
+/** Dónde poner el cartel del piso `i`: su esquina de la izquierda, a media altura. */
 export function floorAnchor(a: BuildingAtlas, i: number): Point {
   const o = boxOutline(a, floorZ(a, i), floorZ(a, i + 1));
-  // La esquina de la izquierda, a media altura
   return { x: o[0].x, y: (o[0].y + o[5].y) / 2 };
 }

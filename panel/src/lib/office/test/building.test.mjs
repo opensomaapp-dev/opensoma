@@ -4,16 +4,16 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./ts-ext.mjs", import.meta.url);
-const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, robotSpots, sceneBounds, stepBuilding } = await import("../building.ts");
+const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, roomPlace, sceneBounds, stepBuilding } = await import("../building.ts");
+const { createWorld } = await import("../engine.ts");
+const { iso } = await import("../draw.ts");
 const { BUILDING: A } = await import("../art/building-atlas.ts");
 
-const office = (over = {}) => ({ key: "a", name: "Oficina", person: "Ana", roles: [{ id: "lider", tool: "codex" }, { id: "dev", tool: "codex" }, { id: "tester", tool: "codex" }], working: ["dev"], state: "working", ...over });
 const centerOf = (i) => project(A, { x: 0.5, y: -A.medidas.fondo / 2, z: floorZ(A, i) + A.medidas.alto / 2 });
 
 test("el arte del edificio trae sus cuatro piezas y las medidas del modelo", () => {
   for (const name of ["base", "piso", "techo", "cabina"]) assert.ok(A.piezas[name].w > 0 && A.piezas[name].h > 0, name);
   assert.equal(A.medidas.cabinasY.length, 2, "dos ascensores");
-  assert.ok(A.medidas.puestos.length >= 4 && A.medidas.descanso.length >= 4);
   // Los ejes de la vista del juego: X e Y a 2:1, Z hacia arriba
   assert.equal(A.ejes.x[0], 16);
   assert.ok(Math.abs(A.ejes.x[1] - 8) < 0.01 && Math.abs(A.ejes.y[1] + 8) < 0.01);
@@ -40,17 +40,26 @@ test("el contorno de un piso son seis puntos y el edificio entra en su cuadro, q
   }
 });
 
-test("los robots de un piso: los que trabajan van a los puestos; sin conexión, nadie trabaja", () => {
-  const spots = robotSpots(A, office());
-  assert.equal(spots.length, 3);
-  const dev = spots.find((s) => s.role === "dev");
-  assert.ok(dev.working);
-  assert.deepEqual([dev.x, dev.y], A.medidas.puestos[0]);
-  assert.ok(spots.filter((s) => !s.working).every((s) => A.medidas.descanso.some(([x, y]) => x === s.x && y === s.y)));
-  assert.ok(robotSpots(A, office({ state: "offline" })).every((s) => !s.working));
-  // Un equipo enorme no se dibuja uno arriba del otro: entran los que tienen lugar
-  const big = office({ roles: Array.from({ length: 40 }, (_, i) => ({ id: `r${i}`, tool: null })), working: [] });
-  assert.ok(robotSpots(A, big).length <= A.medidas.descanso.length);
+test("en cada piso entra justa la sala de la Oficina: la vista del edificio y la del juego son la misma", () => {
+  // El piso mide lo que la sala de un equipo de hasta 7 agentes
+  const world = createWorld({ id: "r", roles: Array.from({ length: 7 }, (_, i) => ({ id: `rol-${i}`, tool: "codex" })), tasks: {} });
+  const { gx, gy } = world.room;
+  const [sx, sy, scale] = A.medidas.sala;
+  assert.deepEqual([gx, gy], [sx, sy]);
+  assert.ok(Math.abs(A.medidas.ancho - gx * scale) < 1e-9 && Math.abs(A.medidas.fondo - gy * scale) < 1e-9);
+  for (const i of [0, 2]) {
+    const place = roomPlace(A, i, gx, gy);
+    assert.equal(place.scale, scale);
+    // Cualquier baldosa del juego cae en el mismo punto que su lugar en el modelo
+    for (const [x, y] of [[0, 0], [gx, 0], [0, gy], [gx, gy], [7, 11]]) {
+      const game = iso(x, y);
+      const model = project(A, { x: -A.medidas.ancho / 2 + x * scale, y: A.medidas.fondo / 2 - y * scale, z: floorZ(A, i) + A.medidas.losa });
+      assert.ok(Math.abs(place.at.x + game.x * scale - model.x) < 0.01 && Math.abs(place.at.y + game.y * scale - model.y) < 0.01, `baldosa ${x},${y}`);
+    }
+  }
+  // Una sala más grande que el piso se achica hasta entrar
+  const big = roomPlace(A, 0, gx * 2, gy);
+  assert.equal(big.scale, scale / 2);
 });
 
 test("la vida del edificio: cada persona sube a su piso en ascensor y vuelve a bajar, sin compartir cabina", () => {

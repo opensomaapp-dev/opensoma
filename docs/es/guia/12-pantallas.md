@@ -286,8 +286,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
 - Arriba elegís la sesión (o **＋ Nueva sesión**) y qué mirar: **En vivo** (cómo está ahora y lo que va pasando),
   **Repetir sesión** (desde el principio, con su ritmo comprimido, ×1 o ×3) o **Demo** (un equipo inventado, para
   mostrar opensoma sin un proyecto; con **Equipo grande**, unos 50 agentes, para ver cómo se mueve la cámara por la
-  oficina y el minimapa; con **Varias oficinas**, un edificio con un piso por oficina, con sus ascensores: tocá un
-  piso para entrar a esa oficina y **Volver al edificio** para salir).
+  oficina y el minimapa; con **Varias oficinas**, un edificio con un piso por oficina (en cada piso se ve esa oficina
+  trabajando) y sus ascensores: tocá un piso para entrar a esa oficina y **Volver al edificio** para salir; la rueda
+  acerca y arrastrando se mueve).
 
 ### Ventanas
 

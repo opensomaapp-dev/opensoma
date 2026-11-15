@@ -94,27 +94,35 @@ volver a copiarlos. Por eso `lib/office/` no puede importar nada del panel. Las 
 ## El edificio (varias oficinas)
 
 Cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un **edificio en corte, un
-piso por oficina**: en cada piso se ve su equipo (los que trabajan, de espaldas frente a su pantalla; los demás,
-flotando), y por el costado suben y bajan dos ascensores con la persona de cada oficina, con su nombre. Un piso que
-espera a una persona late en ámbar; uno sin conexión queda a oscuras. Tocando un piso, o su cartel (que también se
-alcanza con el teclado), se entra a esa oficina.
+piso por oficina**: en cada piso se ve **su oficina de verdad** (la misma sala de la pantalla Oficina, viva, con sus
+puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el costado suben y bajan dos ascensores con
+la persona de cada oficina, con su nombre. Un piso que espera a una persona late en ámbar; uno sin conexión queda a
+oscuras. Tocando un piso, o su cartel (que también se alcanza con el teclado), se entra a esa oficina. Ocupa toda la
+pantalla; la rueda acerca y aleja, arrastrando se mueve, y con doble clic vuelve a verse entero.
 
 **Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (tres oficinas inventadas; cada piso abre una oficina
-de muestra y «Volver al edificio» regresa). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
+de muestra y «Volver al edificio» regresa; en cada piso corre la sesión inventada de la demo desde un momento
+distinto). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
 Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
 
 | Qué | Dónde |
 |-----|-------|
-| El modelo, en Blender: la planta baja con su entrada, un piso que se apila, la terraza y la cabina | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
+| El modelo, en Blender: la planta baja con su entrada, un piso vacío que se apila (mide lo que una sala de la Oficina), la terraza y la cabina | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
 | Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Dónde va cada cosa, qué piso se tocó y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
-| El dibujo: apila las piezas, pone los robots y las personas, el vidrio y los ascensores | `lib/office/building-draw.ts` |
+| El dibujo: apila las piezas, pega en cada piso su oficina (`renderRoom` la dibuja con `drawOffice` en un lienzo aparte), el vidrio y los ascensores | `lib/office/building-draw.ts` |
 | El lienzo y los carteles de los pisos | `components/office/BuildingScene.tsx` |
 
 Las piezas se renderizan todas con la misma cámara, y Blender deja anotado dónde cae el origen del modelo y cuánto
 mide una unidad hacia cada lado (`ejes`): el juego ubica todo con `project`, sin repetir la cuenta de la cámara. Las
-medidas del modelo (alto de un piso, dónde están los puestos y los ascensores) viajan en el mismo archivo: si se
-cambian en `edificio.py`, el juego las toma solo. Para rehacer el arte, desde `panel/`:
+medidas del modelo (alto de un piso, la sala que entra en él, dónde están los ascensores) viajan en el mismo archivo:
+si se cambian en `edificio.py`, el juego las toma solo.
+
+**La sala entra justa porque es la misma vista.** La Oficina y el edificio usan la misma perspectiva (2 a 1): la X
+del juego es la X del modelo y su Y va al revés, así que una baldosa del juego cae exacto en su lugar del piso
+(`roomPlace`; lo comprueba una prueba). `drawOffice` tiene para esto el modo `bare`: dibuja solo la sala, sin lo que
+tiñe el lienzo entero (la luz de ambiente, el velo de pausa, el encendido). Los pisos son altos a propósito: la losa
+de arriba tapa lo que queda detrás, y con menos altura no se vería la sala. Para rehacer el arte, desde `panel/`:
 
 ```bash
 blender --background --python src/lib/office/art/blender/edificio.py

@@ -186,7 +186,8 @@ export function drawOffice(
   world: OfficeWorld,
   cw: number,
   ch: number,
-  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null } = {},
+  /** `bare`: solo la sala, sin lo que tiñe el lienzo entero (la luz de ambiente, el velo de pausa, el encendido): para pegarla en un piso del edificio. */
+  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null; bare?: boolean } = {},
 ) {
   const t = world.t;
   const art = opts.art ?? null;
@@ -280,12 +281,13 @@ export function drawOffice(
   }
   ctx.restore();
 
-  drawAmbient(ctx, world, cw, ch, t);
-  if (paused) {
+  if (!opts.bare) drawAmbient(ctx, world, cw, ch, t);
+  if (paused && !opts.bare) {
     ctx.fillStyle = "rgba(5, 8, 14, 0.35)";
     ctx.fillRect(0, 0, cw, ch);
   }
   drawLabels(ctx, world, view, cw, ch, t, opts.compact);
+  if (opts.bare) return;
   // Las luces se encienden de atrás hacia adelante (al abrir y al retomar, F0)
   const k = (t - world.entrance) / ENTRANCE_MS;
   if (k >= 0 && k < 1) {

@@ -1,8 +1,8 @@
 /**
  * El **edificio**: cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un
- * edificio en corte, un piso por oficina. En cada piso se ve su equipo (los que trabajan, en su puesto; los demás,
- * descansando) y por el costado suben y bajan los ascensores con el Vos de cada oficina. Tocando un piso se entra a
- * esa oficina.
+ * edificio en corte, un piso por oficina. En cada piso se ve **su oficina de verdad** (la misma sala del juego, con
+ * su equipo trabajando, achicada: `roomPlace`) y por el costado suben y bajan los ascensores con el Vos de cada
+ * oficina. Tocando un piso se entra a esa oficina.
  *
  * Acá está todo lo que no es dibujo: dónde va cada cosa (`project`, con los ejes que dejó Blender en
  * `art/building-atlas.ts`), qué piso se tocó (`floorAt`) y la vida del edificio (`stepBuilding`: los ascensores y las
@@ -27,9 +27,8 @@ export type BuildingAtlas = {
     cabinaX: number;
     cabinasY: number[];
     cabina: number[];
-    puestos: number[][];
-    descanso: number[][];
-    llegada: number[];
+    /** La sala de la Oficina que entra justa en un piso: baldosas a lo largo de X y de Y, y a qué escala va. */
+    sala: number[];
     /** La punta de la antena de la terraza (desde la losa de la terraza): ahí va la baliza. */
     antena: number[];
   };
@@ -41,13 +40,8 @@ export type BuildingOffice = {
   name: string;
   /** Quién es la persona de esa oficina (lo que dice el cartel del ascensor). */
   person: string;
-  roles: { id: string; tool: string | null }[];
-  /** Los roles que están trabajando ahora. */
-  working: string[];
-  /** offline: no contesta · waiting: espera a una persona · working: hay una sesión trabajando · idle: nada en curso */
-  state: "offline" | "waiting" | "working" | "idle";
-  /** Qué está haciendo, en una línea (el título de la sesión). */
-  doing?: string | null;
+  /** Sin conexión: el piso queda a oscuras y no se entra. */
+  offline?: boolean;
 };
 
 export type Vec3 = { x: number; y: number; z: number };
@@ -111,6 +105,17 @@ export function floorAt(a: BuildingAtlas, floors: number, p: Point): number | nu
   return null;
 }
 
+/**
+ * Dónde va la sala de una oficina (de `gx × gy` baldosas) dentro del piso `i`: en qué punto del dibujo cae su esquina
+ * del fondo (la baldosa 0, 0 del juego) y a qué escala. La vista del edificio y la de la Oficina son la misma (2 a 1):
+ * la X del juego es la X del modelo y su Y va al revés. Una sala más grande que el piso se achica hasta entrar.
+ */
+export function roomPlace(a: BuildingAtlas, i: number, gx: number, gy: number): { at: Point; scale: number } {
+  const m = a.medidas;
+  const scale = Math.min(m.sala[2], m.ancho / gx, m.fondo / gy);
+  return { at: project(a, { x: -m.ancho / 2, y: m.fondo / 2, z: floorZ(a, i) + m.losa }), scale };
+}
+
 /** Lo que ocupa el edificio de `floors` pisos, en píxeles del juego desde el origen del modelo (con algo de aire). */
 export function sceneBounds(a: BuildingAtlas, floors: number): { x: number; y: number; w: number; h: number } {
   const b = a.piezas.base;
@@ -119,9 +124,9 @@ export function sceneBounds(a: BuildingAtlas, floors: number): { x: number; y: n
   const k = a.escala;
   const x0 = -b.ox;
   const x1 = -b.ox + b.w / k;
-  const y0 = top.y - t.oy - 26;
+  const y0 = top.y - t.oy - 34;
   const y1 = -b.oy + b.h / k;
-  return { x: x0 - 8, y: y0, w: x1 - x0 + 16, h: y1 - y0 + 10 };
+  return { x: x0 - 4, y: y0, w: x1 - x0 + 8, h: y1 - y0 + 6 };
 }
 
 // ── La vida del edificio ───────────────────────────────────────────────────────────────────────────────────────────
@@ -141,7 +146,7 @@ export type Cabin = {
  * La persona de una oficina. Va y viene sola: llega por la vereda, espera el ascensor, sube a su piso, se queda un
  * rato con su equipo, y vuelve a bajar.
  *  · arriving: camina por la vereda hasta la parada · waiting: espera la cabina abajo · up: sube en la cabina
- *  · entering: camina del ascensor a su lugar en el piso · inside: está con su equipo · leaving: camina al ascensor
+ *  · entering: camina del ascensor a la sala · inside: está con su equipo (adentro lo muestra su oficina) · leaving: sale al ascensor
  *  · calling: espera la cabina en su piso · down: baja · going: se va por la vereda · away: no está
  */
 export type Person = {
@@ -170,15 +175,14 @@ function spots(a: BuildingAtlas, p: Person) {
   const m = a.medidas;
   const cy = m.cabinasY[p.cabin];
   const z = floorZ(a, p.office) + m.losa;
-  const seat = m.descanso[m.descanso.length - 1];
   return {
-    street: { x: m.cabinaX + 0.2, y: -m.fondo / 2 - 2.0, z: groundZ(a) },
-    stop: { x: m.cabinaX + 1.0, y: cy - 0.1, z: groundZ(a) },
+    street: { x: m.cabinaX + 0.3, y: -m.fondo / 2 - 1.1, z: groundZ(a) },
+    stop: { x: m.cabinaX + 1.25, y: cy - 0.1, z: groundZ(a) },
     cabinDown: { x: m.cabinaX, y: cy, z: groundZ(a) },
     cabinUp: { x: m.cabinaX, y: cy, z },
     // (bien adentro: los rieles del ascensor van por fuera y no tienen que quedar detrás de la persona)
-    door: { x: m.ancho / 2 - 1.0, y: cy, z },
-    seat: { x: seat[0] + 0.5 * (p.cabin ? 1 : -1), y: seat[1], z },
+    door: { x: m.ancho / 2 - 0.9, y: cy, z },
+    seat: { x: m.ancho / 2 - 2.2, y: cy, z },
   };
 }
 
@@ -341,27 +345,4 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
     } else c.z += Math.sign(d) * step;
   }
   return s;
-}
-
-/** Qué tan «adelante» está un punto del piso (más grande = más cerca de la cámara): para dibujar en orden. */
-export const depthOf = (p: { x: number; y: number }) => p.x - p.y;
-
-/** Dónde va cada robot de una oficina: los que trabajan en los puestos, los demás en los lugares de descanso. */
-export function robotSpots(a: BuildingAtlas, office: BuildingOffice): { role: string; index: number; working: boolean; x: number; y: number }[] {
-  const m = a.medidas;
-  const out: { role: string; index: number; working: boolean; x: number; y: number }[] = [];
-  let desk = 0;
-  let rest = 0;
-  office.roles.forEach((r, index) => {
-    const working = office.state !== "offline" && office.working.includes(r.id);
-    if (working && desk < m.puestos.length) {
-      const [x, y] = m.puestos[desk++];
-      out.push({ role: r.id, index, working: true, x, y });
-    } else if (rest < m.descanso.length - 1) {
-      // (el último lugar de descanso es el de la persona)
-      const [x, y] = m.descanso[rest++];
-      out.push({ role: r.id, index, working: false, x, y });
-    }
-  });
-  return out.sort((p, q) => depthOf(p) - depthOf(q));
 }

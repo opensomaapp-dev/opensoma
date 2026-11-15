@@ -1,32 +1,82 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Minus, Plus, Scan } from "lucide-react";
 import { createBuilding, floorAt, sceneBounds, stepBuilding, type BuildingOffice, type BuildingState } from "@/lib/office/building";
-import { drawBuilding, floorAnchor, loadBuildingArt, type BuildingArt } from "@/lib/office/building-draw";
+import { drawBuilding, floorAnchor, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
+import { demoRun } from "@/lib/office/demo";
+import { applyEvent, createWorld, replayDelay, settle, tick, type OfficeWorld } from "@/lib/office/engine";
 import { loadArt, type Art } from "@/lib/office/sprites";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
 import { Cargando } from "./Loading";
 
 /**
- * El **edificio** del juego: el proyecto con varias oficinas (una por PC), un piso por cada una. Se ve el equipo de
- * cada piso y, por el costado, los ascensores con la persona de cada oficina. Tocando un piso (o su cartel, que
- * también se alcanza con el teclado) se entra a esa oficina.
+ * El **edificio** del juego: el proyecto con varias oficinas (una por PC), un piso por cada una. En cada piso se ve
+ * la oficina de verdad de ese equipo (la misma sala de la pantalla Oficina, viva) y, por el costado, los ascensores
+ * con la persona de cada oficina. Tocando un piso (o su cartel, que también se alcanza con el teclado) se entra a
+ * esa oficina. Ocupa toda la pantalla; con la rueda se acerca y arrastrando se mueve.
  *
  * El modelo está hecho en Blender (`lib/office/art/blender/edificio.py`); qué va dónde y cómo se mueve, en
- * `lib/office/building.ts`; el dibujo, en `building-draw.ts`. Acá solo está el lienzo: lo anima en cada cuadro y se
- * frena solo cuando la pestaña no se ve.
+ * `lib/office/building.ts`; el dibujo, en `building-draw.ts`. Acá está el lienzo y, por ahora, las oficinas de
+ * muestra: cada piso corre la sesión inventada de la demo desde un momento distinto.
  */
+
+/** En qué momento de la sesión de muestra arranca cada piso (cuántos eventos ya pasaron), así no hacen todos lo mismo. */
+const DEMO_START = [46, 12, 78, 30, 60];
+const ZOOM_MAX = 4;
+
+type Fit = { scale: number; dx: number; dy: number };
+type FloorInfo = { status: string; working: number; waiting: boolean; title: string };
+
+/** Una oficina de muestra: la sesión de la demo, ya empezada, que sigue sola y vuelve a empezar cuando termina. */
+function playDemo(index: number, onWorld: (w: OfficeWorld) => void): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const start = (skip: number) => {
+    const { run, events } = demoRun();
+    const world = createWorld({ ...run, id: `edificio-${index}` });
+    const from = Math.min(skip, events.length - 1);
+    for (let i = 0; i < from; i++) applyEvent(world, events[i], { instant: true });
+    // Lo que se aplicó de una queda en su lugar: nadie cruza la sala corriendo al abrir
+    settle(world);
+    onWorld(world);
+    let i = from;
+    const next = () => {
+      if (stopped) return;
+      if (i >= events.length) {
+        timer = setTimeout(() => start(0), 9000);
+        return;
+      }
+      applyEvent(world, events[i]);
+      i++;
+      timer = setTimeout(next, i < events.length ? replayDelay(events[i - 1].at, events[i].at, events[i].type, 1) : 0);
+    };
+    timer = setTimeout(next, 600);
+  };
+  start(DEMO_START[index % DEMO_START.length]);
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+  };
+}
+
 export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOffice[]; onOpen: (index: number) => void; label: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null | "error">(null);
   const [hover, setHover] = useState<number | null>(null);
   // Dónde quedó el edificio en la pantalla (para los carteles de los pisos, que son botones de verdad)
-  const [fit, setFit] = useState<{ scale: number; dx: number; dy: number } | null>(null);
+  const [fit, setFit] = useState<Fit | null>(null);
+  const [info, setInfo] = useState<(FloorInfo | null)[]>([]);
   const live = useRef({ offices, hover });
   const state = useRef<BuildingState | null>(null);
-  const fitRef = useRef<{ scale: number; dx: number; dy: number } | null>(null);
+  const worlds = useRef<(OfficeWorld | null)[]>([]);
+  const fitRef = useRef<Fit | null>(null);
+  // Lo que la persona movió a mano: cuánto acercó y cuánto corrió (sobre el encuadre que entra entero)
+  const hand = useRef({ zoom: 1, x: 0, y: 0 });
+  const relayout = useRef<() => void>(() => {});
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     live.current = { offices, hover };
@@ -43,6 +93,23 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
   }, []);
 
   const n = offices.length;
+  // Las oficinas de muestra de cada piso
+  useEffect(() => {
+    worlds.current = Array.from({ length: n }, () => null);
+    const stops = Array.from({ length: n }, (_, i) => playDemo(i, (w) => (worlds.current[i] = w)));
+    const read = () =>
+      setInfo(
+        worlds.current.map((w) =>
+          w ? { status: w.status, working: w.actors.filter((a) => a.state === "work" && !a.away).length, waiting: w.status === "waiting_approval" || w.questions > 0, title: w.title } : null,
+        ),
+      );
+    const id = setInterval(read, 700);
+    return () => {
+      clearInterval(id);
+      stops.forEach((stop) => stop());
+    };
+  }, [n]);
+
   useEffect(() => {
     if (!arts || arts === "error") return;
     const canvas = canvasRef.current;
@@ -51,22 +118,40 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
     const a = arts.building.atlas;
     state.current = createBuilding(a, n);
     const bounds = sceneBounds(a, n);
+    const shots: (RoomShot | null)[] = Array.from({ length: n }, () => null);
     const layout = () => {
       const w = box.clientWidth;
       const h = box.clientHeight;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.max(1, Math.round(w * dpr));
       canvas.height = Math.max(1, Math.round(h * dpr));
-      // El edificio entero, con lugar a la izquierda para los carteles de los pisos
-      const side = Math.min(220, w * 0.3);
-      const scale = Math.max(0.5, Math.min((w - side) / bounds.w, (h - 16) / bounds.h, 6));
-      const f = { scale, dx: side + (w - side - bounds.w * scale) / 2 - bounds.x * scale, dy: (h - bounds.h * scale) / 2 - bounds.y * scale };
+      // El edificio entero, lo más grande que entre; encima, lo que la persona acercó o corrió
+      const base = Math.max(0.3, Math.min((w - 12) / bounds.w, (h - 12) / bounds.h));
+      const scale = base * hand.current.zoom;
+      const f = { scale, dx: w / 2 - (bounds.x + bounds.w / 2) * scale + hand.current.x, dy: h / 2 - (bounds.y + bounds.h / 2) * scale + hand.current.y };
       fitRef.current = f;
       setFit(f);
     };
+    relayout.current = layout;
     layout();
     const ro = new ResizeObserver(layout);
     ro.observe(box);
+    // La rueda acerca y aleja hacia donde está el puntero (con `passive: false`, para que la página no se mueva)
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const f = fitRef.current;
+      if (!f) return;
+      const r = canvas.getBoundingClientRect();
+      const before = hand.current.zoom;
+      const zoom = Math.min(ZOOM_MAX, Math.max(1, before * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+      const k = zoom / before;
+      // El punto bajo el puntero se queda donde está
+      const cx = e.clientX - r.left - r.width / 2;
+      const cy = e.clientY - r.top - r.height / 2;
+      hand.current = zoom === 1 ? { zoom: 1, x: 0, y: 0 } : { zoom, x: cx - (cx - hand.current.x) * k, y: cy - (cy - hand.current.y) * k };
+      layout();
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
     let raf = 0;
     let last = performance.now();
     const frame = (now: number) => {
@@ -75,21 +160,31 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
       const f = fitRef.current;
       if (!ctx || !f || !state.current) return;
       // Si la pestaña estuvo tapada, no se avanza todo de golpe
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const ms = Math.min(100, now - last);
       last = now;
-      stepBuilding(a, state.current, dt);
+      stepBuilding(a, state.current, ms / 1000);
       const dpr = window.devicePixelRatio || 1;
+      // La oficina de cada piso, dibujada a la medida en que se va a ver
+      const px = Math.min(3, Math.max(0.5, a.medidas.sala[2] * f.scale * dpr));
+      const waiting: boolean[] = [];
+      worlds.current.forEach((w, i) => {
+        if (!w) return;
+        tick(w, ms);
+        shots[i] = renderRoom(shots[i], w, arts.office, px);
+        waiting[i] = w.status === "waiting_approval" || w.questions > 0;
+      });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(f.scale * dpr, 0, 0, f.scale * dpr, f.dx * dpr, f.dy * dpr);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
-      drawBuilding(ctx, arts.building, arts.office, live.current.offices, state.current, now, { hover: live.current.hover });
+      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: live.current.hover, waiting });
     };
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      canvas.removeEventListener("wheel", onWheel);
     };
   }, [arts, n]);
 
@@ -97,12 +192,18 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
     if (!arts || arts === "error" || !fit) return null;
     const r = e.currentTarget.getBoundingClientRect();
     const i = floorAt(arts.building.atlas, n, { x: (e.clientX - r.left - fit.dx) / fit.scale, y: (e.clientY - r.top - fit.dy) / fit.scale });
-    return i !== null && i >= 0 ? i : null;
+    return i !== null && i >= 0 && !offices[i]?.offline ? i : null;
+  };
+  const zoomBy = (k: number) => {
+    const zoom = Math.min(ZOOM_MAX, Math.max(1, hand.current.zoom * k));
+    hand.current = zoom === 1 ? { zoom: 1, x: 0, y: 0 } : { zoom, x: (hand.current.x * zoom) / hand.current.zoom, y: (hand.current.y * zoom) / hand.current.zoom };
+    relayout.current();
   };
 
   if (arts === "error") return <p className="p-6 text-ui text-danger">{tr("No se pudo cargar el edificio")}</p>;
+  const btn = "inline-flex size-8 items-center justify-center rounded-md border border-[rgba(62,230,240,0.35)] bg-[rgba(2,6,12,0.72)] text-[#d8fbff] hover:border-[rgba(62,230,240,0.95)] hover:bg-[rgba(62,230,240,0.14)]";
   return (
-    <div ref={boxRef} className="dark absolute inset-0 overflow-hidden" style={{ background: "radial-gradient(120% 90% at 60% 20%, #0b1730 0%, #050b14 55%, #02060c 100%)" }}>
+    <div ref={boxRef} className="dark absolute inset-0 overflow-hidden" style={{ background: "radial-gradient(120% 90% at 55% 15%, #0b1730 0%, #050b14 55%, #02060c 100%)" }}>
       {!arts ? (
         <Cargando label={tr("Abriendo el edificio")} />
       ) : (
@@ -111,12 +212,39 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
             ref={canvasRef}
             role="img"
             aria-label={label}
-            className={cn("absolute inset-0 size-full", hover !== null && "cursor-pointer")}
-            onMouseMove={(e) => setHover(floorUnder(e))}
-            onMouseLeave={() => setHover(null)}
-            onClick={(e) => {
-              const i = floorUnder(e);
-              if (i !== null) onOpen(i);
+            className={cn("absolute inset-0 size-full touch-none", hover !== null ? "cursor-pointer" : "cursor-grab active:cursor-grabbing")}
+            onPointerDown={(e) => {
+              drag.current = { x: e.clientX, y: e.clientY, moved: false };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (!d) {
+                setHover(floorUnder(e));
+                return;
+              }
+              const dx = e.clientX - d.x;
+              const dy = e.clientY - d.y;
+              if (!d.moved && Math.hypot(dx, dy) < 5) return;
+              d.moved = true;
+              d.x = e.clientX;
+              d.y = e.clientY;
+              hand.current = { ...hand.current, x: hand.current.x + dx, y: hand.current.y + dy };
+              relayout.current();
+            }}
+            onPointerUp={(e) => {
+              const d = drag.current;
+              drag.current = null;
+              // Sin arrastrar, es un toque: se entra al piso
+              if (d && !d.moved) {
+                const i = floorUnder(e);
+                if (i !== null) onOpen(i);
+              }
+            }}
+            onPointerLeave={() => setHover(null)}
+            onDoubleClick={() => {
+              hand.current = { zoom: 1, x: 0, y: 0 };
+              relayout.current();
             }}
           />
           {/* Los carteles de los pisos: de arriba hacia abajo, como se lee un edificio */}
@@ -129,21 +257,23 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                   const p = floorAnchor(arts.building.atlas, i);
                   const x = p.x * fit.scale + fit.dx;
                   const y = p.y * fit.scale + fit.dy;
-                  const working = o.working.length;
+                  const f = info[i] ?? null;
+                  const dot = o.offline ? "#55606a" : f?.waiting ? "#f6c945" : f?.status === "done" ? "#3ee6f0" : "#3fd28a";
                   return (
-                    <li key={o.key} className="absolute" style={{ left: 12, width: Math.max(120, x - 30), top: y, transform: "translateY(-50%)" }}>
+                    <li key={o.key} className="absolute" style={{ left: 8, width: Math.max(190, x - 18), top: y, transform: "translateY(-50%)" }}>
                       <button
                         type="button"
+                        disabled={o.offline}
                         onClick={() => onOpen(i)}
-                        onMouseEnter={() => setHover(i)}
+                        onMouseEnter={() => setHover(o.offline ? null : i)}
                         onMouseLeave={() => setHover(null)}
-                        onFocus={() => setHover(i)}
+                        onFocus={() => setHover(o.offline ? null : i)}
                         onBlur={() => setHover(null)}
                         className={cn(
-                          "pointer-events-auto ml-auto flex max-w-[210px] items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors",
-                          hover === i ? "border-[rgba(62,230,240,0.95)] bg-[rgba(62,230,240,0.14)]" : "border-[rgba(62,230,240,0.35)] bg-[rgba(2,6,12,0.72)]",
+                          "pointer-events-auto ml-auto flex max-w-[230px] items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors disabled:opacity-60",
+                          hover === i ? "border-[rgba(62,230,240,0.95)] bg-[rgba(8,30,44,0.9)]" : "border-[rgba(62,230,240,0.35)] bg-[rgba(2,6,12,0.78)]",
                         )}
-                        title={tr("Entrar a esta oficina")}
+                        title={o.offline ? tr("Esta PC no está conectada") : tr("Entrar a esta oficina")}
                       >
                         <span className="text-[22px] font-semibold leading-6 tabular-nums text-[#d8fbff]" style={{ textShadow: "0 0 10px rgba(62,230,240,.6)" }}>
                           {i + 1}
@@ -151,18 +281,12 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                         <span className="min-w-0">
                           <span className="block truncate text-[12px] font-medium text-[#d8fbff]">{o.name}</span>
                           <span className="flex items-center gap-1.5 text-[10.5px] text-[rgba(190,240,250,0.7)]">
-                            <span className="size-1.5 shrink-0 rounded-full" style={{ background: o.state === "offline" ? "#55606a" : o.state === "waiting" ? "#f6c945" : o.state === "working" ? "#3fd28a" : "#3ee6f0" }} aria-hidden />
+                            <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
                             <span className="truncate">
-                              {o.state === "offline"
-                                ? tr("sin conexión")
-                                : o.state === "waiting"
-                                  ? tr("te espera")
-                                  : o.state === "working"
-                                    ? tr("{n} trabajando", { n: working })
-                                    : tr("en reposo")}
+                              {o.offline ? tr("sin conexión") : f?.waiting ? tr("te espera") : f?.status === "done" ? tr("terminó") : f ? tr("{n} trabajando", { n: f.working }) : tr("en reposo")}
                             </span>
                           </span>
-                          {o.doing ? <span className="block truncate text-[10.5px] text-[rgba(190,240,250,0.55)]">{o.doing}</span> : null}
+                          {f?.title && !o.offline ? <span className="block truncate text-[10.5px] text-[rgba(190,240,250,0.55)]">{f.title}</span> : null}
                         </span>
                       </button>
                     </li>
@@ -170,7 +294,27 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                 })}
             </ul>
           )}
-          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(190,240,250,0.6)]">{tr("Tocá un piso para entrar a esa oficina")}</p>
+          <div className="absolute bottom-3 right-3 flex gap-1.5">
+            <button type="button" className={btn} onClick={() => zoomBy(1 / 1.25)} title={tr("Alejar")} aria-label={tr("Alejar")}>
+              <Minus size={15} aria-hidden />
+            </button>
+            <button type="button" className={btn} onClick={() => zoomBy(1.25)} title={tr("Acercar")} aria-label={tr("Acercar")}>
+              <Plus size={15} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={btn}
+              onClick={() => {
+                hand.current = { zoom: 1, x: 0, y: 0 };
+                relayout.current();
+              }}
+              title={tr("Ver el edificio entero")}
+              aria-label={tr("Ver el edificio entero")}
+            >
+              <Scan size={15} aria-hidden />
+            </button>
+          </div>
+          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(190,240,250,0.6)]">{tr("Tocá un piso para entrar a esa oficina · la rueda acerca, arrastrando se mueve")}</p>
         </>
       )}
     </div>

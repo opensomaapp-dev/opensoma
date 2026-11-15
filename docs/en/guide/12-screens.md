@@ -295,8 +295,8 @@ and delivery):
   what is happening), **Repetir sesión** (Replay session: from the beginning, with its pace compressed, ×1 or ×3) or
   **Demo** (an invented team, to show opensoma without a project; with **Equipo grande**, Large team, about 50 agents,
   to see how the camera moves through the office and the minimap; with **Varias oficinas**, Several offices, a
-  building with one floor per office, with its lifts: click a floor to go into that office and **Volver al edificio**,
-  Back to the building, to leave).
+  building with one floor per office (each floor shows that office at work) and its lifts: click a floor to go into
+  that office and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
 
 ### Windows
 

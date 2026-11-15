@@ -97,27 +97,35 @@ again. That is why `lib/office/` cannot import anything from the panel. The phon
 ## The building (several offices)
 
 When a project is worked on from several offices (one per PC), the game shows them as a **cutaway building, one floor
-per office**: each floor shows its team (those working, from behind in front of their screen; the rest, floating), and
-on the side two lifts go up and down with each office's person, with their name. A floor waiting for a person pulses
-amber; an offline one stays dark. Clicking a floor, or its sign (also reachable with the keyboard), goes into that
-office.
+per office**: each floor shows **its real office** (the same room as the Office screen, alive, with its workstations,
+its board and its team working, at half size), and on the side two lifts go up and down with each office's person,
+with their name. A floor waiting for a person pulses amber; an offline one stays dark. Clicking a floor, or its sign
+(also reachable with the keyboard), goes into that office. It fills the whole screen; the wheel zooms, dragging moves
+it, and a double click shows it whole again.
 
 **For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: three invented offices; each floor
-opens a sample office and "Volver al edificio", Back to the building, returns). Still to do: connect it to the real
+opens a sample office and "Volver al edificio", Back to the building, returns; each floor runs the demo's invented
+session from a different moment). Still to do: connect it to the real
 floors (what the Floors screen shows today with `components/floors/Building.tsx`) and take it to the phone.
 
 | What | Where |
 |------|-------|
-| The model, in Blender: the ground floor with its entrance, a floor that stacks, the roof and the lift cabin | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
+| The model, in Blender: the ground floor with its entrance, an empty floor that stacks (it measures what an Office room does), the roof and the lift cabin | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
 | The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Where each thing goes, which floor was clicked and the building's life (lifts and people). No React | `lib/office/building.ts` |
-| The drawing: stacks the pieces, puts the robots and the people, the glass and the lifts | `lib/office/building-draw.ts` |
+| The drawing: stacks the pieces, pastes each floor's office (`renderRoom` draws it with `drawOffice` on a separate canvas), the glass and the lifts | `lib/office/building-draw.ts` |
 | The canvas and the floors' signs | `components/office/BuildingScene.tsx` |
 
 All the pieces are rendered with the same camera, and Blender writes down where the model's origin falls and how much
 a unit measures towards each side (`ejes`): the game places everything with `project`, without repeating the
-camera's maths. The model's measures (a floor's height, where the workstations and the lifts are) travel in the same
-file: if they change in `edificio.py`, the game picks them up. To redo the art, from `panel/`:
+camera's maths. The model's measures (a floor's height, the room that fits in it, where the lifts are) travel in the
+same file: if they change in `edificio.py`, the game picks them up.
+
+**The room fits exactly because it is the same view.** The Office and the building use the same perspective (2 to 1):
+the game's X is the model's X and its Y goes the other way, so a game tile falls exactly on its place on the floor
+(`roomPlace`; a test checks it). For this `drawOffice` has the `bare` mode: it draws only the room, without what tints
+the whole canvas (the ambient light, the pause veil, the switch-on). The floors are tall on purpose: the slab above
+hides what is behind it, and with less height the room would not be seen. To redo the art, from `panel/`:
 
 ```bash
 blender --background --python src/lib/office/art/blender/edificio.py
