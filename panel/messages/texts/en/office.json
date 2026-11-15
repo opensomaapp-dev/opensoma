@@ -345,9 +345,9 @@
   "El edificio del proyecto: un piso por oficina": "The project's building: one floor per office",
   "No se pudo cargar el edificio": "The building could not be loaded",
   "Abriendo el edificio": "Opening the building",
-  "Entrar a esta oficina": "Go into this office",
   "{n} trabajando": "{n} working",
-  "Tocá un piso para entrar a esa oficina · la rueda acerca, arrastrando se mueve": "Click a floor to go into that office · the wheel zooms, dragging moves",
   "Ver el edificio entero": "See the whole building",
-  "terminó": "finished"
+  "terminó": "finished",
+  "Pasá por un piso para ver de quién es y tocalo para entrar · la rueda acerca, arrastrando se mueve": "Hover a floor to see whose it is and click it to go in · the wheel zooms, dragging moves",
+  "Piso {n}: {name}. Entrar a esta oficina": "Floor {n}: {name}. Go into this office"
 }

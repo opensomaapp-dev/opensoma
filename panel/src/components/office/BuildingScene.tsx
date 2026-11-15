@@ -14,8 +14,9 @@ import { Cargando } from "./Loading";
 /**
  * El **edificio** del juego: el proyecto con varias oficinas (una por PC), un piso por cada una. En cada piso se ve
  * la oficina de verdad de ese equipo (la misma sala de la pantalla Oficina, viva) y, por el costado, los ascensores
- * con la persona de cada oficina. Tocando un piso (o su cartel, que también se alcanza con el teclado) se entra a
- * esa oficina. Ocupa toda la pantalla; con la rueda se acerca y arrastrando se mueve.
+ * con la persona de cada oficina. Al pasar por un piso aparece su cartel (de quién es y cómo va) y tocándolo se
+ * entra a esa oficina; con el teclado, cada piso es un botón. Ocupa toda la pantalla; con la rueda se acerca y
+ * arrastrando se mueve.
  *
  * El modelo está hecho en Blender (`lib/office/art/blender/edificio.py`); qué va dónde y cómo se mueve, en
  * `lib/office/building.ts`; el dibujo, en `building-draw.ts`. Acá está el lienzo y, por ahora, las oficinas de
@@ -26,7 +27,7 @@ import { Cargando } from "./Loading";
 const DEMO_START = [46, 12, 78, 30, 60];
 const ZOOM_MAX = 4;
 
-type Fit = { scale: number; dx: number; dy: number };
+type Fit = { scale: number; dx: number; dy: number; w: number; h: number };
 type FloorInfo = { status: string; working: number; waiting: boolean; title: string };
 
 /** Una oficina de muestra: la sesión de la demo, ya empezada, que sigue sola y vuelve a empezar cuando termina. */
@@ -66,6 +67,8 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null | "error">(null);
   const [hover, setHover] = useState<number | null>(null);
+  // Dónde está el puntero dentro del edificio (ahí al lado va el cartel); null si el piso se eligió con el teclado
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   // Dónde quedó el edificio en la pantalla (para los carteles de los pisos, que son botones de verdad)
   const [fit, setFit] = useState<Fit | null>(null);
   const [info, setInfo] = useState<(FloorInfo | null)[]>([]);
@@ -128,7 +131,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
       // El edificio entero, lo más grande que entre; encima, lo que la persona acercó o corrió
       const base = Math.max(0.3, Math.min((w - 12) / bounds.w, (h - 12) / bounds.h));
       const scale = base * hand.current.zoom;
-      const f = { scale, dx: w / 2 - (bounds.x + bounds.w / 2) * scale + hand.current.x, dy: h / 2 - (bounds.y + bounds.h / 2) * scale + hand.current.y };
+      const f = { scale, dx: w / 2 - (bounds.x + bounds.w / 2) * scale + hand.current.x, dy: h / 2 - (bounds.y + bounds.h / 2) * scale + hand.current.y, w, h };
       fitRef.current = f;
       setFit(f);
     };
@@ -220,7 +223,10 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
             onPointerMove={(e) => {
               const d = drag.current;
               if (!d) {
-                setHover(floorUnder(e));
+                const i = floorUnder(e);
+                setHover(i);
+                const r = e.currentTarget.getBoundingClientRect();
+                setPointer(i === null ? null : { x: e.clientX - r.left, y: e.clientY - r.top });
                 return;
               }
               const dx = e.clientX - d.x;
@@ -247,53 +253,62 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
               relayout.current();
             }}
           />
-          {/* Los carteles de los pisos: de arriba hacia abajo, como se lee un edificio */}
-          {fit && (
-            <ul className="pointer-events-none absolute inset-0">
-              {offices
-                .map((o, i) => ({ o, i }))
-                .reverse()
-                .map(({ o, i }) => {
-                  const p = floorAnchor(arts.building.atlas, i);
-                  const x = p.x * fit.scale + fit.dx;
-                  const y = p.y * fit.scale + fit.dy;
-                  const f = info[i] ?? null;
-                  const dot = o.offline ? "#55606a" : f?.waiting ? "#f6c945" : f?.status === "done" ? "#3ee6f0" : "#3fd28a";
-                  return (
-                    <li key={o.key} className="absolute" style={{ left: 8, width: Math.max(190, x - 18), top: y, transform: "translateY(-50%)" }}>
-                      <button
-                        type="button"
-                        disabled={o.offline}
-                        onClick={() => onOpen(i)}
-                        onMouseEnter={() => setHover(o.offline ? null : i)}
-                        onMouseLeave={() => setHover(null)}
-                        onFocus={() => setHover(o.offline ? null : i)}
-                        onBlur={() => setHover(null)}
-                        className={cn(
-                          "pointer-events-auto ml-auto flex max-w-[230px] items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors disabled:opacity-60",
-                          hover === i ? "border-[rgba(62,230,240,0.95)] bg-[rgba(8,30,44,0.9)]" : "border-[rgba(62,230,240,0.35)] bg-[rgba(2,6,12,0.78)]",
-                        )}
-                        title={o.offline ? tr("Esta PC no está conectada") : tr("Entrar a esta oficina")}
-                      >
-                        <span className="text-[22px] font-semibold leading-6 tabular-nums text-[#d8fbff]" style={{ textShadow: "0 0 10px rgba(62,230,240,.6)" }}>
-                          {i + 1}
+          {/* Con el teclado, cada piso es un botón (no se ven: al tomar el foco aparece su cartel) */}
+          <ul className="sr-only">
+            {offices
+              .map((o, i) => ({ o, i }))
+              .reverse()
+              .map(({ o, i }) => (
+                <li key={o.key}>
+                  <button
+                    type="button"
+                    disabled={o.offline}
+                    onClick={() => onOpen(i)}
+                    onFocus={() => {
+                      setPointer(null);
+                      setHover(i);
+                    }}
+                    onBlur={() => setHover(null)}
+                  >
+                    {tr("Piso {n}: {name}. Entrar a esta oficina", { n: i + 1, name: o.name })}
+                  </button>
+                </li>
+              ))}
+          </ul>
+          {/* El cartel del piso por el que pasa el puntero: al lado del puntero, sin salirse de la pantalla */}
+          {fit && hover !== null && offices[hover]
+            ? (() => {
+                const o = offices[hover];
+                const f = info[hover] ?? null;
+                const anchor = floorAnchor(arts.building.atlas, hover);
+                const at = pointer ?? { x: anchor.x * fit.scale + fit.dx + 24, y: anchor.y * fit.scale + fit.dy };
+                const w = 240;
+                const left = Math.max(8, Math.min(at.x + 18, fit.w - w - 8));
+                const top = Math.max(8, Math.min(at.y + 18, fit.h - 92));
+                const dot = o.offline ? "#55606a" : f?.waiting ? "#f6c945" : f?.status === "done" ? "#3ee6f0" : "#3fd28a";
+                return (
+                  <div
+                    role="status"
+                    className="pointer-events-none absolute flex items-center gap-2.5 rounded-lg border border-[rgba(62,230,240,0.95)] bg-[rgba(4,14,24,0.94)] px-3 py-2"
+                    style={{ left, top, width: w, boxShadow: "0 0 24px rgba(62,230,240,0.25)" }}
+                  >
+                    <span className="text-[26px] font-semibold leading-7 tabular-nums text-[#d8fbff]" style={{ textShadow: "0 0 10px rgba(62,230,240,.6)" }}>
+                      {hover + 1}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-medium text-[#d8fbff]">{o.name}</span>
+                      <span className="flex items-center gap-1.5 text-[11px] text-[rgba(190,240,250,0.75)]">
+                        <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
+                        <span className="truncate">
+                          {o.offline ? tr("sin conexión") : f?.waiting ? tr("te espera") : f?.status === "done" ? tr("terminó") : f ? tr("{n} trabajando", { n: f.working }) : tr("en reposo")}
                         </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-[12px] font-medium text-[#d8fbff]">{o.name}</span>
-                          <span className="flex items-center gap-1.5 text-[10.5px] text-[rgba(190,240,250,0.7)]">
-                            <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
-                            <span className="truncate">
-                              {o.offline ? tr("sin conexión") : f?.waiting ? tr("te espera") : f?.status === "done" ? tr("terminó") : f ? tr("{n} trabajando", { n: f.working }) : tr("en reposo")}
-                            </span>
-                          </span>
-                          {f?.title && !o.offline ? <span className="block truncate text-[10.5px] text-[rgba(190,240,250,0.55)]">{f.title}</span> : null}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
-          )}
+                      </span>
+                      {f?.title && !o.offline ? <span className="block truncate text-[11px] text-[rgba(190,240,250,0.55)]">{f.title}</span> : null}
+                    </span>
+                  </div>
+                );
+              })()
+            : null}
           <div className="absolute bottom-3 right-3 flex gap-1.5">
             <button type="button" className={btn} onClick={() => zoomBy(1 / 1.25)} title={tr("Alejar")} aria-label={tr("Alejar")}>
               <Minus size={15} aria-hidden />
@@ -314,7 +329,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
               <Scan size={15} aria-hidden />
             </button>
           </div>
-          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(190,240,250,0.6)]">{tr("Tocá un piso para entrar a esa oficina · la rueda acerca, arrastrando se mueve")}</p>
+          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(190,240,250,0.6)]">{tr("Pasá por un piso para ver de quién es y tocalo para entrar · la rueda acerca, arrastrando se mueve")}</p>
         </>
       )}
     </div>

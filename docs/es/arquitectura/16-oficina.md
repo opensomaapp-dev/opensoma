@@ -95,9 +95,11 @@ volver a copiarlos. Por eso `lib/office/` no puede importar nada del panel. Las 
 
 Cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un **edificio en corte, un
 piso por oficina**: en cada piso se ve **su oficina de verdad** (la misma sala de la pantalla Oficina, viva, con sus
-puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el costado suben y bajan dos ascensores con
+puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el costado suben y bajan tres ascensores con
 la persona de cada oficina, con su nombre. Un piso que espera a una persona late en ámbar; uno sin conexión queda a
-oscuras. Tocando un piso, o su cartel (que también se alcanza con el teclado), se entra a esa oficina. Ocupa toda la
+oscuras. Entre la sala y los ascensores hay un hall: por ahí va la persona del ascensor a su oficina; en la planta
+baja entra y sale por dentro del edificio, sin pisar la vereda. Al pasar por un piso aparece su cartel (de quién es,
+cuántos trabajan, si te espera) y tocándolo se entra a esa oficina; con el teclado, cada piso es un botón. Ocupa toda la
 pantalla; la rueda acerca y aleja, arrastrando se mueve, y con doble clic vuelve a verse entero.
 
 **Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (tres oficinas inventadas; cada piso abre una oficina
@@ -111,7 +113,7 @@ Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
 | Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Dónde va cada cosa, qué piso se tocó y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
 | El dibujo: apila las piezas, pega en cada piso su oficina (`renderRoom` la dibuja con `drawOffice` en un lienzo aparte), el vidrio y los ascensores | `lib/office/building-draw.ts` |
-| El lienzo y los carteles de los pisos | `components/office/BuildingScene.tsx` |
+| El lienzo, el cartel del piso por el que se pasa, y el zoom | `components/office/BuildingScene.tsx` |
 
 Las piezas se renderizan todas con la misma cámara, y Blender deja anotado dónde cae el origen del modelo y cuánto
 mide una unidad hacia cada lado (`ejes`): el juego ubica todo con `project`, sin repetir la cuenta de la cámara. Las

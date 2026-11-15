@@ -98,9 +98,12 @@ again. That is why `lib/office/` cannot import anything from the panel. The phon
 
 When a project is worked on from several offices (one per PC), the game shows them as a **cutaway building, one floor
 per office**: each floor shows **its real office** (the same room as the Office screen, alive, with its workstations,
-its board and its team working, at half size), and on the side two lifts go up and down with each office's person,
-with their name. A floor waiting for a person pulses amber; an offline one stays dark. Clicking a floor, or its sign
-(also reachable with the keyboard), goes into that office. It fills the whole screen; the wheel zooms, dragging moves
+its board and its team working, at half size), and on the side three lifts go up and down with each office's person,
+with their name. A floor waiting for a person pulses amber; an offline one stays dark. Between the room and the lifts
+there is a hall: the person walks through it from the lift to their office; on the ground floor they get in and out
+from inside the building, without stepping on the pavement. Hovering a floor shows its sign (whose it is, how many are
+working, whether it is waiting for you) and clicking it goes into that office; with the keyboard, each floor is a
+button. It fills the whole screen; the wheel zooms, dragging moves
 it, and a double click shows it whole again.
 
 **For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: three invented offices; each floor
@@ -114,7 +117,7 @@ floors (what the Floors screen shows today with `components/floors/Building.tsx`
 | The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Where each thing goes, which floor was clicked and the building's life (lifts and people). No React | `lib/office/building.ts` |
 | The drawing: stacks the pieces, pastes each floor's office (`renderRoom` draws it with `drawOffice` on a separate canvas), the glass and the lifts | `lib/office/building-draw.ts` |
-| The canvas and the floors' signs | `components/office/BuildingScene.tsx` |
+| The canvas, the sign of the hovered floor, and the zoom | `components/office/BuildingScene.tsx` |
 
 All the pieces are rendered with the same camera, and Blender writes down where the model's origin falls and how much
 a unit measures towards each side (`ejes`): the game places everything with `project`, without repeating the

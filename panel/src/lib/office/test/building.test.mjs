@@ -13,7 +13,7 @@ const centerOf = (i) => project(A, { x: 0.5, y: -A.medidas.fondo / 2, z: floorZ(
 
 test("el arte del edificio trae sus cuatro piezas y las medidas del modelo", () => {
   for (const name of ["base", "piso", "techo", "cabina"]) assert.ok(A.piezas[name].w > 0 && A.piezas[name].h > 0, name);
-  assert.equal(A.medidas.cabinasY.length, 2, "dos ascensores");
+  assert.equal(A.medidas.cabinasY.length, 3, "tres ascensores");
   // Los ejes de la vista del juego: X e Y a 2:1, Z hacia arriba
   assert.equal(A.ejes.x[0], 16);
   assert.ok(Math.abs(A.ejes.x[1] - 8) < 0.01 && Math.abs(A.ejes.y[1] + 8) < 0.01);
@@ -46,7 +46,8 @@ test("en cada piso entra justa la sala de la Oficina: la vista del edificio y la
   const { gx, gy } = world.room;
   const [sx, sy, scale] = A.medidas.sala;
   assert.deepEqual([gx, gy], [sx, sy]);
-  assert.ok(Math.abs(A.medidas.ancho - gx * scale) < 1e-9 && Math.abs(A.medidas.fondo - gy * scale) < 1e-9);
+  // A lo ancho sobra el hall de los ascensores; de fondo, justo
+  assert.ok(A.medidas.ancho > gx * scale + 2 && Math.abs(A.medidas.fondo - gy * scale) < 1e-9);
   for (const i of [0, 2]) {
     const place = roomPlace(A, i, gx, gy);
     assert.equal(place.scale, scale);
@@ -58,7 +59,7 @@ test("en cada piso entra justa la sala de la Oficina: la vista del edificio y la
     }
   }
   // Una sala más grande que el piso se achica hasta entrar
-  const big = roomPlace(A, 0, gx * 2, gy);
+  const big = roomPlace(A, 0, gx, gy * 2);
   assert.equal(big.scale, scale / 2);
 });
 

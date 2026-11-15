@@ -194,7 +194,8 @@ function spots(a: BuildingAtlas, p: Person) {
     cabinUp: { x: m.cabinaX, y: cy, z },
     // (bien adentro: los rieles del ascensor van por fuera y no tienen que quedar detrás de la persona)
     door: { x: m.ancho / 2 - 0.9, y: cy, z },
-    seat: { x: m.ancho / 2 - 2.2, y: cy, z },
+    // Hasta el borde de su sala (el hall queda entre la sala y los ascensores); adentro la muestra su oficina
+    seat: { x: -m.ancho / 2 + m.sala[0] * m.sala[2] - 0.3, y: cy * 0.4, z },
   };
 }
 
