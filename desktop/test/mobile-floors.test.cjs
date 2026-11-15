@@ -1,0 +1,62 @@
+// La pantalla Pisos del celular arma el edificio con `mobile/app/src/lib/floors.ts` (TypeScript sin nada de React
+// Native: node lo carga tal cual). Se prueba acá porque la app del celular no tiene su propio corredor de pruebas.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const load = () => import(pathToFileURL(path.join(__dirname, "..", "..", "mobile", "app", "src", "lib", "floors.ts")).href);
+const project = (id, shared, current = [], attention = []) => ({ id, name: "turnos", shared: shared ? { id: shared, repo: "github.com/acme/turnos" } : null, current, attention });
+const run = (id, status, extra = {}) => ({ id, title: `Sesión ${id}`, team: "construccion", status, startedAt: "2026-11-15T10:00:00.000Z", tasksDone: 1, tasksRunning: 1, tasksTotal: 4, working: [], ...extra });
+
+test("el edificio del celular: un piso por PC vinculada, el mismo proyecto reconocido por su repositorio", async () => {
+  const { buildLevels, pickProject } = await load();
+  const sources = [
+    { pc: "pc-linux", name: "PC-LINUX", online: true, items: [project("x9", "otro-repo"), project("b2", "repo-1", [run("r2", "waiting_approval")])], health: { version: "1.4.0" } },
+    { pc: "pc-a", name: "PC-A", online: true, items: [project("a1", "repo-1", [run("r1", "running", { roles: [{ id: "dev", tool: "codex" }] })])], health: { version: "1.4.0" } },
+    { pc: "pc-vieja", name: "PC-VIEJA", online: true, items: [project("c3", null)] },
+    { pc: "pc-off", name: "PC-OFF", online: false, items: null, error: "La PC no está conectada" },
+  ];
+  // El proyecto de la PC que se mira: el elegido en el celular; sin elegir, el que tiene trabajo
+  const mine = pickProject(sources[1].items, "a1");
+  assert.equal(mine.id, "a1");
+  assert.equal(pickProject([project("z", "r"), project("y", "r", [run("r9", "running")])], null).id, "y");
+  assert.equal(pickProject(null, "a1"), null);
+
+  const tasks = [
+    { id: "P-1", title: "Backend", status: "doing", claim: { floor: "PC-A", run: "r1" } },
+    { id: "P-2", title: "Frontend", status: "doing", claim: { floor: "PC-LINUX", run: "r2" } },
+    { id: "P-3", title: "Pruebas", status: "todo", waitingFor: ["P-1"] },
+  ];
+  const levels = buildLevels("pc-a", mine, sources, tasks);
+  assert.deepEqual(levels.map((l) => [l.number, l.name, l.state, l.project?.id ?? null, l.tasks.map((t) => t.id), l.version]), [
+    [1, "PC-A", "working", "a1", ["P-1"], "1.4.0"],
+    [2, "PC-LINUX", "waiting", "b2", ["P-2"], "1.4.0"],
+    [3, "PC-VIEJA", "none", null, [], null],
+    [4, "PC-OFF", "offline", null, [], null],
+  ]);
+  assert.equal(levels[3].error, "La PC no está conectada");
+  // Sin repositorio remoto el proyecto no se reconoce en otra PC: se ve solo en la que se mira
+  const local = buildLevels("pc-vieja", sources[2].items[0], sources, []);
+  assert.deepEqual(local.map((l) => [l.name, l.state]), [["PC-VIEJA", "idle"], ["PC-A", "none"], ["PC-LINUX", "none"], ["PC-OFF", "offline"]]);
+});
+
+test("la planta baja del celular: el tablero del proyecto en números, lo que se puede empezar y lo frenado", async () => {
+  const { boardSummary, versionsOf } = await load();
+  const board = {
+    shared: true,
+    offline: false,
+    costs: { usd: 3.5 },
+    tasks: [
+      { id: "P-1", title: "Backend", status: "done" },
+      { id: "P-2", title: "Frontend", status: "doing", claim: { floor: "PC-A", run: "r" }, stalled: { text: "dev sin cupo hasta las 18:00" } },
+      { id: "P-3", title: "Pruebas", status: "todo", waitingFor: ["P-2"] },
+      { id: "P-4", title: "Docs", status: "todo", waitingFor: [] },
+    ],
+  };
+  const g = boardSummary(board);
+  assert.deepEqual([g.todo, g.doing.map((t) => t.id), g.done, g.ready.map((t) => t.id), g.stalled.map((t) => t.id), g.usd], [2, ["P-2"], 1, ["P-4"], ["P-2"], 3.5]);
+  assert.deepEqual(boardSummary(null), { todo: 0, doing: [], done: 0, ready: [], stalled: [], usd: 0 });
+  assert.deepEqual(boardSummary({ shared: false, offline: false, tasks: board.tasks }).todo, 0, "sin repositorio remoto no hay tablero");
+  assert.deepEqual(versionsOf([{ version: "1.4.0" }, { version: null }, { version: "1.3.9" }, { version: "1.4.0" }]), ["1.3.9", "1.4.0"]);
+});

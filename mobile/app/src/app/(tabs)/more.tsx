@@ -136,7 +136,8 @@ export default function Mas() {
         <View style={{ flexDirection: 'row', gap: Space.md }}>
           {/* Tu equipo trabajando como robots: el celular se pone de costado */}
           <Shortcut icon="business" title="Oficina" colors={[C.cyan, C.brand]} onPress={() => router.push('/office')} />
-          <View style={{ flex: 1 }} />
+          {/* El proyecto en todas tus PCs, como un edificio, con el tablero que comparten */}
+          <Shortcut icon="layers" title="Pisos" colors={G.attention} onPress={() => router.push('/floors')} />
         </View>
       </Appear>
 

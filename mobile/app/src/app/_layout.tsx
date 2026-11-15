@@ -91,6 +91,7 @@ function Nav() {
         <Stack.Screen name="sessions" options={{ title: 'Sesiones' }} />
         <Stack.Screen name="consumption/index" options={{ title: 'Consumo de IA' }} />
         <Stack.Screen name="tools" options={{ title: 'Herramientas de IA' }} />
+        <Stack.Screen name="floors" options={{ title: 'Pisos' }} />
         {/* El juego: a pantalla completa y con el celular de costado */}
         <Stack.Screen name="office" options={{ headerShown: false, orientation: 'landscape', statusBarHidden: true, navigationBarHidden: true, animation: 'fade', contentStyle: { backgroundColor: '#0b1220' } }} />
       </Stack.Protected>
