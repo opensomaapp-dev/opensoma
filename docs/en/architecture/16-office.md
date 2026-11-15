@@ -108,7 +108,7 @@ it, and a double click shows it whole again.
 
 **For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: five invented offices; each floor
 opens a sample office and "Volver al edificio", Back to the building, returns; each floor runs the demo's invented
-session from a different moment). Still to do: connect it to the real
+session at a different moment, with the team standing still). Still to do: connect it to the real
 floors (what the Floors screen shows today with `components/floors/Building.tsx`) and take it to the phone.
 
 | What | Where |
@@ -137,6 +137,12 @@ blender --background --python src/lib/office/art/blender/edificio.py
 ```bash
 node src/lib/office/art/building.mjs
 ```
+
+**Light on purpose.** Drawing and advancing several whole offices on every frame was very slow. In the building the
+agents stay still, scattered at random around their room (`scatterTeam`, with a repeatable random), and each room is
+redrawn one at a time and a few times per second: enough for the workstation screens and the wall panels to move. On
+every frame only the light part is animated: the lifts with their people. **This PC's floor is lit** (`mine`) and
+the others are darker; hovering one brightens it. In the demo, which floor each office lands on changes every time.
 
 A called cabin waits for whoever called it (`calledBy`): otherwise, with two people on the same lift, one took it
 away before the other got in.

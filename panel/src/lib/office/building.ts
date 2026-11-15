@@ -42,7 +42,56 @@ export type BuildingOffice = {
   person: string;
   /** Sin conexión: el piso queda a oscuras y no se entra. */
   offline?: boolean;
+  /** Es la oficina de esta PC: su piso va iluminado y los demás, más oscuros. */
+  mine?: boolean;
 };
+
+/** Un azar que se puede repetir (con la misma semilla da siempre lo mismo): para que cada oficina quede como estaba. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Lo mínimo de una oficina que hace falta para repartir a su equipo por la sala. */
+type RoomLike = {
+  room: { gx: number; gy: number; furniture: { box: { x: number; y: number; w: number; h: number } }[] };
+  desks: { x: number; y: number }[];
+  actors: { x: number; y: number; state: string; away: boolean; path: unknown[]; plan: unknown[]; bubble: unknown; carrying: string | null; asking: number }[];
+};
+
+/**
+ * Deja al equipo de una oficina **quieto, repartido al azar por su sala**: en el edificio no se anima a los agentes
+ * (con varias oficinas a la vez era muy lento); se ven dónde quedaron y lo que se mueve son las pantallas. Cada uno
+ * va a una baldosa libre (lejos de las paredes, fuera de los muebles y de los puestos, sin encimarse con otro) y la
+ * mitad, más o menos, queda trabajando (su puesto, encendido).
+ */
+export function scatterTeam(world: RoomLike, rand: () => number) {
+  const { gx, gy, furniture } = world.room;
+  const taken: { x: number; y: number }[] = [];
+  const free = (x: number, y: number) =>
+    !furniture.some((f) => x > f.box.x - 1 && x < f.box.x + f.box.w + 1 && y > f.box.y - 1 && y < f.box.y + f.box.h + 1) &&
+    !world.desks.some((d) => Math.abs(d.x + 1 - x) < 1.6 && Math.abs(d.y + 1 - y) < 1.6) &&
+    !taken.some((p) => Math.hypot(p.x - x, p.y - y) < 1.4);
+  for (const a of world.actors) {
+    let spot = { x: 2 + rand() * (gx - 4), y: 2 + rand() * (gy - 4) };
+    for (let i = 0; i < 40 && !free(spot.x, spot.y); i++) spot = { x: 2 + rand() * (gx - 4), y: 2 + rand() * (gy - 4) };
+    taken.push(spot);
+    a.x = spot.x;
+    a.y = spot.y;
+    a.path = [];
+    a.plan = [];
+    a.bubble = null;
+    a.carrying = null;
+    a.asking = 0;
+    a.away = false;
+    a.state = rand() < 0.55 ? "work" : "idle";
+  }
+}
 
 export type Vec3 = { x: number; y: number; z: number };
 export type Point = { x: number; y: number };

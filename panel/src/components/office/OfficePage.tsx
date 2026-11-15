@@ -119,16 +119,21 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const effective = noRuns && mode !== "demo" ? "vivo" : mode;
   // En el edificio no hay una oficina abierta: no corre ninguna sesión de muestra por detrás
   const inTower = effective === "demo" && tower && floorOpen === null && !showNew;
-  const demoOffices = useMemo<BuildingOffice[]>(
-    () => [
-      { key: "a", name: tr("Oficina de Ana"), person: "Ana" },
+  // (en orden al azar: en qué piso cae cada oficina cambia cada vez; la de Ana hace de «esta PC», la iluminada)
+  const [demoOffices] = useState<BuildingOffice[]>(() => {
+    const list: BuildingOffice[] = [
+      { key: "a", name: tr("Oficina de Ana"), person: "Ana", mine: true },
       { key: "b", name: tr("Oficina de Bruno"), person: "Bruno" },
       { key: "c", name: tr("Oficina de Carla"), person: "Carla" },
       { key: "d", name: tr("Oficina de Dana"), person: "Dana" },
       { key: "e", name: tr("Oficina de Emilio"), person: "Emilio" },
-    ],
-    [],
-  );
+    ];
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  });
   const source: OfficeSource | null = showNew || inTower
     ? null
     : effective === "demo"

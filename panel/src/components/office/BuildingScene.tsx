@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { createBuilding, floorAt, sceneBounds, stepBuilding, type BuildingOffice, type BuildingState } from "@/lib/office/building";
+import { createBuilding, floorAt, scatterTeam, sceneBounds, seeded, stepBuilding, type BuildingOffice, type BuildingState } from "@/lib/office/building";
 import { drawBuilding, floorAnchor, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
-import { applyEvent, createWorld, replayDelay, settle, tick, type OfficeWorld } from "@/lib/office/engine";
+import { applyEvent, createWorld, settle, type OfficeWorld } from "@/lib/office/engine";
 import { loadArt, type Art } from "@/lib/office/sprites";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
@@ -20,7 +20,12 @@ import { Cargando } from "./Loading";
  *
  * El modelo está hecho en Blender (`lib/office/art/blender/edificio.py`); qué va dónde y cómo se mueve, en
  * `lib/office/building.ts`; el dibujo, en `building-draw.ts`. Acá está el lienzo y, por ahora, las oficinas de
- * muestra: cada piso corre la sesión inventada de la demo desde un momento distinto.
+ * muestra: cada piso es la sesión inventada de la demo en un momento distinto.
+ *
+ * **Liviano a propósito.** Dibujar y hacer avanzar cinco oficinas enteras en cada cuadro era muy lento. Por eso en el
+ * edificio los agentes quedan quietos, repartidos al azar por su sala (`scatterTeam`), y cada sala se redibuja de a
+ * una y pocas veces por segundo (`ROOM_EVERY_MS`): alcanza para que se muevan las pantallas de los puestos y los
+ * cuadros de la pared. En cada cuadro solo se anima lo liviano: los ascensores con sus personas.
  */
 
 /** En qué momento de la sesión de muestra arranca cada piso (cuántos eventos ya pasaron), así no hacen todos lo mismo. */
@@ -30,36 +35,18 @@ const ZOOM_MAX = 4;
 type Fit = { scale: number; dx: number; dy: number; w: number; h: number };
 type FloorInfo = { status: string; working: number; waiting: boolean; title: string };
 
-/** Una oficina de muestra: la sesión de la demo, ya empezada, que sigue sola y vuelve a empezar cuando termina. */
-function playDemo(index: number, onWorld: (w: OfficeWorld) => void): () => void {
-  let stopped = false;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const start = (skip: number) => {
-    const { run, events } = demoRun();
-    const world = createWorld({ ...run, id: `edificio-${index}` });
-    const from = Math.min(skip, events.length - 1);
-    for (let i = 0; i < from; i++) applyEvent(world, events[i], { instant: true });
-    // Lo que se aplicó de una queda en su lugar: nadie cruza la sala corriendo al abrir
-    settle(world);
-    onWorld(world);
-    let i = from;
-    const next = () => {
-      if (stopped) return;
-      if (i >= events.length) {
-        timer = setTimeout(() => start(0), 9000);
-        return;
-      }
-      applyEvent(world, events[i]);
-      i++;
-      timer = setTimeout(next, i < events.length ? replayDelay(events[i - 1].at, events[i].at, events[i].type, 1) : 0);
-    };
-    timer = setTimeout(next, 600);
-  };
-  start(DEMO_START[index % DEMO_START.length]);
-  return () => {
-    stopped = true;
-    if (timer) clearTimeout(timer);
-  };
+/** Cada cuánto se redibuja una sala (de a una por vez, en ronda): con cinco pisos, cada una unas 2 o 3 veces por segundo. */
+const ROOM_EVERY_MS = 80;
+
+/** Una oficina de muestra: la sesión de la demo en un momento dado (su pizarrón, sus pantallas), con el equipo quieto y repartido por la sala. */
+function demoWorld(index: number, seed: number): OfficeWorld {
+  const { run, events } = demoRun();
+  const world = createWorld({ ...run, id: `edificio-${index}` });
+  const upTo = Math.min(DEMO_START[index % DEMO_START.length], events.length - 1);
+  for (let i = 0; i < upTo; i++) applyEvent(world, events[i], { instant: true });
+  settle(world);
+  scatterTeam(world, seeded(seed + index * 7919));
+  return world;
 }
 
 export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOffice[]; onOpen: (index: number) => void; label: string }) {
@@ -96,21 +83,11 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
   }, []);
 
   const n = offices.length;
-  // Las oficinas de muestra de cada piso
+  // Las oficinas de muestra de cada piso: se arman una vez (cada vez que se abre el edificio, con otro azar)
   useEffect(() => {
-    worlds.current = Array.from({ length: n }, () => null);
-    const stops = Array.from({ length: n }, (_, i) => playDemo(i, (w) => (worlds.current[i] = w)));
-    const read = () =>
-      setInfo(
-        worlds.current.map((w) =>
-          w ? { status: w.status, working: w.actors.filter((a) => a.state === "work" && !a.away).length, waiting: w.status === "waiting_approval" || w.questions > 0, title: w.title } : null,
-        ),
-      );
-    const id = setInterval(read, 700);
-    return () => {
-      clearInterval(id);
-      stops.forEach((stop) => stop());
-    };
+    const seed = Math.floor(Math.random() * 1e9);
+    worlds.current = Array.from({ length: n }, (_, i) => demoWorld(i, seed));
+    setInfo(worlds.current.map((w) => (w ? { status: w.status, working: w.actors.filter((a) => a.state === "work" && !a.away).length, waiting: w.status === "waiting_approval" || w.questions > 0, title: w.title } : null)));
   }, [n]);
 
   useEffect(() => {
@@ -157,6 +134,10 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
     canvas.addEventListener("wheel", onWheel, { passive: false });
     let raf = 0;
     let last = performance.now();
+    // Qué sala toca redibujar y cuándo se hizo la última; con qué medida se dibujó cada una
+    let turn = 0;
+    let lastRoom = -Infinity;
+    const drawnAt: number[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const ctx = canvas.getContext("2d");
@@ -170,17 +151,29 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
       // La oficina de cada piso, dibujada a la medida en que se va a ver
       const px = Math.min(3, Math.max(0.5, a.medidas.sala[2] * f.scale * dpr));
       const waiting: boolean[] = [];
-      worlds.current.forEach((w, i) => {
+      const all = worlds.current;
+      all.forEach((w, i) => {
         if (!w) return;
-        tick(w, ms);
-        shots[i] = renderRoom(shots[i], w, arts.office, px);
+        // El reloj de la sala avanza (para sus pantallas), pero nadie camina: no se llama a `tick`
+        w.t += ms;
         waiting[i] = w.status === "waiting_approval" || w.questions > 0;
       });
+      // Una sala por vez, en ronda. Las que todavía no se dibujaron (o cambiaron mucho de medida, al acercar) van primero
+      const stale = all.findIndex((w, i) => w && (!shots[i] || Math.abs((drawnAt[i] ?? 0) - px) > px * 0.25));
+      if (all.length && (stale >= 0 || now - lastRoom >= ROOM_EVERY_MS)) {
+        const i = stale >= 0 ? stale : turn++ % all.length;
+        const w = all[i];
+        if (w) {
+          shots[i] = renderRoom(shots[i], w, arts.office, stale >= 0 ? px : (drawnAt[i] ?? px));
+          drawnAt[i] = stale >= 0 ? px : (drawnAt[i] ?? px);
+          lastRoom = now;
+        }
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(f.scale * dpr, 0, 0, f.scale * dpr, f.dx * dpr, f.dy * dpr);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
+      ctx.imageSmoothingQuality = "medium";
       drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: live.current.hover, waiting });
     };
     raf = requestAnimationFrame(frame);

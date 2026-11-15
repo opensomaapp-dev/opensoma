@@ -104,7 +104,7 @@ pantalla; la rueda acerca y aleja, arrastrando se mueve, y con doble clic vuelve
 
 **Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (cinco oficinas inventadas; cada piso abre una oficina
 de muestra y «Volver al edificio» regresa; en cada piso corre la sesión inventada de la demo desde un momento
-distinto). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
+distinto, con el equipo quieto). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
 Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
 
 | Qué | Dónde |
@@ -133,6 +133,13 @@ blender --background --python src/lib/office/art/blender/edificio.py
 ```bash
 node src/lib/office/art/building.mjs
 ```
+
+**Liviano a propósito.** Dibujar y hacer avanzar varias oficinas enteras en cada cuadro era muy lento. En el edificio
+los agentes quedan quietos, repartidos al azar por su sala (`scatterTeam`, con un azar que se puede repetir), y cada
+sala se redibuja de a una y pocas veces por segundo: alcanza para que se muevan las pantallas de los puestos y los
+cuadros de la pared. En cada cuadro solo se anima lo liviano: los ascensores con sus personas. **El piso de esta PC
+va iluminado** (`mine`) y los demás, más oscuros; al pasar por uno se aclara. En la demo, en qué piso cae cada oficina
+cambia cada vez.
 
 Una cabina llamada espera a quien la llamó (`calledBy`): si no, con dos personas en el mismo ascensor una se la
 llevaba a la otra antes de que subiera.

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./ts-ext.mjs", import.meta.url);
-const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, riderAlpha, roomPlace, sceneBounds, stepBuilding } = await import("../building.ts");
+const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, stepBuilding } = await import("../building.ts");
 const { createWorld } = await import("../engine.ts");
 const { iso } = await import("../draw.ts");
 const { BUILDING: A } = await import("../art/building-atlas.ts");
@@ -61,6 +61,31 @@ test("en cada piso entra justa la sala de la Oficina: la vista del edificio y la
   // Una sala más grande que el piso se achica hasta entrar
   const big = roomPlace(A, 0, gx, gy * 2);
   assert.equal(big.scale, scale / 2);
+});
+
+test("en el edificio el equipo queda quieto, repartido al azar por su sala (y con la misma semilla, igual)", () => {
+  const make = () => createWorld({ id: "r", roles: Array.from({ length: 7 }, (_, i) => ({ id: `rol-${i}`, tool: "codex" })), tasks: {} });
+  const a = make();
+  const b = make();
+  const c = make();
+  scatterTeam(a, seeded(42));
+  scatterTeam(b, seeded(42));
+  scatterTeam(c, seeded(43));
+  const where = (w) => w.actors.map((x) => [x.x, x.y, x.state]);
+  assert.deepEqual(where(a), where(b), "la misma semilla deja a todos en el mismo lugar");
+  assert.notDeepEqual(where(a), where(c), "otra semilla, otro reparto");
+  const { gx, gy, furniture } = a.room;
+  for (const x of a.actors) {
+    // Dentro de la sala, lejos de las paredes, y quieto
+    assert.ok(x.x >= 2 && x.x <= gx - 2 && x.y >= 2 && x.y <= gy - 2);
+    assert.equal(x.path.length, 0);
+    assert.equal(x.away, false);
+    assert.ok(x.state === "work" || x.state === "idle");
+    // Fuera de los muebles
+    assert.ok(!furniture.some((f) => x.x > f.box.x && x.x < f.box.x + f.box.w && x.y > f.box.y && x.y < f.box.y + f.box.h));
+  }
+  // Nadie encima de otro
+  for (let i = 0; i < a.actors.length; i++) for (let j = i + 1; j < a.actors.length; j++) assert.ok(Math.hypot(a.actors[i].x - a.actors[j].x, a.actors[i].y - a.actors[j].y) >= 1);
 });
 
 test("la vida del edificio: cada persona sube a su piso en ascensor y vuelve a bajar, sin compartir cabina", () => {

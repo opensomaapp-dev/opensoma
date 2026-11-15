@@ -159,6 +159,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const a = b.atlas;
   const m = a.medidas;
   const n = offices.length;
+  // Si se sabe cuál es la oficina de esta PC, su piso va iluminado y los demás, más oscuros
+  const anyMine = offices.some((o) => o.mine);
   // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
   const small = m.sala[2] * 1.2;
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
@@ -195,10 +197,20 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const hover = view.hover === i;
     const waiting = Boolean(view.waiting[i]) && !off;
     const pulse = 0.5 + 0.5 * Math.sin(t / 380);
+    const dim = anyMine && !office.mine;
     for (const f of [faces.front, faces.side]) {
       path(ctx, f);
-      ctx.fillStyle = off ? "rgba(2, 5, 10, 0.7)" : `rgba(${CYAN}, ${hover ? 0.12 : 0.035})`;
+      // Sin conexión, a oscuras; el de otra PC, apagado (se aclara al pasar por él); el de esta, con su luz
+      ctx.fillStyle = off ? "rgba(2, 5, 10, 0.78)" : dim ? `rgba(2, 6, 14, ${hover ? 0.18 : 0.52})` : `rgba(${CYAN}, ${hover ? 0.12 : office.mine ? 0.06 : 0.035})`;
       ctx.fill();
+      if (office.mine && !off && !waiting) {
+        ctx.strokeStyle = `rgba(${CYAN}, ${hover ? 1 : 0.75})`;
+        ctx.lineWidth = 1.4;
+        ctx.shadowColor = `rgba(${CYAN}, 0.9)`;
+        ctx.shadowBlur = 5;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
       if (waiting) {
         ctx.strokeStyle = `rgba(${AMBER}, ${0.35 + 0.6 * pulse})`;
         ctx.lineWidth = 1.2;
