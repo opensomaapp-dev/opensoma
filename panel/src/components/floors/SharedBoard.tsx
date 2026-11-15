@@ -473,7 +473,7 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
               ) : null}
               {task.spent?.usd || task.budgetUsd ? (
                 <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetUsd && (task.spent?.usd ?? 0) >= task.budgetUsd ? "border-danger text-danger" : "border-line text-ink-muted")}>
-                  {task.budgetUsd ? tr("Gastó {spent} de {cap}", { spent: usd(task.spent?.usd ?? 0), cap: usd(task.budgetUsd) }) : tr("Gastó {spent}", { spent: usd(task.spent?.usd ?? 0) })}
+                  {!task.spent?.usd ? tr("Tope {cap}", { cap: usd(task.budgetUsd ?? 0) }) : task.budgetUsd ? tr("Gastó {spent} de {cap}", { spent: usd(task.spent.usd), cap: usd(task.budgetUsd) }) : tr("Gastó {spent}", { spent: usd(task.spent.usd) })}
                 </span>
               ) : null}
               {task.stalled ? (
