@@ -127,6 +127,10 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       { key: "c", name: tr("Oficina de Carla"), person: "Carla" },
       { key: "d", name: tr("Oficina de Dana"), person: "Dana" },
       { key: "e", name: tr("Oficina de Emilio"), person: "Emilio" },
+      { key: "f", name: tr("Oficina de Fede"), person: "Fede" },
+      { key: "g", name: tr("Oficina de Gina"), person: "Gina" },
+      { key: "h", name: tr("Oficina de Hugo"), person: "Hugo" },
+      { key: "i", name: tr("Oficina de Inés"), person: "Inés" },
     ];
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));

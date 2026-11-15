@@ -103,7 +103,7 @@ baja entra y sale por dentro del edificio, sin pisar la vereda. Al pasar por una
 cuántos trabajan, si te espera) y tocándola se entra; con el teclado, cada oficina es un botón. Ocupa toda la
 pantalla; la rueda acerca y aleja, arrastrando se mueve, y con doble clic vuelve a verse entero.
 
-**Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (cinco oficinas inventadas; cada piso abre una oficina
+**Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (nueve oficinas inventadas; cada piso abre una oficina
 de muestra y «Volver al edificio» regresa; en cada piso corre la sesión inventada de la demo desde un momento
 distinto, con el equipo quieto). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
 Pisos con `components/floors/Building.tsx`) y llevarlo al celular.

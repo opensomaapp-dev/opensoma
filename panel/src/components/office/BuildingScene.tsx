@@ -29,14 +29,14 @@ import { Cargando } from "./Loading";
  */
 
 /** En qué momento de la sesión de muestra arranca cada piso (cuántos eventos ya pasaron), así no hacen todos lo mismo. */
-const DEMO_START = [46, 12, 78, 30, 60];
+const DEMO_START = [46, 12, 78, 30, 60, 22, 90, 54, 70, 38];
 const ZOOM_MAX = 4;
 
 type Fit = { scale: number; dx: number; dy: number; w: number; h: number };
 type FloorInfo = { status: string; working: number; waiting: boolean; title: string };
 
-/** Cada cuánto se redibuja una sala (de a una por vez, en ronda): con cinco pisos, cada una unas 2 o 3 veces por segundo. */
-const ROOM_EVERY_MS = 80;
+/** Cada cuánto se redibuja una sala (de a una por vez, en ronda): con nueve oficinas, cada una unas 2 veces por segundo. */
+const ROOM_EVERY_MS = 55;
 
 /** Una oficina de muestra: la sesión de la demo en un momento dado (su pizarrón, sus pantallas), con el equipo quieto y repartido por la sala. */
 function demoWorld(index: number, seed: number): OfficeWorld {
