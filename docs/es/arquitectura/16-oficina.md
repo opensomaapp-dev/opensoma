@@ -103,10 +103,21 @@ baja entra y sale por dentro del edificio, sin pisar la vereda. Al pasar por una
 cuántos trabajan, si te espera) y tocándola se entra; con el teclado, cada oficina es un botón. Ocupa toda la
 pantalla; la rueda acerca y aleja, arrastrando se mueve, y con doble clic vuelve a verse entero.
 
-**Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (nueve oficinas inventadas; cada piso abre una oficina
-de muestra y «Volver al edificio» regresa; en cada piso corre la sesión inventada de la demo desde un momento
-distinto, con el equipo quieto). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
-Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
+**Cuándo aparece.** Si el proyecto está en dos o más PCs, la Oficina arranca en el edificio, con **las oficinas de
+verdad**: un ala por PC (esta primero, siempre en el mismo lugar; las demás por nombre), con su equipo (los que
+trabajan, sentados en su puesto; el resto, repartido por la sala), si te espera, y a oscuras si no está conectada.
+Tocando la de esta PC se entra a la Oficina de siempre; la de otra se mira por el puente, en su sesión en curso. El
+botón **Edificio** vuelve. Con un enlace a una sesión (o a otra PC) se va derecho a esa oficina. Con una sola PC no
+cambia nada. Lo de las otras PCs llega resumido y cada tanto: por eso ahí nadie camina.
+
+**La planta baja es la recepción del proyecto.** En la vereda están los **frentes del tablero del proyecto**, un cubo
+por cada uno: encendido el que se puede empezar, apagado el que espera a otro, ámbar el que tiene una oficina y verde
+el terminado. Tocando uno se abre su ficha (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
+sesión**, que es el mismo lanzamiento que el de Pisos (`/sessions?tarea=<id>`).
+
+La **demo** sigue estando (Oficina → Demo → **Varias oficinas**): nueve oficinas inventadas, para mostrarlo sin otras
+PCs. Falta: que los viajes del ascensor signifiquen algo (una sesión que arranca, un frente que termina), reemplazar
+el edificio plano de la pantalla Pisos (`components/floors/Building.tsx`) y llevarlo al celular.
 
 | Qué | Dónde |
 |-----|-------|
@@ -114,7 +125,8 @@ Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
 | Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Dónde va cada cosa (`slotOf`: el piso y el ala de cada oficina), qué oficina se tocó (`officeAt`) y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
 | El dibujo: apila las piezas, pega en cada piso su oficina (`renderRoom` la dibuja con `drawOffice` en un lienzo aparte), el vidrio y los ascensores | `lib/office/building-draw.ts` |
-| El lienzo, el cartel del piso por el que se pasa, y el zoom | `components/office/BuildingScene.tsx` |
+| El lienzo, el cartel de la oficina o del frente por el que se pasa, y el zoom | `components/office/BuildingScene.tsx` |
+| Este proyecto en todas las PCs (qué oficinas lo tienen, qué hace cada una, el tablero): lo mismo que lee Pisos | `lib/hooks/use-project-building.ts` |
 
 Las piezas se renderizan todas con la misma cámara, y Blender deja anotado dónde cae el origen del modelo y cuánto
 mide una unidad hacia cada lado (`ejes`): el juego ubica todo con `project`, sin repetir la cuenta de la cámara. Las

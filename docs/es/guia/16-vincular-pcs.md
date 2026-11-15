@@ -245,6 +245,18 @@ lo guarda entero.
 Además, la actividad de cada sesión dice **quién** hizo cada cosa (lanzarla, aprobar, pedir cambios, detenerla) y
 desde dónde: la PC, el celular u otra PC.
 
+### El edificio del proyecto (en la Oficina)
+
+Cuando el proyecto está en dos o más PCs, la pantalla **Oficina** arranca mostrando un edificio: cada PC es una
+oficina, con su equipo adentro. La tuya está iluminada; las demás, más oscuras. Las que esperan a una persona laten
+en ámbar y las que no están conectadas quedan a oscuras.
+
+- **Pasá el puntero por una oficina** para ver de quién es, cuántos trabajan y qué frente tiene.
+- **Tocá una oficina** para entrar: la tuya es tu Oficina de siempre; la de otra PC se puede mirar.
+- **En la planta baja están los frentes del proyecto**, un cubo por cada uno. Los encendidos se pueden empezar: tocá
+  uno y apretá **Lanzar sesión**. Los apagados esperan a otro frente.
+- **Edificio** (arriba) vuelve al edificio desde cualquier oficina.
+
 ### En el celular
 
 En la app, **Más → Pisos**: el proyecto como un edificio, con un piso por cada PC que tenés vinculada al celular y que

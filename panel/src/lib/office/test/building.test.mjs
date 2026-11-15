@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./ts-ext.mjs", import.meta.url);
-const { boxOutline, createBuilding, floorsFor, floorZ, groundZ, officeAt, officeFaces, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, wingX } = await import("../building.ts");
+const { boxOutline, createBuilding, floorsFor, floorZ, frontAt, frontCapacity, frontSpot, FRONT_SIZE, groundZ, officeAt, officeFaces, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, wingX } =
+  await import("../building.ts");
 const { createWorld } = await import("../engine.ts");
 const { iso } = await import("../draw.ts");
 const { BUILDING: A } = await import("../art/building-atlas.ts");
@@ -109,6 +110,49 @@ test("en el edificio el equipo queda quieto, repartido al azar por su sala (y co
   }
   // Nadie encima de otro
   for (let i = 0; i < a.actors.length; i++) for (let j = i + 1; j < a.actors.length; j++) assert.ok(Math.hypot(a.actors[i].x - a.actors[j].x, a.actors[i].y - a.actors[j].y) >= 1);
+});
+
+test("con el equipo de verdad: los que trabajan van sentados en su puesto y el resto descansa por la sala", () => {
+  const world = createWorld({ id: "r", roles: ["lider", "dev-a", "dev-b", "tester", "revisor"].map((id) => ({ id, tool: "codex" })), tasks: {} });
+  scatterTeam(world, seeded(7), new Set(["dev-a", "tester"]));
+  for (const a of world.actors) {
+    const seat = world.desks[a.desk].seat;
+    if (a.role === "dev-a" || a.role === "tester") {
+      assert.equal(a.state, "work");
+      assert.deepEqual([a.x, a.y], [seat.x, seat.y], `${a.role} está en su puesto`);
+    } else {
+      assert.equal(a.state, "idle", `${a.role} descansa`);
+      assert.notDeepEqual([a.x, a.y], [seat.x, seat.y]);
+    }
+  }
+  // Sin nadie trabajando, todos descansan
+  const quiet = createWorld({ id: "q", roles: [{ id: "lider", tool: "codex" }, { id: "dev", tool: "codex" }], tasks: {} });
+  scatterTeam(quiet, seeded(7), new Set());
+  assert.ok(quiet.actors.every((a) => a.state === "idle"));
+});
+
+test("los frentes del proyecto van en la vereda de la planta baja, delante del ala izquierda, y se tocan por su lugar", () => {
+  const cap = frontCapacity(A);
+  assert.ok(cap >= 8, "entran varios");
+  const [x0, x1] = wingX(A, 0);
+  const seen = new Set();
+  for (let i = 0; i < cap; i++) {
+    const at = frontSpot(A, i);
+    // En la vereda (al nivel de la calle), delante del edificio y sin pasarse del ala izquierda
+    assert.equal(at.z, groundZ(A));
+    assert.ok(at.y < -A.medidas.fondo / 2 - FRONT_SIZE / 2 && at.x - FRONT_SIZE / 2 >= x0 && at.x + FRONT_SIZE / 2 <= x1, `frente ${i}`);
+    seen.add(`${at.x.toFixed(2)},${at.y.toFixed(2)}`);
+    // Tocando el medio de su cubo responde él
+    const mid = project(A, { x: at.x, y: at.y, z: at.z + FRONT_SIZE / 2 });
+    assert.equal(frontAt(A, cap, mid), i);
+  }
+  assert.equal(seen.size, cap, "ninguno encima de otro");
+  // Los que no existen no se tocan, ni lo que queda lejos
+  const third = project(A, { ...frontSpot(A, 2), z: groundZ(A) + FRONT_SIZE / 2 });
+  assert.equal(frontAt(A, 2, third), null);
+  assert.equal(frontAt(A, cap, { x: 4000, y: 4000 }), null);
+  // Un cubo no cae sobre una oficina
+  for (let i = 0; i < cap; i++) assert.equal(officeAt(A, 9, project(A, { ...frontSpot(A, i), z: groundZ(A) + FRONT_SIZE / 2 })), null);
 });
 
 test("la vida del edificio: cada persona sube a su piso en ascensor, cruza el hall hasta su ala y vuelve a bajar", () => {

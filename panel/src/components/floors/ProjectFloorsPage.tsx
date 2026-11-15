@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/feedback/Loading";
 import { RunStatusBadge } from "@/components/runs/run-parts";
-import { floorsOfProject, type FloorHealth, type FloorInput, type FloorRow } from "@/lib/floors-project";
+import { floorsOfProject, type FloorRow } from "@/lib/floors-project";
 import { Audit } from "./Audit";
 import { Organization } from "./Organization";
 import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
@@ -17,9 +17,10 @@ import { Building } from "./Building";
 import { Integration } from "./Integration";
 import { Costs } from "./Costs";
 import { buildingLevels } from "@/lib/floors-building";
+import { readOtherFloors as readOthers } from "@/lib/hooks/use-project-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
 import { useCada } from "@/lib/live/live";
-import { studioPisos, type Piso } from "@/lib/studio";
+import { studioPisos } from "@/lib/studio";
 import { toolInfo } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 import type { RunStatus } from "@/types/run";
@@ -38,7 +39,6 @@ import { dateLocale, intlLocale, tr } from "@/i18n/text";
 const card = "rounded-container border border-line bg-panel";
 
 type Mine = { shared: { id: string; repo: string } | null };
-type Others = { cuenta: string | null; error: string | null; floors: FloorInput[] };
 
 async function getJson<T>(url: string): Promise<T> {
   const r = await fetch(url);
@@ -66,28 +66,6 @@ async function readTools(pcs: string[]): Promise<Record<string, string[] | null>
     }),
   );
   return out;
-}
-
-/** El resumen de los proyectos de cada una de las otras PCs (las que no contestan quedan con su error). */
-async function readOthers(): Promise<Others> {
-  const api = studioPisos();
-  if (!api) return { cuenta: null, error: null, floors: [] };
-  const lista = await api.lista();
-  const floors = await Promise.all(
-    (lista.pisos ?? []).map(async (p: Piso): Promise<FloorInput> => {
-      const base = { pc: p.id, name: p.nombre, online: p.enLinea, openProject: p.proyecto, owner: p.de ?? null };
-      if (!p.enLinea) return { ...base, items: null };
-      try {
-        const res = await api.pedir(p.id, "/api/mobile/summary");
-        if (res.status !== 200) return { ...base, items: null, error: (res.body as { error?: string } | null)?.error ?? tr("La otra PC respondió {status}", { status: res.status }) };
-        const body = res.body as { items?: ProjectOverview[]; salud?: FloorHealth } | null;
-        return { ...base, items: (body?.items ?? []) as ProjectOverview[], health: body?.salud ?? null };
-      } catch (e) {
-        return { ...base, items: null, error: e instanceof Error ? e.message : String(e) };
-      }
-    }),
-  );
-  return { cuenta: lista.cuenta ?? null, error: lista.error ?? null, floors };
 }
 
 const compact = (n: number) => new Intl.NumberFormat(intlLocale(), { notation: "compact", maximumFractionDigits: n < 1e4 ? 0 : 1 }).format(n);

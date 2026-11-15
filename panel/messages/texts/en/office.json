@@ -355,5 +355,19 @@
   "Oficina de Fede": "Fede's office",
   "Oficina de Gina": "Gina's office",
   "Oficina de Hugo": "Hugo's office",
-  "Oficina de Inés": "Inés's office"
+  "Oficina de Inés": "Inés's office",
+  "Se puede empezar": "Ready to start",
+  "Espera a otro frente": "Waiting for another front",
+  "Terminado": "Finished",
+  "Frente {id}: {title}. {state}": "Front {id}: {title}. {state}",
+  "Tocalo para lanzar una sesión": "Click it to launch a session",
+  "Tocalo para ver el frente": "Click it to see the front",
+  "Ver todas las oficinas del proyecto": "See all the project's offices",
+  "Edificio": "Building",
+  "Cómo está": "Status",
+  "Espera a": "Waiting for",
+  "Le toca a": "Assigned to",
+  "Lo tiene": "Taken by",
+  "No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.": "The repository could not be reached: you cannot launch from here until the connection is back.",
+  "Ver en el tablero del proyecto": "See on the project board"
 }

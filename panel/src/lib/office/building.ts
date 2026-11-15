@@ -49,6 +49,42 @@ export type BuildingOffice = {
   offline?: boolean;
   /** Es la oficina de esta PC: su ala va iluminada y las demás, más oscuras. */
   mine?: boolean;
+  /**
+   * Su equipo de verdad (lo que informa esa PC): los roles, quiénes trabajan ahora y cómo va su sesión. Sin esto (la
+   * demo), el ala muestra una oficina de muestra.
+   */
+  team?: BuildingTeam;
+};
+
+export type BuildingTeam = {
+  roles: { id: string; tool: string | null }[];
+  /** Los roles que trabajan ahora. */
+  working: string[];
+  /** El título de su sesión en curso, o null si no tiene ninguna. */
+  title: string | null;
+  status: string | null;
+  /** Espera a una persona (una aprobación, una consulta). */
+  waiting: boolean;
+  tasksDone: number;
+  tasksTotal: number;
+  /** El frente del tablero del proyecto que tiene tomado. */
+  front: { id: string; title: string | null } | null;
+};
+
+/**
+ * Un frente del tablero del proyecto, como se ve en la planta baja: un cubo.
+ *  · ready: se puede empezar · blocked: espera a otro frente · doing: lo tiene una oficina · done: terminado
+ */
+export type BuildingFront = {
+  id: string;
+  title: string;
+  state: "ready" | "blocked" | "doing" | "done";
+  /** A qué oficina le toca o quién lo tiene (su nombre), si se sabe. */
+  office: string | null;
+  /** A cuáles espera (sus ids). */
+  waitingFor: string[];
+  /** Qué entrega. */
+  deliverables: string | null;
 };
 
 /** Un azar que se puede repetir (con la misma semilla da siempre lo mismo): para que cada oficina quede como estaba. */
@@ -65,17 +101,19 @@ export function seeded(seed: number): () => number {
 /** Lo mínimo de una oficina que hace falta para repartir a su equipo por la sala. */
 type RoomLike = {
   room: { gx: number; gy: number; furniture: { box: { x: number; y: number; w: number; h: number } }[] };
-  desks: { x: number; y: number }[];
-  actors: { x: number; y: number; state: string; away: boolean; path: unknown[]; plan: unknown[]; bubble: unknown; carrying: string | null; asking: number }[];
+  desks: { x: number; y: number; seat: { x: number; y: number } }[];
+  actors: { role: string; desk: number; x: number; y: number; state: string; away: boolean; path: unknown[]; plan: unknown[]; bubble: unknown; carrying: string | null; asking: number }[];
 };
 
 /**
  * Deja al equipo de una oficina **quieto, repartido al azar por su sala**: en el edificio no se anima a los agentes
  * (con varias oficinas a la vez era muy lento); se ven dónde quedaron y lo que se mueve son las pantallas. Cada uno
- * va a una baldosa libre (lejos de las paredes, fuera de los muebles y de los puestos, sin encimarse con otro) y la
- * mitad, más o menos, queda trabajando (su puesto, encendido).
+ * va a una baldosa libre (lejos de las paredes, fuera de los muebles y de los puestos, sin encimarse con otro).
+ *
+ * `working`: los roles que trabajan de verdad. Esos van **sentados en su puesto**, trabajando, y el resto descansa
+ * repartido por la sala. Sin ese dato (la demo), la mitad, más o menos, queda trabajando donde cayó.
  */
-export function scatterTeam(world: RoomLike, rand: () => number) {
+export function scatterTeam(world: RoomLike, rand: () => number, working?: ReadonlySet<string>) {
   const { gx, gy, furniture } = world.room;
   const taken: { x: number; y: number }[] = [];
   const free = (x: number, y: number) =>
@@ -83,18 +121,26 @@ export function scatterTeam(world: RoomLike, rand: () => number) {
     !world.desks.some((d) => Math.abs(d.x + 1 - x) < 1.6 && Math.abs(d.y + 1 - y) < 1.6) &&
     !taken.some((p) => Math.hypot(p.x - x, p.y - y) < 1.4);
   for (const a of world.actors) {
-    let spot = { x: 2 + rand() * (gx - 4), y: 2 + rand() * (gy - 4) };
-    for (let i = 0; i < 40 && !free(spot.x, spot.y); i++) spot = { x: 2 + rand() * (gx - 4), y: 2 + rand() * (gy - 4) };
-    taken.push(spot);
-    a.x = spot.x;
-    a.y = spot.y;
     a.path = [];
     a.plan = [];
     a.bubble = null;
     a.carrying = null;
     a.asking = 0;
     a.away = false;
-    a.state = rand() < 0.55 ? "work" : "idle";
+    const seat = world.desks[a.desk]?.seat;
+    if (working?.has(a.role) && seat) {
+      // Trabaja: sentado en su puesto, con la pantalla encendida
+      a.x = seat.x;
+      a.y = seat.y;
+      a.state = "work";
+      continue;
+    }
+    let spot = { x: 2 + rand() * (gx - 4), y: 2 + rand() * (gy - 4) };
+    for (let i = 0; i < 40 && !free(spot.x, spot.y); i++) spot = { x: 2 + rand() * (gx - 4), y: 2 + rand() * (gy - 4) };
+    taken.push(spot);
+    a.x = spot.x;
+    a.y = spot.y;
+    a.state = working ? "idle" : rand() < 0.55 ? "work" : "idle";
   }
 }
 
@@ -192,6 +238,44 @@ export function roomPlace(a: BuildingAtlas, k: number, gx: number, gy: number): 
   const [x0, x1] = wingX(a, wing);
   const scale = Math.min(m.sala[2], (x1 - x0) / gx, m.fondo / gy);
   return { at: project(a, { x: x0, y: m.fondo / 2, z: floorZ(a, floor) + m.losa }), scale };
+}
+
+// ── Los frentes del proyecto, en la planta baja ────────────────────────────────────────────────────────────────────
+
+/** Cuánto mide el cubo de un frente (unidades del modelo) y cuántos entran por fila en la vereda. */
+export const FRONT_SIZE = 0.62;
+const FRONT_GAP = 0.34;
+const FRONT_ROWS = 2;
+
+/** Cuántos frentes entran en la vereda (los demás se cuentan aparte: «y N más»). */
+export function frontCapacity(a: BuildingAtlas): number {
+  const [x0, x1] = wingX(a, 0);
+  return Math.max(1, Math.floor((x1 - x0 - 1.6) / (FRONT_SIZE + FRONT_GAP))) * FRONT_ROWS;
+}
+
+/**
+ * Dónde va el cubo del frente número `i` (el centro de su base): en la vereda, delante del ala de la izquierda (del
+ * otro lado están la entrada y, en el medio, los ascensores), en filas, la primera pegada al edificio.
+ */
+export function frontSpot(a: BuildingAtlas, i: number): Vec3 {
+  const m = a.medidas;
+  const perRow = frontCapacity(a) / FRONT_ROWS;
+  const col = i % perRow;
+  const row = Math.floor(i / perRow);
+  return { x: -m.ancho / 2 + 1.1 + col * (FRONT_SIZE + FRONT_GAP), y: -m.fondo / 2 - 1.0 - row * (FRONT_SIZE + FRONT_GAP + 0.25), z: groundZ(a) };
+}
+
+/** El contorno en pantalla del cubo de un frente parado en `at`. */
+export function frontOutline(a: BuildingAtlas, at: Vec3): Point[] {
+  const h = FRONT_SIZE / 2;
+  const q = (dx: number, dy: number, dz: number) => project(a, { x: at.x + dx, y: at.y + dy, z: at.z + dz });
+  return [q(-h, -h, FRONT_SIZE), q(-h, h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(h, h, 0), q(h, -h, 0), q(-h, -h, 0)];
+}
+
+/** Qué frente se tocó (su lugar en la lista), o null. De adelante hacia atrás: los de la última fila tapan a los otros. */
+export function frontAt(a: BuildingAtlas, count: number, p: Point): number | null {
+  for (let i = Math.min(count, frontCapacity(a)) - 1; i >= 0; i--) if (inside(frontOutline(a, frontSpot(a, i)), p)) return i;
+  return null;
 }
 
 /** Lo que ocupa el edificio para `offices` oficinas, en píxeles del juego desde el origen del modelo (con algo de aire). */

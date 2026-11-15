@@ -5,7 +5,7 @@
  * píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { boxOutline, floorsFor, floorZ, groundZ, officeFaces, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontSpot, groundZ, officeFaces, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
@@ -202,11 +202,63 @@ function cabinDoor(ctx: Ctx, a: BuildingAtlas, c: BuildingState["cabins"][number
   }
 }
 
+/** De qué color es el cubo de un frente según cómo está: la cara de arriba, la de la izquierda y la de la derecha. */
+const FRONT_COLORS: Record<BuildingFront["state"], [string, string, string, string]> = {
+  ready: ["#7ff4fb", "#22a9c4", "#167f98", CYAN],
+  blocked: ["#39446a", "#262e4c", "#1c2340", "120, 140, 190"],
+  doing: ["#ffe08a", "#e0a428", "#b17f17", AMBER],
+  done: ["#8df0b6", "#2fae6c", "#208352", "63, 210, 138"],
+};
+
+/**
+ * Los frentes del tablero del proyecto, en la vereda de la planta baja: un cubo por cada uno. Encendido el que se
+ * puede empezar, apagado el que espera a otro, ámbar el que tiene una oficina y verde el terminado.
+ */
+function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: number | null, t: number) {
+  const shown = Math.min(fronts.length, frontCapacity(a));
+  const h = FRONT_SIZE / 2;
+  for (let i = 0; i < shown; i++) {
+    const f = fronts[i];
+    const at = frontSpot(a, i);
+    // El que se puede empezar flota apenas; el que se señala, sube un poco más
+    const lift = (hover === i ? 0.22 : 0) + (f.state === "ready" ? 0.06 + 0.05 * Math.sin(t / 520 + i) : 0);
+    const q = (dx: number, dy: number, dz: number) => project(a, { x: at.x + dx, y: at.y + dy, z: at.z + dz + lift });
+    const [top, left, right, glow] = FRONT_COLORS[f.state];
+    shadow(ctx, project(a, at), 6);
+    if (f.state !== "blocked") {
+      ctx.shadowColor = `rgba(${glow}, 0.9)`;
+      ctx.shadowBlur = hover === i ? 9 : f.state === "ready" ? 5 : 3;
+    }
+    // La cara que da al frente (−Y), la del costado (+X) y la de arriba
+    path(ctx, [q(-h, -h, 0), q(h, -h, 0), q(h, -h, FRONT_SIZE), q(-h, -h, FRONT_SIZE)]);
+    ctx.fillStyle = left;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    path(ctx, [q(h, -h, 0), q(h, h, 0), q(h, h, FRONT_SIZE), q(h, -h, FRONT_SIZE)]);
+    ctx.fillStyle = right;
+    ctx.fill();
+    path(ctx, [q(-h, -h, FRONT_SIZE), q(h, -h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(-h, h, FRONT_SIZE)]);
+    ctx.fillStyle = top;
+    ctx.fill();
+    if (hover === i) {
+      path(ctx, [q(-h, -h, FRONT_SIZE), q(-h, h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(h, h, 0), q(h, -h, 0), q(-h, -h, 0)]);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+  }
+  // Los que no entraron en la vereda
+  if (fronts.length > shown) tag(ctx, `+${fronts.length - shown}`, project(a, { ...frontSpot(a, shown - 1), z: groundZ(a) + FRONT_SIZE + 0.9 }), `rgba(${CYAN}, 0.8)`);
+}
+
 export type BuildingView = {
   /** La oficina bajo el puntero (su número), o null. */
   hover: number | null;
   /** Qué oficinas esperan a una persona (laten en ámbar). */
   waiting: boolean[];
+  /** Los frentes del tablero del proyecto (los cubos de la planta baja) y cuál está bajo el puntero. */
+  fronts?: BuildingFront[];
+  hoverFront?: number | null;
 };
 
 /**
@@ -223,6 +275,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
   const small = m.sala[2] * 1.2;
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
+  if (view.fronts?.length) drawFronts(ctx, a, view.fronts, view.hoverFront ?? null, t);
 
   const drawPerson = (i: number) => {
     const p = state.people[i];

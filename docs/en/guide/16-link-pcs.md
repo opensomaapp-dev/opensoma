@@ -259,6 +259,18 @@ PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y part
 Also, each session's activity says **who** did each thing (launching it, approving, requesting changes, stopping
 it) and from where: the PC, the phone or another PC.
 
+### The project's building (in the Office)
+
+When the project is on two or more PCs, the **Oficina** (Office) screen starts by showing a building: each PC is an
+office, with its team inside. Yours is lit; the others are darker. Those waiting for a person pulse amber and those
+not connected stay dark.
+
+- **Hover an office** to see whose it is, how many are working and which front it has.
+- **Click an office** to go in: yours is your usual Office; another PC's can be watched.
+- **The project's fronts are on the ground floor**, one cube each. The lit ones can start: click one and press
+  **Lanzar sesión** (Launch session). The dark ones wait for another front.
+- **Edificio** (Building, at the top) goes back to the building from any office.
+
 ### On the phone
 
 In the app, **Más → Pisos** (More → Floors): the project as a building, with one floor for each PC linked to the

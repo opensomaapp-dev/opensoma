@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { createBuilding, officeAt, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, type BuildingOffice, type BuildingState } from "@/lib/office/building";
+import { createBuilding, frontAt, frontCapacity, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
 import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, settle, type OfficeWorld } from "@/lib/office/engine";
@@ -49,17 +49,58 @@ function demoWorld(index: number, seed: number): OfficeWorld {
   return world;
 }
 
-export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOffice[]; onOpen: (index: number) => void; label: string }) {
+/**
+ * La oficina de verdad de una PC, como se ve en el edificio: su equipo (los que trabajan, sentados en su puesto; los
+ * demás, repartidos por la sala). Lo que informa esa PC es un resumen, no cada paso: por eso no se anima a nadie.
+ */
+function teamWorld(office: BuildingOffice, index: number, seed: number): OfficeWorld {
+  const team = office.team!;
+  const world = createWorld({ id: `edificio-${office.key}`, order: team.title ?? office.name, status: "running", roles: team.roles, tasks: {} });
+  settle(world);
+  scatterTeam(world, seeded(seed + index * 7919), new Set(team.working));
+  world.status = team.waiting ? "waiting_approval" : (team.status ?? "idle");
+  return world;
+}
+
+/** Lo que cambia la oficina de un ala: si esto no cambió, no hace falta volver a armarla. */
+const teamKey = (o: BuildingOffice) => (o.team ? `${o.key}:${o.team.roles.map((r) => `${r.id}/${r.tool ?? ""}`).join(",")}:${o.team.working.join(",")}:${o.team.status ?? ""}:${o.team.waiting ? 1 : 0}:${o.team.title ?? ""}` : `demo:${o.key}`);
+
+const FRONT_TEXT: Record<BuildingFront["state"], () => string> = {
+  ready: () => tr("Se puede empezar"),
+  blocked: () => tr("Espera a otro frente"),
+  doing: () => tr("En curso"),
+  done: () => tr("Terminado"),
+};
+
+export function BuildingScene({
+  offices,
+  onOpen,
+  label,
+  fronts = [],
+  onFront,
+}: {
+  offices: BuildingOffice[];
+  onOpen: (index: number) => void;
+  label: string;
+  /** Los frentes del tablero del proyecto: van como cubos en la planta baja. */
+  fronts?: BuildingFront[];
+  /** Tocaron un frente (su lugar en la lista). */
+  onFront?: (index: number) => void;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null | "error">(null);
   const [hover, setHover] = useState<number | null>(null);
+  // El frente (cubo de la planta baja) bajo el puntero
+  const [hoverFront, setHoverFront] = useState<number | null>(null);
   // Dónde está el puntero dentro del edificio (ahí al lado va el cartel); null si el piso se eligió con el teclado
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   // Dónde quedó el edificio en la pantalla (para los carteles de los pisos, que son botones de verdad)
   const [fit, setFit] = useState<Fit | null>(null);
   const [info, setInfo] = useState<(FloorInfo | null)[]>([]);
-  const live = useRef({ offices, hover });
+  const live = useRef({ offices, hover, fronts, hoverFront });
+  // El azar de esta vez que se abrió el edificio: mientras dure, cada agente queda en su lugar aunque lleguen datos nuevos
+  const [seed] = useState(() => Math.floor(Math.random() * 1e9));
   const state = useRef<BuildingState | null>(null);
   const worlds = useRef<(OfficeWorld | null)[]>([]);
   const fitRef = useRef<Fit | null>(null);
@@ -69,8 +110,8 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
-    live.current = { offices, hover };
-  }, [offices, hover]);
+    live.current = { offices, hover, fronts, hoverFront };
+  }, [offices, hover, fronts, hoverFront]);
 
   useEffect(() => {
     let alive = true;
@@ -83,12 +124,27 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
   }, []);
 
   const n = offices.length;
-  // Las oficinas de muestra de cada piso: se arman una vez (cada vez que se abre el edificio, con otro azar)
+  // La oficina de cada ala: la de verdad si esa PC informó su equipo, o una de muestra (la demo). Se vuelve a armar
+  // solo la que cambió (otro equipo, otro que trabaja, otro estado)
+  const keys = offices.map(teamKey).join("|");
+  const built = useRef<string[]>([]);
   useEffect(() => {
-    const seed = Math.floor(Math.random() * 1e9);
-    worlds.current = Array.from({ length: n }, (_, i) => demoWorld(i, seed));
-    setInfo(worlds.current.map((w) => (w ? { status: w.status, working: w.actors.filter((a) => a.state === "work" && !a.away).length, waiting: w.status === "waiting_approval" || w.questions > 0, title: w.title } : null)));
-  }, [n]);
+    const next = offices.map((o, i) => {
+      const key = teamKey(o);
+      const same = built.current[i] === key ? worlds.current[i] : null;
+      return same ?? (o.team ? teamWorld(o, i, seed) : demoWorld(i, seed));
+    });
+    built.current = offices.map(teamKey);
+    worlds.current = next;
+    setInfo(
+      next.map((w, i) => {
+        const team = offices[i]?.team;
+        if (team) return { status: team.status ?? "", working: team.working.length, waiting: team.waiting, title: team.title ?? "" };
+        return { status: w.status, working: w.actors.filter((a) => a.state === "work" && !a.away).length, waiting: w.status === "waiting_approval" || w.questions > 0, title: w.title };
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys, seed]);
 
   useEffect(() => {
     if (!arts || arts === "error") return;
@@ -174,7 +230,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
       ctx.setTransform(f.scale * dpr, 0, 0, f.scale * dpr, f.dx * dpr, f.dy * dpr);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "medium";
-      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: live.current.hover, waiting });
+      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: live.current.hover, waiting, fronts: live.current.fronts, hoverFront: live.current.hoverFront });
     };
     raf = requestAnimationFrame(frame);
     return () => {
@@ -184,11 +240,15 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
     };
   }, [arts, n]);
 
-  const floorUnder = (e: React.MouseEvent) => {
-    if (!arts || arts === "error" || !fit) return null;
+  /** Qué hay bajo el puntero: un frente de la planta baja (están delante) o una oficina. */
+  const under = (e: React.MouseEvent): { front: number | null; office: number | null } => {
+    if (!arts || arts === "error" || !fit) return { front: null, office: null };
     const r = e.currentTarget.getBoundingClientRect();
-    const i = officeAt(arts.building.atlas, n, { x: (e.clientX - r.left - fit.dx) / fit.scale, y: (e.clientY - r.top - fit.dy) / fit.scale });
-    return i !== null && !offices[i]?.offline ? i : null;
+    const at = { x: (e.clientX - r.left - fit.dx) / fit.scale, y: (e.clientY - r.top - fit.dy) / fit.scale };
+    const front = fronts.length ? frontAt(arts.building.atlas, fronts.length, at) : null;
+    if (front !== null) return { front, office: null };
+    const i = officeAt(arts.building.atlas, n, at);
+    return { front: null, office: i !== null && !offices[i]?.offline ? i : null };
   };
   const zoomBy = (k: number) => {
     const zoom = Math.min(ZOOM_MAX, Math.max(1, hand.current.zoom * k));
@@ -208,7 +268,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
             ref={canvasRef}
             role="img"
             aria-label={label}
-            className={cn("absolute inset-0 size-full touch-none", hover !== null ? "cursor-pointer" : "cursor-grab active:cursor-grabbing")}
+            className={cn("absolute inset-0 size-full touch-none", hover !== null || hoverFront !== null ? "cursor-pointer" : "cursor-grab active:cursor-grabbing")}
             onPointerDown={(e) => {
               drag.current = { x: e.clientX, y: e.clientY, moved: false };
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -216,10 +276,11 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
             onPointerMove={(e) => {
               const d = drag.current;
               if (!d) {
-                const i = floorUnder(e);
-                setHover(i);
+                const u = under(e);
+                setHover(u.office);
+                setHoverFront(u.front);
                 const r = e.currentTarget.getBoundingClientRect();
-                setPointer(i === null ? null : { x: e.clientX - r.left, y: e.clientY - r.top });
+                setPointer(u.office === null && u.front === null ? null : { x: e.clientX - r.left, y: e.clientY - r.top });
                 return;
               }
               const dx = e.clientX - d.x;
@@ -234,13 +295,17 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
             onPointerUp={(e) => {
               const d = drag.current;
               drag.current = null;
-              // Sin arrastrar, es un toque: se entra al piso
+              // Sin arrastrar, es un toque: se abre el frente o se entra a la oficina
               if (d && !d.moved) {
-                const i = floorUnder(e);
-                if (i !== null) onOpen(i);
+                const u = under(e);
+                if (u.front !== null) onFront?.(u.front);
+                else if (u.office !== null) onOpen(u.office);
               }
             }}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={() => {
+              setHover(null);
+              setHoverFront(null);
+            }}
             onDoubleClick={() => {
               hand.current = { zoom: 1, x: 0, y: 0 };
               relayout.current();
@@ -268,6 +333,57 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                 </li>
               ))}
           </ul>
+          {/* Los frentes de la planta baja, también con el teclado */}
+          {fronts.length ? (
+            <ul className="sr-only">
+              {fronts.slice(0, frontCapacity(arts.building.atlas)).map((f, i) => (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    onClick={() => onFront?.(i)}
+                    onFocus={() => {
+                      setPointer(null);
+                      setHover(null);
+                      setHoverFront(i);
+                    }}
+                    onBlur={() => setHoverFront(null)}
+                  >
+                    {tr("Frente {id}: {title}. {state}", { id: f.id, title: f.title, state: FRONT_TEXT[f.state]() })}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {/* El cartel del frente por el que pasa el puntero */}
+          {fit && hoverFront !== null && fronts[hoverFront]
+            ? (() => {
+                const f = fronts[hoverFront];
+                const spot = project(arts.building.atlas, frontSpot(arts.building.atlas, hoverFront));
+                const at = pointer ?? { x: spot.x * fit.scale + fit.dx, y: spot.y * fit.scale + fit.dy - 40 };
+                const w = 270;
+                const left = Math.max(8, Math.min(at.x + 18, fit.w - w - 8));
+                const top = Math.max(8, Math.min(at.y - 110, fit.h - 130));
+                const dot = f.state === "ready" ? "#3ee6f0" : f.state === "doing" ? "#f6c945" : f.state === "done" ? "#3fd28a" : "#6b7696";
+                return (
+                  <div role="status" className="pointer-events-none absolute rounded-lg border border-[rgba(62,230,240,0.95)] bg-[rgba(4,14,24,0.95)] px-3 py-2" style={{ left, top, width: w, boxShadow: "0 0 24px rgba(62,230,240,0.25)" }}>
+                    <span className="flex items-baseline gap-2">
+                      <span className="font-mono text-[11px] text-[rgba(190,240,250,0.75)]">{f.id}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#d8fbff]">{f.title}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[rgba(190,240,250,0.8)]">
+                      <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
+                      <span className="truncate">
+                        {FRONT_TEXT[f.state]()}
+                        {f.state === "blocked" && f.waitingFor.length ? ` (${f.waitingFor.join(", ")})` : ""}
+                        {f.office ? ` · ${f.office}` : ""}
+                      </span>
+                    </span>
+                    {f.deliverables ? <span className="mt-0.5 block truncate text-[11px] text-[rgba(190,240,250,0.55)]">{f.deliverables}</span> : null}
+                    <span className="mt-1 block text-[10.5px] text-[rgba(190,240,250,0.6)]">{f.state === "ready" ? tr("Tocalo para lanzar una sesión") : tr("Tocalo para ver el frente")}</span>
+                  </div>
+                );
+              })()
+            : null}
           {/* El cartel del piso por el que pasa el puntero: al lado del puntero, sin salirse de la pantalla */}
           {fit && hover !== null && offices[hover]
             ? (() => {
@@ -293,10 +409,16 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                       <span className="flex items-center gap-1.5 text-[11px] text-[rgba(190,240,250,0.75)]">
                         <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
                         <span className="truncate">
-                          {o.offline ? tr("sin conexión") : f?.waiting ? tr("te espera") : f?.status === "done" ? tr("terminó") : f ? tr("{n} trabajando", { n: f.working }) : tr("en reposo")}
+                          {o.offline ? tr("sin conexión") : f?.waiting ? tr("te espera") : f?.status === "done" ? tr("terminó") : o.team && !o.team.title ? tr("en reposo") : f ? tr("{n} trabajando", { n: f.working }) : tr("en reposo")}
                         </span>
                       </span>
                       {f?.title && !o.offline ? <span className="block truncate text-[11px] text-[rgba(190,240,250,0.55)]">{f.title}</span> : null}
+                      {o.team?.front && !o.offline ? (
+                        <span className="block truncate text-[11px] text-[rgba(246,201,69,0.9)]">
+                          {o.team.front.id}
+                          {o.team.front.title ? ` · ${o.team.front.title}` : ""}
+                        </span>
+                      ) : null}
                     </span>
                   </div>
                 );

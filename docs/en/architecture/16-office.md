@@ -106,10 +106,22 @@ from inside the building, without stepping on the pavement. Hovering an office s
 working, whether it is waiting for you) and clicking it goes in; with the keyboard, each office is a button. It fills the whole screen; the wheel zooms, dragging moves
 it, and a double click shows it whole again.
 
-**For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: nine invented offices; each floor
-opens a sample office and "Volver al edificio", Back to the building, returns; each floor runs the demo's invented
-session at a different moment, with the team standing still). Still to do: connect it to the real
-floors (what the Floors screen shows today with `components/floors/Building.tsx`) and take it to the phone.
+**When it appears.** If the project is on two or more PCs, the Office starts in the building, with **the real
+offices**: one wing per PC (this one first, always in the same place; the others by name), with its team (those
+working, sitting at their workstation; the rest, scattered around the room), whether it is waiting for you, and dark
+if it is not connected. Clicking this PC's office goes into the usual Office; another PC's is watched through the
+bridge, on its current session. The **Edificio** (Building) button goes back. A link to a session (or to another PC)
+goes straight to that office. With a single PC nothing changes. What comes from the other PCs is summarised and
+arrives every so often: that is why nobody walks there.
+
+**The ground floor is the project's reception.** On the pavement are the **fronts of the project board**, one cube
+each: lit when it can start, dark when it waits for another, amber when an office has it and green when finished.
+Clicking one opens its card (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
+(Launch session), the same launch as in Floors (`/sessions?tarea=<id>`).
+
+The **demo** is still there (Office → Demo → **Varias oficinas**, Several offices): nine invented offices, to show it
+without other PCs. Still to do: make the lift trips mean something (a session starting, a front finishing), replace
+the flat building on the Floors screen (`components/floors/Building.tsx`) and take it to the phone.
 
 | What | Where |
 |------|-------|
@@ -117,7 +129,8 @@ floors (what the Floors screen shows today with `components/floors/Building.tsx`
 | The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Where each thing goes (`slotOf`: each office's floor and wing), which office was clicked (`officeAt`) and the building's life (lifts and people). No React | `lib/office/building.ts` |
 | The drawing: stacks the pieces, pastes each floor's office (`renderRoom` draws it with `drawOffice` on a separate canvas), the glass and the lifts | `lib/office/building-draw.ts` |
-| The canvas, the sign of the hovered floor, and the zoom | `components/office/BuildingScene.tsx` |
+| The canvas, the sign of the hovered office or front, and the zoom | `components/office/BuildingScene.tsx` |
+| This project on all the PCs (which offices have it, what each one is doing, the board): the same thing Floors reads | `lib/hooks/use-project-building.ts` |
 
 All the pieces are rendered with the same camera, and Blender writes down where the model's origin falls and how much
 a unit measures towards each side (`ejes`): the game places everything with `project`, without repeating the

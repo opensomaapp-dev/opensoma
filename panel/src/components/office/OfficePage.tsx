@@ -26,7 +26,8 @@ import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
-import type { BuildingOffice } from "@/lib/office/building";
+import type { BuildingFront, BuildingOffice } from "@/lib/office/building";
+import { useProjectBuilding } from "@/lib/hooks/use-project-building";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
@@ -119,6 +120,55 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const effective = noRuns && mode !== "demo" ? "vivo" : mode;
   // En el edificio no hay una oficina abierta: no corre ninguna sesión de muestra por detrás
   const inTower = effective === "demo" && tower && floorOpen === null && !showNew;
+
+  // El edificio de verdad: si este proyecto está en dos o más PCs, la Oficina arranca en el edificio (un ala por PC)
+  // y desde ahí se entra a cada oficina. Con un enlace a una sesión o a otra PC, se va derecho a esa oficina.
+  const project = useProjectBuilding();
+  const [inBuilding, setInBuilding] = useState(!initialRun && !initialPiso);
+  const [frontOpen, setFrontOpen] = useState<string | null>(null);
+  const realLevels = useMemo(() => {
+    const mine = project.levels.filter((l) => l.mine);
+    // Siempre en el mismo lugar: esta PC primero y las demás por nombre (no por quién trabaja ahora)
+    const rest = project.levels.filter((l) => !l.mine).sort((a, b) => a.name.localeCompare(b.name));
+    return [...mine, ...rest];
+  }, [project.levels]);
+  const multi = realLevels.length >= 2;
+  // (también si esta PC todavía no tiene sesiones: el edificio va antes que «Nueva sesión», salvo que la hayan pedido)
+  const inReal = multi && inBuilding && mode !== "demo" && screen !== "nueva";
+  const realOffices = useMemo<BuildingOffice[]>(
+    () =>
+      realLevels.map((l) => ({
+        key: l.key,
+        name: l.name,
+        person: l.name,
+        mine: l.mine,
+        offline: l.state === "offline",
+        team: {
+          roles: l.robots.map((r) => ({ id: r.role, tool: r.tool })),
+          working: l.robots.filter((r) => r.active).map((r) => r.role),
+          title: l.session?.title ?? null,
+          status: l.session?.status ?? null,
+          waiting: l.state === "waiting",
+          tasksDone: l.session?.tasksDone ?? 0,
+          tasksTotal: l.session?.tasksTotal ?? 0,
+          front: l.projectTask,
+        },
+      })),
+    [realLevels],
+  );
+  // Los frentes del tablero del proyecto, para la planta baja: primero los que se pueden empezar
+  const fronts = useMemo<BuildingFront[]>(() => {
+    const rank = { ready: 0, doing: 1, blocked: 2, done: 3 } as const;
+    return project.tasks
+      .map((t) => {
+        const waitingFor = t.waitingFor ?? [];
+        const state: BuildingFront["state"] = t.status === "done" ? "done" : t.status === "doing" ? "doing" : waitingFor.length ? "blocked" : "ready";
+        return { id: t.id, title: t.title, state, office: t.claim?.floor ?? t.assignedTo ?? null, waitingFor, deliverables: t.deliverables ?? null, order: t.order ?? 0 };
+      })
+      .sort((a, b) => rank[a.state] - rank[b.state] || a.order - b.order)
+      .map((f): BuildingFront => ({ id: f.id, title: f.title, state: f.state, office: f.office, waitingFor: f.waitingFor, deliverables: f.deliverables }));
+  }, [project.tasks]);
+  const frontTask = frontOpen ? (project.tasks.find((t) => t.id === frontOpen) ?? null) : null;
   // (en orden al azar: en qué piso cae cada oficina cambia cada vez; la de Ana hace de «esta PC», la iluminada)
   const [demoOffices] = useState<BuildingOffice[]>(() => {
     const list: BuildingOffice[] = [
@@ -138,7 +188,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     }
     return list;
   });
-  const source: OfficeSource | null = showNew || inTower
+  const source: OfficeSource | null = showNew || inTower || inReal
     ? null
     : effective === "demo"
       ? { kind: "demo", speed, big }
@@ -294,6 +344,21 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         <h1 className="flex items-center gap-1.5 text-ui font-semibold text-ink" title={tr("Tu equipo de agentes trabajando como en una oficina. Tocá un robot (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.")}>
           <Building2 size={16} className="text-accent" aria-hidden /> {tr("Oficina")}
         </h1>
+        {/* Con el proyecto en varias PCs: volver al edificio (todas las oficinas a la vez) */}
+        {multi && !inBuilding && mode !== "demo" && (
+          <button
+            type="button"
+            onClick={() => {
+              setInBuilding(true);
+              setScreen("juego");
+              close();
+            }}
+            title={tr("Ver todas las oficinas del proyecto")}
+            className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}
+          >
+            <Building2 size={13} aria-hidden /> {tr("Edificio")}
+          </button>
+        )}
         {/* Los pisos: esta PC y las otras de tu cuenta de opensoma (solo con opensoma y con la cuenta iniciada) */}
         {pisos.length > 0 && (
           <select
@@ -503,7 +568,24 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       </div>
 
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden bg-panel">
-        {showNew ? (
+        {inReal ? (
+          <BuildingScene
+            offices={realOffices}
+            fronts={fronts}
+            label={tr("El edificio del proyecto: sus oficinas")}
+            onFront={(i) => setFrontOpen(fronts[i]?.id ?? null)}
+            onOpen={(i) => {
+              const l = realLevels[i];
+              if (!l) return;
+              // La de esta PC es la Oficina de siempre; la de otra se mira por el puente, en su sesión en curso
+              setPiso(l.mine || !l.pc ? null : { pc: l.pc, proyecto: l.project });
+              setPicked(l.mine ? null : (l.session?.id ?? null));
+              setMode("vivo");
+              setInBuilding(false);
+              setRound((r) => r + 1);
+            }}
+          />
+        ) : showNew ? (
           <NuevaSesion
             onStarted={(id) => {
               // Se entra al juego con la sesión nueva, en vivo (la puesta en escena la hacen sus eventos)
@@ -730,6 +812,70 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       >
         {world && <Detail world={world} hit={hit} sessionHref={sessionHref} />}
       </HoloDialog>
+      {/* La ficha de un frente del proyecto (un cubo de la planta baja del edificio) */}
+      <Dialog open={Boolean(frontTask)} onOpenChange={(o) => !o && setFrontOpen(null)}>
+        <DialogContent className="border border-line bg-popover shadow-float sm:max-w-lg">
+          {frontTask &&
+            (() => {
+              const waiting = frontTask.waitingFor ?? [];
+              const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : waiting.length ? tr("Espera a otro frente") : tr("Se puede empezar");
+              const who = frontTask.claim?.floor ?? frontTask.assignedTo ?? null;
+              const canLaunch = frontTask.status === "todo" && !waiting.length && !project.boardOffline;
+              const mineRun = frontTask.status === "doing" && frontTask.claim?.run && frontTask.claim.floor === project.myFloor ? frontTask.claim.run : null;
+              return (
+                <div className="flex flex-col gap-3">
+                  <DialogTitle className="flex items-baseline gap-2 text-ink">
+                    <span className="font-mono text-meta text-ink-muted">{frontTask.id}</span>
+                    <span className="min-w-0">{frontTask.title}</span>
+                  </DialogTitle>
+                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-ui">
+                    <dt className="text-ink-muted">{tr("Cómo está")}</dt>
+                    <dd className="text-ink">{state}</dd>
+                    {waiting.length ? (
+                      <>
+                        <dt className="text-ink-muted">{tr("Espera a")}</dt>
+                        <dd className="font-mono text-ink">{waiting.join(", ")}</dd>
+                      </>
+                    ) : null}
+                    {who ? (
+                      <>
+                        <dt className="text-ink-muted">{frontTask.status === "todo" ? tr("Le toca a") : tr("Lo tiene")}</dt>
+                        <dd className="text-ink">{who}</dd>
+                      </>
+                    ) : null}
+                    {frontTask.deliverables ? (
+                      <>
+                        <dt className="text-ink-muted">{tr("Qué entrega")}</dt>
+                        <dd className="text-ink">{frontTask.deliverables}</dd>
+                      </>
+                    ) : null}
+                  </dl>
+                  {frontTask.description ? <p className="max-h-40 overflow-auto whitespace-pre-wrap text-meta text-ink-muted">{frontTask.description}</p> : null}
+                  {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta text-ink-muted">{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {canLaunch ? (
+                      <Link
+                        href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)}
+                        title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
+                        className="inline-flex h-control items-center gap-1.5 rounded border border-accent bg-accent-tint px-3 text-[13px] font-medium text-accent-text hover:bg-surface-hover"
+                      >
+                        <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
+                      </Link>
+                    ) : null}
+                    {mineRun ? (
+                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover">
+                        {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
+                      </Link>
+                    ) : null}
+                    <Link href="/floors#trabajo-del-proyecto" className="inline-flex h-control items-center rounded px-2 text-[13px] text-accent-text hover:underline">
+                      {tr("Ver en el tablero del proyecto")}
+                    </Link>
+                  </div>
+                </div>
+              );
+            })()}
+        </DialogContent>
+      </Dialog>
       <Dialog open={Boolean(world) && diary} onOpenChange={setDiary}>
         <DialogContent className="border border-line bg-popover shadow-float sm:max-w-lg">{world && <Feed world={world} />}</DialogContent>
       </Dialog>
