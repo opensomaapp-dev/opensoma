@@ -143,16 +143,18 @@ export type Cabin = {
 };
 
 /**
- * La persona de una oficina. Va y viene sola: llega por la vereda, espera el ascensor, sube a su piso, se queda un
- * rato con su equipo, y vuelve a bajar.
- *  · arriving: camina por la vereda hasta la parada · waiting: espera la cabina abajo · up: sube en la cabina
+ * La persona de una oficina. Va y viene sola: toma el ascensor en la planta baja, sube a su piso, se queda un rato
+ * con su equipo, y vuelve a bajar. En la planta baja **no sale a la vereda**: entra a la cabina desde el hall del
+ * edificio (que no se ve) y al volver se queda adentro; por eso abajo solo se la ve dentro de la cabina, apareciendo
+ * o yéndose mientras la puerta está abierta (`riderAlpha`).
+ *  · away: está en el hall, no se ve · waiting: espera la cabina en el hall · up: sube en la cabina
  *  · entering: camina del ascensor a la sala · inside: está con su equipo (adentro lo muestra su oficina) · leaving: sale al ascensor
- *  · calling: espera la cabina en su piso · down: baja · going: se va por la vereda · away: no está
+ *  · calling: espera la cabina en su piso · down: baja
  */
 export type Person = {
   office: number;
   cabin: number;
-  stage: "arriving" | "waiting" | "up" | "entering" | "inside" | "leaving" | "calling" | "down" | "going" | "away";
+  stage: "waiting" | "up" | "entering" | "inside" | "leaving" | "calling" | "down" | "away";
   pos: Vec3;
   /** Para dónde mira al caminar (en pantalla): a la derecha o a la izquierda, de frente o de espaldas. */
   flip: boolean;
@@ -169,6 +171,18 @@ export type BuildingState = { t: number; cabins: Cabin[]; people: Person[] };
 const CABIN_SPEED = 1.9; // unidades por segundo
 const WALK_SPEED = 1.3;
 const STOP = 0.5; // lo que tarda en abrir y cerrar
+const BOARD = 0.9; // lo que tarda en subirse alguien en la planta baja
+
+/**
+ * Cuánto se ve quien viaja en la cabina (0 a 1). En la planta baja entra desde el hall y sale hacia él: aparece
+ * mientras la puerta está abierta antes de subir y se va al llegar. En cualquier otro lado, entero.
+ */
+export function riderAlpha(a: BuildingAtlas, c: Cabin): number {
+  if (c.rider === null) return 0;
+  if (c.pause <= 0 || Math.abs(c.z - groundZ(a)) > 0.01) return 1;
+  // Con destino: recién se subió (aparece). Sin destino: acaba de llegar (se va)
+  return c.target !== null ? Math.max(0, Math.min(1, 1 - c.pause / BOARD)) : Math.max(0, Math.min(1, c.pause / STOP));
+}
 
 /** Dónde se para cada uno. */
 function spots(a: BuildingAtlas, p: Person) {
@@ -176,8 +190,6 @@ function spots(a: BuildingAtlas, p: Person) {
   const cy = m.cabinasY[p.cabin];
   const z = floorZ(a, p.office) + m.losa;
   return {
-    street: { x: m.cabinaX + 0.3, y: -m.fondo / 2 - 1.1, z: groundZ(a) },
-    stop: { x: m.cabinaX + 1.25, y: cy - 0.1, z: groundZ(a) },
     cabinDown: { x: m.cabinaX, y: cy, z: groundZ(a) },
     cabinUp: { x: m.cabinaX, y: cy, z },
     // (bien adentro: los rieles del ascensor van por fuera y no tienen que quedar detrás de la persona)
@@ -200,7 +212,7 @@ export function createBuilding(a: BuildingAtlas, offices: number): BuildingState
       p.wait = 5 + i * 2.5;
     } else {
       p.stage = "away";
-      p.pos = { ...s.street };
+      p.pos = { ...s.cabinDown };
       p.wait = 0.6 + i * 1.7;
     }
     people.push(p);
@@ -240,32 +252,22 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
       case "away":
         p.walking = false;
         p.wait -= dt;
-        if (p.wait <= 0) {
-          p.stage = "arriving";
-          p.pos = { ...sp.street };
-        }
-        break;
-      case "arriving":
-        if (walk(a, p, sp.stop, dt)) p.stage = "waiting";
+        if (p.wait <= 0) p.stage = "waiting";
         break;
       case "waiting":
-        // Llama la cabina a la planta baja y se sube cuando llega vacía
+        // En el hall: llama la cabina a la planta baja y se sube cuando llega vacía
+        p.walking = false;
         if (cabin.rider === null && cabin.calledBy === null) cabin.calledBy = p.office;
-        if (cabin.calledBy !== p.office) {
-          p.walking = false;
-          break;
-        }
+        if (cabin.calledBy !== p.office) break;
         if (cabin.target === null && Math.abs(cabin.z - ground) > 0.01) cabin.target = ground;
         if (cabin.target === null && cabin.pause <= 0 && Math.abs(cabin.z - ground) <= 0.01) {
-          if (walk(a, p, sp.cabinDown, dt)) {
-            cabin.calledBy = null;
-            cabin.rider = p.office;
-            cabin.target = sp.cabinUp.z;
-            cabin.pause = STOP;
-            p.stage = "up";
-            p.walking = false;
-          }
-        } else p.walking = false;
+          cabin.calledBy = null;
+          cabin.rider = p.office;
+          cabin.target = sp.cabinUp.z;
+          // Un poco más que una parada común: es lo que tarda en verse entrar
+          cabin.pause = BOARD;
+          p.stage = "up";
+        }
         break;
       case "up":
         p.pos = { x: sp.cabinUp.x, y: sp.cabinUp.y, z: cabin.z };
@@ -313,19 +315,11 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         break;
       case "down":
         p.pos = { x: sp.cabinDown.x, y: sp.cabinDown.y, z: cabin.z };
+        // Llegó abajo: se queda en el edificio (pasa al hall)
         if (mine && cabin.target === null && cabin.pause <= 0) {
           cabin.rider = null;
-          p.stage = "going";
-        }
-        break;
-      case "going":
-        // De la cabina a la parada, y de ahí por la vereda
-        if (walk(a, p, p.leg ? sp.street : sp.stop, dt)) {
-          if (p.leg) {
-            p.stage = "away";
-            p.wait = 4 + ((p.office * 53) % 6);
-            p.leg = 0;
-          } else p.leg = 1;
+          p.stage = "away";
+          p.wait = 4 + ((p.office * 53) % 6);
         }
         break;
     }

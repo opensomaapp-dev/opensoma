@@ -5,7 +5,7 @@
  * en píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { boxOutline, floorFaces, floorZ, groundZ, project, roomPlace, type BuildingAtlas, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { boxOutline, floorFaces, floorZ, groundZ, project, riderAlpha, roomPlace, type BuildingAtlas, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
@@ -125,25 +125,21 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const a = b.atlas;
   const m = a.medidas;
   const n = offices.length;
-  const small = m.sala[2];
+  // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
+  const small = m.sala[2] * 1.2;
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
 
   const drawPerson = (i: number) => {
     const p = state.people[i];
-    if (!art || !p || p.stage === "away" || p.stage === "inside") return;
+    if (!art || !p) return;
     const at = project(a, p.pos);
-    shadow(ctx, at, 7 * small);
+    shadow(ctx, at, 6 * small);
     const row = p.walking ? (p.back ? 3 : 2) : 1;
     const col = p.walking ? Math.floor(t / 140) % 4 : Math.floor(t / 500) % 4;
     const flip = p.walking ? (p.back ? !p.flip : p.flip) : false;
     // (sin cambiarle el color: girar los tonos de una persona le deja la piel verde; se la reconoce por su cartel)
     sprite(ctx, art, "vos-hoja", { row, col, flip }, at, small);
   };
-  // Quien camina por la vereda: delante de la planta baja
-  state.people.forEach((p, i) => {
-    if (p.stage === "arriving" || p.stage === "waiting" || p.stage === "going") drawPerson(i);
-  });
-
   for (let i = 0; i < n; i++) {
     const office = offices[i];
     piece(ctx, b, "piso", { x: 0, y: 0, z: floorZ(a, i) });
@@ -213,8 +209,13 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     ctx.stroke();
 
     piece(ctx, b, "cabina", { x: 0, y: c.y - m.cabinasY[0], z: c.z });
-    // En el ascensor la persona va un poco más grande que en la sala: es lo que se mira
-    if (c.rider !== null && art) sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, project(a, { ...base, z: c.z + 0.1 }), small * 1.3);
+    // Quien viaja, parado en el piso de la cabina. En la planta baja entra y sale por el hall: aparece y se va adentro
+    const seen = riderAlpha(a, c);
+    if (c.rider !== null && art && seen > 0) {
+      ctx.globalAlpha = seen;
+      sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, project(a, { ...base, z: c.z + 0.1 }), small);
+      ctx.globalAlpha = 1;
+    }
     const q = (dx: number, dy: number, dz: number) => project(a, { x: base.x + dx, y: base.y + dy, z: base.z + dz });
     const moving = c.target !== null && c.pause <= 0;
     for (const f of [
@@ -228,7 +229,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
-    if (c.rider !== null && offices[c.rider]) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
+    if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
   });
 }
 

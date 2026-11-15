@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./ts-ext.mjs", import.meta.url);
-const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, roomPlace, sceneBounds, stepBuilding } = await import("../building.ts");
+const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, riderAlpha, roomPlace, sceneBounds, stepBuilding } = await import("../building.ts");
 const { createWorld } = await import("../engine.ts");
 const { iso } = await import("../draw.ts");
 const { BUILDING: A } = await import("../art/building-atlas.ts");
@@ -87,7 +87,24 @@ test("la vida del edificio: cada persona sube a su piso en ascensor y vuelve a b
     assert.equal(new Set(riders).size, riders.length);
   }
   assert.ok(top >= floorZ(A, 2), "alguna cabina llegó al último piso");
+  // Nadie sale a la vereda: fuera de la cabina, solo se camina en los pisos
+  for (const stages of seen) for (const st of stages) assert.ok(["away", "waiting", "up", "entering", "inside", "leaving", "calling", "down"].includes(st), st);
   for (const stages of seen) for (const st of ["up", "inside", "down"]) assert.ok(stages.has(st), `todos pasaron por ${st}`);
+  // En la planta baja se entra y se sale por el hall: quien viaja aparece al subirse y se va al llegar; en viaje, entero
+  const s3 = createBuilding(A, 1);
+  let fadedIn = false;
+  let fadedOut = false;
+  for (let i = 0; i < 60 * 60; i++) {
+    stepBuilding(A, s3, 1 / 60);
+    const c = s3.cabins[0];
+    const alpha = riderAlpha(A, c);
+    assert.ok(alpha >= 0 && alpha <= 1);
+    if (c.rider === null) assert.equal(alpha, 0);
+    else if (Math.abs(c.z - groundZ(A)) > 0.01) assert.equal(alpha, 1, "en viaje y en los pisos se ve entero");
+    else if (alpha < 1 && c.target !== null) fadedIn = true;
+    else if (alpha < 1) fadedOut = true;
+  }
+  assert.ok(fadedIn && fadedOut, "abajo aparece al subirse y se va al llegar");
   // Arriba, cada uno está en su piso
   const s2 = createBuilding(A, 3);
   for (let i = 0; i < 60 * 60; i++) {
