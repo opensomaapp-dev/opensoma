@@ -362,19 +362,33 @@ export function createEngine(projectRootIn, deps = {}) {
       throw new Error(`El rol ${plan.taskRole} consume "tasks" pero ningún rol de planificación las produce`);
     }
     const runId = id ?? `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
-    const baseBranch = ws.currentRef();
-    // Sin elegir: si la carpeta quedó en la rama de otra sesión, esta continúa ese trabajo (se dice, no pasa a escondidas)
-    if (!prev && versioning === "git") {
-      const m = String(baseBranch ?? "").match(RUN_BRANCH);
-      if (m && existsSync(statePath(projectRoot, m[1]))) prev = loadRun(projectRoot, m[1]);
-    }
     // project (por defecto): el equipo escribe en la carpeta del proyecto.
     // worktrees (opcional, solo git): cada tarea en una copia aislada.
     const mode = team.workspace ?? "project";
-    if (mode === "worktrees" && !ws.supportsCopies) throw new Error('workspace: worktrees necesita git (versioning: git); sin git el equipo trabaja en la carpeta del proyecto.');
     // Con git, la corrida trabaja en su propia rama, en la misma carpeta (main queda intacta)
     const runBranch = versioning === "git" && mode === "project" && team.runBranch !== false ? `${RUN_BRANCH_PREFIX}${runId}` : null;
-    if (runBranch) ws.startBranch(runBranch);
+    // La sesión de un frente del proyecto (el tablero que comparten las PCs) arranca de lo último de la rama principal
+    // del repositorio: lo que ya entregaron las otras PCs. No de donde quedó parada esta carpeta (la rama de la sesión
+    // anterior): así nadie tiene que cambiar de rama ni traer nada a mano entre un frente y el siguiente.
+    let fresh = null;
+    if (projectTask && !prev && runBranch) {
+      try {
+        fresh = ws.freshBase();
+        if (fresh) ws.startBranchFrom(runBranch, fresh.ref);
+      } catch (err) {
+        fresh = null;
+        log(`! no se pudo partir de lo último de la rama principal del repositorio: se sigue desde donde está la carpeta (${String(err.message).split("\n").slice(-1)[0]})`);
+      }
+      if (fresh) log(`· parte de lo último de ${fresh.ref}`);
+    }
+    const baseBranch = fresh ? fresh.branch : ws.currentRef();
+    // Sin elegir: si la carpeta quedó en la rama de otra sesión, esta continúa ese trabajo (se dice, no pasa a escondidas)
+    if (!prev && !fresh && versioning === "git") {
+      const m = String(baseBranch ?? "").match(RUN_BRANCH);
+      if (m && existsSync(statePath(projectRoot, m[1]))) prev = loadRun(projectRoot, m[1]);
+    }
+    if (mode === "worktrees" && !ws.supportsCopies) throw new Error('workspace: worktrees necesita git (versioning: git); sin git el equipo trabaja en la carpeta del proyecto.');
+    if (runBranch && !fresh) ws.startBranch(runBranch);
     // Compilados y cachés de dependencias que creen los agentes no entran en los commits de la sesión
     if (versioning === "git") ensureRunExcludes(projectRoot);
     // Lo que había sin guardar en la carpeta es el punto de partida de la corrida: opensoma lo guarda solo (en la rama

@@ -230,6 +230,12 @@ El corazón de la propuesta.
 >   termina con todas sus tareas hechas, el ejecutor la **da por terminada** en el tablero, con una nota (la sesión y
 >   su rama), y deja el evento `project_task` en la sesión. Lo hace el ejecutor y no el motor porque el tablero
 >   compartido usa el relevo, y el relevo usa el motor.
+> - La sesión **arranca de lo último de la rama principal del repositorio** (`freshRemoteBase` en
+>   `engine/src/run/git.mjs`: trae el remoto y crea su rama desde `origin/main`, sin seguimiento), y no de la rama
+>   donde quedó parada la carpeta por la sesión anterior. Así parte de lo que ya entregaron las otras PCs y nadie
+>   cambia de rama ni trae nada a mano. Lo que había sin guardar viaja a la rama nueva. No vale si se eligió partir
+>   de otra sesión (por ejemplo, de una integración). Si no hay remoto o no responde, sigue desde donde está la
+>   carpeta y lo dice en la consola de la sesión.
 > - Si no se llega al remoto, la tarea queda «en curso» y la sesión lo dice: se termina a mano desde Pisos, o sola
 >   cuando la sesión se retome y vuelva a terminar.
 > - Desde el celular no se puede lanzar una sesión atada a una tarea (la lista cerrada lo rechaza, con su prueba).

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanProjectTask, createEngine, loadRun } from "../src/run/engine.mjs";
@@ -105,6 +105,64 @@ test("si no se pudo (sin conexión, la tomó otra PC), queda dicho en la sesión
     assert.equal(loadRun(root, RUN).projectTask.error, null);
   } finally {
     clean(root);
+  }
+});
+
+test("la sesión de un frente arranca de lo último de la rama principal del repositorio, no de la rama donde quedó la carpeta", { timeout: 120000 }, async () => {
+  const base = temp();
+  const git = (cwd, ...args) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  try {
+    const remote = join(base, "remoto.git");
+    git(base, "init", "-q", "--bare", "-b", "main", remote);
+    const office = (name) => {
+      const dir = join(base, name);
+      git(base, "clone", "-q", remote, dir);
+      for (const [k, v] of [["user.name", name], ["user.email", `${name}@empresa.test`], ["commit.gpgsign", "false"]]) git(dir, "config", k, v);
+      writeFileSync(join(dir, ".git", "info", "exclude"), "team.yaml\n.opensoma/\n");
+      writeFileSync(join(dir, "team.yaml"), ["version: 1", "name: prueba", "roles:", "  analista:", "    tool: claude-code", "    produces: [spec]", "    access: write", ""].join("\n"));
+      return dir;
+    };
+    const a = office("oficina-a");
+    writeFileSync(join(a, "README.md"), "# demo\n");
+    git(a, "add", "-A");
+    git(a, "commit", "-qm", "inicio");
+    git(a, "push", "-q", "origin", "HEAD:main");
+    const b = office("oficina-b");
+    // La oficina B quedó parada en la rama de una sesión vieja, con trabajo que no es de este frente…
+    git(b, "checkout", "-q", "-b", "feature/vieja");
+    writeFileSync(join(b, "viejo.txt"), "de otra sesión\n");
+    git(b, "add", "-A");
+    git(b, "commit", "-qm", "trabajo viejo");
+    // …y mientras tanto la oficina A entregó su contrato a la rama principal
+    writeFileSync(join(a, "contrato.md"), "# contrato\n");
+    git(a, "add", "-A");
+    git(a, "commit", "-qm", "contrato");
+    git(a, "push", "-q", "origin", "HEAD:main");
+    // Algo sin guardar en la carpeta viaja a la rama de la sesión
+    writeFileSync(join(b, "nota.txt"), "sin guardar\n");
+
+    const engine = createEngine(b, { runStep: async () => ({ ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 }) });
+    const state = await engine.start("Frente nuevo", { id: "t-fresca", projectTask: { id: "P-2", title: "Frontend", by: A } });
+    assert.equal(state.baseBranch, "main");
+    assert.equal(git(b, "rev-parse", "--abbrev-ref", "HEAD"), "feature/t-fresca");
+    assert.ok(existsSync(join(b, "contrato.md")), "tiene lo que entregó la otra oficina");
+    assert.ok(!existsSync(join(b, "viejo.txt")), "no arrastra la rama de la sesión vieja");
+    assert.equal(git(b, "show", "HEAD:nota.txt"), "sin guardar", "lo que había sin guardar quedó como punto de partida");
+    assert.equal(state.continuesFrom ?? null, null);
+    // Sin seguimiento de la rama principal: un push de la sesión no puede caer ahí
+    assert.equal(spawnSync("git", ["config", "branch.feature/t-fresca.merge"], { cwd: b, encoding: "utf8", windowsHide: true }).stdout.trim(), "");
+
+    // Una sesión que no es de un frente sigue como siempre: desde donde está la carpeta
+    git(b, "checkout", "-q", "feature/vieja");
+    const other = await createEngine(b, { runStep: async () => ({ ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 }) }).start("Otra cosa", { id: "t-comun" });
+    assert.equal(other.baseBranch, "feature/vieja");
+    assert.ok(existsSync(join(b, "viejo.txt")));
+  } finally {
+    clean(base);
   }
 });
 

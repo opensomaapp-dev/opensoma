@@ -181,7 +181,8 @@ Cuando termina, en **Pisos → El trabajo del proyecto** aparece «El equipo pro
 si querés, y cada PC lanza su sesión desde el suyo.
 
 **Lanzar una sesión desde una tarea.** En la tarea, apretá **Lanzar sesión**: se abre Sesiones con la tarea ya elegida.
-Si no escribís una orden, la orden es la tarea. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
+Si no escribís una orden, la orden es la tarea. La sesión arranca sola de lo último de la rama principal del
+repositorio, o sea, de lo que ya entregaron las otras PCs: no hay que cambiar de rama ni traer nada antes. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
 se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese
 momento no hay conexión, la sesión lo avisa y la terminás vos desde Pisos. Esto se hace en la PC, no desde el celular.
 

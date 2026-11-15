@@ -189,7 +189,9 @@ see them) or **Descartar** (Discard). Then assign each to a PC if you want, and 
 own.
 
 **Launch a session from a task.** On the task, press **Lanzar sesión** (Launch session): Sesiones opens with the task
-already chosen. If you don't write an order, the order is the task. On launch, this PC takes the task, and when the
+already chosen. If you don't write an order, the order is the task. The session starts on its own from the latest
+main branch of the repository, that is, from what the other PCs already delivered: there is no need to switch
+branches or pull anything first. On launch, this PC takes the task, and when the
 session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and
 the branch where the work is. If there is no connection at that moment, the session says so and you finish it from
 Pisos. This is done on the PC, not from the phone.

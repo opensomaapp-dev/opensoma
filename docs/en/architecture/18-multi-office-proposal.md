@@ -210,6 +210,12 @@ The heart of the proposal.
 >   `OPENSOMA_RUN_PROJECT_TASK`). When it finishes with all its tasks done, the runner **marks it finished** on the
 >   board, with a note (the session and its branch), and leaves the `project_task` event in the session. The runner
 >   does it, not the engine, because the shared board uses the relay, and the relay uses the engine.
+> - The session **starts from the latest main branch of the repository** (`freshRemoteBase` in
+>   `engine/src/run/git.mjs`: it fetches the remote and creates its branch from `origin/main`, without tracking),
+>   not from the branch the folder was left on by the previous session. So it starts from what the other PCs already
+>   delivered and nobody switches branches or pulls by hand. Unsaved changes travel to the new branch. It does not
+>   apply when the session was told to start from another one (for example, an integration). With no remote, or if it
+>   does not answer, it goes on from where the folder is and says so in the session console.
 > - If the remote cannot be reached, the task stays "in progress" and the session says so: finish it by hand from
 >   Pisos, or it is done on its own when the session is resumed and finishes again.
 > - A session tied to a task cannot be launched from the phone (the closed list rejects it, with its test).
