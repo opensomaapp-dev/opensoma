@@ -110,6 +110,40 @@ function tag(ctx: Ctx, text: string, p: Point, color: string) {
   ctx.fillText(text, p.x, p.y - 4.5);
 }
 
+/**
+ * El piso del hall (entre la sala y los ascensores): el mismo vidrio con baldosas que el de la Oficina (`drawFloor` en
+ * `draw.ts`), siguiendo su cuadrícula, para que el piso de cada oficina se vea entero hasta los ascensores.
+ */
+function hallFloor(ctx: Ctx, a: BuildingAtlas, i: number) {
+  const m = a.medidas;
+  const tile = m.sala[2];
+  const z = floorZ(a, i) + m.losa + 0.02;
+  const x0 = -m.ancho / 2 + m.sala[0] * tile;
+  const x1 = m.ancho / 2 - 0.08;
+  const y0 = -m.fondo / 2 + 0.08;
+  const y1 = m.fondo / 2 - 0.12;
+  const q = (x: number, y: number) => project(a, { x, y, z });
+  const back = q(x0, y1);
+  const front = q(x1, y0);
+  const glass = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
+  glass.addColorStop(0, "rgba(22, 34, 66, 0.75)");
+  glass.addColorStop(1, "rgba(10, 16, 34, 0.55)");
+  path(ctx, [q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)]);
+  ctx.fillStyle = glass;
+  ctx.fill();
+  ctx.lineWidth = 0.6 * tile;
+  const line = (p: Point, r: Point, strong: boolean) => {
+    ctx.strokeStyle = strong ? `rgba(${CYAN}, 0.22)` : `rgba(${CYAN}, 0.09)`;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(r.x, r.y);
+    ctx.stroke();
+  };
+  // Las mismas líneas que la sala: una por baldosa, una de cada cuatro un poco más marcada
+  for (let k = m.sala[0] + 1; -m.ancho / 2 + k * tile < x1; k++) line(q(-m.ancho / 2 + k * tile, y0), q(-m.ancho / 2 + k * tile, y1), k % 4 === 0);
+  for (let k = 1; m.fondo / 2 - k * tile > y0; k++) line(q(x0, m.fondo / 2 - k * tile), q(x1, m.fondo / 2 - k * tile), k % 4 === 0);
+}
+
 export type BuildingView = {
   /** El piso bajo el puntero (0 = el de más abajo), o null. */
   hover: number | null;
@@ -144,6 +178,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const office = offices[i];
     piece(ctx, b, "piso", { x: 0, y: 0, z: floorZ(a, i) });
     const off = Boolean(office.offline);
+    hallFloor(ctx, a, i);
     // La oficina de verdad de ese equipo, apoyada en la losa
     const room = rooms[i];
     if (room && !off) {

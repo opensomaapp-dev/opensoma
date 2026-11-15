@@ -124,6 +124,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       { key: "a", name: tr("Oficina de Ana"), person: "Ana" },
       { key: "b", name: tr("Oficina de Bruno"), person: "Bruno" },
       { key: "c", name: tr("Oficina de Carla"), person: "Carla" },
+      { key: "d", name: tr("Oficina de Dana"), person: "Dana" },
+      { key: "e", name: tr("Oficina de Emilio"), person: "Emilio" },
     ],
     [],
   );

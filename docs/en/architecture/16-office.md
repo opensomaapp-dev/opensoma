@@ -106,7 +106,7 @@ working, whether it is waiting for you) and clicking it goes into that office; w
 button. It fills the whole screen; the wheel zooms, dragging moves
 it, and a double click shows it whole again.
 
-**For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: three invented offices; each floor
+**For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: five invented offices; each floor
 opens a sample office and "Volver al edificio", Back to the building, returns; each floor runs the demo's invented
 session from a different moment). Still to do: connect it to the real
 floors (what the Floors screen shows today with `components/floors/Building.tsx`) and take it to the phone.

@@ -114,8 +114,7 @@ def losa(raiz, z, color=LOSA, borde=True):
 def rieles(raiz, z0, alto):
     """Los rieles de los ascensores sobre la cara +X: van detrás de la cabina; cada pieza trae su tramo."""
     for cy in CABINAS_Y:
-        # La placa del fondo del hueco y sus dos guías
-        R.caja("hueco", (0.10, CABINA[1] + 0.34, alto), (ANCHO / 2 + 0.05, cy, z0 + alto / 2), OSCURO, raiz, contorno=0.03)
+        # Solo las dos guías y la luz: sin placa de fondo, que tapaba el piso del hall
         for dy in (-CABINA[1] / 2 - 0.10, CABINA[1] / 2 + 0.10):
             R.caja("guia", (0.16, 0.09, alto), (ANCHO / 2 + 0.16, cy + dy, z0 + alto / 2), METAL, raiz, contorno=0.03)
         R.caja("guia_luz", (0.03, 0.05, alto), (ANCHO / 2 + 0.115, cy, z0 + alto / 2), CIAN, raiz, contorno=0, luz=1.0)
@@ -171,9 +170,8 @@ def piso(destino):
     losa(raiz, 0)
     ventanas(raiz, 0, ALTO)
     columnas(raiz, 0, ALTO)
-    # El hall de los ascensores: su piso, una guarda de luz que lo separa de la sala y la marca frente a cada puerta
-    hx = ANCHO / 2 - HALL / 2
-    R.caja("hall", (HALL - 0.2, FONDO - 0.3, 0.02), (hx - 0.05, 0, LOSA_ALTO + 0.01), (0.09, 0.12, 0.26), raiz, contorno=0, luz=1.0)
+    # El hall de los ascensores: una guarda de luz que lo separa de la sala y la marca frente a cada puerta (el piso,
+    # con las mismas baldosas que la sala, lo dibuja el juego)
     R.caja("guarda", (0.05, FONDO - 0.5, 0.02), (ANCHO / 2 - HALL + 0.1, 0, LOSA_ALTO + 0.025), CIAN, raiz, contorno=0, luz=1.0)
     for cy in CABINAS_Y:
         R.caja("umbral", (0.9, CABINA[1] - 0.1, 0.02), (ANCHO / 2 - 0.6, cy, LOSA_ALTO + 0.025), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)

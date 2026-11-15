@@ -349,5 +349,7 @@
   "Ver el edificio entero": "See the whole building",
   "terminó": "finished",
   "Pasá por un piso para ver de quién es y tocalo para entrar · la rueda acerca, arrastrando se mueve": "Hover a floor to see whose it is and click it to go in · the wheel zooms, dragging moves",
-  "Piso {n}: {name}. Entrar a esta oficina": "Floor {n}: {name}. Go into this office"
+  "Piso {n}: {name}. Entrar a esta oficina": "Floor {n}: {name}. Go into this office",
+  "Oficina de Dana": "Dana's office",
+  "Oficina de Emilio": "Emilio's office"
 }
