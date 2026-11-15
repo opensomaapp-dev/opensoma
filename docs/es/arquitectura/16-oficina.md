@@ -91,6 +91,42 @@ con `node scripts/copy-office.mjs` (desde `mobile/app/`): después de cambiarlos
 volver a copiarlos. Por eso `lib/office/` no puede importar nada del panel. Las ventanas del celular son propias
 (`mobile/app/src/office/`), adaptadas de las del panel. Más en [09 · Celular y puente](09-celular-y-puente.md).
 
+## El edificio (varias oficinas)
+
+Cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un **edificio en corte, un
+piso por oficina**: en cada piso se ve su equipo (los que trabajan, de espaldas frente a su pantalla; los demás,
+flotando), y por el costado suben y bajan dos ascensores con la persona de cada oficina, con su nombre. Un piso que
+espera a una persona late en ámbar; uno sin conexión queda a oscuras. Tocando un piso, o su cartel (que también se
+alcanza con el teclado), se entra a esa oficina.
+
+**Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (tres oficinas inventadas; cada piso abre una oficina
+de muestra y «Volver al edificio» regresa). Falta conectarlo con los pisos de verdad (lo que hoy muestra la pantalla
+Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
+
+| Qué | Dónde |
+|-----|-------|
+| El modelo, en Blender: la planta baja con su entrada, un piso que se apila, la terraza y la cabina | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
+| Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
+| Dónde va cada cosa, qué piso se tocó y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
+| El dibujo: apila las piezas, pone los robots y las personas, el vidrio y los ascensores | `lib/office/building-draw.ts` |
+| El lienzo y los carteles de los pisos | `components/office/BuildingScene.tsx` |
+
+Las piezas se renderizan todas con la misma cámara, y Blender deja anotado dónde cae el origen del modelo y cuánto
+mide una unidad hacia cada lado (`ejes`): el juego ubica todo con `project`, sin repetir la cuenta de la cámara. Las
+medidas del modelo (alto de un piso, dónde están los puestos y los ascensores) viajan en el mismo archivo: si se
+cambian en `edificio.py`, el juego las toma solo. Para rehacer el arte, desde `panel/`:
+
+```bash
+blender --background --python src/lib/office/art/blender/edificio.py
+```
+
+```bash
+node src/lib/office/art/building.mjs
+```
+
+Una cabina llamada espera a quien la llamó (`calledBy`): si no, con dos personas en el mismo ascensor una se la
+llevaba a la otra antes de que subiera.
+
 ## El arte
 
 Es propio de opensoma (generado con Qwen siguiendo [los pedidos de arte](oficina/PEDIDOS-DE-ARTE.md): estilo, medidas y el texto para pedir cada pieza, los robots y Vos); no usa kits comprados ni arte de otros juegos.

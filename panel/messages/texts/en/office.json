@@ -335,5 +335,20 @@
   "¿Encontraste algún problema o algo que yo tenga que decidir? Contestá corto.": "Did you find any problem or anything I need to decide? Keep it short.",
   "{n} s": "{n} s",
   "Pedidos rápidos": "Quick requests",
-  "Ver completo": "See it all"
+  "Ver completo": "See it all",
+  "Oficina de Ana": "Ana's office",
+  "Oficina de Bruno": "Bruno's office",
+  "Oficina de Carla": "Carla's office",
+  "Arma la base del servicio": "Building the base of the service",
+  "Espera que apruebes la especificación": "Waiting for you to approve the specification",
+  "Construye la app del celular": "Building the phone app",
+  "Un proyecto que se trabaja en varias PCs: un edificio con un piso por oficina": "A project worked on from several PCs: a building with one floor per office",
+  "Varias oficinas": "Several offices",
+  "Volver al edificio": "Back to the building",
+  "El edificio del proyecto: un piso por oficina": "The project's building: one floor per office",
+  "No se pudo cargar el edificio": "The building could not be loaded",
+  "Abriendo el edificio": "Opening the building",
+  "Entrar a esta oficina": "Go into this office",
+  "{n} trabajando": "{n} working",
+  "Tocá un piso para entrar a esa oficina": "Click a floor to go into that office"
 }

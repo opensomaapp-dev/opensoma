@@ -94,6 +94,42 @@ The app (`mobile/app/`) has the same Office. `engine.ts`, `draw.ts`, `camera.ts`
 again. That is why `lib/office/` cannot import anything from the panel. The phone's windows are its own
 (`mobile/app/src/office/`), adapted from the panel's. More in [09 · Phone and bridge](09-mobile-and-bridge.md).
 
+## The building (several offices)
+
+When a project is worked on from several offices (one per PC), the game shows them as a **cutaway building, one floor
+per office**: each floor shows its team (those working, from behind in front of their screen; the rest, floating), and
+on the side two lifts go up and down with each office's person, with their name. A floor waiting for a person pulses
+amber; an offline one stays dark. Clicking a floor, or its sign (also reachable with the keyboard), goes into that
+office.
+
+**For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: three invented offices; each floor
+opens a sample office and "Volver al edificio", Back to the building, returns). Still to do: connect it to the real
+floors (what the Floors screen shows today with `components/floors/Building.tsx`) and take it to the phone.
+
+| What | Where |
+|------|-------|
+| The model, in Blender: the ground floor with its entrance, a floor that stacks, the roof and the lift cabin | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
+| The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
+| Where each thing goes, which floor was clicked and the building's life (lifts and people). No React | `lib/office/building.ts` |
+| The drawing: stacks the pieces, puts the robots and the people, the glass and the lifts | `lib/office/building-draw.ts` |
+| The canvas and the floors' signs | `components/office/BuildingScene.tsx` |
+
+All the pieces are rendered with the same camera, and Blender writes down where the model's origin falls and how much
+a unit measures towards each side (`ejes`): the game places everything with `project`, without repeating the
+camera's maths. The model's measures (a floor's height, where the workstations and the lifts are) travel in the same
+file: if they change in `edificio.py`, the game picks them up. To redo the art, from `panel/`:
+
+```bash
+blender --background --python src/lib/office/art/blender/edificio.py
+```
+
+```bash
+node src/lib/office/art/building.mjs
+```
+
+A called cabin waits for whoever called it (`calledBy`): otherwise, with two people on the same lift, one took it
+away before the other got in.
+
 ## The art
 
 It is opensoma's own (generated with Qwen following [the art requests](office/ART-REQUESTS.md): style, sizes and the text to request each piece, the robots and You); it does not use bought kits or other games' art.

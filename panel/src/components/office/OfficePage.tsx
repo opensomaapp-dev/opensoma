@@ -11,6 +11,7 @@ import { Pager, usePaged } from "@/components/ui/pager";
 import { Cargando } from "./Loading";
 import { cn } from "@/lib/utils";
 import { OfficeCanvas } from "./OfficeCanvas";
+import { BuildingScene } from "./BuildingScene";
 import { TableroTareas } from "./TaskBoard";
 import { FichaAgente, toolOf } from "./AgentCard";
 import { ChatAgente } from "./AgentChat";
@@ -25,6 +26,7 @@ import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
+import type { BuildingOffice } from "@/lib/office/building";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
@@ -95,6 +97,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const [speed, setSpeed] = useState(1);
   // La demo con un equipo grande (unos 50 agentes): para ver la cámara que se mueve y el minimapa
   const [big, setBig] = useState(false);
+  // La demo de varias oficinas: el edificio (un piso por oficina) y, al tocar un piso, esa oficina
+  const [tower, setTower] = useState(false);
+  const [floorOpen, setFloorOpen] = useState<number | null>(null);
   const [round, setRound] = useState(0);
   const [hit, setHit] = useState<Hit | null>(null);
   const [autoOpen, setAutoOpen] = useAutoOpen();
@@ -112,7 +117,17 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const autoNew = noRuns && mode !== "demo" && !piso;
   const showNew = screen === "nueva" || (screen === "auto" && autoNew);
   const effective = noRuns && mode !== "demo" ? "vivo" : mode;
-  const source: OfficeSource | null = showNew
+  // En el edificio no hay una oficina abierta: no corre ninguna sesión de muestra por detrás
+  const inTower = effective === "demo" && tower && floorOpen === null && !showNew;
+  const demoOffices = useMemo<BuildingOffice[]>(() => {
+    const team = (ids: string[]) => ids.map((id, i) => ({ id, tool: ["claude-code", "codex", "cursor", "opencode", "kiro", "copilot"][i % 6] }));
+    return [
+      { key: "a", name: tr("Oficina de Ana"), person: "Ana", roles: team(["lider", "dev-backend", "dev-frontend", "tester", "revisor", "documentador", "publicador"]), working: ["dev-backend", "dev-frontend", "tester"], state: "working", doing: tr("Arma la base del servicio") },
+      { key: "b", name: tr("Oficina de Bruno"), person: "Bruno", roles: team(["analista", "arquitecto", "dev-datos", "dev-backend", "tester", "revisor"]), working: ["analista", "arquitecto"], state: "waiting", doing: tr("Espera que apruebes la especificación") },
+      { key: "c", name: tr("Oficina de Carla"), person: "Carla", roles: team(["lider", "dev-mobile", "dev-frontend", "dev-backend", "tester", "seguridad", "revisor", "devops", "documentador"]), working: ["dev-mobile", "dev-frontend", "dev-backend", "tester"], state: "working", doing: tr("Construye la app del celular") },
+    ];
+  }, []);
+  const source: OfficeSource | null = showNew || inTower
     ? null
     : effective === "demo"
       ? { kind: "demo", speed, big }
@@ -400,15 +415,43 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                 title={b ? tr("Unos 50 agentes: la cámara se mueve por la oficina y hay un minimapa") : tr("7 agentes: la oficina entra entera")}
                 onClick={() => {
                   setBig(b);
+                  setTower(false);
+                  setFloorOpen(null);
                   setRound((r) => r + 1);
                   close();
                 }}
-                className={cn("h-7 rounded px-2.5 text-meta", big === b ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
+                className={cn("h-7 rounded px-2.5 text-meta", !tower && big === b ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
               >
                 {text}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={tower}
+              title={tr("Un proyecto que se trabaja en varias PCs: un edificio con un piso por oficina")}
+              onClick={() => {
+                setTower(true);
+                setFloorOpen(null);
+                close();
+              }}
+              className={cn("inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-meta", tower ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
+            >
+              <Building2 size={13} aria-hidden /> {tr("Varias oficinas")}
+            </button>
           </div>
+        )}
+        {effective === "demo" && tower && floorOpen !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              setFloorOpen(null);
+              close();
+            }}
+            className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}
+          >
+            <Building2 size={13} aria-hidden /> {tr("Volver al edificio")}
+            <span className="text-ink-faint">· {demoOffices[floorOpen]?.name}</span>
+          </button>
         )}
         {effective !== "vivo" && office.finished && (
           <button type="button" onClick={() => setRound((r) => r + 1)} className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}>
@@ -471,6 +514,17 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             onDemo={() => {
               setMode("demo");
               setScreen("juego");
+              setRound((r) => r + 1);
+            }}
+          />
+        ) : inTower ? (
+          <BuildingScene
+            offices={demoOffices}
+            label={tr("El edificio del proyecto: un piso por oficina")}
+            onOpen={(i) => {
+              // Cada piso abre su oficina de muestra (la de arriba, con un equipo grande)
+              setFloorOpen(i);
+              setBig(i === demoOffices.length - 1);
               setRound((r) => r + 1);
             }}
           />
