@@ -37,7 +37,18 @@ hand). Each team uses its packs (`packs:` in team.yaml). See [features/packs-per
 - `pinTeamsToPacks`: when a new pack is installed, the teams without `packs:` keep the ones that were already there.
 - `withPacks` / `listPackTeams`: a pack's ready-made teams are installed with `packs: [pack]`.
 
+### A pack knows nothing about the project
+
+A pack teaches a craft (how to analyse, build, review). **It carries no data of any project**: no component names,
+folders, packages or the order of a plan. That comes from each session's specification, and what is missing is asked
+before executing (see "Agent response protocol" in [the session engine](02-session-engine.md)). A pack's examples
+have to be generic and marked as examples. A pack tailored to one project is useless for the next one, and with
+several PCs it forces everyone to load the same thing on each.
+
 ### Project data a pack asks for (`requirements/*.json`)
+
+It is for what **cannot** be in a specification and is needed no matter what before starting. If the data can come in
+the specification, it does not go here: the form is asked on every PC and of every person.
 
 A pack can declare data the project has to have in `project.yaml` before working (e.g. a backend one, its packages'
 identity; a legal one, the jurisdiction): `{ title, why, note, fields: [{ path, label, help, example, pattern, reject,

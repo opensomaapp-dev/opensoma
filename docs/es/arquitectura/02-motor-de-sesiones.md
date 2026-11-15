@@ -154,6 +154,13 @@ Cada prompt termina pidiendo una línea de resultado. El motor toma la **última
 | `RESULTADO: pregunta` + `PARA: persona` | Consulta a la persona: esa parte espera (el resto sigue). Ver `questions.mjs` |
 | `RESULTADO: bloqueado` | Nadie del equipo lo puede resolver: la tarea queda bloqueada con el motivo |
 
+**Los datos del proyecto salen de la especificación** (`projectFactsBlock` en `prompts.mjs`). Todo paso de
+planificación, del equipo que sea, recibe la misma indicación: lo propio del proyecto (nombres, dónde va cada cosa,
+convenciones, reglas, con qué se conecta, el orden) sale de la orden, de la especificación y de lo que ya hay en la
+carpeta; los nombres y ejemplos de las reglas y skills no son datos del proyecto. Lo que falte se le pregunta a la
+persona ahí, todo junto y antes de que el equipo ejecute, y la respuesta queda anotada en la entrega de ese rol. No
+depende de que cada pack lo diga: vale igual para un equipo de software, de diseño o de contenidos.
+
 ## Una sesión a la vez y sesiones en cadena
 
 Explicación para la persona: [funcionalidades/sesiones-en-cadena.md](../funcionalidades/sesiones-en-cadena.md).

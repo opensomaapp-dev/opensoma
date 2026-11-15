@@ -403,6 +403,29 @@ function workdir(cwd, what) {
   ];
 }
 
+/**
+ * De dónde salen los datos del proyecto, para quien planifica (del área que sea: software, diseño, contenidos…).
+ * Los packs enseñan un oficio y traen nombres y ejemplos; un equipo llegó a armar un servicio con el paquete y las
+ * carpetas del ejemplo de su pack. Lo propio del proyecto sale de la orden, de la especificación y de lo que ya hay;
+ * lo que falte se pregunta acá, antes de que el equipo ejecute, y no a mitad del trabajo.
+ */
+function projectFactsBlock(askable = []) {
+  const person = askable.some((r) => (typeof r === "string" ? r : r.id) === "persona");
+  return [
+    "## Los datos del proyecto",
+    "",
+    "Todo lo que es propio de este proyecto (nombres, lugares donde va cada cosa, convenciones, reglas, con quién o con qué " +
+      "se conecta, el orden del trabajo) sale de la orden, de la especificación y de lo que ya hay en la carpeta del proyecto. " +
+      "Tus reglas y skills enseñan cómo trabajar: los nombres y ejemplos que traen no son datos de este proyecto.",
+    "Si para hacer el trabajo falta un dato que no está en ninguno de esos lugares, no lo inventes ni lo deduzcas: " +
+      (person
+        ? `este es el momento de preguntárselo a \`persona\` (\`RESULTADO: ${RESULT_QUESTION}\`), todo junto y antes de que el equipo empiece. `
+        : "decilo en tu entrega como algo a definir, antes de que el equipo empiece. ") +
+      "Dejá anotada cada respuesta en tu entrega, así nadie vuelve a preguntarla.",
+    "",
+  ];
+}
+
 /** Paso de planificación (analista, tech lead…): trabaja en el worktree de integración. */
 export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = [], producesTasks, feedback, outcomes, cwd, askable, previous = null, earlier = [], changed = [] }) {
   const lines = [
@@ -415,6 +438,7 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
     "",
     ...previousBlock(previous),
     ...specBlock(run.spec, role, run),
+    ...projectFactsBlock(askable),
     ...knownBlock(run),
     ...earlierBlock(earlier, changed),
     ...workdir(cwd, run.mode === "worktrees" ? `rama \`${run.branch}\`` : "la carpeta del proyecto"),

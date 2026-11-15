@@ -37,7 +37,18 @@ usa sus packs (`packs:` en team.yaml). Ver [funcionalidades/packs-por-equipo.md]
 - `pinTeamsToPacks`: al instalar un pack nuevo, los equipos sin `packs:` quedan con los que ya estaban.
 - `withPacks` / `listPackTeams`: los equipos listos de un pack se instalan con `packs: [pack]`.
 
+### Un pack no sabe nada del proyecto
+
+Un pack enseña un oficio (cómo se analiza, se construye, se revisa). **No trae datos de ningún proyecto**: ni nombres
+de componentes, ni carpetas, ni paquetes, ni el orden de un plan. Eso sale de la especificación de cada sesión, y lo
+que falte se pregunta antes de ejecutar (ver «Protocolo de respuesta» en [el motor de sesiones](02-motor-de-sesiones.md)).
+Los ejemplos de un pack tienen que ser genéricos y estar marcados como ejemplos. Un pack hecho a la medida de un
+proyecto no sirve para el siguiente, y con varias PCs obliga a cargar lo mismo en cada una.
+
 ### Datos del proyecto que pide un pack (`requirements/*.json`)
+
+Es para lo que **no puede** estar en una especificación y hace falta sí o sí antes de arrancar. Si el dato puede venir
+en la especificación, no va acá: el formulario se pide en cada PC y a cada persona.
 
 Un pack puede declarar datos que el proyecto tiene que tener en `project.yaml` antes de trabajar (ej. uno de backend,
 la identidad de sus paquetes; uno legal, la jurisdicción): `{ title, why, note, fields: [{ path, label, help, example,

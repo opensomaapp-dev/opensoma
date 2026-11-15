@@ -156,6 +156,13 @@ Each prompt ends asking for a result line. The engine takes the **last** one (`p
 | `RESULTADO: pregunta` + `PARA: persona` | Question to the person: that part waits (the rest continues). See `questions.mjs` |
 | `RESULTADO: bloqueado` | Nobody in the team can solve it: the task stays blocked with the reason |
 
+**The project's data comes from the specification** (`projectFactsBlock` in `prompts.mjs`). Every planning step, of
+whatever team, receives the same instruction: what belongs to the project (names, where each thing goes, conventions,
+rules, what it connects to, the order) comes from the order, the specification and what is already in the folder; the
+names and examples in rules and skills are not project data. What is missing is asked of the person there, all at
+once and before the team executes, and the answer is written down in that role's delivery. It does not depend on each
+pack saying so: it holds the same for a software, design or content team.
+
 ## One session at a time and chained sessions
 
 Explanation for the person: [features/chained-sessions.md](../features/chained-sessions.md).

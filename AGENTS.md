@@ -128,6 +128,10 @@ cd mobile/bridge && npm test         # el puente (levanta el simulador de Cloudf
   inicio), `tr("texto en castellano")` (siempre un texto fijo) y su línea en `desktop/ui/locales/en.json`; y en el
   juego de la Oficina (`panel/src/lib/office/`, que no puede usar `tr` porque se copia al celular), el texto marcado
   con «L» (``L`Me pongo con ${task}` ``) y su línea en `EN` de `engine.ts`. Las pruebas avisan si falta uno. Números y fechas con `Intl` en el idioma elegido. El idioma de los agentes es aparte.
+- **opensoma es agnóstico**: sirve para cualquier área de trabajo, en una PC o en varias. Un pack enseña un oficio y
+  **no trae datos de ningún proyecto** (nombres, carpetas, paquetes, el orden de un plan): eso sale de la
+  especificación de cada sesión, y lo que falte se pregunta antes de ejecutar (`projectFactsBlock` en
+  `engine/src/run/prompts.mjs`). La persona no escribe JSON ni YAML: todo se configura desde las pantallas.
 - Comentarios que explican el **porqué** (trampas de una herramienta, casos de Windows), con la densidad del archivo.
 - **Tablas y listas que pueden crecer, con paginador** (`Pager` y `usePaged` de `panel/src/components/ui/pager.tsx`), no
   cortadas con `slice(0, N)`: así ninguna pantalla se hace gigante y no queda nada sin mostrar.

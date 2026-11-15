@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { specBlock, specInline, taskPrompt } from "../src/run/prompts.mjs";
+import { runLevelPrompt, specBlock, specInline, taskPrompt } from "../src/run/prompts.mjs";
 
 const base = {
   run: { id: "r1", order: "Alta", projectRoot: "/p", spec: null },
@@ -22,6 +22,20 @@ test("tarea: el agente sabe que opensoma corre la verificación afuera (un sandb
   assert.match(p, /Verificación del proyecto: `node --test`\. El orquestador la corre después de tu paso, fuera de tu entorno/);
   assert.match(p, /no dejes por eso un criterio pendiente ni la tarea bloqueada/);
   assert.doesNotMatch(taskPrompt(base), /Verificación del proyecto/, "sin verify no se menciona");
+});
+
+test("planificación: los datos del proyecto salen de la especificación y lo que falta se pregunta antes de ejecutar", () => {
+  const plan = { run: base.run, role: { id: "analista", tool: "codex", produces: ["spec"] }, feedback: [], outcomes: [], cwd: "/p" };
+  const withPerson = runLevelPrompt({ ...plan, askable: ["tech-lead", "persona"] });
+  assert.match(withPerson, /## Los datos del proyecto/);
+  assert.match(withPerson, /los nombres y ejemplos que traen no son datos de este proyecto/);
+  assert.match(withPerson, /preguntárselo a `persona` \(`RESULTADO: pregunta`\), todo junto y antes de que el equipo empiece/);
+  // Si el equipo no deja consultar a la persona, no se le promete una pregunta que no puede hacer
+  const alone = runLevelPrompt({ ...plan, askable: [] });
+  assert.match(alone, /decilo en tu entrega como algo a definir/);
+  assert.doesNotMatch(alone, /preguntárselo a `persona`/);
+  // Quien ejecuta una tarea no recibe el bloque: a esa altura ya se preguntó
+  assert.doesNotMatch(taskPrompt(base), /## Los datos del proyecto/);
 });
 
 test("lo que entrega el equipo no nombra al orquestador: cada paso lo pide y el encabezado ya no dice opensoma", () => {
