@@ -1,8 +1,8 @@
 # Proposal: one project, several offices
 
-> **Status: in progress.** Stages **0, 1, 2, 4 and 5 are done**, and **3 is halfway** (November 2026); 6 and 7 are
-> not implemented. When a stage
-> is implemented, its section becomes a description of what was built.
+> **Status: implemented.** All eight stages (0 to 7) are done (November 2026). Each section describes what was
+> built; at the end of each one is what **still has to be tried with several real PCs** and what was left out on
+> purpose. The full list of what is untested is in [What is still untested](#what-is-still-untested).
 
 ## The idea
 
@@ -106,7 +106,7 @@ What every other stage needs.
 *Done when:* two PCs with the same repository cloned show the same project identifier, and a session's history says who
 approved each step.
 
-### Stage 1 · See the whole project from one place (small) — done in the panel
+### Stage 1 · See the whole project from one place (small) — done
 
 Read-only: no security change.
 
@@ -117,7 +117,15 @@ Read-only: no security change.
 > This PC comes from `/api/project/overview`. A session of another PC opens in the Office; a floor with an earlier
 > opensoma is flagged.
 >
-> **Pending in this stage**: the same view on the phone and the map of floors inside the Office.
+> **Done: the building.** At the top of Pisos the project is shown as a building (`Building.tsx`,
+> `panel/src/lib/floors-building.ts`): one floor per PC, with its team's robots; the ground floor is the project
+> board. This is the "map of floors": it lives in Pisos, not inside the Office game.
+>
+> **Done: on the phone.** The app's **Pisos** screen (`mobile/app/src/app/floors.tsx`, with the math in
+> `mobile/app/src/lib/floors.ts`): one floor for each PC linked to the phone that has the same project, with its
+> session, its team and the project tasks it claimed; the ground floor is the board. It asks each PC for its
+> `/api/mobile/summary` and the one being viewed for `GET /api/shared-board` (added to the closed list: view only).
+> Tapping a floor switches to that PC.
 
 - A screen **"The project across all offices"**: for one project, each floor's sessions (active and recent), which team
   is working, the tasks, what awaits approval and the consumption per floor and per tool.
@@ -176,7 +184,7 @@ copying folders by hand.
 > - What comes from other PCs arrives summarized every 20 seconds: the fine detail (each step of each agent) is seen
 >   on entering the floor. It is not on the phone yet.
 
-### Stage 3 · Shared board (large) — first part done
+### Stage 3 · Shared board (large) — done
 
 The heart of the proposal.
 
@@ -190,10 +198,8 @@ The heart of the proposal.
 >   `P-2`…) does not clash either.
 > - Operations: create, edit, **take** (it stays under the PC, the account and, if any, the session), release (the
 >   one that has it; another only by force), finish with a note, reopen and remove.
-> - Reading works offline, with the last fetched copy; changing something needs to reach the remote.
 > - In the panel: the **El trabajo del proyecto** (The project's work) section of the Pisos screen
 >   (`SharedBoard.tsx`, `/api/shared-board`), which asks again every 30 seconds.
-> - Not possible from the phone or another PC (the closed list rejects it by default, with its test).
 >
 > **Done: a session tied to a project task** (`engine/src/run/project-task.mjs`).
 > - On the board, **Lanzar sesión** (Launch session) goes to Sesiones with the task chosen (`/sessions?tarea=P-3`).
@@ -208,13 +214,37 @@ The heart of the proposal.
 >   Pisos, or it is done on its own when the session is resumed and finishes again.
 > - A session tied to a task cannot be launched from the phone (the closed list rejects it, with its test).
 >
-> **Pending in this stage:**
-> - Notify through the bridge that the board changed (today each PC asks every 30 seconds). It requires changing and
->   publishing the bridge.
-> - Keep changes made offline to push them on return.
-> - Shared memory.
-> - Try the custom references against GitLab and Bitbucket (against **GitHub it was already tried** with a real
->   project: creating, taking and finishing a task from a session).
+> **Done: carrying on offline.** Reading uses the last downloaded copy. A change that cannot reach the remote stays
+> in a **queue** on the PC (`.opensoma/tablero/pendientes.json`) and the task shows as "not uploaded". When the
+> connection is back, the queue uploads by itself, in order, before any other read or change.
+> - The operations are the same when they upload right away and when they come out of the queue (`OPS` in
+>   `shared.mjs`).
+> - A task created offline has a provisional number; in the queue it is named by a key, and its final number is known
+>   on upload (another PC may have used that number meanwhile). What was done to it afterwards follows it.
+> - If meanwhile another PC did something that contradicts it (claimed that task), that change does not go in and a
+>   **notice** is left (`.opensoma/tablero/avisos.json`), which the person dismisses on screen.
+> - **Launching a session from a task does need a connection**: it is expensive work and, if another PC claimed it,
+>   it would be done twice.
+> - From the phone or another PC the board can be **viewed** (`GET /api/shared-board`); changing it cannot (closed
+>   list, with its test). When the board has not changed, asking costs a single network round trip.
+>
+> **Done: telling others the board changed.** After a change, the PC sends `{ tipo: "novedad", tema: "tablero" }`
+> through the bridge; the bridge passes it to the other PCs of the account and of the organization, and their screen
+> reads again right away (`panel/src/lib/floor-news.ts`, `announce`/`onNews` in `desktop/lib/mobile.cjs`). The
+> notice carries no content. Without the bridge, or with an outdated bridge, the 30-second poll still applies.
+>
+> **Done: shared memory** (`engine/src/memory/shared.mjs`). What one PC's team learns reaches the others through the
+> same mechanism, in `refs/opensoma/memoria` (`board/shared-ref.mjs` is what both share).
+> - Merging is adding: the same note said on two PCs is kept once; a note someone removed by hand is removed on all
+>   of them (unless it is noted again later). Each note says which PC it came from.
+> - It syncs when each session starts and finishes (`runner/run.mjs`). It waits little for the network and never
+>   blocks.
+> - Only in projects that already use the shared board: a single-PC project uploads nothing.
+>
+> **Untested in this stage:**
+> - The custom git references against GitLab and Bitbucket (against **GitHub it was already tried** with a real
+>   project: creating, claiming and finishing a task from a session).
+> - The notice through the bridge with the bridge published (it was tried with the Cloudflare simulator).
 
 - **Where it lives.** In the repository, in a reference of its own (`refs/opensoma/tablero`). Since each task is already
   a file, two offices touching different tasks merge without conflict.
@@ -324,27 +354,115 @@ which.
 *Done when:* three fronts built in three offices are integrated into one verified branch without anyone joining code by
 hand.
 
-### Stage 6 · People, permissions and audit (large)
+### Stage 6 · People, permissions and audit (large) — done
 
 What a company asks for before buying.
 
+> **Done: the organization** (`mobile/bridge/src/account.js`). Several people, **each with their own account**.
+> - One account creates it, becomes its owner and keeps the member list, each with a **permission** and an office (a
+>   text). Each member only stores which organization they belong to. An account is in a single organization.
+> - Permissions, from least to most: **mirar** (view) · **lanzar** (launch: resume, stop, unblock and launch
+>   sessions) · **aprobar** (approve: also approve, request changes and answer questions) · **administrar** (manage:
+>   also add and remove people).
+> - A member's PCs see the others' as floors and link to them as viewers. The bridge tells the PC who is asking
+>   (`miembro`), not what they are allowed to do.
+> - In the panel: the organization section in Pisos (`Organization.tsx`).
+>
+> **Done: directing another PC remotely** (`allowedRemote` in `desktop/lib/mobile.cjs`). Besides viewing, another PC
+> can act on a session, with a **closed list shorter than the phone's**:
+> - approve or request changes, and answer a team question: from "aprobar";
+> - resume, stop, give a hint, skip a task and launch an order: from "lanzar";
+> - nothing else: not changing a role's tool, publishing, chats, the architect, attachments, the project board or
+>   deleting.
+> - **The PC receiving the request decides**, by the member's permission (it asks the bridge and remembers it for a
+>   minute). Another PC of the same account is the same person: it can do everything on that list. A member who is no
+>   longer in the organization can do nothing, not even view.
+> - In Pisos, each session of another PC has Approve, Request changes, Stop or Resume. If the permission is not
+>   enough, the other PC says so.
+> - What is done this way is recorded with the requester's account and their PC's name (`via: "pc"`).
+>
+> **Done: end-to-end encryption in the bridge** (`desktop/lib/e2e.cjs`, `mobile/app/src/lib/e2e.ts`).
+> - Each end (the PC, each phone, each other PC) has a key pair. The bridge hands out the public ones and **passes
+>   encrypted requests and responses without reading them**: it sees who talks to whom and how much it weighs, not
+>   what.
+> - **So the bridge cannot swap the keys**: the QR code carries the PC's public key and a secret that does not go
+>   through the bridge; with it the PC verifies the phone's key. Without QR (linking through the account, or another
+>   PC), the key is accepted the first time and stays **pinned**; both ends show a safety code to compare.
+> - A device with a key **cannot request unencrypted** (the bridge cannot downgrade it to plain text); each request
+>   carries its time and is not accepted twice; the response names the request it answers.
+> - Earlier links keep working unencrypted and switch by themselves when the app is updated.
+> - **What it does not encrypt**: notifications to the phone (push: a title and a short text, they go through the
+>   push service) and the names of the PC and of its open project that the bridge shows in the PC list.
+>
+> **Done: the audit** (`engine/src/run/audit.mjs`, section in Pisos, `/api/audit`). A list of who requested,
+> approved or changed what, from where and when, downloadable as a spreadsheet (CSV).
+> - It gathers the actions on this PC's sessions (with account, PC and whether it came from the window, the phone or
+>   another PC), the project board changes (from **all** PCs: each change is a commit with its author) and the
+>   integrations.
+> - Actions on another PC's sessions are on that PC: each one audits its own.
+>
+> **Left out on purpose:**
+> - The permission is **one per person in the organization**, not a different one per project.
+> - Each person's "office" is a piece of data that is shown; it does not group PCs or change permissions.
+> - Permissions are not a barrier on the repository: whoever can push to the remote repository can change the board
+>   with git. What they control is what one PC lets another do through the bridge.
+> - A permission change takes up to a minute to apply on PCs that had already looked it up.
+
 - **Organization** with several accounts, and each person belonging to an office.
 - **Permissions per person**: view, launch, approve, administer; per project and per office.
-- **Directing another office remotely** (today another PC can only look): extend the closed list, operation by
+- **Directing another office remotely** (before, another PC could only look): extend the closed list, operation by
   operation, with its test and according to the requester's permission.
-- **End-to-end encryption in the bridge** (already listed as pending): a prerequisite before anything more than a
-  summary or an order goes through it.
+- **End-to-end encryption in the bridge**: a prerequisite before anything more than a summary or an order goes
+  through it.
 - **Audit**: who requested, approved or changed what, in which office, exportable.
 
 *Done when:* a person with permission approves from their office a step of another one, it is recorded, and someone
 without permission cannot.
 
-### Stage 7 · Costs and operation (medium)
+### Stage 7 · Costs and operation (medium) — done
+
+> **Done: what each front spends** (`board/shared.mjs`, `run/project-task.mjs`).
+> - A session launched from a front reports to the board what it spent (when it finishes, when it stops and when it
+>   is left waiting for quota), per session, with its PC and how much each tool put in. Reporting twice does not add
+>   twice.
+> - `boardCosts` adds it up per front, per PC and per tool. Since it comes from the board, it shows even if the other
+>   PCs are off. In Pisos: the **Project costs** section (`Costs.tsx`).
+> - Token consumption per PC and per tool was already there (stage 1); this adds spending in dollars per front.
+>
+> **Done: spending caps.** Each front can have a cap (when creating or editing it) and each PC its own in the
+> project (in Costs). With the cap reached no other session is launched for that front, or from that PC; and the
+> running session gets what is left and **stops before the next step** (`state.projectTask.budgetUsd`).
+> - The team still has no dollar cap of its own (with monthly paid plans that "cost" is an equivalent): the only one
+>   that stops a session is this one, set on purpose by a person on a front or a PC.
+>
+> **Done: out of quota.** When a session is left waiting for its tools' quota to renew, its front says so on the
+> board ("dev out of quota until 18:00") and **Move to another PC** appears: it is released and assigned to the one
+> chosen. The session does not move by itself: on the other PC a new one is launched, which can start from this one
+> if it is published.
+>
+> **Done: the state of each floor.** Each PC reports its opensoma version (with its summary, `salud`) and its ready
+> tools (`/api/onboarding`). Pisos shows it on each floor and warns if a PC has a different version.
 
 - Consumption per project, per office, per front and per tool, adding up every floor.
 - Spending caps per front and per office.
 - If an office runs out of quota on a tool, suggest moving the front to another with capacity.
 - Health of each floor (opensoma version, tools with a session, connection).
+
+## What is still untested
+
+Everything above has automated tests (with real git between two folders, and with the bridge in the Cloudflare
+simulator). What could **not** be tried without the real equipment:
+
+- Three real PCs and a phone on the same project, with the bridge published.
+- The encryption on a real phone (in the tests, the phone's module runs in node against the PC's).
+- The phone's Pisos screen on a handset.
+- An organization with two real accounts.
+- A real director session (programa pack) and an integration against GitHub.
+- GitLab and Bitbucket.
+
+**For it to work you need**: the same opensoma version on every PC, **publishing the bridge** (organizations, notices
+and encryption are in it) and **building the phone app again** (the encryption adds a native module, and there is the
+new screen).
 
 ## Order and dependencies
 
@@ -364,8 +482,9 @@ without permission cannot.
   why the design leans on git (which already solves that) and not on a server of its own.
 - **Building too much before having users.** Each stage has to be used before the next one starts.
 - **It depends on the project having a remote repository** every office can reach. Without it there is no meeting point.
-- **Security.** Today the possible damage from another PC is zero because it only reads. Every write operation that is
-  opened enlarges the surface: it comes with permission, test and record.
+- **Security.** Before, the possible damage from another PC was zero because it only read. Now another PC can act on
+  a session: it is a short closed list, with permission, test and record, and everything going through the bridge is
+  encrypted. Every operation added enlarges the surface.
 - **Git references of its own.** Some servers or company policies might restrict them. It has to be tried on GitHub,
   GitLab and Bitbucket before committing; the alternative is a dedicated branch, which breaks the rule of leaving
   nothing of opensoma in sight.
@@ -381,9 +500,11 @@ without permission cannot.
 
 ## Open questions
 
-1. Is an organization **one shared account** or **several accounts** of people? (Defines stage 6 and affects stage 0.)
+1. ~~Is an organization **one shared account** or **several accounts** of people?~~ Several accounts, one per person
+   (stage 6).
 2. Do the offices always work on **the same repository**, or is a large project several repositories?
-3. Is the director a person with a screen, a team of agents, or both?
+3. ~~Is the director a person with a screen, a team of agents, or both?~~ Both: a team proposes and a person
+   approves (stage 4).
 4. Do projects **without git** need to be supported between offices, or is a repository required?
 5. Where does a company's bridge run: opensoma's or one of the customer's own?
 6. How is it charged: per floor, per office, per person?

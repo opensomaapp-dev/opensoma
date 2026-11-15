@@ -58,8 +58,9 @@ Las rutas del motor son desde `engine/`.
 | Pantallas | `panel/src/components/<área>/`, rutas en `panel/src/app/(app)/`, APIs en `panel/src/app/api/` |
 | Servidor del panel (lee el proyecto) | `panel/src/lib/fs/*-fs.ts` (importa el motor con `@opensoma/*` → `engine/src/*`) |
 | opensoma: proceso principal / IPC | `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/lib/` |
-| El celular y el puente | `mobile/app/src/`, `desktop/lib/mobile.cjs` (lista cerrada `allowed()`), `mobile/bridge/src/` |
+| El celular y el puente | `mobile/app/src/`, `desktop/lib/mobile.cjs` (listas cerradas `allowed()` y `allowedRemote()`), `mobile/bridge/src/`; el cifrado de punta a punta en `desktop/lib/e2e.cjs` y `mobile/app/src/lib/e2e.ts` (el mismo formato) |
 | Un proyecto en varias PCs (qué proyecto es el mismo, quién hizo qué, la pantalla Pisos, publicar una sesión y traerla en otra PC, el tablero compartido) | `engine/src/lib/shared-project.mjs`, `recordPersonAction` en `engine/src/run/engine.mjs`, `engine/src/run/relay.mjs`, `engine/src/board/shared.mjs` (el tablero del proyecto, con sus frentes), `engine/src/board/plan.mjs` (la propuesta de frentes de un director), `engine/src/run/project-task.mjs` (una sesión atada a una de sus tareas), `engine/src/run/integrate.mjs` (juntar las ramas de los frentes), `panel/src/lib/who.ts`, `panel/src/components/floors/` (con el edificio: `Building.tsx` y `panel/src/lib/floors-building.ts`), [doc 18](docs/es/arquitectura/18-propuesta-varias-oficinas.md) |
+| Lo demás de varias PCs: seguir sin conexión, memoria compartida, costos y topes, organización y permisos, auditoría | `engine/src/board/shared-ref.mjs` (lo común a lo que se comparte por el repositorio) y la cola de `board/shared.mjs`, `engine/src/memory/shared.mjs`, `boardCosts` y `remainingBudget` en `board/shared.mjs`, `allowedRemote()` en `desktop/lib/mobile.cjs` y `mobile/bridge/src/account.js` (la organización), `engine/src/run/audit.mjs`; sus pantallas en `panel/src/components/floors/` (`Costs.tsx`, `Organization.tsx`, `Audit.tsx`) y `mobile/app/src/app/floors.tsx` |
 
 **Agregar una herramienta de IA nueva** es una entrada en el catálogo `engine/src/tools/catalog.mjs` (la corre el
 adaptador genérico como experimental). Pasarla a adaptador propio toca muchos lugares: seguí el checklist de
@@ -107,8 +108,11 @@ cd mobile/bridge && npm test         # el puente (levanta el simulador de Cloudf
    `.gitignore`), commits con la identidad de la persona y mensajes `<rol>: …`, ramas `feature/<id>`.
 7. **El panel corre dentro de opensoma**: lo que es de la app (`window.studio`: terminales, el celular, los pisos, el
    dictado) va con `?.`, así una pantalla no se rompe si se abre con `next dev` para desarrollar.
-8. **El celular (y otra PC de la cuenta) solo puede lo de la lista cerrada** `allowed()` de `desktop/lib/mobile.cjs`;
-   otra PC, además, solo leer. Si sumás algo, sumá su prueba.
+8. **El celular y otra PC solo pueden lo de su lista cerrada**, en `desktop/lib/mobile.cjs`: `allowed()` para el
+   celular y `allowedRemote()` para otra PC (de la cuenta o de la organización), que es más corta y pide un permiso
+   para cada cosa (mirar, lanzar, aprobar, administrar). Lo decide la PC que recibe el pedido, no el puente. Si sumás
+   algo, sumá su prueba. Lo que pasa por el puente va cifrado de punta a punta (`desktop/lib/e2e.cjs`): un
+   dispositivo con clave no puede pedir sin cifrar; no lo aflojes.
 9. **Nada de comandos para la persona**: lo que la persona hace, lo hace en la app. El ejecutor interno
    (`engine/bin/opensoma.mjs`) es solo para la app; los mensajes no le dicen a nadie que corra un comando de opensoma.
 

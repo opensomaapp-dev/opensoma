@@ -355,6 +355,7 @@ function NoteList({ items, onForget }: { items: Note[]; onForget: (id: string) =
                     locale: dateLocale(),
                   }),
                   note.veces > 1 ? tr("anotado {veces} veces", { veces: note.veces }) : null,
+                  note.de ? tr("de {pc}", { pc: note.de }) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}

@@ -96,6 +96,10 @@ npm run deploy
 When it finishes it shows the address: `https://opensoma-puente.opensoma-app.workers.dev`. It does not change, and the
 phones that were already linked stay linked.
 
+> **It has to be published again with this opensoma version.** The bridge holds the organizations (several people,
+> each with their own account), the notices between PCs that the board changed, and the passing of encrypted
+> requests. With the old bridge, what was there before keeps working, but those do not.
+
 **Check:** open in the browser
 
 ```
@@ -136,7 +140,7 @@ With opensoma open on at least two PCs that already signed in with your account:
 | opensoma's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
 | A project → **Pisos** (Floors, in the menu) | **The same project on all your PCs**: how many have it, each one's sessions in progress, what awaits approval, the tasks and the 30-day consumption, added up and per PC |
 | **Oficina** → **Piso** selector (top left) | «Piso: esta PC» (Floor: this PC) and one option per other PC. When you choose one, **Solo mirar** (Watch only) appears; if that PC has several projects, a second selector to choose which |
-| **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · solo mira** (another PC · watch only). It can be unlinked right there |
+| **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · de tu cuenta** (another PC · of your account; or whose it is, if it belongs to another person of the organization), and whether the link is **encrypted**. It can be unlinked right there |
 
 Click a session in **Otros pisos**: it opens in that PC's Office (you need at least one project on this PC to open the
 Office).
@@ -163,7 +167,13 @@ it got and which project task it has taken. Click a floor to enter its session. 
 board every PC with this repository sees. Create the big tasks there (one per part of the project). Before starting
 one, press **Tomar** (Take): it stays under that PC and the others see it "in progress", so nobody does the same. When
 done, **Terminar** (Finish). If two PCs take it at the same time, the first wins and the other gets the notice.
-Offline you see the last copy, but cannot change it. It refreshes on its own every 30 seconds.
+When a PC changes something, the others see it right away (it tells them through the bridge); otherwise, within 30
+seconds.
+
+**Offline.** You see the last copy and **you can keep going**: what you change is saved on that PC, the task shows
+"Sin subir" (Not uploaded), and it uploads by itself when the connection is back. If meanwhile another PC did the
+opposite (took the same task), your change does not go in and the board tells you. The only thing that needs a
+connection is **launching a session** from a task.
 
 **Order the work: what depends on what.** When creating a task (or with the pencil, to edit it) you can say **which
 ones it depends on**, **which PC it belongs to** and **what it delivers**. A task that depends on another shows "Espera
@@ -201,12 +211,72 @@ worked without it, changed it or had another version.
 verifying, in **Start from** pick that session (or the previous integration) instead of the main branch: the new
 fronts are added on top.
 
+**Directing another PC's session.** In **Pisos**, each session of another PC has its buttons: **Aprobar** (Approve)
+and **Pedir cambios** (Request changes) if it awaits approval, **Detener** (Stop) if it is working, **Retomar**
+(Resume) if it stopped. The session records who did it and from which PC. Nothing else can be done remotely: not
+chatting, changing the team or deleting.
+
+**Working with more people (the organization).** If each person has their own opensoma account, in **Pisos →
+Trabajar con más personas** (Work with more people) create the organization and add the others by email, each with a
+permission:
+
+| Permission | What they can do on the others' PCs |
+|---|---|
+| **Mirar** (View) | See their sessions |
+| **Lanzar y detener** (Launch and stop) | Also resume, stop and unblock sessions, and launch orders on them |
+| **Aprobar** (Approve) | Also approve, request changes and answer the team's questions |
+| **Administrar** (Manage) | Also add and remove people, and change permissions |
+
+When that person signs in with their email on their PC, they see the organization's PCs as floors. The PCs of your
+own account can always do everything. If you remove someone, they stop seeing and directing (it takes up to a
+minute).
+
+**How much is spent.** In **Pisos → Costos del proyecto** (Project costs) you see what the sessions launched from
+the fronts spent, adding up all PCs: per PC, per front and per tool. With the pencil you set a **cap** on a PC; a
+front's cap is set when editing it. With the cap reached no more sessions are launched for that front (or from that
+PC), and the running one stops before its next step. With monthly paid plans the number is an equivalent: what each
+tool reports.
+
+**If a PC runs out of quota.** When a session is left waiting for its tools' quota to renew, its task says so on
+the board ("out of quota until 18:00") and **Pasar a otra PC…** (Move to another PC…) appears: the task is released
+and assigned to the PC you choose. On that PC you launch a new session; if you published the previous one, it can
+start from it.
+
+**What each PC learns.** In a project worked across several PCs, the project memory is shared by itself: what one
+PC's team notes (how it builds, a pitfall of the environment) reaches the others when their next session starts. In
+**Memoria** (Memory), each note says which PC it came from. If you remove a note, it is removed on all of them.
+
+**Who did what.** In **Pisos → Auditoría → Ver** (Audit → View) is the list: who launched, approved, requested
+changes or stopped each session of this PC, who changed the project board (from all PCs) and who integrated.
+**Bajar como planilla** (Download as spreadsheet) saves all of it.
+
 **Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
 PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
 [Chained sessions](../features/chained-sessions.md#start-from-a-session-of-another-pc).
 
-Also, each session's activity now says **who** did each thing (launching it, approving, requesting changes, stopping
-it) and from where: the phone or the PC.
+Also, each session's activity says **who** did each thing (launching it, approving, requesting changes, stopping
+it) and from where: the PC, the phone or another PC.
+
+### On the phone
+
+In the app, **Más → Pisos** (More → Floors): the project as a building, with one floor for each PC linked to the
+phone that has the same project. Each floor shows its team (lit up when working), its session and the project tasks
+it took; the one that pulses is waiting for you. The ground floor is the project board: how many tasks there are,
+what is in progress and what can be started. Tap a floor to switch to that PC. From the phone the board is viewed;
+tasks are taken and launched from the PC.
+
+### Encryption
+
+What the phone (or another PC) asks a PC, and what it answers, is **end-to-end encrypted**: the bridge carries it
+without being able to read it. There is nothing to do: it turns on by itself.
+
+- When linking the phone **with the QR code**, the link shows "cifrado · comprobado" (encrypted · verified).
+- When linking it **through the account** (or between PCs), it shows "cifrado · código 123 456" (encrypted · code).
+  That code appears on both ends (in opensoma, in **Configuración → Mobile → Celulares y PCs vinculados**; on the
+  phone, in the PC list): if it is the same, nobody swapped the keys on the way.
+- A phone with the previous app shows "sin cifrar" (not encrypted) and keeps working; it becomes encrypted by itself
+  when you update the app.
+- The notifications that reach the phone (the title and a short text) are not encrypted.
 
 > «Otros pisos» refreshes on its own every minute (every 20 seconds if a session is working). If you just signed in on
 > another PC and it does not appear, wait a minute or open Home again.
@@ -220,8 +290,11 @@ it) and from where: the phone or the PC.
 3. On **PC 1**: show **Inicio → Otros pisos**: PC 2 appears with «1 trabajando» and the session's progress.
 4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the robots working, the whiteboard, the
    screens and, at the end, the end of level.
-5. To show that it «only watches»: on PC 1 «Cómo seguir» (How to continue), the actions, the chat and «Nueva sesión»
-   do not appear; if PC 2's session waits for an approval, it is approved on PC 2 or from the phone.
+5. In another floor's Office you watch: «Cómo seguir» (How to continue), the actions, the chat and «Nueva sesión» do
+   not appear. To approve PC 2's session from PC 1: **Pisos → Aprobar** on that session. It can also be approved on
+   PC 2 or from the phone.
+6. To show the split work: in **Pisos**, create two tasks, take one on each PC and watch the building and the board
+   change on the other one without touching anything.
 
 > To practice the demo without spending on the AI tools: in the Office, **Demo** shows an invented team (only on your
 > own PC: the demo is not watched from another floor).
@@ -232,7 +305,9 @@ it) and from where: the phone or the PC.
 
 | What you want | Where |
 |---|---|
-| That a PC stops watching another | On the watched PC: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** (Unlink) on the «otra PC · solo mira» row |
+| That a PC stops watching another | On the watched PC: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** (Unlink) on that PC's row |
+| Remove a person from the organization | **Pisos → the organization** → the bin on their row (it needs the manage permission) |
+| Leave an organization | **Pisos → the organization** → the bin on your row |
 | Take a PC out of your account | On that PC: **Configuración → Mobile → Tu cuenta de opensoma → Cerrar sesión** (Sign out; it stops watching and being watched) |
 
 ---
@@ -250,7 +325,12 @@ it) and from where: the phone or the PC.
 | **«El código venció»** (The code expired) / **«Código incorrecto»** (Wrong code) | Ask for a new one and use the last |
 | The account signs in but **Otros pisos** says «Ninguna vinculada» (None linked) | The other PC did not sign in with the **same** email, or has opensoma closed. Wait a minute (it refreshes on its own) |
 | The other PC appears **Sin conexión** | opensoma is closed on that PC, the PC went to sleep or has no internet |
-| The PC appears but says **«Desde otra PC solo se puede mirar»** (From another PC you can only watch) when touching something | It is expected: from another floor you do not approve, answer or chat |
+| When approving or stopping a session on another PC: **«hace falta el permiso «aprobar»»** (the "aprobar" permission is needed; or «lanzar») | Your permission in the organization is not enough: ask whoever manages it to change it in **Pisos → the organization** |
+| **«Desde otra PC solo se puede mirar»** (From another PC you can only watch) | That PC or the bridge has an earlier version: update opensoma on both PCs and publish the bridge (part 1.4). Unlink that PC on the other one and go into Pisos again |
+| **«Este vínculo va cifrado: actualizá la app»** (This link is encrypted: update the app) on the phone | The PC already encrypts and the app is older: update it. If it persists, unlink the phone and link it again |
+| **«La clave de este dispositivo cambió»** (This device's key changed) | The bridge reported another key for a device already linked. It is not answered: unlink it in opensoma and link it again |
+| A board task stays **«Sin subir»** (Not uploaded) | That PC cannot reach the remote repository. It uploads by itself when the connection is back; if it does not, check that PC can `git push` to the repository |
+| I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Costos del proyecto** |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
 | opensoma says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
 

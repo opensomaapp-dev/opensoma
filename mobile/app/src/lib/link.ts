@@ -111,7 +111,9 @@ export async function pair(p: Pairing, nombre: string): Promise<Link> {
   if (!res.ok || !data.token) throw new Error(data.error ?? `No se pudo vincular (${res.status})`);
   // La clave de la PC que vale es la del QR; si el puente informa otra, alguien la cambió en el camino
   if (p.clavePc && isKey(data.clavePc) && data.clavePc !== p.clavePc) throw new Error('La clave de la PC no coincide con la del código QR: no se vinculó. Generá un código nuevo en opensoma.');
-  const clavePc = p.clavePc ?? (isKey(data.clavePc) ? data.clavePc : null);
+  // Solo se cifra si el puente también informa la clave de la PC: uno anterior no sabe pasar pedidos cifrados (ahí el
+  // vínculo queda sin cifrar, y opensoma lo muestra así)
+  const clavePc = isKey(data.clavePc) ? (p.clavePc ?? data.clavePc) : null;
   return { puente: p.puente, pc: p.pc, token: data.token, pcNombre: data.pc ?? null, proyecto: data.proyecto ?? null, celular: data.celular, ...(clavePc ? { claves, clavePc, comprobado: Boolean(p.clavePc) } : {}) };
 }
 

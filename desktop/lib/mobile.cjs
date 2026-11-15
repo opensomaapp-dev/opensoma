@@ -536,8 +536,11 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       if (!sesion) throw new Error("Entrá con tu cuenta de opensoma (Configuración → Mobile)");
       const path = { crear: "/cuenta/organizacion", miembro: "/cuenta/organizacion/miembro", quitar: "/cuenta/organizacion/quitar" }[accion];
       if (!path) throw new Error("Acción desconocida");
-      const r = await accountCall(path, body, sesion);
-      orgCache = { at: Date.now(), org: r.organizacion ?? null };
+      const { status, data } = await bridgeCall(path, { body, token: sesion });
+      // Un puente anterior no conoce estas rutas
+      if (status === 404 && data.error === "Ruta desconocida") throw new Error("El puente todavía no tiene las organizaciones: hay que publicar su versión nueva");
+      if (status < 200 || status >= 300) throw new Error(data.error ?? `Error ${status}`);
+      orgCache = { at: Date.now(), org: data.organizacion ?? null };
       return orgCache.org;
     },
     /**

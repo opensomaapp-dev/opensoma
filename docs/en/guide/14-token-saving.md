@@ -9,7 +9,7 @@ gives the agents what they need to avoid it, without third-party tools.
 | What | How it helps |
 |-----|------------|
 | **Project map** | The agents have the tools `mapa` (map), `buscar` (search), `simbolos` (symbols) and `donde_se_usa` (where it is used): they find their way without opening whole folders or files |
-| **Project memory** | What an agent learns (how it builds, an environment trap, a decision) it notes with `recordar` (remember) and it reaches all the following steps, also in other sessions. You see it on the **Memoria** (Memory) screen |
+| **Project memory** | What an agent learns (how it builds, an environment trap, a decision) it notes with `recordar` (remember) and it reaches all the following steps, also in other sessions. You see it on the **Memoria** (Memory) screen. If the project is worked across several PCs, the memory is shared by itself: what one learns reaches the others, and each note says which PC it came from |
 | **What is already known** | Each step receives `project.yaml` and the memory: there is no need to go looking for them |
 | **Specification index** | If the task names a file in `specs/`, the agent receives its sections with the line range and reads only the one it needs |
 | **What this change touches** | Whoever reviews or tests receives what changed, who uses it (file and line) and which tests cover it, instead of looking for it |

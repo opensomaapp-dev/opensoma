@@ -92,6 +92,10 @@ npm run deploy
 Al terminar muestra la dirección: `https://opensoma-puente.opensoma-app.workers.dev`. No cambia, y los celulares que ya
 estaban vinculados siguen vinculados.
 
+> **Hay que publicarlo de nuevo con esta versión de opensoma.** En el puente están las organizaciones (varias
+> personas, cada una con su cuenta), los avisos entre PCs de que cambió el tablero y el paso de pedidos cifrados. Con
+> el puente viejo, lo de antes sigue andando, pero eso no.
+
 **Verificación:** abrí en el navegador
 
 ```
@@ -129,7 +133,7 @@ Con opensoma abierto en al menos dos PCs que ya entraron con tu cuenta:
 | **Inicio** de opensoma → **Otros pisos** | Las otras PCs con su nombre y su estado (**En línea**, **N trabajando** o **Sin conexión**), y debajo, las sesiones que están trabajando con su avance |
 | Un proyecto → **Pisos** (en el menú) | **El mismo proyecto en todas tus PCs**: cuántas lo tienen, las sesiones en curso de cada una, lo que espera aprobación, las tareas y el consumo de 30 días, sumado y por PC |
 | **Oficina** → selector **Piso** (arriba, a la izquierda) | «Piso: esta PC» y una opción por cada otra PC. Al elegir una aparece **Solo mirar**; si esa PC tiene varios proyectos, un segundo selector para elegir cuál |
-| **Configuración → Mobile → Celulares y PCs vinculados** (en la PC mirada) | La PC que la mira, como **otra PC · solo mira**. Ahí mismo se puede desvincular |
+| **Configuración → Mobile → Celulares y PCs vinculados** (en la PC mirada) | La PC que la mira, como **otra PC · de tu cuenta** (o de quién es, si es de otra persona de la organización), y si el vínculo va **cifrado**. Ahí mismo se puede desvincular |
 
 Tocá una sesión en **Otros pisos**: se abre en la Oficina de esa PC (necesitás tener al menos un proyecto en esta PC
 para abrir la Oficina).
@@ -141,7 +145,8 @@ su repositorio remoto; la carpeta puede llamarse distinto en cada una). Abrí el
 
 - Arriba, la suma de todas las PCs: cuántas tienen el proyecto, sesiones en curso, tareas y consumo.
 - Un bloque por PC, con sus sesiones, lo que espera a una persona y lo que consumió. Tocá una sesión de otra PC para
-  mirarla en la Oficina.
+  mirarla en la Oficina. Al pie de cada bloque, su versión de opensoma (en ámbar si no es la de esta PC) y sus
+  herramientas listas.
 - Abajo, las PCs de la cuenta que no tienen este proyecto.
 
 Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo aparece esta PC: opensoma no tiene cómo
@@ -156,8 +161,13 @@ proyecto.
 **Repartir el trabajo entre las PCs.** En **Pisos**, la sección **El trabajo del proyecto** es un tablero que ven todas
 las PCs con este repositorio. Creá ahí las tareas grandes (una por parte del proyecto). Antes de empezar una, apretá
 **Tomar**: queda a nombre de esa PC y las demás la ven «en curso», así nadie hace lo mismo. Al terminar, **Terminar**.
-Si dos PCs la toman al mismo tiempo, gana la primera y la otra recibe el aviso. Sin conexión se ve la última copia,
-pero no se puede cambiar. Se actualiza solo cada 30 segundos.
+Si dos PCs la toman al mismo tiempo, gana la primera y la otra recibe el aviso. Cuando una PC cambia algo, las otras
+lo ven enseguida (les avisa por el puente); si no, a los 30 segundos.
+
+**Sin conexión.** Se ve la última copia y **podés seguir**: lo que cambies queda guardado en esa PC, la tarea muestra
+«Sin subir», y sube solo cuando vuelve la conexión. Si mientras tanto otra PC hizo lo contrario (tomó la misma
+tarea), tu cambio no entra y el tablero te lo avisa. Lo único que pide conexión es **lanzar una sesión** desde una
+tarea.
 
 **Ordenar el trabajo: qué depende de qué.** Al crear una tarea (o con el lápiz, para editarla) podés decir **de cuáles
 depende**, **a qué PC le toca** y **qué entrega**. Una tarea que depende de otra muestra «Espera a P-1» y no se puede
@@ -192,12 +202,67 @@ vacío, o si el frente que lo usa trabajó sin tenerlo, lo cambió o tuvo otra v
 **Partir de** elegí esa sesión (o la integración anterior) en vez de la rama principal: los frentes nuevos se suman
 encima.
 
+**Dirigir la sesión de otra PC.** En **Pisos**, cada sesión de otra PC tiene sus botones: **Aprobar** y **Pedir
+cambios** si espera una aprobación, **Detener** si está trabajando, **Retomar** si se frenó. En la sesión queda
+quién lo hizo y desde qué PC. Nada más se puede hacer a distancia: ni chatear, ni cambiar el equipo, ni borrar.
+
+**Trabajar con más personas (la organización).** Si cada persona tiene su cuenta de opensoma, en **Pisos →
+Trabajar con más personas** creá la organización y sumá a las demás por su email, cada una con su permiso:
+
+| Permiso | Qué puede hacer sobre las PCs de los demás |
+|---|---|
+| **Mirar** | Ver sus sesiones |
+| **Lanzar y detener** | Además retomar, detener y destrabar sesiones, y lanzarles órdenes |
+| **Aprobar** | Además aprobar, pedir cambios y responder consultas del equipo |
+| **Administrar** | Además sumar y quitar personas, y cambiar permisos |
+
+Cuando esa persona entra con su email en su PC, ve las PCs de la organización como pisos. Las PCs de tu propia
+cuenta siempre pueden todo. Si quitás a alguien, deja de ver y de dirigir (tarda hasta un minuto).
+
+**Cuánto se gasta.** En **Pisos → Costos del proyecto** ves lo que gastaron las sesiones lanzadas desde los frentes,
+sumando todas las PCs: por PC, por frente y por herramienta. Con el lápiz le ponés un **tope** a una PC; el tope de
+un frente se pone al editarlo. Con el tope alcanzado no se lanzan más sesiones para ese frente (o desde esa PC), y la
+que está corriendo se frena antes de su paso siguiente. Con planes pagos por mes el número es un equivalente: lo que
+informa cada herramienta.
+
+**Si una PC se queda sin cupo.** Cuando una sesión queda esperando que se renueve el cupo de sus herramientas, su
+tarea lo dice en el tablero («sin cupo hasta las 18:00») y aparece **Pasar a otra PC…**: la tarea se suelta y queda
+asignada a la PC que elijas. En esa PC lanzás una sesión nueva; si publicaste la anterior, puede partir de ella.
+
+**Lo que aprende cada PC.** En un proyecto que se trabaja entre varias PCs, la memoria del proyecto se comparte sola:
+lo que anota el equipo de una PC (cómo se compila, una trampa del entorno) les llega a las otras al empezar su
+próxima sesión. En **Memoria**, cada nota dice de qué PC salió. Si sacás una nota, se saca en todas.
+
+**Quién hizo qué.** En **Pisos → Auditoría → Ver** está el listado: quién lanzó, aprobó, pidió cambios o detuvo cada
+sesión de esta PC, quién cambió el tablero del proyecto (de todas las PCs) y quién integró. **Bajar como planilla**
+lo guarda entero.
+
 **Seguir en una PC lo que hizo otra.** En la sesión terminada, **Publicar para otras PCs**; en la otra PC, Sesiones →
 **Sesiones de otras PCs** → **Traer y partir de esta**. El detalle está en
 [Sesiones en cadena](../funcionalidades/sesiones-en-cadena.md#partir-de-una-sesión-de-otra-pc).
 
-Además, la actividad de cada sesión ahora dice **quién** hizo cada cosa (lanzarla, aprobar, pedir cambios, detenerla)
-y desde dónde: el celular o la PC.
+Además, la actividad de cada sesión dice **quién** hizo cada cosa (lanzarla, aprobar, pedir cambios, detenerla) y
+desde dónde: la PC, el celular u otra PC.
+
+### En el celular
+
+En la app, **Más → Pisos**: el proyecto como un edificio, con un piso por cada PC que tenés vinculada al celular y que
+tiene el mismo proyecto. Cada piso muestra su equipo (encendido el que trabaja), su sesión y las tareas del proyecto
+que tomó; el que late te está esperando. La planta baja es el tablero del proyecto: cuántas tareas hay, lo que está
+en curso y lo que se puede empezar. Tocá un piso para pasar a esa PC. El tablero desde el celular se mira; las tareas
+se toman y se lanzan desde la PC.
+
+### El cifrado
+
+Lo que el celular (u otra PC) le pide a una PC, y lo que ella contesta, va **cifrado de punta a punta**: el puente lo
+transporta sin poder leerlo. No hay que hacer nada: se activa solo.
+
+- Al vincular el celular **con el código QR**, el vínculo queda «cifrado · comprobado».
+- Al vincularlo **por la cuenta** (o entre PCs), queda «cifrado · código 123 456». Ese código aparece en las dos
+  puntas (en opensoma, en **Configuración → Mobile → Celulares y PCs vinculados**; en el celular, en la lista de
+  PCs): si es el mismo, nadie cambió las claves en el camino.
+- Un celular con la app anterior figura «sin cifrar» y sigue andando; se cifra solo cuando actualizás la app.
+- Los avisos que llegan al celular (el título y un texto corto) no van cifrados.
 
 > «Otros pisos» se refresca solo cada minuto (cada 20 segundos si alguna sesión trabaja). Si recién entraste en otra PC
 > y no aparece, esperá un minuto o abrí de nuevo el Inicio.
@@ -211,8 +276,11 @@ y desde dónde: el celular o la PC.
 3. En la **PC 1**: mostrá **Inicio → Otros pisos**: la PC 2 aparece con «1 trabajando» y el avance de la sesión.
 4. Tocá la sesión: se abre la **Oficina** de la PC 2 con **Solo mirar**. Se ven los robots trabajando, el pizarrón, las
    pantallas y, al terminar, el fin de nivel.
-5. Para mostrar que «solo mira»: en la PC 1 no aparecen «Cómo seguir», la consola de acciones, el chat ni «Nueva
-   sesión»; si la sesión de la PC 2 espera una aprobación, se aprueba en la PC 2 o desde el celular.
+5. En la Oficina de otro piso se mira: no aparecen «Cómo seguir», la consola de acciones, el chat ni «Nueva sesión».
+   Para aprobar la sesión de la PC 2 desde la PC 1: **Pisos → Aprobar** en esa sesión. También se aprueba en la PC 2
+   o desde el celular.
+6. Para mostrar el trabajo repartido: en **Pisos**, creá dos tareas, tomá una en cada PC y mirá cómo cambia el
+   edificio y el tablero en la otra sin tocar nada.
 
 > Para practicar la demo sin gastar en las herramientas de IA: en la Oficina, **Demo** muestra un equipo inventado
 > (solo en la PC propia: la demo no se mira desde otro piso).
@@ -223,7 +291,9 @@ y desde dónde: el celular o la PC.
 
 | Qué querés | Dónde |
 |---|---|
-| Que una PC deje de mirar a otra | En la PC mirada: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** en la fila «otra PC · solo mira» |
+| Que una PC deje de mirar a otra | En la PC mirada: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** en la fila de esa PC |
+| Sacar a una persona de la organización | **Pisos → la organización** → el tacho en su fila (hace falta el permiso de administrar) |
+| Salir de una organización | **Pisos → la organización** → el tacho en tu fila |
 | Sacar una PC de tu cuenta | En esa PC: **Configuración → Mobile → Tu cuenta de opensoma → Cerrar sesión** (deja de ver y de ser vista) |
 
 ---
@@ -241,7 +311,12 @@ y desde dónde: el celular o la PC.
 | **«El código venció»** / **«Código incorrecto»** | Pedí uno nuevo y usá el último |
 | La cuenta entra pero **Otros pisos** dice «Ninguna vinculada» | La otra PC no entró con el **mismo** email, o tiene opensoma cerrado. Esperá un minuto (se refresca solo) |
 | La otra PC aparece **Sin conexión** | opensoma está cerrado en esa PC, la PC se suspendió o no tiene internet |
-| Aparece la PC pero dice **«Desde otra PC solo se puede mirar»** al tocar algo | Es lo esperado: desde otro piso no se aprueba, ni se responde, ni se chatea |
+| Al aprobar o detener una sesión de otra PC: **«hace falta el permiso «aprobar»»** (o «lanzar») | Tu permiso en la organización no alcanza: pedile a quien administra que te lo cambie en **Pisos → la organización** |
+| **«Desde otra PC solo se puede mirar»** | Esa PC o el puente tienen una versión anterior: actualizá opensoma en las dos PCs y publicá el puente (parte 1.4). Desvinculá esa PC en la otra y volvé a entrar a Pisos |
+| **«Este vínculo va cifrado: actualizá la app»** en el celular | La PC ya cifra y la app es anterior: actualizala. Si sigue, desvinculá el celular y vinculalo de nuevo |
+| **«La clave de este dispositivo cambió»** | El puente informó otra clave para un dispositivo ya vinculado. No se le contesta: desvinculalo en opensoma y vinculalo de nuevo |
+| Una tarea del tablero quedó **«Sin subir»** | Esa PC no llega al repositorio remoto. Sube sola cuando vuelva la conexión; si no vuelve, revisá que esa PC pueda hacer `git push` al repositorio |
+| No puedo lanzar una sesión: **«ya se gastó el tope de…»** | Subí o sacá el tope: el de un frente, al editarlo; el de una PC, en **Costos del proyecto** |
 | En **Pisos** solo aparece **Esta PC** | La otra PC no tiene clonado el mismo repositorio (tiene que ser la misma dirección remota), no lo tiene entre sus proyectos recientes, o tiene un opensoma anterior |
 | Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |
 | opensoma dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |

@@ -1,7 +1,8 @@
 import { tr, intlLocale } from "@/i18n/text";
 /** Tipos y ayudas que comparten las vistas del cerebro (pantalla Memoria). Datos: `api/memory/brain`. */
 
-export type Note = { id: string; texto: string; tipo: string; rol: string | null; run: string | null; at: string; veces: number };
+/** `de`: la PC de la que salió la nota (en un proyecto que se trabaja entre varias PCs, la memoria se comparte) */
+export type Note = { id: string; texto: string; tipo: string; rol: string | null; run: string | null; at: string; veces: number; de?: string | null };
 
 export type ArchArea = { id: string; files: number; lines: number; symbols: number; kind: string; tests: number };
 export type Architecture = { areas: ArchArea[]; links: { from: string; to: string; w: number }[] };

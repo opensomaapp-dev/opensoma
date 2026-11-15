@@ -1,8 +1,8 @@
 # Propuesta: un proyecto, varias oficinas
 
-> **Estado: en marcha.** Las etapas **0, 1, 2, 4 y 5 están hechas**, y la **3 por la mitad** (noviembre de 2026); la
-> 6 y la 7, sin implementar.
-> Cuando se implementa una etapa, su sección pasa a describir lo hecho.
+> **Estado: implementada.** Las ocho etapas (0 a 7) están hechas (noviembre de 2026). Cada sección describe lo que
+> se hizo; al final de cada una figura lo que **falta probar con varias PCs de verdad** y lo que quedó afuera a
+> propósito. La lista completa de lo que no está probado está en [Lo que falta probar](#lo-que-falta-probar).
 
 ## La idea
 
@@ -26,8 +26,9 @@ Es lo que convierte a opensoma de la herramienta de una persona en la plataforma
   por PC y uno por cuenta). La cuenta es un correo con un código de un solo uso; guarda la lista de PCs
   (`mobile/bridge/src/account.js`, `index.js`).
 - **Pisos.** Una PC ya ve a las otras de la cuenta: la tarjeta «Otros pisos» del inicio y el selector «Piso» de la
-  Oficina muestran su proyecto abierto, sus sesiones activas, las tareas hechas y quién trabaja. Es **solo lectura**:
-  el puente y la PC rechazan todo lo que no sea leer (`desktop/lib/mobile.cjs`, `allowed()`).
+  Oficina muestran su proyecto abierto, sus sesiones activas, las tareas hechas y quién trabaja. Antes de esta
+  propuesta era **solo lectura**: el puente y la PC rechazaban todo lo que no fuera leer (`desktop/lib/mobile.cjs`,
+  `allowed()`). La etapa 6 lo amplió con una lista cerrada propia (`allowedRemote`).
 - **El trabajo ya viaja por git.** Cada sesión deja sus commits en una rama `feature/<id>`; las especificaciones
   (`specs/`) están versionadas. Las tareas paralelas se integran con `git merge` y un agente resuelve los conflictos.
 - **Sesiones en cadena.** Una sesión puede partir de otra: sigue en su rama y recibe su `ENTREGA.md`.
@@ -105,7 +106,7 @@ Lo que necesitan todas las demás.
 *Listo cuando:* dos PCs con el mismo repositorio clonado muestran el mismo identificador de proyecto, y el historial de
 una sesión dice quién aprobó cada paso.
 
-### Etapa 1 · Ver todo el proyecto desde un lugar (chica) — hecha en el panel
+### Etapa 1 · Ver todo el proyecto desde un lugar (chica) — hecha
 
 Solo lectura: no cambia nada de seguridad.
 
@@ -115,7 +116,15 @@ Solo lectura: no cambia nada de seguridad.
 > sesiones en curso, lo que espera aprobación, tareas y consumo de 30 días (total y por herramienta). Esta PC sale de
 > `/api/project/overview`. Una sesión de otra PC se abre en la Oficina; un piso con un opensoma anterior se avisa.
 >
-> **Pendiente de esta etapa**: la misma vista en el celular y el mapa de pisos dentro de la Oficina.
+> **Hecho: el edificio.** Arriba de Pisos el proyecto se ve como un edificio (`Building.tsx`,
+> `panel/src/lib/floors-building.ts`): un piso por PC, con los robots de su equipo; la planta baja es el tablero del
+> proyecto. Es el «mapa de pisos»: vive en Pisos, no adentro del juego de la Oficina.
+>
+> **Hecho: en el celular.** La pantalla **Pisos** de la app (`mobile/app/src/app/floors.tsx`, con la cuenta en
+> `mobile/app/src/lib/floors.ts`): un piso por cada PC que el celular tiene vinculada y que tiene el mismo proyecto,
+> con su sesión, su equipo y las tareas del proyecto que tomó; la planta baja es el tablero. Le pide a cada PC su
+> `/api/mobile/summary` y a la que está mirando, `GET /api/shared-board` (que se sumó a la lista cerrada: solo ver).
+> Tocar un piso pasa a esa PC.
 
 - Una pantalla **«El proyecto en todas las oficinas»**: para un mismo proyecto, las sesiones de cada piso (activas y
   recientes), qué equipo trabaja, las tareas, lo que espera aprobación y el consumo por piso y por herramienta.
@@ -171,7 +180,7 @@ sin copiar carpetas a mano.
 > - Lo de las otras PCs llega resumido cada 20 segundos: el detalle fino (cada paso de cada agente) está al entrar al
 >   piso. En el celular todavía no está.
 
-### Etapa 3 · Tablero compartido (grande) — primera parte hecha
+### Etapa 3 · Tablero compartido (grande) — hecha
 
 El corazón de la propuesta.
 
@@ -186,10 +195,31 @@ El corazón de la propuesta.
 >   tampoco choca.
 > - Operaciones: crear, editar, **tomar** (queda a nombre de la PC, la cuenta y, si hay, la sesión), soltar (la que
 >   la tiene; otra solo a la fuerza), terminar con una nota, reabrir y quitar.
-> - Leer funciona sin conexión, con la última copia que se bajó; cambiar algo pide llegar al remoto.
 > - En el panel: la sección **El trabajo del proyecto** de la pantalla Pisos (`SharedBoard.tsx`, `/api/shared-board`),
->   que vuelve a preguntar cada 30 segundos.
-> - No se puede desde el celular ni desde otra PC (la lista cerrada lo rechaza por defecto, con su prueba).
+>   que vuelve a preguntar cada 30 segundos (si el tablero no cambió, es un solo viaje a la red: no baja nada).
+> - Desde el celular u otra PC se puede **ver** (`GET /api/shared-board`); cambiarlo, no (lista cerrada, con su prueba).
+>
+> **Hecho: seguir sin conexión.** Leer usa la última copia que se bajó. Un cambio que no llega al remoto queda en una
+> **cola** de la PC (`.opensoma/tablero/pendientes.json`) y la tarea se ve «sin subir». Al volver la conexión, la
+> cola sube sola, en orden, antes de cualquier otra lectura o cambio.
+> - Las operaciones son las mismas cuando suben en el momento y cuando salen de la cola (`OPS` en `shared.mjs`).
+> - Una tarea creada sin conexión tiene un número provisorio; en la cola se la nombra por una clave, y su número
+>   definitivo se sabe al subir (otra PC pudo usar ese número mientras tanto). Lo que se le hizo después la sigue.
+> - Si mientras tanto otra PC hizo algo que lo contradice (tomó esa tarea), ese cambio no entra y queda un **aviso**
+>   (`.opensoma/tablero/avisos.json`) que la persona descarta en la pantalla.
+> - **Lanzar una sesión desde una tarea sí pide conexión**: es trabajo caro y, si otra PC la tomó, se haría dos veces.
+>
+> **Hecho: avisar que el tablero cambió.** Después de un cambio, la PC manda por el puente `{ tipo: "novedad", tema:
+> "tablero" }`; el puente se lo pasa a las otras PCs de la cuenta y de la organización, y su pantalla vuelve a leer
+> en el momento (`panel/src/lib/floor-news.ts`, `announce`/`onNews` en `desktop/lib/mobile.cjs`). El aviso no lleva
+> contenido. Sin puente, o con el puente sin actualizar, sigue valiendo la consulta de cada 30 segundos.
+>
+> **Hecho: la memoria compartida** (`engine/src/memory/shared.mjs`). Lo que aprende el equipo de una PC le llega a
+> las otras por el mismo mecanismo, en `refs/opensoma/memoria` (`board/shared-ref.mjs` es lo común a los dos).
+> - Juntar es sumar: la misma nota dicha en dos PCs queda una vez; una nota que alguien sacó a mano se saca en todas
+>   (salvo que la anoten de nuevo después). Cada nota dice de qué PC salió.
+> - Se pone al día al arrancar y al terminar cada sesión (`runner/run.mjs`). Espera poco a la red y nunca frena.
+> - Solo en proyectos que ya usan el tablero compartido: un proyecto de una sola PC no sube nada.
 >
 > **Hecho: una sesión atada a una tarea del proyecto** (`engine/src/run/project-task.mjs`).
 > - En el tablero, **Lanzar sesión** lleva a Sesiones con la tarea elegida (`/sessions?tarea=P-3`). Sin escribir nada,
@@ -204,12 +234,10 @@ El corazón de la propuesta.
 >   cuando la sesión se retome y vuelva a terminar.
 > - Desde el celular no se puede lanzar una sesión atada a una tarea (la lista cerrada lo rechaza, con su prueba).
 >
-> **Pendiente de esta etapa:**
-> - Avisar por el puente que el tablero cambió (hoy cada PC pregunta cada 30 segundos). Pide cambiar y publicar el puente.
-> - Guardar cambios hechos sin conexión para subirlos al volver.
-> - La memoria compartida.
-> - Probar las referencias propias contra GitLab y Bitbucket (contra **GitHub ya se probó** con un proyecto real:
+> **Sin probar de esta etapa:**
+> - Las referencias propias de git contra GitLab y Bitbucket (contra **GitHub ya se probó** con un proyecto real:
 >   crear, tomar y terminar una tarea desde una sesión).
+> - El aviso por el puente con el puente publicado (se probó con el simulador de Cloudflare).
 
 - **Dónde vive.** En el repositorio, en una referencia propia (`refs/opensoma/tablero`). Como cada tarea ya es un
   archivo, dos oficinas que tocan tareas distintas se juntan sin conflicto.
@@ -314,27 +342,110 @@ cortada cada una sigue y se pone al día al volver.
 *Listo cuando:* tres frentes hechos en tres oficinas se integran en una sola rama verificada sin que nadie junte código
 a mano.
 
-### Etapa 6 · Personas, permisos y auditoría (grande)
+### Etapa 6 · Personas, permisos y auditoría (grande) — hecha
 
 Lo que pide una empresa antes de comprar.
 
+> **Hecho: la organización** (`mobile/bridge/src/account.js`). Varias personas, **cada una con su cuenta**.
+> - La crea una cuenta, que queda como dueña y guarda la lista de miembros, cada uno con su **permiso** y su oficina
+>   (un texto). Cada miembro guarda solo a qué organización pertenece. Una cuenta está en una sola organización.
+> - Los permisos, de menos a más: **mirar** · **lanzar** (retomar, detener, destrabar y lanzar sesiones) · **aprobar**
+>   (además aprobar, pedir cambios y responder consultas) · **administrar** (además sumar y quitar gente).
+> - Las PCs de un miembro ven las de los otros como pisos y se vinculan con ellas como visor. El puente le dice a la
+>   PC quién pide (`miembro`), no qué se le permite.
+> - En el panel: la sección de la organización en Pisos (`Organization.tsx`).
+>
+> **Hecho: dirigir otra PC a distancia** (`allowedRemote` en `desktop/lib/mobile.cjs`). Otra PC, además de mirar,
+> puede actuar sobre una sesión, con una **lista cerrada más corta que la del celular**:
+> - aprobar o pedir cambios, y responder una consulta del equipo: desde «aprobar»;
+> - retomar, detener, dar una indicación, saltear una tarea y lanzar una orden: desde «lanzar»;
+> - nada más: ni cambiar la herramienta de un rol, ni publicar, ni chats, arquitecto, adjuntos, el tablero del
+>   proyecto o borrar.
+> - **Lo decide la PC que recibe el pedido**, según el permiso del miembro (lo consulta al puente y lo recuerda un
+>   minuto). Otra PC de la misma cuenta es la misma persona: puede todo lo de esa lista. Un miembro que ya no está en
+>   la organización no puede nada, ni mirar.
+> - En Pisos, cada sesión de otra PC tiene Aprobar, Pedir cambios, Detener o Retomar. Si el permiso no alcanza, la
+>   otra PC lo dice.
+> - Lo que se hace así queda registrado con la cuenta de quien lo pidió y el nombre de su PC (`via: "pc"`).
+>
+> **Hecho: cifrado de punta a punta en el puente** (`desktop/lib/e2e.cjs`, `mobile/app/src/lib/e2e.ts`).
+> - Cada punta (la PC, cada celular, cada otra PC) tiene un par de claves. El puente reparte las públicas y **pasa
+>   los pedidos y las respuestas cifrados sin leerlos**: ve quién le habla a quién y cuánto pesa, no qué.
+> - **Que el puente no pueda cambiar las claves**: el código QR lleva la clave pública de la PC y un secreto que no
+>   pasa por el puente; con él la PC comprueba la clave del celular. Sin QR (vínculo por la cuenta, u otra PC), la
+>   clave se acepta la primera vez y queda **fija**; las dos puntas muestran un código de seguridad para comparar.
+> - Un dispositivo con clave **no puede pedir sin cifrar** (el puente no lo puede bajar a texto plano); cada pedido
+>   lleva su hora y no se acepta dos veces; la respuesta nombra el pedido que contesta.
+> - Los vínculos de antes siguen andando sin cifrar y se pasan solos cuando la app se actualiza.
+> - **Lo que no cifra**: los avisos al celular (push: un título y un texto corto, pasan por el servicio de avisos) y
+>   los nombres de la PC y del proyecto abierto que el puente muestra en la lista de PCs.
+>
+> **Hecho: la auditoría** (`engine/src/run/audit.mjs`, sección en Pisos, `/api/audit`). Un listado de quién pidió,
+> aprobó o cambió qué, desde dónde y cuándo, que se baja como planilla (CSV).
+> - Junta las acciones sobre las sesiones de esta PC (con cuenta, PC y si vino de la ventana, del celular o de otra
+>   PC), los cambios del tablero del proyecto (de **todas** las PCs: cada cambio es un commit con su autor) y las
+>   integraciones.
+> - Las acciones sobre sesiones de otra PC están en esa PC: cada una audita lo suyo.
+>
+> **Lo que quedó afuera, a propósito:**
+> - El permiso es **uno por persona en la organización**, no uno distinto por proyecto.
+> - La «oficina» de cada persona es un dato que se muestra; no agrupa PCs ni cambia permisos.
+> - Los permisos no son una barrera sobre el repositorio: quien puede subir al repositorio remoto puede cambiar el
+>   tablero con git. Lo que controlan es lo que una PC le deja hacer a otra por el puente.
+> - Un cambio de permiso tarda hasta un minuto en valer en las PCs que ya lo habían consultado.
+
 - **Organización** con varias cuentas, y pertenencia de cada persona a una oficina.
 - **Permisos por persona**: mirar, lanzar, aprobar, administrar; por proyecto y por oficina.
-- **Dirigir otra oficina a distancia** (hoy otra PC solo mira): ampliar la lista cerrada, operación por operación, con
-  su prueba y según el permiso de quien pide.
-- **Cifrado de punta a punta en el puente** (ya figura como pendiente): requisito previo para que por ahí pase algo
-  más que un resumen o una orden.
+- **Dirigir otra oficina a distancia** (antes otra PC solo miraba): ampliar la lista cerrada, operación por operación,
+  con su prueba y según el permiso de quien pide.
+- **Cifrado de punta a punta en el puente**: requisito previo para que por ahí pase algo más que un resumen o una orden.
 - **Auditoría**: quién pidió, aprobó o cambió qué, en qué oficina, exportable.
 
 *Listo cuando:* una persona con permiso aprueba desde su oficina un paso de otra, queda registrado, y alguien sin
 permiso no puede.
 
-### Etapa 7 · Costos y operación (mediana)
+### Etapa 7 · Costos y operación (mediana) — hecha
+
+> **Hecho: lo que gasta cada frente** (`board/shared.mjs`, `run/project-task.mjs`).
+> - Una sesión lanzada desde un frente le informa al tablero lo que gastó (al terminar, al detenerse y cuando queda
+>   esperando cupo), por sesión, con su PC y cuánto puso cada herramienta. Informar dos veces no suma doble.
+> - `boardCosts` lo suma por frente, por PC y por herramienta. Como sale del tablero, se ve aunque las otras PCs
+>   estén apagadas. En Pisos: la sección **Costos del proyecto** (`Costs.tsx`).
+> - El consumo en tokens por PC y por herramienta ya estaba (etapa 1); esto suma el gasto en dólares por frente.
+>
+> **Hecho: topes de gasto.** Cada frente puede tener un tope (al crearlo o editarlo) y cada PC el suyo en el
+> proyecto (en Costos). Con el tope alcanzado no se lanza otra sesión para ese frente, o desde esa PC; y la sesión
+> que está corriendo recibe lo que le queda y **se frena antes del paso siguiente** (`state.projectTask.budgetUsd`).
+> - El equipo sigue sin tope en dólares propio (con planes pagos por mes ese «costo» es un equivalente): el único
+>   que frena es este, que una persona puso a propósito sobre un frente o una PC.
+>
+> **Hecho: sin cupo.** Cuando una sesión queda esperando que se renueve el cupo de sus herramientas, su frente lo
+> dice en el tablero («dev sin cupo hasta las 18:00») y aparece **Pasar a otra PC**: se suelta y queda asignado a la
+> que se elija. La sesión no se muda sola: en la otra PC se lanza una nueva, que puede partir de esta si se publica.
+>
+> **Hecho: el estado de cada piso.** Cada PC informa su versión de opensoma (con su resumen, `salud`) y sus
+> herramientas listas (`/api/onboarding`). Pisos lo muestra en cada piso y avisa si una PC tiene otra versión.
 
 - Consumo por proyecto, por oficina, por frente y por herramienta, sumando todos los pisos.
 - Topes de gasto por frente y por oficina.
 - Si una oficina se queda sin cupo en una herramienta, proponer pasar el frente a otra con capacidad.
 - Estado de salud de cada piso (versión de opensoma, herramientas con sesión, conexión).
+
+## Lo que falta probar
+
+Todo lo anterior tiene pruebas automáticas (con git de verdad entre dos carpetas, y con el puente en el simulador de
+Cloudflare). Lo que **no** se pudo probar sin el equipo real:
+
+- Tres PCs y un celular de verdad sobre el mismo proyecto, con el puente publicado.
+- El cifrado en un celular real (en las pruebas, el módulo del celular corre en node contra el de la PC).
+- La pantalla Pisos del celular en un teléfono.
+- Una organización con dos cuentas reales.
+- Una sesión real del director (pack programa) y una integración contra GitHub.
+- GitLab y Bitbucket.
+
+**Para que ande hace falta**: la misma versión de opensoma en todas las PCs, **publicar el puente** (las
+organizaciones, las novedades y el cifrado están en él) y **armar de nuevo la app del celular** (el cifrado suma un
+módulo nativo, y está la pantalla nueva).
 
 ## Orden y dependencias
 
@@ -355,8 +466,9 @@ permiso no puede.
 - **Construir de más antes de tener usuarios.** Cada etapa tiene que usarse antes de empezar la siguiente.
 - **Depende de que el proyecto tenga un repositorio remoto** al que todas las oficinas lleguen. Sin eso no hay punto de
   encuentro.
-- **Seguridad.** Hoy el daño posible desde otra PC es cero porque solo lee. Cada operación de escritura que se abra
-  agranda la superficie: va con permiso, prueba y registro.
+- **Seguridad.** Antes el daño posible desde otra PC era cero porque solo leía. Ahora otra PC puede actuar sobre una
+  sesión: es una lista cerrada corta, con permiso, prueba y registro, y todo lo que pasa por el puente va cifrado.
+  Cada operación que se sume agranda la superficie.
 - **Referencias propias de git.** Algunos servidores o políticas de empresa podrían restringirlas. Hay que probarlo en
   GitHub, GitLab y Bitbucket antes de comprometerse; la alternativa es una rama dedicada, que rompe la regla de no
   dejar nada de opensoma a la vista.
@@ -372,9 +484,11 @@ permiso no puede.
 
 ## Preguntas abiertas
 
-1. ¿Una organización es **una cuenta** compartida o **varias cuentas** de personas? (Define la etapa 6 y afecta la 0.)
+1. ~~¿Una organización es **una cuenta** compartida o **varias cuentas** de personas?~~ Varias cuentas, una por
+   persona (etapa 6).
 2. ¿Las oficinas trabajan siempre sobre **el mismo repositorio**, o un proyecto grande son varios repositorios?
-3. ¿El director es una persona con una pantalla, un equipo de agentes, o las dos cosas?
+3. ~~¿El director es una persona con una pantalla, un equipo de agentes, o las dos cosas?~~ Las dos: un equipo
+   propone y una persona aprueba (etapa 4).
 4. ¿Hace falta soportar proyectos **sin git** entre oficinas, o se exige repositorio?
 5. ¿Dónde corre el puente de una empresa: el de opensoma o uno propio de cada cliente?
 6. ¿Cómo se cobra: por piso, por oficina, por persona?

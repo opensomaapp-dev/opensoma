@@ -341,5 +341,6 @@
   "cifrado · comprobado": "encrypted · verified",
   "cifrado · código {code}": "encrypted · code {code}",
   "Este dispositivo tiene una versión anterior de la app: lo que pide pasa por el puente sin cifrar. Se cifra solo cuando la actualice.": "This device has an older version of the app: what it requests goes through the bridge unencrypted. It becomes encrypted by itself once the app is updated.",
-  "sin cifrar": "not encrypted"
+  "sin cifrar": "not encrypted",
+  "de {pc}": "from {pc}"
 }
