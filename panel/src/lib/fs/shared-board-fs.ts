@@ -34,7 +34,9 @@ export type SharedTask = {
   note: string | null;
   /** Costos: su tope de gasto, lo que gastaron sus sesiones (cada una con su PC y sus herramientas) y si se frenó sin cupo */
   budgetUsd?: number | null;
-  spent?: { usd: number; runs: Record<string, { usd: number; floor: string | null; tools: Record<string, number> }> } | null;
+  /** Su tope de consumo, en tokens (es el que vale para todas las herramientas: casi ninguna informa dólares) */
+  budgetTokens?: number | null;
+  spent?: { usd: number; tokens?: number; runs: Record<string, { usd: number; floor: string | null; tools: Record<string, number>; tokens?: number; toolTokens?: Record<string, number> }> } | null;
   stalled?: { tool: string | null; floor: string | null; text: string | null; at: string | null } | null;
   /** Tiene un cambio de esta PC que todavía no subió (se hizo sin conexión) */
   pending?: boolean;
@@ -43,14 +45,16 @@ export type SharedTask = {
 /** Lo gastado en el proyecto, sumando lo que informaron todas las PCs (`boardCosts` del motor) */
 export type BoardCosts = {
   usd: number;
-  fronts: { id: string; title: string; status: string; usd: number; budgetUsd: number | null; over: boolean }[];
-  offices: { floor: string; usd: number; budgetUsd: number | null; over: boolean }[];
-  tools: { tool: string; usd: number }[];
+  /** El total en tokens: la medida pareja entre herramientas (un opensoma anterior no lo manda) */
+  tokens?: number;
+  fronts: { id: string; title: string; status: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
+  offices: { floor: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
+  tools: { tool: string; usd: number; tokens?: number }[];
 };
 export type SharedBoard = {
   tasks: SharedTask[];
   /** El tope de gasto de cada PC en este proyecto */
-  offices?: Record<string, { budgetUsd: number | null }>;
+  offices?: Record<string, { budgetUsd: number | null; budgetTokens?: number | null }>;
   costs?: BoardCosts;
   /** Cuántos cambios de esta PC esperan conexión para subir */
   queued?: number;
@@ -96,20 +100,21 @@ export type SharedOp = keyof typeof OPS;
 /** Un cambio en el tablero del proyecto (lo sube al remoto). El autor sale del pedido, no lo elige la pantalla. */
 export async function sharedBoardOp(
   op: SharedOp,
-  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; budgetUsd?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string },
+  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; budgetUsd?: number | null; budgetTokens?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string },
   who: Who,
 ) {
   const by = { account: who.account, floor: floorOf(who) };
   const root = getProjectRoot();
   const args: unknown[] =
     op === "create"
-      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, budgetUsd: input.budgetUsd ?? null, by }]
+      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, budgetUsd: input.budgetUsd ?? null, budgetTokens: input.budgetTokens ?? null, by }]
       : op === "edit"
-        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables", "budgetUsd"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
+        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables", "budgetUsd", "budgetTokens"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
         : op === "move"
           ? [root, input.id, { to: input.to, by }]
           : op === "office"
-            ? [root, input.floor, input.budgetUsd ?? null]
+            ? // Lo que no viene (dólares o tokens) queda como estaba
+              [root, input.floor, { budgetUsd: input.budgetUsd, budgetTokens: input.budgetTokens }]
             : op === "notes"
               ? [root]
         : op === "claim"
@@ -131,7 +136,7 @@ export async function sharedBoardOp(
 }
 
 /** Cuánto le queda para gastar a una sesión de esta PC que va a trabajar esa tarea (el tope del frente o el de la PC). */
-export function launchBudget(id: string, who: Who): Promise<{ budgetUsd: number | null; why: string | null; offline: boolean }> {
+export function launchBudget(id: string, who: Who): Promise<{ budgetUsd: number | null; budgetTokens: number | null; why: string | null; offline: boolean }> {
   forgetEngineCache(key());
   return engineCall("board/shared.mjs", "launchBudget", [getProjectRoot(), id, floorOf(who)], { timeoutMs: NETWORK_MS });
 }

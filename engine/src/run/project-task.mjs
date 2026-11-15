@@ -28,6 +28,14 @@ function toolsOf(state) {
   for (const s of state?.steps ?? []) if (typeof s?.tool === "string" && s.tool) out[s.tool] = Math.round(((out[s.tool] ?? 0) + (Number(s.costUsd) || 0)) * 10000) / 10000;
   return out;
 }
+/** Cuántos tokens usó cada herramienta en la sesión: `{ herramienta: tokens }`. */
+function toolTokensOf(state) {
+  const out = {};
+  for (const s of state?.steps ?? []) if (typeof s?.tool === "string" && s.tool && Number(s.tokens) > 0) out[s.tool] = (out[s.tool] ?? 0) + Number(s.tokens);
+  return out;
+}
+/** Lo que la sesión lleva gastado, para el tablero: en tokens (lo que informan casi todas las herramientas) y en dólares (lo que informan pocas). */
+const spentOf = (state) => ({ run: state.id, usd: Number(state.costUsd) || 0, tools: toolsOf(state), tokens: Number(state.tokens) || 0, toolTokens: toolTokensOf(state) });
 
 /**
  * Si la sesión terminó y trabajaba una tarea del proyecto, la da por terminada en el tablero compartido (una sola vez),
@@ -46,10 +54,10 @@ function toolsOf(state) {
 export function closeProjectTask(projectRoot, state, { finish = finishSharedTask, report = reportSharedTask } = {}) {
   const task = state?.projectTask;
   if (!task?.id || task.doneAt) return null;
-  const spent = { run: state.id, usd: Number(state.costUsd) || 0, tools: toolsOf(state) };
+  const spent = spentOf(state);
   if (state.status !== "done" || Object.values(state.tasks ?? {}).some((t) => t.status !== "done")) {
     // No terminó: el frente sigue en curso, pero que se vea lo que lleva gastado
-    if (spent.usd > 0) {
+    if (spent.usd > 0 || spent.tokens > 0) {
       try {
         report(projectRoot, task.id, { by: task.by, ...spent });
       } catch {
@@ -87,7 +95,7 @@ export function projectTaskEvents(projectRoot, { report = reportSharedTask } = {
     if (!task?.id || task.doneAt) return;
     const send = (extra) => {
       try {
-        report(projectRoot, task.id, { by: task.by, run: state.id, usd: Number(state.costUsd) || 0, tools: toolsOf(state), ...extra });
+        report(projectRoot, task.id, { by: task.by, ...spentOf(state), ...extra });
       } catch {
         /* informativo: la sesión sigue igual */
       }

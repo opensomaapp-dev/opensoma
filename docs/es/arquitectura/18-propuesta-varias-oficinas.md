@@ -421,12 +421,19 @@ permiso no puede.
 > - Una sesión lanzada desde un frente le informa al tablero lo que gastó (al terminar, al detenerse y cuando queda
 >   esperando cupo), por sesión, con su PC y cuánto puso cada herramienta. Informar dos veces no suma doble.
 > - `boardCosts` lo suma por frente, por PC y por herramienta. Como sale del tablero, se ve aunque las otras PCs
->   estén apagadas. En Pisos: la sección **Costos del proyecto** (`Costs.tsx`).
-> - El consumo en tokens por PC y por herramienta ya estaba (etapa 1); esto suma el gasto en dólares por frente.
+>   estén apagadas. En Pisos: la sección **Consumo del proyecto** (`Costs.tsx`).
+> - **Se mide en tokens**, que es lo que informa casi toda herramienta (`tokensOfLog` en `run/observability.mjs`
+>   los lee de la salida de cada paso; la sesión los suma en `state.tokens`). El costo en dólares lo informan pocas
+>   (Claude Code): solo, dejaba en cero a un frente hecho entero con las demás. Los dólares se muestran al lado,
+>   chicos, donde alguna los informó. Kiro no informa tokens: la pantalla lo dice («no informa tokens») y su
+>   trabajo no entra en la cuenta.
 >
-> **Hecho: topes de gasto.** Cada frente puede tener un tope (al crearlo o editarlo) y cada PC el suyo en el
+> **Hecho: topes de consumo.** Cada frente puede tener un tope (al crearlo o editarlo) y cada PC el suyo en el
 > proyecto (en Costos). Con el tope alcanzado no se lanza otra sesión para ese frente, o desde esa PC; y la sesión
-> que está corriendo recibe lo que le queda y **se frena antes del paso siguiente** (`state.projectTask.budgetUsd`).
+> que está corriendo recibe lo que le queda y **se frena antes del paso siguiente** (`state.projectTask.budgetTokens`).
+> - Los topes se escriben **en millones de tokens** (`budgetTokens` en el frente y en la PC): así frenan a
+>   cualquier herramienta que informe tokens, no solo a la que informa dólares. Un tope en dólares puesto con una
+>   versión anterior (`budgetUsd`) sigue valiendo.
 > - El equipo sigue sin tope en dólares propio (con planes pagos por mes ese «costo» es un equivalente): el único
 >   que frena es este, que una persona puso a propósito sobre un frente o una PC.
 >

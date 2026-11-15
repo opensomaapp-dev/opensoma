@@ -56,7 +56,19 @@ test("la planta baja del celular: el tablero del proyecto en números, lo que se
   };
   const g = boardSummary(board);
   assert.deepEqual([g.todo, g.doing.map((t) => t.id), g.done, g.ready.map((t) => t.id), g.stalled.map((t) => t.id), g.usd], [2, ["P-2"], 1, ["P-4"], ["P-2"], 3.5]);
-  assert.deepEqual(boardSummary(null), { todo: 0, doing: [], done: 0, ready: [], stalled: [], usd: 0 });
+  assert.deepEqual(boardSummary(null), { todo: 0, doing: [], done: 0, ready: [], stalled: [], usd: 0, tokens: 0 });
   assert.deepEqual(boardSummary({ shared: false, offline: false, tasks: board.tasks }).todo, 0, "sin repositorio remoto no hay tablero");
   assert.deepEqual(versionsOf([{ version: "1.4.0" }, { version: null }, { version: "1.3.9" }, { version: "1.4.0" }]), ["1.3.9", "1.4.0"]);
+});
+
+test("el consumo en el celular se dice en tokens; en dólares solo si es lo único que hay", async () => {
+  const { boardSummary, spentText, tokensText } = await load();
+  assert.deepEqual([tokensText(1_500_000), tokensText(320_000), tokensText(950)], ["1,5 M", "320 mil", "950"]);
+  // Un frente hecho con herramientas que no informan su costo: antes no decía nada
+  assert.equal(spentText({ id: "P-1", title: "Backend", status: "doing", spent: { usd: 0, tokens: 1_500_000 }, budgetTokens: 2_000_000 }), "usó 1,5 M de 2 M tokens");
+  assert.equal(spentText({ id: "P-1", title: "Backend", status: "doing", spent: { usd: 0, tokens: 400_000 } }), "usó 400 mil tokens");
+  // Lo que informa una PC con un opensoma anterior: solo dólares
+  assert.equal(spentText({ id: "P-2", title: "Pantallas", status: "doing", spent: { usd: 2.5 }, budgetUsd: 5 }), "gastó USD 2.50 de 5.00");
+  assert.equal(spentText({ id: "P-3", title: "Nada", status: "todo" }), "");
+  assert.equal(boardSummary({ shared: true, offline: false, tasks: [], costs: { usd: 3, tokens: 2_100_000 } }).tokens, 2_100_000);
 });

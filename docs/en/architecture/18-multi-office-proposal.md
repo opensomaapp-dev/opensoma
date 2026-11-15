@@ -437,12 +437,19 @@ without permission cannot.
 >   is left waiting for quota), per session, with its PC and how much each tool put in. Reporting twice does not add
 >   twice.
 > - `boardCosts` adds it up per front, per PC and per tool. Since it comes from the board, it shows even if the other
->   PCs are off. In Pisos: the **Project costs** section (`Costs.tsx`).
-> - Token consumption per PC and per tool was already there (stage 1); this adds spending in dollars per front.
+>   PCs are off. In Pisos: the **Consumo del proyecto** (Project consumption) section (`Costs.tsx`).
+> - **It is measured in tokens**, which is what almost every tool reports (`tokensOfLog` in `run/observability.mjs`
+>   reads them from each step's output; the session adds them up in `state.tokens`). Few report the cost in dollars
+>   (Claude Code): on its own it left at zero a front done entirely with the others. Dollars are shown next to it,
+>   small, where some tool reported them. Kiro does not report tokens: the screen says so and its work is not in
+>   the count.
 >
-> **Done: spending caps.** Each front can have a cap (when creating or editing it) and each PC its own in the
+> **Done: consumption caps.** Each front can have a cap (when creating or editing it) and each PC its own in the
 > project (in Costs). With the cap reached no other session is launched for that front, or from that PC; and the
-> running session gets what is left and **stops before the next step** (`state.projectTask.budgetUsd`).
+> running session gets what is left and **stops before the next step** (`state.projectTask.budgetTokens`).
+> - Caps are written **in millions of tokens** (`budgetTokens` on the front and on the PC): that way they stop any
+>   tool that reports tokens, not only the one that reports dollars. A dollar cap set with an earlier version
+>   (`budgetUsd`) still holds.
 > - The team still has no dollar cap of its own (with monthly paid plans that "cost" is an equivalent): the only one
 >   that stops a session is this one, set on purpose by a person on a front or a PC.
 >

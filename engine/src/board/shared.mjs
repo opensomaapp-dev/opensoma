@@ -140,6 +140,25 @@ export class BoardError extends Error {}
 const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {} });
 
 const usd4 = (n) => Math.round(n * 10000) / 10000;
+/** Una cantidad de tokens (un tope): un entero mayor que cero, o null. */
+const tokenCap = (v) => {
+  const n = Number(v);
+  return v !== null && v !== "" && Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 1e12) : null;
+};
+/** Tokens usados: un entero, 0 si no vino o no es un número. */
+const tokenCount = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 1e13) : 0;
+};
+/** Cuántos tokens usó cada herramienta: `{ herramienta: tokens }`, saneado. */
+function cleanToolTokens(v) {
+  const out = {};
+  for (const [tool, n] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 12)) {
+    const name = text(tool, 60);
+    if (name) out[name] = tokenCount(n);
+  }
+  return out;
+}
 /** Cuánto gastó cada herramienta: `{ herramienta: dólares }`, saneado. */
 function cleanTools(v) {
   const out = {};
@@ -158,9 +177,9 @@ function cleanSpent(s) {
   const runs = {};
   for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, 50)) {
     const n = Number(r?.usd);
-    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools) };
+    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens) };
   }
-  return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), runs };
+  return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), tokens: Object.values(runs).reduce((a, r) => a + r.tokens, 0), runs };
 }
 
 /** El tablero a partir de su archivo, validado (lo escribe otra PC: no se confía en su forma). */
@@ -193,6 +212,7 @@ function parse(raw) {
       note: text(t.note, 2000),
       // Costos: su tope de gasto, lo que llevan gastado sus sesiones y, si se frenó por falta de cupo, con qué herramienta
       budgetUsd: money(t.budgetUsd),
+      budgetTokens: tokenCap(t.budgetTokens),
       spent: t.spent && typeof t.spent === "object" ? cleanSpent(t.spent) : null,
       stalled: t.stalled && typeof t.stalled === "object" ? { tool: text(t.stalled.tool, 60), floor: text(t.stalled.floor, 80), text: text(t.stalled.text, 300), at: text(t.stalled.at, 40) } : null,
       updatedAt: text(t.updatedAt, 40),
@@ -201,7 +221,7 @@ function parse(raw) {
   const offices = {};
   for (const [name, o] of Object.entries(doc.offices && typeof doc.offices === "object" ? doc.offices : {}).slice(0, MAX_OFFICES)) {
     const floor = text(name, 80);
-    if (floor && o && typeof o === "object" && money(o.budgetUsd) !== null) offices[floor] = { budgetUsd: money(o.budgetUsd) };
+    if (floor && o && typeof o === "object" && (money(o.budgetUsd) !== null || tokenCap(o.budgetTokens) !== null)) offices[floor] = { budgetUsd: money(o.budgetUsd), budgetTokens: tokenCap(o.budgetTokens) };
   }
   return { version: 1, seq, tasks, offices };
 }
@@ -231,67 +251,98 @@ const newTask = (id, f, by) => ({
   doneBy: null,
   note: null,
   budgetUsd: money(f.budgetUsd),
+  budgetTokens: tokenCap(f.budgetTokens),
   spent: null,
   stalled: null,
   updatedAt: now(),
 });
 
 /** Suma a lo gastado en un frente lo que lleva una sesión (reemplaza lo que esa sesión había informado antes). */
-function addSpent(task, { run, usd, tools, floor }) {
-  const n = Number(usd);
-  if (!run || !RUN_ID.test(String(run)) || usd === null || !Number.isFinite(n) || n < 0) return;
-  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools } } });
+function addSpent(task, { run, usd, tools, tokens = null, toolTokens = null, floor }) {
+  // Vale con dólares, con tokens o con los dos (la mayoría de las herramientas informa solo tokens)
+  const n = usd === null || usd === undefined ? 0 : Number(usd);
+  if (!run || !RUN_ID.test(String(run)) || (usd === null && tokens === null) || !Number.isFinite(n) || n < 0) return;
+  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools, tokens, toolTokens } } });
 }
 
 /**
- * Los **costos** del proyecto, sumando lo que informaron todas las PCs: el total, por frente, por PC (con su tope) y
+ * El **consumo** del proyecto, sumando lo que informaron todas las PCs: el total, por frente, por PC (con su tope) y
  * por herramienta. Sale del tablero: no hace falta preguntarle nada a las otras PCs.
+ *
+ * Se mide en **tokens**, que es lo que informa casi toda herramienta (Kiro no). El costo en dólares va al lado, pero
+ * lo informan pocas (Claude Code): solo, deja en cero a un frente hecho entero con las demás.
  * @param {{ tasks: object[], offices?: object }} board
- * @returns {{ usd: number, fronts: { id: string, title: string, status: string, usd: number, budgetUsd: number|null, over: boolean }[], offices: { floor: string, usd: number, budgetUsd: number|null, over: boolean }[], tools: { tool: string, usd: number }[] }}
+ * @returns {{ usd: number, tokens: number,
+ *   fronts: { id: string, title: string, status: string, usd: number, tokens: number, budgetUsd: number|null, budgetTokens: number|null, over: boolean }[],
+ *   offices: { floor: string, usd: number, tokens: number, budgetUsd: number|null, budgetTokens: number|null, over: boolean }[],
+ *   tools: { tool: string, usd: number, tokens: number }[] }}
  */
 export function boardCosts(board) {
   const byFloor = new Map();
   const byTool = new Map();
+  const add = (map, key, usd, tokens) => {
+    const was = map.get(key) ?? { usd: 0, tokens: 0 };
+    map.set(key, { usd: was.usd + usd, tokens: was.tokens + tokens });
+  };
+  const over = (usd, tokens, budgetUsd, budgetTokens) => Boolean((budgetUsd && usd >= budgetUsd) || (budgetTokens && tokens >= budgetTokens));
   const fronts = [];
   for (const t of board?.tasks ?? []) {
     const usd = t.spent?.usd ?? 0;
-    if (usd > 0 || t.budgetUsd) fronts.push({ id: t.id, title: t.title, status: t.status, usd, budgetUsd: t.budgetUsd ?? null, over: Boolean(t.budgetUsd && usd >= t.budgetUsd) });
+    const tokens = t.spent?.tokens ?? 0;
+    const budgetUsd = t.budgetUsd ?? null;
+    const budgetTokens = t.budgetTokens ?? null;
+    if (usd > 0 || tokens > 0 || budgetUsd || budgetTokens) fronts.push({ id: t.id, title: t.title, status: t.status, usd, tokens, budgetUsd, budgetTokens, over: over(usd, tokens, budgetUsd, budgetTokens) });
     for (const r of Object.values(t.spent?.runs ?? {})) {
-      const floor = r.floor ?? "—";
-      byFloor.set(floor, (byFloor.get(floor) ?? 0) + r.usd);
-      for (const [tool, n] of Object.entries(r.tools ?? {})) byTool.set(tool, (byTool.get(tool) ?? 0) + n);
+      add(byFloor, r.floor ?? "—", r.usd, r.tokens ?? 0);
+      for (const tool of new Set([...Object.keys(r.tools ?? {}), ...Object.keys(r.toolTokens ?? {})])) add(byTool, tool, r.tools?.[tool] ?? 0, r.toolTokens?.[tool] ?? 0);
     }
   }
   const caps = board?.offices ?? {};
   const floors = new Set([...byFloor.keys(), ...Object.keys(caps)]);
   const offices = [...floors].map((floor) => {
-    const usd = usd4(byFloor.get(floor) ?? 0);
+    const usd = usd4(byFloor.get(floor)?.usd ?? 0);
+    const tokens = byFloor.get(floor)?.tokens ?? 0;
     const budgetUsd = caps[floor]?.budgetUsd ?? null;
-    return { floor, usd, budgetUsd, over: Boolean(budgetUsd && usd >= budgetUsd) };
+    const budgetTokens = caps[floor]?.budgetTokens ?? null;
+    return { floor, usd, tokens, budgetUsd, budgetTokens, over: over(usd, tokens, budgetUsd, budgetTokens) };
   });
+  // Primero lo que más consumió (en tokens; a igual consumo, en dólares)
+  const most = (a, b) => b.tokens - a.tokens || b.usd - a.usd;
   return {
     usd: usd4(fronts.reduce((a, f) => a + f.usd, 0)),
-    fronts: fronts.sort((a, b) => b.usd - a.usd),
-    offices: offices.sort((a, b) => b.usd - a.usd),
-    tools: [...byTool].map(([tool, usd]) => ({ tool, usd: usd4(usd) })).sort((a, b) => b.usd - a.usd),
+    tokens: fronts.reduce((a, f) => a + f.tokens, 0),
+    fronts: fronts.sort(most),
+    offices: offices.sort(most),
+    tools: [...byTool].map(([tool, v]) => ({ tool, usd: usd4(v.usd), tokens: v.tokens })).sort(most),
   };
 }
 
 /**
  * Cuánto le queda para gastar a una sesión de `floor` que va a trabajar el frente `id`: lo que falta para el tope
- * del frente y para el de su PC, lo que sea menor. null: no hay ningún tope. 0 o menos: ya no se puede lanzar.
- * @returns {{ budgetUsd: number|null, why: string|null }}  `why`: qué tope manda («el tope de P-3», «el tope de PC-A»)
+ * del frente y para el de su PC, lo que sea menor, en dólares y en tokens (cada medida con sus topes). null: no hay
+ * tope en esa medida. 0 o menos en cualquiera: ya no se puede lanzar.
+ * @returns {{ budgetUsd: number|null, budgetTokens: number|null, why: string|null }}  `why`: qué tope manda («el tope de P-3», «el tope de PC-A»): el que ya se gastó, o el más ajustado
  */
 export function remainingBudget(board, id, floor) {
   const task = (board?.tasks ?? []).find((t) => t.id === id);
   const costs = boardCosts(board);
-  const left = [];
-  if (task?.budgetUsd) left.push({ usd: task.budgetUsd - (task.spent?.usd ?? 0), why: `el tope de ${id} (USD ${task.budgetUsd.toFixed(2)})` });
   const office = costs.offices.find((o) => o.floor === floor);
-  if (office?.budgetUsd) left.push({ usd: office.budgetUsd - office.usd, why: `el tope de ${floor} en este proyecto (USD ${office.budgetUsd.toFixed(2)})` });
-  if (!left.length) return { budgetUsd: null, why: null };
-  const min = left.sort((a, b) => a.usd - b.usd)[0];
-  return { budgetUsd: Math.round(min.usd * 100) / 100, why: min.why };
+  const n = (v) => Math.round(v).toLocaleString("es-AR");
+  const usd = [];
+  if (task?.budgetUsd) usd.push({ left: task.budgetUsd - (task.spent?.usd ?? 0), why: `el tope de ${id} (USD ${task.budgetUsd.toFixed(2)})` });
+  if (office?.budgetUsd) usd.push({ left: office.budgetUsd - office.usd, why: `el tope de ${floor} en este proyecto (USD ${office.budgetUsd.toFixed(2)})` });
+  const tokens = [];
+  if (task?.budgetTokens) tokens.push({ left: task.budgetTokens - (task.spent?.tokens ?? 0), why: `el tope de ${id} (${n(task.budgetTokens)} tokens)` });
+  if (office?.budgetTokens) tokens.push({ left: office.budgetTokens - office.tokens, why: `el tope de ${floor} en este proyecto (${n(office.budgetTokens)} tokens)` });
+  const minUsd = usd.sort((a, b) => a.left - b.left)[0] ?? null;
+  const minTokens = tokens.sort((a, b) => a.left - b.left)[0] ?? null;
+  // Cuál se nombra: el que ya se gastó; si ninguno, el de tokens (es el que vale para todas las herramientas)
+  const spentOut = [minTokens, minUsd].find((m) => m && m.left <= 0);
+  return {
+    budgetUsd: minUsd ? Math.round(minUsd.left * 100) / 100 : null,
+    budgetTokens: minTokens ? Math.round(minTokens.left) : null,
+    why: (spentOut ?? minTokens ?? minUsd)?.why ?? null,
+  };
 }
 
 /**
@@ -300,12 +351,12 @@ export function remainingBudget(board, id, floor) {
  * cola de lo hecho sin conexión.
  */
 const OPS = {
-  create(doc, { title, description = null, dependsOn = [], assignedTo = null, deliverables = null, budgetUsd = null, by = {} }) {
+  create(doc, { title, description = null, dependsOn = [], assignedTo = null, deliverables = null, budgetUsd = null, budgetTokens = null, by = {} }) {
     const t = text(title, 200);
     if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
     doc.seq += 1;
     const id = `P-${doc.seq}`;
-    const task = newTask(id, { title: t, description, assignedTo, deliverables, budgetUsd }, by);
+    const task = newTask(id, { title: t, description, assignedTo, deliverables, budgetUsd, budgetTokens }, by);
     task.dependsOn = checkedDeps(doc, id, dependsOn);
     doc.tasks.push(task);
     return task;
@@ -333,7 +384,7 @@ const OPS = {
     return created;
   },
   edit(doc, { id, patch = {} }) {
-    const { title, description, dependsOn, assignedTo, deliverables, budgetUsd } = patch;
+    const { title, description, dependsOn, assignedTo, deliverables, budgetUsd, budgetTokens } = patch;
     const task = find(doc, id);
     if (title !== undefined) {
       const t = text(title, 200);
@@ -350,6 +401,7 @@ const OPS = {
     }
     if (deliverables !== undefined) task.deliverables = text(deliverables, 2000);
     if (budgetUsd !== undefined) task.budgetUsd = money(budgetUsd);
+    if (budgetTokens !== undefined) task.budgetTokens = tokenCap(budgetTokens);
     task.updatedAt = now();
     return task;
   },
@@ -391,7 +443,7 @@ const OPS = {
     task.updatedAt = now();
     return task;
   },
-  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null }) {
+  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null }) {
     const me = person(by);
     const task = find(doc, id);
     if (task.status === "done") return task;
@@ -400,17 +452,17 @@ const OPS = {
     task.doneAt = now();
     task.doneBy = me;
     if (note !== null) task.note = text(note, 2000);
-    addSpent(task, { run, usd, tools, floor: me.floor });
+    addSpent(task, { run, usd, tools, tokens, toolTokens, floor: me.floor });
     task.stalled = null;
     task.updatedAt = now();
     return task;
   },
   /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
-  report(doc, { id, by = {}, run = null, usd = null, tools = null, stalled = undefined }) {
+  report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, stalled = undefined }) {
     const me = person(by);
     const task = find(doc, id);
     if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}`);
-    addSpent(task, { run, usd, tools, floor: me.floor });
+    addSpent(task, { run, usd, tools, tokens, toolTokens, floor: me.floor });
     if (stalled !== undefined) task.stalled = stalled ? { tool: text(stalled.tool, 60), floor: me.floor, text: text(stalled.text, 300), at: now() } : null;
     task.updatedAt = now();
     return task;
@@ -434,17 +486,22 @@ const OPS = {
     for (const t of doc.tasks) if ((t.dependsOn ?? []).includes(id)) t.dependsOn = t.dependsOn.filter((d) => d !== id);
     return { id };
   },
-  /** El tope de gasto de una PC (una oficina) en este proyecto; null lo saca. */
-  office(doc, { floor, budgetUsd = null }) {
+  /**
+   * El tope de una PC (una oficina) en este proyecto, en tokens y/o en dólares; null lo saca. Lo que no se pasa
+   * (`undefined`) queda como estaba.
+   */
+  office(doc, { floor, budgetUsd, budgetTokens }) {
     const name = text(floor, 80);
     if (!name) throw new BoardError("Falta el nombre de la PC");
     doc.offices ??= {};
-    if (money(budgetUsd) === null) delete doc.offices[name];
+    const was = doc.offices[name] ?? { budgetUsd: null, budgetTokens: null };
+    const next = { budgetUsd: budgetUsd === undefined ? (was.budgetUsd ?? null) : money(budgetUsd), budgetTokens: budgetTokens === undefined ? (was.budgetTokens ?? null) : tokenCap(budgetTokens) };
+    if (next.budgetUsd === null && next.budgetTokens === null) delete doc.offices[name];
     else {
       if (!doc.offices[name] && Object.keys(doc.offices).length >= MAX_OFFICES) throw new BoardError("Hay demasiadas PCs con tope en este proyecto");
-      doc.offices[name] = { budgetUsd: money(budgetUsd) };
+      doc.offices[name] = next;
     }
-    return { floor: name, budgetUsd: money(budgetUsd) };
+    return { floor: name, ...next };
   },
 };
 
@@ -731,16 +788,16 @@ export function moveSharedTask(projectRoot, id, { to, by = {} } = {}, hooks) {
  * Da una tarea por terminada, con una nota opcional (qué quedó, dónde) y lo que gastó la sesión que la hizo.
  * @param {{ by?: object, note?: string|null, run?: string|null, usd?: number|null, tools?: Record<string, number>|null }} [opts]  `tools`: cuánto gastó cada herramienta
  */
-export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null } = {}, hooks) {
-  return change(projectRoot, "finish", { id, by, note, run, usd, tools }, hooks);
+export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null } = {}, hooks) {
+  return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens }, hooks);
 }
 
 /**
  * Lo que una sesión lleva gastado en su frente, sin terminarlo, y si se frenó porque su herramienta se quedó sin cupo.
  * @param {{ by?: object, run?: string|null, usd?: number|null, tools?: Record<string, number>|null, stalled?: { tool?: string, text?: string }|null }} [opts]
  */
-export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, stalled } = {}, hooks) {
-  return change(projectRoot, "report", { id, by, run, usd, tools, ...(stalled !== undefined ? { stalled } : {}) }, hooks);
+export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, stalled } = {}, hooks) {
+  return change(projectRoot, "report", { id, by, run, usd, tools, tokens, toolTokens, ...(stalled !== undefined ? { stalled } : {}) }, hooks);
 }
 
 /** Vuelve a abrir una tarea terminada. */
@@ -754,6 +811,8 @@ export function removeSharedTask(projectRoot, id, { by = {} } = {}, hooks) {
 }
 
 /** El tope de gasto de una PC (una oficina) en este proyecto, en dólares; null lo saca. */
-export function setOfficeBudget(projectRoot, floor, budgetUsd, hooks) {
-  return change(projectRoot, "office", { floor, budgetUsd }, hooks);
+export function setOfficeBudget(projectRoot, floor, budget, hooks) {
+  // `budget`: un número (dólares, como antes) o `{ budgetUsd?, budgetTokens? }` (lo que no viene, queda como estaba)
+  const b = budget && typeof budget === "object" ? { budgetUsd: budget.budgetUsd, budgetTokens: budget.budgetTokens } : { budgetUsd: budget };
+  return change(projectRoot, "office", { floor, ...b }, hooks);
 }

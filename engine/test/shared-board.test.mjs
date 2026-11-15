@@ -40,7 +40,7 @@ const byId = (root) => Object.fromEntries(sharedBoard(root).tasks.map((t) => [t.
 test("lo que crea una oficina lo ve la otra; se toma, se termina y queda quién hizo cada cosa", () => {
   const { base, remote, a, b } = twoOffices();
   try {
-    assert.deepEqual(sharedBoard(a), { tasks: [], offices: {}, costs: { usd: 0, fronts: [], offices: [], tools: [] }, offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
+    assert.deepEqual(sharedBoard(a), { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] }, offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
     const t1 = createSharedTask(a, { title: "Backend de turnos", description: "API con las tres reglas", by: A });
     const t2 = createSharedTask(b, { title: "Pruebas de punta a punta", by: B });
     assert.deepEqual([t1.id, t2.id], ["P-1", "P-2"], "la numeración no choca entre PCs");
@@ -197,9 +197,9 @@ test("costos: el tope de cada frente y de cada PC, lo que gastó cada sesión, y
     reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", usd: 1.25, tools: { "claude-code": 1.25 } });
     reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", usd: 2.5, tools: { "claude-code": 2, codex: 0.5 }, stalled: { tool: "codex", text: "Sin cupo hasta las 18:00" } });
     let task = sharedBoard(b).tasks[0];
-    assert.deepEqual([task.spent.usd, task.spent.runs["20261115-aaaa"], task.stalled.tool, task.stalled.floor], [2.5, { usd: 2.5, floor: "PC-OFICINA-A", tools: { "claude-code": 2, codex: 0.5 } }, "codex", "PC-OFICINA-A"]);
+    assert.deepEqual([task.spent.usd, task.spent.runs["20261115-aaaa"], task.stalled.tool, task.stalled.floor], [2.5, { usd: 2.5, floor: "PC-OFICINA-A", tools: { "claude-code": 2, codex: 0.5 }, tokens: 0, toolTokens: {} }, "codex", "PC-OFICINA-A"]);
     // A esta sesión le queda lo que falta para el tope del frente
-    assert.deepEqual(remainingBudget(sharedBoard(b), "P-1", "PC-OFICINA-B"), { budgetUsd: 2.5, why: "el tope de P-1 (USD 5.00)" });
+    assert.deepEqual(remainingBudget(sharedBoard(b), "P-1", "PC-OFICINA-B"), { budgetUsd: 2.5, budgetTokens: null, why: "el tope de P-1 (USD 5.00)" });
     // Otra PC no informa sobre un frente que no es suyo
     assert.throws(() => reportSharedTask(b, "P-1", { by: B, run: "20261115-bbbb", usd: 9 }), /la tiene PC-OFICINA-A/);
     // Se lo pasan a la otra oficina: queda por hacer, asignado a ella, con lo gastado
@@ -210,16 +210,16 @@ test("costos: el tope de cada frente y de cada PC, lo que gastó cada sesión, y
     assert.deepEqual([task.status, task.spent.usd, Object.keys(task.spent.runs), task.stalled], ["done", 3.5, ["20261115-aaaa", "20261115-bbbb"], null]);
     // El tope de una oficina
     setOfficeBudget(a, "PC-OFICINA-B", 20);
-    assert.deepEqual(sharedBoard(b).offices, { "PC-OFICINA-B": { budgetUsd: 20 } });
+    assert.deepEqual(sharedBoard(b).offices, { "PC-OFICINA-B": { budgetUsd: 20, budgetTokens: null } });
     // Los costos del proyecto, sumando lo de todas las PCs: por frente, por PC y por herramienta
     const costs = boardCosts(sharedBoard(a));
-    assert.deepEqual([costs.usd, costs.fronts], [3.5, [{ id: "P-1", title: "Backend", status: "done", usd: 3.5, budgetUsd: 5, over: false }]]);
-    assert.deepEqual(costs.offices, [{ floor: "PC-OFICINA-A", usd: 2.5, budgetUsd: null, over: false }, { floor: "PC-OFICINA-B", usd: 1, budgetUsd: 20, over: false }]);
-    assert.deepEqual(costs.tools, [{ tool: "claude-code", usd: 2 }, { tool: "cursor", usd: 1 }, { tool: "codex", usd: 0.5 }]);
+    assert.deepEqual([costs.usd, costs.fronts], [3.5, [{ id: "P-1", title: "Backend", status: "done", usd: 3.5, tokens: 0, budgetUsd: 5, budgetTokens: null, over: false }]]);
+    assert.deepEqual(costs.offices, [{ floor: "PC-OFICINA-A", usd: 2.5, tokens: 0, budgetUsd: null, budgetTokens: null, over: false }, { floor: "PC-OFICINA-B", usd: 1, tokens: 0, budgetUsd: 20, budgetTokens: null, over: false }]);
+    assert.deepEqual(costs.tools, [{ tool: "claude-code", usd: 2, tokens: 0 }, { tool: "cursor", usd: 1, tokens: 0 }, { tool: "codex", usd: 0.5, tokens: 0 }]);
     // El tope de la PC manda si es el que queda más cerca
     setOfficeBudget(a, "PC-OFICINA-A", 3);
-    assert.deepEqual(remainingBudget(sharedBoard(a), "P-1", "PC-OFICINA-A"), { budgetUsd: 0.5, why: "el tope de PC-OFICINA-A en este proyecto (USD 3.00)" });
-    assert.deepEqual(remainingBudget(sharedBoard(a), "P-9", "PC-OTRA"), { budgetUsd: null, why: null });
+    assert.deepEqual(remainingBudget(sharedBoard(a), "P-1", "PC-OFICINA-A"), { budgetUsd: 0.5, budgetTokens: null, why: "el tope de PC-OFICINA-A en este proyecto (USD 3.00)" });
+    assert.deepEqual(remainingBudget(sharedBoard(a), "P-9", "PC-OTRA"), { budgetUsd: null, budgetTokens: null, why: null });
     setOfficeBudget(a, "PC-OFICINA-A", null);
     setOfficeBudget(b, "PC-OFICINA-B", null);
     assert.deepEqual(sharedBoard(a).offices, {});
@@ -305,4 +305,37 @@ test("un frente no se toma hasta que termine aquello de lo que depende, ni desde
   } finally {
     clean(base);
   }
+});
+
+test("el consumo se mide en tokens: por frente, por PC y por herramienta, y los topes en tokens mandan aunque nadie informe dólares", () => {
+  const run = (usd, floor, tools, tokens, toolTokens) => ({ usd, floor, tools, tokens, toolTokens });
+  const board = {
+    tasks: [
+      // Hecho con Codex y Cursor: en dólares es cero, pero consumió
+      { id: "P-1", title: "Backend", status: "doing", budgetUsd: null, budgetTokens: 2_000_000, spent: { usd: 0, tokens: 1_500_000, runs: { "20261115-aaaa": run(0, "PC-A", { codex: 0 }, 1_500_000, { codex: 1_100_000, cursor: 400_000 }) } } },
+      // Hecho con Claude Code: informa las dos cosas
+      { id: "P-2", title: "Pantallas", status: "done", budgetUsd: null, budgetTokens: null, spent: { usd: 3, tokens: 600_000, runs: { "20261115-bbbb": run(3, "PC-B", { "claude-code": 3 }, 600_000, { "claude-code": 600_000 }) } } },
+      // Sin gasto y sin tope: no aparece
+      { id: "P-3", title: "Nada", status: "todo", spent: null },
+    ],
+    offices: { "PC-B": { budgetUsd: null, budgetTokens: 500_000 } },
+  };
+  const costs = boardCosts(board);
+  assert.deepEqual([costs.tokens, costs.usd], [2_100_000, 3]);
+  // Primero lo que más consumió, en tokens (no en dólares)
+  assert.deepEqual(costs.fronts.map((f) => [f.id, f.tokens, f.budgetTokens, f.over]), [["P-1", 1_500_000, 2_000_000, false], ["P-2", 600_000, null, false]]);
+  assert.deepEqual(costs.offices, [
+    { floor: "PC-A", usd: 0, tokens: 1_500_000, budgetUsd: null, budgetTokens: null, over: false },
+    { floor: "PC-B", usd: 3, tokens: 600_000, budgetUsd: null, budgetTokens: 500_000, over: true },
+  ]);
+  assert.deepEqual(costs.tools, [{ tool: "codex", usd: 0, tokens: 1_100_000 }, { tool: "claude-code", usd: 3, tokens: 600_000 }, { tool: "cursor", usd: 0, tokens: 400_000 }]);
+  // Lo que le queda a una sesión: en tokens, el tope del frente menos lo usado
+  assert.deepEqual(remainingBudget(board, "P-1", "PC-A"), { budgetUsd: null, budgetTokens: 500_000, why: "el tope de P-1 (2.000.000 tokens)" });
+  // La PC-B ya pasó su tope: no puede lanzar nada más en este proyecto
+  const left = remainingBudget(board, "P-3", "PC-B");
+  assert.ok(left.budgetTokens <= 0);
+  assert.match(left.why, /el tope de PC-B en este proyecto \(500\.000 tokens\)/);
+  // Con los dos topes en un frente, se nombra el que ya se gastó
+  const both = { tasks: [{ id: "P-9", title: "X", status: "doing", budgetUsd: 10, budgetTokens: 100, spent: { usd: 1, tokens: 150, runs: {} } }], offices: {} };
+  assert.deepEqual(remainingBudget(both, "P-9", "PC-A"), { budgetUsd: 9, budgetTokens: -50, why: "el tope de P-9 (100 tokens)" });
 });

@@ -28,7 +28,9 @@ export async function GET(req: Request) {
 const id = z.string().regex(/^P-\d{1,6}$/, tr("Tarea inválida"));
 // Lo del frente: de qué depende, a qué PC le toca y qué entrega
 const money = z.number().positive().max(1_000_000).nullable().optional();
-const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional(), budgetUsd: money };
+// El tope en tokens: un entero (el que vale para todas las herramientas)
+const tokens = z.number().int().positive().max(1_000_000_000_000).nullable().optional();
+const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional(), budgetUsd: money, budgetTokens: tokens };
 const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("create"), title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200), description: z.string().max(8000).nullable().optional(), ...front }),
   z.object({ op: z.literal("edit"), id, title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200).optional(), description: z.string().max(8000).nullable().optional(), ...front }),
@@ -39,7 +41,7 @@ const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove"), id }),
   // Pasar un frente a otra PC, el tope de gasto de una PC, y dar por leídos los avisos de cambios que no entraron
   z.object({ op: z.literal("move"), id, to: z.string().trim().min(1).max(80) }),
-  z.object({ op: z.literal("office"), floor: z.string().trim().min(1).max(80), budgetUsd: money }),
+  z.object({ op: z.literal("office"), floor: z.string().trim().min(1).max(80), budgetUsd: money, budgetTokens: tokens }),
   z.object({ op: z.literal("notes") }),
 ]);
 

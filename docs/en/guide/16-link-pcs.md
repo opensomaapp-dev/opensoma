@@ -233,11 +233,13 @@ When that person signs in with their email on their PC, they see the organizatio
 own account can always do everything. If you remove someone, they stop seeing and directing (it takes up to a
 minute).
 
-**How much is spent.** In **Pisos → Costos del proyecto** (Project costs) you see what the sessions launched from
-the fronts spent, adding up all PCs: per PC, per front and per tool. With the pencil you set a **cap** on a PC; a
-front's cap is set when editing it. With the cap reached no more sessions are launched for that front (or from that
-PC), and the running one stops before its next step. With monthly paid plans the number is an equivalent: what each
-tool reports.
+**How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
+from the fronts used, adding up all PCs: per PC, per front and per tool. It is measured **in tokens**, because that
+is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool
+gave it (with monthly paid plans it is an equivalent, not what you pay). A tool that does not report tokens (Kiro)
+shows as "does not report tokens": its work is not in the count. With the pencil you set a **cap** on a PC; a
+front's cap is set when editing it. Both are written in millions of tokens. With the cap reached no more sessions
+are launched for that front (or from that PC), and the running one stops before its next step.
 
 **If a PC runs out of quota.** When a session is left waiting for its tools' quota to renew, its task says so on
 the board ("out of quota until 18:00") and **Pasar a otra PC…** (Move to another PC…) appears: the task is released
@@ -349,7 +351,7 @@ without being able to read it. There is nothing to do: it turns on by itself.
 | **«Este vínculo va cifrado: actualizá la app»** (This link is encrypted: update the app) on the phone | The PC already encrypts and the app is older: update it. If it persists, unlink the phone and link it again |
 | **«La clave de este dispositivo cambió»** (This device's key changed) | The bridge reported another key for a device already linked. It is not answered: unlink it in opensoma and link it again |
 | A board task stays **«Sin subir»** (Not uploaded) | That PC cannot reach the remote repository. It uploads by itself when the connection is back; if it does not, check that PC can `git push` to the repository |
-| I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Costos del proyecto** |
+| I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Consumo del proyecto** |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
 | opensoma says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
 

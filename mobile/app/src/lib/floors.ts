@@ -27,11 +27,29 @@ export type BoardTask = {
   assignedTo?: string | null;
   waitingFor?: string[];
   claim?: { floor: string | null; run: string | null } | null;
-  spent?: { usd: number } | null;
+  /** Lo que usaron sus sesiones: en tokens (lo que informa casi toda herramienta) y en dólares (lo que informan pocas) */
+  spent?: { usd: number; tokens?: number } | null;
   budgetUsd?: number | null;
+  budgetTokens?: number | null;
   stalled?: { text: string | null } | null;
 };
-export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number } };
+export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number; tokens?: number } };
+
+/** Una cantidad de tokens, corta: «1,5 M», «320 mil». */
+export function tokensText(n: number): string {
+  if (n >= 1e6) return `${(Math.round(n / 1e5) / 10).toLocaleString('es-AR')} M`;
+  if (n >= 1e3) return `${Math.round(n / 1e3).toLocaleString('es-AR')} mil`;
+  return String(Math.round(n));
+}
+
+/** Lo que lleva usado un frente contra su tope, en una frase; '' si todavía no usó nada. */
+export function spentText(t: BoardTask): string {
+  const tokens = t.spent?.tokens ?? 0;
+  if (tokens > 0) return `usó ${tokensText(tokens)}${t.budgetTokens ? ` de ${tokensText(t.budgetTokens)}` : ''} tokens`;
+  // Un opensoma anterior (o una herramienta que solo informa su costo): en dólares
+  if (t.spent?.usd) return `gastó USD ${t.spent.usd.toFixed(2)}${t.budgetUsd ? ` de ${t.budgetUsd.toFixed(2)}` : ''}`;
+  return '';
+}
 
 export type LevelState = 'offline' | 'waiting' | 'working' | 'idle' | 'none';
 export type Level = {
@@ -96,6 +114,7 @@ export function boardSummary(board: Board | null) {
     ready: by('todo').filter((t) => !(t.waitingFor ?? []).length),
     stalled: tasks.filter((t) => t.stalled),
     usd: board?.costs?.usd ?? 0,
+    tokens: board?.costs?.tokens ?? 0,
   };
 }
 

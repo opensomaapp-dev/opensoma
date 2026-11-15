@@ -58,8 +58,8 @@ export async function POST(req: Request) {
       if (task.pending) throw new ApiError(tr("Para lanzar una sesión desde una tarea del proyecto hace falta conexión con el repositorio remoto."), 409);
       // El tope de gasto del frente (o de esta PC): la sesión recibe lo que le queda, y con nada no arranca
       const left = await launchBudget(projectTask, who);
-      if (left.budgetUsd !== null && left.budgetUsd <= 0) throw new ApiError(tr("No se puede lanzar: ya se gastó {why}. Subilo en Pisos, o sacalo.", { why: left.why ?? "" }), 409);
-      startRun(order, spec?.value.trim() ? spec : null, team ?? null, from ?? null, { id, projectTask: { id: task.id, title: task.title, by: { account: task.claim?.account ?? null, floor: task.claim?.floor ?? null }, budgetUsd: left.budgetUsd } });
+      if ((left.budgetUsd !== null && left.budgetUsd <= 0) || (left.budgetTokens !== null && left.budgetTokens !== undefined && left.budgetTokens <= 0)) throw new ApiError(tr("No se puede lanzar: ya se gastó {why}. Subilo en Pisos, o sacalo.", { why: left.why ?? "" }), 409);
+      startRun(order, spec?.value.trim() ? spec : null, team ?? null, from ?? null, { id, projectTask: { id: task.id, title: task.title, by: { account: task.claim?.account ?? null, floor: task.claim?.floor ?? null }, budgetUsd: left.budgetUsd, budgetTokens: left.budgetTokens ?? null } });
     } catch (err) {
       // No arrancó: si la tarea se tomó recién para esto, vuelve a quedar libre (si ya era de esta PC, sigue siéndolo)
       if (before?.status !== "doing") await sharedBoardOp("release", { id: projectTask }, who).catch(() => {});

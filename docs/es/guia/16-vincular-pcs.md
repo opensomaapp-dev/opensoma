@@ -220,11 +220,13 @@ Trabajar con más personas** creá la organización y sumá a las demás por su 
 Cuando esa persona entra con su email en su PC, ve las PCs de la organización como pisos. Las PCs de tu propia
 cuenta siempre pueden todo. Si quitás a alguien, deja de ver y de dirigir (tarda hasta un minuto).
 
-**Cuánto se gasta.** En **Pisos → Costos del proyecto** ves lo que gastaron las sesiones lanzadas desde los frentes,
-sumando todas las PCs: por PC, por frente y por herramienta. Con el lápiz le ponés un **tope** a una PC; el tope de
-un frente se pone al editarlo. Con el tope alcanzado no se lanzan más sesiones para ese frente (o desde esa PC), y la
-que está corriendo se frena antes de su paso siguiente. Con planes pagos por mes el número es un equivalente: lo que
-informa cada herramienta.
+**Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron las sesiones lanzadas desde los frentes,
+sumando todas las PCs: por PC, por frente y por herramienta. Se mide **en tokens**, porque es lo que informan casi
+todas las herramientas; el costo en dólares lo informan pocas, y aparece al lado, más chico, cuando alguna lo dio
+(con planes pagos por mes es un equivalente, no lo que pagás). Una herramienta que no informa tokens (Kiro) figura
+como «no informa tokens»: su trabajo no entra en la cuenta. Con el lápiz le ponés un **tope** a una PC; el tope de
+un frente se pone al editarlo. Los dos se escriben en millones de tokens. Con el tope alcanzado no se lanzan más
+sesiones para ese frente (o desde esa PC), y la que está corriendo se frena antes de su paso siguiente.
 
 **Si una PC se queda sin cupo.** Cuando una sesión queda esperando que se renueve el cupo de sus herramientas, su
 tarea lo dice en el tablero («sin cupo hasta las 18:00») y aparece **Pasar a otra PC…**: la tarea se suelta y queda
@@ -334,7 +336,7 @@ transporta sin poder leerlo. No hay que hacer nada: se activa solo.
 | **«Este vínculo va cifrado: actualizá la app»** en el celular | La PC ya cifra y la app es anterior: actualizala. Si sigue, desvinculá el celular y vinculalo de nuevo |
 | **«La clave de este dispositivo cambió»** | El puente informó otra clave para un dispositivo ya vinculado. No se le contesta: desvinculalo en opensoma y vinculalo de nuevo |
 | Una tarea del tablero quedó **«Sin subir»** | Esa PC no llega al repositorio remoto. Sube sola cuando vuelva la conexión; si no vuelve, revisá que esa PC pueda hacer `git push` al repositorio |
-| No puedo lanzar una sesión: **«ya se gastó el tope de…»** | Subí o sacá el tope: el de un frente, al editarlo; el de una PC, en **Costos del proyecto** |
+| No puedo lanzar una sesión: **«ya se gastó el tope de…»** | Subí o sacá el tope: el de un frente, al editarlo; el de una PC, en **Consumo del proyecto** |
 | En **Pisos** solo aparece **Esta PC** | La otra PC no tiene clonado el mismo repositorio (tiene que ser la misma dirección remota), no lo tiene entre sus proyectos recientes, o tiene un opensoma anterior |
 | Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |
 | opensoma dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |

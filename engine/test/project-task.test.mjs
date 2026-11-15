@@ -37,14 +37,18 @@ test("la tarea que llega al lanzar la sesión se guarda saneada (viene de una va
     title: "Backend de turnos",
     by: { account: "a".repeat(200), floor: "7" },
     budgetUsd: null,
+    budgetTokens: null,
     doneAt: null,
     error: null,
   });
   const before = process.env.OPENSOMA_RUN_PROJECT_TASK;
   try {
     process.env.OPENSOMA_RUN_PROJECT_TASK = JSON.stringify({ id: "P-3", title: "Pruebas", by: A, budgetUsd: "4.567" });
-    assert.deepEqual(projectTaskFromEnv(), { id: "P-3", title: "Pruebas", by: A, budgetUsd: 4.57, doneAt: null, error: null });
+    assert.deepEqual(projectTaskFromEnv(), { id: "P-3", title: "Pruebas", by: A, budgetUsd: 4.57, budgetTokens: null, doneAt: null, error: null });
     assert.equal(cleanProjectTask({ id: "P-3", budgetUsd: -1 }).budgetUsd, null);
+    // El tope en tokens: un entero mayor que cero
+    assert.equal(cleanProjectTask({ id: "P-3", budgetTokens: "2500000.4" }).budgetTokens, 2500000);
+    for (const bad of [0, -5, "mucho", null]) assert.equal(cleanProjectTask({ id: "P-3", budgetTokens: bad }).budgetTokens, null);
     process.env.OPENSOMA_RUN_PROJECT_TASK = "{no es json";
     assert.equal(projectTaskFromEnv(), null);
     delete process.env.OPENSOMA_RUN_PROJECT_TASK;
@@ -62,7 +66,7 @@ test("al terminar, la sesión da su tarea por hecha una sola vez y deja cómo sa
     const finish = (...args) => calls.push(args);
     const state = session(root, { costUsd: 1.5, steps: [{ tool: "claude-code", costUsd: 0.5 }, { tool: "codex", costUsd: 0.25 }, { tool: "claude-code", costUsd: 0.75 }] });
     assert.deepEqual(closeProjectTask(root, state, { finish }), { task: "P-1", ok: true, error: null });
-    assert.deepEqual(calls, [[root, "P-1", { by: A, note: `Sesión ${RUN} · rama feature/${RUN}`, run: RUN, usd: 1.5, tools: { "claude-code": 1.25, codex: 0.25 } }]], "con el nombre de la PC que la tomó, dónde quedó el trabajo y lo que gastó");
+    assert.deepEqual(calls, [[root, "P-1", { by: A, note: `Sesión ${RUN} · rama feature/${RUN}`, run: RUN, usd: 1.5, tools: { "claude-code": 1.25, codex: 0.25 }, tokens: 0, toolTokens: {} }]], "con el nombre de la PC que la tomó, dónde quedó el trabajo y lo que gastó");
     const saved = loadRun(root, RUN);
     assert.ok(saved.projectTask.doneAt);
     assert.deepEqual(events(root).map((e) => [e.type, e.task, e.ok]), [["project_task", "P-1", true]]);
@@ -203,7 +207,7 @@ test("una sesión que no terminó informa igual lo que lleva gastado; sin conexi
     const reports = [];
     const report = (...args) => reports.push(args);
     assert.equal(closeProjectTask(root, session(root, { status: "stopped", costUsd: 0.8, steps: [{ tool: "codex", costUsd: 0.8 }] }), { finish: () => assert.fail("no terminó"), report }), null);
-    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0.8, tools: { codex: 0.8 } }]]);
+    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0.8, tools: { codex: 0.8 }, tokens: 0, toolTokens: {} }]]);
     // El tablero devolvió el cambio como pendiente (no había conexión): la sesión lo da por hecho igual
     assert.deepEqual(closeProjectTask(root, session(root), { finish: () => ({ id: "P-1", pending: true }) }), { task: "P-1", ok: true, error: null, queued: true });
   } finally {
@@ -256,6 +260,69 @@ test("el tope de gasto del frente frena la sesión antes del paso siguiente, y q
     assert.equal(state.status, "stopped");
     assert.match(state.reason, /se alcanzó el tope de gasto de P-1 \(USD 0\.01; la sesión lleva USD 0\.01\)/);
     assert.ok(seen.includes("run_started") && seen.includes("step_started"));
+  } finally {
+    clean(root);
+  }
+});
+
+test("la sesión le informa al tablero sus tokens, por herramienta, aunque ninguna diga cuánto costó", () => {
+  const root = temp();
+  try {
+    const reports = [];
+    const report = (...args) => reports.push(args);
+    // Codex y Cursor no informan dólares: antes este frente quedaba en cero y no se informaba nada
+    const state = {
+      id: RUN,
+      status: "stopped",
+      costUsd: 0,
+      tokens: 1_900_000,
+      tasks: {},
+      steps: [
+        { tool: "codex", costUsd: null, tokens: 1_200_000 },
+        { tool: "cursor", costUsd: null, tokens: 500_000 },
+        { tool: "codex", costUsd: null, tokens: 200_000 },
+        { tool: "kiro", costUsd: null, tokens: 0 },
+      ],
+      projectTask: { id: "P-1", title: "Backend", by: A, doneAt: null },
+    };
+    assert.equal(closeProjectTask(root, state, { report }), null, "no terminó: no se da por hecha");
+    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0, tools: { codex: 0, cursor: 0, kiro: 0 }, tokens: 1_900_000, toolTokens: { codex: 1_400_000, cursor: 500_000 } }]]);
+  } finally {
+    clean(root);
+  }
+});
+
+test("el tope en tokens frena la sesión de un frente, con cualquier herramienta", { timeout: 60000 }, async () => {
+  const root = temp();
+  const sh = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+  try {
+    sh("init", "-q", "-b", "main");
+    writeFileSync(join(root, "README.md"), "# demo\n");
+    sh("add", "-A");
+    sh("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+    // Un equipo entero con Codex: no informa dólares, así que el tope en dólares no lo frenaba nunca
+    writeFileSync(
+      join(root, "team.yaml"),
+      ["version: 1", "name: prueba", "roles:", "  analista:", "    tool: codex", "    produces: [spec]", "    access: write", "  tech-lead:", "    tool: codex", "    consumes: [spec]", "    produces: [tasks]", "  dev:", "    tool: codex", "    consumes: [tasks]", "    produces: [code]", "flow:", "  - analista -> tech-lead", "  - tech-lead -> dev", ""].join("\n"),
+    );
+    const ran = [];
+    const engine = createEngine(root, {
+      runStep: async (step) => {
+        ran.push(step.roleId);
+        // Lo que deja Codex en su salida: cuánto usó, sin costo
+        mkdirSync(join(step.logFile, ".."), { recursive: true });
+        writeFileSync(step.logFile, JSON.stringify({ type: "turn.completed", usage: { input_tokens: 900, cached_input_tokens: 0, output_tokens: 300 } }) + "\n");
+        return { ok: true, text: "RESULTADO: ok", costUsd: null, durationMs: 1, exitCode: 0 };
+      },
+    });
+    const state = await engine.start("Agregar suma", { id: "t-tokens", projectTask: { id: "P-1", title: "Backend", by: A, budgetTokens: 1000 } });
+    assert.deepEqual(ran, ["analista"], "el paso siguiente ya no arranca");
+    const saved = loadRun(root, "t-tokens");
+    assert.equal(saved.steps.find((s) => s.role === "analista").tokens, 1200, "los tokens del paso salen de su salida");
+    assert.equal(saved.tokens, 1200);
+    assert.equal(state.costUsd, 0, "en dólares no hay nada que medir");
+    assert.equal(state.status, "stopped");
+    assert.match(state.reason, /se alcanzó el tope de consumo de P-1 \(1\.000 tokens; la sesión lleva 1\.200\)/);
   } finally {
     clean(root);
   }

@@ -462,8 +462,8 @@ export function newRunId(): string {
 }
 
 /** La tarea del tablero del proyecto que va a trabajar una sesión, con quién la tomó (ver `run/project-task.mjs`). */
-/** `budgetUsd`: lo que le queda para gastar a la sesión (el tope del frente o de su PC); null: sin tope */
-export type RunProjectTask = { id: string; title: string | null; by: { account: string | null; floor: string | null }; budgetUsd?: number | null };
+/** `budgetUsd` y `budgetTokens`: lo que le queda para gastar a la sesión (el tope del frente o de su PC), en dólares y en tokens; null: sin tope */
+export type RunProjectTask = { id: string; title: string | null; by: { account: string | null; floor: string | null }; budgetUsd?: number | null; budgetTokens?: number | null };
 
 export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null, opts: { id?: string; projectTask?: RunProjectTask | null } = {}): string {
   const text = order.trim();

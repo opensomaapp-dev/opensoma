@@ -8,6 +8,7 @@ import { agentName } from "../team/render.mjs";
 import { assertCleanProject, chooseKind, createWorkspace } from "./workspace/index.mjs";
 import { listSpecs, setSpecStatus } from "../specs/store.mjs";
 import { runStep as defaultRunStep, usableTools } from "./runners.mjs";
+import { tokensOfLog } from "./observability.mjs";
 import { LOGIN_HINT, clearAuthFailure, detectAuthFailure, detectConfigFailure, detectUsageLimit, exhaustedTools, limitKey, markAuthFailure, markExhausted } from "./limits.mjs";
 import { FAILOVER_ORDER, TOOLS, isLocalModel, toolChain } from "../team/spec.mjs";
 import { BOARD_MCP, boardServer, createBoard as defaultCreateBoard, runLabel } from "./board.mjs";
@@ -591,6 +592,19 @@ export function createEngine(projectRootIn, deps = {}) {
         budget: true,
       };
     }
+    // El tope en tokens: es el que vale para todas las herramientas (casi ninguna informa cuánto costó en dólares,
+    // pero casi todas informan cuánto usaron)
+    const capTokens = state.projectTask?.budgetTokens;
+    if (capTokens && (state.tokens ?? 0) >= capTokens) {
+      const n = (v) => Math.round(v).toLocaleString("es-AR");
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de consumo de ${state.projectTask.id} (${n(capTokens)} tokens; la sesión lleva ${n(state.tokens ?? 0)}): subí el tope en el tablero del proyecto y retomá, o dala por terminada`,
+        budget: true,
+      };
+    }
     const maxSteps = team.limits.maxSteps ?? 150;
     if (state.steps.length >= maxSteps) {
       return {
@@ -868,10 +882,14 @@ export function createEngine(projectRootIn, deps = {}) {
       });
       const result = res.ok ? parseResult(res.text, outcomesFor(team, role.id)) ?? RESULT_OK : null;
       state.costUsd += res.costUsd ?? 0;
+      // Los tokens del paso, de su salida: la medida que sirve para todas las herramientas
+      const tokens = tokensOfLog(tool, join(stepDir, "output.log"));
+      state.tokens = (state.tokens ?? 0) + tokens;
       state.steps.push({
         n,
         role: role.id,
         tool,
+        tokens,
         // Con qué modelo: el rescate reusa el que anduvo bien en la sesión
         model: model ?? null,
         credits: res.credits ?? null,
@@ -2626,9 +2644,19 @@ export function personBy(by) {
  */
 export function cleanProjectTask(v) {
   if (!v || typeof v !== "object" || !/^P-\d{1,6}$/.test(String(v.id))) return null;
-  // `budgetUsd`: lo que le queda para gastar a esta sesión (el tope del frente o de su PC, menos lo ya gastado)
+  // `budgetUsd` y `budgetTokens`: lo que le queda para gastar a esta sesión (el tope del frente o de su PC, menos lo
+  // ya gastado), en dólares y en tokens
   const budget = Number(v.budgetUsd);
-  return { id: String(v.id), title: shortText(v.title, 200), by: { account: shortText(v.by?.account, 200), floor: shortText(v.by?.floor, 80) }, budgetUsd: Number.isFinite(budget) && budget > 0 ? Math.round(budget * 100) / 100 : null, doneAt: null, error: null };
+  const tokens = Number(v.budgetTokens);
+  return {
+    id: String(v.id),
+    title: shortText(v.title, 200),
+    by: { account: shortText(v.by?.account, 200), floor: shortText(v.by?.floor, 80) },
+    budgetUsd: Number.isFinite(budget) && budget > 0 ? Math.round(budget * 100) / 100 : null,
+    budgetTokens: Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : null,
+    doneAt: null,
+    error: null,
+  };
 }
 
 /**

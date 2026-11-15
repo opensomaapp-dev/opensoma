@@ -169,6 +169,22 @@ const OPENCODE_LIKE = new Set(CATALOG.filter((t) => t.headless?.output === "open
 const emptyTokens = () => ({ input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 0 });
 
 /**
+ * Los tokens que usó un paso, leídos de su salida (`output.log`): el total, con la caché adentro, que es la medida
+ * pareja entre herramientas. 0 si la herramienta no los informa (Kiro), si el paso no dejó salida o si no se pudo leer.
+ * @param {string} tool
+ * @param {string} file  el `output.log` del paso
+ */
+export function tokensOfLog(tool, file) {
+  try {
+    if (!existsSync(file)) return 0;
+    const n = extractConsumption(tool, readFileSync(file, "utf8")).tokens.total;
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Consumo de una llamada a partir de su salida, normalizado:
  *  tokens.input = entrada SIN caché; cacheRead / cacheWrite aparte; reasoning es informativo (en Claude, Codex y
  *  Copilot ya está dentro de output; en OpenCode va aparte y se suma al total).

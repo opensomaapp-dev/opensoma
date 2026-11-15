@@ -46,6 +46,14 @@ const ago = (iso: string | null) => {
 };
 const who = (p: { account: string | null; floor: string | null } | null) => p?.floor ?? p?.account ?? tr("otra PC");
 export const usd = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+/** Una cantidad de tokens, corta: «1,5 M», «320 mil». */
+export const tok = (n: number) => new Intl.NumberFormat(intlLocale(), { notation: "compact", maximumFractionDigits: n >= 1e6 ? 1 : 0 }).format(n);
+/** Los topes se escriben en millones de tokens («5» = 5 millones): de lo escrito a tokens, y al revés. */
+export const capFromText = (v: string): number | null => {
+  const n = Number(v.replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1e6) : null;
+};
+export const capToText = (tokens: number | null | undefined) => (tokens ? String(Math.round(tokens / 1e4) / 100).replace(".", ",") : "");
 
 type Draft = { id: string | null; title: string; description: string; deliverables: string; assignedTo: string; dependsOn: string[]; budget: string };
 const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", assignedTo: "", dependsOn: [], budget: "" };
@@ -106,15 +114,14 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
 
   // Las PCs a las que se puede asignar: esta, las otras de la cuenta y las que ya figuran en el tablero
   const pcs = [...new Set([data.floor, ...floors, ...tasks.flatMap((t) => [t.assignedTo, t.claim?.floor ?? null])].filter((x): x is string => Boolean(x)))];
-  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [], budget: t.budgetUsd ? String(t.budgetUsd) : "" });
+  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [], budget: capToText(t.budgetTokens) });
   // Sin conexión se sigue: los cambios quedan en la cola de esta PC
   const off = busy !== null;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft) return;
-    const budget = Number(draft.budget.replace(",", "."));
-    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn, budgetUsd: Number.isFinite(budget) && budget > 0 ? budget : null };
+    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn, budgetTokens: capFromText(draft.budget) };
     const ok = draft.id ? await run("edit", { id: draft.id, ...input }, tr("{id} guardada", { id: draft.id })) : await run("create", input, tr("Tarea creada: ya la ven las otras PCs"));
     if (ok) setDraft(null);
   }
@@ -188,9 +195,9 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
             </div>
           </div>
           <div className="flex flex-col gap-1.5 lg:max-w-xs">
-            <Label htmlFor="frente-tope">{tr("Tope de gasto (USD), opcional")}</Label>
+            <Label htmlFor="frente-tope">{tr("Tope de consumo (millones de tokens), opcional")}</Label>
             <Input id="frente-tope" inputMode="decimal" value={draft.budget} onChange={(e) => setDraft({ ...draft, budget: e.target.value.replace(/[^0-9.,]/g, "") })} placeholder={tr("Sin tope")} maxLength={12} />
-            <p className="text-meta text-ink-faint">{tr("Si sus sesiones llegan a ese gasto, se frenan antes del paso siguiente.")}</p>
+            <p className="text-meta text-ink-faint">{tr("Si sus sesiones llegan a ese consumo, se frenan antes del paso siguiente. Se mide en tokens porque es lo que informan casi todas las herramientas.")}</p>
           </div>
           {tasks.some((t) => t.id !== draft.id) ? (
             <fieldset className="flex flex-col gap-1.5">
@@ -464,13 +471,24 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
             </p>
           ) : null}
           {/* Costos: lo gastado contra su tope, y si su sesión se quedó sin cupo */}
-          {task.spent?.usd || task.budgetUsd || task.stalled || task.pending ? (
+          {task.spent?.usd || task.spent?.tokens || task.budgetUsd || task.budgetTokens || task.stalled || task.pending ? (
             <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
               {task.pending ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-warn px-2 py-0.5 text-warn" title={tr("Tiene un cambio de esta PC hecho sin conexión: sube solo cuando vuelva")}>
                   <CloudUpload size={11} aria-hidden /> {tr("Sin subir")}
                 </span>
               ) : null}
+              {/* En tokens (lo que informan casi todas las herramientas) */}
+              {task.spent?.tokens || task.budgetTokens ? (
+                <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetTokens && (task.spent?.tokens ?? 0) >= task.budgetTokens ? "border-danger text-danger" : "border-line text-ink-muted")}>
+                  {!task.spent?.tokens
+                    ? tr("Tope {cap} tokens", { cap: tok(task.budgetTokens ?? 0) })
+                    : task.budgetTokens
+                      ? tr("Usó {spent} de {cap} tokens", { spent: tok(task.spent.tokens), cap: tok(task.budgetTokens) })
+                      : tr("Usó {spent} tokens", { spent: tok(task.spent.tokens) })}
+                </span>
+              ) : null}
+              {/* En dólares: solo si alguna herramienta lo informó, o si tiene un tope en dólares de antes */}
               {task.spent?.usd || task.budgetUsd ? (
                 <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetUsd && (task.spent?.usd ?? 0) >= task.budgetUsd ? "border-danger text-danger" : "border-line text-ink-muted")}>
                   {!task.spent?.usd ? tr("Tope {cap}", { cap: usd(task.budgetUsd ?? 0) }) : task.budgetUsd ? tr("Gastó {spent} de {cap}", { spent: usd(task.spent.usd), cap: usd(task.budgetUsd) }) : tr("Gastó {spent}", { spent: usd(task.spent.usd) })}

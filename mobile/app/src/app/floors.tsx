@@ -8,7 +8,7 @@ import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
 import { pcStatus, request } from '@/lib/api';
 import type { ProjectOverview } from '@/lib/dashboard';
-import { boardSummary, buildLevels, pickProject, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
+import { boardSummary, buildLevels, pickProject, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
 import Edificio from '@/office/building';
 import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { useSession } from '@/lib/session';
@@ -268,7 +268,7 @@ export default function Pisos() {
                   <T kind="faint" style={{ paddingLeft: 48 }}>
                     {t.claim?.floor ?? 'una PC'}
                     {t.stalled ? ` · ${t.stalled.text ?? 'sin cupo'}` : ''}
-                    {t.spent?.usd ? ` · gastó USD ${t.spent.usd.toFixed(2)}${t.budgetUsd ? ` de ${t.budgetUsd.toFixed(2)}` : ''}` : ''}
+                    {spentText(t) ? ` · ${spentText(t)}` : ''}
                   </T>
                 </View>
               ))}
@@ -284,7 +284,13 @@ export default function Pisos() {
                 </Row>
               ))}
               {ground.ready.length > 6 ? <T kind="faint">y {ground.ready.length - 6} más para empezar</T> : null}
-              {ground.usd > 0 ? <T kind="faint">Gasto de los frentes, entre todas las PCs: USD {ground.usd.toFixed(2)}</T> : null}
+              {ground.tokens > 0 ? (
+                <T kind="faint">
+                  Consumo de los frentes, entre todas las PCs: {tokensText(ground.tokens)} tokens{ground.usd > 0 ? ` (USD ${ground.usd.toFixed(2)} informados)` : ''}
+                </T>
+              ) : ground.usd > 0 ? (
+                <T kind="faint">Gasto de los frentes, entre todas las PCs: USD {ground.usd.toFixed(2)}</T>
+              ) : null}
               <T kind="faint">Las tareas del proyecto se toman y se lanzan desde la PC.</T>
             </View>
           </Card>
