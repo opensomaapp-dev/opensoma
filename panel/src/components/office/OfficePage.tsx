@@ -435,7 +435,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <button
               type="button"
               aria-pressed={tower}
-              title={tr("Un proyecto que se trabaja en varias PCs: un edificio con un piso por oficina")}
+              title={tr("Un proyecto que se trabaja en varias PCs: un edificio con todas sus oficinas")}
               onClick={() => {
                 setTower(true);
                 setFloorOpen(null);
@@ -527,9 +527,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         ) : inTower ? (
           <BuildingScene
             offices={demoOffices}
-            label={tr("El edificio del proyecto: un piso por oficina")}
+            label={tr("El edificio del proyecto: sus oficinas")}
             onOpen={(i) => {
-              // Cada piso abre su oficina de muestra (la de arriba, con un equipo grande)
+              // Cada ala abre su oficina de muestra (la última, con un equipo grande)
               setFloorOpen(i);
               setBig(i === demoOffices.length - 1);
               setRound((r) => r + 1);

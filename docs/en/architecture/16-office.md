@@ -96,14 +96,14 @@ again. That is why `lib/office/` cannot import anything from the panel. The phon
 
 ## The building (several offices)
 
-When a project is worked on from several offices (one per PC), the game shows them as a **cutaway building, one floor
-per office**: each floor shows **its real office** (the same room as the Office screen, alive, with its workstations,
-its board and its team working, at half size), and on the side three lifts go up and down with each office's person,
-with their name. A floor waiting for a person pulses amber; an offline one stays dark. Between the room and the lifts
-there is a hall: the person walks through it from the lift to their office; on the ground floor they get in and out
-from inside the building, without stepping on the pavement. Hovering a floor shows its sign (whose it is, how many are
-working, whether it is waiting for you) and clicking it goes into that office; with the keyboard, each floor is a
-button. It fills the whole screen; the wheel zooms, dragging moves
+When a project is worked on from several offices (one per PC), the game shows them as a **cutaway building, with two
+offices per floor**: a wing on each side, and the hall with the lifts in the middle (so it is wide and uses the
+screen, instead of a tower). Each wing shows **its real office** (the same room as the Office screen, alive, with its workstations,
+its board and its team working, at half size), and on the front three lifts go up and down with each office's person,
+with their name. A floor waiting for a person pulses amber; an offline one stays dark. From the lift, each person
+crosses the hall to their wing; on the ground floor they get in and out
+from inside the building, without stepping on the pavement. Hovering an office shows its sign (whose it is, how many are
+working, whether it is waiting for you) and clicking it goes in; with the keyboard, each office is a button. It fills the whole screen; the wheel zooms, dragging moves
 it, and a double click shows it whole again.
 
 **For now it is a demo**: Office → Demo → **Varias oficinas** (Several offices: five invented offices; each floor
@@ -113,9 +113,9 @@ floors (what the Floors screen shows today with `components/floors/Building.tsx`
 
 | What | Where |
 |------|-------|
-| The model, in Blender: the ground floor with its entrance, an empty floor that stacks (it measures what an Office room does), the roof and the lift cabin | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
+| The model, in Blender: the ground floor with its entrance, an empty floor that stacks (two wings, each the size of an Office room, and the hall), the roof and the lift cabin | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
 | The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
-| Where each thing goes, which floor was clicked and the building's life (lifts and people). No React | `lib/office/building.ts` |
+| Where each thing goes (`slotOf`: each office's floor and wing), which office was clicked (`officeAt`) and the building's life (lifts and people). No React | `lib/office/building.ts` |
 | The drawing: stacks the pieces, pastes each floor's office (`renderRoom` draws it with `drawOffice` on a separate canvas), the glass and the lifts | `lib/office/building-draw.ts` |
 | The canvas, the sign of the hovered floor, and the zoom | `components/office/BuildingScene.tsx` |
 
@@ -141,8 +141,8 @@ node src/lib/office/art/building.mjs
 **Light on purpose.** Drawing and advancing several whole offices on every frame was very slow. In the building the
 agents stay still, scattered at random around their room (`scatterTeam`, with a repeatable random), and each room is
 redrawn one at a time and a few times per second: enough for the workstation screens and the wall panels to move. On
-every frame only the light part is animated: the lifts with their people. **This PC's floor is lit** (`mine`) and
-the others are darker; hovering one brightens it. In the demo, which floor each office lands on changes every time.
+every frame only the light part is animated: the lifts with their people. **This PC's office is lit** (`mine`) and
+the others are darker; hovering one brightens it. In the demo, where each office lands changes every time.
 
 A called cabin waits for whoever called it (`calledBy`): otherwise, with two people on the same lift, one took it
 away before the other got in.

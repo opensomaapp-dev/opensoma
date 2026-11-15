@@ -1,13 +1,16 @@
 /**
  * El **edificio**: cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un
- * edificio en corte, un piso por oficina. En cada piso se ve **su oficina de verdad** (la misma sala del juego, con
- * su equipo trabajando, achicada: `roomPlace`) y por el costado suben y bajan los ascensores con el Vos de cada
- * oficina. Tocando un piso se entra a esa oficina.
+ * edificio en corte. Cada piso tiene **dos alas, una oficina en cada una**, con el hall y los tres ascensores en el
+ * medio: así el edificio es ancho y no una torre. En cada ala se ve **su oficina de verdad** (la misma sala del juego,
+ * achicada: `roomPlace`) y por el frente suben y bajan los ascensores con el Vos de cada oficina. Tocando un ala se
+ * entra a esa oficina.
  *
  * Acá está todo lo que no es dibujo: dónde va cada cosa (`project`, con los ejes que dejó Blender en
- * `art/building-atlas.ts`), qué piso se tocó (`floorAt`) y la vida del edificio (`stepBuilding`: los ascensores y las
- * personas). Sin React ni nada del navegador: se prueba suelto y se copia al celular como el resto de la Oficina. El
- * dibujo está en `building-draw.ts`; el modelo, en `art/blender/edificio.py`.
+ * `art/building-atlas.ts`), qué oficina se tocó (`officeAt`) y la vida del edificio (`stepBuilding`: los ascensores y
+ * las personas). Sin React ni nada del navegador: se prueba suelto y se copia al celular como el resto de la Oficina.
+ * El dibujo está en `building-draw.ts`; el modelo, en `art/blender/edificio.py`.
+ *
+ * Las oficinas se numeran de abajo hacia arriba y, en cada piso, primero el ala de la izquierda (`slotOf`).
  */
 
 export type BuildingPiece = { x: number; y: number; w: number; h: number; ox: number; oy: number };
@@ -24,25 +27,27 @@ export type BuildingAtlas = {
     alto: number;
     losa: number;
     base: number;
-    cabinaX: number;
-    cabinasY: number[];
+    /** Lo que mide el hall del medio a lo largo de X (va centrado en X = 0, entre las dos alas). */
+    hall: number;
+    /** El centro de cada cabina (x, y): están sobre el frente, delante del hall. */
+    cabinas: number[][];
     cabina: number[];
-    /** La sala de la Oficina que entra justa en un piso: baldosas a lo largo de X y de Y, y a qué escala va. */
+    /** La sala de la Oficina que entra justa en un ala: baldosas a lo largo de X y de Y, y a qué escala va. */
     sala: number[];
     /** La punta de la antena de la terraza (desde la losa de la terraza): ahí va la baliza. */
     antena: number[];
   };
 };
 
-/** Una oficina del proyecto (una PC): el piso que le toca en el edificio. */
+/** Una oficina del proyecto (una PC): el ala que le toca en el edificio. */
 export type BuildingOffice = {
   key: string;
   name: string;
   /** Quién es la persona de esa oficina (lo que dice el cartel del ascensor). */
   person: string;
-  /** Sin conexión: el piso queda a oscuras y no se entra. */
+  /** Sin conexión: el ala queda a oscuras y no se entra. */
   offline?: boolean;
-  /** Es la oficina de esta PC: su piso va iluminado y los demás, más oscuros. */
+  /** Es la oficina de esta PC: su ala va iluminada y las demás, más oscuras. */
   mine?: boolean;
 };
 
@@ -107,31 +112,44 @@ export const floorZ = (a: BuildingAtlas, i: number) => i * a.medidas.alto;
 /** La planta baja: el nivel de la vereda. */
 export const groundZ = (a: BuildingAtlas) => -a.medidas.base;
 
-/** El contorno en pantalla de una caja del ancho y el fondo del edificio, entre dos alturas (los seis puntos que se ven). */
-export function boxOutline(a: BuildingAtlas, z0: number, z1: number): Point[] {
-  const w = a.medidas.ancho / 2;
+/** Cuántos pisos hacen falta para `offices` oficinas (dos por piso). */
+export const floorsFor = (offices: number) => Math.max(1, Math.ceil(offices / 2));
+
+/** El lugar de la oficina `k`: en qué piso y en qué ala (0 = la de la izquierda en la pantalla, 1 = la de la derecha). */
+export const slotOf = (k: number): { floor: number; wing: 0 | 1 } => ({ floor: Math.floor(k / 2), wing: (k % 2) as 0 | 1 });
+
+/** Entre qué X del modelo está un ala. */
+export function wingX(a: BuildingAtlas, wing: 0 | 1): [number, number] {
+  const m = a.medidas;
+  return wing === 0 ? [-m.ancho / 2, -m.hall / 2] : [m.hall / 2, m.ancho / 2];
+}
+
+/** El contorno en pantalla de una caja del fondo del edificio, entre dos X y dos alturas (los seis puntos que se ven). */
+export function boxOutline(a: BuildingAtlas, z0: number, z1: number, x0 = -a.medidas.ancho / 2, x1 = a.medidas.ancho / 2): Point[] {
   const d = a.medidas.fondo / 2;
   return [
-    project(a, { x: -w, y: -d, z: z1 }),
-    project(a, { x: -w, y: d, z: z1 }),
-    project(a, { x: w, y: d, z: z1 }),
-    project(a, { x: w, y: d, z: z0 }),
-    project(a, { x: w, y: -d, z: z0 }),
-    project(a, { x: -w, y: -d, z: z0 }),
+    project(a, { x: x0, y: -d, z: z1 }),
+    project(a, { x: x0, y: d, z: z1 }),
+    project(a, { x: x1, y: d, z: z1 }),
+    project(a, { x: x1, y: d, z: z0 }),
+    project(a, { x: x1, y: -d, z: z0 }),
+    project(a, { x: x0, y: -d, z: z0 }),
   ];
 }
 
-/** Las dos caras que dan a la cámara de un piso (el frente abierto y el costado de los ascensores): para el vidrio. */
-export function floorFaces(a: BuildingAtlas, i: number): { front: Point[]; side: Point[] } {
-  const w = a.medidas.ancho / 2;
+/**
+ * Las caras que dan a la cámara del ala de la oficina `k` (su parte del frente abierto y, en el ala de la derecha, el
+ * costado del edificio): para el vidrio, y para iluminarla o apagarla.
+ */
+export function officeFaces(a: BuildingAtlas, k: number): Point[][] {
+  const { floor, wing } = slotOf(k);
+  const [x0, x1] = wingX(a, wing);
   const d = a.medidas.fondo / 2;
-  const z0 = floorZ(a, i) + a.medidas.losa;
-  const z1 = floorZ(a, i + 1);
+  const z0 = floorZ(a, floor) + a.medidas.losa;
+  const z1 = floorZ(a, floor + 1);
   const q = (x: number, y: number, z: number) => project(a, { x, y, z });
-  return {
-    front: [q(-w, -d, z0), q(w, -d, z0), q(w, -d, z1), q(-w, -d, z1)],
-    side: [q(w, -d, z0), q(w, d, z0), q(w, d, z1), q(w, -d, z1)],
-  };
+  const front = [q(x0, -d, z0), q(x1, -d, z0), q(x1, -d, z1), q(x0, -d, z1)];
+  return wing === 1 ? [front, [q(x1, -d, z0), q(x1, d, z0), q(x1, d, z1), q(x1, -d, z1)]] : [front];
 }
 
 const inside = (poly: Point[], p: Point) => {
@@ -145,31 +163,42 @@ const inside = (poly: Point[], p: Point) => {
 };
 
 /**
- * Qué piso se tocó (0 = el de más abajo), o -1 si es la planta baja, o null si no se tocó el edificio. Se prueba de
- * arriba hacia abajo: el piso de arriba tapa la parte de atrás del de abajo.
+ * Qué oficina se tocó (su número), o null si no se tocó ninguna (la planta baja, el hall, un ala vacía, afuera). Se
+ * prueba de arriba hacia abajo y, en cada piso, primero el ala de la derecha: es lo que queda delante.
  */
-export function floorAt(a: BuildingAtlas, floors: number, p: Point): number | null {
-  for (let i = floors - 1; i >= 0; i--) if (inside(boxOutline(a, floorZ(a, i), floorZ(a, i + 1)), p)) return i;
-  if (inside(boxOutline(a, groundZ(a), 0), p)) return -1;
+export function officeAt(a: BuildingAtlas, offices: number, p: Point): number | null {
+  for (let floor = floorsFor(offices) - 1; floor >= 0; floor--) {
+    // De adelante hacia atrás: el ala de la derecha, el hall (no es de nadie, pero tapa el costado del ala de la
+    // izquierda, que se ve a través de él) y el ala de la izquierda
+    for (const wing of [1, null, 0] as const) {
+      const [x0, x1] = wing === null ? [-a.medidas.hall / 2, a.medidas.hall / 2] : wingX(a, wing);
+      if (!inside(boxOutline(a, floorZ(a, floor), floorZ(a, floor + 1), x0, x1), p)) continue;
+      if (wing === null) return null;
+      const k = floor * 2 + wing;
+      return k < offices ? k : null;
+    }
+  }
   return null;
 }
 
 /**
- * Dónde va la sala de una oficina (de `gx × gy` baldosas) dentro del piso `i`: en qué punto del dibujo cae su esquina
+ * Dónde va la sala de una oficina (de `gx × gy` baldosas) dentro de su ala: en qué punto del dibujo cae su esquina
  * del fondo (la baldosa 0, 0 del juego) y a qué escala. La vista del edificio y la de la Oficina son la misma (2 a 1):
- * la X del juego es la X del modelo y su Y va al revés. Una sala más grande que el piso se achica hasta entrar.
+ * la X del juego es la X del modelo y su Y va al revés. Una sala más grande que el ala se achica hasta entrar.
  */
-export function roomPlace(a: BuildingAtlas, i: number, gx: number, gy: number): { at: Point; scale: number } {
+export function roomPlace(a: BuildingAtlas, k: number, gx: number, gy: number): { at: Point; scale: number } {
   const m = a.medidas;
-  const scale = Math.min(m.sala[2], m.ancho / gx, m.fondo / gy);
-  return { at: project(a, { x: -m.ancho / 2, y: m.fondo / 2, z: floorZ(a, i) + m.losa }), scale };
+  const { floor, wing } = slotOf(k);
+  const [x0, x1] = wingX(a, wing);
+  const scale = Math.min(m.sala[2], (x1 - x0) / gx, m.fondo / gy);
+  return { at: project(a, { x: x0, y: m.fondo / 2, z: floorZ(a, floor) + m.losa }), scale };
 }
 
-/** Lo que ocupa el edificio de `floors` pisos, en píxeles del juego desde el origen del modelo (con algo de aire). */
-export function sceneBounds(a: BuildingAtlas, floors: number): { x: number; y: number; w: number; h: number } {
+/** Lo que ocupa el edificio para `offices` oficinas, en píxeles del juego desde el origen del modelo (con algo de aire). */
+export function sceneBounds(a: BuildingAtlas, offices: number): { x: number; y: number; w: number; h: number } {
   const b = a.piezas.base;
   const t = a.piezas.techo;
-  const top = project(a, { x: 0, y: 0, z: floorZ(a, floors) });
+  const top = project(a, { x: 0, y: 0, z: floorZ(a, floorsFor(offices)) });
   const k = a.escala;
   const x0 = -b.ox;
   const x1 = -b.ox + b.w / k;
@@ -180,8 +209,9 @@ export function sceneBounds(a: BuildingAtlas, floors: number): { x: number; y: n
 
 // ── La vida del edificio ───────────────────────────────────────────────────────────────────────────────────────────
 
-/** Una cabina: a qué altura está, a quién lleva y a dónde va. */
+/** Una cabina: dónde está, a qué altura, a quién lleva y a dónde va. */
 export type Cabin = {
+  x: number;
   y: number;
   z: number;
   rider: number | null;
@@ -192,12 +222,12 @@ export type Cabin = {
 };
 
 /**
- * La persona de una oficina. Va y viene sola: toma el ascensor en la planta baja, sube a su piso, se queda un rato
- * con su equipo, y vuelve a bajar. En la planta baja **no sale a la vereda**: entra a la cabina desde el hall del
- * edificio (que no se ve) y al volver se queda adentro; por eso abajo solo se la ve dentro de la cabina, apareciendo
- * o yéndose mientras la puerta está abierta (`riderAlpha`).
- *  · away: está en el hall, no se ve · waiting: espera la cabina en el hall · up: sube en la cabina
- *  · entering: camina del ascensor a la sala · inside: está con su equipo (adentro lo muestra su oficina) · leaving: sale al ascensor
+ * La persona de una oficina. Va y viene sola: toma el ascensor en la planta baja, sube a su piso, cruza el hall hasta
+ * su ala, se queda un rato con su equipo, y vuelve a bajar. En la planta baja **no sale a la vereda**: entra a la
+ * cabina desde el hall del edificio (que no se ve) y al volver se queda adentro; por eso abajo solo se la ve dentro de
+ * la cabina, apareciendo o yéndose mientras la puerta está abierta (`riderAlpha`).
+ *  · away: está en la planta baja, no se ve · waiting: espera la cabina abajo · up: sube en la cabina
+ *  · entering: camina del ascensor a su sala · inside: está con su equipo (adentro lo muestra su oficina) · leaving: sale al ascensor
  *  · calling: espera la cabina en su piso · down: baja
  */
 export type Person = {
@@ -223,7 +253,7 @@ const STOP = 0.5; // lo que tarda en abrir y cerrar
 const BOARD = 0.9; // lo que tarda en subirse alguien en la planta baja
 
 /**
- * Cuánto se ve quien viaja en la cabina (0 a 1). En la planta baja entra desde el hall y sale hacia él: aparece
+ * Cuánto se ve quien viaja en la cabina (0 a 1). En la planta baja entra desde adentro y sale hacia adentro: aparece
  * mientras la puerta está abierta antes de subir y se va al llegar. En cualquier otro lado, entero.
  */
 export function riderAlpha(a: BuildingAtlas, c: Cabin): number {
@@ -234,34 +264,33 @@ export function riderAlpha(a: BuildingAtlas, c: Cabin): number {
 }
 
 /** Dónde se para cada uno. */
-function spots(a: BuildingAtlas, p: Person) {
+function spots(a: BuildingAtlas, p: Person, cabin: Cabin) {
   const m = a.medidas;
-  const cy = m.cabinasY[p.cabin];
-  const z = floorZ(a, p.office) + m.losa;
+  const { floor, wing } = slotOf(p.office);
+  const z = floorZ(a, floor) + m.losa;
+  // Del ascensor entra al hall, y de ahí va hasta el borde de su ala (adentro la muestra su oficina)
+  const depth = -m.fondo / 2 + 1.5;
   return {
-    cabinDown: { x: m.cabinaX, y: cy, z: groundZ(a) },
-    cabinUp: { x: m.cabinaX, y: cy, z },
-    // (bien adentro: los rieles del ascensor van por fuera y no tienen que quedar detrás de la persona)
-    door: { x: m.ancho / 2 - 0.9, y: cy, z },
-    // Hasta el borde de su sala (el hall queda entre la sala y los ascensores); adentro la muestra su oficina
-    seat: { x: -m.ancho / 2 + m.sala[0] * m.sala[2] - 0.3, y: cy * 0.4, z },
+    cabinDown: { x: cabin.x, y: cabin.y, z: groundZ(a) },
+    cabinUp: { x: cabin.x, y: cabin.y, z },
+    door: { x: cabin.x, y: depth, z },
+    seat: { x: (wing === 0 ? -1 : 1) * (m.hall / 2 + 0.4), y: depth + 0.9, z },
   };
 }
 
 /** El edificio recién abierto: cada persona en un momento distinto de su recorrido, así siempre hay movimiento. */
 export function createBuilding(a: BuildingAtlas, offices: number): BuildingState {
-  const cabins: Cabin[] = a.medidas.cabinasY.map((y) => ({ y, z: groundZ(a), rider: null, target: null, pause: 0, calledBy: null }));
+  const cabins: Cabin[] = a.medidas.cabinas.map(([x, y]) => ({ x, y, z: groundZ(a), rider: null, target: null, pause: 0, calledBy: null }));
   const people: Person[] = [];
   for (let i = 0; i < offices; i++) {
     const p: Person = { office: i, cabin: i % cabins.length, stage: "away", pos: { x: 0, y: 0, z: 0 }, flip: false, back: false, walking: false, wait: 0, leg: 0 };
-    const s = spots(a, p);
+    const s = spots(a, p, cabins[p.cabin]);
     // Unos ya están arriba, otros llegan en un rato
     if (i % 3 === 1) {
       p.stage = "inside";
       p.pos = { ...s.seat };
       p.wait = 5 + i * 2.5;
     } else {
-      p.stage = "away";
       p.pos = { ...s.cabinDown };
       p.wait = 0.6 + i * 1.7;
     }
@@ -295,8 +324,8 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
   s.t += dt;
   const ground = groundZ(a);
   for (const p of s.people) {
-    const sp = spots(a, p);
     const cabin = s.cabins[p.cabin];
+    const sp = spots(a, p, cabin);
     const mine = cabin.rider === p.office;
     switch (p.stage) {
       case "away":
@@ -305,7 +334,7 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         if (p.wait <= 0) p.stage = "waiting";
         break;
       case "waiting":
-        // En el hall: llama la cabina a la planta baja y se sube cuando llega vacía
+        // Abajo: llama la cabina a la planta baja y se sube cuando llega vacía
         p.walking = false;
         if (cabin.rider === null && cabin.calledBy === null) cabin.calledBy = p.office;
         if (cabin.calledBy !== p.office) break;
@@ -324,10 +353,11 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         if (mine && cabin.target === null && cabin.pause <= 0) {
           cabin.rider = null;
           p.stage = "entering";
+          p.leg = 0;
         }
         break;
       case "entering":
-        // Del ascensor a la puerta del piso, y de ahí a su lugar
+        // Del ascensor al hall, y de ahí a su ala
         if (walk(a, p, p.leg ? sp.seat : sp.door, dt)) {
           if (p.leg) {
             p.stage = "inside";
@@ -365,7 +395,7 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         break;
       case "down":
         p.pos = { x: sp.cabinDown.x, y: sp.cabinDown.y, z: cabin.z };
-        // Llegó abajo: se queda en el edificio (pasa al hall)
+        // Llegó abajo: se queda en el edificio
         if (mine && cabin.target === null && cabin.pause <= 0) {
           cabin.rider = null;
           p.stage = "away";

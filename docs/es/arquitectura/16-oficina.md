@@ -93,13 +93,14 @@ volver a copiarlos. Por eso `lib/office/` no puede importar nada del panel. Las 
 
 ## El edificio (varias oficinas)
 
-Cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un **edificio en corte, un
-piso por oficina**: en cada piso se ve **su oficina de verdad** (la misma sala de la pantalla Oficina, viva, con sus
-puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el costado suben y bajan tres ascensores con
+Cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las muestra como un **edificio en corte, con
+dos oficinas por piso**: un ala a cada lado, y el hall con los ascensores en el medio (así es ancho y aprovecha la
+pantalla, en vez de una torre). En cada ala se ve **su oficina de verdad** (la misma sala de la pantalla Oficina, viva, con sus
+puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el frente suben y bajan tres ascensores con
 la persona de cada oficina, con su nombre. Un piso que espera a una persona late en ámbar; uno sin conexión queda a
-oscuras. Entre la sala y los ascensores hay un hall: por ahí va la persona del ascensor a su oficina; en la planta
-baja entra y sale por dentro del edificio, sin pisar la vereda. Al pasar por un piso aparece su cartel (de quién es,
-cuántos trabajan, si te espera) y tocándolo se entra a esa oficina; con el teclado, cada piso es un botón. Ocupa toda la
+oscuras. Del ascensor, cada persona cruza el hall hasta su ala; en la planta
+baja entra y sale por dentro del edificio, sin pisar la vereda. Al pasar por una oficina aparece su cartel (de quién es,
+cuántos trabajan, si te espera) y tocándola se entra; con el teclado, cada oficina es un botón. Ocupa toda la
 pantalla; la rueda acerca y aleja, arrastrando se mueve, y con doble clic vuelve a verse entero.
 
 **Por ahora es una demo**: Oficina → Demo → **Varias oficinas** (cinco oficinas inventadas; cada piso abre una oficina
@@ -109,9 +110,9 @@ Pisos con `components/floors/Building.tsx`) y llevarlo al celular.
 
 | Qué | Dónde |
 |-----|-------|
-| El modelo, en Blender: la planta baja con su entrada, un piso vacío que se apila (mide lo que una sala de la Oficina), la terraza y la cabina | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
+| El modelo, en Blender: la planta baja con su entrada, un piso vacío que se apila (dos alas, cada una de la medida de una sala de la Oficina, y el hall), la terraza y la cabina | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
 | Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
-| Dónde va cada cosa, qué piso se tocó y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
+| Dónde va cada cosa (`slotOf`: el piso y el ala de cada oficina), qué oficina se tocó (`officeAt`) y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
 | El dibujo: apila las piezas, pega en cada piso su oficina (`renderRoom` la dibuja con `drawOffice` en un lienzo aparte), el vidrio y los ascensores | `lib/office/building-draw.ts` |
 | El lienzo, el cartel del piso por el que se pasa, y el zoom | `components/office/BuildingScene.tsx` |
 
@@ -137,8 +138,8 @@ node src/lib/office/art/building.mjs
 **Liviano a propósito.** Dibujar y hacer avanzar varias oficinas enteras en cada cuadro era muy lento. En el edificio
 los agentes quedan quietos, repartidos al azar por su sala (`scatterTeam`, con un azar que se puede repetir), y cada
 sala se redibuja de a una y pocas veces por segundo: alcanza para que se muevan las pantallas de los puestos y los
-cuadros de la pared. En cada cuadro solo se anima lo liviano: los ascensores con sus personas. **El piso de esta PC
-va iluminado** (`mine`) y los demás, más oscuros; al pasar por uno se aclara. En la demo, en qué piso cae cada oficina
+cuadros de la pared. En cada cuadro solo se anima lo liviano: los ascensores con sus personas. **La oficina de esta PC
+va iluminada** (`mine`) y las demás, más oscuras; al pasar por una se aclara. En la demo, dónde cae cada oficina
 cambia cada vez.
 
 Una cabina llamada espera a quien la llamó (`calledBy`): si no, con dos personas en el mismo ascensor una se la

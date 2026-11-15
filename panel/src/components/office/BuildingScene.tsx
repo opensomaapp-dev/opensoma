@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { createBuilding, floorAt, scatterTeam, sceneBounds, seeded, stepBuilding, type BuildingOffice, type BuildingState } from "@/lib/office/building";
-import { drawBuilding, floorAnchor, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
+import { createBuilding, officeAt, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, type BuildingOffice, type BuildingState } from "@/lib/office/building";
+import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, settle, type OfficeWorld } from "@/lib/office/engine";
 import { loadArt, type Art } from "@/lib/office/sprites";
@@ -12,10 +12,10 @@ import { tr } from "@/i18n/text";
 import { Cargando } from "./Loading";
 
 /**
- * El **edificio** del juego: el proyecto con varias oficinas (una por PC), un piso por cada una. En cada piso se ve
- * la oficina de verdad de ese equipo (la misma sala de la pantalla Oficina, viva) y, por el costado, los ascensores
- * con la persona de cada oficina. Al pasar por un piso aparece su cartel (de quién es y cómo va) y tocándolo se
- * entra a esa oficina; con el teclado, cada piso es un botón. Ocupa toda la pantalla; con la rueda se acerca y
+ * El **edificio** del juego: el proyecto con varias oficinas (una por PC). Cada piso tiene dos alas, una oficina en
+ * cada una, con el hall y los ascensores en el medio. En cada ala se ve la oficina de verdad de ese equipo (la misma
+ * sala de la pantalla Oficina) y, por el frente, los ascensores con la persona de cada oficina. Al pasar por una
+ * oficina aparece su cartel (de quién es y cómo va) y tocándola se entra; con el teclado, cada oficina es un botón. Ocupa toda la pantalla; con la rueda se acerca y
  * arrastrando se mueve.
  *
  * El modelo está hecho en Blender (`lib/office/art/blender/edificio.py`); qué va dónde y cómo se mueve, en
@@ -187,8 +187,8 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
   const floorUnder = (e: React.MouseEvent) => {
     if (!arts || arts === "error" || !fit) return null;
     const r = e.currentTarget.getBoundingClientRect();
-    const i = floorAt(arts.building.atlas, n, { x: (e.clientX - r.left - fit.dx) / fit.scale, y: (e.clientY - r.top - fit.dy) / fit.scale });
-    return i !== null && i >= 0 && !offices[i]?.offline ? i : null;
+    const i = officeAt(arts.building.atlas, n, { x: (e.clientX - r.left - fit.dx) / fit.scale, y: (e.clientY - r.top - fit.dy) / fit.scale });
+    return i !== null && !offices[i]?.offline ? i : null;
   };
   const zoomBy = (k: number) => {
     const zoom = Math.min(ZOOM_MAX, Math.max(1, hand.current.zoom * k));
@@ -263,7 +263,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                     }}
                     onBlur={() => setHover(null)}
                   >
-                    {tr("Piso {n}: {name}. Entrar a esta oficina", { n: i + 1, name: o.name })}
+                    {tr("Piso {n}: {name}. Entrar a esta oficina", { n: slotOf(i).floor + 1, name: o.name })}
                   </button>
                 </li>
               ))}
@@ -273,7 +273,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
             ? (() => {
                 const o = offices[hover];
                 const f = info[hover] ?? null;
-                const anchor = floorAnchor(arts.building.atlas, hover);
+                const anchor = officeAnchor(arts.building.atlas, hover);
                 const at = pointer ?? { x: anchor.x * fit.scale + fit.dx + 24, y: anchor.y * fit.scale + fit.dy };
                 const w = 240;
                 const left = Math.max(8, Math.min(at.x + 18, fit.w - w - 8));
@@ -286,7 +286,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
                     style={{ left, top, width: w, boxShadow: "0 0 24px rgba(62,230,240,0.25)" }}
                   >
                     <span className="text-[26px] font-semibold leading-7 tabular-nums text-[#d8fbff]" style={{ textShadow: "0 0 10px rgba(62,230,240,.6)" }}>
-                      {hover + 1}
+                      {slotOf(hover).floor + 1}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-medium text-[#d8fbff]">{o.name}</span>
@@ -322,7 +322,7 @@ export function BuildingScene({ offices, onOpen, label }: { offices: BuildingOff
               <Scan size={15} aria-hidden />
             </button>
           </div>
-          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(190,240,250,0.6)]">{tr("Pasá por un piso para ver de quién es y tocalo para entrar · la rueda acerca, arrastrando se mueve")}</p>
+          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(190,240,250,0.6)]">{tr("Pasá por una oficina para ver de quién es y tocala para entrar · la rueda acerca, arrastrando se mueve")}</p>
         </>
       )}
     </div>

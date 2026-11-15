@@ -1,66 +1,89 @@
-// El edificio (`building.ts`): un piso por oficina, los ascensores con la persona de cada una y qué piso se toca.
+// El edificio (`building.ts`): dos oficinas por piso (un ala cada una), los ascensores con la persona de cada una y
+// qué oficina se toca.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./ts-ext.mjs", import.meta.url);
-const { boxOutline, createBuilding, floorAt, floorZ, groundZ, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, stepBuilding } = await import("../building.ts");
+const { boxOutline, createBuilding, floorsFor, floorZ, groundZ, officeAt, officeFaces, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, wingX } = await import("../building.ts");
 const { createWorld } = await import("../engine.ts");
 const { iso } = await import("../draw.ts");
 const { BUILDING: A } = await import("../art/building-atlas.ts");
 
-const centerOf = (i) => project(A, { x: 0.5, y: -A.medidas.fondo / 2, z: floorZ(A, i) + A.medidas.alto / 2 });
+/** Un punto en el medio del frente del ala de la oficina `k`. */
+const frontOf = (k) => {
+  const { floor, wing } = slotOf(k);
+  const [x0, x1] = wingX(A, wing);
+  return project(A, { x: (x0 + x1) / 2, y: -A.medidas.fondo / 2, z: floorZ(A, floor) + A.medidas.alto / 2 });
+};
 
 test("el arte del edificio trae sus cuatro piezas y las medidas del modelo", () => {
   for (const name of ["base", "piso", "techo", "cabina"]) assert.ok(A.piezas[name].w > 0 && A.piezas[name].h > 0, name);
-  assert.equal(A.medidas.cabinasY.length, 3, "tres ascensores");
+  assert.equal(A.medidas.cabinas.length, 3, "tres ascensores");
+  // Los ascensores están delante del hall, que va en el medio
+  for (const [x, y] of A.medidas.cabinas) assert.ok(Math.abs(x) < A.medidas.hall / 2 && y < -A.medidas.fondo / 2);
   // Los ejes de la vista del juego: X e Y a 2:1, Z hacia arriba
   assert.equal(A.ejes.x[0], 16);
   assert.ok(Math.abs(A.ejes.x[1] - 8) < 0.01 && Math.abs(A.ejes.y[1] + 8) < 0.01);
   assert.ok(A.ejes.z[0] === 0 && A.ejes.z[1] < 0);
 });
 
-test("tocar: cada piso responde por su número, la planta baja es -1 y afuera no hay nada", () => {
-  for (let i = 0; i < 3; i++) assert.equal(floorAt(A, 3, centerOf(i)), i);
-  const lobby = project(A, { x: 0.5, y: -A.medidas.fondo / 2, z: groundZ(A) / 2 });
-  assert.equal(floorAt(A, 3, lobby), -1);
-  assert.equal(floorAt(A, 3, { x: -4000, y: 0 }), null);
-  // Con un piso menos, el lugar del tercero ya no es un piso (es la terraza, que se ve más arriba)
-  assert.notEqual(floorAt(A, 2, project(A, { x: 0.5, y: -A.medidas.fondo / 2, z: floorZ(A, 2) + A.medidas.alto - 0.2 })), 2);
+test("dos oficinas por piso: cada una en su ala, de abajo hacia arriba y de izquierda a derecha", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(slotOf), [{ floor: 0, wing: 0 }, { floor: 0, wing: 1 }, { floor: 1, wing: 0 }, { floor: 1, wing: 1 }, { floor: 2, wing: 0 }]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(floorsFor), [1, 1, 2, 2, 3, 3]);
+  // Las dos alas miden lo mismo y dejan el hall en el medio
+  const [w0, w1] = wingX(A, 0);
+  const [e0, e1] = wingX(A, 1);
+  assert.ok(Math.abs(w1 - w0 - (e1 - e0)) < 1e-9);
+  assert.ok(Math.abs(e0 - w1 - A.medidas.hall) < 1e-9 && Math.abs(w1 + e0) < 1e-9);
 });
 
-test("el contorno de un piso son seis puntos y el edificio entra en su cuadro, que crece con los pisos", () => {
+test("tocar: cada oficina responde por su número; el hall, un ala vacía, la planta baja y afuera, no", () => {
+  for (let k = 0; k < 5; k++) assert.equal(officeAt(A, 5, frontOf(k)), k);
+  // Con cinco oficinas, el ala derecha del último piso está vacía
+  assert.equal(officeAt(A, 5, frontOf(5)), null);
+  assert.equal(officeAt(A, 6, frontOf(5)), 5);
+  const hall = project(A, { x: 0, y: -A.medidas.fondo / 2, z: floorZ(A, 1) + A.medidas.alto / 2 });
+  assert.equal(officeAt(A, 5, hall), null);
+  const lobby = project(A, { x: -4, y: -A.medidas.fondo / 2, z: groundZ(A) / 2 });
+  assert.equal(officeAt(A, 5, lobby), null);
+  assert.equal(officeAt(A, 5, { x: -4000, y: 0 }), null);
+});
+
+test("el contorno de un ala son seis puntos; el ala derecha tiene además la cara del costado; el edificio entra en su cuadro", () => {
   assert.equal(boxOutline(A, 0, A.medidas.alto).length, 6);
-  const b3 = sceneBounds(A, 3);
+  assert.equal(officeFaces(A, 0).length, 1);
+  assert.equal(officeFaces(A, 1).length, 2);
   const b5 = sceneBounds(A, 5);
-  assert.ok(b5.h > b3.h && b5.w === b3.w);
-  for (const i of [0, 2]) {
-    const p = centerOf(i);
-    assert.ok(p.x > b3.x && p.x < b3.x + b3.w && p.y > b3.y && p.y < b3.y + b3.h);
+  const b9 = sceneBounds(A, 9);
+  assert.ok(b9.h > b5.h && b9.w === b5.w, "más oficinas, más pisos");
+  assert.equal(sceneBounds(A, 6).h, b5.h, "la sexta entra en el mismo piso que la quinta");
+  for (const k of [0, 4]) {
+    const p = frontOf(k);
+    assert.ok(p.x > b5.x && p.x < b5.x + b5.w && p.y > b5.y && p.y < b5.y + b5.h);
   }
 });
 
-test("en cada piso entra justa la sala de la Oficina: la vista del edificio y la del juego son la misma", () => {
-  // El piso mide lo que la sala de un equipo de hasta 7 agentes
+test("en cada ala entra justa la sala de la Oficina: la vista del edificio y la del juego son la misma", () => {
+  // Un ala mide lo que la sala de un equipo de hasta 7 agentes
   const world = createWorld({ id: "r", roles: Array.from({ length: 7 }, (_, i) => ({ id: `rol-${i}`, tool: "codex" })), tasks: {} });
   const { gx, gy } = world.room;
   const [sx, sy, scale] = A.medidas.sala;
   assert.deepEqual([gx, gy], [sx, sy]);
-  // A lo ancho sobra el hall de los ascensores; de fondo, justo
-  assert.ok(A.medidas.ancho > gx * scale + 2 && Math.abs(A.medidas.fondo - gy * scale) < 1e-9);
-  for (const i of [0, 2]) {
-    const place = roomPlace(A, i, gx, gy);
+  for (const k of [0, 1, 4]) {
+    const [x0, x1] = wingX(A, slotOf(k).wing);
+    assert.ok(Math.abs(x1 - x0 - gx * scale) < 1e-9 && Math.abs(A.medidas.fondo - gy * scale) < 1e-9);
+    const place = roomPlace(A, k, gx, gy);
     assert.equal(place.scale, scale);
     // Cualquier baldosa del juego cae en el mismo punto que su lugar en el modelo
     for (const [x, y] of [[0, 0], [gx, 0], [0, gy], [gx, gy], [7, 11]]) {
       const game = iso(x, y);
-      const model = project(A, { x: -A.medidas.ancho / 2 + x * scale, y: A.medidas.fondo / 2 - y * scale, z: floorZ(A, i) + A.medidas.losa });
-      assert.ok(Math.abs(place.at.x + game.x * scale - model.x) < 0.01 && Math.abs(place.at.y + game.y * scale - model.y) < 0.01, `baldosa ${x},${y}`);
+      const model = project(A, { x: x0 + x * scale, y: A.medidas.fondo / 2 - y * scale, z: floorZ(A, slotOf(k).floor) + A.medidas.losa });
+      assert.ok(Math.abs(place.at.x + game.x * scale - model.x) < 0.01 && Math.abs(place.at.y + game.y * scale - model.y) < 0.01, `oficina ${k}, baldosa ${x},${y}`);
     }
   }
-  // Una sala más grande que el piso se achica hasta entrar
-  const big = roomPlace(A, 0, gx, gy * 2);
-  assert.equal(big.scale, scale / 2);
+  // Una sala más grande que el ala se achica hasta entrar
+  assert.equal(roomPlace(A, 0, gx * 2, gy).scale, scale / 2);
 });
 
 test("en el edificio el equipo queda quieto, repartido al azar por su sala (y con la misma semilla, igual)", () => {
@@ -88,18 +111,21 @@ test("en el edificio el equipo queda quieto, repartido al azar por su sala (y co
   for (let i = 0; i < a.actors.length; i++) for (let j = i + 1; j < a.actors.length; j++) assert.ok(Math.hypot(a.actors[i].x - a.actors[j].x, a.actors[i].y - a.actors[j].y) >= 1);
 });
 
-test("la vida del edificio: cada persona sube a su piso en ascensor y vuelve a bajar, sin compartir cabina", () => {
-  const s = createBuilding(A, 3);
-  assert.equal(s.people.length, 3);
+test("la vida del edificio: cada persona sube a su piso en ascensor, cruza el hall hasta su ala y vuelve a bajar", () => {
+  const N = 5;
+  const s = createBuilding(A, N);
+  assert.equal(s.people.length, N);
+  assert.equal(s.cabins.length, 3);
   const seen = s.people.map(() => new Set());
+  const topZ = floorZ(A, floorsFor(N) - 1) + A.medidas.losa;
   let top = groundZ(A);
-  for (let i = 0; i < 60 * 90; i++) {
+  for (let i = 0; i < 60 * 150; i++) {
     stepBuilding(A, s, 1 / 60);
     s.people.forEach((p, k) => seen[k].add(p.stage));
     for (const c of s.cabins) {
       top = Math.max(top, c.z);
       // La cabina no se sale de sus rieles
-      assert.ok(c.z >= groundZ(A) - 0.001 && c.z <= floorZ(A, 2) + A.medidas.losa + 0.001);
+      assert.ok(c.z >= groundZ(A) - 0.001 && c.z <= topZ + 0.001);
       if (c.rider !== null) {
         // Quien viaja va en su cabina y a la altura de ella
         const p = s.people[c.rider];
@@ -111,18 +137,26 @@ test("la vida del edificio: cada persona sube a su piso en ascensor y vuelve a b
     // Nadie viaja en dos cabinas ni dos en la misma
     const riders = s.cabins.map((c) => c.rider).filter((r) => r !== null);
     assert.equal(new Set(riders).size, riders.length);
+    for (const p of s.people) {
+      const { floor, wing } = slotOf(p.office);
+      // Arriba, cada uno está en su piso; y al llegar a su sala, del lado de su ala
+      if (p.stage === "inside" || p.stage === "entering" || p.stage === "leaving") assert.ok(Math.abs(p.pos.z - (floorZ(A, floor) + A.medidas.losa)) < 0.001);
+      if (p.stage === "inside") assert.ok(wing === 0 ? p.pos.x < 0 : p.pos.x > 0);
+    }
   }
-  assert.ok(top >= floorZ(A, 2), "alguna cabina llegó al último piso");
+  assert.ok(top >= topZ - 0.001, "alguna cabina llegó al último piso");
+  for (const stages of seen) for (const st of ["up", "inside", "down"]) assert.ok(stages.has(st), `todos pasaron por ${st}`);
   // Nadie sale a la vereda: fuera de la cabina, solo se camina en los pisos
   for (const stages of seen) for (const st of stages) assert.ok(["away", "waiting", "up", "entering", "inside", "leaving", "calling", "down"].includes(st), st);
-  for (const stages of seen) for (const st of ["up", "inside", "down"]) assert.ok(stages.has(st), `todos pasaron por ${st}`);
-  // En la planta baja se entra y se sale por el hall: quien viaja aparece al subirse y se va al llegar; en viaje, entero
-  const s3 = createBuilding(A, 1);
+});
+
+test("en la planta baja se entra y se sale por dentro: quien viaja aparece al subirse y se va al llegar", () => {
+  const s = createBuilding(A, 1);
   let fadedIn = false;
   let fadedOut = false;
   for (let i = 0; i < 60 * 60; i++) {
-    stepBuilding(A, s3, 1 / 60);
-    const c = s3.cabins[0];
+    stepBuilding(A, s, 1 / 60);
+    const c = s.cabins[0];
     const alpha = riderAlpha(A, c);
     assert.ok(alpha >= 0 && alpha <= 1);
     if (c.rider === null) assert.equal(alpha, 0);
@@ -131,10 +165,4 @@ test("la vida del edificio: cada persona sube a su piso en ascensor y vuelve a b
     else if (alpha < 1) fadedOut = true;
   }
   assert.ok(fadedIn && fadedOut, "abajo aparece al subirse y se va al llegar");
-  // Arriba, cada uno está en su piso
-  const s2 = createBuilding(A, 3);
-  for (let i = 0; i < 60 * 60; i++) {
-    stepBuilding(A, s2, 1 / 60);
-    for (const p of s2.people) if (p.stage === "inside") assert.ok(Math.abs(p.pos.z - (floorZ(A, p.office) + A.medidas.losa)) < 0.001);
-  }
 });

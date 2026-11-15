@@ -6,8 +6,10 @@ Se arma **por piezas que se apilan**, todas con la misma cámara, así encajan s
 
 - `edificio-base.png`: la vereda y la planta baja, con la entrada.
 - `edificio-piso.png`: un piso en corte y **vacío** (la losa, las paredes del fondo con sus ventanas, las columnas, el
-  hall de los ascensores y los rieles de los tres ascensores). El juego lo repite, uno por oficina, y adentro dibuja la oficina de verdad de
-  ese equipo (la misma sala de la Oficina, achicada): por eso mide lo que una sala (`SALA`).
+  hall del medio y los rieles de los tres ascensores). Cada piso tiene **dos alas**, una oficina en cada una, con el
+  hall y los ascensores entre las dos: así el edificio es ancho y no una torre. El juego lo repite y en cada ala
+  dibuja la oficina de verdad de ese equipo (la misma sala de la Oficina, achicada): por eso cada ala mide lo que una
+  sala (`SALA`).
 - `edificio-techo.png`: la terraza, con los equipos de aire y la antena.
 - `edificio-cabina.png`: la cabina de un ascensor (el juego la sube y la baja, con Vos adentro).
 
@@ -19,8 +21,8 @@ también van ahí: si cambian acá, el juego las toma solo.
 Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/edificio.py
 Después:               node src/lib/office/art/building.mjs   (arma `art/building-atlas.ts`)
 
-La cámara mira desde +X −Y: las caras que se ven son la de −Y (el frente abierto, a la izquierda en la pantalla) y la
-de +X (el costado de los ascensores, a la derecha).
+La cámara mira desde +X −Y: las caras que se ven son la de −Y (el frente abierto, a la izquierda en la pantalla,
+donde están los ascensores) y la de +X (el costado, a la derecha).
 """
 import json
 import math
@@ -47,23 +49,25 @@ VIOLETA = (0.62, 0.36, 1.0)
 # Medidas del modelo, en unidades de Blender (una unidad = una baldosa de la Oficina a escala 1). El juego las lee
 # de `edificio.json`.
 # La sala de la Oficina para un equipo de hasta 7 agentes mide 20 × 17 baldosas (`world.room`), y sus paredes, 80
-# píxeles. En el edificio va a la mitad: cada piso mide lo que esa sala.
+# píxeles. En el edificio va a la mitad: cada ala de un piso mide lo que esa sala.
 SALA = (20, 17, 0.5)  # baldosas a lo largo de X, a lo largo de Y, y a qué escala se dibuja
-# Al lado de la sala, hacia los ascensores, un hall: por ahí va la persona del ascensor a su oficina
-HALL = 3.6
-ANCHO = SALA[0] * SALA[2] + HALL  # a lo largo de X
+ALA = SALA[0] * SALA[2]  # lo que mide un ala a lo largo de X
+# Entre las dos alas, el hall: ahí paran los ascensores y por ahí va cada persona a su oficina
+HALL = 4.6
+ANCHO = 2 * ALA + HALL  # a lo largo de X (el hall queda centrado en X = 0)
 FONDO = SALA[1] * SALA[2]  # a lo largo de Y
 # De losa a losa. Alto a propósito: la losa de arriba tapa lo que queda detrás, y con menos no se ve la sala.
 ALTO = 4.4
 LOSA_ALTO = 0.16
 BASE_ALTO = 2.2  # la planta baja
-# Los tres ascensores, sobre la cara +X: dónde está el centro de cada cabina
-CABINA_X = ANCHO / 2 + 0.85
-CABINAS_Y = (-2.8, 0.0, 2.8)
-CABINA = (1.3, 1.3, 1.9)
+# Los tres ascensores, sobre el frente (la cara −Y), delante del hall: dónde está el centro de cada cabina
+CABINA = (1.15, 1.15, 1.9)
+CABINA_Y = -FONDO / 2 - 0.8
+CABINAS = [(-1.5, CABINA_Y), (0.0, CABINA_Y), (1.5, CABINA_Y)]
+ANTENA = (-ANCHO / 2 + 1.0, -FONDO / 2 + 1.0)
 
-VISTA = 24.0  # unidades que entran en el cuadro
-LADO = 1600  # píxeles del cuadro
+VISTA = 31.0  # unidades que entran en el cuadro
+LADO = 2000  # píxeles del cuadro
 
 
 def cilindro(nombre, radio, alto, pos, color, padre, contorno=0.04, luz=0.0, lados=24):
@@ -112,14 +116,14 @@ def losa(raiz, z, color=LOSA, borde=True):
 
 
 def rieles(raiz, z0, alto):
-    """Los rieles de los ascensores sobre la cara +X: van detrás de la cabina; cada pieza trae su tramo."""
-    for cy in CABINAS_Y:
-        # Solo las dos guías y la luz: sin placa de fondo, que tapaba el piso del hall
-        for dy in (-CABINA[1] / 2 - 0.10, CABINA[1] / 2 + 0.10):
-            R.caja("guia", (0.16, 0.09, alto), (ANCHO / 2 + 0.16, cy + dy, z0 + alto / 2), METAL, raiz, contorno=0.03)
-        R.caja("guia_luz", (0.03, 0.05, alto), (ANCHO / 2 + 0.115, cy, z0 + alto / 2), CIAN, raiz, contorno=0, luz=1.0)
+    """Los rieles de los ascensores sobre el frente (−Y): van detrás de la cabina; cada pieza trae su tramo."""
+    for cx, _ in CABINAS:
+        # Solo las dos guías y la luz: sin placa de fondo, que taparía el piso del hall
+        for dx in (-CABINA[0] / 2 - 0.10, CABINA[0] / 2 + 0.10):
+            R.caja("guia", (0.09, 0.16, alto), (cx + dx, -FONDO / 2 - 0.16, z0 + alto / 2), METAL, raiz, contorno=0.03)
+        R.caja("guia_luz", (0.05, 0.03, alto), (cx, -FONDO / 2 - 0.115, z0 + alto / 2), CIAN, raiz, contorno=0, luz=1.0)
         # Un travesaño por tramo (se ve el ritmo de los pisos)
-        R.caja("travesano", (0.12, CABINA[1] + 0.30, 0.07), (ANCHO / 2 + 0.14, cy, z0 + 0.10), METAL, raiz, contorno=0.02)
+        R.caja("travesano", (CABINA[0] + 0.30, 0.12, 0.07), (cx, -FONDO / 2 - 0.14, z0 + 0.10), METAL, raiz, contorno=0.02)
 
 
 def planta(raiz, x, y, z):
@@ -135,7 +139,7 @@ def ventanas(raiz, z, alto):
     R.caja("pared_lado", (0.12, FONDO, alto), (-ANCHO / 2 + 0.06, 0, z + alto / 2), PARED, raiz, contorno=0.03)
     noche = (0.04, 0.11, 0.30)
     luces = [(1.0, 0.80, 0.35), (0.35, 0.90, 1.0), (0.70, 0.45, 1.0)]
-    n = 10
+    n = 18
     for i in range(n):
         x = -ANCHO / 2 + 0.62 + i * (ANCHO - 1.24) / (n - 1)
         R.caja("ventana", (0.92, 0.02, alto - 0.62), (x, FONDO / 2 - 0.13, z + alto / 2 + 0.10), noche, raiz, contorno=0, luz=1.0)
@@ -170,13 +174,15 @@ def piso(destino):
     losa(raiz, 0)
     ventanas(raiz, 0, ALTO)
     columnas(raiz, 0, ALTO)
-    # El hall de los ascensores: una guarda de luz que lo separa de la sala y la marca frente a cada puerta (el piso,
-    # con las mismas baldosas que la sala, lo dibuja el juego)
-    R.caja("guarda", (0.05, FONDO - 0.5, 0.02), (ANCHO / 2 - HALL + 0.1, 0, LOSA_ALTO + 0.025), CIAN, raiz, contorno=0, luz=1.0)
-    for cy in CABINAS_Y:
-        R.caja("umbral", (0.9, CABINA[1] - 0.1, 0.02), (ANCHO / 2 - 0.6, cy, LOSA_ALTO + 0.025), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
-        R.caja("umbral_luz", (0.04, CABINA[1] - 0.1, 0.02), (ANCHO / 2 - 1.07, cy, LOSA_ALTO + 0.03), AMBAR, raiz, contorno=0, luz=1.0)
-    planta(raiz, ANCHO / 2 - 0.5, FONDO / 2 - 0.5, LOSA_ALTO)
+    # El hall del medio: una guarda de luz a cada lado, que lo separa de las dos alas, y la marca frente a cada puerta
+    # (el piso, con las mismas baldosas que las salas, lo dibuja el juego)
+    for x in (-HALL / 2 + 0.05, HALL / 2 - 0.05):
+        R.caja("guarda", (0.05, FONDO - 0.5, 0.02), (x, 0, LOSA_ALTO + 0.025), CIAN, raiz, contorno=0, luz=1.0)
+    for cx, _ in CABINAS:
+        R.caja("umbral", (CABINA[0] - 0.1, 0.9, 0.02), (cx, -FONDO / 2 + 0.6, LOSA_ALTO + 0.025), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
+        R.caja("umbral_luz", (CABINA[0] - 0.1, 0.04, 0.02), (cx, -FONDO / 2 + 1.07, LOSA_ALTO + 0.03), AMBAR, raiz, contorno=0, luz=1.0)
+    for x in (-HALL / 2 + 0.6, HALL / 2 - 0.6):
+        planta(raiz, x, FONDO / 2 - 0.5, LOSA_ALTO)
     rieles(raiz, 0, ALTO)
     foto(destino, s)
     return s
@@ -185,19 +191,21 @@ def piso(destino):
 def base(destino):
     s = escena()
     raiz = R.vacio("base")
-    # La vereda: una placa más grande que el edificio, con su filo de luz
-    R.caja("vereda", (ANCHO + 2.6, FONDO + 2.6, 0.16), (0.2, -0.2, -BASE_ALTO - 0.08), (0.10, 0.12, 0.22), raiz, bisel=0.05)
-    R.caja("filo", (ANCHO + 2.64, 0.03, 0.035), (0.2, -0.2 - (FONDO + 2.6) / 2 - 0.012, -BASE_ALTO - 0.06), CIAN, raiz, contorno=0, luz=1.0)
-    R.caja("filo", (0.03, FONDO + 2.64, 0.035), (0.2 + (ANCHO + 2.6) / 2 + 0.012, -0.2, -BASE_ALTO - 0.06), CIAN, raiz, contorno=0, luz=1.0)
+    # La vereda: una placa más grande que el edificio (más hacia el frente, donde paran los ascensores), con su filo de luz
+    vw, vd, vy = ANCHO + 2.6, FONDO + 4.0, -0.9
+    R.caja("vereda", (vw, vd, 0.16), (0.2, vy, -BASE_ALTO - 0.08), (0.10, 0.12, 0.22), raiz, bisel=0.05)
+    R.caja("filo", (vw + 0.04, 0.03, 0.035), (0.2, vy - vd / 2 - 0.012, -BASE_ALTO - 0.06), CIAN, raiz, contorno=0, luz=1.0)
+    R.caja("filo", (0.03, vd + 0.04, 0.035), (0.2 + vw / 2 + 0.012, vy, -BASE_ALTO - 0.06), CIAN, raiz, contorno=0, luz=1.0)
     # La planta baja: maciza, con una franja de vidrio encendido en cada cara
     R.caja("cuerpo", (ANCHO, FONDO, BASE_ALTO), (0, 0, -BASE_ALTO / 2), (0.13, 0.15, 0.28), raiz, bisel=0.03)
     R.caja("vidrio_frente", (ANCHO - 0.5, 0.02, 0.62), (0, -FONDO / 2 - 0.012, -BASE_ALTO / 2 + 0.22), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
     R.caja("vidrio_costado", (0.02, FONDO - 0.5, 0.62), (ANCHO / 2 + 0.012, 0, -BASE_ALTO / 2 + 0.22), (0.05, 0.24, 0.42), raiz, contorno=0, luz=1.0)
-    for i in range(11):
-        x = -ANCHO / 2 + 0.55 + i * (ANCHO - 1.1) / 10
+    for i in range(25):
+        x = -ANCHO / 2 + 0.55 + i * (ANCHO - 1.1) / 24
         R.caja("parante", (0.05, 0.03, 0.66), (x, -FONDO / 2 - 0.02, -BASE_ALTO / 2 + 0.22), METAL, raiz, contorno=0)
-    # La entrada, sobre el frente (−Y): el pórtico ámbar, la puerta y los escalones
-    ex = 1.2
+    # La entrada, sobre el frente (−Y), en el ala de la derecha (el medio es de los ascensores): el pórtico ámbar, la
+    # puerta y los escalones
+    ex = HALL / 2 + ALA / 2
     fy = -FONDO / 2
     R.caja("portico", (1.50, 0.60, 1.55), (ex, fy - 0.30, -BASE_ALTO + 0.775), AMBAR, raiz, bisel=0.04)
     R.caja("hueco", (1.10, 0.04, 1.20), (ex, fy - 0.61, -BASE_ALTO + 0.62), (0.03, 0.05, 0.12), raiz, contorno=0, luz=1.0)
@@ -209,13 +217,13 @@ def base(destino):
         R.caja("escalon", (1.70, 0.30, 0.10), (ex, fy - 0.78 - i * 0.26, -BASE_ALTO + 0.25 - i * 0.10), (0.20, 0.23, 0.36), raiz, bisel=0.02, contorno=0.03)
     # Al pie de los ascensores, la parada de planta baja
     rieles(raiz, -BASE_ALTO, BASE_ALTO)
-    for cy in CABINAS_Y:
-        R.caja("parada", (CABINA[0] + 0.5, CABINA[1] + 0.5, 0.08), (CABINA_X, cy, -BASE_ALTO + 0.04), METAL, raiz, bisel=0.02, contorno=0.03)
-        R.caja("parada_luz", (CABINA[0] + 0.3, CABINA[1] + 0.3, 0.02), (CABINA_X, cy, -BASE_ALTO + 0.09), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
+    for cx, cy in CABINAS:
+        R.caja("parada", (CABINA[0] + 0.3, CABINA[1] + 0.5, 0.08), (cx, cy, -BASE_ALTO + 0.04), METAL, raiz, bisel=0.02, contorno=0.03)
+        R.caja("parada_luz", (CABINA[0] + 0.1, CABINA[1] + 0.3, 0.02), (cx, cy, -BASE_ALTO + 0.09), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
     # Unas plantas en la vereda
-    planta(raiz, -ANCHO / 2 + 0.6, -FONDO / 2 - 0.8, -BASE_ALTO)
-    planta(raiz, -1.6, -FONDO / 2 - 0.8, -BASE_ALTO)
-    planta(raiz, ANCHO / 2 + 0.8, FONDO / 2 - 0.4, -BASE_ALTO)
+    for x in (-ANCHO / 2 + 0.8, -HALL / 2 - 1.2, ANCHO / 2 - 0.6):
+        planta(raiz, x, -FONDO / 2 - 1.0, -BASE_ALTO)
+    planta(raiz, ANCHO / 2 + 0.9, FONDO / 2 - 0.4, -BASE_ALTO)
     foto(destino, s)
 
 
@@ -231,8 +239,8 @@ def techo(destino):
         ((0.10, FONDO, 0.22), (-ANCHO / 2 + 0.05, 0, LOSA_ALTO + 0.11)),
     ):
         R.caja("parapeto", medida, pos, METAL, raiz, contorno=0.03)
-    # Los dos equipos de aire, con su ventilador
-    for x, y in ((-3.6, 2.2), (-1.8, 2.2)):
+    # Los equipos de aire de cada ala, con su ventilador
+    for x, y in ((-9.0, 2.2), (-7.2, 2.2), (6.4, 2.2), (8.2, 2.2)):
         R.caja("aire", (1.25, 1.25, 0.46), (x, y, LOSA_ALTO + 0.23), (0.22, 0.25, 0.40), raiz, bisel=0.05)
         cilindro("boca", 0.46, 0.06, (x, y, LOSA_ALTO + 0.49), OSCURO, raiz, contorno=0.03, lados=28)
         cilindro("aspas", 0.36, 0.02, (x, y, LOSA_ALTO + 0.53), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0, lados=28)
@@ -240,29 +248,31 @@ def techo(destino):
             pala = R.caja("pala", (0.66, 0.07, 0.02), (x, y, LOSA_ALTO + 0.55), (0.55, 0.95, 1.0), raiz, contorno=0, luz=1.0)
             pala.rotation_euler = (0, 0, g(a + 15))
     # La casilla de los ascensores, sobre sus rieles, y la antena
-    R.caja("casilla", (1.3, 7.6, 0.62), (ANCHO / 2 - 0.72, 0, LOSA_ALTO + 0.31), (0.20, 0.23, 0.36), raiz, bisel=0.04)
-    R.caja("casilla_luz", (0.02, 7.2, 0.08), (ANCHO / 2 - 0.06, 0, LOSA_ALTO + 0.46), AMBAR, raiz, contorno=0, luz=1.0)
-    for cy in CABINAS_Y:
-        R.caja("cabezal", (0.50, CABINA[1] + 0.40, 0.30), (ANCHO / 2 + 0.26, cy, 0.02), METAL, raiz, bisel=0.03, contorno=0.03)
-        R.caja("cabezal_luz", (0.02, CABINA[1] + 0.10, 0.06), (ANCHO / 2 + 0.52, cy, 0.02), CIAN, raiz, contorno=0, luz=1.0)
-    cilindro("antena", 0.04, 1.5, (-5.9, -3.2, LOSA_ALTO + 0.75), METAL, raiz, contorno=0.02, lados=8)
-    cilindro("antena_pie", 0.16, 0.12, (-5.9, -3.2, LOSA_ALTO + 0.06), OSCURO, raiz, contorno=0.03, lados=10)
+    R.caja("casilla", (HALL + 0.4, 1.3, 0.62), (0, -FONDO / 2 + 0.72, LOSA_ALTO + 0.31), (0.20, 0.23, 0.36), raiz, bisel=0.04)
+    R.caja("casilla_luz", (HALL, 0.02, 0.08), (0, -FONDO / 2 + 0.06, LOSA_ALTO + 0.46), AMBAR, raiz, contorno=0, luz=1.0)
+    for cx, _ in CABINAS:
+        R.caja("cabezal", (CABINA[0] + 0.40, 0.50, 0.30), (cx, -FONDO / 2 - 0.26, 0.02), METAL, raiz, bisel=0.03, contorno=0.03)
+        R.caja("cabezal_luz", (CABINA[0] + 0.10, 0.02, 0.06), (cx, -FONDO / 2 - 0.52, 0.02), CIAN, raiz, contorno=0, luz=1.0)
+    cilindro("antena", 0.04, 1.5, (ANTENA[0], ANTENA[1], LOSA_ALTO + 0.75), METAL, raiz, contorno=0.02, lados=8)
+    cilindro("antena_pie", 0.16, 0.12, (ANTENA[0], ANTENA[1], LOSA_ALTO + 0.06), OSCURO, raiz, contorno=0.03, lados=10)
     for dz in (0.7, 1.05):
-        R.caja("antena_brazo", (0.44, 0.03, 0.03), (-5.9, -3.2, LOSA_ALTO + dz), METAL, raiz, contorno=0)
-    # El helipuerto: un aro de luz en el piso de la terraza
-    bpy.ops.mesh.primitive_torus_add(major_radius=1.1, minor_radius=0.04, major_segments=64, location=(-0.2, -1.6, LOSA_ALTO + 0.02))
-    R.terminar(bpy.context.object, CIAN, raiz, luz=1.0)
+        R.caja("antena_brazo", (0.44, 0.03, 0.03), (ANTENA[0], ANTENA[1], LOSA_ALTO + dz), METAL, raiz, contorno=0)
+    # Un helipuerto en cada ala: un aro de luz en el piso de la terraza
+    for x in (-HALL / 2 - ALA / 2, HALL / 2 + ALA / 2):
+        bpy.ops.mesh.primitive_torus_add(major_radius=1.1, minor_radius=0.04, major_segments=64, location=(x, -1.2, LOSA_ALTO + 0.02))
+        R.terminar(bpy.context.object, CIAN, raiz, luz=1.0)
     foto(destino, s)
 
 
 def cabina(destino):
-    """La cabina: el piso con su aro de luz, los cuatro parantes y el techo. El vidrio y quien viaja los pone el juego."""
+    """La cabina: el piso con su aro de luz, los parantes y el techo. El vidrio y quien viaja los pone el juego."""
     s = escena()
-    raiz = R.vacio("cabina", (CABINA_X, CABINAS_Y[0], 0))
+    raiz = R.vacio("cabina", (CABINAS[0][0], CABINAS[0][1], 0))
     w, d, h = CABINA
     R.caja("piso", (w, d, 0.10), (0, 0, 0.05), METAL, raiz, bisel=0.02, contorno=0.03)
     R.caja("piso_luz", (w - 0.16, d - 0.16, 0.02), (0, 0, 0.11), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
-    R.caja("fondo", (0.04, d - 0.06, h - 0.12), (-w / 2 + 0.03, 0, h / 2 + 0.02), (0.05, 0.10, 0.24), raiz, contorno=0, luz=1.0)
+    # El fondo de la cabina da al edificio (+Y)
+    R.caja("fondo", (w - 0.06, 0.04, h - 0.12), (0, d / 2 - 0.03, h / 2 + 0.02), (0.05, 0.10, 0.24), raiz, contorno=0, luz=1.0)
     for x, y in ((-w / 2 + 0.04, -d / 2 + 0.04), (-w / 2 + 0.04, d / 2 - 0.04), (w / 2 - 0.04, d / 2 - 0.04)):
         R.caja("parante", (0.06, 0.06, h), (x, y, h / 2), METAL, raiz, contorno=0.02)
     R.caja("techo", (w + 0.06, d + 0.06, 0.12), (0, 0, h + 0.04), METAL, raiz, bisel=0.02, contorno=0.03)
@@ -295,11 +305,11 @@ def main():
             "alto": ALTO,
             "losa": LOSA_ALTO,
             "base": BASE_ALTO,
-            "cabinaX": CABINA_X,
-            "cabinasY": list(CABINAS_Y),
+            "hall": HALL,
+            "cabinas": [list(c) for c in CABINAS],
             "cabina": list(CABINA),
             "sala": list(SALA),
-            "antena": [-5.9, -3.2, LOSA_ALTO + 1.55],
+            "antena": [ANTENA[0], ANTENA[1], LOSA_ALTO + 1.55],
         },
     }
     with open(os.path.join(R.SALIDA, "edificio.json"), "w", encoding="utf-8") as f:
