@@ -119,9 +119,17 @@ test("la vida del edificio: cada persona sube a su piso en ascensor, cruza el ha
   const seen = s.people.map(() => new Set());
   const topZ = floorZ(A, floorsFor(N) - 1) + A.medidas.losa;
   let top = groundZ(A);
+  let opened = 0;
   for (let i = 0; i < 60 * 150; i++) {
+    const before = s.cabins.map((c) => c.z);
     stepBuilding(A, s, 1 / 60);
     s.people.forEach((p, k) => seen[k].add(p.stage));
+    s.cabins.forEach((c, ci) => {
+      // La puerta va de cerrada a abierta, y la cabina nunca se mueve con la puerta abierta
+      assert.ok(c.door >= 0 && c.door <= 1);
+      if (c.z !== before[ci]) assert.equal(c.door, 0, "viaja con la puerta cerrada");
+      if (c.door === 1) opened++;
+    });
     for (const c of s.cabins) {
       top = Math.max(top, c.z);
       // La cabina no se sale de sus rieles
@@ -145,6 +153,7 @@ test("la vida del edificio: cada persona sube a su piso en ascensor, cruza el ha
     }
   }
   assert.ok(top >= topZ - 0.001, "alguna cabina llegó al último piso");
+  assert.ok(opened > 0, "las puertas se abren del todo en las paradas");
   for (const stages of seen) for (const st of ["up", "inside", "down"]) assert.ok(stages.has(st), `todos pasaron por ${st}`);
   // Nadie sale a la vereda: fuera de la cabina, solo se camina en los pisos
   for (const stages of seen) for (const st of stages) assert.ok(["away", "waiting", "up", "entering", "inside", "leaving", "calling", "down"].includes(st), st);

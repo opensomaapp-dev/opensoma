@@ -219,6 +219,8 @@ export type Cabin = {
   pause: number;
   /** Quién la llamó (la oficina): hasta que se sube, nadie más se la lleva. */
   calledBy: number | null;
+  /** Cuánto está abierta la puerta (0 cerrada, 1 abierta): dos hojas que se corren, como la puerta de la Oficina. */
+  door: number;
 };
 
 /**
@@ -251,6 +253,7 @@ const CABIN_SPEED = 1.9; // unidades por segundo
 const WALK_SPEED = 1.3;
 const STOP = 0.5; // lo que tarda en abrir y cerrar
 const BOARD = 0.9; // lo que tarda en subirse alguien en la planta baja
+const DOOR = 0.28; // lo que tarda la puerta en abrirse o cerrarse
 
 /**
  * Cuánto se ve quien viaja en la cabina (0 a 1). En la planta baja entra desde adentro y sale hacia adentro: aparece
@@ -280,7 +283,7 @@ function spots(a: BuildingAtlas, p: Person, cabin: Cabin) {
 
 /** El edificio recién abierto: cada persona en un momento distinto de su recorrido, así siempre hay movimiento. */
 export function createBuilding(a: BuildingAtlas, offices: number): BuildingState {
-  const cabins: Cabin[] = a.medidas.cabinas.map(([x, y]) => ({ x, y, z: groundZ(a), rider: null, target: null, pause: 0, calledBy: null }));
+  const cabins: Cabin[] = a.medidas.cabinas.map(([x, y]) => ({ x, y, z: groundZ(a), rider: null, target: null, pause: 0, calledBy: null, door: 0 }));
   const people: Person[] = [];
   for (let i = 0; i < offices; i++) {
     const p: Person = { office: i, cabin: i % cabins.length, stage: "away", pos: { x: 0, y: 0, z: 0 }, flip: false, back: false, walking: false, wait: 0, leg: 0 };
@@ -405,11 +408,16 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
     }
   }
   for (const c of s.cabins) {
+    // La puerta: abierta mientras está parada en un piso (alguien sube o baja, o espera a quien la llamó); cerrada en viaje
+    const open = c.pause > 0 || (c.target === null && c.calledBy !== null);
+    c.door = Math.max(0, Math.min(1, c.door + ((open ? 1 : -1) * dt) / DOOR));
     if (c.pause > 0) {
       c.pause -= dt;
       continue;
     }
     if (c.target === null) continue;
+    // No arranca hasta que la puerta terminó de cerrarse
+    if (c.door > 0) continue;
     const d = c.target - c.z;
     const step = CABIN_SPEED * dt;
     if (Math.abs(d) <= step) {

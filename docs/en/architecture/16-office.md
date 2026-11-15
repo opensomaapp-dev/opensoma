@@ -144,6 +144,10 @@ redrawn one at a time and a few times per second: enough for the workstation scr
 every frame only the light part is animated: the lifts with their people. **This PC's office is lit** (`mine`) and
 the others are darker; hovering one brightens it. In the demo, where each office lands changes every time.
 
+Each cabin has its **door** (`door`): two leaves that slide apart, like the Office door, on the side facing the
+building (seen through the glass, with the floor's light behind). It opens when stopping at a floor and the cabin does
+not leave until it has finished closing.
+
 A called cabin waits for whoever called it (`calledBy`): otherwise, with two people on the same lift, one took it
 away before the other got in.
 

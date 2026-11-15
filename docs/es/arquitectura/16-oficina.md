@@ -142,6 +142,10 @@ cuadros de la pared. En cada cuadro solo se anima lo liviano: los ascensores con
 va iluminada** (`mine`) y las demás, más oscuras; al pasar por una se aclara. En la demo, dónde cae cada oficina
 cambia cada vez.
 
+Cada cabina tiene su **puerta** (`door`): dos hojas que se corren, como la puerta de la Oficina, en la cara que da al
+edificio (se ve a través del vidrio, con la luz del piso detrás). Se abre al parar en un piso y la cabina no arranca
+hasta que terminó de cerrarse.
+
 Una cabina llamada espera a quien la llamó (`calledBy`): si no, con dos personas en el mismo ascensor una se la
 llevaba a la otra antes de que subiera.
 

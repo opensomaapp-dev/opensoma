@@ -142,6 +142,66 @@ function tiledFloor(ctx: Ctx, a: BuildingAtlas, floor: number, x0: number, x1: n
   for (let k = 1; m.fondo / 2 - k * tile > y0; k++) line(q(x0, m.fondo / 2 - k * tile), q(x1, m.fondo / 2 - k * tile), k % 4 === 0);
 }
 
+/**
+ * La puerta de una cabina, en su cara del fondo (la que da al edificio; se ve a través del vidrio): dos hojas que se
+ * corren hacia los costados, como la puerta de la Oficina (`DOOR_LEAVES` en `draw.ts`), y detrás la luz del piso.
+ */
+function cabinDoor(ctx: Ctx, a: BuildingAtlas, c: BuildingState["cabins"][number]) {
+  const [cw, cd, ch] = a.medidas.cabina;
+  const w = cw / 2 - 0.1;
+  const z0 = c.z + 0.12;
+  const z1 = c.z + ch - 0.08;
+  const y = c.y + cd / 2 - 0.06;
+  const q = (dx: number, z: number) => project(a, { x: c.x + dx, y, z });
+  const quad = (x0: number, x1: number) => [q(x0, z0), q(x1, z0), q(x1, z1), q(x0, z1)];
+  const open = Math.max(0, Math.min(1, c.door));
+  // El vano: la luz del piso que se ve cuando las hojas se corren
+  if (open > 0.02) {
+    const gap = w * open;
+    const top = q(0, z1);
+    const bottom = q(0, z0);
+    const light = ctx.createLinearGradient(0, top.y, 0, bottom.y);
+    light.addColorStop(0, `rgba(190, 248, 255, ${0.75 * open})`);
+    light.addColorStop(1, `rgba(${CYAN}, ${0.45 * open})`);
+    path(ctx, quad(-gap, gap));
+    ctx.fillStyle = light;
+    ctx.shadowColor = `rgba(${CYAN}, 0.9)`;
+    ctx.shadowBlur = 6 * open;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  // Las dos hojas: cada una se corre hacia su costado y se va angostando contra el marco
+  for (const side of [-1, 1]) {
+    const inner = side * w * open;
+    const outer = side * w;
+    if (Math.abs(outer - inner) < 0.02) continue;
+    path(ctx, quad(Math.min(inner, outer), Math.max(inner, outer)));
+    ctx.fillStyle = "#232a4a";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(10, 14, 30, 0.9)";
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+    // El filo de luz de cada hoja, donde se encuentran
+    const e0 = q(inner, z0 + 0.1);
+    const e1 = q(inner, z1 - 0.1);
+    ctx.strokeStyle = `rgba(${CYAN}, ${0.55 + 0.4 * open})`;
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(e0.x, e0.y);
+    ctx.lineTo(e1.x, e1.y);
+    ctx.stroke();
+    // Una ventanita en cada hoja
+    const mid = (inner + outer) / 2;
+    const half = Math.abs(outer - inner) * 0.22;
+    if (half > 0.03) {
+      const zc = c.z + ch * 0.62;
+      path(ctx, [q(mid - half, zc - 0.22), q(mid + half, zc - 0.22), q(mid + half, zc + 0.22), q(mid - half, zc + 0.22)]);
+      ctx.fillStyle = "rgba(20, 90, 140, 0.9)";
+      ctx.fill();
+    }
+  }
+}
+
 export type BuildingView = {
   /** La oficina bajo el puntero (su número), o null. */
   hover: number | null;
@@ -268,6 +328,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     ctx.stroke();
 
     piece(ctx, b, "cabina", { x: c.x - m.cabinas[0][0], y: c.y - m.cabinas[0][1], z: c.z });
+    cabinDoor(ctx, a, c);
     // Quien viaja, parado en el piso de la cabina. En la planta baja entra y sale por dentro: aparece y se va adentro
     const seen = riderAlpha(a, c);
     if (c.rider !== null && art && seen > 0) {
