@@ -332,5 +332,14 @@
   "{n, plural, one {# herramienta lista} other {# herramientas listas}}: {list}": "{n, plural, one {# tool ready} other {# tools ready}}: {list}",
   "Ninguna herramienta lista: instalá una o iniciá sesión en esa PC": "No tool ready: install one or sign in on that PC",
   "desde otra PC ({name})": "from another PC ({name})",
-  "desde otra PC": "from another PC"
+  "desde otra PC": "from another PC",
+  "Otra PC que ve las sesiones de esta como otro piso. Puede aprobar, pedir cambios, detener o retomar según el permiso de su dueño; nada más.": "Another PC that sees this one's sessions as another floor. It can approve, request changes, stop or resume depending on its owner's permission; nothing else.",
+  "otra PC · de {who}": "another PC · of {who}",
+  "otra PC · de tu cuenta": "another PC · of your account",
+  "Cifrado de punta a punta, comprobado con el código QR: el puente no puede leer ni cambiar lo que se piden.": "End-to-end encrypted, verified with the QR code: the bridge cannot read or change what they request.",
+  "Cifrado de punta a punta. Para estar seguro de que nadie cambió las claves en el camino, compará este código con el que muestra ese dispositivo.": "End-to-end encrypted. To be sure nobody swapped the keys on the way, compare this code with the one that device shows.",
+  "cifrado · comprobado": "encrypted · verified",
+  "cifrado · código {code}": "encrypted · code {code}",
+  "Este dispositivo tiene una versión anterior de la app: lo que pide pasa por el puente sin cifrar. Se cifra solo cuando la actualice.": "This device has an older version of the app: what it requests goes through the bridge unencrypted. It becomes encrypted by itself once the app is updated.",
+  "sin cifrar": "not encrypted"
 }

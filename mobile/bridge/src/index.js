@@ -9,6 +9,12 @@
  *  - Un celular se vincula con un código de un solo uso que genera la PC (vence en 10 minutos, pocos intentos) y
  *    recibe un token propio (se guarda solo el hash). Sin token válido no hay pedidos.
  *  - Qué pedidos acepta lo decide la PC (lista cerrada); el puente solo transporta.
+ *  - **Cifrado de punta a punta.** La PC y cada celular (u otra PC) tienen su par de claves; el puente guarda y
+ *    reparte solo las **públicas**. Un pedido cifrado llega como `{ cifrado: { n, c } }` y se pasa tal cual, y la
+ *    respuesta vuelve igual: el puente no ve qué se pide ni qué se contesta, solo quién le habla a quién y cuánto pesa.
+ *    Como el puente reparte las claves públicas, podría cambiarlas: por eso el código QR lleva la de la PC y un
+ *    secreto que no pasa por acá (con él la PC comprueba la del celular), y cada lado muestra un código de seguridad
+ *    para comparar. Los avisos (push) van sin cifrar: son el título y un texto corto.
  *
  * Rutas:
  *   GET  /salud                                 → { ok }
@@ -18,6 +24,7 @@
  *   POST /celular/pedido?pc=ID                   Bearer <token>  { metodo, ruta, cuerpo? } → respuesta de la PC
  *   POST /celular/push?pc=ID                     Bearer <token>  { push } → actualiza a dónde mandar los avisos
  *   POST /celular/desvincular?pc=ID              Bearer <token> → el celular se desvincula solo (se borra su token)
+ *   POST /celular/clave?pc=ID                    Bearer <token>  { clave } → un vínculo de antes sube su clave pública
  *
  * Cuentas (entrar con email y código, sin contraseñas; ver account.js):
  *   POST /cuenta/codigo                          { email } → manda el código por email
@@ -82,8 +89,16 @@ async function toAccount(req, env, url) {
   return env.CUENTA.get(env.CUENTA.idFromName(id)).fetch(req);
 }
 
-/** Lo que opensoma sabe de cada dispositivo vinculado (sin el token): `visor` si es otra PC; `miembro`, de quién (si es de otra cuenta de la organización). */
-const listed = (p) => ({ id: p.id, nombre: p.nombre, desde: p.desde, ...(p.visor ? { visor: true } : {}), ...(p.miembro ? { miembro: p.miembro } : {}) });
+/**
+ * Lo que opensoma sabe de cada dispositivo vinculado (sin el token): `visor` si es otra PC; `miembro`, de quién (si es
+ * de otra cuenta de la organización); `clave`, su clave pública (y `firma`, con la que la PC la comprueba si se
+ * vinculó por QR).
+ */
+const listed = (p) => ({ id: p.id, nombre: p.nombre, desde: p.desde, ...(p.visor ? { visor: true } : {}), ...(p.miembro ? { miembro: p.miembro } : {}), ...(p.clave ? { clave: p.clave } : {}), ...(p.firma ? { firma: p.firma } : {}) });
+/** Una clave pública (32 bytes en base64) o null. */
+const publicKey = (v) => (typeof v === "string" && /^[A-Za-z0-9+/]{43}=$/.test(v) ? v : null);
+/** Algo cifrado: `{ n, c }` en base64, con un tope de tamaño. */
+const sealed = (v) => (v && typeof v.n === "string" && typeof v.c === "string" && /^[A-Za-z0-9+/=]{20,60}$/.test(v.n) && v.c.length <= 4_000_000 && /^[A-Za-z0-9+/=]+$/.test(v.c) ? { n: v.n, c: v.c } : null);
 const MAX_NEWS_PER_MINUTE = 30;
 const TOPIC = /^[a-z][a-z-]{1,30}$/;
 
@@ -123,7 +138,19 @@ export class PcHub {
       if (!phone) return json({ error: "Este celular no está vinculado a esa PC" }, 401);
       if (route === "GET /celular/estado") {
         const info = (await this.state.storage.get("pc")) ?? {};
-        return json({ enLinea: Boolean(this.socket), pc: info.nombre ?? null, proyecto: info.proyecto ?? null, celular: phone.nombre });
+        return json({ enLinea: Boolean(this.socket), pc: info.nombre ?? null, proyecto: info.proyecto ?? null, celular: phone.nombre, ...(info.clave ? { clavePc: info.clave } : {}) });
+      }
+      if (route === "POST /celular/clave") {
+        // Un vínculo de antes del cifrado sube su clave pública. Una vez puesta no se cambia: para eso se vincula de nuevo.
+        const clave = publicKey((await req.json().catch(() => ({}))).clave);
+        if (!clave) return json({ error: "Clave inválida" }, 400);
+        if (phone.clave && phone.clave !== clave) return json({ error: "Este dispositivo ya tiene otra clave: vinculalo de nuevo" }, 409);
+        if (!phone.clave) {
+          await this.updatePhone(phone.id, { clave });
+          this.tellPc(JSON.stringify({ tipo: "celulares", celulares: ((await this.state.storage.get("phones")) ?? []).map(listed) }));
+        }
+        const info = (await this.state.storage.get("pc")) ?? {};
+        return json({ ok: true, clavePc: info.clave ?? null });
       }
       if (route === "POST /celular/push") {
         const { push } = await req.json();
@@ -173,7 +200,7 @@ export class PcHub {
     }
     if (path === "/interno/celular") {
       if (!owner || owner.id !== body.cuenta) return json({ error: "Esa PC ya no es de tu cuenta" }, 403);
-      return json(await this.addPhone(body.nombre, body.push, body.visor === true, { opera: body.opera === true, miembro: typeof body.miembro === "string" ? body.miembro.slice(0, 200) : null }));
+      return json(await this.addPhone(body.nombre, body.push, body.visor === true, { opera: body.opera === true, miembro: typeof body.miembro === "string" ? body.miembro.slice(0, 200) : null, clave: body.clave }));
     }
     if (path === "/interno/avisar") {
       // Otra PC de la cuenta (o de la organización) cambió algo: que esta lo vuelva a leer
@@ -246,7 +273,7 @@ export class PcHub {
       return;
     }
     if (msg.tipo === "hola") {
-      await this.state.storage.put("pc", { nombre: String(msg.nombre ?? "").slice(0, 80), proyecto: String(msg.proyecto ?? "").slice(0, 200) });
+      await this.state.storage.put("pc", { nombre: String(msg.nombre ?? "").slice(0, 80), proyecto: String(msg.proyecto ?? "").slice(0, 200), clave: publicKey(msg.clave) });
       const phones = (await this.state.storage.get("phones")) ?? [];
       const owner = await this.state.storage.get("cuenta");
       ws.send(JSON.stringify({ tipo: "bienvenida", cuenta: owner?.email ?? null, celulares: phones.map(listed) }));
@@ -259,7 +286,9 @@ export class PcHub {
       const p = this.pending.get(msg.id);
       clearTimeout(p.timer);
       this.pending.delete(msg.id);
-      p.resolve({ status: Number(msg.status) || 200, body: msg.cuerpo ?? null });
+      // Una respuesta cifrada pasa tal cual (el estado de verdad va adentro)
+      const secret = sealed(msg.cifrado);
+      p.resolve(secret ? { status: 200, body: { cifrado: secret } } : { status: Number(msg.status) || 200, body: msg.cuerpo ?? null });
     } else if (msg.tipo === "aviso") {
       await this.push({ title: String(msg.titulo ?? "opensoma").slice(0, 120), body: String(msg.texto ?? "").slice(0, 500), data: msg.datos ?? {} });
     } else if (msg.tipo === "desvincular" && typeof msg.celular === "string") {
@@ -285,7 +314,7 @@ export class PcHub {
   // ─── Celular ──────────────────────────────────────────────────────────────
 
   async pair(req) {
-    const { codigo, nombre, push } = await req.json().catch(() => ({}));
+    const { codigo, nombre, push, clave, firma } = await req.json().catch(() => ({}));
     const p = await this.state.storage.get("pairing");
     if (!p || Date.now() > p.vence) return json({ error: "No hay un código de vinculación vigente: generá uno nuevo en opensoma" }, 410);
     if (p.intentos >= MAX_PAIR_TRIES) {
@@ -297,7 +326,7 @@ export class PcHub {
       return json({ error: "Código incorrecto" }, 401);
     }
     await this.state.storage.delete("pairing"); // un solo uso
-    return json(await this.addPhone(nombre, push));
+    return json(await this.addPhone(nombre, push, false, { clave, firma }));
   }
 
   /**
@@ -305,7 +334,7 @@ export class PcHub {
    * (sin avisos). `opera`: ese visor puede pedir algo más que leer (la PC decide qué, según quién sea);
    * `miembro`: el email de quien pide, si es de otra cuenta de la organización.
    */
-  async addPhone(nombre, push, visor = false, { opera = false, miembro = null } = {}) {
+  async addPhone(nombre, push, visor = false, { opera = false, miembro = null, clave = null, firma = null } = {}) {
     const token = randomToken();
     const phone = {
       id: randomToken(8),
@@ -316,12 +345,15 @@ export class PcHub {
       ...(visor ? { visor: true } : {}),
       ...(visor && opera ? { opera: true } : {}),
       ...(visor && miembro ? { miembro } : {}),
+      // Su clave pública y, si se vinculó por QR, la prueba de que es suya (la comprueba la PC, no el puente)
+      ...(publicKey(clave) ? { clave: publicKey(clave) } : {}),
+      ...(publicKey(clave) && sealed(firma) ? { firma: sealed(firma) } : {}),
     };
     const phones = (await this.state.storage.get("phones")) ?? [];
     await this.state.storage.put("phones", [...phones, phone]);
     this.tellPc(JSON.stringify({ tipo: "vinculado", celular: listed(phone) }));
     const info = (await this.state.storage.get("pc")) ?? {};
-    return { token, celular: phone.id, pc: info.nombre ?? null, proyecto: info.proyecto ?? null };
+    return { token, celular: phone.id, pc: info.nombre ?? null, proyecto: info.proyecto ?? null, clavePc: info.clave ?? null };
   }
 
   async phoneFor(req) {
@@ -352,7 +384,21 @@ export class PcHub {
   /** Pasa el pedido del celular a la PC y espera su respuesta. */
   async forward(req, phone) {
     if (!this.socket) return json({ error: "La PC no está conectada (¿opensoma está abierto?)" }, 503);
-    const { metodo, ruta, cuerpo } = await req.json().catch(() => ({}));
+    const { metodo, ruta, cuerpo, cifrado } = await req.json().catch(() => ({}));
+    // Cifrado de punta a punta: se pasa tal cual. El puente no sabe qué se pide: qué se permite lo controla la PC.
+    const secret = sealed(cifrado);
+    if (secret) {
+      const id = `${Date.now().toString(36)}-${++this.seq}`;
+      const result = await new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          this.pending.delete(id);
+          resolve({ status: 504, body: { error: "La PC no respondió a tiempo" } });
+        }, RPC_TIMEOUT_MS);
+        this.pending.set(id, { resolve, timer });
+        this.socket.send(JSON.stringify({ tipo: "pedido", id, cifrado: secret, celular: phone.id, ...(phone.visor ? { visor: true, visorNombre: phone.nombre, miembro: phone.miembro ?? null } : {}) }));
+      });
+      return json(result.body, result.status);
+    }
     if (typeof ruta !== "string" || !ruta.startsWith("/")) return json({ error: "Pedido inválido" }, 400);
     // Otra PC vinculada como visor: las de antes solo miran; las nuevas pueden pedir más, y la PC decide qué les deja
     // según quién sea (el puente solo dice quién pide)

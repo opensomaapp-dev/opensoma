@@ -527,3 +527,152 @@ test("organización: la PC de otro miembro mira y dirige según su permiso; si l
     b.link.stop();
   }
 });
+
+test("cifrado de punta a punta: el celular y la PC se cifran entre sí, el puente no lee, y no se puede bajar a texto plano ni repetir un pedido", { timeout: 120_000 }, async () => {
+  const e2e = require("../lib/e2e.cjs");
+  const keys = e2e.newKeys();
+  const pinned = new Map();
+  const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
+  const link = createMobileLink({
+    getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }),
+    getConfig: () => config,
+    getKeys: () => keys,
+    trust: { get: (id) => pinned.get(id) ?? null, set: (id, v) => (v ? pinned.set(id, v) : pinned.delete(id)) },
+  });
+  link.start();
+  const bridge = (path, token, body) =>
+    fetch(`${BRIDGE}${path}?pc=${config.pcId}`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  try {
+    await until(() => link.status().estado === "conectado");
+    assert.equal(link.status().cifrado, true);
+
+    // El QR lleva la clave pública de la PC y un secreto de un solo uso que no pasa por el puente
+    const code = await link.pairingCode();
+    assert.equal(code.clave, keys.pub);
+    assert.ok(e2e.isKey(code.secreto));
+    const phone = e2e.newKeys();
+    const paired = await (await bridge("/celular/vincular", null, { codigo: code.codigo, nombre: "Pixel", clave: phone.pub, firma: e2e.sign(code.secreto, phone.pub) })).json();
+    assert.equal(paired.clavePc, keys.pub, "el puente reparte la clave pública de la PC");
+    await until(() => link.status().celulares.some((c) => c.cifrado));
+    const shown = link.status().celulares.find((c) => c.nombre === "Pixel");
+    assert.deepEqual([shown.cifrado, shown.comprobado, shown.codigoSeguridad, shown.clave, shown.firma], [true, true, e2e.safetyCode(keys.pub, phone.pub), undefined, undefined], "comprobada con el secreto del QR; la pantalla no recibe las claves");
+
+    // Un pedido cifrado: el puente lo pasa sin leerlo y la respuesta vuelve cifrada, con el estado de verdad adentro
+    const ask = async (plain, from = phone) => {
+      const sealed = e2e.seal(plain, keys.pub, from.sec);
+      const res = await bridge("/celular/pedido", paired.token, { cifrado: sealed });
+      const body = await res.json();
+      return { http: res.status, body, sealed, plain: body.cifrado ? e2e.open(body.cifrado, keys.pub, from.sec) : null };
+    };
+    const before = panelHits.length;
+    const ok = await ask({ t: Date.now(), metodo: "GET", ruta: "/api/runs" });
+    assert.equal(ok.http, 200);
+    assert.deepEqual(Object.keys(ok.body), ["cifrado"]);
+    assert.deepEqual([ok.plain.status, ok.plain.cuerpo.items[0].status, ok.plain.re], [200, "waiting_approval", ok.sealed.n], "la respuesta nombra el pedido que contesta");
+    assert.ok(panelHits.slice(before).some((h) => h.method === "GET" && h.url === "/api/runs"));
+    // La lista cerrada vale igual: el rechazo también vuelve cifrado
+    const denied = await ask({ t: Date.now(), metodo: "GET", ruta: "/api/secrets" });
+    assert.deepEqual([denied.http, denied.plain.status], [200, 403]);
+    assert.match(denied.plain.cuerpo.error, /No permitido/);
+    // Una acción, con su cuerpo
+    const hits = panelHits.length;
+    const acted = await ask({ t: Date.now(), metodo: "POST", ruta: "/api/runs/20261010-0faa", cuerpo: { action: "approve" } });
+    assert.equal(acted.plain.status, 200);
+    assert.deepEqual(JSON.parse(panelHits.slice(hits).find((h) => h.method === "POST").body), { action: "approve" });
+
+    // Este celular ya no puede pedir sin cifrar (el puente no lo puede «bajar» a texto plano)
+    const plainHits = panelHits.length;
+    const downgraded = await bridge("/celular/pedido", paired.token, { metodo: "POST", ruta: "/api/runs/20261010-0faa", cuerpo: { action: "approve" } });
+    assert.equal(downgraded.status, 426);
+    assert.match((await downgraded.json()).error, /va cifrado/);
+    // El mismo pedido dos veces, uno viejo, uno alterado o cifrado con otra clave: no
+    const once = e2e.seal({ t: Date.now(), metodo: "POST", ruta: "/api/runs/20261010-0faa", cuerpo: { action: "stop" } }, keys.pub, phone.sec);
+    assert.equal((await bridge("/celular/pedido", paired.token, { cifrado: once })).status, 200);
+    const again = await bridge("/celular/pedido", paired.token, { cifrado: once });
+    assert.equal(again.status, 409);
+    assert.match((await again.json()).error, /ya se atendió/);
+    assert.equal((await ask({ t: Date.now() - 3_600_000, metodo: "GET", ruta: "/api/runs" })).http, 400);
+    assert.equal((await ask({ metodo: "GET", ruta: "/api/runs" })).http, 400, "sin hora");
+    const good = e2e.seal({ t: Date.now(), metodo: "GET", ruta: "/api/runs" }, keys.pub, phone.sec);
+    assert.equal((await bridge("/celular/pedido", paired.token, { cifrado: { n: good.n, c: (good.c[0] === "A" ? "B" : "A") + good.c.slice(1) } })).status, 400);
+    assert.equal((await ask({ t: Date.now(), metodo: "GET", ruta: "/api/runs" }, e2e.newKeys())).http, 400, "cifrado con una clave que no es la de este celular");
+    assert.equal(panelHits.slice(plainHits).filter((h) => h.method === "POST").length, 1, "al panel llegó solo el pedido bueno");
+
+    // Una clave ya puesta no se cambia desde el puente
+    assert.equal((await bridge("/celular/clave", paired.token, { clave: e2e.newKeys().pub })).status, 409);
+
+    // Un celular con la app de antes (sin claves) sigue andando sin cifrar…
+    const code2 = await link.pairingCode();
+    const old = await (await bridge("/celular/vincular", null, { codigo: code2.codigo, nombre: "Viejo" })).json();
+    await until(() => link.status().celulares.some((c) => c.nombre === "Viejo"));
+    assert.equal(link.status().celulares.find((c) => c.nombre === "Viejo").cifrado, false);
+    assert.equal((await bridge("/celular/pedido", old.token, { metodo: "GET", ruta: "/api/runs" })).status, 200);
+    // …hasta que se actualiza y sube su clave: desde ahí, cifrado (sin QR: la clave queda fija, pero no comprobada)
+    const oldKeys = e2e.newKeys();
+    const up = await (await bridge("/celular/clave", old.token, { clave: oldKeys.pub })).json();
+    assert.equal(up.clavePc, keys.pub);
+    await until(() => link.status().celulares.find((c) => c.nombre === "Viejo")?.cifrado);
+    assert.equal(link.status().celulares.find((c) => c.nombre === "Viejo").comprobado, false);
+    assert.equal((await bridge("/celular/pedido", old.token, { metodo: "GET", ruta: "/api/runs" })).status, 426);
+    const viaOld = await bridge("/celular/pedido", old.token, { cifrado: e2e.seal({ t: Date.now(), metodo: "GET", ruta: "/api/runs" }, keys.pub, oldKeys.sec) });
+    assert.equal(e2e.open((await viaOld.json()).cifrado, keys.pub, oldKeys.sec).status, 200);
+    // Un secreto de QR sirve una sola vez, y una firma hecha con otro secreto no comprueba nada
+    const code3 = await link.pairingCode();
+    const third = e2e.newKeys();
+    await bridge("/celular/vincular", null, { codigo: code3.codigo, nombre: "Tercero", clave: third.pub, firma: e2e.sign(e2e.newSecret(), third.pub) });
+    await until(() => link.status().celulares.some((c) => c.nombre === "Tercero" && c.cifrado));
+    assert.equal(link.status().celulares.find((c) => c.nombre === "Tercero").comprobado, false);
+    // Al desvincularlo, su clave se olvida
+    const gone = link.status().celulares.find((c) => c.nombre === "Tercero");
+    link.unlink(gone.id);
+    await until(() => !link.status().celulares.some((c) => c.id === gone.id));
+    assert.equal(pinned.has(gone.id), false);
+  } finally {
+    link.stop();
+  }
+});
+
+test("cifrado entre PCs: una PC mira y dirige a otra de la cuenta con todo cifrado de punta a punta", { timeout: 120_000 }, async () => {
+  const e2e = require("../lib/e2e.cjs");
+  const email = `cifrado-${randomBytes(3).toString("hex")}@ejemplo.com`;
+  const make = (withPanel) => {
+    const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
+    const keys = e2e.newKeys();
+    const pinned = new Map();
+    const link = createMobileLink({
+      getPanel: () => (withPanel ? { url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" } : null),
+      getConfig: () => config,
+      getKeys: () => keys,
+      trust: { get: (id) => pinned.get(id) ?? null, set: (id, v) => (v ? pinned.set(id, v) : pinned.delete(id)) },
+    });
+    link.start();
+    return { link, config, keys };
+  };
+  const here = make(true);
+  const there = make(false);
+  try {
+    await until(() => here.link.status().estado === "conectado" && there.link.status().estado === "conectado");
+    await here.link.signIn(email, (await here.link.requestCode(email)).codigo);
+    const { sesion } = await there.link.signIn(email, (await there.link.requestCode(email)).codigo);
+    const tokens = new Map();
+    const opts = { sesion, pc: here.config.pcId, getToken: (pc) => tokens.get(pc) ?? null, saveToken: (pc, t) => (t ? tokens.set(pc, t) : tokens.delete(pc)) };
+    const before = panelHits.length;
+    const runs = await there.link.floorRequest({ ...opts, ruta: "/api/runs" });
+    assert.deepEqual([runs.status, runs.body.items[0].status], [200, "waiting_approval"]);
+    // Lo que guardó: su token y la clave pública de la otra PC, que queda fija
+    assert.deepEqual(Object.keys(JSON.parse(tokens.get(here.config.pcId))), ["t", "k"]);
+    assert.equal(JSON.parse(tokens.get(here.config.pcId)).k, here.keys.pub);
+    const visor = here.link.status().celulares.find((c) => c.visor);
+    assert.deepEqual([visor.cifrado, visor.codigoSeguridad], [true, e2e.safetyCode(here.keys.pub, there.keys.pub)]);
+    // Dirigir también va cifrado, y lo que no está en la lista vuelve rechazado (cifrado) sin llegar al panel
+    const approved = await there.link.floorRequest({ ...opts, ruta: "/api/runs/20261010-0faa", metodo: "POST", cuerpo: { action: "approve" } });
+    assert.equal(approved.status, 200);
+    assert.deepEqual(JSON.parse(panelHits.slice(before).find((h) => h.method === "POST").body), { action: "approve" });
+    // Con ese token ya no se puede pedir sin cifrar
+    const raw = await fetch(`${BRIDGE}/celular/pedido?pc=${here.config.pcId}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${JSON.parse(tokens.get(here.config.pcId)).t}` }, body: JSON.stringify({ metodo: "GET", ruta: "/api/runs" }) });
+    assert.equal(raw.status, 426);
+  } finally {
+    here.link.stop();
+    there.link.stop();
+  }
+});

@@ -1,5 +1,6 @@
 const os = require("node:os");
 const path = require("node:path");
+const e2e = require("./e2e.cjs");
 
 /**
  * Conexión de opensoma con el puente de opensoma (para la app del celular). opensoma se conecta hacia afuera por
@@ -14,6 +15,13 @@ const path = require("node:path");
  * celular (`allowedRemote`) y según el **permiso** de quien pide: mirar, lanzar, aprobar o administrar. El puente dice
  * quién pide; qué se le deja lo decide esta PC. Otra PC de la misma cuenta es la misma persona: puede todo lo de esa
  * lista. Un miembro que ya no está en la organización no puede nada, ni mirar.
+ *
+ * **Cifrado de punta a punta** (`e2e.cjs`): si el celular (o la otra PC) tiene clave, lo que pide y lo que se le
+ * contesta va cifrado entre las dos puntas; el puente lo transporta sin leerlo. La clave de cada dispositivo queda
+ * **fija** en esta PC la primera vez que se ve (`trust`): si después el puente informa otra, no se le contesta. Un
+ * dispositivo con clave ya no puede pedir sin cifrar (el puente no puede «bajarlo» a texto plano). Cada pedido lleva
+ * su hora y no se acepta dos veces. Los vínculos de antes, sin clave, siguen andando sin cifrar hasta que la app se
+ * actualiza.
  *
  * **Novedades**: cuando esta PC cambia el tablero del proyecto, avisa por el puente (`announce`) y las otras lo
  * vuelven a leer (`onNews`). El aviso no lleva contenido.
@@ -129,6 +137,14 @@ function allowed(method, route, body) {
   return "Método no permitido";
 }
 
+/** Dónde quedan fijas las claves de los dispositivos, si quien usa esto no da dónde guardarlas (las pruebas). */
+function memoryTrust() {
+  const m = new Map();
+  return { get: (id) => m.get(id) ?? null, set: (id, v) => (v ? m.set(id, v) : m.delete(id)) };
+}
+/** Cuánto puede atrasar o adelantar el reloj de quien pide, y cuánto se recuerda un pedido para no aceptarlo dos veces. */
+const CLOCK_SKEW_MS = 5 * 60_000;
+
 /**
  * @param {{
  *   getPanel: () => ({ url: string, projectRoot: string } | null),
@@ -141,10 +157,12 @@ function allowed(method, route, body) {
  *   getSession?: () => string | null,
  *   health?: () => object,
  *   onNews?: (n: { tema: string, proyecto: string | null }) => void,
+ *   getKeys?: () => ({ pub: string, sec: string } | null),
+ *   trust?: { get: (id: string) => ({ clave: string, qr: boolean } | null), set: (id: string, v: { clave: string, qr: boolean } | null) => void },
  *   WebSocketImpl?: typeof WebSocket, fetchImpl?: typeof fetch, log?: (s: string) => void,
  * }} deps
  */
-function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
+function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
   let ws = null;
   let state = "desconectado"; // desconectado | conectando | conectado | error
   let lastError = null;
@@ -166,9 +184,41 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     }
   };
 
+  /** El secreto del código QR vigente: con él se comprueba que la clave del celular que se vincula es la suya. */
+  let pairingSecret = null;
+  /** Los pedidos cifrados ya atendidos (por su número de un solo uso): el mismo no se atiende dos veces. */
+  const seen = new Map();
+
+  /**
+   * Deja fija la clave de cada dispositivo la primera vez que se la ve, y olvida las de los que ya no están. Si llega
+   * con la firma del QR vigente, queda como comprobada.
+   */
+  function pinKeys() {
+    for (const p of phones) {
+      if (!e2e.isKey(p.clave) || trust.get(p.id)) continue;
+      const qr = Boolean(pairingSecret && Date.now() < pairingSecret.vence && p.firma && e2e.verify(pairingSecret.secreto, p.firma, p.clave));
+      if (qr) pairingSecret = null; // un solo uso
+      trust.set(p.id, { clave: p.clave, qr });
+    }
+  }
+  /** La clave fija de un dispositivo, o por qué no se le puede contestar. null: no tiene (vínculo de antes, sin cifrar). */
+  function deviceKey(id) {
+    const pinned = trust.get(String(id ?? ""));
+    if (!pinned) return { clave: null };
+    const now = phones.find((p) => p.id === id);
+    if (now?.clave && now.clave !== pinned.clave) return { error: "La clave de este dispositivo cambió: desvinculalo en opensoma y vinculalo de nuevo" };
+    return { clave: pinned.clave };
+  }
+
   function status() {
     const c = getConfig();
-    return { estado: state, error: lastError, puente: c.url, oficial: Boolean(c.oficial), pcId: c.pcId, celulares: phones, cuenta: account };
+    const keys = getKeys();
+    // Lo que ve la pantalla de cada dispositivo: si va cifrado, si su clave se comprobó con el QR y su código de seguridad
+    const celulares = phones.map(({ clave: _c, firma: _f, ...p }) => {
+      const pinned = trust.get(p.id);
+      return { ...p, cifrado: Boolean(pinned && keys), ...(pinned && keys ? { comprobado: pinned.qr, codigoSeguridad: e2e.safetyCode(keys.pub, pinned.clave) } : {}) };
+    });
+    return { estado: state, error: lastError, puente: c.url, oficial: Boolean(c.oficial), pcId: c.pcId, celulares, cuenta: account, cifrado: Boolean(keys) };
   }
 
   function send(msg) {
@@ -177,7 +227,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
 
   function hello() {
     const panel = getPanel();
-    send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null });
+    send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null, clave: getKeys()?.pub ?? null });
   }
 
   // La organización de esta cuenta (quién tiene qué permiso), recordada un minuto para no preguntarle al puente por
@@ -203,8 +253,29 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     return find(await organization()) ?? find(await organization(true));
   }
 
-  async function answer(msg) {
-    const reply = (status, cuerpo) => send({ tipo: "respuesta", id: msg.id, status, cuerpo });
+  async function answer(wire) {
+    const plainReply = (status, cuerpo) => send({ tipo: "respuesta", id: wire.id, status, cuerpo });
+    // Cifrado de punta a punta: el pedido se abre con la clave fija de ese dispositivo y la respuesta se le cifra a él
+    const keys = getKeys();
+    const device = deviceKey(wire.celular);
+    if (device.error) return plainReply(403, { error: device.error });
+    let msg = wire;
+    let reply = plainReply;
+    if (wire.cifrado) {
+      const plain = keys && device.clave ? e2e.open(wire.cifrado, device.clave, keys.sec) : undefined;
+      if (!plain || typeof plain !== "object") return plainReply(400, { error: "No se pudo abrir el pedido cifrado: vinculá de nuevo este dispositivo" });
+      // Ni viejo ni repetido: un pedido guardado en el camino no se puede volver a mandar
+      const now = Date.now();
+      for (const [n, at] of seen) if (now - at > 2 * CLOCK_SKEW_MS) seen.delete(n);
+      if (typeof plain.t !== "number" || Math.abs(now - plain.t) > CLOCK_SKEW_MS) return plainReply(400, { error: "El pedido llegó con una hora que no sirve: revisá la fecha y la hora del dispositivo" });
+      if (seen.has(wire.cifrado.n)) return plainReply(409, { error: "Ese pedido ya se atendió" });
+      seen.set(wire.cifrado.n, now);
+      msg = { ...wire, metodo: plain.metodo, ruta: plain.ruta, cuerpo: plain.cuerpo ?? null };
+      // La respuesta nombra el pedido que contesta (`re`): no se puede cruzar con la de otro
+      reply = (status, cuerpo) => send({ tipo: "respuesta", id: wire.id, status: 200, cifrado: e2e.seal({ status, cuerpo, re: wire.cifrado.n }, device.clave, keys.sec) });
+    } else if (device.clave) {
+      return plainReply(426, { error: "Este vínculo va cifrado: actualizá la app, o vinculá de nuevo este dispositivo" });
+    }
     // Otra PC (visor): su propia lista cerrada, según el permiso de quien pide
     const why = msg.visor ? allowedRemote(msg.metodo, msg.ruta, msg.cuerpo, await permissionOf(msg.miembro ?? null)) : allowed(msg.metodo, msg.ruta, msg.cuerpo);
     if (why) return reply(403, { error: why });
@@ -294,6 +365,7 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
     if (msg.tipo === "bienvenida" || msg.tipo === "celulares") phones = msg.celulares ?? [];
     if (msg.tipo === "bienvenida" || msg.tipo === "cuenta") account = msg.cuenta ?? msg.email ?? null;
     if (msg.tipo === "vinculado") phones = [...phones.filter((p) => p.id !== msg.celular.id), msg.celular];
+    if (["bienvenida", "celulares", "vinculado"].includes(msg.tipo)) pinKeys();
     const w = waiting.get(msg.tipo);
     if (w?.length) w.shift()(msg);
     if (["bienvenida", "celulares", "vinculado", "cuenta"].includes(msg.tipo)) emit();
@@ -431,10 +503,15 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       send({ tipo: "pedir-codigo" });
       const m = await got;
       const c = getConfig();
-      return { codigo: m.codigo, vence: m.vence, puente: c.url, pcId: c.pcId };
+      // Para el QR: la clave pública de esta PC y un secreto de un solo uso que no pasa por el puente. Con ellos el
+      // celular le cifra a esta PC y prueba que su clave es la suya, aunque el puente quisiera cambiarlas.
+      const keys = getKeys();
+      pairingSecret = keys ? { secreto: e2e.newSecret(), vence: m.vence } : null;
+      return { codigo: m.codigo, vence: m.vence, puente: c.url, pcId: c.pcId, ...(keys ? { clave: keys.pub, secreto: pairingSecret.secreto } : {}) };
     },
     unlink(phoneId) {
       send({ tipo: "desvincular", celular: String(phoneId) });
+      trust.set(String(phoneId), null);
     },
     /**
      * Las otras PCs de la cuenta (los «pisos»), con su estado: `{ id, nombre, proyecto, enLinea }`. Sin cuenta, ninguna.
@@ -476,18 +553,27 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       const method = String(metodo).toUpperCase();
       const why = allowedRemote(method, ruta, cuerpo, "administrar");
       if (why) return { status: 403, body: { error: why } };
+      const keys = getKeys();
       for (let attempt = 0; attempt < 2; attempt++) {
-        let token = getToken(pc);
-        if (!token) {
-          const link = await bridgeCall("/cuenta/vincular", { body: { pc }, token: sesion });
+        // Lo guardado es el token y, si la otra PC cifra, su clave pública (queda fija desde que se vinculó)
+        let saved = parseSaved(getToken(pc));
+        if (!saved) {
+          const link = await bridgeCall("/cuenta/vincular", { body: { pc, ...(keys ? { clave: keys.pub } : {}) }, token: sesion });
           if (link.status !== 200 || !link.data.token) return { status: link.status, body: link.data };
-          token = link.data.token;
-          saveToken(pc, token);
+          saved = { t: link.data.token, k: keys && e2e.isKey(link.data.clavePc) ? link.data.clavePc : null };
+          saveToken(pc, saved.k ? JSON.stringify(saved) : saved.t);
         }
-        const r = await bridgeCall(`/celular/pedido?pc=${encodeURIComponent(pc)}`, { body: { metodo: method, ruta, ...(method === "GET" ? {} : { cuerpo }) }, token });
+        const request = { metodo: method, ruta, ...(method === "GET" ? {} : { cuerpo }) };
+        const sealed = saved.k && keys ? e2e.seal({ t: Date.now(), ...request }, saved.k, keys.sec) : null;
+        const r = await bridgeCall(`/celular/pedido?pc=${encodeURIComponent(pc)}`, { body: sealed ? { cifrado: sealed } : request, token: saved.t });
         if (r.status === 401 && attempt === 0) {
           saveToken(pc, null);
           continue;
+        }
+        if (sealed && r.data?.cifrado) {
+          const plain = e2e.open(r.data.cifrado, saved.k, keys.sec);
+          if (!plain || plain.re !== sealed.n) return { status: 502, body: { error: "No se pudo abrir la respuesta de la otra PC: desvinculala y probá de nuevo" } };
+          return { status: Number(plain.status) || 200, body: plain.cuerpo ?? null };
         }
         return { status: r.status, body: r.data };
       }
@@ -502,6 +588,18 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
       send({ tipo: "aviso", titulo: `${pc} · ${n.title}`, texto: n.body, datos: { corrida: n.runId ?? null, tipo: n.kind ?? null, consulta: n.question ?? null, proyecto: n.project ?? null, proyectoNombre: n.projectName ?? null, pc: getConfig().pcId, pcNombre: pc } });
     },
   };
+}
+
+/** Lo que se guardó de otra PC al vincularse: el token solo (vínculo de antes) o `{ t: token, k: su clave pública }`. */
+function parseSaved(v) {
+  if (!v) return null;
+  try {
+    const d = JSON.parse(v);
+    if (d && typeof d.t === "string") return { t: d.t, k: e2e.isKey(d.k) ? d.k : null };
+  } catch {
+    /* es el token solo */
+  }
+  return { t: String(v), k: null };
 }
 
 module.exports = { createMobileLink, allowed, allowedRemote, PERMISSIONS };

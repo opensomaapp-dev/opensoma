@@ -74,6 +74,7 @@ function sendPanelTokens(ses) {
 const { createTerminals } = require("./lib/terminals.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
+const { newKeys: newE2eKeys } = require("./lib/e2e.cjs");
 const { startDictation } = require("./lib/dictation.cjs");
 const { queryAgents, cachedQuery } = require("./lib/agents.cjs");
 const { createProjectPanels, projectId } = require("./lib/project-panels.cjs");
@@ -121,6 +122,23 @@ function mobileConfig() {
   }
   const url = c.url || DEFAULT_PUENTE;
   return { url, oficial: Boolean(url) && url === DEFAULT_PUENTE, pcId: c.pcId, secret: unseal(c.secret), sesion: c.sesion ? unseal(c.sesion) : null };
+}
+/**
+ * El par de claves de esta PC para el cifrado de punta a punta (se crea la primera vez). La privada queda cifrada con
+ * la protección del sistema, como el secreto de la PC; se recuerda en memoria para no descifrarla en cada pedido.
+ */
+let pcKeysCache = null;
+function pcKeys() {
+  if (pcKeysCache) return pcKeysCache;
+  try {
+    const f = readMobileFile();
+    if (f.claves?.pub && f.claves?.sec) return (pcKeysCache = { pub: f.claves.pub, sec: unseal(f.claves.sec) });
+    const k = newE2eKeys();
+    saveMobileConfig({ ...f, claves: { pub: k.pub, sec: seal(k.sec) } });
+    return (pcKeysCache = k);
+  } catch {
+    return null; // sin claves no se cifra: los vínculos siguen andando como antes
+  }
 }
 function readMobileFile() {
   try {
@@ -180,6 +198,18 @@ const mobile = createMobileLink({
   projectsRoot,
   createProject: createProjectFromPhone,
   getSession: () => mobileConfig().sesion ?? null,
+  // Cifrado de punta a punta: el par de claves de esta PC y las claves fijas de los dispositivos vinculados
+  getKeys: pcKeys,
+  trust: {
+    get: (id) => readMobileFile().confianza?.[id] ?? null,
+    set: (id, v) => {
+      const f = readMobileFile();
+      const confianza = { ...(f.confianza ?? {}) };
+      if (v) confianza[id] = v;
+      else delete confianza[id];
+      saveMobileConfig({ ...f, confianza });
+    },
+  },
   // El estado de esta PC, para la pantalla Pisos de las otras
   health: () => ({ version: app.getVersion(), sistema: process.platform }),
   // Otra PC cambió algo (el tablero del proyecto): que el panel lo vuelva a leer

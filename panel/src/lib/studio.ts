@@ -48,14 +48,20 @@ export type MobileStatus = {
   oficial: boolean;
   pcId: string;
   /** Los vinculados: celulares y, con `visor`, otras PCs de la cuenta que miran las sesiones de esta (solo leer) */
-  celulares: { id: string; nombre: string; desde: string; visor?: boolean }[];
+  /**
+   * `cifrado`: lo que pide y lo que se le contesta va cifrado de punta a punta · `comprobado`: su clave se comprobó con
+   * el código QR · `codigoSeguridad`: para comparar con el que muestra ese dispositivo · `miembro`: de quién es, si es
+   * la PC de otra persona de la organización
+   */
+  celulares: { id: string; nombre: string; desde: string; visor?: boolean; miembro?: string; cifrado?: boolean; comprobado?: boolean; codigoSeguridad?: string | null }[];
   /** Email de la cuenta de opensoma con la que entró esta PC */
   cuenta: string | null;
 };
 export type StudioMobile = {
   estado: () => Promise<MobileStatus>;
   configurar: (url: string) => Promise<MobileStatus>;
-  codigo: () => Promise<{ codigo: string; vence: number; puente: string; pcId: string }>;
+  /** `clave` y `secreto`: la clave pública de esta PC y un secreto de un solo uso, para el cifrado (van en el QR) */
+  codigo: () => Promise<{ codigo: string; vence: number; puente: string; pcId: string; clave?: string; secreto?: string }>;
   desvincular: (id: string) => Promise<boolean>;
   pedirCodigo: (email: string) => Promise<{ ok: boolean; vence: number }>;
   entrar: (email: string, codigo: string) => Promise<MobileStatus>;

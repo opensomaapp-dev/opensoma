@@ -307,3 +307,50 @@ test("otra PC de la misma cuenta se vincula como visor que puede operar (qué, l
   assert.equal((await pending).status, 200);
   for (const p of [a, b]) p.ws.close();
 });
+
+test("cifrado de punta a punta: el puente reparte las claves públicas y pasa lo cifrado sin leerlo", { timeout: 90_000 }, async () => {
+  const id = randomBytes(10).toString("hex");
+  const pc = await connectPc(randomBytes(32).toString("hex"), id);
+  // Las claves son 32 bytes en base64; acá no importa que sean de verdad (el puente no las usa)
+  const key = () => randomBytes(32).toString("base64");
+  const pcKey = key();
+  pc.send({ tipo: "hola", nombre: "PC cifrada", proyecto: "x", clave: pcKey });
+  await pc.next("bienvenida");
+  const call = (path, token, body) =>
+    fetch(`${BASE}${path}?pc=${id}`, { method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  // Al vincularse, el celular deja su clave pública (y su firma del QR) y recibe la de la PC
+  pc.send({ tipo: "pedir-codigo" });
+  const { codigo } = await pc.next("codigo");
+  const phoneKey = key();
+  const firma = { n: randomBytes(24).toString("base64"), c: randomBytes(48).toString("base64") };
+  const paired = await (await call("/celular/vincular", null, { codigo, nombre: "Pixel", clave: phoneKey, firma })).json();
+  assert.equal(paired.clavePc, pcKey);
+  const linked = (await pc.next("vinculado")).celular;
+  assert.deepEqual([linked.clave, linked.firma], [phoneKey, firma], "la PC recibe la clave y la firma: ella la comprueba");
+  assert.equal((await (await call("/celular/estado", paired.token)).json()).clavePc, pcKey);
+
+  // Un pedido cifrado pasa tal cual, y la respuesta cifrada vuelve tal cual
+  const cifrado = { n: randomBytes(24).toString("base64"), c: randomBytes(200).toString("base64") };
+  const pending = call("/celular/pedido", paired.token, { cifrado });
+  const req = await pc.next("pedido");
+  assert.deepEqual([req.cifrado, req.metodo, req.ruta, req.cuerpo, req.celular], [cifrado, undefined, undefined, undefined, linked.id], "el puente no ve qué se pide");
+  const answer = { n: randomBytes(24).toString("base64"), c: randomBytes(300).toString("base64") };
+  pc.send({ tipo: "respuesta", id: req.id, status: 200, cifrado: answer });
+  const res = await pending;
+  assert.deepEqual([res.status, await res.json()], [200, { cifrado: answer }]);
+  // Algo con forma de cifrado pero roto no pasa como cifrado: es un pedido inválido
+  assert.equal((await call("/celular/pedido", paired.token, { cifrado: { n: "corto", c: "x" } })).status, 400);
+
+  // Un vínculo de antes sube su clave una vez; después no se puede cambiar
+  pc.send({ tipo: "pedir-codigo" });
+  const second = await (await call("/celular/vincular", null, { codigo: (await pc.next("codigo")).codigo, nombre: "Viejo" })).json();
+  assert.equal((await pc.next("vinculado")).celular.clave, undefined);
+  assert.equal((await call("/celular/clave", second.token, { clave: "no es una clave" })).status, 400);
+  const oldKey = key();
+  assert.deepEqual(await (await call("/celular/clave", second.token, { clave: oldKey })).json(), { ok: true, clavePc: pcKey });
+  assert.ok((await pc.next("celulares")).celulares.some((c) => c.nombre === "Viejo" && c.clave === oldKey));
+  assert.equal((await call("/celular/clave", second.token, { clave: oldKey })).status, 200, "la misma, de nuevo: no pasa nada");
+  assert.equal((await call("/celular/clave", second.token, { clave: key() })).status, 409);
+  pc.ws.close();
+});

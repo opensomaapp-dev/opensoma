@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { safetyCode } from '@/lib/e2e';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,6 +81,14 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
                     </Row>
                     <T kind="faint" numberOfLines={1}>
                       {(s && s !== 'error' ? s.proyecto : null) ?? l.proyecto ?? 'Sin proyecto abierto'}
+                    </T>
+                    {/* El cifrado de punta a punta de este vínculo: comprobado por QR, o su código para comparar con opensoma */}
+                    <T kind="faint" numberOfLines={1}>
+                      {l.claves && l.clavePc
+                        ? l.comprobado
+                          ? 'Cifrado de punta a punta · comprobado'
+                          : `Cifrado de punta a punta · código ${safetyCode(l.claves.pub, l.clavePc) ?? '—'}`
+                        : 'Sin cifrar todavía (esa PC tiene una versión anterior)'}
                     </T>
                   </View>
                   {selected ? <Ionicons name="checkmark-circle" size={22} color="#b9b0ff" /> : null}

@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { isKey, newKeys } from './e2e';
 import { secure, type Link } from './link';
 
 /**
@@ -58,8 +59,11 @@ export const listPcs = (a: Account) => call<{ pcs: AccountPc[] }>(a.puente, '/cu
 
 /** Se vincula a una PC de la cuenta: la PC le da un token propio (como con el código QR). */
 export async function linkPc(a: Account, pc: AccountPc): Promise<Link> {
-  const r = await call<{ token: string; celular: string; pc: string | null; proyecto: string | null }>(a.puente, '/cuenta/vincular', { pc: pc.id }, a.sesion);
-  return { puente: a.puente, pc: pc.id, token: r.token, pcNombre: r.pc ?? pc.nombre, proyecto: r.proyecto ?? pc.proyecto, celular: r.celular };
+  // Con su par de claves para esa PC (cifrado de punta a punta). Acá la clave de la PC llega por el puente: el código
+  // de seguridad del vínculo sirve para comprobar que no la cambiaron
+  const claves = newKeys();
+  const r = await call<{ token: string; celular: string; pc: string | null; proyecto: string | null; clavePc?: string | null }>(a.puente, '/cuenta/vincular', { pc: pc.id, clave: claves.pub }, a.sesion);
+  return { puente: a.puente, pc: pc.id, token: r.token, pcNombre: r.pc ?? pc.nombre, proyecto: r.proyecto ?? pc.proyecto, celular: r.celular, ...(isKey(r.clavePc) ? { claves, clavePc: r.clavePc, comprobado: false } : {}) };
 }
 
 export async function signOutAccount(a: Account) {

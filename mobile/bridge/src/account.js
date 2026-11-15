@@ -210,7 +210,8 @@ export class Cuenta {
    */
   async linkPhone(req, session) {
     if (!["celular", "pc"].includes(session.tipo)) return json({ error: "Solo un celular u otra PC se vinculan a una PC" }, 400);
-    const { pc, push } = await req.json().catch(() => ({}));
+    // `clave`: la clave pública de quien se vincula (cifrado de punta a punta); el puente solo la reparte
+    const { pc, push, clave } = await req.json().catch(() => ({}));
     const pcs = (await this.state.storage.get("pcs")) ?? [];
     const visor = session.tipo === "pc";
     if (visor && session.pc === pc) return json({ error: "Una PC no se vincula consigo misma" }, 400);
@@ -221,13 +222,13 @@ export class Cuenta {
       if (!owner) return json({ error: "Esa PC no es de tu cuenta" }, 403);
       const res = await this.account(await accountIdFor(owner.de)).fetch("https://interno/interno/vincular-miembro", {
         method: "POST",
-        body: JSON.stringify({ pc, org: await this.state.storage.get("orgDe"), miembro: me?.email ?? null, nombre: session.nombre || "PC" }),
+        body: JSON.stringify({ pc, org: await this.state.storage.get("orgDe"), miembro: me?.email ?? null, nombre: session.nombre || "PC", clave }),
       });
       return json(await res.json(), res.status);
     }
     const res = await this.hub(pc).fetch("https://interno/interno/celular", {
       method: "POST",
-      body: JSON.stringify({ cuenta: me?.id, nombre: session.nombre || (visor ? "PC" : "Celular"), push: visor ? null : (push ?? null), visor, ...(visor ? { opera: true } : {}) }),
+      body: JSON.stringify({ cuenta: me?.id, nombre: session.nombre || (visor ? "PC" : "Celular"), push: visor ? null : (push ?? null), visor, ...(visor ? { opera: true } : {}), clave }),
     });
     return json(await res.json(), res.status);
   }
@@ -356,7 +357,7 @@ export class Cuenta {
       if (!pcs.some((p) => p.id === body.pc)) return json({ error: "Esa PC no es de tu organización" }, 403);
       const res = await this.hub(body.pc).fetch("https://interno/interno/celular", {
         method: "POST",
-        body: JSON.stringify({ cuenta: me.id, nombre: body.nombre, push: null, visor: true, opera: true, miembro: body.miembro }),
+        body: JSON.stringify({ cuenta: me.id, nombre: body.nombre, push: null, visor: true, opera: true, miembro: body.miembro, clave: body.clave }),
       });
       return json(await res.json(), res.status);
     }
