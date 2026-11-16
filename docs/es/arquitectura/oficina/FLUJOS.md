@@ -309,7 +309,9 @@ Trae el número de vuelta (`attempt`) y el motivo (`text`). Hay un tope de vuelt
 **Qué pasa:** un agente necesita una definición de otro rol: el motor le pregunta y vuelve con la respuesta. Cuando
 un revisor y quien hace el trabajo no se ponen de acuerdo, opensoma le pregunta al líder (`from: "opensoma"`) y él
 decide.
-**Hoy ✅🔧:** quien pregunta camina al lado del puesto del otro, espera y vuelve; el otro dice "Respondo…".
+**Hoy ✅:** quien pregunta **se queda en su puesto** hasta que le contestan: la pregunta viaja por el tubo del techo,
+los dos se ven por la videollamada de sus pantallas y, mientras espera, no se va a cargar (`waitingAnswer`). Si
+estaba lejos de su puesto, vuelve a esperar ahí. El otro dice "Respondo…".
 **Propuesta:**
 1. Pregunta normal: quien pregunta va al puesto del otro con un globito "?" y la primera línea de la pregunta. El que
    responde gira hacia él; su globito muestra el comienzo de la respuesta. Vuelven a lo suyo. (Casi como hoy.)
@@ -318,8 +320,8 @@ decide.
    vuelve a su puesto.
 
 ❓ **Decidí — preguntas entre roles:**
-- [SI] A. Quien pregunta va al puesto del otro y vuelve al suyo; un arbitraje lo decide el líder en su puesto
-  (cambiado al probar: la mesa es solo de Vos).
+- [SI] A. Quien pregunta se queda en su puesto hasta que le contestan (la pregunta va por el tubo); un arbitraje lo
+  decide el líder en su puesto (cambiado al probar: antes caminaba al puesto del otro; la mesa es solo de Vos).
 - [ ] B. Las dos partes van a la mesa holográfica (todas las preguntas son una mini reunión).
 
 ### F10 · Consultas para vos (`person_question`, `person_answer`)
@@ -702,7 +704,7 @@ documentador, que se queda sin cupo antes de su turno.
 | `activity` | F6 | ✅ pantallas del puesto, la terminal, el mapa del código |
 | *(paso de A termina + paso de B empieza en la misma tarea)* | F7 | ✅ lleva el cubo caminando o por el tubo de luz |
 | `handoff` | F8 | ✅ cubo naranja (caminando o por el tubo), «Vuelta N», ↺ en la tarjeta |
-| `question`, `answer`, `question_to_return` | F9 | ✅ va al puesto del otro o manda la cápsula «?» por el tubo |
+| `question`, `answer`, `question_to_return` | F9 | ✅ quien pregunta espera en su puesto; la cápsula «?» va por el tubo |
 | `person_question`, `person_answer` | F10 | ✅ mano levantada, burbuja en tu puerta, Vos lleva la respuesta; si espera mucho, va por un café |
 | `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ la plaquita gira y, con una de respaldo, el robot pasa por el teletransportador; sin cupo, la reserva del panel de consumo se vacía, luz violeta y, si espera mucho, va por un café |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack y dron, la vuelta grande al final |

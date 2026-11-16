@@ -149,7 +149,8 @@ pantalla, con los controles en una barra arriba.
 - Sobre el robot late un ícono: «?» sobre quien preguntó y espera, «↺» con el número de vuelta sobre quien corrige.
 - Cuando se resuelve, el hilo se pone verde y se desvanece. En el momento en que llega, del piso del puesto que la
   recibe sale una onda de luz y sus pantallas parpadean en ese color.
-- En una **pregunta entre roles**, quien pregunta va al puesto del otro y vuelve al suyo.
+- En una **pregunta entre roles**, quien pregunta se queda en su puesto hasta que le contestan: la pregunta viaja por
+  el tubo del techo y los dos se ven en sus pantallas.
 - Los pases y las consultas entre robots también viajan por los **tubos de luz** del techo: una cápsula brillante sale
   del puesto de quien la manda, cruza en arco por arriba y baja en el de quien la recibe (cian con «?» si es una
   consulta, del color del cubo si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en

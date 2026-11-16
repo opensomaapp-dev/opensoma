@@ -325,7 +325,9 @@ number (`attempt`) and the reason (`text`). There is a cap of rounds per task (3
 **What happens:** an agent needs a definition from another role: the engine asks it and comes back with the answer.
 When a reviewer and whoever does the work do not agree, opensoma asks the lead (`from: "opensoma"`) and the lead
 decides.
-**Today ✅🔧:** whoever asks walks next to the other's workstation, waits and comes back; the other says "Respondo…" (I'm
+**Today ✅:** whoever asks **stays at its workstation** until it is answered: the question travels through the ceiling
+tube, the two see each other on the video call of their screens and, while it waits, it does not go to charge
+(`waitingAnswer`). If it was away from its workstation, it goes back to wait there. The other says "Respondo…" (I'm
 answering…).
 **Proposal:**
 1. Normal question: whoever asks goes to the other's workstation with a "?" bubble and the first line of the question.
@@ -336,8 +338,9 @@ answering…).
    (`answer`), its bubble says the decision and each one goes back to its workstation.
 
 ❓ **Decide — questions between roles:**
-- [YES] A. Whoever asks goes to the other's workstation and goes back to its own; an arbitration is decided by the lead
-  at its workstation (changed when testing: the table is only for You).
+- [YES] A. Whoever asks stays at its workstation until it is answered (the question goes through the tube); an
+  arbitration is decided by the lead at its workstation (changed when testing: it used to walk to the other's
+  workstation; the table is only for You).
 - [ ] B. Both parties go to the holographic table (every question is a mini meeting).
 
 ### F10 · Questions for you (`person_question`, `person_answer`)
@@ -732,7 +735,7 @@ quota before its turn.
 | `activity` | F6 | ✅ the workstation's screens, the terminal, the code map |
 | *(A's step ends + B's step starts on the same task)* | F7 | ✅ carries the cube walking or through the light tube |
 | `handoff` | F8 | ✅ orange cube (walking or through the tube), «Vuelta N», ↺ on the card |
-| `question`, `answer`, `question_to_return` | F9 | ✅ goes to the other's workstation or sends the «?» capsule through the tube |
+| `question`, `answer`, `question_to_return` | F9 | ✅ whoever asks waits at its workstation; the «?» capsule goes through the tube |
 | `person_question`, `person_answer` | F10 | ✅ hand raised, bubble at your door, You take the answer; if it waits a long time, it goes for a coffee |
 | `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ the plate spins and, with a fallback one, the robot goes through the teleporter; without quota, the usage panel's reserve empties, violet light and, if it waits a long time, it goes for a coffee |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack and drone, the big lap at the end |

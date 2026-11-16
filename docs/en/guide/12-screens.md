@@ -155,7 +155,8 @@ with the controls in a bar at the top.
 - An icon pulses over the robot: «?» over whoever asked and waits, «↺» with the round number over whoever fixes.
 - When it is solved, the thread turns green and fades out. At the moment it arrives, a wave of light comes out of the
   floor of the receiving workstation and its screens blink in that color.
-- In a **question between roles**, whoever asks goes to the other's workstation and goes back to its own.
+- In a **question between roles**, whoever asks stays at its workstation until it is answered: the question travels
+  through the ceiling tube and the two see each other on their screens.
 - Hand-offs and questions between robots also travel through the ceiling's **light tubes**: a bright capsule leaves the
   sender's workstation, crosses in an arc above and lands on the receiver's (cyan with «?» if it is a question, the
   cube's color if it is a task or a send-back). It goes through the tube when the sender is busy with something else

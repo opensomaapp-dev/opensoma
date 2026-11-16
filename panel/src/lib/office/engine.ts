@@ -1176,6 +1176,11 @@ function canWalk(a: Actor, task: string | null = null): boolean {
   return a.state !== "door";
 }
 
+/** ¿Este robot hizo una consulta a otro rol y todavía no le contestaron? Mientras tanto la espera en su puesto. */
+function waitingAnswer(world: OfficeWorld, a: Actor): boolean {
+  return Boolean(world.links?.some((l) => l.kind === "question" && l.done === null && l.from === a.role));
+}
+
 /** Una copia en paralelo sin nada que hacer se desvanece un rato después (su puesto queda apagado). */
 function restAfter(a: Actor): PlanStep[] {
   // (Trabada no: se queda con su "!" para que se vea dónde está el problema)
@@ -1786,14 +1791,16 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         if (a && !people.includes(a)) people.unshift(a);
         if (a) say(world, a, `? ${text ?? L`Pregunta para ${to}`}`, "info", 6000);
       }
-      // F9: quien pregunta va al puesto del otro, le pregunta y vuelve al suyo (la mesa es solo de Vos). En un
-      // arbitraje, decide el líder en su puesto
+      // F9: quien pregunta **se queda en su puesto** hasta que le contesten (se ven por la videollamada de las
+      // pantallas, y mientras tanto no se va a cargar: ver `waitingAnswer`); la pregunta viaja por el tubo del techo y
+      // el otro la lee en el suyo. Si estaba lejos de su puesto, vuelve a esperar ahí. En un arbitraje, decide el
+      // líder en su puesto
       const asker = from === "opensoma" ? null : people[0];
-      // Una consulta rápida: la pregunta sale por el tubo del techo y el otro la lee en su puesto
-      if (b && asker && asker !== b && byTube(world, asker, b, task)) sendTube(world, asker, b, "question", "Dejame ver…");
-      else if (b && asker && asker !== b && canWalk(asker, task)) {
-        const seat = world.desks[b.desk].seat;
-        go(asker, { kind: "go", to: { x: seat.x + 1, y: seat.y } }, { kind: "sayTo", key: b.key, text: L`Dejame ver…`, tone: "info" }, { kind: "wait", ms: 2500 }, { kind: "home" }, ...restAfter(asker));
+      if (b && asker && asker !== b) {
+        if (asker.desk !== b.desk) sendTube(world, asker, b, "question", "Dejame ver…");
+        else say(world, b, L`Dejame ver…`, "info", 4000);
+        const h = homePoint(world, asker);
+        if (canWalk(asker, task) && Math.hypot(asker.x - h.x, asker.y - h.y) > 0.05) go(asker, { kind: "home" });
       } else if (b && from === "opensoma") say(world, b, L`Decido: ${short(str(ev.text) ?? L`qué hace falta`, 50)}`, "info", 6000);
       break;
     }
@@ -2972,6 +2979,12 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       // (Sentado con `idleSince` infinito: iba a descansar, pero otro movimiento o la puesta al día de una sesión que
       // se abre a la mitad lo dejó en el puesto. Sin esto se quedaba ahí para siempre, quieto como si trabajara)
       const restless = a.idleSince === Number.POSITIVE_INFINITY || world.t - a.idleSince > 9000;
+      // Quien hizo una consulta a otro rol la espera en su puesto: no se va a cargar hasta que le contesten
+      if (waitingAnswer(world, a)) {
+        const h = homePoint(world, a);
+        if (a.state !== "door" && !a.away && Math.hypot(a.x - h.x, a.y - h.y) > 0.05) a.path = route(world, a, h);
+        continue;
+      }
       if (a.state === "idle" && seated && restless && (world.status === "running" || world.status === "waiting_approval")) {
         go(a, { kind: "go", to: chargerOf(world, a) });
         a.idleSince = Number.POSITIVE_INFINITY;
