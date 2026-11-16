@@ -194,6 +194,7 @@
   <div class="titulo-agentes">
     <h2>Agentes que soporta opensoma</h2>
     <span class="contador" id="contador"></span>
+    <button id="agentes-actualizar" class="chico" title="Vuelve a revisar qué herramientas están instaladas y con qué cuenta está cada una">Actualizar</button>
   </div>
   <p class="tenue chico-texto">Cada rol del equipo trabaja en una de estas herramientas. Si a una se le acaba el plan, el paso sigue en otra.
     <strong>Tocá una de las instaladas para usarla por defecto</strong>: con ella trabajan el arquitecto y los chats cuando no elegís otra.
@@ -1739,16 +1740,46 @@
       $("grupos").append(sec);
     }
     marcar();
-    // El estado de cada herramienta tarda un poco (se le pregunta a cada una)
+    // El estado de cada herramienta tarda un poco (se le pregunta a cada una): primero lo recordado, al instante…
     studio.agentesEstado().then((r) => {
-      prefs = r;
-      cargado = true;
-      marcar();
-      // Ya se sabe cuáles están instaladas: el uso de los planes muestra solo esas
-      if (planes) pintarPlanes();
+      ponerEstado(r);
       if (r.defaultTool) cargarModelos(r.defaultTool, r.defaultModel);
+      // …y enseguida una revisión nueva: lo recordado puede ser de antes de iniciar sesión en una herramienta
+      revisarAgentes();
     });
   });
+
+  function ponerEstado(r) {
+    prefs = r;
+    cargado = true;
+    marcar();
+    // Ya se sabe cuáles están instaladas: el uso de los planes muestra solo esas
+    if (planes) pintarPlanes();
+  }
+
+  // Iniciar sesión o cambiar de cuenta en una herramienta pasa por fuera de opensoma (en una terminal y el navegador):
+  // no hay aviso. Por eso se revisa de nuevo cada vez que la persona vuelve a esta ventana, y con el botón.
+  // Revisar tarda (~20 s) y lanza cada herramienta: de a una por vez y no más seguido que cada 20 s.
+  let revisando = false;
+  let revisado = 0;
+  function revisarAgentes(ahora = false) {
+    if (revisando || !cargado || (!ahora && Date.now() - revisado < 20_000)) return;
+    revisando = true;
+    $("agentes-actualizar").disabled = true;
+    $("agentes-actualizar").textContent = tr("Revisando…");
+    studio
+      .agentesEstado(true)
+      .then(ponerEstado)
+      .catch(() => {})
+      .finally(() => {
+        revisando = false;
+        revisado = Date.now();
+        $("agentes-actualizar").disabled = false;
+        $("agentes-actualizar").textContent = tr("Actualizar");
+      });
+  }
+  $("agentes-actualizar").onclick = () => revisarAgentes(true);
+  window.addEventListener("focus", () => revisarAgentes());
 
   studio.recent().then((list) => {
     pintar(list);

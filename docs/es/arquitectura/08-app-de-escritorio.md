@@ -28,6 +28,10 @@ conexión con el celular).
 herramienta, ~20 s) se recuerda en memoria y en disco (`~/.opensoma/cache/studio/`) y se devuelve al instante; pasado
 `maxAgeMs` se renueva por detrás para la próxima vez. `studio:agentes-estado` lo usa (5 min) y le suma las
 preferencias leídas al momento (la herramienta por defecto la elige la persona). `forgetQuery` lo olvida.
+Iniciar sesión o cambiar de cuenta en una herramienta pasa por fuera de opensoma y no avisa: por eso el inicio, después
+de pintar lo recordado, pide una revisión nueva con `{ fresh: true }` (espera la consulta y no usa lo guardado, ni la
+cuenta que el motor recuerda de las herramientas lentas), y la repite cada vez que la ventana vuelve a tener el foco
+(no más seguido que cada 20 s) y con el botón **Actualizar**.
 
 ## Cómo corre el panel
 

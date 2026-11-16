@@ -120,6 +120,8 @@
   "sin equipo": "no team",
   "Quitar de la lista (no borra nada)": "Remove from the list (nothing is deleted)",
   "Quitar": "Remove",
+  "Actualizar": "Refresh",
+  "Vuelve a revisar qué herramientas están instaladas y con qué cuenta está cada una": "Checks again which tools are installed and which account each one is on",
   "Abrir": "Open",
   "Todavía no tiene opensoma: abrilo para prepararlo.": "It doesn't have opensoma yet: open it to set it up.",
   "No se pudo leer su actividad.": "Its activity could not be read.",

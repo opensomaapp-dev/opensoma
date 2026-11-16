@@ -27,6 +27,10 @@ project and adds what a browser cannot do (real terminals, dictation, system not
 remembered in memory and on disk (`~/.opensoma/cache/studio/`) and returned instantly; after `maxAgeMs` it is renewed in
 the background for next time. `studio:agentes-estado` uses it (5 min) and adds the preferences read at the moment (the
 person chooses the default tool). `forgetQuery` forgets it.
+Logging in or switching account in a tool happens outside opensoma and gives no notice: that is why the home screen,
+after painting what was remembered, asks for a new check with `{ fresh: true }` (it waits for the query and uses neither
+the stored result nor the account the engine remembers for slow tools), and repeats it each time the window gets the
+focus back (no more often than every 20 s) and with the **Actualizar** (Refresh) button.
 
 ## How the panel runs
 

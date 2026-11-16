@@ -593,9 +593,12 @@ ipcMain.handle("studio:herramientas", async () => {
 const engineModule = (rel) => import(require("node:url").pathToFileURL(path.join(OPENSOMA_ROOT, "src", ...rel.split("/"))).href);
 // Lo que lanza programas (estado de las herramientas, modelos) corre en otro proceso: la ventana no se congela
 // Revisar cada herramienta tarda ~20 s: se recuerda (también en disco) y se renueva por detrás cada 5 minutos, así el
-// inicio la muestra al instante. La herramienta y el modelo por defecto se leen siempre al momento (los elige la persona)
-ipcMain.handle("studio:agentes-estado", async () => {
-  const base = await cachedQuery("agentes-estado", () => queryAgents(OPENSOMA_ROOT, ["estado"]), { maxAgeMs: 5 * 60_000 });
+// inicio la muestra al instante. La herramienta y el modelo por defecto se leen siempre al momento (los elige la persona).
+// `fresh`: la persona pudo haber iniciado sesión o cambiado de cuenta en una herramienta (eso pasa por fuera de
+// opensoma): se revisa de nuevo y se espera el resultado, sin lo recordado.
+ipcMain.handle("studio:agentes-estado", async (_e, opts) => {
+  const fresh = opts?.fresh === true;
+  const base = await cachedQuery("agentes-estado", () => queryAgents(OPENSOMA_ROOT, fresh ? ["estado", "fresco"] : ["estado"]), { maxAgeMs: 5 * 60_000, fresh });
   try {
     const { readPreferences } = await engineModule("lib/preferences.mjs");
     return { ...base, ...readPreferences() };

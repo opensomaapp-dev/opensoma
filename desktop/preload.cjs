@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld("studio", {
   oficinaMini: (dir, runId) => ipcRenderer.invoke("studio:oficina-mini", { dir, runId }),
   herramientas: () => ipcRenderer.invoke("studio:herramientas"),
   // Agente por defecto: estado de cada herramienta, la elegida y sus modelos
-  agentesEstado: () => ipcRenderer.invoke("studio:agentes-estado"),
+  agentesEstado: (fresh) => ipcRenderer.invoke("studio:agentes-estado", { fresh: fresh === true }),
   agenteDefecto: (tool, model) => ipcRenderer.invoke("studio:agente-defecto", { tool, model }),
   modelos: (tool) => ipcRenderer.invoke("studio:modelos", tool),
   // Consumo de IA, sesiones y tareas de cada proyecto reciente (pantalla de inicio)

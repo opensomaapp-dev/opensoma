@@ -189,7 +189,9 @@ the keychain's.
 opensoma remembers which tools ran **out of usage** (and until what time), **without a session** and how many credits
 they spent in the month. That data is **the account's**: when opensoma sees that the tool has another account (when it
 shows the tools or when it starts a session), it clears it on its own and the new account starts clean. For it to see
-it right away, open **Herramientas** (Tools) or opensoma's home screen: the new account's email appears there.
+it right away, open **Herramientas** (Tools) or opensoma's home screen: the new account's email appears there. The home
+screen checks the tools again by itself when you come back to the opensoma window (it takes about 20 seconds); if it
+did not change, click **Actualizar** (Refresh), above the list of tools.
 
 If it still shows as out of usage or without a session (for example, a tool that does not say which account it uses):
 

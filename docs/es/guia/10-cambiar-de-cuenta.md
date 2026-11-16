@@ -190,7 +190,8 @@ opensoma recuerda qué herramientas se quedaron **sin uso** (y hasta qué hora),
 gastaron en el mes. Esos datos son **de la cuenta** con la que pasaron: cuando opensoma ve que la herramienta tiene
 otra cuenta (al mostrar las herramientas o al arrancar una sesión), los borra solo y la cuenta nueva arranca limpia.
 Para que lo vea enseguida, abrí **Herramientas** o la pantalla de inicio de opensoma: ahí aparece el correo de la cuenta
-nueva.
+nueva. El inicio vuelve a revisar las herramientas solo cuando volvés a la ventana de opensoma (tarda unos 20 segundos);
+si no cambió, tocá **Actualizar**, arriba de la lista de herramientas.
 
 Si igual sigue figurando sin uso o sin sesión (por ejemplo, una herramienta que no dice con qué cuenta está):
 
