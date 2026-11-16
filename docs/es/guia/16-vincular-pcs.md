@@ -229,13 +229,22 @@ se abre la salud de cada frente (cuánto trabajó, cuánto estuvo frenado, cuán
 **línea de tiempo** con lo que fue pasando en todas las PCs. Todo sale del tablero: se ve aunque las otras PCs
 estén apagadas, y también en el celular (**Pisos**).
 
+**Si dos oficinas se van a pisar.** En la misma sección aparecen los **choques entre frentes**: frentes que todavía
+no se juntaron y cambiaron el mismo archivo, o donde uno cambió algo que el otro usa. Lo ves antes de integrar, para
+que esas oficinas se pongan de acuerdo. Cada sesión informa lo que tocó cuando termina, se detiene o queda
+esperando; una sesión que está trabajando sin frenar todavía no aparece. Cuando los frentes se integran sin chocar,
+el aviso se va.
+
 **Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron las sesiones lanzadas desde los frentes,
 sumando todas las PCs: por PC, por frente y por herramienta. Se mide **en tokens**, porque es lo que informan casi
 todas las herramientas; el costo en dólares lo informan pocas, y aparece al lado, más chico, cuando alguna lo dio
 (con planes pagos por mes es un equivalente, no lo que pagás). Una herramienta que no informa tokens (Kiro) figura
 como «no informa tokens»: su trabajo no entra en la cuenta. Con el lápiz le ponés un **tope** a una PC; el tope de
 un frente se pone al editarlo. Los dos se escriben en millones de tokens. Con el tope alcanzado no se lanzan más
-sesiones para ese frente (o desde esa PC), y la que está corriendo se frena antes de su paso siguiente.
+sesiones para ese frente (o desde esa PC), y la que está corriendo se frena antes de su paso siguiente. Abajo,
+**Eficiencia** dice cuántos tokens cuesta en promedio un frente terminado, cuánto se fue en **repetir trabajo**
+(pasos en los que un rol volvió sobre una tarea que ya había trabajado: la devolvió el revisor, fallaron los tests o
+falló la herramienta) y, por rol, cuánto usa cada herramienta por paso y cuántos de sus pasos fueron repetir.
 
 **Si una PC se queda sin cupo.** Cuando una sesión queda esperando que se renueve el cupo de sus herramientas, su
 tarea lo dice en el tablero («sin cupo hasta las 18:00») y aparece **Pasar a otra PC…**: la tarea se suelta y queda

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanProjectTask, createEngine, loadRun } from "../src/run/engine.mjs";
-import { closeProjectTask, projectTaskEvents, projectTaskFromEnv } from "../src/run/project-task.mjs";
+import { closeProjectTask, effortOf, projectTaskEvents, projectTaskFromEnv, workOf } from "../src/run/project-task.mjs";
 import { claimSharedTask, createSharedTask, sharedBoard } from "../src/board/shared.mjs";
 
 const A = { account: "ana@empresa.test", floor: "PC-OFICINA-A" };
@@ -337,5 +337,69 @@ test("el tope en tokens frena la sesión de un frente, con cualquier herramienta
     assert.match(state.reason, /se alcanzó el tope de consumo de P-1 \(1\.000 tokens; la sesión lleva 1\.200\)/);
   } finally {
     clean(root);
+  }
+});
+
+test("la sesión informa cuánto de su consumo fue repetir, por rol y herramienta, y qué archivos tocó", () => {
+  const steps = [
+    { role: "dev", tool: "codex", task: "T-1", tokens: 100 },
+    { role: "revisor", tool: "claude-code", task: "T-1", tokens: 40 },
+    // El revisor la devolvió: el dev y el revisor trabajan la misma tarea otra vez
+    { role: "dev", tool: "codex", task: "T-1", tokens: 60 },
+    { role: "revisor", tool: "claude-code", task: "T-1", tokens: 30 },
+    { role: "dev", tool: "cursor", task: "T-2", tokens: 80 },
+    { tool: "codex", tokens: 5 },
+  ];
+  assert.deepEqual(effortOf({ steps }), {
+    redoTokens: 90,
+    roles: { dev: { codex: { tokens: 160, steps: 2, redo: 1 }, cursor: { tokens: 80, steps: 1, redo: 0 } }, revisor: { "claude-code": { tokens: 70, steps: 2, redo: 1 } } },
+  });
+  const root = temp();
+  try {
+    const reports = [];
+    const state = { id: RUN, status: "stopped", tokens: 315, steps, tasks: {}, projectTask: cleanProjectTask({ id: "P-1", title: "Backend", by: A }) };
+    closeProjectTask(root, state, { report: (...args) => reports.push(args), work: () => ({ files: ["src/a.ts"], uses: ["src/b.ts"], more: false }) });
+    assert.deepEqual([reports[0][2].redoTokens, reports[0][2].roles.dev.cursor.tokens, reports[0][2].work], [90, 80, { files: ["src/a.ts"], uses: ["src/b.ts"], more: false }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("con git de verdad: lo que tocó la sesión son los archivos que cambió su rama desde donde arrancó, sin la configuración de las herramientas", () => {
+  const root = temp();
+  const sh = (...args) => {
+    const r = spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  try {
+    sh("init", "-q", "-b", "main");
+    sh("config", "user.name", "Prueba");
+    sh("config", "user.email", "prueba@empresa.test");
+    sh("config", "commit.gpgsign", "false");
+    mkdirSync(join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "src", "total.js"), "export function total(items) {\n  return items.length;\n}\n");
+    writeFileSync(join(root, "src", "carrito.js"), "import { total } from './total.js';\nexport const ver = (items) => total(items);\n");
+    sh("add", "-A");
+    sh("commit", "-q", "-m", "inicio");
+    const startSha = sh("rev-parse", "HEAD");
+    sh("checkout", "-q", "-b", `feature/${RUN}`);
+    writeFileSync(join(root, "src", "total.js"), "export function total(items) {\n  return items.reduce((a, i) => a + i.precio, 0);\n}\n");
+    writeFileSync(join(root, "src", "nuevo.js"), "export const nuevo = 1;\n");
+    mkdirSync(join(root, ".claude"), { recursive: true });
+    writeFileSync(join(root, ".claude", "x.md"), "config\n");
+    mkdirSync(join(root, "specs"), { recursive: true });
+    writeFileSync(join(root, "specs", "plan.md"), "# plan\n");
+    sh("add", "-A", "-f");
+    sh("commit", "-q", "-m", "dev: total con precios");
+    sh("checkout", "-q", "main");
+    const work = workOf(root, { startSha, branch: `feature/${RUN}`, mode: "worktree" });
+    assert.deepEqual([work.files, work.more], [["src/nuevo.js", "src/total.js"], false]);
+    assert.ok(Array.isArray(work.uses));
+    // Sin rama, o trabajando en la carpeta del proyecto: no se sabe
+    assert.equal(workOf(root, { startSha, branch: null }), null);
+    assert.equal(workOf(root, { startSha, branch: "no-existe", mode: "worktree" }), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });

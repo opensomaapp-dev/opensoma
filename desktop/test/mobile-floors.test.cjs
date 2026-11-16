@@ -88,6 +88,16 @@ test("la marcha del proyecto en el celular: cuánto va, cuándo termina, si lleg
   assert.match(pulse.deadline, /^Fecha objetivo: .*4.*\(faltan 18 días\)$/);
   assert.equal(pulse.late, true);
   assert.deepEqual(pulse.attention.map((f) => [f.id, f.text]), [["P-2", "sin cupo hace 2 h"], ["P-4", "listo hace 2 d 2 h y nadie lo tomó"]]);
+  // Una PC de antes de los choques y la eficiencia no los manda: nada que decir
+  assert.deepEqual([pulse.clashes, pulse.efficiency], [[], null]);
+  const more = pulseSummary({
+    shared: true,
+    offline: false,
+    tasks: [],
+    insight: { ...insight, clashes: [{ a: "P-2", b: "P-3", sameCount: 3, usesCount: 1 }, { a: "P-2", b: "P-4", sameCount: 1, usesCount: 0 }, { a: "P-3", b: "P-4", sameCount: 0, usesCount: 2 }], efficiency: { tokens: 4_000_000, redoTokens: 1_000_000, redoShare: 0.25, perDone: 1_500_000 } },
+  });
+  assert.deepEqual(more.clashes, ["P-2 y P-3 cambiaron los mismos 3 archivos", "P-2 y P-4 cambiaron el mismo archivo", "P-3 y P-4: uno cambió algo que el otro usa (2 archivos)"]);
+  assert.equal(more.efficiency, "Un frente terminado cuesta 1,5 M tokens en promedio. En repetir trabajo se fue el 25 %.");
   // Una PC con un opensoma anterior no manda la marcha; sin frentes tampoco hay nada que decir
   assert.equal(pulseSummary({ shared: true, offline: false, tasks: [] }), null);
   assert.equal(pulseSummary({ shared: true, offline: false, tasks: [], insight: { ...insight, progress: { ...insight.progress, total: 0 } } }), null);

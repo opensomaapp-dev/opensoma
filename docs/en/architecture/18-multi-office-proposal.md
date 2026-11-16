@@ -480,6 +480,17 @@ without permission cannot.
 > - **Progress against the date**: the fronts finished per day over the last 7 (or since it started, if the project
 >   is newer) and, at that pace, when the last one finishes. The **target date** (`deadline`) is set in Pisos and
 >   every PC sees it. If none was finished in those days there is no pace: no date is made up.
+> - **Clashes between fronts** (`clashes`): each session reports, along with its consumption, **what it touched**
+>   (`work`, from `workOf` in `run/project-task.mjs`): the files its branch changed since it started and, with the
+>   impact map (`map/impact.mjs`), the files that use what it changed. The board crosses the fronts in pairs: those
+>   that changed the same file, and those that changed a file that uses something the other changed. It shows
+>   **before** integrating. When an integration merges fronts without clashing it marks them (`markIntegrated`)
+>   and they stop being flagged against each other. Up to 150 files are kept per front; the session reports it
+>   when it finishes, stops or is left waiting (not on every step: each report is a trip to the remote).
+> - **Consumption efficiency** (`efficiency`; in Pisos, inside **Consumo del proyecto**): the average tokens of a
+>   finished front, how much went into **repeating** (`redoTokens`: the steps where a role went back to a task it
+>   had already worked on, because the reviewer sent it back, the tests failed or the tool failed) and, per role,
+>   how much each tool uses per step and what share of its steps was repeating (`effortOf`).
 
 - Consumption per project, per office, per front and per tool, adding up every floor.
 - Spending caps per front and per office.

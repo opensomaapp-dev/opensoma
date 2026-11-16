@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, CalendarClock, Pencil, TriangleAlert } from "lucide-react";
+import { Activity, CalendarClock, GitCompareArrows, Pencil, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,8 @@ import { call } from "./SharedBoard";
  *    último; contra la fecha objetivo, que se pone acá y la ven todas las PCs.
  *  - **Para mirar**: los frentes frenados (sin cupo, esperando a una persona, con el tope alcanzado), los que llevan
  *    más de un día en curso y los que están listos y nadie toma.
+ *  - **Choques entre frentes**: los que todavía no se juntaron y cambiaron el mismo archivo, o uno cambió algo que
+ *    el otro usa. Sale de lo que cada sesión informa que tocó: se ve antes de integrar.
  *  - **Salud de los frentes**: en qué está cada uno, cuánto trabajó, cuánto estuvo frenado y cuánto retrabajo tuvo.
  *  - **Línea de tiempo**: lo que pasó en todas las PCs, lo más nuevo primero.
  *
@@ -106,6 +108,8 @@ function eventText(e: BoardEvent): string {
       return tr("{front} espera a una persona en {pc}", { pc, front });
     case "answered":
       return tr("{front} dejó de esperar en {pc}", { pc, front });
+    case "integrated":
+      return tr("{pc} integró {fronts}", { pc, fronts: e.text ?? "" });
     case "deadline":
       return e.text ? tr("{pc} puso la fecha objetivo: {date}", { pc, date: day(dateOf(e.text)) }) : tr("{pc} sacó la fecha objetivo", { pc });
     default:
@@ -125,6 +129,7 @@ export function Pulse() {
   const fronts = insight?.fronts ?? [];
   const frontsPaged = usePaged(fronts, 8);
   const timelinePaged = usePaged(insight?.timeline ?? [], 8);
+  const clashesPaged = usePaged(insight?.clashes ?? [], 4);
   // Un opensoma anterior no manda la marcha: la sección no aparece
   if (!data?.shared || !insight || !data.tasks.length) return null;
 
@@ -258,6 +263,43 @@ export function Pulse() {
           {looking.length > 6 ? <p className="mt-2 text-meta text-ink-faint">{tr("y {n} más", { n: looking.length - 6 })}</p> : null}
         </div>
       </div>
+
+      {/* Lo que va a chocar al integrar */}
+      {insight.clashes?.length ? (
+        <div className="border-t border-line px-4 py-3">
+          <h3 className="flex items-center gap-1.5 text-meta font-medium text-warn">
+            <GitCompareArrows size={13} aria-hidden />
+            {tr("{n, plural, one {# choque entre frentes} other {# choques entre frentes}}", { n: insight.clashes.length })}
+          </h3>
+          <p className="mb-2 text-meta text-ink-muted">{tr("Frentes que todavía no se juntaron y tocaron lo mismo. Conviene que esas oficinas se pongan de acuerdo antes de integrar.")}</p>
+          <ul className="flex flex-col gap-2.5">
+            {clashesPaged.rows.map((c) => (
+              <li key={`${c.a}-${c.b}`} className="text-ui">
+                <p className="text-ink">
+                  <span className="font-mono text-[11px] text-ink-faint">{c.a}</span> {c.aTitle}
+                  {c.aFloor ? <span className="text-meta text-ink-muted"> · {c.aFloor}</span> : null}
+                  <span className="text-ink-muted"> {tr("y")} </span>
+                  <span className="font-mono text-[11px] text-ink-faint">{c.b}</span> {c.bTitle}
+                  {c.bFloor ? <span className="text-meta text-ink-muted"> · {c.bFloor}</span> : null}
+                </p>
+                {c.sameCount ? (
+                  <p className="text-meta text-ink-muted">
+                    {tr("{n, plural, one {Cambiaron el mismo archivo} other {Cambiaron los mismos # archivos}}", { n: c.sameCount })}: <span className="break-all font-mono text-[11px] text-ink">{c.same.join(", ")}</span>
+                    {c.sameCount > c.same.length ? ` ${tr("y {n} más", { n: c.sameCount - c.same.length })}` : ""}
+                  </p>
+                ) : null}
+                {c.uses.map((u) => (
+                  <p key={`${u.file}-${u.changedBy}`} className="text-meta text-ink-muted">
+                    <span className="break-all font-mono text-[11px] text-ink">{u.file}</span>: {tr("lo cambió {a} y usa algo que cambió {b}", { a: u.changedBy, b: u.dependsOn })}
+                  </p>
+                ))}
+                {c.usesCount > c.uses.length ? <p className="text-meta text-ink-faint">{tr("y {n} más", { n: c.usesCount - c.uses.length })}</p> : null}
+              </li>
+            ))}
+          </ul>
+          <Pager {...clashesPaged.pager} label={tr("Páginas de los choques entre frentes")} className="pt-2" />
+        </div>
+      ) : null}
 
       <div className="flex items-center gap-2 border-t border-line px-4 py-2">
         <p className="min-w-0 flex-1 text-meta text-ink-muted">{tr("La salud de cada frente y lo que fue pasando en todas las PCs.")}</p>

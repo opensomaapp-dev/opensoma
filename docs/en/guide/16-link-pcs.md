@@ -243,13 +243,22 @@ front (how long it worked, how long it was paused, how many rounds the reviewer 
 what has been happening on all the PCs. Everything comes from the board: it shows even if the other PCs are off,
 and on the phone too (**Pisos**).
 
+**If two offices are about to step on each other.** The same section shows the **clashes between fronts**: fronts
+that have not been merged yet and changed the same file, or where one changed something the other uses. You see it
+before integrating, so those offices can agree. Each session reports what it touched when it finishes, stops or is
+left waiting; a session that is working without stopping does not show yet. When the fronts are integrated without
+clashing, the warning goes away.
+
 **How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
 from the fronts used, adding up all PCs: per PC, per front and per tool. It is measured **in tokens**, because that
 is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool
 gave it (with monthly paid plans it is an equivalent, not what you pay). A tool that does not report tokens (Kiro)
 shows as "does not report tokens": its work is not in the count. With the pencil you set a **cap** on a PC; a
 front's cap is set when editing it. Both are written in millions of tokens. With the cap reached no more sessions
-are launched for that front (or from that PC), and the running one stops before its next step.
+are launched for that front (or from that PC), and the running one stops before its next step. Below,
+**Eficiencia** (Efficiency) says how many tokens a finished front costs on average, how much went into **repeated
+work** (steps where a role went back to a task it had already worked on: the reviewer sent it back, the tests failed
+or the tool failed) and, per role, how much each tool uses per step and how many of its steps were repeats.
 
 **If a PC runs out of quota.** When a session is left waiting for its tools' quota to renew, its task says so on
 the board ("out of quota until 18:00") and **Pasar a otra PC…** (Move to another PC…) appears: the task is released

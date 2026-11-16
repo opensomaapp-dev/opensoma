@@ -462,6 +462,17 @@ permiso no puede.
 > - **El avance contra la fecha**: los frentes que se terminaron por día en los últimos 7 (o desde que arrancó, si
 >   el proyecto es más nuevo) y, a ese ritmo, cuándo termina el último. La **fecha objetivo** (`deadline`) se pone
 >   en Pisos y la ven todas las PCs. Si en esos días no se terminó ninguno no hay ritmo: no se inventa una fecha.
+> - **Choques entre frentes** (`clashes`): cada sesión informa con su consumo **qué tocó** (`work`, de `workOf` en
+>   `run/project-task.mjs`): los archivos que cambió su rama desde donde arrancó y, con el mapa de impacto
+>   (`map/impact.mjs`), los archivos que usan lo que cambió. El tablero cruza los frentes de a pares: los que
+>   cambiaron el mismo archivo, y los que cambiaron un archivo que usa algo que cambió el otro. Se ve **antes** de
+>   integrar. Cuando una integración junta frentes sin chocar los marca (`markIntegrated`) y dejan de avisarse
+>   entre ellos. Se guardan hasta 150 archivos por frente; la sesión lo informa cuando termina, se detiene o queda
+>   esperando (no en cada paso: cada informe es un viaje al remoto).
+> - **Eficiencia del consumo** (`efficiency`; en Pisos, dentro de **Consumo del proyecto**): los tokens promedio
+>   de un frente terminado, cuánto se fue en **repetir** (`redoTokens`: los pasos en que un rol volvió sobre una
+>   tarea que ya había trabajado, porque la devolvió el revisor, fallaron los tests o falló la herramienta) y, por
+>   rol, cuánto usa cada herramienta por paso y qué parte de sus pasos fue repetir (`effortOf`).
 
 - Consumo por proyecto, por oficina, por frente y por herramienta, sumando todos los pisos.
 - Topes de gasto por frente y por oficina.

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BOARD_REF, claimSharedTask, clearSharedNotes, createSharedTask, editSharedTask, finishSharedTask, moveSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, reportSharedTask, setProjectDeadline, setOfficeBudget, boardCosts, remainingBudget, sharedBoard, sharedBoardHistory, withProgram } from "../src/board/shared.mjs";
+import { BOARD_REF, claimSharedTask, clearSharedNotes, createSharedTask, editSharedTask, finishSharedTask, moveSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, reportSharedTask, markIntegrated, setProjectDeadline, setOfficeBudget, boardCosts, remainingBudget, sharedBoard, sharedBoardHistory, withProgram } from "../src/board/shared.mjs";
 
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
@@ -198,7 +198,7 @@ test("costos: el tope de cada frente y de cada PC, lo que gastó cada sesión, y
     reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", usd: 1.25, tools: { "claude-code": 1.25 } });
     reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", usd: 2.5, tools: { "claude-code": 2, codex: 0.5 }, stalled: { tool: "codex", text: "Sin cupo hasta las 18:00" } });
     let task = sharedBoard(b).tasks[0];
-    assert.deepEqual([task.spent.usd, task.spent.runs["20261115-aaaa"], task.stalled.tool, task.stalled.floor], [2.5, { usd: 2.5, floor: "PC-OFICINA-A", tools: { "claude-code": 2, codex: 0.5 }, tokens: 0, toolTokens: {}, loops: 0 }, "codex", "PC-OFICINA-A"]);
+    assert.deepEqual([task.spent.usd, task.spent.runs["20261115-aaaa"], task.stalled.tool, task.stalled.floor], [2.5, { usd: 2.5, floor: "PC-OFICINA-A", tools: { "claude-code": 2, codex: 0.5 }, tokens: 0, toolTokens: {}, loops: 0, redoTokens: 0, roles: {} }, "codex", "PC-OFICINA-A"]);
     // A esta sesión le queda lo que falta para el tope del frente
     assert.deepEqual(remainingBudget(sharedBoard(b), "P-1", "PC-OFICINA-B"), { budgetUsd: 2.5, budgetTokens: null, why: "el tope de P-1 (USD 5.00)" });
     // Otra PC no informa sobre un frente que no es suyo
@@ -358,7 +358,12 @@ test("la marcha del proyecto: el registro de lo que pasó, los tiempos de cada f
     reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", tokens: 2000, waiting: { text: "espera una aprobación" } });
     assert.equal(sharedBoard(b).tasks[0].waiting.at, since);
     reportSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", tokens: 3000, loops: 2, waiting: null, stalled: null });
-    finishSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", tokens: 4000, loops: 2 });
+    // Con lo que usó va lo que tocó y cuánto repitió; las rutas raras (que salen de la carpeta) no entran
+    finishSharedTask(a, "P-1", { by: A, run: "20261115-aaaa", tokens: 4000, loops: 2, redoTokens: 1000, roles: { dev: { codex: { tokens: 4000, steps: 3, redo: 1 } } }, work: { files: ["src\\turnos\\Api.java", "../fuera.txt", "src/turnos/Api.java"], uses: ["src/pantalla/Lista.tsx"], more: false } });
+    const worked = sharedBoard(b);
+    assert.deepEqual([worked.tasks[0].work.files, worked.tasks[0].work.uses, worked.tasks[0].work.run], [["src/turnos/Api.java"], ["src/pantalla/Lista.tsx"], "20261115-aaaa"]);
+    assert.deepEqual([worked.insight.efficiency.redoTokens, worked.insight.efficiency.perDone, worked.insight.efficiency.roles[0].tools[0].redo], [1000, 4000, 1]);
+    assert.deepEqual(worked.insight.clashes, [], "un frente solo no choca con nadie");
     // La fecha objetivo: la pone cualquiera, la ven todas; una que no existe no entra
     assert.deepEqual(setProjectDeadline(b, "2026-12-04", { by: B }), { deadline: "2026-12-04" });
     assert.throws(() => setProjectDeadline(b, "2026-13-40", { by: B }), /no es válida/);
@@ -373,8 +378,12 @@ test("la marcha del proyecto: el registro de lo que pasó, los tiempos de cada f
     assert.deepEqual([ready.id, ready.state, done.id, done.state, done.rework], ["P-2", "ready", "P-1", "done", 2], "lo que esperaba ya se puede tomar; el terminado, con sus vueltas");
     assert.deepEqual([view.insight.progress.total, view.insight.progress.done, view.insight.progress.deadline], [2, 1, "2026-12-04"]);
     assert.ok(view.insight.progress.perDay > 0 && view.insight.progress.etaAt, "con uno terminado ya hay ritmo");
+    // Entró en una integración: queda marcado (y uno que no existe no rompe nada); reabrirlo lo desmarca
+    assert.deepEqual(markIntegrated(b, ["P-1", "P-99"], { by: B }), { integrated: ["P-1"] });
+    assert.ok(sharedBoard(a).tasks[0].integratedAt);
     // Reabrir cuenta como retrabajo
     reopenSharedTask(b, "P-1", { by: B });
+    assert.equal(sharedBoard(a).tasks[0].integratedAt, null);
     assert.equal(sharedBoard(a).insight.fronts.find((f) => f.id === "P-1").reopened, 1);
     assert.deepEqual(setProjectDeadline(a, null, { by: A }), { deadline: null });
   } finally {

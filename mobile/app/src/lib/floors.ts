@@ -39,6 +39,9 @@ export type BoardInsight = {
   progress: { total: number; done: number; doing: number; todo: number; perDay: number; etaAt: string | null; deadline: string | null; daysLeft: number | null; late: boolean | null };
   fronts: FrontHealth[];
   attention: number;
+  /** Frentes que todavía no se juntaron y tocaron lo mismo, y cuánto del consumo se fue en repetir (un opensoma anterior no los manda) */
+  clashes?: { a: string; b: string; sameCount: number; usesCount: number }[];
+  efficiency?: { tokens: number; redoTokens: number; redoShare: number; perDone: number | null };
 };
 export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number; tokens?: number }; insight?: BoardInsight };
 
@@ -58,7 +61,7 @@ const dayText = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { wee
  * La marcha del proyecto en frases, para el celular: cuánto va, cuándo termina a este ritmo, si llega a la fecha
  * objetivo y qué frentes conviene mirar. null: la PC tiene un opensoma anterior (no la manda) o no hay frentes.
  */
-export function pulseSummary(board: Board | null): { progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[] } | null {
+export function pulseSummary(board: Board | null): { progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[]; clashes: string[]; efficiency: string | null } | null {
   const i = board?.shared ? board.insight : undefined;
   if (!i || !i.progress.total) return null;
   const p = i.progress;
@@ -79,6 +82,14 @@ export function pulseSummary(board: Board | null): { progress: string; eta: stri
     deadline: p.deadline ? `Fecha objetivo: ${dayText(`${p.deadline}T12:00:00`)} (${left > 0 ? (left === 1 ? 'falta 1 día' : `faltan ${left} días`) : left === 0 ? 'es hoy' : left === -1 ? 'pasó hace 1 día' : `pasó hace ${-left} días`})` : null,
     late: p.late,
     attention: i.fronts.filter((f) => f.attention).map((f) => ({ id: f.id, title: f.title, floor: f.floor, text: why(f) })),
+    clashes: (i.clashes ?? []).map((c) => {
+      const n = c.sameCount + c.usesCount;
+      return c.sameCount ? `${c.a} y ${c.b} cambiaron ${c.sameCount === 1 ? 'el mismo archivo' : `los mismos ${c.sameCount} archivos`}` : `${c.a} y ${c.b}: uno cambió algo que el otro usa (${n === 1 ? '1 archivo' : `${n} archivos`})`;
+    }),
+    efficiency:
+      i.efficiency && i.efficiency.tokens > 0
+        ? `${i.efficiency.perDone !== null ? `Un frente terminado cuesta ${tokensText(i.efficiency.perDone)} tokens en promedio. ` : ''}En repetir trabajo se fue el ${Math.round(i.efficiency.redoShare * 100)} %.`
+        : null,
   };
 }
 

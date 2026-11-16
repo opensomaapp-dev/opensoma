@@ -93,3 +93,45 @@ test("la línea de tiempo: lo más nuevo primero; un tablero de antes del regist
   const mixed = boardInsight({ tasks, log }, NOW).timeline;
   assert.deepEqual(mixed.map((e) => [e.kind, e.id]), [["created", "P-2"], ["reopened", "P-1"], ["finished", "P-1"], ["claimed", "P-1"], ["created", "P-1"]]);
 });
+
+test("choques entre frentes: los que tocaron el mismo archivo, o uno cambió lo que el otro usa; lo ya integrado no se avisa", () => {
+  const work = (files, uses = []) => ({ run: "r", at: ago(HOUR), files, uses, more: false });
+  const tasks = [
+    task("P-1", { status: "doing", claim: { floor: "PC-A", at: ago(HOUR) }, work: work(["src/pagos/Cobro.java", "src/comun/Dinero.java", "README.md"], ["src/carrito/Total.java"]) }),
+    task("P-2", { status: "doing", claim: { floor: "PC-B", at: ago(HOUR) }, work: work(["src/carrito/Total.java", "src/comun/Dinero.java"], ["src/pagos/Cobro.java"]) }),
+    task("P-3", { status: "done", doneBy: { floor: "PC-C" }, doneAt: ago(HOUR), work: work(["docs/guia.md"]) }),
+    task("P-4", { work: null }),
+  ];
+  const { clashes } = boardInsight({ tasks }, NOW);
+  assert.equal(clashes.length, 1, "solo el par que se pisa");
+  const c = clashes[0];
+  assert.deepEqual([c.a, c.b, c.aFloor, c.bFloor, c.same, c.sameCount], ["P-1", "P-2", "PC-A", "PC-B", ["src/comun/Dinero.java"], 1]);
+  // P-2 cambió Total.java y P-1 lo usa; P-1 cambió Cobro.java y P-2 lo usa. Lo que cambiaron los dos ya está en `same`
+  assert.deepEqual(c.uses.map((u) => [u.file, u.changedBy, u.dependsOn]).sort(), [["src/carrito/Total.java", "P-2", "P-1"], ["src/pagos/Cobro.java", "P-1", "P-2"]]);
+  assert.equal(c.usesCount, 2);
+  // Ya se integraron los dos: no hay choque que avisar. Con uno solo integrado, sigue
+  const both = tasks.map((t) => (t.work ? { ...t, integratedAt: ago(HOUR) } : t));
+  assert.deepEqual(boardInsight({ tasks: both }, NOW).clashes, []);
+  assert.equal(boardInsight({ tasks: [{ ...tasks[0], integratedAt: ago(HOUR) }, ...tasks.slice(1)] }, NOW).clashes.length, 1);
+  // Muchos archivos en común: se muestran algunos y se dice cuántos son
+  const many = Array.from({ length: 20 }, (_, i) => `src/f${i}.ts`);
+  const big = boardInsight({ tasks: [task("P-1", { work: work(many) }), task("P-2", { work: work(many) })] }, NOW).clashes[0];
+  assert.deepEqual([big.same.length, big.sameCount], [8, 20]);
+});
+
+test("eficiencia: lo que cuesta un frente terminado, cuánto se fue en repetir y cuánto usa cada herramienta en cada rol", () => {
+  const tasks = [
+    task("P-1", { status: "done", doneAt: ago(HOUR), spent: { tokens: 1_000_000, runs: { r1: { tokens: 1_000_000, redoTokens: 250_000, roles: { dev: { codex: { tokens: 600_000, steps: 3, redo: 1 } }, revisor: { "claude-code": { tokens: 400_000, steps: 2, redo: 1 } } } } } } }),
+    task("P-2", { status: "done", doneAt: ago(HOUR), spent: { tokens: 500_000, runs: { r2: { tokens: 300_000, redoTokens: 0, roles: { dev: { cursor: { tokens: 300_000, steps: 3, redo: 0 } } } }, r3: { tokens: 200_000, roles: { dev: { codex: { tokens: 200_000, steps: 1, redo: 0 }, kiro: { tokens: 0, steps: 2, redo: 1 } } } } } } }),
+    task("P-3", { status: "doing", claim: { floor: "PC-A", at: ago(HOUR) }, spent: { tokens: 100_000, runs: { r4: { tokens: 100_000, redoTokens: 50_000 } } } }),
+    task("P-4", { status: "done", doneAt: ago(HOUR) }),
+  ];
+  const e = boardInsight({ tasks }, NOW).efficiency;
+  // El promedio es de los frentes terminados que informaron consumo (P-4 se terminó a mano: no cuenta)
+  assert.deepEqual([e.tokens, e.redoTokens, e.redoShare, e.doneFronts, e.perDone], [1_600_000, 300_000, 0.1875, 2, 750_000]);
+  assert.deepEqual(e.fronts.map((f) => [f.id, f.redoTokens, f.redoShare]), [["P-1", 250_000, 0.25], ["P-3", 50_000, 0.5]], "primero el que más repitió");
+  assert.deepEqual(e.roles.map((r) => r.role), ["dev", "revisor"]);
+  assert.deepEqual(e.roles[0].tools.map((t) => [t.tool, t.tokens, t.steps, t.redo, t.perStep, t.redoShare]), [["codex", 800_000, 4, 1, 200_000, 0.25], ["cursor", 300_000, 3, 0, 100_000, 0], ["kiro", 0, 2, 1, null, 0.5]]);
+  // Sin nada informado: en cero, sin romper
+  assert.deepEqual(boardInsight({ tasks: [task("P-1")] }, NOW).efficiency, { tokens: 0, redoTokens: 0, redoShare: 0, doneFronts: 0, perDone: null, fronts: [], roles: [] });
+});

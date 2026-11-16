@@ -284,6 +284,13 @@ export default function Pisos() {
               ))}
               {pulse.attention.length > 5 ? <T kind="faint">y {pulse.attention.length - 5} más para mirar</T> : null}
               {!pulse.attention.length ? <T kind="faint">Ningún frente trabado.</T> : null}
+              {pulse.clashes.slice(0, 4).map((c) => (
+                <T key={c} kind="muted">
+                  Choque: {c}
+                </T>
+              ))}
+              {pulse.clashes.length > 4 ? <T kind="faint">y {pulse.clashes.length - 4} choques más</T> : null}
+              {pulse.efficiency ? <T kind="faint">{pulse.efficiency}</T> : null}
             </View>
           </Card>
         </Appear>

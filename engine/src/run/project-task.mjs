@@ -9,6 +9,8 @@
  * Va aparte del motor (`engine.mjs`) porque el tablero compartido usa el relevo, y el relevo usa el motor.
  */
 import { cleanProjectTask, noteProjectTask } from "./engine.mjs";
+import { TOOL_CONFIG_PATHS, git } from "./git.mjs";
+import { changeImpact } from "../map/impact.mjs";
 import { finishSharedTask, reportSharedTask } from "../board/shared.mjs";
 
 /** La tarea que eligió la persona al lanzar la sesión (el panel la pasa por entorno, como el equipo y la especificación). */
@@ -36,8 +38,87 @@ function toolTokensOf(state) {
 }
 /** Cuántas vueltas tuvo que dar la sesión: las veces que el revisor (o los tests) le devolvió una tarea a quien la hizo. */
 const loopsOf = (state) => Object.values(state?.tasks ?? {}).reduce((n, t) => n + Object.values(t?.attempts ?? {}).reduce((a, v) => a + (Number(v) || 0), 0), 0);
+/**
+ * El consumo de la sesión **por rol y herramienta**, y cuánto fue **repetir**: un paso es repetido cuando el mismo
+ * rol ya había trabajado esa misma tarea (el revisor la devolvió, fallaron los tests, la herramienta falló y siguió
+ * otra). Es lo que se podría haber ahorrado.
+ * @returns {{ redoTokens: number, roles: Record<string, Record<string, { tokens: number, steps: number, redo: number }>> }}
+ */
+export function effortOf(state) {
+  const seen = new Set();
+  const roles = {};
+  let redoTokens = 0;
+  for (const s of state?.steps ?? []) {
+    if (typeof s?.role !== "string" || !s.role || typeof s?.tool !== "string" || !s.tool) continue;
+    const key = `${s.task ?? ""}|${s.role}`;
+    const again = seen.has(key);
+    seen.add(key);
+    const tokens = Number(s.tokens) || 0;
+    const row = ((roles[s.role] ??= {})[s.tool] ??= { tokens: 0, steps: 0, redo: 0 });
+    row.tokens += tokens;
+    row.steps += 1;
+    if (again) {
+      row.redo += 1;
+      redoTokens += tokens;
+    }
+  }
+  return { redoTokens, roles };
+}
+
+const MAX_FILES = 150;
+const MAX_USES = 60;
+const MAX_DIFF = 4_000_000;
+/**
+ * Lo que **tocó** la sesión hasta ahora: los archivos que cambió su rama desde donde arrancó y, con el mapa de
+ * impacto (`map/impact.mjs`), los archivos que **usan** lo que cambió. Con eso el tablero avisa, antes de integrar,
+ * qué frentes de otras PCs van a chocar con este. Es una ayuda: si no se puede calcular, la sesión sigue igual.
+ * @returns {{ files: string[], uses: string[], more: boolean }|null}  null: no se sabe (sin rama, sin git)
+ */
+export function workOf(projectRoot, state) {
+  try {
+    const base = state?.startSha;
+    const head = state?.branch;
+    if (!base || !head || state.mode === "project") return null;
+    const range = `${base}...refs/heads/${head}`;
+    const named = git(projectRoot, ["diff", "--name-only", range], { allowFail: true });
+    if (!named.ok) return null;
+    // La configuración de opensoma y de las herramientas, y las especificaciones, no son el trabajo que choca
+    const own = (f) => TOOL_CONFIG_PATHS.some((p) => f === p || f.startsWith(`${p}/`)) || f.startsWith("specs/");
+    const all = named.out.split("\n").map((f) => f.trim()).filter((f) => f && !own(f));
+    const files = all.slice(0, MAX_FILES);
+    let uses = [];
+    try {
+      const diff = git(projectRoot, ["diff", range], { allowFail: true });
+      // Un cambio enorme (una carpeta generada) no se analiza: alcanza con los archivos
+      if (diff.ok && diff.out.length <= MAX_DIFF) {
+        const dir = state.integrationDir ?? projectRoot;
+        const touched = new Set(all);
+        const found = new Set();
+        for (const f of changeImpact(dir, diff.out, { maxSymbols: 30, maxUses: 8 }).files) for (const c of f.changed) for (const u of c.uses) if (!touched.has(u.path)) found.add(u.path);
+        uses = [...found].sort().slice(0, MAX_USES);
+      }
+    } catch {
+      /* sin mapa de impacto: quedan los archivos */
+    }
+    return { files, uses, more: all.length > files.length };
+  } catch {
+    return null;
+  }
+}
+
 /** Lo que la sesión lleva gastado, para el tablero: en tokens (lo que informan casi todas las herramientas) y en dólares (lo que informan pocas), y su retrabajo. */
-const spentOf = (state) => ({ run: state.id, usd: Number(state.costUsd) || 0, tools: toolsOf(state), tokens: Number(state.tokens) || 0, toolTokens: toolTokensOf(state), loops: loopsOf(state) });
+const spentOf = (state) => {
+  const effort = effortOf(state);
+  return {
+    run: state.id,
+    usd: Number(state.costUsd) || 0,
+    tools: toolsOf(state),
+    tokens: Number(state.tokens) || 0,
+    toolTokens: toolTokensOf(state),
+    loops: loopsOf(state),
+    ...(Object.keys(effort.roles).length ? effort : {}),
+  };
+};
 
 /**
  * Si la sesión terminó y trabajaba una tarea del proyecto, la da por terminada en el tablero compartido (una sola vez),
@@ -50,13 +131,15 @@ const spentOf = (state) => ({ run: state.id, usd: Number(state.costUsd) || 0, to
  * No se marca si quedaron tareas de la sesión sin hacer: «terminada» con pendientes no es el trabajo hecho.
  * @param {string} projectRoot
  * @param {object} state  la sesión como quedó
- * @param {{ finish?: typeof finishSharedTask, report?: typeof reportSharedTask }} [deps]  para las pruebas
+ * @param {{ finish?: typeof finishSharedTask, report?: typeof reportSharedTask, work?: typeof workOf }} [deps]  para las pruebas
  * @returns {{ task: string, ok: boolean, error: string|null, queued?: boolean }|null}  null: no había nada que marcar
  */
-export function closeProjectTask(projectRoot, state, { finish = finishSharedTask, report = reportSharedTask } = {}) {
+export function closeProjectTask(projectRoot, state, { finish = finishSharedTask, report = reportSharedTask, work = workOf } = {}) {
   const task = state?.projectTask;
   if (!task?.id || task.doneAt) return null;
-  const spent = spentOf(state);
+  // Con lo gastado va lo que tocó: así el tablero puede avisar de los choques con los otros frentes
+  const touched = work(projectRoot, state);
+  const spent = { ...spentOf(state), ...(touched ? { work: touched } : {}) };
   if (state.status !== "done" || Object.values(state.tasks ?? {}).some((t) => t.status !== "done")) {
     // No terminó: el frente sigue en curso, pero que se vea lo que lleva gastado
     if (spent.usd > 0 || spent.tokens > 0) {
@@ -93,7 +176,7 @@ export function closeProjectTask(projectRoot, state, { finish = finishSharedTask
  * frente no avanza porque alguien tiene que contestar, y hace cuánto.
  * @returns {(state: object, event: object) => void}  para `createEngine(…, { onEvent })`
  */
-export function projectTaskEvents(projectRoot, { report = reportSharedTask } = {}) {
+export function projectTaskEvents(projectRoot, { report = reportSharedTask, work = workOf } = {}) {
   let stalled = false;
   let waiting = false;
   return (state, event) => {
@@ -101,7 +184,8 @@ export function projectTaskEvents(projectRoot, { report = reportSharedTask } = {
     if (!task?.id || task.doneAt) return;
     const send = (extra) => {
       try {
-        report(projectRoot, task.id, { by: task.by, ...spentOf(state), ...extra });
+        const touched = work(projectRoot, state);
+        report(projectRoot, task.id, { by: task.by, ...spentOf(state), ...(touched ? { work: touched } : {}), ...extra });
       } catch {
         /* informativo: la sesión sigue igual */
       }

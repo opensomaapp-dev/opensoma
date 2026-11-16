@@ -11,7 +11,7 @@ import type { BoardCosts } from "@/lib/fs/shared-board-fs";
 import { announceFloorNews } from "@/lib/floor-news";
 import { toolInfo } from "@/lib/tools";
 import { cn } from "@/lib/utils";
-import { tr } from "@/i18n/text";
+import { intlLocale, tr } from "@/i18n/text";
 import { call, capFromText, capToText, tok, usd } from "./SharedBoard";
 
 /**
@@ -22,6 +22,10 @@ import { call, capFromText, capToText, tok, usd } from "./SharedBoard";
  * **Se mide en tokens**, que es lo que informa casi toda herramienta. El costo en dólares lo informan pocas (Claude
  * Code): solo, dejaba en cero a un frente hecho entero con las demás, y un tope en dólares no las frenaba. Los dólares
  * se muestran al lado, chicos, donde alguna herramienta los informó. Las que no informan tokens (Kiro) se dicen.
+ *
+ * Abajo, la **eficiencia**: cuántos tokens cuesta en promedio un frente terminado, cuánto se fue en **repetir**
+ * trabajo (el mismo rol sobre la misma tarea otra vez: lo devolvió el revisor, fallaron los tests, falló la
+ * herramienta) y cuánto usa cada herramienta en cada rol (`efficiency` de `board/insight.mjs`).
  *
  * El tope de una PC se pone acá; el de un frente, al editarlo en el tablero. Los dos, en millones de tokens. Un tope
  * alcanzado no deja lanzar más sesiones para ese frente (o desde esa PC) y frena la que está corriendo antes de su
@@ -59,6 +63,11 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
   const data = board.data;
   const costs: BoardCosts = data?.costs ?? { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] };
   const frontsPaged = usePaged(costs.fronts, 8);
+  const eff = data?.insight?.efficiency;
+  // Una fila por rol y herramienta
+  const roleRows = (eff?.roles ?? []).flatMap((r) => r.tools.map((t) => ({ role: r.role, ...t })));
+  const rolesPaged = usePaged(roleRows, 8);
+  const pct = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "percent", maximumFractionDigits: 0 }).format(n);
   if (!data?.shared || !data.tasks.length) return null;
 
   // Todas las PCs conocidas, aunque todavía no hayan gastado
@@ -197,6 +206,72 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
           <Pager {...frontsPaged.pager} label={tr("Páginas de frentes con consumo")} className="pt-2" />
         </div>
       </div>
+
+      {/* La eficiencia: lo que cuesta un frente, lo que se fue en repetir y cada herramienta en cada rol */}
+      {eff && eff.tokens > 0 ? (
+        <div className="border-t border-line px-4 py-3">
+          <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Eficiencia")}</h3>
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+            <div>
+              <dt className="text-meta text-ink-muted">{tr("Lo que cuesta un frente terminado")}</dt>
+              <dd className="text-[17px] font-semibold tabular-nums text-ink">{eff.perDone !== null ? tr("{n} tokens", { n: tok(eff.perDone) }) : "—"}</dd>
+              <dd className="text-meta text-ink-faint">
+                {eff.perDone !== null ? tr("{n, plural, one {el único que terminó informando su consumo} other {promedio de los # que terminaron informando su consumo}}", { n: eff.doneFronts }) : tr("Todavía no terminó ningún frente que haya informado su consumo.")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-meta text-ink-muted">{tr("Se fue en repetir trabajo")}</dt>
+              <dd className={cn("text-[17px] font-semibold tabular-nums", eff.redoShare >= 0.3 ? "text-warn" : "text-ink")}>
+                {pct(eff.redoShare)} <span className="text-meta font-normal text-ink-muted">{tr("{n} tokens", { n: tok(eff.redoTokens) })}</span>
+              </dd>
+              <dd className="text-meta text-ink-faint">{tr("Pasos en los que un rol volvió sobre una tarea que ya había trabajado: la devolvió el revisor, fallaron los tests o falló la herramienta.")}</dd>
+            </div>
+          </dl>
+          {eff.fronts.length ? (
+            <p className="mt-2 text-meta text-ink-muted">
+              {tr("Donde más se repitió:")}{" "}
+              {eff.fronts
+                .slice(0, 3)
+                .map((f) => `${f.id} ${f.title} (${pct(f.redoShare)})`)
+                .join(" · ")}
+            </p>
+          ) : null}
+          {roleRows.length ? (
+            <>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-meta">
+                  <thead className="text-ink-muted">
+                    <tr className="border-y border-line">
+                      <th className="py-1.5 pr-2 font-medium">{tr("Rol")}</th>
+                      <th className="px-2 py-1.5 font-medium">{tr("Herramienta")}</th>
+                      <th className="px-2 py-1.5 text-right font-medium">{tr("Tokens")}</th>
+                      <th className="px-2 py-1.5 text-right font-medium">{tr("Pasos")}</th>
+                      <th className="px-2 py-1.5 text-right font-medium">{tr("Tokens por paso")}</th>
+                      <th className="py-1.5 pl-2 text-right font-medium" title={tr("De sus pasos, cuántos fueron volver sobre una tarea que ese rol ya había trabajado")}>
+                        {tr("Pasos repetidos")}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rolesPaged.rows.map((r) => (
+                      <tr key={`${r.role}-${r.tool}`} className="border-b border-line last:border-b-0">
+                        <td className="py-1.5 pr-2 text-ink">{r.role}</td>
+                        <td className="px-2 py-1.5 text-ink">{toolInfo(r.tool)?.name ?? r.tool}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted">{r.tokens ? tok(r.tokens) : tr("no informa tokens")}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted">{r.steps}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted">{r.perStep !== null ? tok(r.perStep) : "—"}</td>
+                        <td className={cn("py-1.5 pl-2 text-right tabular-nums", r.redoShare >= 0.3 ? "text-warn" : "text-ink-muted")}>{r.redo ? `${r.redo} (${pct(r.redoShare)})` : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pager {...rolesPaged.pager} label={tr("Páginas de la eficiencia por rol y herramienta")} className="pt-2" />
+              <p className="mt-1 text-meta text-ink-faint">{tr("Los tokens por paso comparan herramientas en un mismo rol; no dicen cuál trabaja mejor: eso lo muestran los pasos repetidos.")}</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

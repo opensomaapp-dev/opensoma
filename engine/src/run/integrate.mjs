@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { RUN_BRANCH_PREFIX, loadRun, runsDir } from "./engine.mjs";
 import { identityArgs } from "./git.mjs";
 import { NETWORK_MS, gitRemote as g, remoteOf } from "./relay.mjs";
-import { contractFiles, createSharedTask, sharedBoard } from "../board/shared.mjs";
+import { contractFiles, createSharedTask, markIntegrated, sharedBoard } from "../board/shared.mjs";
 
 export { contractFiles };
 
@@ -323,6 +323,12 @@ export function integrate(projectRoot, { by = {}, onto = null } = {}) {
     );
     writeFileSync(join(runDir, "ENTREGA.md"), report);
     writeFileSync(join(runDir, "events.jsonl"), `${JSON.stringify({ at, type: "run_status", status: "done", reason })}\n`);
+    // Lo que se juntó sin chocar ya no es un choque que avisar entre esos frentes
+    try {
+      markIntegrated(projectRoot, merged.map((m) => m.front), { by });
+    } catch {
+      /* informativo: la integración ya quedó hecha */
+    }
     return saveLast(projectRoot, { ok: true, at, base: base.ref, onto: from?.run ?? null, merged, skipped, conflict: null, missingContracts, contractIssues: issues, run: id, branch });
   } catch (err) {
     cleanup(false);

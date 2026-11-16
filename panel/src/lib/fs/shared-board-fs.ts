@@ -78,8 +78,36 @@ export type FrontHealth = {
 };
 /** Algo que pasó en el tablero, en cualquier PC */
 export type BoardEvent = { at: string; kind: string; id: string | null; title: string | null; floor: string | null; account: string | null; to?: string | null; text?: string | null };
+/** Dos frentes que todavía no se juntaron y tocaron lo mismo */
+export type FrontClash = {
+  a: string;
+  b: string;
+  aTitle: string;
+  bTitle: string;
+  aFloor: string | null;
+  bFloor: string | null;
+  /** archivos que cambiaron los dos (algunos; `sameCount` es el total) */
+  same: string[];
+  sameCount: number;
+  /** archivos que cambió uno (`changedBy`) y usan algo que cambió el otro (`dependsOn`) */
+  uses: { file: string; changedBy: string; dependsOn: string }[];
+  usesCount: number;
+};
+/** La eficiencia del consumo: lo que cuesta un frente terminado, lo que se fue en repetir y cada herramienta en cada rol */
+export type BoardEfficiency = {
+  tokens: number;
+  redoTokens: number;
+  redoShare: number;
+  doneFronts: number;
+  perDone: number | null;
+  fronts: { id: string; title: string; tokens: number; redoTokens: number; redoShare: number }[];
+  roles: { role: string; tools: { tool: string; tokens: number; steps: number; redo: number; perStep: number | null; redoShare: number }[] }[];
+};
 /** La marcha del proyecto: el avance contra la fecha, la salud de cada frente y la línea de tiempo */
 export type BoardInsight = {
+  /** Lo que sigue lo manda un opensoma de esta versión en adelante */
+  clashes?: FrontClash[];
+  efficiency?: BoardEfficiency;
   progress: { total: number; done: number; doing: number; todo: number; perDay: number; etaAt: string | null; deadline: string | null; daysLeft: number | null; late: boolean | null; series: { day: string; done: number }[] };
   fronts: FrontHealth[];
   attention: number;

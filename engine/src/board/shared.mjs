@@ -30,6 +30,8 @@
  * terminó o frenó qué) y lleva los **tiempos** de cada frente (`times`: cuánto trabajó, cuánto estuvo sin cupo o
  * esperando a una persona). El proyecto puede tener una **fecha objetivo** (`deadline`). Con eso `board/insight.mjs`
  * arma la línea de tiempo, la salud de cada frente y el avance contra la fecha, sin preguntarle nada a las otras PCs.
+ * Cada sesión deja además **qué archivos tocó** su frente (`work`) y cuánto de su consumo fue **repetir** trabajo
+ * (`redoTokens`, `roles`): de ahí salen los choques entre frentes antes de integrar y la eficiencia del consumo.
  *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
@@ -53,7 +55,9 @@ const MAX_NOTES = 20;
 const MAX_OFFICES = 100;
 /** Cuántos eventos guarda el registro (los más nuevos): viaja entero en cada cambio, no puede crecer sin fin */
 const MAX_LOG = 200;
-const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline"];
+const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated"];
+const MAX_FILES = 150;
+const MAX_USES = 60;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** La referencia del tablero en el remoto, y la última copia que se bajó (para leer sin conexión). */
@@ -160,6 +164,36 @@ const cleanTimes = (t) =>
   t && typeof t === "object"
     ? { startedAt: text(t.startedAt, 40), releasedAt: text(t.releasedAt, 40), workedMs: duration(t.workedMs), stalledMs: duration(t.stalledMs), waitingMs: duration(t.waitingMs), stalls: count(t.stalls), reopened: count(t.reopened) }
     : null;
+/** Rutas de archivos del proyecto, saneadas: con barras hacia adelante, sin salir de la carpeta y sin repetir. */
+function cleanPaths(v, max) {
+  const out = [];
+  for (const p of Array.isArray(v) ? v : []) {
+    const path = String(p ?? "").replace(/\\/g, "/").trim();
+    if (path && path.length <= 300 && !path.startsWith("/") && !path.split("/").includes("..") && !/[\u0000-\u001f]/.test(path) && !out.includes(path)) out.push(path);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+/**
+ * Lo que tocó un frente: los archivos que cambió su sesión (`files`) y los que **usan** lo que cambió (`uses`, del
+ * mapa de impacto). `more`: cambió más archivos de los que se guardan.
+ */
+const cleanWork = (w) => (w && typeof w === "object" && Array.isArray(w.files) ? { run: text(w.run, 80), at: text(w.at, 40), files: cleanPaths(w.files, MAX_FILES), uses: cleanPaths(w.uses, MAX_USES), more: Boolean(w.more) } : null);
+/** El consumo de una sesión por rol y herramienta: `{ rol: { herramienta: { tokens, steps, redo } } }` (`redo`: pasos repetidos). */
+function cleanRoles(v) {
+  const out = {};
+  for (const [role, tools] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 16)) {
+    const name = text(role, 60);
+    if (!name || !tools || typeof tools !== "object") continue;
+    const row = {};
+    for (const [tool, n] of Object.entries(tools).slice(0, 8)) {
+      const t = text(tool, 60);
+      if (t && n && typeof n === "object") row[t] = { tokens: tokenCount(n.tokens), steps: count(n.steps), redo: count(n.redo) };
+    }
+    if (Object.keys(row).length) out[name] = row;
+  }
+  return out;
+}
 /** La fecha objetivo del proyecto: «AAAA-MM-DD» de un día que existe, o null. */
 const cleanDate = (v) => (DATE.test(String(v ?? "")) && !Number.isNaN(Date.parse(`${v}T12:00:00`)) ? String(v) : null);
 /** El registro, saneado (lo escribe otra PC). */
@@ -211,7 +245,7 @@ function cleanSpent(s) {
   const runs = {};
   for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, 50)) {
     const n = Number(r?.usd);
-    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens), loops: count(r.loops) };
+    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens), loops: count(r.loops), redoTokens: tokenCount(r.redoTokens), roles: cleanRoles(r.roles) };
   }
   return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), tokens: Object.values(runs).reduce((a, r) => a + r.tokens, 0), runs };
 }
@@ -252,6 +286,9 @@ function parse(raw) {
       // Su sesión espera a una persona (una aprobación, una consulta), y los tiempos que lleva
       waiting: t.waiting && typeof t.waiting === "object" ? { floor: text(t.waiting.floor, 80), text: text(t.waiting.text, 300), at: text(t.waiting.at, 40) } : null,
       times: cleanTimes(t.times),
+      // Qué archivos tocó su sesión, y cuándo entró en una integración
+      work: cleanWork(t.work),
+      integratedAt: text(t.integratedAt, 40),
       updatedAt: text(t.updatedAt, 40),
     }));
   const seq = Math.max(Number(doc.seq) || 0, ...tasks.map((t) => Number(t.id.slice(2))), 0);
@@ -330,15 +367,19 @@ const newTask = (id, f, by) => ({
   stalled: null,
   waiting: null,
   times: null,
+  work: null,
+  integratedAt: null,
   updatedAt: now(),
 });
 
 /** Suma a lo gastado en un frente lo que lleva una sesión (reemplaza lo que esa sesión había informado antes). */
-function addSpent(task, { run, usd, tools, tokens = null, toolTokens = null, loops = null, floor }) {
+function addSpent(task, { run, usd, tools, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null, floor }) {
+  // Qué archivos lleva tocados (lo último que informó una sesión reemplaza lo anterior: su rama trae todo)
+  if (work && run && RUN_ID.test(String(run))) task.work = cleanWork({ ...work, run, at: now() });
   // Vale con dólares, con tokens o con los dos (la mayoría de las herramientas informa solo tokens)
   const n = usd === null || usd === undefined ? 0 : Number(usd);
   if (!run || !RUN_ID.test(String(run)) || (usd === null && tokens === null) || !Number.isFinite(n) || n < 0) return;
-  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools, tokens, toolTokens, loops } } });
+  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools, tokens, toolTokens, loops, redoTokens, roles } } });
 }
 
 /**
@@ -533,7 +574,7 @@ const OPS = {
     task.updatedAt = now();
     return task;
   },
-  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null }) {
+  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null }) {
     const me = person(by);
     const task = find(doc, id);
     if (task.status === "done") return task;
@@ -544,16 +585,16 @@ const OPS = {
     task.doneAt = now();
     task.doneBy = me;
     if (note !== null) task.note = text(note, 2000);
-    addSpent(task, { run, usd, tools, tokens, toolTokens, loops, floor: me.floor });
+    addSpent(task, { run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work, floor: me.floor });
     task.updatedAt = now();
     return task;
   },
   /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
-  report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, stalled = undefined, waiting = undefined }) {
+  report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null, stalled = undefined, waiting = undefined }) {
     const me = person(by);
     const task = find(doc, id);
     if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}`);
-    addSpent(task, { run, usd, tools, tokens, toolTokens, loops, floor: me.floor });
+    addSpent(task, { run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work, floor: me.floor });
     const times = timesOf(task);
     if (stalled !== undefined) {
       if (stalled && !task.stalled) {
@@ -584,6 +625,7 @@ const OPS = {
     timesOf(task).reopened += 1;
     timesOf(task).releasedAt = now();
     logEvent(doc, "reopened", task, by);
+    task.integratedAt = null;
     task.status = "todo";
     task.claim = null;
     task.doneAt = null;
@@ -618,6 +660,18 @@ const OPS = {
     }
     return { floor: name, ...next };
   },
+  /** Estos frentes entraron en una integración (se juntaron sin chocar): entre ellos ya no hay choque que avisar. */
+  integrated(doc, { ids = [], by = {} }) {
+    const done = [];
+    for (const id of new Set((Array.isArray(ids) ? ids : []).map(String))) {
+      const task = doc.tasks.find((t) => t.id === id);
+      if (!task) continue;
+      task.integratedAt = now();
+      done.push(id);
+    }
+    if (done.length) logEvent(doc, "integrated", null, by, { text: done.join(", ") });
+    return { integrated: done };
+  },
   /** La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca. */
   deadline(doc, { date = null, by = {} }) {
     const next = date === null || date === "" ? null : cleanDate(date);
@@ -641,6 +695,7 @@ const MESSAGE = {
   reopen: (a) => `se reabrió ${a.id}`,
   remove: (a) => `se quitó ${a.id}`,
   office: (a) => `tope de gasto de ${a.floor}`,
+  integrated: (a) => `se integraron ${(a.ids ?? []).join(", ")}`,
   deadline: (a) => (a.date ? `fecha objetivo ${a.date}` : "sin fecha objetivo"),
 };
 
@@ -914,8 +969,8 @@ export function moveSharedTask(projectRoot, id, { to, by = {} } = {}, hooks) {
  * Da una tarea por terminada, con una nota opcional (qué quedó, dónde) y lo que gastó la sesión que la hizo.
  * @param {{ by?: object, note?: string|null, run?: string|null, usd?: number|null, tools?: Record<string, number>|null }} [opts]  `tools`: cuánto gastó cada herramienta
  */
-export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null } = {}, hooks) {
-  return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens, loops }, hooks);
+export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null } = {}, hooks) {
+  return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work }, hooks);
 }
 
 /**
@@ -923,8 +978,8 @@ export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = 
  * También si quedó **esperando a una persona** (una aprobación, una consulta) y cuántas vueltas le pidió el revisor.
  * @param {{ by?: object, run?: string|null, usd?: number|null, tools?: Record<string, number>|null, loops?: number|null, stalled?: { tool?: string, text?: string }|null, waiting?: { text?: string }|null }} [opts]
  */
-export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, stalled, waiting } = {}, hooks) {
-  return change(projectRoot, "report", { id, by, run, usd, tools, tokens, toolTokens, loops, ...(stalled !== undefined ? { stalled } : {}), ...(waiting !== undefined ? { waiting } : {}) }, hooks);
+export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null, stalled, waiting } = {}, hooks) {
+  return change(projectRoot, "report", { id, by, run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work, ...(stalled !== undefined ? { stalled } : {}), ...(waiting !== undefined ? { waiting } : {}) }, hooks);
 }
 
 /** Vuelve a abrir una tarea terminada. */
@@ -942,6 +997,11 @@ export function setOfficeBudget(projectRoot, floor, budget, hooks) {
   // `budget`: un número (dólares, como antes) o `{ budgetUsd?, budgetTokens? }` (lo que no viene, queda como estaba)
   const b = budget && typeof budget === "object" ? { budgetUsd: budget.budgetUsd, budgetTokens: budget.budgetTokens } : { budgetUsd: budget };
   return change(projectRoot, "office", { floor, ...b }, hooks);
+}
+
+/** Marca los frentes que entraron en una integración (`run/integrate.mjs`): entre ellos ya no hay choque que avisar. */
+export function markIntegrated(projectRoot, ids, { by = {} } = {}, hooks) {
+  return change(projectRoot, "integrated", { ids, by }, hooks);
 }
 
 /** La fecha objetivo del proyecto («AAAA-MM-DD»), contra la que se mide el avance; null la saca. */

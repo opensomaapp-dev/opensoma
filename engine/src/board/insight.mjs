@@ -8,6 +8,10 @@
  *    esperando a otro frente, listo para tomar), hace cuánto, cuánto trabajó y cuánto estuvo frenado, y cuánto
  *    retrabajo tuvo (vueltas del revisor, veces que se reabrió). Los que conviene mirar vienen con `attention`.
  *  - **Línea de tiempo** (`timeline`): lo que pasó en todas las PCs, lo más nuevo primero.
+ *  - **Choques entre frentes** (`clashes`): qué frentes tocaron los mismos archivos, o uno cambió algo que el otro
+ *    usa, antes de que se integren. Sale de lo que cada sesión informa que tocó (`work`).
+ *  - **Eficiencia del consumo** (`efficiency`): cuántos tokens cuesta un frente terminado, cuánto se fue en repetir
+ *    trabajo y cuánto usa cada herramienta en cada rol.
  *
  * Todo sale de lo que el tablero ya guarda (cada operación deja su evento y sus tiempos): se ve desde cualquier PC
  * y desde el celular aunque las otras estén apagadas. Acá no hay red ni archivos: son cuentas sobre el documento.
@@ -139,6 +143,92 @@ function progressOf(tasks, deadline, now) {
   };
 }
 
+const MAX_SHOWN = 8;
+/**
+ * Los **choques** entre frentes que todavía no se juntaron: dos frentes que cambiaron el mismo archivo (al integrar
+ * puede haber conflicto), o uno que cambió algo que el otro usa (compila cada uno por su lado y se rompe juntos).
+ * Dos frentes que ya entraron en una integración no se avisan: ya se juntaron.
+ * @returns {{ a: string, b: string, aTitle: string, bTitle: string, aFloor: string|null, bFloor: string|null,
+ *   same: string[], sameCount: number, uses: { file: string, changedBy: string, dependsOn: string }[], usesCount: number }[]}
+ *   `same`: archivos que cambiaron los dos · `uses`: archivos que cambió uno y usa lo que cambió el otro (hasta 8 de
+ *   cada uno; `sameCount` y `usesCount` son el total). Primero los que comparten más archivos.
+ */
+function clashesOf(tasks) {
+  const withWork = tasks.filter((t) => t.work?.files?.length);
+  const floorOf = (t) => t.claim?.floor ?? t.doneBy?.floor ?? t.assignedTo ?? null;
+  const out = [];
+  for (let i = 0; i < withWork.length; i++) {
+    for (let j = i + 1; j < withWork.length; j++) {
+      const [a, b] = [withWork[i], withWork[j]];
+      if (a.integratedAt && b.integratedAt) continue;
+      const aFiles = new Set(a.work.files);
+      const bFiles = new Set(b.work.files);
+      const same = a.work.files.filter((f) => bFiles.has(f));
+      const uses = [
+        ...(b.work.uses ?? []).filter((f) => aFiles.has(f) && !bFiles.has(f)).map((file) => ({ file, changedBy: a.id, dependsOn: b.id })),
+        ...(a.work.uses ?? []).filter((f) => bFiles.has(f) && !aFiles.has(f)).map((file) => ({ file, changedBy: b.id, dependsOn: a.id })),
+      ];
+      if (!same.length && !uses.length) continue;
+      out.push({ a: a.id, b: b.id, aTitle: a.title, bTitle: b.title, aFloor: floorOf(a), bFloor: floorOf(b), same: same.slice(0, MAX_SHOWN), sameCount: same.length, uses: uses.slice(0, MAX_SHOWN), usesCount: uses.length });
+    }
+  }
+  return out.sort((x, y) => y.sameCount - x.sameCount || y.usesCount - x.usesCount);
+}
+
+/**
+ * La **eficiencia** del consumo, con lo que informaron las sesiones de todas las PCs.
+ * @returns {{ tokens: number, redoTokens: number, redoShare: number, doneFronts: number, perDone: number|null,
+ *   fronts: { id: string, title: string, tokens: number, redoTokens: number, redoShare: number }[],
+ *   roles: { role: string, tools: { tool: string, tokens: number, steps: number, redo: number, perStep: number|null, redoShare: number }[] }[] }}
+ *   `redoTokens`: lo que se fue en pasos repetidos (el mismo rol sobre la misma tarea, otra vez) · `perDone`: tokens
+ *   promedio de un frente terminado (null: ninguno terminó con consumo informado) · `fronts`: los que más repitieron ·
+ *   `roles`: por rol, cada herramienta con sus tokens por paso y la parte de sus pasos que fue repetir
+ */
+function efficiencyOf(tasks) {
+  let tokens = 0;
+  let redoTokens = 0;
+  const done = [];
+  const fronts = [];
+  const byRole = new Map();
+  for (const t of tasks) {
+    const runs = Object.values(t.spent?.runs ?? {});
+    const used = runs.reduce((a, r) => a + (Number(r.tokens) || 0), 0);
+    const redo = runs.reduce((a, r) => a + (Number(r.redoTokens) || 0), 0);
+    tokens += used;
+    redoTokens += redo;
+    if (t.status === "done" && used > 0) done.push(used);
+    if (redo > 0) fronts.push({ id: t.id, title: t.title, tokens: used, redoTokens: redo, redoShare: used ? Math.min(1, redo / used) : 0 });
+    for (const r of runs) {
+      for (const [role, tools] of Object.entries(r.roles ?? {})) {
+        for (const [tool, n] of Object.entries(tools ?? {})) {
+          const row = byRole.get(role) ?? new Map();
+          const was = row.get(tool) ?? { tokens: 0, steps: 0, redo: 0 };
+          row.set(tool, { tokens: was.tokens + (Number(n.tokens) || 0), steps: was.steps + (Number(n.steps) || 0), redo: was.redo + (Number(n.redo) || 0) });
+          byRole.set(role, row);
+        }
+      }
+    }
+  }
+  const roles = [...byRole]
+    .map(([role, tools]) => ({
+      role,
+      tools: [...tools]
+        // Sin tokens informados (Kiro) no hay «por paso» que comparar
+        .map(([tool, n]) => ({ tool, ...n, perStep: n.steps && n.tokens ? Math.round(n.tokens / n.steps) : null, redoShare: n.steps ? n.redo / n.steps : 0 }))
+        .sort((x, y) => y.tokens - x.tokens),
+    }))
+    .sort((x, y) => y.tools.reduce((a, t) => a + t.tokens, 0) - x.tools.reduce((a, t) => a + t.tokens, 0));
+  return {
+    tokens,
+    redoTokens,
+    redoShare: tokens ? Math.min(1, redoTokens / tokens) : 0,
+    doneFronts: done.length,
+    perDone: done.length ? Math.round(done.reduce((a, n) => a + n, 0) / done.length) : null,
+    fronts: fronts.sort((x, y) => y.redoTokens - x.redoTokens),
+    roles,
+  };
+}
+
 /** Lo que se puede saber de un tablero que todavía no llevaba registro: cuándo se creó, se tomó y se terminó cada frente. */
 function inferred(tasks) {
   const out = [];
@@ -153,7 +243,7 @@ function inferred(tasks) {
 /**
  * @param {{ tasks?: object[], log?: object[], deadline?: string|null }|null} board  el tablero (`parse` de `shared.mjs`)
  * @param {number} [now]
- * @returns {{ progress: object, fronts: object[], attention: number,
+ * @returns {{ progress: object, fronts: object[], attention: number, clashes: object[], efficiency: object,
  *   timeline: { at: string, kind: string, id: string|null, title: string|null, floor: string|null, account: string|null, to?: string|null, text?: string|null }[] }}
  *   `fronts`: primero los que piden que los miren, después los que llevan más tiempo así; los terminados, al final ·
  *   `attention`: cuántos piden que los miren · `timeline`: lo más nuevo primero
@@ -171,5 +261,5 @@ export function boardInsight(board, now = Date.now()) {
   const logged = new Set(log.map((e) => `${e.kind}:${e.id}`));
   const before = inferred(tasks).filter((e) => (oldest === null || String(e.at) < oldest) && !logged.has(`${e.kind}:${e.id}`));
   const timeline = [...before, ...log].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  return { progress: progressOf(tasks, board?.deadline ?? null, now), fronts, attention: fronts.filter((f) => f.attention).length, timeline };
+  return { progress: progressOf(tasks, board?.deadline ?? null, now), fronts, attention: fronts.filter((f) => f.attention).length, clashes: clashesOf(tasks), efficiency: efficiencyOf(tasks), timeline };
 }
