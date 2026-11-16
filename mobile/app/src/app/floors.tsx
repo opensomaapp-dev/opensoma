@@ -8,7 +8,7 @@ import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
 import { pcStatus, request } from '@/lib/api';
 import type { ProjectOverview } from '@/lib/dashboard';
-import { boardSummary, buildLevels, pickProject, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
+import { boardSummary, buildLevels, pickProject, pulseSummary, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
 import Edificio from '@/office/building';
 import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { useSession } from '@/lib/session';
@@ -65,6 +65,7 @@ export default function Pisos() {
   const mine = pickProject(sources.find((s) => s.pc === link?.pc)?.items ?? null, project?.id ?? null);
   const levels = link ? buildLevels(link.pc, mine, sources, board.data?.shared ? board.data.tasks : []) : [];
   const ground = boardSummary(board.data);
+  const pulse = pulseSummary(board.data ?? null);
   const versions = versionsOf(levels);
   const withProject = levels.filter((l) => l.project);
 
@@ -247,6 +248,45 @@ export default function Pisos() {
         </Appear>
       ) : !floors.loading ? (
         <Empty icon="business" title="Sin PCs" text="Vinculá una PC para ver su proyecto acá." />
+      ) : null}
+
+      {/* Si el proyecto llega y dónde está trabado */}
+      {pulse ? (
+        <Appear index={2}>
+          <SectionTitle>Marcha del proyecto</SectionTitle>
+          <Card>
+            <View style={{ gap: Space.sm }}>
+              <T style={{ fontWeight: '600' }}>{pulse.progress}</T>
+              <T kind="muted">{pulse.eta}</T>
+              {pulse.deadline ? (
+                <Row style={{ gap: Space.sm }}>
+                  <T kind="muted" style={{ flex: 1 }}>
+                    {pulse.deadline}
+                  </T>
+                  {pulse.late !== null ? <Badge label={pulse.late ? 'no llega' : 'llega'} /> : null}
+                </Row>
+              ) : null}
+              {pulse.attention.slice(0, 5).map((f) => (
+                <View key={f.id} style={{ gap: 2 }}>
+                  <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
+                    <T kind="faint" style={{ width: 40 }}>
+                      {f.id}
+                    </T>
+                    <T style={{ flex: 1 }} numberOfLines={1}>
+                      {f.title}
+                    </T>
+                  </Row>
+                  <T kind="faint" style={{ paddingLeft: 48 }}>
+                    {f.floor ? `${f.floor} · ` : ''}
+                    {f.text}
+                  </T>
+                </View>
+              ))}
+              {pulse.attention.length > 5 ? <T kind="faint">y {pulse.attention.length - 5} más para mirar</T> : null}
+              {!pulse.attention.length ? <T kind="faint">Ningún frente trabado.</T> : null}
+            </View>
+          </Card>
+        </Appear>
       ) : null}
 
       {/* Lo que está en curso en el tablero, y lo que se puede empezar */}

@@ -16,6 +16,7 @@ import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
 import { Building } from "./Building";
 import { Integration } from "./Integration";
 import { Costs } from "./Costs";
+import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
 import { readOtherFloors as readOthers } from "@/lib/hooks/use-project-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
@@ -138,6 +139,9 @@ export function ProjectFloorsPage() {
 
         {/* El edificio: un piso por PC, con su equipo trabajando */}
         {levels.length ? <Building levels={levels} repo={shared?.repo ?? null} board={board.data?.shared ? { todo: count("todo"), doing: count("doing"), done: count("done") } : null} boardHref="#trabajo-del-proyecto" /> : null}
+
+        {/* Si el proyecto llega y dónde está trabado */}
+        <Pulse />
 
         {/* La suma de todos los pisos que tienen este proyecto */}
         <section className={cn(card, "grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4")} aria-label={tr("El proyecto, sumando todas las PCs")}>

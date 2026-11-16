@@ -33,7 +33,54 @@ export type BoardTask = {
   budgetTokens?: number | null;
   stalled?: { text: string | null } | null;
 };
-export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number; tokens?: number } };
+/** La salud de un frente y el avance del proyecto, como los calcula la PC (`board/insight.mjs` del motor). */
+export type FrontHealth = { id: string; title: string; floor: string | null; state: 'done' | 'quota' | 'person' | 'cap' | 'doing' | 'blocked' | 'ready'; ageMs: number; detail: string | null; attention: boolean };
+export type BoardInsight = {
+  progress: { total: number; done: number; doing: number; todo: number; perDay: number; etaAt: string | null; deadline: string | null; daysLeft: number | null; late: boolean | null };
+  fronts: FrontHealth[];
+  attention: number;
+};
+export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number; tokens?: number }; insight?: BoardInsight };
+
+/** Una duración, corta: «45 min», «3 h», «2 d 4 h». */
+export function durationText(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 1) return 'menos de 1 min';
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  return h % 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${Math.floor(h / 24)} d`;
+}
+
+const dayText = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/**
+ * La marcha del proyecto en frases, para el celular: cuánto va, cuándo termina a este ritmo, si llega a la fecha
+ * objetivo y qué frentes conviene mirar. null: la PC tiene un opensoma anterior (no la manda) o no hay frentes.
+ */
+export function pulseSummary(board: Board | null): { progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[] } | null {
+  const i = board?.shared ? board.insight : undefined;
+  if (!i || !i.progress.total) return null;
+  const p = i.progress;
+  const why = (f: FrontHealth) =>
+    f.state === 'quota'
+      ? `sin cupo hace ${durationText(f.ageMs)}`
+      : f.state === 'person'
+        ? `espera a una persona hace ${durationText(f.ageMs)}`
+        : f.state === 'cap'
+          ? 'llegó a su tope de consumo'
+          : f.state === 'doing'
+            ? `lleva ${durationText(f.ageMs)} en curso`
+            : `listo hace ${durationText(f.ageMs)} y nadie lo tomó`;
+  const left = p.daysLeft ?? 0;
+  return {
+    progress: `${p.done} de ${p.total} frentes terminados`,
+    eta: p.done === p.total ? 'Todos los frentes están terminados.' : p.etaAt ? `A este ritmo termina el ${dayText(p.etaAt)}.` : 'Todavía no hay ritmo para decir cuándo termina.',
+    deadline: p.deadline ? `Fecha objetivo: ${dayText(`${p.deadline}T12:00:00`)} (${left > 0 ? (left === 1 ? 'falta 1 día' : `faltan ${left} días`) : left === 0 ? 'es hoy' : left === -1 ? 'pasó hace 1 día' : `pasó hace ${-left} días`})` : null,
+    late: p.late,
+    attention: i.fronts.filter((f) => f.attention).map((f) => ({ id: f.id, title: f.title, floor: f.floor, text: why(f) })),
+  };
+}
 
 /** Una cantidad de tokens, corta: «1,5 M», «320 mil». */
 export function tokensText(n: number): string {

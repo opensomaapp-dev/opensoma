@@ -72,3 +72,24 @@ test("el consumo en el celular se dice en tokens; en dólares solo si es lo úni
   assert.equal(spentText({ id: "P-3", title: "Nada", status: "todo" }), "");
   assert.equal(boardSummary({ shared: true, offline: false, tasks: [], costs: { usd: 3, tokens: 2_100_000 } }).tokens, 2_100_000);
 });
+
+test("la marcha del proyecto en el celular: cuánto va, cuándo termina, si llega y qué frentes mirar", async () => {
+  const { durationText, pulseSummary } = await load();
+  assert.deepEqual([durationText(20_000), durationText(45 * 60_000), durationText(3 * 3_600_000), durationText(52 * 3_600_000), durationText(48 * 3_600_000)], ["menos de 1 min", "45 min", "3 h", "2 d 4 h", "2 d"]);
+  const front = (id, state, attention, ageMs = 2 * 3_600_000) => ({ id, title: `Frente ${id}`, floor: "PC-A", state, ageMs, detail: null, attention });
+  const insight = {
+    progress: { total: 4, done: 1, doing: 2, todo: 1, perDay: 0.5, etaAt: "2026-12-10T15:00:00", deadline: "2026-12-04", daysLeft: 18, late: true },
+    fronts: [front("P-2", "quota", true), front("P-3", "doing", false), front("P-4", "ready", true, 50 * 3_600_000), front("P-1", "done", false)],
+    attention: 2,
+  };
+  const pulse = pulseSummary({ shared: true, offline: false, tasks: [], insight });
+  assert.equal(pulse.progress, "1 de 4 frentes terminados");
+  assert.match(pulse.eta, /^A este ritmo termina el .*10/);
+  assert.match(pulse.deadline, /^Fecha objetivo: .*4.*\(faltan 18 días\)$/);
+  assert.equal(pulse.late, true);
+  assert.deepEqual(pulse.attention.map((f) => [f.id, f.text]), [["P-2", "sin cupo hace 2 h"], ["P-4", "listo hace 2 d 2 h y nadie lo tomó"]]);
+  // Una PC con un opensoma anterior no manda la marcha; sin frentes tampoco hay nada que decir
+  assert.equal(pulseSummary({ shared: true, offline: false, tasks: [] }), null);
+  assert.equal(pulseSummary({ shared: true, offline: false, tasks: [], insight: { ...insight, progress: { ...insight.progress, total: 0 } } }), null);
+  assert.equal(pulseSummary({ shared: true, offline: false, tasks: [], insight: { ...insight, progress: { ...insight.progress, etaAt: null, deadline: null, late: null } } }).eta, "Todavía no hay ritmo para decir cuándo termina.");
+});

@@ -443,6 +443,25 @@ permiso no puede.
 >
 > **Hecho: el estado de cada piso.** Cada PC informa su versión de opensoma (con su resumen, `salud`) y sus
 > herramientas listas (`/api/onboarding`). Pisos lo muestra en cada piso y avisa si una PC tiene otra versión.
+>
+> **Hecho: la marcha del proyecto** (`board/insight.mjs`; en Pisos, `Pulse.tsx`). Responde, sin entrar oficina por
+> oficina, si el proyecto **llega** y **dónde está trabado**. Todo sale del tablero, así que se ve desde cualquier
+> PC y desde el celular aunque las otras estén apagadas.
+> - **El registro** (`log` en el tablero): cada operación deja un evento (quién creó, tomó, soltó, pasó, terminó o
+>   reabrió qué; cuándo se frenó sin cupo o quedó esperando a una persona, y cuándo siguió). Guarda los últimos 200:
+>   viaja entero en cada cambio. Es la **línea de tiempo**; lo anterior al registro se deduce de las fechas de cada
+>   frente. Un cambio hecho sin conexión lleva la hora en que se hizo, no la hora en que subió.
+> - **Los tiempos de cada frente** (`times`): cuánto trabajó, cuánto estuvo sin cupo y cuánto esperando a una
+>   persona, cuántas veces se frenó y cuántas se reabrió. La sesión suma además sus **vueltas** (`loops`: las veces
+>   que el revisor o los tests le devolvieron una tarea a quien la hizo). Es la **salud del frente**.
+> - **Esperando a una persona** (`waiting`): la sesión de un frente avisa cuando queda esperando una aprobación o una
+>   consulta, y cuando sigue (`projectTaskEvents`). Desde otra PC se ve que ese frente no avanza porque alguien
+>   tiene que contestar, y hace cuánto.
+> - **Para mirar**: un frente pide atención si lleva 30 minutos sin cupo o esperando a una persona, si llegó a su
+>   tope, si lleva más de un día en curso o si está listo hace dos días y nadie lo tomó (`ATTENTION_MS`).
+> - **El avance contra la fecha**: los frentes que se terminaron por día en los últimos 7 (o desde que arrancó, si
+>   el proyecto es más nuevo) y, a ese ritmo, cuándo termina el último. La **fecha objetivo** (`deadline`) se pone
+>   en Pisos y la ven todas las PCs. Si en esos días no se terminó ninguno no hay ritmo: no se inventa una fecha.
 
 - Consumo por proyecto, por oficina, por frente y por herramienta, sumando todos los pisos.
 - Topes de gasto por frente y por oficina.

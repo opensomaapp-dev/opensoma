@@ -220,6 +220,15 @@ Trabajar con más personas** creá la organización y sumá a las demás por su 
 Cuando esa persona entra con su email en su PC, ve las PCs de la organización como pisos. Las PCs de tu propia
 cuenta siempre pueden todo. Si quitás a alguien, deja de ver y de dirigir (tarda hasta un minuto).
 
+**Si el proyecto llega y dónde está trabado.** En **Pisos → Marcha del proyecto** ves cuántos frentes van, a qué
+ritmo se vienen terminando y, a ese ritmo, cuándo termina el último. Con el lápiz ponés la **fecha objetivo** del
+proyecto: la ven todas las PCs y la sección dice si llega o cuántos días después termina. Al lado, **Para mirar**
+junta los frentes que conviene revisar: sin cupo, esperando a una persona (una aprobación o una consulta en otra
+PC), con el tope alcanzado, con más de un día en curso, o listos hace dos días sin que nadie los tome. Con **Ver**
+se abre la salud de cada frente (cuánto trabajó, cuánto estuvo frenado, cuántas vueltas le pidió el revisor) y la
+**línea de tiempo** con lo que fue pasando en todas las PCs. Todo sale del tablero: se ve aunque las otras PCs
+estén apagadas, y también en el celular (**Pisos**).
+
 **Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron las sesiones lanzadas desde los frentes,
 sumando todas las PCs: por PC, por frente y por herramienta. Se mide **en tokens**, porque es lo que informan casi
 todas las herramientas; el costo en dólares lo informan pocas, y aparece al lado, más chico, cuando alguna lo dio

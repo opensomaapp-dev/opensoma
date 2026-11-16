@@ -233,6 +233,16 @@ When that person signs in with their email on their PC, they see the organizatio
 own account can always do everything. If you remove someone, they stop seeing and directing (it takes up to a
 minute).
 
+**Whether the project will make it and where it is stuck.** In **Pisos → Marcha del proyecto** (Project progress)
+you see how many fronts are done, at what pace they are being finished and, at that pace, when the last one
+finishes. With the pencil you set the project's **target date**: every PC sees it and the section says whether it
+will make it or how many days later it ends. Next to it, **Para mirar** (Worth a look) gathers the fronts to
+review: out of quota, waiting for a person (an approval or a question on another PC), with the cap reached, more
+than a day in progress, or ready for two days without anyone taking them. **Ver** (View) opens the health of each
+front (how long it worked, how long it was paused, how many rounds the reviewer asked for) and the **timeline** of
+what has been happening on all the PCs. Everything comes from the board: it shows even if the other PCs are off,
+and on the phone too (**Pisos**).
+
 **How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
 from the fronts used, adding up all PCs: per PC, per front and per tool. It is measured **in tokens**, because that
 is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool

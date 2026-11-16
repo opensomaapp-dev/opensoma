@@ -66,7 +66,7 @@ test("al terminar, la sesión da su tarea por hecha una sola vez y deja cómo sa
     const finish = (...args) => calls.push(args);
     const state = session(root, { costUsd: 1.5, steps: [{ tool: "claude-code", costUsd: 0.5 }, { tool: "codex", costUsd: 0.25 }, { tool: "claude-code", costUsd: 0.75 }] });
     assert.deepEqual(closeProjectTask(root, state, { finish }), { task: "P-1", ok: true, error: null });
-    assert.deepEqual(calls, [[root, "P-1", { by: A, note: `Sesión ${RUN} · rama feature/${RUN}`, run: RUN, usd: 1.5, tools: { "claude-code": 1.25, codex: 0.25 }, tokens: 0, toolTokens: {} }]], "con el nombre de la PC que la tomó, dónde quedó el trabajo y lo que gastó");
+    assert.deepEqual(calls, [[root, "P-1", { by: A, note: `Sesión ${RUN} · rama feature/${RUN}`, run: RUN, usd: 1.5, tools: { "claude-code": 1.25, codex: 0.25 }, tokens: 0, toolTokens: {}, loops: 0 }]], "con el nombre de la PC que la tomó, dónde quedó el trabajo y lo que gastó");
     const saved = loadRun(root, RUN);
     assert.ok(saved.projectTask.doneAt);
     assert.deepEqual(events(root).map((e) => [e.type, e.task, e.ok]), [["project_task", "P-1", true]]);
@@ -207,7 +207,7 @@ test("una sesión que no terminó informa igual lo que lleva gastado; sin conexi
     const reports = [];
     const report = (...args) => reports.push(args);
     assert.equal(closeProjectTask(root, session(root, { status: "stopped", costUsd: 0.8, steps: [{ tool: "codex", costUsd: 0.8 }] }), { finish: () => assert.fail("no terminó"), report }), null);
-    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0.8, tools: { codex: 0.8 }, tokens: 0, toolTokens: {} }]]);
+    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0.8, tools: { codex: 0.8 }, tokens: 0, toolTokens: {}, loops: 0 }]]);
     // El tablero devolvió el cambio como pendiente (no había conexión): la sesión lo da por hecho igual
     assert.deepEqual(closeProjectTask(root, session(root), { finish: () => ({ id: "P-1", pending: true }) }), { task: "P-1", ok: true, error: null, queued: true });
   } finally {
@@ -230,6 +230,18 @@ test("si la sesión queda esperando cupo, el frente lo dice; cuando vuelve a tra
   assert.match(reports[0][2].stalled.text, /^dev sin cupo hasta las \d\d:\d\d$/);
   onEvent(state, { type: "step_started" });
   assert.deepEqual(reports[1][2].stalled, null);
+  // Esperando a una persona: una consulta se contesta en el mismo proceso; una aprobación, en uno nuevo
+  onEvent(state, { type: "person_question", text: "¿Qué base usamos?" });
+  onEvent(state, { type: "person_question", text: "¿Y qué puerto?" });
+  assert.deepEqual([reports.length, reports[2][2].waiting], [3, { text: "espera una respuesta" }], "una sola vez");
+  onEvent(state, { type: "step_started" });
+  assert.deepEqual([reports[3][2].waiting, "stalled" in reports[3][2]], [null, false]);
+  onEvent(state, { type: "gate", key: "plan", message: "Aprobá el plan" });
+  assert.deepEqual(reports[4][2].waiting, { text: "espera una aprobación" });
+  const later = projectTaskEvents("/proyecto", { report: (...args) => reports.push(args) });
+  later(state, { type: "gate_resolved", key: "plan", decision: "approved" });
+  later(state, { type: "step_started" });
+  assert.deepEqual([reports.length, reports[5][2].waiting], [6, null], "el proceso que retoma saca el aviso, y una sola vez");
   // Una sesión sin tarea del proyecto no avisa nada
   projectTaskEvents("/proyecto", { report: () => assert.fail("no") })({ id: RUN, projectTask: null }, { type: "waiting_limit", until: "x" });
 });
@@ -286,7 +298,7 @@ test("la sesión le informa al tablero sus tokens, por herramienta, aunque ningu
       projectTask: { id: "P-1", title: "Backend", by: A, doneAt: null },
     };
     assert.equal(closeProjectTask(root, state, { report }), null, "no terminó: no se da por hecha");
-    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0, tools: { codex: 0, cursor: 0, kiro: 0 }, tokens: 1_900_000, toolTokens: { codex: 1_400_000, cursor: 500_000 } }]]);
+    assert.deepEqual(reports, [[root, "P-1", { by: A, run: RUN, usd: 0, tools: { codex: 0, cursor: 0, kiro: 0 }, tokens: 1_900_000, toolTokens: { codex: 1_400_000, cursor: 500_000 }, loops: 0 }]]);
   } finally {
     clean(root);
   }

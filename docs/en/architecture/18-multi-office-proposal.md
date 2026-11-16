@@ -460,6 +460,26 @@ without permission cannot.
 >
 > **Done: the state of each floor.** Each PC reports its opensoma version (with its summary, `salud`) and its ready
 > tools (`/api/onboarding`). Pisos shows it on each floor and warns if a PC has a different version.
+>
+> **Done: project progress** (`board/insight.mjs`; in Pisos, `Pulse.tsx`). It answers, without going office by
+> office, whether the project **will make it** and **where it is stuck**. Everything comes from the board, so it
+> shows from any PC and from the phone even if the others are off.
+> - **The log** (`log` in the board): each operation leaves an event (who created, took, released, moved, finished
+>   or reopened what; when it stopped out of quota or was left waiting for a person, and when it went on). It keeps
+>   the last 200: it travels whole in every change. It is the **timeline**; what predates the log is inferred from
+>   each front's dates. A change made offline carries the time it was made, not the time it was uploaded.
+> - **Each front's times** (`times`): how long it worked, how long it was out of quota and how long waiting for a
+>   person, how many times it stopped and how many it was reopened. The session also adds its **rounds** (`loops`:
+>   the times the reviewer or the tests sent a task back to whoever did it). It is the **health of the front**.
+> - **Waiting for a person** (`waiting`): a front's session says when it is left waiting for an approval or a
+>   question, and when it goes on (`projectTaskEvents`). From another PC you see that the front is not moving
+>   because someone has to answer, and for how long.
+> - **Worth a look**: a front asks for attention if it has been 30 minutes out of quota or waiting for a person, if
+>   it reached its cap, if it has been in progress for more than a day or if it has been ready for two days and
+>   nobody took it (`ATTENTION_MS`).
+> - **Progress against the date**: the fronts finished per day over the last 7 (or since it started, if the project
+>   is newer) and, at that pace, when the last one finishes. The **target date** (`deadline`) is set in Pisos and
+>   every PC sees it. If none was finished in those days there is no pace: no date is made up.
 
 - Consumption per project, per office, per front and per tool, adding up every floor.
 - Spending caps per front and per office.

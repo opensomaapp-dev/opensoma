@@ -34,8 +34,10 @@ function toolTokensOf(state) {
   for (const s of state?.steps ?? []) if (typeof s?.tool === "string" && s.tool && Number(s.tokens) > 0) out[s.tool] = (out[s.tool] ?? 0) + Number(s.tokens);
   return out;
 }
-/** Lo que la sesión lleva gastado, para el tablero: en tokens (lo que informan casi todas las herramientas) y en dólares (lo que informan pocas). */
-const spentOf = (state) => ({ run: state.id, usd: Number(state.costUsd) || 0, tools: toolsOf(state), tokens: Number(state.tokens) || 0, toolTokens: toolTokensOf(state) });
+/** Cuántas vueltas tuvo que dar la sesión: las veces que el revisor (o los tests) le devolvió una tarea a quien la hizo. */
+const loopsOf = (state) => Object.values(state?.tasks ?? {}).reduce((n, t) => n + Object.values(t?.attempts ?? {}).reduce((a, v) => a + (Number(v) || 0), 0), 0);
+/** Lo que la sesión lleva gastado, para el tablero: en tokens (lo que informan casi todas las herramientas) y en dólares (lo que informan pocas), y su retrabajo. */
+const spentOf = (state) => ({ run: state.id, usd: Number(state.costUsd) || 0, tools: toolsOf(state), tokens: Number(state.tokens) || 0, toolTokens: toolTokensOf(state), loops: loopsOf(state) });
 
 /**
  * Si la sesión terminó y trabajaba una tarea del proyecto, la da por terminada en el tablero compartido (una sola vez),
@@ -86,10 +88,14 @@ export function closeProjectTask(projectRoot, state, { finish = finishSharedTask
  * Lo que el ejecutor escucha del motor para avisarle al tablero del proyecto: cuando la sesión queda **esperando
  * cupo** (todas las herramientas del rol sin uso, hasta una hora), el frente lo dice, con lo gastado hasta ahí; cuando
  * vuelve a trabajar, se saca el aviso. Un límite momentáneo (se reintenta en minutos) no cuenta.
+ *
+ * Lo mismo cuando queda **esperando a una persona** (una aprobación o una consulta): desde otra PC se ve que ese
+ * frente no avanza porque alguien tiene que contestar, y hace cuánto.
  * @returns {(state: object, event: object) => void}  para `createEngine(…, { onEvent })`
  */
 export function projectTaskEvents(projectRoot, { report = reportSharedTask } = {}) {
   let stalled = false;
+  let waiting = false;
   return (state, event) => {
     const task = state?.projectTask;
     if (!task?.id || task.doneAt) return;
@@ -105,9 +111,19 @@ export function projectTaskEvents(projectRoot, { report = reportSharedTask } = {
       const until = new Date(event.until);
       const when = Number.isNaN(until.getTime()) ? "" : ` hasta las ${until.toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}`;
       send({ stalled: { tool: (event.tools ?? []).join(", "), text: `${event.role ?? "un rol"} sin cupo${when}` } });
-    } else if (event?.type === "step_started" && stalled) {
+    } else if ((event?.type === "gate" || event?.type === "person_question") && !waiting) {
+      waiting = true;
+      send({ waiting: { text: event.type === "gate" ? "espera una aprobación" : "espera una respuesta" } });
+    } else if (event?.type === "gate_resolved") {
+      // Una aprobación se resuelve en un proceso nuevo (el que esperaba ya terminó), que no sabe que el frente había
+      // quedado esperando: se avisa siempre
+      waiting = false;
+      send({ waiting: null });
+    } else if (event?.type === "step_started" && (stalled || waiting)) {
+      const extra = { ...(stalled ? { stalled: null } : {}), ...(waiting ? { waiting: null } : {}) };
       stalled = false;
-      send({ stalled: null });
+      waiting = false;
+      send(extra);
     }
   };
 }

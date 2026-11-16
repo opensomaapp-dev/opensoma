@@ -38,6 +38,8 @@ export type SharedTask = {
   budgetTokens?: number | null;
   spent?: { usd: number; tokens?: number; runs: Record<string, { usd: number; floor: string | null; tools: Record<string, number>; tokens?: number; toolTokens?: Record<string, number> }> } | null;
   stalled?: { tool: string | null; floor: string | null; text: string | null; at: string | null } | null;
+  /** Su sesión espera a una persona (una aprobación, una consulta) */
+  waiting?: { floor: string | null; text: string | null; at: string | null } | null;
   /** Tiene un cambio de esta PC que todavía no subió (se hizo sin conexión) */
   pending?: boolean;
   updatedAt: string | null;
@@ -51,8 +53,43 @@ export type BoardCosts = {
   offices: { floor: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
   tools: { tool: string; usd: number; tokens?: number }[];
 };
+/** La salud de un frente (`board/insight.mjs` del motor): en qué está, hace cuánto, cuánto trabajó y cuánto estuvo frenado */
+export type FrontHealth = {
+  id: string;
+  title: string;
+  status: string;
+  floor: string | null;
+  state: "done" | "quota" | "person" | "cap" | "doing" | "blocked" | "ready";
+  since: string | null;
+  ageMs: number;
+  workedMs: number;
+  /** sin cupo */
+  stalledMs: number;
+  /** esperando a una persona */
+  waitingMs: number;
+  stalls: number;
+  /** vueltas que le pidió el revisor (o los tests) a sus sesiones */
+  rework: number;
+  reopened: number;
+  detail: string | null;
+  waitingFor: string[];
+  /** conviene mirarlo */
+  attention: boolean;
+};
+/** Algo que pasó en el tablero, en cualquier PC */
+export type BoardEvent = { at: string; kind: string; id: string | null; title: string | null; floor: string | null; account: string | null; to?: string | null; text?: string | null };
+/** La marcha del proyecto: el avance contra la fecha, la salud de cada frente y la línea de tiempo */
+export type BoardInsight = {
+  progress: { total: number; done: number; doing: number; todo: number; perDay: number; etaAt: string | null; deadline: string | null; daysLeft: number | null; late: boolean | null; series: { day: string; done: number }[] };
+  fronts: FrontHealth[];
+  attention: number;
+  timeline: BoardEvent[];
+};
 export type SharedBoard = {
   tasks: SharedTask[];
+  /** La marcha del proyecto (un opensoma anterior no la manda) y su fecha objetivo («AAAA-MM-DD») */
+  insight?: BoardInsight;
+  deadline?: string | null;
   /** El tope de gasto de cada PC en este proyecto */
   offices?: Record<string, { budgetUsd: number | null; budgetTokens?: number | null }>;
   costs?: BoardCosts;
@@ -93,6 +130,7 @@ const OPS = {
   remove: "removeSharedTask",
   move: "moveSharedTask",
   office: "setOfficeBudget",
+  deadline: "setProjectDeadline",
   notes: "clearSharedNotes",
 } as const;
 export type SharedOp = keyof typeof OPS;
@@ -100,7 +138,7 @@ export type SharedOp = keyof typeof OPS;
 /** Un cambio en el tablero del proyecto (lo sube al remoto). El autor sale del pedido, no lo elige la pantalla. */
 export async function sharedBoardOp(
   op: SharedOp,
-  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; budgetUsd?: number | null; budgetTokens?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string },
+  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; budgetUsd?: number | null; budgetTokens?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string; date?: string | null },
   who: Who,
 ) {
   const by = { account: who.account, floor: floorOf(who) };
@@ -115,7 +153,9 @@ export async function sharedBoardOp(
           : op === "office"
             ? // Lo que no viene (dólares o tokens) queda como estaba
               [root, input.floor, { budgetUsd: input.budgetUsd, budgetTokens: input.budgetTokens }]
-            : op === "notes"
+            : op === "deadline"
+              ? [root, input.date ?? null, { by }]
+              : op === "notes"
               ? [root]
         : op === "claim"
           ? [root, input.id, { by, run: input.run ?? null }]
@@ -125,7 +165,7 @@ export async function sharedBoardOp(
               ? [root, input.id, { by, note: input.note ?? null }]
               : [root, input.id, { by }];
   try {
-    return await engineCall<SharedTask | { id: string }>("board/shared.mjs", OPS[op], args, { timeoutMs: NETWORK_MS });
+    return await engineCall<SharedTask | { id: string } | { deadline: string | null }>("board/shared.mjs", OPS[op], args, { timeoutMs: NETWORK_MS });
   } catch (err) {
     // Ya tomada, sin conexión, no existe: se le muestra a la persona tal cual
     throw new ApiError(err instanceof Error ? err.message : String(err), 409);

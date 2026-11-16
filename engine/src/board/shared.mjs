@@ -26,12 +26,18 @@
  * (oficina) puede tener el suyo. Si una sesión se frena porque su herramienta se quedó sin cupo, el frente lo dice
  * (`stalled`) para que se lo pueda pasar a otra PC.
  *
+ * **La marcha del proyecto.** Cada operación deja un evento en el **registro** del tablero (`log`: quién tomó, soltó,
+ * terminó o frenó qué) y lleva los **tiempos** de cada frente (`times`: cuánto trabajó, cuánto estuvo sin cupo o
+ * esperando a una persona). El proyecto puede tener una **fecha objetivo** (`deadline`). Con eso `board/insight.mjs`
+ * arma la línea de tiempo, la salud de cada frente y el avance contra la fecha, sin preguntarle nada a las otras PCs.
+ *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { remoteOf } from "../run/relay.mjs";
+import { boardInsight } from "./insight.mjs";
 import { OfflineError, sharedRef } from "./shared-ref.mjs";
 
 export { OfflineError };
@@ -45,6 +51,10 @@ const MAX_TASKS = 2000;
 const MAX_QUEUE = 200;
 const MAX_NOTES = 20;
 const MAX_OFFICES = 100;
+/** Cuántos eventos guarda el registro (los más nuevos): viaja entero en cada cambio, no puede crecer sin fin */
+const MAX_LOG = 200;
+const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline"];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** La referencia del tablero en el remoto, y la última copia que se bajó (para leer sin conexión). */
 const store = sharedRef({ ref: BOARD_REF, localCopy: "refs/opensoma/remoto/tablero", file: FILE, what: "el tablero del proyecto" });
@@ -137,7 +147,31 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {} });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null });
+
+/** Una duración acumulada en milisegundos: un entero de cero para arriba. */
+const duration = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 1e12) : 0;
+};
+const count = (v) => Math.min(duration(v), 100_000);
+/** Los tiempos de un frente: cuándo se tomó por primera vez, cuánto trabajó y cuánto estuvo frenado. */
+const cleanTimes = (t) =>
+  t && typeof t === "object"
+    ? { startedAt: text(t.startedAt, 40), releasedAt: text(t.releasedAt, 40), workedMs: duration(t.workedMs), stalledMs: duration(t.stalledMs), waitingMs: duration(t.waitingMs), stalls: count(t.stalls), reopened: count(t.reopened) }
+    : null;
+/** La fecha objetivo del proyecto: «AAAA-MM-DD» de un día que existe, o null. */
+const cleanDate = (v) => (DATE.test(String(v ?? "")) && !Number.isNaN(Date.parse(`${v}T12:00:00`)) ? String(v) : null);
+/** El registro, saneado (lo escribe otra PC). */
+function cleanLog(v) {
+  const out = [];
+  for (const e of Array.isArray(v) ? v.slice(-MAX_LOG) : []) {
+    if (!e || typeof e !== "object" || !LOG_KINDS.includes(e.kind) || Number.isNaN(Date.parse(e.at))) continue;
+    const id = e.id !== null && e.id !== undefined && TASK_ID.test(String(e.id)) ? String(e.id) : null;
+    out.push({ at: text(e.at, 40), kind: e.kind, id, title: text(e.title, 200), floor: text(e.floor, 80), account: text(e.account, 200), ...(e.to ? { to: text(e.to, 80) } : {}), ...(e.text ? { text: text(e.text, 300) } : {}) });
+  }
+  return out;
+}
 
 const usd4 = (n) => Math.round(n * 10000) / 10000;
 /** Una cantidad de tokens (un tope): un entero mayor que cero, o null. */
@@ -177,7 +211,7 @@ function cleanSpent(s) {
   const runs = {};
   for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, 50)) {
     const n = Number(r?.usd);
-    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens) };
+    if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens), loops: count(r.loops) };
   }
   return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), tokens: Object.values(runs).reduce((a, r) => a + r.tokens, 0), runs };
 }
@@ -215,6 +249,9 @@ function parse(raw) {
       budgetTokens: tokenCap(t.budgetTokens),
       spent: t.spent && typeof t.spent === "object" ? cleanSpent(t.spent) : null,
       stalled: t.stalled && typeof t.stalled === "object" ? { tool: text(t.stalled.tool, 60), floor: text(t.stalled.floor, 80), text: text(t.stalled.text, 300), at: text(t.stalled.at, 40) } : null,
+      // Su sesión espera a una persona (una aprobación, una consulta), y los tiempos que lleva
+      waiting: t.waiting && typeof t.waiting === "object" ? { floor: text(t.waiting.floor, 80), text: text(t.waiting.text, 300), at: text(t.waiting.at, 40) } : null,
+      times: cleanTimes(t.times),
       updatedAt: text(t.updatedAt, 40),
     }));
   const seq = Math.max(Number(doc.seq) || 0, ...tasks.map((t) => Number(t.id.slice(2))), 0);
@@ -223,11 +260,48 @@ function parse(raw) {
     const floor = text(name, 80);
     if (floor && o && typeof o === "object" && (money(o.budgetUsd) !== null || tokenCap(o.budgetTokens) !== null)) offices[floor] = { budgetUsd: money(o.budgetUsd), budgetTokens: tokenCap(o.budgetTokens) };
   }
-  return { version: 1, seq, tasks, offices };
+  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline) };
 }
 
 const serialize = (doc) => `${JSON.stringify(doc, null, 2)}\n`;
-const now = () => new Date().toISOString();
+/** La hora de lo que se está aplicando: ahora, salvo un cambio hecho sin conexión, que lleva la hora en que se hizo. */
+let clock = null;
+const now = () => clock ?? new Date().toISOString();
+/** Aplica algo con la hora en que se hizo de verdad (un cambio de la cola), si es una hora creíble. */
+function at(when, fn) {
+  const t = Date.parse(when ?? "");
+  const was = clock;
+  clock = Number.isFinite(t) && t <= Date.now() ? new Date(t).toISOString() : null;
+  try {
+    return fn();
+  } finally {
+    clock = was;
+  }
+}
+
+/** Suma un evento al registro del tablero (se queda con los más nuevos). */
+function logEvent(doc, kind, task, by, extra = {}) {
+  const who = person(by);
+  doc.log = [...(doc.log ?? []), { at: now(), kind, id: task?.id ?? null, title: task?.title ?? null, floor: who.floor, account: who.account, ...extra }].slice(-MAX_LOG);
+}
+const elapsed = (from) => {
+  const t = Date.parse(from ?? "");
+  return Number.isFinite(t) ? Math.max(0, Date.parse(now()) - t) : 0;
+};
+const timesOf = (task) => (task.times ??= { startedAt: null, releasedAt: null, workedMs: 0, stalledMs: 0, waitingMs: 0, stalls: 0, reopened: 0 });
+/** Cierra lo que el frente tenía abierto (sin cupo, esperando a una persona) y suma el tiempo que estuvo así. */
+function closePauses(task) {
+  const times = timesOf(task);
+  if (task.stalled) times.stalledMs += elapsed(task.stalled.at);
+  if (task.waiting) times.waitingMs += elapsed(task.waiting.at);
+  task.stalled = null;
+  task.waiting = null;
+}
+/** El frente deja de estar en curso (se soltó, se pasó, se terminó): suma lo que trabajó desde que se tomó. */
+function closeWork(task) {
+  closePauses(task);
+  if (task.status === "doing" && task.claim?.at) timesOf(task).workedMs += elapsed(task.claim.at);
+}
 
 const find = (doc, id) => {
   if (!TASK_ID.test(String(id))) throw new BoardError("Tarea inválida");
@@ -254,15 +328,17 @@ const newTask = (id, f, by) => ({
   budgetTokens: tokenCap(f.budgetTokens),
   spent: null,
   stalled: null,
+  waiting: null,
+  times: null,
   updatedAt: now(),
 });
 
 /** Suma a lo gastado en un frente lo que lleva una sesión (reemplaza lo que esa sesión había informado antes). */
-function addSpent(task, { run, usd, tools, tokens = null, toolTokens = null, floor }) {
+function addSpent(task, { run, usd, tools, tokens = null, toolTokens = null, loops = null, floor }) {
   // Vale con dólares, con tokens o con los dos (la mayoría de las herramientas informa solo tokens)
   const n = usd === null || usd === undefined ? 0 : Number(usd);
   if (!run || !RUN_ID.test(String(run)) || (usd === null && tokens === null) || !Number.isFinite(n) || n < 0) return;
-  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools, tokens, toolTokens } } });
+  task.spent = cleanSpent({ runs: { ...(task.spent?.runs ?? {}), [run]: { usd: n, floor, tools, tokens, toolTokens, loops } } });
 }
 
 /**
@@ -359,6 +435,7 @@ const OPS = {
     const task = newTask(id, { title: t, description, assignedTo, deliverables, budgetUsd, budgetTokens }, by);
     task.dependsOn = checkedDeps(doc, id, dependsOn);
     doc.tasks.push(task);
+    logEvent(doc, "created", task, by);
     return task;
   },
   createMany(doc, { fronts, by = {} }) {
@@ -381,6 +458,7 @@ const OPS = {
       if (deps.some((d) => !d)) throw new BoardError(`El frente «${f.key}» depende de uno que no está en la propuesta`);
       task.dependsOn = checkedDeps(doc, task.id, deps);
     }
+    logEvent(doc, "planned", null, by, { text: String(created.length) });
     return created;
   },
   edit(doc, { id, patch = {} }) {
@@ -415,9 +493,15 @@ const OPS = {
     // Un frente no arranca hasta que estén terminados aquellos de los que depende
     const waiting = (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && o.status !== "done"));
     if (waiting.length) throw new BoardError(`${id} espera a ${waiting.join(", ")}: ${waiting.length > 1 ? "tienen" : "tiene"} que terminar antes`);
+    // Volver a tomar la que ya se tiene (la sesión que se retoma) no es una novedad
+    const fresh = task.status !== "doing" || !task.claim;
+    closePauses(task);
     task.status = "doing";
     task.claim = { ...me, run: text(run, 80) ?? task.claim?.run ?? null, at: task.claim?.at ?? now() };
-    task.stalled = null;
+    if (fresh) {
+      timesOf(task).startedAt ??= now();
+      logEvent(doc, "claimed", task, me);
+    }
     task.updatedAt = now();
     return task;
   },
@@ -426,50 +510,80 @@ const OPS = {
     const task = find(doc, id);
     if (task.status !== "doing") throw new BoardError(`${id} no está en curso`);
     if (task.claim && !sameFloor(task.claim, me) && !force) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: solo esa PC la suelta`);
+    closeWork(task);
+    timesOf(task).releasedAt = now();
     task.status = "todo";
     task.claim = null;
     task.updatedAt = now();
+    logEvent(doc, "released", task, me);
     return task;
   },
   /** Pasar un frente a otra PC (la que lo tenía se quedó sin cupo): se suelta y queda asignado a esa. */
-  move(doc, { id, to }) {
+  move(doc, { id, to, by = {} }) {
     const task = find(doc, id);
     const floor = text(to, 80);
     if (!floor) throw new BoardError("Elegí a qué PC pasarla");
     if (task.status === "done") throw new BoardError(`${id} ya está terminada`);
+    closeWork(task);
+    timesOf(task).releasedAt = now();
+    logEvent(doc, "moved", task, by, { to: floor });
     task.status = "todo";
     task.claim = null;
     task.assignedTo = floor;
     task.updatedAt = now();
     return task;
   },
-  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null }) {
+  finish(doc, { id, by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null }) {
     const me = person(by);
     const task = find(doc, id);
     if (task.status === "done") return task;
     if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}: la termina esa PC`);
+    closeWork(task);
+    logEvent(doc, "finished", task, me);
     task.status = "done";
     task.doneAt = now();
     task.doneBy = me;
     if (note !== null) task.note = text(note, 2000);
-    addSpent(task, { run, usd, tools, tokens, toolTokens, floor: me.floor });
-    task.stalled = null;
+    addSpent(task, { run, usd, tools, tokens, toolTokens, loops, floor: me.floor });
     task.updatedAt = now();
     return task;
   },
   /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
-  report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, stalled = undefined }) {
+  report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, stalled = undefined, waiting = undefined }) {
     const me = person(by);
     const task = find(doc, id);
     if (task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la tiene ${whoText(task.claim)}`);
-    addSpent(task, { run, usd, tools, tokens, toolTokens, floor: me.floor });
-    if (stalled !== undefined) task.stalled = stalled ? { tool: text(stalled.tool, 60), floor: me.floor, text: text(stalled.text, 300), at: now() } : null;
+    addSpent(task, { run, usd, tools, tokens, toolTokens, loops, floor: me.floor });
+    const times = timesOf(task);
+    if (stalled !== undefined) {
+      if (stalled && !task.stalled) {
+        times.stalls += 1;
+        logEvent(doc, "stalled", task, me, { text: text(stalled.text, 300) ?? text(stalled.tool, 60) });
+      } else if (!stalled && task.stalled) {
+        times.stalledMs += elapsed(task.stalled.at);
+        logEvent(doc, "resumed", task, me);
+      }
+      // Sigue frenada: se queda con la hora en que empezó
+      task.stalled = stalled ? { tool: text(stalled.tool, 60), floor: me.floor, text: text(stalled.text, 300), at: task.stalled?.at ?? now() } : null;
+    }
+    // Su sesión espera a una persona (una aprobación, una consulta), o dejó de esperar
+    if (waiting !== undefined) {
+      if (waiting && !task.waiting) logEvent(doc, "waiting", task, me, { text: text(waiting.text, 300) });
+      else if (!waiting && task.waiting) {
+        times.waitingMs += elapsed(task.waiting.at);
+        logEvent(doc, "answered", task, me);
+      }
+      task.waiting = waiting ? { floor: me.floor, text: text(waiting.text, 300), at: task.waiting?.at ?? now() } : null;
+    }
     task.updatedAt = now();
     return task;
   },
-  reopen(doc, { id }) {
+  reopen(doc, { id, by = {} }) {
     const task = find(doc, id);
     if (task.status !== "done") throw new BoardError(`${id} no está terminada`);
+    timesOf(task).reopened += 1;
+    timesOf(task).releasedAt = now();
+    logEvent(doc, "reopened", task, by);
     task.status = "todo";
     task.claim = null;
     task.doneAt = null;
@@ -482,6 +596,7 @@ const OPS = {
     const task = find(doc, id);
     if (task.status === "doing" && task.claim && !sameFloor(task.claim, me)) throw new BoardError(`${id} la está haciendo ${whoText(task.claim)}: no se quita`);
     doc.tasks = doc.tasks.filter((t) => t.id !== id);
+    logEvent(doc, "removed", task, me);
     // Las que dependían de ella dejan de esperarla
     for (const t of doc.tasks) if ((t.dependsOn ?? []).includes(id)) t.dependsOn = t.dependsOn.filter((d) => d !== id);
     return { id };
@@ -503,6 +618,14 @@ const OPS = {
     }
     return { floor: name, ...next };
   },
+  /** La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca. */
+  deadline(doc, { date = null, by = {} }) {
+    const next = date === null || date === "" ? null : cleanDate(date);
+    if (date && !next) throw new BoardError("Esa fecha no es válida");
+    if (next !== (doc.deadline ?? null)) logEvent(doc, "deadline", null, by, next ? { text: next } : {});
+    doc.deadline = next;
+    return { deadline: next };
+  },
 };
 
 /** Lo que dice el commit de cada operación (y el aviso, si después no entra). */
@@ -518,6 +641,7 @@ const MESSAGE = {
   reopen: (a) => `se reabrió ${a.id}`,
   remove: (a) => `se quitó ${a.id}`,
   office: (a) => `tope de gasto de ${a.floor}`,
+  deadline: (a) => (a.date ? `fecha objetivo ${a.date}` : "sin fecha objetivo"),
 };
 
 // ─── Lo hecho sin conexión: la cola y los avisos ────────────────────────────────────────────────────────────────
@@ -575,7 +699,7 @@ function offlineView(projectRoot) {
   for (const q of readList(queueFile(projectRoot), "ops")) {
     try {
       const args = resolve(q.args ?? {}, ids);
-      const r = OPS[q.kind]?.(doc, args);
+      const r = at(q.at, () => OPS[q.kind]?.(doc, args));
       if (q.kind === "create" && r?.id) {
         ids.set(`@${q.key}`, r.id);
         provisional.set(r.id, `@${q.key}`);
@@ -635,7 +759,8 @@ function flush(projectRoot) {
       const q = queue[0];
       try {
         if (!OPS[q.kind]) throw new BoardError("operación desconocida");
-        const r = push(projectRoot, q.kind, resolve(q.args ?? {}, ids));
+        // Con la hora en que se hizo (no la de ahora): la línea de tiempo y los tiempos del frente cuentan lo que pasó
+        const r = at(q.at, () => push(projectRoot, q.kind, resolve(q.args ?? {}, ids)));
         if (q.kind === "create" && r?.id) ids.set(`@${q.key}`, r.id);
       } catch (err) {
         if (!(err instanceof BoardError)) throw err;
@@ -667,8 +792,9 @@ export function clearSharedNotes(projectRoot) {
 /**
  * El tablero del proyecto. Intenta ponerse al día con el remoto (y subir lo que quedó sin subir); si no llega,
  * devuelve la última copia que tenía (`offline: true`) con lo de la cola aplicado encima, y el motivo.
- * @returns {{ tasks: object[], offices: object, costs: object, offline: boolean, error: string|null, shared: boolean, queued: number, notes: { at: string, text: string }[] }}
- *   `costs`: lo gastado, sumando todas las PCs (`boardCosts`) · `shared: false`: el proyecto no tiene repositorio remoto (no hay tablero compartido) · `queued`: cuántos cambios
+ * @returns {{ tasks: object[], offices: object, costs: object, insight: object, deadline: string|null, offline: boolean, error: string|null, shared: boolean, queued: number, notes: { at: string, text: string }[] }}
+ *   `costs`: lo gastado, sumando todas las PCs (`boardCosts`) · `insight`: la marcha del proyecto (`boardInsight`:
+ *   avance contra la fecha, salud de cada frente, línea de tiempo) · `deadline`: la fecha objetivo · `shared: false`: el proyecto no tiene repositorio remoto (no hay tablero compartido) · `queued`: cuántos cambios
  *   de esta PC esperan conexión (sus tareas vienen con `pending: true`) · `notes`: cambios hechos sin conexión que
  *   no entraron
  */
@@ -676,17 +802,17 @@ export function sharedBoard(projectRoot) {
   try {
     remoteOf(projectRoot);
   } catch (err) {
-    return { tasks: [], offices: {}, costs: boardCosts(null), offline: false, error: err.message, shared: false, queued: 0, notes: [] };
+    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, offline: false, error: err.message, shared: false, queued: 0, notes: [] };
   }
   try {
     flush(projectRoot);
     const { tip } = store.fetch(projectRoot);
     const doc = parse(tip ? store.show(projectRoot, tip) : null);
-    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
+    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
   } catch (err) {
     const view = offlineView(projectRoot);
     const tasks = withProgram(view.doc.tasks).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
-    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
+    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
   }
 }
 
@@ -788,21 +914,22 @@ export function moveSharedTask(projectRoot, id, { to, by = {} } = {}, hooks) {
  * Da una tarea por terminada, con una nota opcional (qué quedó, dónde) y lo que gastó la sesión que la hizo.
  * @param {{ by?: object, note?: string|null, run?: string|null, usd?: number|null, tools?: Record<string, number>|null }} [opts]  `tools`: cuánto gastó cada herramienta
  */
-export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null } = {}, hooks) {
-  return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens }, hooks);
+export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null } = {}, hooks) {
+  return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens, loops }, hooks);
 }
 
 /**
  * Lo que una sesión lleva gastado en su frente, sin terminarlo, y si se frenó porque su herramienta se quedó sin cupo.
- * @param {{ by?: object, run?: string|null, usd?: number|null, tools?: Record<string, number>|null, stalled?: { tool?: string, text?: string }|null }} [opts]
+ * También si quedó **esperando a una persona** (una aprobación, una consulta) y cuántas vueltas le pidió el revisor.
+ * @param {{ by?: object, run?: string|null, usd?: number|null, tools?: Record<string, number>|null, loops?: number|null, stalled?: { tool?: string, text?: string }|null, waiting?: { text?: string }|null }} [opts]
  */
-export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, stalled } = {}, hooks) {
-  return change(projectRoot, "report", { id, by, run, usd, tools, tokens, toolTokens, ...(stalled !== undefined ? { stalled } : {}) }, hooks);
+export function reportSharedTask(projectRoot, id, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, stalled, waiting } = {}, hooks) {
+  return change(projectRoot, "report", { id, by, run, usd, tools, tokens, toolTokens, loops, ...(stalled !== undefined ? { stalled } : {}), ...(waiting !== undefined ? { waiting } : {}) }, hooks);
 }
 
 /** Vuelve a abrir una tarea terminada. */
-export function reopenSharedTask(projectRoot, id, _opts = {}, hooks) {
-  return change(projectRoot, "reopen", { id }, hooks);
+export function reopenSharedTask(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "reopen", { id, by }, hooks);
 }
 
 /** Saca una tarea del tablero. Una que está en curso en otra PC no se saca. */
@@ -815,4 +942,9 @@ export function setOfficeBudget(projectRoot, floor, budget, hooks) {
   // `budget`: un número (dólares, como antes) o `{ budgetUsd?, budgetTokens? }` (lo que no viene, queda como estaba)
   const b = budget && typeof budget === "object" ? { budgetUsd: budget.budgetUsd, budgetTokens: budget.budgetTokens } : { budgetUsd: budget };
   return change(projectRoot, "office", { floor, ...b }, hooks);
+}
+
+/** La fecha objetivo del proyecto («AAAA-MM-DD»), contra la que se mide el avance; null la saca. */
+export function setProjectDeadline(projectRoot, date, { by = {} } = {}, hooks) {
+  return change(projectRoot, "deadline", { date, by }, hooks);
 }

@@ -42,6 +42,8 @@ const schema = z.discriminatedUnion("op", [
   // Pasar un frente a otra PC, el tope de gasto de una PC, y dar por leídos los avisos de cambios que no entraron
   z.object({ op: z.literal("move"), id, to: z.string().trim().min(1).max(80) }),
   z.object({ op: z.literal("office"), floor: z.string().trim().min(1).max(80), budgetUsd: money, budgetTokens: tokens }),
+  // La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca
+  z.object({ op: z.literal("deadline"), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, tr("Esa fecha no es válida")).nullable() }),
   z.object({ op: z.literal("notes") }),
 ]);
 
