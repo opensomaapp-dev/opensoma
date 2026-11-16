@@ -461,6 +461,14 @@ without permission cannot.
 > **Done: the state of each floor.** Each PC reports its opensoma version (with its summary, `salud`) and its ready
 > tools (`/api/onboarding`). Pisos shows it on each floor and warns if a PC has a different version.
 >
+> **Done: each office's quota.** With its state, each PC reports which tools it has **out of quota** now and until
+> when (`salud.sinCupo`, from `desktop/lib/quota.cjs`, which reads what the engine notes in `limits.json`). The
+> other PCs and the phone get it with the summary they already asked for: there is no new request in the closed
+> lists. Pisos shows it on each floor; when a front stops out of quota, it says which offices have quota for that
+> tool now (`whoCanTake` in `panel/src/lib/floors-quota.ts`: online, reporting their quota and without that tool
+> exhausted), and when choosing whom to move it to it marks the ones that have none either. Unlike the board, this
+> is known only for PCs that are **on**: one that is off cannot take the front anyway.
+>
 > **Done: project progress** (`board/insight.mjs`; in Pisos, `Pulse.tsx`). It answers, without going office by
 > office, whether the project **will make it** and **where it is stuck**. Everything comes from the board, so it
 > shows from any PC and from the phone even if the others are off.

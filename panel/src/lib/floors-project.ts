@@ -20,7 +20,8 @@ export type FloorInput = {
   /** Su estado: la versión de opensoma y el sistema (un opensoma anterior no lo manda). */
   health?: FloorHealth | null;
 };
-export type FloorHealth = { version?: string | null; sistema?: string | null };
+/** `sinCupo`: sus herramientas con el plan agotado ahora, `{ herramienta: hasta cuándo }` (un opensoma anterior no lo manda) */
+export type FloorHealth = { version?: string | null; sistema?: string | null; sinCupo?: Record<string, number> | null };
 
 export type FloorRow = {
   pc: string | null;

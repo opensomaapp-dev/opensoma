@@ -17,6 +17,7 @@ import type { PlanProposal, SharedBoard as Board, SharedOp, SharedTask } from "@
 import { cn } from "@/lib/utils";
 import { announceFloorNews, useFloorNews } from "@/lib/floor-news";
 import { dateLocale, intlLocale, tr } from "@/i18n/text";
+import { isOut, stalledTools, type FloorQuota } from "@/lib/floors-quota";
 
 /**
  * **El trabajo del proyecto**: el tablero compartido entre todas las PCs (`board/shared.mjs` del motor, por el
@@ -59,7 +60,7 @@ type Draft = { id: string | null; title: string; description: string; deliverabl
 const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", assignedTo: "", dependsOn: [], budget: "" };
 
 /** @param floors  los nombres de las otras PCs de la cuenta (para asignarles un frente) */
-export function SharedBoard({ floors = [] }: { floors?: string[] }) {
+export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /** el cupo de cada oficina: al pasar un frente frenado se ve cuál tiene */ quota?: FloorQuota[] }) {
   const queryClient = useQueryClient();
   // Se vuelve a preguntar cada tanto (habla con el repositorio remoto)…
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 30_000 });
@@ -271,7 +272,7 @@ export function SharedBoard({ floors = [] }: { floors?: string[] }) {
               return (
                 <TaskRow key={t.id} task={t} mine={data.floor} detail={`${mine ? tr("En esta PC") : tr("La tiene {who}", { who: who(t.claim) })}${ago(t.claim?.at ?? null) ? ` · ${ago(t.claim?.at ?? null)}` : ""}`} tone={mine ? "accent" : undefined}>
                   {/* Se quedó sin cupo: pasarla a una PC que tenga */}
-                  {t.stalled ? <MoveTo pcs={pcs.filter((p) => p !== t.claim?.floor)} mine={data.floor} disabled={off} onMove={(to) => void run("move", { id: t.id, to }, tr("{id} pasó a {pc}", { id: t.id, pc: to }))} /> : null}
+                  {t.stalled ? <MoveTo pcs={pcs.filter((p) => p !== t.claim?.floor)} out={pcs.filter((p) => isOut(p, stalledTools(t.stalled?.tool), quota))} mine={data.floor} disabled={off} onMove={(to) => void run("move", { id: t.id, to }, tr("{id} pasó a {pc}", { id: t.id, pc: to }))} /> : null}
                   {mine ? (
                     <>
                       <Button type="button" variant="secondary" disabled={off} onClick={() => void run("finish", { id: t.id }, tr("{id} terminada", { id: t.id }))}>
@@ -525,7 +526,7 @@ function LaunchLink({ id, disabled }: { id: string; disabled?: boolean }) {
 }
 
 /** Pasar a otra PC un frente cuya sesión se quedó sin cupo: se suelta y queda asignado a la que se elija. */
-function MoveTo({ pcs, mine, disabled, onMove }: { pcs: string[]; mine: string; disabled?: boolean; onMove: (to: string) => void }) {
+function MoveTo({ pcs, out = [], mine, disabled, onMove }: { pcs: string[]; /** las que tampoco tienen cupo de esa herramienta */ out?: string[]; mine: string; disabled?: boolean; onMove: (to: string) => void }) {
   if (!pcs.length) return null;
   return (
     <select
@@ -542,6 +543,7 @@ function MoveTo({ pcs, mine, disabled, onMove }: { pcs: string[]; mine: string; 
       {pcs.map((p) => (
         <option key={p} value={p}>
           {p === mine ? tr("{pc} (esta PC)", { pc: p }) : p}
+          {out.includes(p) ? ` · ${tr("también sin cupo")}` : ""}
         </option>
       ))}
     </select>

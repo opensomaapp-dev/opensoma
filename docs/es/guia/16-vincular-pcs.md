@@ -249,6 +249,9 @@ falló la herramienta) y, por rol, cuánto usa cada herramienta por paso y cuán
 **Si una PC se queda sin cupo.** Cuando una sesión queda esperando que se renueve el cupo de sus herramientas, su
 tarea lo dice en el tablero («sin cupo hasta las 18:00») y aparece **Pasar a otra PC…**: la tarea se suelta y queda
 asignada a la PC que elijas. En esa PC lanzás una sesión nueva; si publicaste la anterior, puede partir de ella.
+Para elegir bien, cada piso dice qué herramientas tiene **sin cupo** y hasta cuándo, y en **Para mirar** el frente
+frenado muestra **Con cupo ahora**: las PCs prendidas que tienen cupo de esa herramienta. En la lista de **Pasar a
+otra PC…**, las que tampoco tienen figuran como «también sin cupo». De una PC apagada no se sabe su cupo.
 
 **Lo que aprende cada PC.** En un proyecto que se trabaja entre varias PCs, la memoria del proyecto se comparte sola:
 lo que anota el equipo de una PC (cómo se compila, una trampa del entorno) les llega a las otras al empezar su

@@ -8,7 +8,7 @@ import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
 import { pcStatus, request } from '@/lib/api';
 import type { ProjectOverview } from '@/lib/dashboard';
-import { boardSummary, buildLevels, pickProject, pulseSummary, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
+import { boardSummary, buildLevels, pickProject, pulseSummary, quotaText, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
 import Edificio from '@/office/building';
 import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { useSession } from '@/lib/session';
@@ -27,7 +27,7 @@ import { usePoll } from '@/lib/use-poll';
  *
  * Etapa 1 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md).
  */
-type Summary = { items?: ProjectOverview[]; salud?: { version?: string | null } };
+type Summary = { items?: ProjectOverview[]; salud?: { version?: string | null; sinCupo?: Record<string, number> | null } };
 
 const STATE: Record<Level['state'], { label: string; tone: Tone }> = {
   offline: { label: 'Sin conexión', tone: 'neutral' },
@@ -371,6 +371,13 @@ function Floor({ level, active, onPress }: { level: Level; active: boolean; onPr
           <View style={{ flex: 1 }} />
           {active ? <T kind="faint">esta</T> : <Ionicons name="swap-horizontal" size={16} color={C.faint} />}
         </Row>
+
+        {/* Su cupo: qué herramienta tiene con el plan agotado */}
+        {level.outOfQuota.length ? (
+          <T kind="faint" style={{ paddingLeft: 36, color: C.warn }}>
+            Sin cupo: {quotaText(level.outOfQuota)}
+          </T>
+        ) : null}
 
         {/* Las ventanas */}
         {roles.length ? (

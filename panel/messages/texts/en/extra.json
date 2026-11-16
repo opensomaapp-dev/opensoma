@@ -436,5 +436,9 @@
   "De sus pasos, cuántos fueron volver sobre una tarea que ese rol ya había trabajado": "Of its steps, how many went back to a task that role had already worked on",
   "Pasos repetidos": "Repeated steps",
   "Páginas de la eficiencia por rol y herramienta": "Pages of efficiency by role and tool",
-  "Los tokens por paso comparan herramientas en un mismo rol; no dicen cuál trabaja mejor: eso lo muestran los pasos repetidos.": "Tokens per step compare tools within the same role; they do not say which works better: repeated steps show that."
+  "Los tokens por paso comparan herramientas en un mismo rol; no dicen cuál trabaja mejor: eso lo muestran los pasos repetidos.": "Tokens per step compare tools within the same role; they do not say which works better: repeated steps show that.",
+  "Sin cupo: {list}": "Out of quota: {list}",
+  "{tool} hasta {when}": "{tool} until {when}",
+  "Con cupo ahora: {pcs}": "With quota now: {pcs}",
+  "también sin cupo": "also out of quota"
 }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pager, usePaged } from "@/components/ui/pager";
 import type { BoardEvent, BoardInsight, FrontHealth } from "@/lib/fs/shared-board-fs";
+import { stalledTools, whoCanTake, type FloorQuota } from "@/lib/floors-quota";
 import { announceFloorNews } from "@/lib/floor-news";
 import { cn } from "@/lib/utils";
 import { intlLocale, tr } from "@/i18n/text";
@@ -117,7 +118,7 @@ function eventText(e: BoardEvent): string {
   }
 }
 
-export function Pulse() {
+export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir a cuál pasarle un frente frenado */ quota?: FloorQuota[] }) {
   const queryClient = useQueryClient();
   // La misma consulta que el tablero: no pregunta de más
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 30_000 });
@@ -136,6 +137,8 @@ export function Pulse() {
   const p = insight.progress;
   const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
   const looking = fronts.filter((f) => f.attention);
+  /** Las oficinas que pueden seguir un frente frenado sin cupo: en línea y con cupo de esas herramientas */
+  const takers = (f: FrontHealth) => (f.state === "quota" ? whoCanTake(stalledTools(data.tasks.find((t) => t.id === f.id)?.stalled?.tool), quota, f.floor) : []);
   const top = Math.max(1, ...p.series.map((s) => s.done));
   // Cuántos días después de la fecha termina, a este ritmo
   const overDays = p.late && p.etaAt && p.deadline ? Math.max(1, Math.ceil((new Date(p.etaAt).getTime() - new Date(`${p.deadline}T23:59:59`).getTime()) / DAY)) : 0;
@@ -256,6 +259,7 @@ export function Pulse() {
                     {attentionText(f)}
                     {f.detail ? ` · ${f.detail}` : ""}
                   </span>
+                  {takers(f).length ? <span className="block text-meta text-ok">{tr("Con cupo ahora: {pcs}", { pcs: takers(f).join(", ") })}</span> : null}
                 </span>
               </li>
             ))}

@@ -263,7 +263,10 @@ or the tool failed) and, per role, how much each tool uses per step and how many
 **If a PC runs out of quota.** When a session is left waiting for its tools' quota to renew, its task says so on
 the board ("out of quota until 18:00") and **Pasar a otra PC…** (Move to another PC…) appears: the task is released
 and assigned to the PC you choose. On that PC you launch a new session; if you published the previous one, it can
-start from it.
+start from it. To choose well, each floor says which tools it has **out of quota** and until when, and in **Para
+mirar** (Worth a look) the stopped front shows **Con cupo ahora** (With quota now): the PCs that are on and have
+quota for that tool. In the **Pasar a otra PC…** list, the ones that have none either show as "también sin cupo"
+(also out of quota). The quota of a PC that is off is not known.
 
 **What each PC learns.** In a project worked across several PCs, the project memory is shared by itself: what one
 PC's team notes (how it builds, a pitfall of the environment) reaches the others when their next session starts. In

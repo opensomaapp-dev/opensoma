@@ -348,6 +348,9 @@ test("lista cerrada de otra PC: mirar siempre; lanzar, aprobar o detener según 
   for (const p of ["mirar", "lanzar", "aprobar", "administrar"]) {
     assert.equal(allowedRemote("GET", "/api/runs", null, p), null);
     assert.equal(allowedRemote("GET", "/api/shared-board", null, p), null);
+    // El cupo de las herramientas de esta PC: solo verlo; avisar que ya se renovó es de quien está sentado en ella
+    assert.equal(allowedRemote("GET", "/api/tools/limits", null, p), null);
+    assert.match(allowedRemote("DELETE", "/api/tools/limits?tool=codex", null, p), /Desde otra PC eso no se puede/);
     assert.match(allowedRemote("GET", "/api/secrets", null, p), /No permitido desde otra PC/);
   }
   // Aprobar y pedir cambios, y responder una consulta: desde «aprobar»

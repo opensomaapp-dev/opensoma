@@ -14,8 +14,8 @@ export type FloorSource = {
   online: boolean;
   /** El resumen de sus proyectos; null si no se pudo leer */
   items: ProjectOverview[] | null;
-  /** Su estado (un opensoma anterior no lo manda) */
-  health?: { version?: string | null } | null;
+  /** Su estado (un opensoma anterior no lo manda). `sinCupo`: sus herramientas con el plan agotado, `{ herramienta: hasta cuándo }` */
+  health?: { version?: string | null; sinCupo?: Record<string, number> | null } | null;
   error?: string | null;
 };
 
@@ -123,8 +123,21 @@ export type Level = {
   /** Las tareas del tablero del proyecto que tiene tomadas esa PC */
   tasks: BoardTask[];
   version: string | null;
+  /** Sus herramientas sin cupo ahora, la que antes se renueva primero */
+  outOfQuota: { tool: string; until: number }[];
   error: string | null;
 };
+
+/** Las herramientas sin cupo de una PC, en una frase: «codex hasta las 18:00, cursor hasta el mar 09:00»; '' si tiene cupo. */
+export function quotaText(out: { tool: string; until: number }[], now = Date.now()): string {
+  return out
+    .map((o) => {
+      const d = new Date(o.until);
+      const time = d.toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+      return d.toDateString() === new Date(now).toDateString() ? `${o.tool} hasta las ${time}` : `${o.tool} hasta el ${d.toLocaleDateString('es-AR', { weekday: 'short' })} ${time}`;
+    })
+    .join(', ');
+}
 
 /** Qué proyecto de la PC que se mira es «este»: el elegido en el celular, o el que tiene trabajo, o el primero. */
 export function pickProject(items: ProjectOverview[] | null, projectId: string | null): ProjectOverview | null {
@@ -137,7 +150,7 @@ export function pickProject(items: ProjectOverview[] | null, projectId: string |
  * @param activePc  la PC que el celular está mirando
  * @param sharedId  la identidad compartida del proyecto (null: no tiene repositorio remoto, solo se ve en su PC)
  */
-export function buildLevels(activePc: string, mine: ProjectOverview | null, sources: FloorSource[], tasks: BoardTask[]): Level[] {
+export function buildLevels(activePc: string, mine: ProjectOverview | null, sources: FloorSource[], tasks: BoardTask[], now = Date.now()): Level[] {
   const sharedId = mine?.shared?.id ?? null;
   const rows = sources.map((s) => {
     const project = s.pc === activePc ? mine : sharedId ? ((s.items ?? []).find((p) => p.shared?.id === sharedId) ?? null) : null;
@@ -154,6 +167,10 @@ export function buildLevels(activePc: string, mine: ProjectOverview | null, sour
       sessions,
       tasks: tasks.filter((t) => t.status === 'doing' && t.claim?.floor === s.name),
       version: s.health?.version ?? null,
+      outOfQuota: Object.entries(s.health?.sinCupo ?? {})
+        .filter(([, until]) => typeof until === 'number' && until > now)
+        .map(([tool, until]) => ({ tool, until }))
+        .sort((a, b) => a.until - b.until),
       error: s.error ?? null,
     };
   });

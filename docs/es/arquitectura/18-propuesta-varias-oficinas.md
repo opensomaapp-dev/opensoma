@@ -444,6 +444,14 @@ permiso no puede.
 > **Hecho: el estado de cada piso.** Cada PC informa su versión de opensoma (con su resumen, `salud`) y sus
 > herramientas listas (`/api/onboarding`). Pisos lo muestra en cada piso y avisa si una PC tiene otra versión.
 >
+> **Hecho: el cupo de cada oficina.** Con su estado, cada PC informa qué herramientas tiene **sin cupo** ahora y
+> hasta cuándo (`salud.sinCupo`, de `desktop/lib/quota.cjs`, que lee lo que el motor anota en `limits.json`). Lo
+> reciben las otras PCs y el celular con el resumen que ya pedían: no hay un pedido nuevo en las listas cerradas.
+> Pisos lo muestra en cada piso; cuando un frente se frena sin cupo, dice qué oficinas tienen cupo de esa
+> herramienta ahora (`whoCanTake` en `panel/src/lib/floors-quota.ts`: en línea, que informan su cupo y sin esa
+> herramienta agotada), y al elegir a quién pasárselo marca las que tampoco tienen. A diferencia del tablero, esto
+> se sabe solo de las PCs **prendidas**: una apagada no puede tomar el frente igual.
+>
 > **Hecho: la marcha del proyecto** (`board/insight.mjs`; en Pisos, `Pulse.tsx`). Responde, sin entrar oficina por
 > oficina, si el proyecto **llega** y **dónde está trabado**. Todo sale del tablero, así que se ve desde cualquier
 > PC y desde el celular aunque las otras estén apagadas.

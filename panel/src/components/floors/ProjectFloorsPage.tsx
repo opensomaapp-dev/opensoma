@@ -18,6 +18,7 @@ import { Integration } from "./Integration";
 import { Costs } from "./Costs";
 import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
+import { quotaOf, type FloorQuota } from "@/lib/floors-quota";
 import { readOtherFloors as readOthers } from "@/lib/hooks/use-project-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
 import { useCada } from "@/lib/live/live";
@@ -69,6 +70,12 @@ async function readTools(pcs: string[]): Promise<Record<string, string[] | null>
   return out;
 }
 
+/** Hasta cuándo: la hora si es hoy; si no, el día y la hora. */
+const untilText = (until: number) => {
+  const d = new Date(until);
+  const today = d.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(intlLocale(), today ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+};
 const compact = (n: number) => new Intl.NumberFormat(intlLocale(), { notation: "compact", maximumFractionDigits: n < 1e4 ? 0 : 1 }).format(n);
 const ago = (iso: string | null) => {
   if (!iso) return null;
@@ -90,6 +97,9 @@ export function ProjectFloorsPage() {
   const tools = useQuery({ queryKey: ["pisos", "herramientas", online.join(",")], queryFn: () => readTools(online), refetchInterval: 5 * 60_000, staleTime: 4 * 60_000 });
   const myVersion = useQuery({ queryKey: ["pisos", "version"], queryFn: async () => (await window.studio?.version?.()) ?? null, staleTime: Infinity });
 
+  // El cupo de esta PC (el de las otras viene con su estado)
+  const myLimits = useQuery({ queryKey: ["pisos", "cupo"], queryFn: () => getJson<{ exhausted?: Record<string, { until: number }> }>("/api/tools/limits"), refetchInterval: cada(60_000) });
+
   // El tablero del proyecto (la misma consulta que su sección): qué tarea tiene tomada cada piso y la planta baja
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => readSharedBoard(), refetchInterval: 30_000 });
 
@@ -110,6 +120,10 @@ export function ProjectFloorsPage() {
   const tasks = board.data?.shared ? board.data.tasks : [];
   const levels = buildingLevels(summary.withProject, tasks, board.data?.floor ?? null);
   const count = (status: string) => tasks.filter((x) => x.status === status).length;
+  // El cupo de cada oficina, con el nombre con que figura en el tablero (esta PC, con el suyo)
+  const mySinCupo = myLimits.data ? Object.fromEntries(Object.entries(myLimits.data.exhausted ?? {}).filter(([tool]) => !tool.includes("@")).map(([tool, v]) => [tool, v.until])) : undefined;
+  const quota: FloorQuota[] = summary.withProject.map((r) => (r.pc === null ? quotaOf(board.data?.floor ?? r.name, true, mySinCupo) : quotaOf(r.name, r.online, r.health?.sinCupo)));
+  const quotaOfRow = (r: FloorRow) => quota[summary.withProject.indexOf(r)];
 
   return (
     <div className="h-full overflow-auto">
@@ -141,7 +155,7 @@ export function ProjectFloorsPage() {
         {levels.length ? <Building levels={levels} repo={shared?.repo ?? null} board={board.data?.shared ? { todo: count("todo"), doing: count("doing"), done: count("done") } : null} boardHref="#trabajo-del-proyecto" /> : null}
 
         {/* Si el proyecto llega y dónde está trabado */}
-        <Pulse />
+        <Pulse quota={quota} />
 
         {/* La suma de todos los pisos que tienen este proyecto */}
         <section className={cn(card, "grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4")} aria-label={tr("El proyecto, sumando todas las PCs")}>
@@ -168,7 +182,7 @@ export function ProjectFloorsPage() {
         ) : null}
 
         {/* El trabajo del proyecto: el tablero que comparten todas las PCs */}
-        <SharedBoard floors={(others.data?.floors ?? []).map((f) => f.name)} />
+        <SharedBoard floors={(others.data?.floors ?? []).map((f) => f.name)} quota={quota} />
 
         {/* Juntar lo que hicieron los frentes en una sola rama */}
         <Integration />
@@ -179,7 +193,7 @@ export function ProjectFloorsPage() {
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {summary.withProject.map((r) => (
-            <FloorCard key={r.pc ?? "esta"} row={r} tools={tools.data?.[r.pc ?? ""]} version={r.pc === null ? (myVersion.data ?? null) : (r.health?.version ?? null)} myVersion={myVersion.data ?? null} />
+            <FloorCard key={r.pc ?? "esta"} row={r} tools={tools.data?.[r.pc ?? ""]} version={r.pc === null ? (myVersion.data ?? null) : (r.health?.version ?? null)} myVersion={myVersion.data ?? null} quota={quotaOfRow(r)} />
           ))}
         </section>
 
@@ -248,7 +262,7 @@ function OnlineDot({ online }: { online: boolean }) {
 type RemoteAction = "approve" | "reject" | "stop" | "resume";
 
 /** Un piso: sus sesiones en curso, lo que espera a una persona, su consumo de este proyecto y su estado. */
-function FloorCard({ row, tools, version, myVersion }: { row: FloorRow; /** sus herramientas listas (undefined: todavía no se sabe; null: no se pudo leer) */ tools?: string[] | null; version: string | null; myVersion: string | null }) {
+function FloorCard({ row, tools, version, myVersion, quota }: { row: FloorRow; /** sus herramientas listas (undefined: todavía no se sabe; null: no se pudo leer) */ tools?: string[] | null; version: string | null; myVersion: string | null; /** sus herramientas sin cupo */ quota?: FloorQuota }) {
   const p = row.project!;
   const mine = row.pc === null;
   const queryClient = useQueryClient();
@@ -381,6 +395,12 @@ function FloorCard({ row, tools, version, myVersion }: { row: FloorRow; /** sus 
         ) : (
           <span className="text-warn">{tr("Ninguna herramienta lista: instalá una o iniciá sesión en esa PC")}</span>
         )}
+        {/* Su cupo: qué herramienta tiene con el plan agotado y hasta cuándo */}
+        {quota?.out.length ? (
+          <span className="font-medium text-warn">
+            {tr("Sin cupo: {list}", { list: quota.out.map((o) => tr("{tool} hasta {when}", { tool: toolInfo(o.tool)?.name ?? o.tool, when: untilText(o.until) })).join(", ") })}
+          </span>
+        ) : null}
       </p>
     </article>
   );

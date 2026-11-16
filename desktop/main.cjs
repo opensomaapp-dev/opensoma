@@ -210,8 +210,8 @@ const mobile = createMobileLink({
       saveMobileConfig({ ...f, confianza });
     },
   },
-  // El estado de esta PC, para la pantalla Pisos de las otras
-  health: () => ({ version: app.getVersion(), sistema: process.platform }),
+  // El estado de esta PC, para la pantalla Pisos de las otras: su versión y qué herramientas tiene sin cupo ahora
+  health: () => ({ version: app.getVersion(), sistema: process.platform, sinCupo: require("./lib/quota.cjs").outOfQuota() }),
   // Otra PC cambió algo (el tablero del proyecto): que el panel lo vuelva a leer
   onNews: (n) => {
     if (win && !win.isDestroyed()) win.webContents.send("studio:piso-novedad", n);

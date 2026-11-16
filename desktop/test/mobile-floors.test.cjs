@@ -103,3 +103,20 @@ test("la marcha del proyecto en el celular: cuánto va, cuándo termina, si lleg
   assert.equal(pulseSummary({ shared: true, offline: false, tasks: [], insight: { ...insight, progress: { ...insight.progress, total: 0 } } }), null);
   assert.equal(pulseSummary({ shared: true, offline: false, tasks: [], insight: { ...insight, progress: { ...insight.progress, etaAt: null, deadline: null, late: null } } }).eta, "Todavía no hay ritmo para decir cuándo termina.");
 });
+
+test("el cupo de cada PC en el celular: sus herramientas agotadas, la que antes se renueva primero, y dicho en una frase", async () => {
+  const { buildLevels, quotaText } = await load();
+  const now = new Date(2026, 10, 16, 15, 0).getTime();
+  const H = 3_600_000;
+  const sources = [
+    { pc: "pc-a", name: "PC-A", online: true, items: [project("a1", "repo-1")], health: { version: "1.5.0", sinCupo: { cursor: now + 20 * H, codex: now + 3 * H, kiro: now - 1 } } },
+    { pc: "pc-b", name: "PC-B", online: true, items: [project("b1", "repo-1")], health: { version: "1.5.0", sinCupo: {} } },
+    { pc: "pc-vieja", name: "PC-VIEJA", online: true, items: [project("c1", "repo-1")], health: { version: "1.4.0" } },
+  ];
+  const levels = buildLevels("pc-a", sources[0].items[0], sources, [], now);
+  const by = Object.fromEntries(levels.map((l) => [l.pc, l.outOfQuota]));
+  assert.deepEqual(by["pc-a"], [{ tool: "codex", until: now + 3 * H }, { tool: "cursor", until: now + 20 * H }]);
+  assert.deepEqual([by["pc-b"], by["pc-vieja"]], [[], []]);
+  assert.match(quotaText(by["pc-a"], now), /^codex hasta las 18:00, cursor hasta el \S+ 11:00$/);
+  assert.equal(quotaText([], now), "");
+});
