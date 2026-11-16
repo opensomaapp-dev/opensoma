@@ -35,6 +35,204 @@ export function loadBuildingArt(): Promise<BuildingArt | null> {
 const CYAN = "62, 230, 240";
 const AMBER = "246, 201, 69";
 
+/**
+ * Lo que se mueve en la terraza, dibujado encima del arte (que es una foto quieta): los ventiladores de los equipos de
+ * aire girando, más antenas con su baliza y unos drones que van y vienen entre los dos helipuertos.
+ * Las posiciones son las de `art/blender/edificio.py` (los equipos de aire y los helipuertos): si se mueven ahí, acá
+ * también. Todo sale de `t`, así se ve igual en el panel y en el celular.
+ */
+const ROOF_FANS: [number, number][] = [
+  [-9.0, 2.2],
+  [-7.2, 2.2],
+  [6.4, 2.2],
+  [8.2, 2.2],
+];
+/** Las antenas de más: dónde (x, y), cuánto miden, cada cuánto parpadea su baliza (ms) y de qué color. */
+const ROOF_MASTS: { at: [number, number]; h: number; ms: number; color: string; dish?: boolean }[] = [
+  { at: [11.2, 3.3], h: 2.1, ms: 900, color: "#ff5d6c" },
+  { at: [-11.4, 3.4], h: 1.2, ms: 1300, color: `rgb(${AMBER})` },
+  { at: [3.2, 3.5], h: 1.0, ms: 1100, color: `rgb(${CYAN})`, dish: true },
+  { at: [-3.4, 3.5], h: 1.5, ms: 760, color: "#ff5d6c" },
+  { at: [11.4, -3.3], h: 0.9, ms: 1500, color: `rgb(${CYAN})`, dish: true },
+];
+
+function roofLife(ctx: Ctx, a: BuildingAtlas, roofZ: number, t: number) {
+  const m = a.medidas;
+  const top = roofZ + m.losa;
+  const at = (x: number, y: number, z: number) => project(a, { x, y, z });
+  // Un círculo acostado sobre la terraza (en perspectiva queda una elipse)
+  const ring = (x: number, y: number, z: number, r: number) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 20; i++) {
+      const p = at(x + Math.cos((i / 20) * Math.PI * 2) * r, y + Math.sin((i / 20) * Math.PI * 2) * r, z);
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    }
+    ctx.closePath();
+  };
+
+  // Los ventiladores: se tapan las aspas quietas de la foto y se dibujan girando (cada uno a su ritmo)
+  ROOF_FANS.forEach(([x, y], i) => {
+    const z = top + 0.56;
+    ring(x, y, z, 0.38);
+    ctx.fillStyle = "#0a2c46";
+    ctx.fill();
+    const turn = (t / (150 + i * 23)) % (Math.PI * 2);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(170, 244, 255, 0.95)";
+    ctx.shadowColor = `rgba(${CYAN}, 0.9)`;
+    ctx.shadowBlur = 3;
+    ctx.lineWidth = 0.9;
+    for (let k = 0; k < 3; k++) {
+      const ang = turn + (k * Math.PI) / 3;
+      const p0 = at(x - Math.cos(ang) * 0.33, y - Math.sin(ang) * 0.33, z);
+      const p1 = at(x + Math.cos(ang) * 0.33, y + Math.sin(ang) * 0.33, z);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // El aire que sale: un aro que sube y se apaga
+    const puff = (t / 1100 + i * 0.27) % 1;
+    ring(x, y, z + puff * 0.7, 0.2 + puff * 0.3);
+    ctx.strokeStyle = `rgba(${CYAN}, ${0.3 * (1 - puff)})`;
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  });
+
+  // Las antenas de más: el mástil con sus brazos, a veces un plato, y la baliza que parpadea
+  for (const mast of ROOF_MASTS) {
+    const [x, y] = mast.at;
+    const foot = at(x, y, top);
+    const head = at(x, y, top + mast.h);
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = "#0b1322";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(foot.x, foot.y);
+    ctx.lineTo(head.x, head.y);
+    ctx.stroke();
+    ctx.strokeStyle = "#8a97b8";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(foot.x, foot.y);
+    ctx.lineTo(head.x, head.y);
+    for (const f of [0.5, 0.75]) {
+      const l = at(x - 0.22, y, top + mast.h * f);
+      const r = at(x + 0.22, y, top + mast.h * f);
+      ctx.moveTo(l.x, l.y);
+      ctx.lineTo(r.x, r.y);
+    }
+    ctx.stroke();
+    if (mast.dish) {
+      const c = at(x, y, top + mast.h * 0.62);
+      ctx.fillStyle = "#c9d4ee";
+      ctx.strokeStyle = "#0b1322";
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.ellipse(c.x + 1.6, c.y, 2.4, 3.2, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    const lit = Math.floor(t / mast.ms) % 2 === 0;
+    ctx.globalAlpha = lit ? 1 : 0.3;
+    ctx.fillStyle = mast.color;
+    ctx.shadowColor = mast.color;
+    ctx.shadowBlur = lit ? 6 : 0;
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  // Los drones: van de un helipuerto al otro, bajan, esperan y vuelven; uno más da vueltas alrededor del edificio
+  const padX = m.hall / 2 + (m.ancho - m.hall) / 4;
+  const pads: [number, number][] = [
+    [-padX, -1.2],
+    [padX, -1.2],
+  ];
+  const ease = (u: number) => u * u * (3 - 2 * u);
+  const drones: { x: number; y: number; z: number; color: string }[] = [];
+  for (const [k, period, shift] of [
+    [0, 26_000, 0],
+    [1, 34_000, 0.45],
+  ] as const) {
+    // Un viaje: despega, cruza, aterriza, espera; y después lo mismo de vuelta
+    const u = ((t / period + shift) % 1) * 2;
+    const back = u >= 1;
+    const v = back ? u - 1 : u;
+    const from = pads[back ? 1 - k : k];
+    const to = pads[back ? k : 1 - k];
+    const fly = Math.min(1, Math.max(0, (v - 0.12) / 0.6));
+    const up = v < 0.12 ? ease(v / 0.12) : v > 0.72 ? ease(Math.max(0, 1 - (v - 0.72) / 0.12)) : 1;
+    const cruise = 1.9 + k * 0.7;
+    drones.push({
+      x: from[0] + (to[0] - from[0]) * ease(fly),
+      y: from[1] + (to[1] - from[1]) * ease(fly) + Math.sin(fly * Math.PI) * (k ? 1.6 : -0.9),
+      z: top + 0.12 + up * cruise + (up === 1 ? Math.sin(t / 420 + k) * 0.08 : 0),
+      color: k ? `rgb(${AMBER})` : `rgb(${CYAN})`,
+    });
+  }
+  const lap = (t / 21_000) * Math.PI * 2;
+  drones.push({ x: Math.cos(lap) * (m.ancho / 2 + 1.6), y: Math.sin(lap) * (m.fondo / 2 + 1.8), z: top + 3.1 + Math.sin(t / 600) * 0.15, color: "#ff5d6c" });
+  // De atrás para adelante (en esta vista, lo que tiene más «y − x» queda detrás)
+  drones.sort((p, q) => q.y - q.x - (p.y - p.x));
+  for (const d of drones) {
+    // Su sombra, solo mientras vuela sobre la terraza
+    if (Math.abs(d.x) < m.ancho / 2 && Math.abs(d.y) < m.fondo / 2) {
+      const s = at(d.x, d.y, top + 0.02);
+      const high = Math.min(1, (d.z - top) / 3);
+      ctx.fillStyle = `rgba(0, 4, 12, ${0.4 - 0.25 * high})`;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, 5.2 - high * 1.5, 2.6 - high * 0.75, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const c = at(d.x, d.y, d.z);
+    // Los cuatro brazos con sus hélices (un disco que titila: giran muy rápido)
+    ctx.strokeStyle = "#0b1322";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    const arms = [
+      [-0.42, -0.42],
+      [0.42, -0.42],
+      [-0.42, 0.42],
+      [0.42, 0.42],
+    ].map(([dx, dy]) => at(d.x + dx, d.y + dy, d.z + 0.04));
+    for (const p of arms) {
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    const blur = 0.35 + 0.25 * Math.sin(t / 37);
+    for (const p of arms) {
+      ctx.fillStyle = `rgba(200, 240, 255, ${blur})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 3.4, 1.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // El cuerpo y su luz
+    ctx.fillStyle = "#1a2440";
+    ctx.strokeStyle = "#0b1322";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, 3.6, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const blink = Math.floor(t / 300) % 3 !== 0;
+    ctx.fillStyle = d.color;
+    ctx.shadowColor = d.color;
+    ctx.shadowBlur = blink ? 5 : 0;
+    ctx.globalAlpha = blink ? 1 : 0.35;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y + 1.4, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+}
+
 /** La sala de una oficina ya dibujada: su lienzo, dónde quedó la baldosa (0, 0) y con cuántos píxeles por píxel del juego. */
 export type RoomShot = { canvas: HTMLCanvasElement; ox: number; oy: number; s: number; gx: number; gy: number };
 
@@ -360,6 +558,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   ctx.arc(beacon.x, beacon.y, 1.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
+  roofLife(ctx, a, floorZ(a, floors), t);
 
   // Los ascensores, por delante de todo: la cabina, quien viaja, y su vidrio
   const [cw, cd, ch] = m.cabina;
