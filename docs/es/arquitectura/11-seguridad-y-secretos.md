@@ -56,11 +56,12 @@ propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
 - Tokens en `<proyecto>/.opensoma/oauth/<nombre>.json` (fuera de git); se renuevan solos antes de cada paso.
 - **Van cifrados con el almacén del sistema, como las claves** (`sealItems` / `unsealItems` de `secrets.mjs`): el
   token de acceso, el de renovación, el secreto del cliente y el verificador del login quedan en `sealed` (en Windows,
-  DPAPI de tu usuario; en macOS y Linux, por ahora, el archivo con permisos `600`). Lo que no es secreto (de qué
+  DPAPI de tu usuario; en macOS y Linux, AES-256-GCM con la clave maestra del Llavero o del Secret Service, igual que
+  las claves; sin almacén, el archivo con permisos `600`). Lo que no es secreto (de qué
   servidor es, hasta cuándo vale, si se puede renovar) va a la vista: saber si está conectada no descifra nada. Antes
   iban en texto plano, al alcance de quien abriera la carpeta del proyecto, una copia o un zip. Un archivo de antes se
   sigue leyendo y queda cifrado la primera vez que se usa (`readPrivate` avisa `plain`).
-- **Qué no cubre:** el cifrado es de tu usuario de Windows, así que un programa que corra como vos puede descifrarlo, y
+- **Qué no cubre:** el cifrado es de tu usuario del sistema, así que un programa que corra como vos puede descifrarlo, y
   el agente recibe el token de acceso vigente en su entorno porque lo necesita para usar la integración.
 - **A cada agente, solo las claves de sus integraciones** (`lib/secret-scope.mjs`): las claves y los accesos de las
   integraciones le llegan al agente por su entorno, y el motor los cargaba todos en cada paso, así que el agente de un
@@ -89,7 +90,9 @@ propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
 - `access: read-only` se traduce a lo más restrictivo de cada herramienta (ver la tabla en [04](04-adaptadores-de-herramientas.md)).
 - Cada paso recibe **solo** el tablero + los MCP de su rol (`--strict-mcp-config` en Claude, plugin del paso en
   Cursor, `--additional-mcp-config` en Copilot…).
-- Presupuesto: `limits.max_cost_usd` y `--max-budget-usd` en Claude; tope de pasos `max_steps`.
+- Topes: el de pasos de la sesión (`limits.max_steps`) y, en una sesión lanzada desde un frente del tablero del
+  proyecto, el tope de consumo que una persona le puso al frente o a la PC (en tokens; en dólares los de antes).
+  `limits.max_cost_usd` se sigue aceptando en el `team.yaml` pero ya no frena nada.
 
 ## Procesos en Windows
 
@@ -108,9 +111,20 @@ la PC se conecta hacia afuera (sin puertos abiertos). Ver [09](09-celular-y-puen
 
 - **Cada PC vinculada es un vínculo aparte:** el celular guarda un token por PC (cifrado en SecureStore). Desvincular
   una PC borra solo ese token; vincular de nuevo la misma PC reemplaza el token viejo y lo borra en el puente.
-- **Otra PC de la cuenta solo mira:** se vincula como visor (token propio, cifrado en `movil.json`) y solo puede
-  pedir `GET` de la lista cerrada. Se controla en tres lugares: el opensoma que mira, el puente (PcHub) y el opensoma que
-  contesta. Una PC no se vincula consigo misma ni con una PC de otra cuenta.
+- **Otra PC tiene su propia lista cerrada, más corta que la del celular** (`allowedRemote` en
+  `desktop/lib/mobile.cjs`): se vincula como visor (token propio, cifrado en `movil.json`), lee lo mismo que el celular
+  y, según el **permiso** de quien pide (mirar, lanzar, aprobar, administrar), puede aprobar, pedir cambios, responder
+  consultas, retomar, detener, dar una indicación, saltear una tarea y lanzar una orden. Lo decide la PC que recibe el
+  pedido; el puente solo dice quién pide. Otra PC de la misma cuenta puede todo lo de esa lista; un miembro que ya no
+  está en la organización, nada. Una PC no se vincula consigo misma, ni con una PC que no sea de su cuenta o de su
+  organización.
+- **Cifrado de punta a punta** (`desktop/lib/e2e.cjs`, `mobile/app/src/lib/e2e.ts`): lo que pide el celular u otra PC
+  y lo que se le contesta va cifrado entre las dos puntas; el puente lo pasa sin leerlo y solo reparte claves
+  públicas. La clave de cada dispositivo queda fija en la PC la primera vez; si después el puente informa otra, no se
+  le contesta. Un dispositivo con clave no puede pedir sin cifrar, cada pedido lleva su hora y no se acepta dos veces.
+  Los avisos (push) y los nombres de la PC y del proyecto no van cifrados.
 - **Qué pantalla de opensoma puede pedir qué (IPC):** lo de Mobile es del panel del proyecto (`fromPanel`). El inicio de
-  opensoma (`ui/home.html`, `fromHome`) solo puede ver el estado del puente y pedir el código QR: no desvincula ni
-  cambia el puente ni la cuenta.
+  opensoma (`ui/home.html`, `fromHome`) solo puede ver el estado del puente, pedir el código QR, listar las otras PCs y
+  leer algo de una (`studio:pisos`, `studio:piso-pedido`), elegir el idioma y pedir la ventanita de la Oficina
+  (`studio:oficina-mini`): no desvincula, no cambia el puente ni la cuenta, no opera sesiones de otra PC ni toca la
+  organización.

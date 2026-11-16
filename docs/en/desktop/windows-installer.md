@@ -13,7 +13,7 @@ Other systems: [Linux installer](linux-installer.md). How to build everything fr
 
 ## 1. What you need
 
-- 64-bit Windows 10 or 11, with **Node.js 22** and **git**.
+- 64-bit Windows 10 or 11, with **Node.js 22.6 or newer** and **git**.
 - The repository with its dependencies installed: `npm run install:all` at the root
   ([Build and run](../development/build-and-run.md), section 3.1).
 - About 2 GB free (the build copies the engine and the panel with their dependencies).
@@ -59,8 +59,14 @@ as `.next`.
 3. Delete the temporary build:
 
    ```powershell
-   Remove-Item -Recurse -Force D:\Workspaces\opensoma\panel\.next-dist
+   cd D:\Workspaces\opensoma\panel
    ```
+
+   ```powershell
+   cmd /c "rd /s /q .next-dist"
+   ```
+
+   Use `rd`, not `Remove-Item`: the build has shortcuts to packages in `node_modules`.
 
 **With opensoma closed** you can build straight into `.next` and build without the variable:
 
@@ -84,7 +90,7 @@ npm run dist
 
 | File | What it is |
 |---------|--------|
-| `desktop\dist\opensoma-Setup-<version>.exe` | The installer, to distribute (~230 MB) |
+| `desktop\dist\opensoma-Setup-<version>.exe` | The installer, to distribute (~300 MB) |
 | `desktop\dist\win-unpacked\` | The app without installing: `opensoma.exe` opens directly. Useful to test before distributing |
 | `desktop\build\opensoma\` | What travels inside (engine and panel). It is rebuilt on each `npm run dist` |
 
@@ -131,6 +137,6 @@ touched.
 ## 8. Pending
 
 - **Code signing:** without a certificate, Windows shows «Unknown publisher» when installing.
-- **Size:** ~230 MB; most of it is Next.js. It can be shrunk with Next's `standalone` output.
+- **Size:** ~300 MB; most of it is Next.js. It can be shrunk with Next's `standalone` output.
 - **Automatic updates:** not yet; each version is installed over the previous one.
 - **macOS:** not built yet.

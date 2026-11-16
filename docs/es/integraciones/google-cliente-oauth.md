@@ -89,13 +89,15 @@ https://www.googleapis.com/auth/presentations
 
 ## 5. Cargar el cliente en opensoma
 
-1. opensoma → **Integraciones** → **Google** → **Agregar** en cualquiera (por ejemplo Gmail) → **Guardar**.
+1. opensoma → **Configuración → Integraciones** → **Google** → **Agregar** en cualquiera (por ejemplo Gmail) →
+   **Guardar**.
 2. En la tarjeta, sección **Cuenta**:
    - **ID de cliente** (`GOOGLE_OAUTH_CLIENT_ID`): pegá el ID → **Guardar**.
    - **Secreto del cliente** (`GOOGLE_OAUTH_CLIENT_SECRET`): pegá el secreto → **Guardar**.
 
-Se guardan cifrados en **Claves** (tu usuario de Windows): no van a git, ni a `team.yaml`, ni a la configuración de
-los agentes. Sirven para todas las integraciones de Google y todos tus proyectos: no se vuelven a pedir.
+Se guardan cifrados en **Claves** (con el almacén de tu sistema): no van a git, ni a `team.yaml`, ni a la
+configuración de los agentes. Sirven para todas las integraciones de Google y todos tus proyectos: no se vuelven a
+pedir.
 
 Listo: seguí con **Conectar con …** en el documento de cada integración.
 

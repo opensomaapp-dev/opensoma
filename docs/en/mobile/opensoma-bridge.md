@@ -152,7 +152,10 @@ both connect to.
    another PC).
 2. opensoma asks the bridge for a code (`pedir-codigo` over the WebSocket): 8 characters, 10 minutes, single use, 5
    attempts.
-3. The QR contains `{"v":1,"u":"<bridge>","p":"<PC id>","c":"<code>"}`.
+3. The QR contains
+   `{"v":1,"u":"<bridge>","p":"<PC id>","c":"<code>","k":"<the PC's public key>","s":"<single-use secret>"}`.
+   `k` and `s` go only if the PC has keys (3.7 quinquies). Today the QR in **Mobile** carries them; the one on the
+   home screen does not yet, so a phone linked from there ends up with the key **pinned**, not **verified**.
 4. The app scans it, or you paste the text, and calls `POST /celular/vincular?pc=<id> { codigo }`. It receives its
    token the same as in 3.3.
 
@@ -232,7 +235,7 @@ From the phone you cannot choose a path or create anything outside that folder (
   new account shows up without reopening anything.
 - The logos are the same as opensoma's, in PNG: `node assets/tools/generate.mjs` (from `mobile/app`) regenerates them
   with the catalog's list (`src/constants/tool-icons.ts` and `tool-catalog.ts`). Run it when you add a tool to the
-  catalog or a logo to `desktop/ui/herramientas`.
+  catalog or a logo to `desktop/ui/tools`.
 
 ### 3.6 Push notices
 
@@ -242,7 +245,9 @@ From the phone you cannot choose a path or create anything outside that folder (
    - an agent's question;
    - the end of a run;
    - a tool without a session or hung;
-   - the team waiting for the tools' usage to renew.
+   - the team waiting for the tools' usage to renew;
+   - very high consumption of a task or of the session;
+   - a role with no news for several minutes (it may be stuck).
 2. It shows the notice on the desktop and also sends it to the bridge (`aviso`).
 3. The PcHub sends it to **Expo Push** for each linked phone that has a notice token.
 4. Expo delivers it to the phone (on Android, through FCM). Tapping the notice switches to that project and opens that
@@ -351,7 +356,7 @@ The code is in `desktop/lib/e2e.cjs` and `mobile/app/src/lib/e2e.ts` (same forma
 | Unlink a PC | App → Más → Desvincular (the one being watched) or **PCs → ✕** | The phone asks that PC's bridge to delete its token (`/celular/desvincular`). The other PCs stay linked |
 | Switch PC | App → **PCs** or Más → Cambiar de PC (Switch PC) | It switches to watching another of the linked PCs. It deletes nothing: all keep sending notices |
 | Link another PC | App → **PCs → Vincular otra PC** | QR or account, like the first time. It is added to the list |
-| Sign out of the account | App → choose PC → Salir de la cuenta (Sign out of the account) | The account session is deleted on the phone |
+| Sign out of the account | App → **Elegí tu PC** (Choose your PC) → **Salir** (Sign out) | The account session is deleted on the phone |
 | Sign out | opensoma → Mobile | The PC leaves the account: the account's phones no longer see it in the list |
 
 ---
@@ -385,6 +390,10 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/runs`, `/api/runs/<id>` | See runs |
 | GET | `/api/team`, `/api/onboarding`, `/api/tools/limits`, `/api/board`, `/api/project` | Team, status, tools, board |
 | GET | `/api/teams` | Installed teams, to choose which one to work with in a new order (installing or removing teams, only from the PC) |
+| GET | `/api/shared-board` | The project's board and its costs (view only) |
+| GET | `/api/tools`, `/api/tools/flows` | Each agent's integrations and whether they are connected (without keys) |
+| GET | `/api/attachments/<id>?ancho=N` | A chat attachment, shrunk (without `ancho` it is not allowed) |
+| GET | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>`, `/api/runs/<id>/cards` | Chat with an agent of the session (Office) and the agents' cards |
 | GET | `/api/architect`, `/api/architect/<id>` | The architect's proposals |
 | GET | `/api/questions` | Pending questions |
 | GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats with the PC's tools |
@@ -392,16 +401,23 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/mobile/summary` | AI usage (30 days, per day and tool), sessions and tasks of all the recent projects: the same summary as opensoma's home dashboard (opensoma answers it, with `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | AI usage of the project or of a session (`&sesiones=<id>`), with date filters. Only with `pagina`: the list of calls comes 25 at a time (without it they would all come and not fit in a bridge message) |
 | POST | `/api/runs` | New order, with `team`, `from` (session it starts from) and `spec`. A file specification can only be from **inside the project** (relative paths, without `..`): that way nobody with the linked phone reads other files on the PC |
-| POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop` | Approve, ask for changes, resume, stop |
+| POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Approve, ask for changes, resume, stop, give a hint, skip a task, change a role's tool for that session |
+| POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` with `action`: `send`, `retry` | Start the chat with an agent of the session, write to it or retry |
+| POST | `/api/attachments` | Upload a chat attachment, in parts |
 | POST | `/api/architect` | New proposal |
 | POST | `/api/architect/<id>` with `action`: `changes`, `retry`, `install` | Ask for changes, retry, install |
 | POST | `/api/questions` | Answer a question |
 | POST | `/api/mobile/projects` | New project: only the name (opensoma answers it) |
 | POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Start a chat with a tool and write to it |
+| DELETE | `/api/runs/<id>` | Delete a session (never with `?rama=`: the git branch is only deleted from the PC) |
+| DELETE | `/api/agent-chats/<id>` | Delete a chat with a tool |
 
 Any of these routes can carry `?proyecto=<id>` for another recent project (section 3.5 bis).
 
-Everything else answers **403**. For example: the Reviewer, the files, the terminals, the keys, opening folders or
+`/api/runs/published` (the handoff between PCs) and an order with `projectTask` (a project task) cannot be requested
+from the phone.
+
+Any other method or route answers **403**. For example: the Reviewer, the files, the terminals, the keys, opening folders or
 taking control of a step.
 
 ### CORS
@@ -604,8 +620,8 @@ Base address: `https://opensoma-puente.opensoma-app.workers.dev`
 
 | Route | Authentication | Body | Answer |
 |---|---|---|---|
-| `POST /celular/vincular?pc=ID` | — (QR code) | `{ codigo, nombre, push? }` | `{ token, celular, pc, proyecto }` |
-| `GET /celular/estado?pc=ID` | `Bearer <phone token>` | — | `{ enLinea, pc, proyecto, celular }` |
+| `POST /celular/vincular?pc=ID` | — (QR code) | `{ codigo, nombre, push?, clave?, firma? }` | `{ token, celular, pc, proyecto, clavePc }` |
+| `GET /celular/estado?pc=ID` | `Bearer <phone token>` | — | `{ enLinea, pc, proyecto, celular, clavePc? }` |
 | `POST /celular/pedido?pc=ID` | `Bearer <phone token>` | `{ metodo, ruta, cuerpo? }` | The answer from opensoma's panel |
 | `POST /celular/push?pc=ID` | `Bearer <phone token>` | `{ push }` | `{ ok }`: where to send the notices |
 | `POST /celular/desvincular?pc=ID` | `Bearer <phone token>` | — | `{ ok }`: deletes its token |
@@ -627,8 +643,10 @@ Base address: `https://opensoma-puente.opensoma-app.workers.dev`
 
 ### Internal (only between objects; from outside they answer 404)
 
-`/interno/info`, `/interno/reclamar`, `/interno/soltar`, `/interno/celular`. The Account uses them to talk to each
-PC's PcHub.
+In the PcHub: `/interno/info`, `/interno/reclamar`, `/interno/soltar`, `/interno/celular`, `/interno/avisar`. In the
+Account: `/interno/org`, `/interno/pcs`, `/interno/org-unir`, `/interno/org-dejar`, `/interno/org-miembro`,
+`/interno/org-quitar`, `/interno/vincular-miembro`, `/interno/novedad`. The Account and the PcHub use them to talk to
+each other.
 
 ### Common errors
 
@@ -637,7 +655,10 @@ PC's PcHub.
 | 400 | A piece of data is missing or invalid |
 | 401 | Wrong or expired token, session, secret or code |
 | 403 | Not allowed (by opensoma's closed list, or a PC that is not from your account) |
+| 404 | Unknown route, or that project is no longer among the recent ones |
+| 409 | Already done or it conflicts: key already set, repeated request, account already in an organization |
 | 410 | The code expired: you have to ask for another one |
+| 426 | That link is encrypted: update the app or link again |
 | 429 | Too many attempts or sends |
 | 502 | The email could not be sent (for example, `RESEND_API_KEY` is missing) |
 | 503 | The PC is not connected (opensoma closed) |
@@ -704,6 +725,7 @@ opensoma/
 │           │   ├── run/[id].tsx        a live session: approve, questions, tasks, activity, report
 │           │   ├── run/agent.tsx       what one of the session's agents did
 │           │   ├── office.tsx          the Office (the same game as opensoma's, in src/office/)
+│           │   ├── floors.tsx          the floors: the other PCs of the account and of the organization
 │           │   ├── consumption/index.tsx   AI usage of the project or of a session
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx proposals and new proposal
@@ -726,6 +748,8 @@ opensoma/
 │               ├── account.ts          account: ask for a code, sign in, list PCs, link, sign out
 │               ├── link.ts             links with several PCs (stored encrypted) and linking by QR
 │               ├── api.ts              requests to the panel through the bridge
+│               ├── e2e.ts              end-to-end encryption (same format as desktop/lib/e2e.cjs)
+│               ├── attachments.ts, floors.ts  chat attachments; the floors (other PCs)
 │               ├── session.tsx         the linked PCs, which one is watched and the project chosen in each
 │               ├── push.ts             register the push notices and send the token to each PC's bridge
 │               ├── expo-go.ts          detects Expo Go (notifications are not loaded there)
@@ -742,8 +766,14 @@ opensoma/
 │   ├── ui/home.html                    opensoma's home: «Vincular celular…» (QR without opening a project)
 │   ├── lib/mobile.cjs                  the connector: WebSocket to the bridge, closed list, requests to the panel,
 │   │                                   notices, QR code, signing in and out of the account
+│   ├── lib/mobile-identity.cjs         the PC's identity for the bridge (movil.json); if it cannot be read, it
+│   │                                   starts with a new one
+│   ├── lib/e2e.cjs                     end-to-end encryption (same format as mobile/app/src/lib/e2e.ts)
+│   ├── lib/project-panels.cjs          the background panels of the other projects
+│   ├── lib/new-project.cjs             new project from the phone (only the name)
 │   ├── lib/run-watch.cjs               what to notify about the runs (approvals, questions, end…)
-│   └── test/mobile.test.cjs            tests of the connector with a local bridge
+│   └── test/                           mobile.test.cjs (the connector with a local bridge), e2e.test.cjs,
+│                                       mobile-floors.test.cjs, mobile-identity.test.cjs
 │
 ├── panel/src/                          ← the panel (Next.js)
 │   ├── app/(app)/phone/page.tsx        the Mobile screen
@@ -847,7 +877,7 @@ port and turns it off at the end.
 | **"Pediste muchos códigos"** (You asked for too many codes) | Limit of 5 sends per hour per email: wait |
 | **"El código venció"** (The code expired) or **"Demasiados intentos"** (Too many attempts) | Ask for a new one |
 | **opensoma says "Sin conexión · Se cortó la conexión con el puente"** (No connection · the connection with the bridge was cut) and the phone does not load (in the bridge's log: *Exceeded allowed duration in Durable Objects free tier*; from outside, `error code: 1101`) | The bridge ran out of the daily time of Cloudflare's free plan. It happened with old versions of the bridge, which kept each opensoma's connection awake all day. Publish the new bridge (`npm run deploy` in `mobile/bridge`). The quota comes back at 00:00 UTC (21:00 in Argentina); before that, only with the paid Workers plan |
-| **"Secreto de la PC inválido"** (Invalid PC secret) | That PC was already registered with another secret (for example, `movil.json` was copied from another PC). Delete `movil.json` in opensoma's data folder: another id is created |
+| **"Secreto de la PC inválido"** (Invalid PC secret) | That PC was already registered with another secret (for example, `movil.json` was copied from another PC). Delete `movil.json` in opensoma's data folder: another id is created. If `movil.json` cannot be decrypted (another installation, another keyring on Linux), opensoma saves it by itself as `movil.viejo-<date>.json` and starts with a new identity: you have to link again |
 | The app says **"La PC no está conectada"** (The PC is not connected) | opensoma closed, the PC suspended or without internet. Open opensoma: it reconnects on its own |
 | The app shows **no PC** after signing in | opensoma did not sign in with the same email, or it signed out. opensoma → Mobile → sign in → in the app tap **Actualizar** (Refresh) |
 | In the app, **"Tu sesión venció"** (Your session expired) | The session was closed (or the account was deleted in the bridge): sign in again with the email |

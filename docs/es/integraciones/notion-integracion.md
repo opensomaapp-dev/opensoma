@@ -39,7 +39,8 @@ las de adentro):
 
 ## 3. Conectar en opensoma
 
-1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Notion (integración con token)** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Desarrollo y documentación** → **Notion (integración con token)** →
+   **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 3. En **Credenciales**, `NOTION_TOKEN`: pegá el secreto → **Guardar**. Queda cifrado en Claves: no va a git ni a la
    configuración de los agentes.

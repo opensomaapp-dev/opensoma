@@ -3,7 +3,8 @@
 If you have opensoma on several PCs (for example, an office with several floors), each PC can **watch** the others'
 sessions: on opensoma's **Inicio** (Home) they appear in **Otros pisos** (Other floors), and in the **Oficina** (Office)
 you can switch to another PC's office with the **Piso** (Floor) selector. From another PC **you only watch**:
-approving, answering or chatting is done on that PC or from the phone.
+approving, answering or chatting is done on that PC or from the phone (from **Pisos**, Floors, you can approve, request
+changes, stop and resume).
 
 The PCs are joined by your **opensoma account**: you sign in with **the same email** on each one. Everything goes
 through the opensoma bridge published on Cloudflare: **nothing local has to be started**.
@@ -138,7 +139,7 @@ With opensoma open on at least two PCs that already signed in with your account:
 | Where | What you have to see |
 |---|---|
 | opensoma's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
-| A project → **Pisos** (Floors, in the menu) | **The same project on all your PCs**: how many have it, each one's sessions in progress, what awaits approval, the tasks and the 30-day consumption, added up and per PC |
+| A project → **Pisos** (Floors, in the menu) | **Este proyecto en todas tus PCs** (This project on all your PCs): how many have it, each one's sessions in progress, what awaits approval, the tasks and the 30-day consumption, added up and per PC |
 | **Oficina** → **Piso** selector (top left) | «Piso: esta PC» (Floor: this PC) and one option per other PC. When you choose one, **Solo mirar** (Watch only) appears; if that PC has several projects, a second selector to choose which |
 | **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · de tu cuenta** (another PC · of your account; or whose it is, if it belongs to another person of the organization), and whether the link is **encrypted**. It can be unlinked right there |
 
@@ -374,6 +375,7 @@ without being able to read it. There is nothing to do: it turns on by itself.
 | **«La clave de este dispositivo cambió»** (This device's key changed) | The bridge reported another key for a device already linked. It is not answered: unlink it in opensoma and link it again |
 | A board task stays **«Sin subir»** (Not uploaded) | That PC cannot reach the remote repository. It uploads by itself when the connection is back; if it does not, check that PC can `git push` to the repository |
 | I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Consumo del proyecto** |
+| In **Pisos** only **Esta PC** (This PC) appears | The other PC does not have the same repository cloned (it has to be the same remote address), does not have it among its recent projects, or has an earlier opensoma |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
 | opensoma says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
 

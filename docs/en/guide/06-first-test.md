@@ -68,15 +68,19 @@ repository).
 
 ## 6.4 Review the team
 
-In opensoma, **Equipos** (Teams): it has to list the 8 agents with their tool and model, for example:
+In opensoma, **Equipos** (Teams): it has to list the 10 agents with their tool and model, for example:
 
 ```
-analista       kiro · auto
+analista       cursor · auto
+arquitecto     cursor · auto
 tech-lead      codex
 dev-backend    claude-code ×2
+tester         codex
 reviewer       cursor · auto
 devops         codex
-documentador   kiro · auto
+documentador   opencode · openrouter/… (free)
+pr-publisher   claude-code
+pr-reviewer    copilot · auto
 ```
 
 (With the `backend-java-local` variant, devops and documenter appear with `opencode · ollama/… (local)`.)
@@ -140,7 +144,7 @@ In opensoma, **Sesiones → Nueva sesión** (Sessions → New session), or in th
   **Archivos** (Files) and click **Elegir archivos…** (Choose files): the file explorer opens and you can choose one or
   several from any folder or drive (for example, the request and the material to work with). What is outside the
   project, opensoma copies to `specs/fuentes/` so the team can read it; the team reads them all before planning.
-- **Poner a trabajar** (Put to work).
+- **Poner a trabajar al equipo** (Put the team to work).
 
 Before starting, opensoma checks everything: tools installed and signed in, Ollama running, the models downloaded and
 the project's identity. If something is missing, it tells you exactly what and how to solve it, without spending
@@ -156,16 +160,18 @@ each tool (it is what each one reports when it works).
 In the session (or in the Office), live: which agent is working, in which tool (with its icon), which files it touches,
 the task board and the cost.
 
-1. **Analyst (Kiro)** writes the requirements → **asks for your approval**. In the session: **Ver cambios** (See
+1. **Analyst (Cursor)** writes the requirements → **asks for your approval**. In the session: **Ver cambios** (See
    changes) to read what it wrote, and **Aprobar y seguir** (Approve and continue), or **Pedir cambios** (Request
    changes) with your comment. Also from the phone.
 
-2. **Architect (Kiro)** and **tech lead (Codex)**: architecture and tasks on the board (2 to 5 tasks for this order).
+2. **Architect (Cursor)** and **tech lead (Codex)**: architecture and tasks on the board (2 to 5 tasks for this order).
 3. **For each task:** dev (Claude Code) → tester (Codex) → reviewer (Cursor). If the reviewer requests changes, it goes
    back to the dev. After each task, `mvn -q -B test`.
-4. **Closing:** DevOps and documenter (local: they take longer per step, but cost nothing).
-5. **Delivery:** the `ENTREGA.md` report (in the session, or in `.opensoma\runs\<id>\ENTREGA.md`), and the run is
-   **Terminada** (Finished).
+4. **Closing:** DevOps (Codex) and documenter (OpenCode). With the local variant, both work with local models: they
+   take longer per step, but cost nothing.
+5. **Delivery:** the pr-publisher (Claude Code) opens the pull request and the pr-reviewer (Copilot) reviews it. The
+   `ENTREGA.md` report is left (in the session, or in `.opensoma\runs\<id>\ENTREGA.md`), and the run is **Terminada**
+   (Finished).
 
 ### Stop or resume
 
@@ -192,14 +198,11 @@ mvn -q -B test
 
 ### Pull request
 
-If you like the result, open the pull request: the finished session has the **Abrir pull request** (Open pull
-request) button.
+The team opens the pull request: in the **Entrega** (Delivery) stage, the pr-publisher publishes the `feature/<id>`
+branch and opens the pull request against the branch you started from, and the pr-reviewer reviews it. In the finished
+session you open it with **Ver pull request** (See pull request).
 
-It publishes the `feature/<id>` branch on GitHub (`git push`) and opens the pull request against the branch you started
-from, with `ENTREGA.md` as the description. You decide: opensoma never publishes on its own, unless you set
-`pull_request: auto` in `team.yaml`.
-
-For the pull request to be created on its own you need the GitHub CLI (once):
+For it to be able to publish you need the GitHub CLI with your session (once):
 
 ```powershell
 winget install --id GitHub.cli -e
@@ -209,10 +212,7 @@ winget install --id GitHub.cli -e
 gh auth login
 ```
 
-Without it, opensoma still publishes the branch and leaves you the GitHub link to create the pull request with one
-click.
-
-Or integrate it by hand, like any other branch:
+If your team has no delivery role, the work stays on the branch and you integrate it by hand, like any other:
 
 ```powershell
 git checkout main
@@ -238,20 +238,22 @@ Fill in this table: with it we decide which agents are worth keeping local and w
 
 | Agent | Tool / model | Steps | Time per step | Did it do its part well? | Notes |
 |---|---|---|---|---|---|
-| analista | Kiro auto | | | | credits used: |
-| arquitecto | Kiro auto | | | | |
+| analista | Cursor auto | | | | |
+| arquitecto | Cursor auto | | | | |
 | tech-lead | Codex | | | | |
 | dev-backend | Claude Code | | | | did it reach the limit? |
 | tester | Codex | | | | |
 | reviewer | Cursor auto | | | | how many send-backs? |
 | devops | Codex (or the local model) | | | | correct Dockerfile? |
-| documentador | Kiro auto (or the local model) | | | | complete README? Swagger with examples? Do Postman/Bruno import and run? |
+| documentador | OpenCode (or the local model) | | | | complete README? Swagger with examples? Do Postman/Bruno import and run? |
+| pr-publisher | Claude Code | | | | did it open the pull request? |
+| pr-reviewer | GitHub Copilot | | | | did it request changes? |
 
 Useful data:
 
 - **Time and result of each step:** in the session, each step.
 - **Card usage:** `ollama ps` and `nvidia-smi` while a local agent works.
-- **Kiro credits:** they appear in the step of each Kiro agent.
+- **Kiro credits** (only with the `backend-java-kiro` variant): they appear in the step of each Kiro agent.
 - **Full log:** `.opensoma\runs\<id>\` (the prompt and the output of each step).
 
 ## 6.9 Second test (optional: compare with local models)

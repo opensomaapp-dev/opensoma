@@ -241,7 +241,7 @@ La cuenta es de prueba: vive en el puente local de tu PC.
 2. En la terminal **"Puente"** aparece un **código nuevo**: escribilo en el celular → **Entrar**.
 3. En **Elegí tu PC**, tocá tu PC (la que dice **Conectada**).
 
-**Verificación:** el celular muestra el **Inicio** con el tablero de tus proyectos, y en opensoma → Mobile → **Celulares vinculados** aparece tu
+**Verificación:** el celular muestra el **Inicio** con el tablero de tus proyectos, y en opensoma → Mobile → **Celulares y PCs vinculados** aparece tu
 celular, con su marca y modelo.
 
 > El código vence a los **10 minutos**, sirve **una vez**, y se pueden pedir **5 por hora** por email. Pedir uno
@@ -273,7 +273,7 @@ El router puede darle **otra IP** a la PC, por ejemplo al día siguiente o al re
 1. Averiguá la nueva (3.1).
 2. Apagá todo (sección 8) y levantalo de nuevo con la IP nueva (sección 4, o el script de la sección 10, que la
    detecta solo).
-3. En el celular, la PC vinculada queda con la dirección vieja: **Más → Desvincular** → **Salir de la cuenta** y
+3. En el celular, la PC vinculada queda con la dirección vieja: **Más → Desvincular** → **Salir** (en **Elegí tu PC**) y
    entrá de nuevo.
 
 Para que no cambie, se puede reservar la IP de la PC en el router ("DHCP estático" o "reserva de dirección"). Cada
@@ -300,7 +300,7 @@ Si no estás usando el emulador, no importa: el script dice "no estaba corriendo
 
 - **Cuentas, PCs y celulares de prueba:** con el puente apagado,
   `Remove-Item -Recurse -Force D:\Workspaces\opensoma\mobile\bridge\.wrangler\state`, o el script con `-BorrarDatos`.
-- **Lo que guardó la app en el celular:** **Más → Desvincular** y **Salir de la cuenta**. O en el celular: Ajustes →
+- **Lo que guardó la app en el celular:** **Más → Desvincular** y **Salir** (en **Elegí tu PC**). O en el celular: Ajustes →
   Apps → Expo Go → Almacenamiento → **Borrar datos**.
 - **La configuración de celular de opensoma** (id de la PC, sesión): con opensoma cerrado, borrá
   `%APPDATA%\opensoma\movil.json`.

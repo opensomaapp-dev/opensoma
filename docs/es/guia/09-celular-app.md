@@ -135,8 +135,8 @@ Mientras `npx expo start` sigue corriendo, cada cambio en el código se ve al in
 
 4. Abrí **Expo Go** → **Scan QR code** → escaneá el QR que aparece en la terminal. Se abre la app de opensoma.
 5. **Vincular:** en el inicio de opensoma, **Vincular celular…** (no hace falta abrir un proyecto), o dentro de un
-   proyecto, opensoma → **Mobile**: el código QR aparece ahí, grande. En la app tocá **Permitir la cámara** y apuntá al
-   QR de la pantalla de la PC.
+   proyecto, **Configuración → Mobile**: el código QR aparece ahí, grande. En la app tocá **Permitir la cámara** y
+   apuntá al QR de la pantalla de la PC.
 6. Listo: vas a ver las corridas del proyecto abierto en opensoma.
 
 > La primera vez Windows puede preguntar si **Node.js** puede usar la red: permitilo en **redes privadas**. Si no,
@@ -193,7 +193,8 @@ plan pago: respondé **N** y esperá a que se renueve (el mensaje dice la fecha)
 | **Nueva** | Dar una orden al equipo de un proyecto, como en opensoma: la orden, una **especificación** opcional (un link de Notion u otra página, o archivos del proyecto como `REQUEST.md`, uno por línea; con especificación, la orden es opcional), el **equipo** si el proyecto tiene más de uno y de qué sesión **parte** (por defecto, donde está el proyecto ahora). Archivos de otras carpetas de la PC se eligen desde opensoma |
 | **Consultas** | Preguntas de los agentes que esperan tu respuesta |
 | **Chat** | Hablar con una herramienta o un rol |
-| **Más** | Sesiones del proyecto, consumo de IA, herramientas, la **Oficina**, **Pisos**, integraciones, avisos y vinculación |
+| **Más** | Sesiones del proyecto, **Armar equipo con IA**, chatear con un agente, consumo de IA, herramientas, la **Oficina**, **Pisos**, integraciones, avisos y vinculación |
+| Proyecto nuevo | Crear un proyecto escribiendo solo su nombre: queda como una carpeta dentro de la que elegiste en la PC (**Configuración → Mobile → Proyectos nuevos desde el celular**) |
 | Una sesión | Equipo, tareas y actividad en vivo; **aprobar**, pedir cambios y **retomar**. La actividad cuenta lo mismo que la del panel, en corto: pasos, devoluciones, consultas, verificaciones, integraciones de ramas, el pull request y su revisión, y cada vez que un rol sigue con otra herramienta (respaldo, sin uso, colgada, sin sesión) y con cuál. Después de tocar uno, los botones se ocultan hasta que la sesión cambia de estado (así no se aprieta dos veces) |
 | Consumo | Tokens, llamadas y créditos del proyecto o de una sesión (desde la sesión: "Consumo de IA de esta sesión") |
 | Herramientas | Las que soporta opensoma y las que tenés instaladas en la PC, con sus logos |
@@ -225,9 +226,9 @@ PC y abre la sesión.
 | Al apretar `a` dice que no hay ningún dispositivo | El emulador todavía está arrancando: esperá a ver la pantalla de inicio de Android y apretá `a` de nuevo. |
 | Expo Go dice que el proyecto es de otra versión (SDK) | Actualizá Expo Go desde Google Play. La app usa el SDK 57. |
 | El celular no abre la app desde el QR | Misma Wi-Fi, permitir Node.js en el firewall, o `npx expo start --tunnel`. |
-| "Ese código no es de opensoma" | Escaneaste otro QR (por ejemplo el de la terminal de Expo). Escaneá el de opensoma → Mobile. |
+| "Ese código no es de opensoma" | Escaneaste otro QR (por ejemplo el de la terminal de Expo). Escaneá el de opensoma → Configuración → Mobile. |
 | Vinculé otra PC y la primera dejó de avisar | Con versiones viejas de la app, vincular otra PC reemplazaba a la anterior. Instalá el APK nuevo y vinculá de nuevo la primera (**PCs → Vincular otra PC**). |
-| opensoma → Mobile dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Vuelve solo a las 21:00 (hora de Argentina). Para que no se repita, publicá el puente nuevo: ver [opensoma-bridge.md](../celular/puente-opensoma.md), Problemas frecuentes. |
+| opensoma → Configuración → Mobile dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Vuelve solo a las 21:00 (hora de Argentina). Para que no se repita, publicá el puente nuevo: ver [puente-opensoma.md](../celular/puente-opensoma.md), Problemas frecuentes. |
 | "No hay un código de vinculación vigente" | El código vence a los 10 minutos y sirve una sola vez: generá otro en opensoma. |
 | "La PC no está conectada" | opensoma está cerrado o sin internet. Abrilo: se reconecta solo. |
 | "opensoma no tiene proyectos" | No hay ningún proyecto en opensoma: abrí uno en la PC. |

@@ -1,9 +1,9 @@
 # 01 · Overview
 
 opensoma puts a **team of AI agents** (planner, developers, tester, reviewer…) to work on a project. Each role in the
-team can use a different tool (Claude Code, Codex, Cursor, OpenCode, Kiro, GitHub Copilot or a local model through
-Ollama). opensoma is not a model and does not call model APIs: **it orchestrates the AI tools** the person already has
-installed and signed in.
+team can use a different tool (Claude Code, Codex, Cursor, OpenCode, Kiro, GitHub Copilot, a local model through
+Ollama, or any of the catalog ones —Gemini, Qwen, Kilo Code, Goose…— that the generic adapter runs). opensoma is not a
+model and does not call model APIs: **it orchestrates the AI tools** the person already has installed and signed in.
 
 The person uses **two apps**: **opensoma** (desktop, with the whole interface) and **the phone app**. There is
 no CLI for the person and no web version.
@@ -31,7 +31,8 @@ no CLI for the person and no web version.
                        board MCP (opensoma.mjs mcp) ◀── the agents read and move tasks
 
    phone (Expo, mobile/app) ◀──HTTPS──▶ bridge (Cloudflare Worker, mobile/bridge) ◀──WebSocket──▶ opensoma
-   another PC of the account (opensoma) ◀──HTTPS──▶ bridge  (watch only: the Office's «floors»)
+   another PC of the account or of the organization (opensoma) ◀──HTTPS──▶ bridge
+                         (the «floors»: watch and, depending on its permission, launch, approve or manage)
 ```
 
 | Piece | Where | Technology | What it does |
@@ -72,7 +73,7 @@ engine/
   bin/opensoma.mjs        the internal runner (mcp and flujos-mcp directly; the rest → src/runner/)
   src/
     runner/               what the app launches: run.mjs (sessions and chats), propose.mjs (architect), init.mjs
-    team/                 team: spec.mjs (format), build.mjs (several teams, compile), adapters.mjs, render.mjs, share.mjs
+    team/                 team: spec.mjs (format), build.mjs (several teams, compile), adapters.mjs, render.mjs, share.mjs, cards.mjs
     run/                  the engine and everything a session uses
       engine.mjs          the engine (steps, tasks, reviews, gates, report)
       runners.mjs         how each tool is launched and read
@@ -80,10 +81,11 @@ engine/
       workspace/          where the team works (git worktree or versioned folder)
       board.mjs, questions.mjs, handoff.mjs, limits.mjs, accounts.mjs, usage.mjs, verify.mjs, review.mjs, revision.mjs
       chat.mjs, tool-chat.mjs, tool-console.mjs, code-review.mjs, observability.mjs, reads.mjs, projects-overview.mjs …
-    board/                board (store.mjs) and the MCP server the agents use (mcp-server.mjs)
+    board/                board (store.mjs), the MCP server the agents use (mcp-server.mjs) and the project board
+                          across PCs (shared.mjs, shared-ref.mjs, plan.mjs, insight.mjs)
     specs/                specifications (store.mjs) and OpenSpec importer
     map/                  project map and a change's impact (token saving)
-    memory/               project memory (what the agents note with recordar)
+    memory/               project memory (store.mjs: what the agents note with recordar) and the one shared across PCs (shared.mjs)
     flows/                n8n flows as MCP tools
     architect/            "Build with AI": proposes teams, rehearses them and saves them as a pack
     tools/catalog.mjs     catalog of AI tools opensoma supports
@@ -93,7 +95,7 @@ engine/
 panel/                    the interface (Next.js)
 desktop/                  opensoma (Electron) and its installers
 mobile/app, mobile/bridge the phone app and the bridge
-assets/                   icon generators
+assets/                   icon generators and the brand (assets/brand/)
 docs/es, docs/en          documentation (Spanish and English)
 ```
 

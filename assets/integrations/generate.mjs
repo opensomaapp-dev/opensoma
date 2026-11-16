@@ -21,7 +21,7 @@ const repo = join(here, "..", "..");
 const require = createRequire(join(repo, "panel", "package.json"));
 const sharp = require("sharp");
 
-const src = (f) => join(here, "fuentes", f);
+const src = (f) => join(here, "sources", f);
 const PANEL = join(repo, "panel", "public", "integrations");
 const APP = join(repo, "mobile", "app", "assets", "integrations");
 const APP_MAP = join(repo, "mobile", "app", "src", "constants", "integration-icons.ts");
@@ -112,7 +112,7 @@ const map = [
   "// Íconos de las integraciones (id del catálogo → imagen). Ver assets/integrations/README.md.",
   "",
   "export const INTEGRATION_ICONS: Record<string, number> = {",
-  ...Object.keys(ICONS).map((id) => `  '${id}': require('../../assets/integraciones/${id}.png'),`),
+  ...Object.keys(ICONS).map((id) => `  '${id}': require('../../assets/integrations/${id}.png'),`),
   "};",
   "",
 ].join("\n");

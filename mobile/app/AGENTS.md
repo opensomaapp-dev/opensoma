@@ -49,8 +49,9 @@ Docs: https://docs.expo.dev/eas/index.md
   `setAdding`. Lo que se guarda por PC (como el proyecto elegido) va por id de PC, nunca suelto.
 - **Refresco:** `usePoll` (solo con la pantalla a la vista; vuelve a leer al cambiar de PC o de proyecto).
 - **Colores:** solo los de `C` / `G` de `src/constants/theme.ts` (no hay `accentSoft` ni `textMuted`: mirá el archivo).
-- **Íconos de herramientas e integraciones:** `tool-icons.ts`, `tool-catalog.ts` e `integration-icons.ts` se generan
-  con `assets/tools/generate.mjs` y `assets/integrations/generate.mjs` de esta carpeta: no se editan a mano.
+- **Íconos de herramientas e integraciones:** `tool-icons.ts` y `tool-catalog.ts` se generan con
+  `assets/tools/generate.mjs` de esta carpeta (`node assets/tools/generate.mjs`, desde `mobile/app`), e
+  `integration-icons.ts` con `assets/integrations/generate.mjs` de la raíz del repositorio: no se editan a mano.
 - **Oficina** (`src/office/`): `game/` se copia del panel con `node scripts/copy-office.mjs` (no se edita acá: el
   cambio va en `panel/src/lib/office/` y se vuelve a copiar). Ahí va también el **edificio** del proyecto (`building.ts`,
   `building-draw.ts`, `art/building-atlas.ts`), que dibuja `src/office/building.tsx` en la pantalla Pisos. La escena es un componente DOM (`'use dom'`):

@@ -12,7 +12,7 @@ Otros sistemas: [Instalador de Linux](instalador-linux.md). Cómo armar todo des
 
 ## 1. Qué necesitás
 
-- Windows 10 u 11 de 64 bits, con **Node.js 22** y **git**.
+- Windows 10 u 11 de 64 bits, con **Node.js 22.6 o más nuevo** y **git**.
 - El repositorio con sus dependencias instaladas: `npm run install:all` en la raíz
   ([Compilar y levantar](../desarrollo/compilar-y-levantar.md), sección 3.1).
 - Unos 2 GB libres (el armado copia el motor y el panel con sus dependencias).
@@ -58,8 +58,14 @@ como `.next`.
 3. Borrar la compilación temporal:
 
    ```powershell
-   Remove-Item -Recurse -Force D:\Workspaces\opensoma\panel\.next-dist
+   cd D:\Workspaces\opensoma\panel
    ```
+
+   ```powershell
+   cmd /c "rd /s /q .next-dist"
+   ```
+
+   Va con `rd` y no con `Remove-Item`: la compilación tiene accesos directos a paquetes de `node_modules`.
 
 **Con opensoma cerrado** se puede compilar directo en `.next` y armar sin la variable:
 
@@ -83,7 +89,7 @@ npm run dist
 
 | Archivo | Qué es |
 |---------|--------|
-| `desktop\dist\opensoma-Setup-<versión>.exe` | El instalador, para repartir (~230 MB) |
+| `desktop\dist\opensoma-Setup-<versión>.exe` | El instalador, para repartir (~300 MB) |
 | `desktop\dist\win-unpacked\` | La app sin instalar: `opensoma.exe` abre directo. Sirve para probar antes de repartir |
 | `desktop\build\opensoma\` | Lo que viaja adentro (motor y panel). Se vuelve a armar en cada `npm run dist` |
 
@@ -130,6 +136,6 @@ tocan.
 ## 8. Pendiente
 
 - **Firma de código:** sin certificado, Windows muestra «Editor desconocido» al instalar.
-- **Tamaño:** ~230 MB; la mayor parte es Next.js. Se puede achicar con la salida `standalone` de Next.
+- **Tamaño:** ~300 MB; la mayor parte es Next.js. Se puede achicar con la salida `standalone` de Next.
 - **Actualizaciones automáticas:** todavía no; cada versión se instala encima de la anterior.
 - **macOS:** no se arma todavía.

@@ -12,8 +12,8 @@ installed separately ([guide 15](../guide/15-install-on-linux.md), step 4).
 It is the same configuration as the [Windows installer](windows-installer.md) (`desktop/package.json`, `build`
 section), with the Linux targets.
 
-> **Status:** the configuration is ready, but the first build on Linux has not been tested yet. The first time, also
-> follow section 6 (test it) and note what fails.
+> **Status:** the `.deb` has been built, installed on Ubuntu and opens projects. If something fails, note it in
+> section 7 (common problems).
 
 ## 1. It is built on Linux
 
@@ -291,7 +291,6 @@ It needs FUSE: on Ubuntu 22.04 `sudo apt install libfuse2`; on 24.04 `sudo apt i
 
 ## 8. Pending
 
-- **The first build and the test on Ubuntu** (section 6).
 - **Signing and a package repository:** today the `.deb` is distributed as a file; there is no `apt` repository.
 - **ARM (arm64):** only x64 for now.
 - **Automatic updates:** not yet; the new version is installed over the old one.

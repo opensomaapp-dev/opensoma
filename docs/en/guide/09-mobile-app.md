@@ -136,7 +136,7 @@ While `npx expo start` keeps running, every change in the code shows instantly o
 
 4. Open **Expo Go** → **Scan QR code** → scan the QR that appears in the terminal. The opensoma app opens.
 5. **Link:** on opensoma's home screen, **Vincular celular…** (Link phone; there is no need to open a project), or inside a
-   project, opensoma → **Mobile**: the QR code appears there, big. In the app click **Permitir la cámara** (Allow the
+   project, **Configuración → Mobile**: the QR code appears there, big. In the app click **Permitir la cámara** (Allow the
    camera) and point at the QR on the PC's screen.
 6. Done: you will see the runs of the project open in opensoma.
 
@@ -194,7 +194,8 @@ paid plan: answer **N** and wait for it to renew (the message says the date), or
 | **Nueva** (New) | Give an order to a project's team, as in opensoma: the order, an optional **specification** (a Notion link or another page, or project files such as `REQUEST.md`, one per line; with a specification, the order is optional), the **team** if the project has more than one and which session it **starts from** (by default, where the project is now). Files from other folders of the PC are chosen from opensoma |
 | **Consultas** (Questions) | Questions from the agents waiting for your answer |
 | **Chat** | Talk with a tool or a role |
-| **Más** (More) | The project's sessions, AI consumption, tools, the **Oficina** (Office), **Pisos** (Floors), integrations, notifications and linking |
+| **Más** (More) | The project's sessions, **Armar equipo con IA** (Build a team with AI), chatting with an agent, AI consumption, tools, the **Oficina** (Office), **Pisos** (Floors), integrations, notifications and linking |
+| New project | Create a project by typing only its name: it becomes a folder inside the one you chose on the PC (**Configuración → Mobile → Proyectos nuevos desde el celular**, New projects from the phone) |
 | A session | Team, tasks and live activity; **approve**, request changes and **resume**. The activity tells the same as the panel's, in short: steps, send-backs, questions, verifications, branch integrations, the pull request and its review, and every time a role continues with another tool (fallback, out of usage, hung, no session) and with which one. After you tap one, the buttons hide until the session changes state (so it is not pressed twice) |
 | Consumption | Tokens, calls and credits of the project or of a session (from the session: "Consumo de IA de esta sesión") |
 | Tools | The ones opensoma supports and the ones you have installed on the PC, with their logos |
@@ -227,9 +228,9 @@ switches to that PC and opens the session.
 | When you press `a` it says there is no device | The emulator is still starting: wait until you see Android's home screen and press `a` again. |
 | Expo Go says the project is from another version (SDK) | Update Expo Go from Google Play. The app uses SDK 57. |
 | The phone does not open the app from the QR | Same Wi-Fi, allow Node.js in the firewall, or `npx expo start --tunnel`. |
-| "Ese código no es de opensoma" (That code is not from opensoma) | You scanned another QR (for example Expo's terminal one). Scan the one in opensoma → Mobile. |
+| "Ese código no es de opensoma" (That code is not from opensoma) | You scanned another QR (for example Expo's terminal one). Scan the one in opensoma → Configuración → Mobile. |
 | I linked another PC and the first one stopped notifying | With old versions of the app, linking another PC replaced the previous one. Install the new APK and link the first one again (**PCs → Vincular otra PC**). |
-| opensoma → Mobile says **Sin conexión · Se cortó la conexión con el puente** and the phone does not load | The bridge ran out of the daily quota of Cloudflare's free plan. It comes back on its own at 21:00 (Argentina time). So it does not happen again, deploy the new bridge: see [opensoma-bridge.md](../mobile/opensoma-bridge.md), Common problems. |
+| opensoma → Configuración → Mobile says **Sin conexión · Se cortó la conexión con el puente** and the phone does not load | The bridge ran out of the daily quota of Cloudflare's free plan. It comes back on its own at 21:00 (Argentina time). So it does not happen again, deploy the new bridge: see [opensoma-bridge.md](../mobile/opensoma-bridge.md), Common problems. |
 | "No hay un código de vinculación vigente" (There is no valid linking code) | The code expires after 10 minutes and works only once: generate another one in opensoma. |
 | "La PC no está conectada" (The PC is not connected) | opensoma is closed or without internet. Open it: it reconnects on its own. |
 | "opensoma no tiene proyectos" (opensoma has no projects) | There is no project in opensoma: open one on the PC. |

@@ -8,10 +8,13 @@ conocimiento (skills y reglas) de cada rol.
 
 Panel → **Armar con IA** → contá:
 
-- **La empresa**: qué hace y para quién.
-- **El proceso** que querés automatizar, de punta a punta. **Pegá el link de la fuente** si lo tenés (una página o
+- **Tu empresa**: qué hace y para quién.
+- **El proceso a automatizar**, de punta a punta. **Pegá el link de la fuente** si lo tenés (una página o
   base de Notion, un tablero): el arquitecto la lee completa, con sus subpáginas.
-- Si querés, más contexto o archivos de ejemplo.
+- **Contexto y material** (opcional): más contexto o archivos de ejemplo.
+
+A la derecha, en **El arquitecto**, elegís con qué herramienta y modelo se diseña (por defecto, tu agente por
+defecto). Después, **Diseñar el equipo**.
 
 Ejemplo: *"Armá los equipos que faltan para este programa: https://app.notion.com/p/… Los servicios Java ya están;
 faltan la parte de IA (Google ADK, PostgreSQL con pgvector y Redis), la integración, QA, seguridad y revisión."*

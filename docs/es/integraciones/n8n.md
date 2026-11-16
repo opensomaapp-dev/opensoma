@@ -27,7 +27,7 @@ dirección que reciba un pedido HTTP.
 
 ## 2. Conectarlo en opensoma
 
-1. opensoma → **Integraciones** → **Automatizaciones** → **n8n (flujos y webhooks)** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Automatizaciones** → **n8n (flujos y webhooks)** → **Agregar**.
 2. Tildá los agentes que lo pueden usar → **Guardar** (arriba).
 3. En la tarjeta, abajo: **Agregar flujo** y completá:
    - **Nombre:** ej. *Alta de cliente*. El identificador se arma solo; el agente ve la acción como `flujo_alta_de_cliente`.
@@ -35,8 +35,8 @@ dirección que reciba un pedido HTTP.
      cuando haya que dar de alta un cliente nuevo."* Es lo que lee el agente para decidir cuándo usarlo.
    - **Conexión:** el método y la Production URL.
    - **Seguridad:** el mismo tipo que en n8n. Para *API key en un encabezado*, el nombre del encabezado (ej.
-     `X-API-Key`) y el valor → **Guardar**. Se guarda cifrado en tu usuario de Windows: no va a git, ni al archivo de
-     flujos, ni a la configuración de los agentes.
+     `X-API-Key`) y el valor → **Guardar**. Se guarda cifrado con el almacén de tu sistema: no va a git, ni al archivo
+     de flujos, ni a la configuración de los agentes.
 
 ## 3. Lo que se le manda (sin escribir JSON)
 

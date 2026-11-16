@@ -11,6 +11,8 @@ y se renueva por detrás.
 
 Al abrir opensoma ves un tablero con **todos los proyectos** a la vez:
 
+- Arriba a la derecha: **Abrir carpeta…** (un proyecto que ya tenés), **Nuevo proyecto…** (elegís o creás una carpeta
+  y opensoma la prepara), **Vincular celular…** e **Idioma**.
 - **Filtros** arriba: período (7, 30 o 90 días, o todo), proyectos y herramientas.
 - **Indicadores** (proyectos, sesiones, tareas, tokens, tiempo y errores), con **cuánto cambiaron** frente al período
   anterior del mismo largo (en verde o rojo cuando subir es bueno o malo; con **Todo** no hay con qué comparar).
@@ -24,7 +26,8 @@ Al abrir opensoma ves un tablero con **todos los proyectos** a la vez:
 - **Otros pisos**: si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), las demás PCs de tu
   **cuenta de opensoma**, si están conectadas, y sus **sesiones trabajando** con su avance. Tocá una y se abre en la
   **Oficina** de esa PC, para mirarla. Para vincularlas, entrá con el mismo email en cada PC (un proyecto →
-  Configuración → **Mobile** → **Tu cuenta de opensoma**); mientras no haya ninguna, la tarjeta dice cómo. Desde otra PC **solo se mira**: aprobar, responder o chatear se hace en esa PC o desde el celular.
+  Configuración → **Mobile** → **Tu cuenta de opensoma**); mientras no haya ninguna, la tarjeta dice cómo. Desde otra PC **solo se mira**: aprobar, responder o chatear se hace en esa PC o desde el celular (desde **Pisos** sí se puede
+  aprobar, pedir cambios, detener y retomar).
 - **Uso de los planes**: cuánto queda de cada plan (Claude, Codex, Kiro…) y, al ritmo actual, **a qué hora se termina**
   (avisa arriba si alguno se queda sin uso antes de renovarse). El cupo es tuyo, no de un proyecto: por eso está acá.
   opensoma lo mide cuando un paso de una sesión corre con esa herramienta: si una ventana ya se renovó y desde entonces
@@ -45,25 +48,27 @@ La app del celular tiene el mismo inicio (ver [9](09-celular-app.md)).
 | Pantalla | Para qué |
 |----------|----------|
 | **Inicio** | Resumen del proyecto: consumo, sesiones recientes |
-| **Sesiones** | Dar una orden (la especificación puede ser un link de Notion, texto pegado o uno o varios archivos: con **Elegir archivos…** los buscás en tus carpetas y discos, y lo que está fuera del proyecto se copia a `specs/fuentes/`), ver cada sesión en vivo (equipo, tareas, actividad), aprobar, pedir cambios, retomar. Si el proyecto tiene varios equipos, **Equipo** elige cuál trabaja; **Parte de** elige de qué sesión anterior arranca (por defecto, donde está el proyecto ahora: así se encadenan equipos, ver [sesiones en cadena](../funcionalidades/sesiones-en-cadena.md)). **Revisar que esté todo listo** chequea el proyecto, las herramientas de ese equipo y las conexiones antes de lanzar. Si la especificación ya la trabajó otra sesión terminada, avisa cuál. La lista va de a 10 por página |
+| **Sesiones** | Dar una orden (la especificación puede ser un link de Notion, texto pegado o uno o varios archivos: con **Elegir archivos…** los buscás en tus carpetas y discos, y lo que está fuera del proyecto se copia a `specs/fuentes/`), ver cada sesión en vivo (equipo, tareas, actividad), aprobar, pedir cambios, retomar. Si el proyecto tiene varios equipos, **Equipo** elige cuál trabaja; **Parte de** elige de qué sesión anterior arranca (por defecto, donde está el proyecto ahora: así se encadenan equipos, ver [sesiones en cadena](../funcionalidades/sesiones-en-cadena.md)). **Revisar que esté todo listo** chequea el proyecto, las herramientas de ese equipo y las conexiones antes de lanzar. Si la especificación ya la trabajó otra sesión terminada, avisa cuál. La lista va de a 10 por página. Desde una sesión abrís el **Revisor de la entrega** (los cambios, con comentarios que vuelven al equipo como tareas) y, en un paso en curso, **Tomar el control** para entrar a la terminal del agente y devolvérsela después |
 | **Avance** | Todas las sesiones y sus tareas en una lista compacta, con filtros por estado: qué está hecho, qué falta, qué se bloqueó |
 | **Especificaciones** | Lo que el equipo tiene que construir (`specs/`), escrito por el analista |
 | **Memoria** | El cerebro que opensoma les da a los agentes, en cinco vistas. En todos los dibujos: la rueda del mouse acerca y aleja (o los botones **+** y **−** de la esquina), arrastrar el fondo te mueve, arrastrar un nodo o un bloque lo cambia de lugar, **Encuadrar** vuelve todo a como estaba y **Pantalla completa** muestra solo ese gráfico en todo el monitor (Esc para salir). Los gráficos ocupan todo el ancho y el alto de la ventana. **Cerebro**: el proyecto como neuronas; cada área brilla según cuánto la leyeron los agentes, se une con las que se leyeron en el mismo paso y muestra cuántas notas tiene; al tocarla se abre por dentro con sus archivos indexados y lo que el equipo anotó sobre ella. **Arquitectura**: las áreas como bloques sobre un plano (en 3D o visto desde arriba), con la altura según cuánto contenido tienen; elegí una para ver a quién usa y quién la usa, y abrí sus archivos. **Explorar**: el árbol de archivos; el archivo elegido con lo que define (tocá una definición para ir a su línea), cuántos lo usan, hasta dónde llega un cambio y cuántas pruebas hay en el camino, y al costado su galaxia chica. **Galaxia**: una función, clase o tabla en el centro, quién la usa y qué usa, de 1 a 3 capas; tocá otra para centrarte en ella o abrir su archivo. **Notas**: lo que aprendieron y anotaron para el resto (cómo se compila, trampas del entorno, decisiones); podés buscar y borrar lo que ya no vale. Las relaciones salen del texto (quién nombra qué), así que sirven también para documentos: son una guía, no un análisis del compilador |
 | **Código** | Editor del proyecto con terminales y comentarios para el equipo |
 | **Chat** | Hablar directo con una herramienta (Claude Code, Codex…) sin armar una sesión |
 | **Oficina** | Tu equipo de agentes trabajando como robots en una oficina futurista, en pixel art isométrico. Ver [La Oficina](#la-oficina), más abajo |
+| **Pisos** | Este proyecto en todas tus PCs: qué está haciendo cada una, el tablero que comparten (**El trabajo del proyecto**), la **Marcha del proyecto**, el **Consumo del proyecto**, la **Integración** de los frentes, la organización y la **Auditoría**. Desde acá también aprobás, pedís cambios, detenés o retomás una sesión de otra PC. Ver [16](16-vincular-pcs.md) |
 | **Observabilidad** | Consumo de IA: tokens y créditos (sin dinero), por día, herramienta, sesión, equipo, rol y modelo (cada tabla con su paginador); **Rendimiento**: lo que cuesta una tarea terminada (tokens, tiempo y pasos), en qué etapa se va el consumo, cuánto es **retrabajo**, las tareas más caras y los errores, el tiempo por paso y los respaldos de cada herramienta y cada rol; **¿Funcionan los ahorros?**: por semana (por día mientras todas las sesiones sean de una misma semana), tokens por tarea terminada, retrabajo, relecturas y salidas gigantes; cada número de arriba dice cuánto cambió frente al período anterior del mismo largo (en verde o rojo cuando subir es bueno o malo); **Uso de los planes**, con a qué hora se termina cada plan al ritmo actual; la lista de llamadas (de a 25 por página), **Lecturas de archivos** (cuánto releen los agentes) y **Salidas gigantes** (comandos que les devolvieron demasiado texto); ver [14](14-ahorro-de-tokens.md) |
 | **Equipos** | Los equipos instalados (elegir el predeterminado, editar, quitar) y los equipos listos de los packs para agregar |
 | **Equipos → editar (Armar equipo)** | Las etapas del equipo una debajo de la otra, numeradas en el orden del trabajo (Planificación, Por cada tarea, Cierre, Entrega), con los agentes en tarjetas compactas: quién es, en qué herramienta y con qué modelo corre (se cambia ahí mismo), su respaldo y lo que hereda. En **Por cada tarea** se separan quienes **hacen las tareas** de quienes **las revisan después**. Los agentes de la misma familia (redactor-1 … redactor-8) van juntos en un grupo con su resumen (cuántos y en qué herramientas); desde 4 arranca plegado: cada uno se ve como una ficha chica que se toca para editarlo, y **Ver uno por uno** despliega las tarjetas. A la derecha, integraciones, packs y calidad y límites |
 | **Armar con IA** | Que un agente te proponga uno o varios equipos (ver [13](13-armar-equipos-con-ia.md)) |
-| **Herramientas** | Herramientas de IA instaladas, su sesión, la cuenta con la que están y sus modelos |
-| **Proyecto → Packs** | Los packs del proyecto (su copia queda en `.opensoma/packs/`): **Importar pack** (un `.zip` con agentes, skills, reglas y equipos: el equipo del pack queda instalado y compilado; acepta los packs de antes, con `.opencode/` adentro), editarlos y exportarlos a `.zip`. Las listas de agentes, skills y reglas van de a 20 por página |
-| **Configuración** | Claves (cifradas), integraciones (Notion, GitHub…), consolas, celular; en **Apariencia**, el tema, la densidad y el **idioma** |
+| **Configuración → Herramientas de IA** | Las herramientas de IA instaladas, si tienen la sesión iniciada y con qué cuenta están; desde ahí se instalan y se inicia sesión. Los modelos de cada una se ven en el inicio de opensoma, tocando la herramienta |
+| **Proyecto → Packs** | Los packs del proyecto (su copia queda en `.opensoma/packs/`): **Importar pack** (un `.zip` con agentes, skills, reglas y equipos: el equipo del pack queda instalado y compilado; acepta los packs de antes, con `.opencode/` adentro), editarlos y exportarlos a `.zip`. Las listas de agentes, skills y reglas van de a 25 por página |
+| **Proyecto → Plantillas** | Los archivos base que usan los agentes para no empezar de cero: ver, crear, editar y borrar, y a qué skills o agentes se asignan (ver [5.7](05-equipo-backend.md#57-plantillas)) |
+| **Configuración** | **Herramientas de IA** (instaladas, sesión y cuenta), **Consolas**, **Integraciones** (Notion, GitHub…), **Claves** (cifradas), **Mobile** (el celular y tu cuenta de opensoma); en **Apariencia**, el tema, la densidad y el **idioma** |
 
 Cada tarjeta carga por su cuenta y muestra un ícono girando mientras tanto (por ejemplo, **Herramientas de IA**
 la primera vez puede tardar unos segundos: le pregunta a cada herramienta con qué cuenta está). Mientras carga podés
 seguir usando el resto de la pantalla y cambiar de pantalla. Después recuerda el resultado un minuto; para verlo al
-instante, **Bienvenida → Volver a revisar**.
+instante, **Configuración → Herramientas de IA → Volver a revisar**.
 
 ## Cambiar el idioma
 
@@ -77,7 +82,7 @@ sigue el idioma del sistema) desde cualquiera de estos lugares:
 Cambia enseguida lo que estás viendo y el menú de la ventana. Los avisos de escritorio y del celular también salen en
 ese idioma.
 
-Todo el panel y opensoma pasan al idioma elegido; por ahora siguen en castellano los carteles del juego de la Oficina, la app del celular y algunos textos que arma el motor (por ejemplo, las notas de cada herramienta). El idioma en que trabajan los agentes de un
+Todo el panel y opensoma pasan al idioma elegido; por ahora siguen en castellano la app del celular y algunos textos que arma el motor (por ejemplo, las notas de cada herramienta). El idioma en que trabajan los agentes de un
 equipo es otra cosa y no cambia con esto.
 
 ## La Oficina
@@ -284,7 +289,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   mirás otro piso aparece **Solo mirar**: ves sus sesiones en vivo, el pizarrón, las pantallas y el fin de nivel, pero
   no aprobás, ni respondés, ni chateás (eso, en esa PC o desde el celular).
 - Arriba elegís la sesión (o **＋ Nueva sesión**) y qué mirar: **En vivo** (cómo está ahora y lo que va pasando),
-  **Repetir sesión** (desde el principio, con su ritmo comprimido, ×1 o ×3) o **Demo** (un equipo inventado, para
+  **Repetir** (la sesión desde el principio, con su ritmo comprimido, ×1 o ×3) o **Demo** (un equipo inventado, para
   mostrar opensoma sin un proyecto; con **Equipo grande**, unos 50 agentes, para ver cómo se mueve la cámara por la
   oficina y el minimapa; con **Varias oficinas**, un edificio con dos oficinas por piso (en cada una se ve su equipo) y
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**

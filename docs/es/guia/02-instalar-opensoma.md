@@ -23,9 +23,9 @@ Solo si vas a trabajar sobre opensoma mismo: [compilar y levantar](../desarrollo
 ## 2.3 Los packs de agentes
 
 Los equipos llegan en **packs** (`.zip` con agentes, skills, reglas, plantillas y equipos armados), por ejemplo
-`java-v8.4.zip` para el equipo backend (documento 5). En cada proyecto: opensoma → **Abrir proyecto** → la carpeta (la
-primera vez te ofrece prepararla) → **Proyecto → Importar pack**. El equipo del pack queda instalado y compilado; las
-variantes se suman desde **Equipos → Equipos de tus packs**.
+`java-v8.4.zip` para el equipo backend (documento 5). En cada proyecto: opensoma → **Abrir carpeta…** → la carpeta
+(la primera vez te ofrece prepararla) → **Proyecto → Importar pack**. El equipo del pack queda instalado y compilado;
+las variantes se suman desde **Equipos → Equipos de tus packs**.
 
 ## 2.4 Actualizar más adelante
 
@@ -39,5 +39,5 @@ variantes se suman desde **Equipos → Equipos de tus packs**.
 
 ## ✔ Verificación del paso 2
 
-opensoma abre y, en **Configuración → Bienvenida**, lista lo que falta para trabajar. Seguí con
+opensoma abre y, en **Configuración → Herramientas de IA**, lista lo que falta para trabajar. Seguí con
 [3. Instalar los agentes](03-agentes.md).

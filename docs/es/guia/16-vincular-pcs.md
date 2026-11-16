@@ -3,7 +3,7 @@
 Si tenés opensoma en varias PCs (por ejemplo, una oficina con varios pisos), cada PC puede **mirar** las sesiones de
 las otras: en el **Inicio** de opensoma aparecen en **Otros pisos**, y en la **Oficina** podés pasar a la oficina de otra
 PC con el selector **Piso**. Desde otra PC **solo se mira**: aprobar, responder o chatear se hace en esa PC o desde el
-celular.
+celular (desde **Pisos** sí se puede aprobar, pedir cambios, detener y retomar).
 
 Las PCs se unen por tu **cuenta de opensoma**: entrás con **el mismo email** en cada una. Todo pasa por el puente de
 opensoma publicado en Cloudflare: **no hace falta levantar nada local**.
@@ -131,7 +131,7 @@ Con opensoma abierto en al menos dos PCs que ya entraron con tu cuenta:
 | Dónde | Qué tenés que ver |
 |---|---|
 | **Inicio** de opensoma → **Otros pisos** | Las otras PCs con su nombre y su estado (**En línea**, **N trabajando** o **Sin conexión**), y debajo, las sesiones que están trabajando con su avance |
-| Un proyecto → **Pisos** (en el menú) | **El mismo proyecto en todas tus PCs**: cuántas lo tienen, las sesiones en curso de cada una, lo que espera aprobación, las tareas y el consumo de 30 días, sumado y por PC |
+| Un proyecto → **Pisos** (en el menú) | **Este proyecto en todas tus PCs**: cuántas lo tienen, las sesiones en curso de cada una, lo que espera aprobación, las tareas y el consumo de 30 días, sumado y por PC |
 | **Oficina** → selector **Piso** (arriba, a la izquierda) | «Piso: esta PC» y una opción por cada otra PC. Al elegir una aparece **Solo mirar**; si esa PC tiene varios proyectos, un segundo selector para elegir cuál |
 | **Configuración → Mobile → Celulares y PCs vinculados** (en la PC mirada) | La PC que la mira, como **otra PC · de tu cuenta** (o de quién es, si es de otra persona de la organización), y si el vínculo va **cifrado**. Ahí mismo se puede desvincular |
 

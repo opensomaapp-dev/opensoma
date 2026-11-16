@@ -1,8 +1,8 @@
 # 8. Publicar tu propio puente del celular (Cloudflare)
 
-> **¿Hace falta?** Normalmente **no**. opensoma ya trae el puente de opensoma: en opensoma → **Mobile** entrás con tu
-> email y un código, y en la app del celular entrás con el mismo email. Esta guía es para quien prefiere **su propio
-> puente**, por ejemplo una empresa que no quiere que nada pase por servidores de terceros.
+> **¿Hace falta?** Normalmente **no**. opensoma ya trae el puente de opensoma: en opensoma → **Configuración → Mobile**
+> entrás con tu email y un código, y en la app del celular entrás con el mismo email. Esta guía es para quien prefiere
+> **su propio puente**, por ejemplo una empresa que no quiere que nada pase por servidores de terceros.
 
 El **puente** es lo que conecta la app del celular con opensoma en tu PC. Se publica **una sola vez**, en
 tu propia cuenta de Cloudflare, en el plan **gratis**.
@@ -105,7 +105,7 @@ Tiene que mostrar:
 ## 8.6 Conectar opensoma al puente
 
 1. Abrí **opensoma** con tu proyecto.
-2. En el menú de la izquierda: **Mobile**.
+2. En el menú de la izquierda: **Configuración → Mobile**.
 3. Abrí **Otras formas → Usar mi propio puente**, pegá la dirección (sin `/salud`) y tocá **Guardar**.
 4. En unos segundos el estado pasa a **Conectado** (en verde).
 
@@ -129,8 +129,9 @@ Si tenés opensoma en varias PCs, cada una puede **mirar** las sesiones de las d
 2. En el **Inicio** de opensoma aparece **Otros pisos**, con las otras PCs y sus sesiones trabajando; en la **Oficina**,
    el selector **Piso**.
 
-Desde otra PC solo se mira: no se aprueba, ni se responde, ni se chatea (eso, en esa PC o desde el celular). En la
-pantalla **Mobile** de cada PC, las que la miran aparecen como **otra PC · solo mira**, y se pueden desvincular.
+Desde **Otros pisos** y la **Oficina** de otra PC se mira. Desde **Pisos** además podés aprobar, pedir cambios, detener
+o retomar una sesión de otra PC (no chatear ni cambiar el equipo). En la pantalla **Mobile** de cada PC, las que la
+miran aparecen como **otra PC · de tu cuenta**, y se pueden desvincular.
 
 ## 8.7 Actualizar el puente
 
@@ -145,7 +146,7 @@ npm run deploy
 
 ## 8.8 Borrar el puente
 
-Si lo querés dar de baja: opensoma → **Mobile**, borrá la dirección y tocá **Guardar**. Después corré:
+Si lo querés dar de baja: opensoma → **Configuración → Mobile**, borrá la dirección y tocá **Guardar**. Después corré:
 
 ```powershell
 cd D:\Workspaces\opensoma\mobile\bridge
@@ -174,5 +175,5 @@ si no pusiste una tarjeta.
 | `/salud` no muestra `{"ok":true…}` | Esperá un minuto (recién publicado puede tardar) y probá de nuevo. Revisá que la dirección esté bien copiada. |
 | opensoma no pasa a **Conectado** | 1) ¿La dirección empieza con `https://` y no tiene `/salud`? 2) ¿Tenés internet? 3) Un proxy o firewall de la empresa puede bloquear las conexiones WebSocket: probá desde otra red. |
 | opensoma dice **Sin conexión** con un error de secreto inválido | Ese puente ya lo usó otra instalación de opensoma con el mismo id de PC. Pasa si copiaste la carpeta de datos de opensoma de otra PC. Publicá un puente nuevo con otro nombre (cambiá `name` en `wrangler.toml`) o avisame. |
-| opensoma dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga (en todas las PCs a la vez) | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada opensoma todo el día. Volvé a publicarlo (`npm run deploy` en la carpeta del puente) para tener la versión nueva, que no gasta cupo mientras no hay mensajes. Si ya se cortó, vuelve solo a las 21:00 (hora de Argentina). Detalle en [opensoma-bridge.md](../celular/puente-opensoma.md), Problemas frecuentes. |
+| opensoma dice **Sin conexión · Se cortó la conexión con el puente** y el celular no carga (en todas las PCs a la vez) | El puente se quedó sin el cupo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada opensoma todo el día. Volvé a publicarlo (`npm run deploy` en la carpeta del puente) para tener la versión nueva, que no gasta cupo mientras no hay mensajes. Si ya se cortó, vuelve solo a las 21:00 (hora de Argentina). Detalle en [puente-opensoma.md](../celular/puente-opensoma.md), Problemas frecuentes. |
 | El celular dice "La PC no está conectada" | opensoma está cerrado, o la PC se suspendió o perdió internet. Abrí opensoma: se reconecta solo. |

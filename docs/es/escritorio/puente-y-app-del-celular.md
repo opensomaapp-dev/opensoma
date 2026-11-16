@@ -126,6 +126,17 @@ Si falta, este comando la **pide en la terminal** (no la escribas en la línea d
 npx wrangler secret put RESEND_API_KEY
 ```
 
+> El comando va tal cual, con el **nombre** `RESEND_API_KEY`. La clave (`re_…`) se pega después, cuando pregunta
+> *Enter a secret value*. Si ponés la clave en el comando, queda cargada como nombre de un secreto: el puente sigue
+> sin clave y esa clave queda a la vista (cambiala en Resend).
+
+A la clave de Resend le alcanza el permiso **Sending access**.
+
+También se puede cargar en dash.cloudflare.com → Workers & Pages → `opensoma-puente` → Settings → Variables and
+Secrets → Add: tipo **Secret**, nombre `RESEND_API_KEY`, valor la clave. Tiene que ser **Secret** y no texto: las
+variables de texto cargadas a mano en la página se pierden la próxima vez que se publica el puente con
+`npm run deploy`; los secretos no.
+
 Sin dominio propio verificado en Resend, los códigos solo llegan al email de la cuenta de Resend
 ([Puente de opensoma](../celular/puente-opensoma.md), sección 6). Para probar con varias personas mientras tanto,
 vinculá los celulares con el **código QR**, que no usa emails.
@@ -288,6 +299,8 @@ Los avisos push necesitan, además, la clave de Firebase cargada en Expo (una so
 | `/salud` no responde después de publicar | Mirá `npx wrangler tail` y, si hace falta, `npx wrangler rollback` |
 | opensoma → Mobile no pasa a **Conectado** | ¿Responde `/salud`? ¿La PC tiene cargado un puente propio viejo (**Mobile → Otras formas**)? Borralo y **Guardar** |
 | El código por email no llega | Falta `RESEND_API_KEY`, o el email no es el de la cuenta de Resend (3.5). Usá el código QR |
+| **El puente no tiene configurado el envío de emails (falta RESEND_API_KEY)** | El secreto no está o quedó con otro nombre: `npx wrangler secret list` tiene que mostrar uno llamado exactamente `RESEND_API_KEY` (3.5) |
+| Después de publicar una versión nueva del puente, una PC o un celular dejan de andar | Cerrá y abrí opensoma en cada PC; si un celular vinculado antes deja de andar, vinculalo de nuevo con el QR |
 | Pisos no muestra las otras PCs, o una función nueva da error | El puente quedó sin actualizar (sección 3), o esa PC tiene una versión anterior de opensoma |
 | El celular dice que no puede pedir sin cifrar, o que la clave cambió | Desvinculá esa PC en la app y vinculala de nuevo con el QR |
 | El armado del APK falla con algo de `google-services.json` | El archivo no está en `mobile\app` (sección 2) |

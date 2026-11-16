@@ -1,8 +1,8 @@
 # Add an integration's icon
 
-Each integration shows its icon in the panel (opensoma → **Integraciones**, Integrations, and in the team editor) and in
-the phone app (**Más → Ver las integraciones de cada agente**, More → See each agent's integrations). This guide
-explains how to add the icon of a new integration, or change one.
+Each integration shows its icon in the panel (opensoma → **Configuración → Integraciones**, Settings → Integrations, and
+in the team editor) and in the phone app (**Más → Ver las integraciones de cada agente**, More → See each agent's
+integrations). This guide explains how to add the icon of a new integration, or change one.
 
 Time: **10 minutes**. There is no need to install anything: the generator uses what the panel already brings.
 
@@ -110,7 +110,7 @@ cd D:\Workspaces\opensoma
 node assets/integrations/generate.mjs
 ```
 
-It has to say something like `19 íconos → …\panel\public\integrations y …\mobile\app\assets\integrations` (19 icons →
+It has to say something like `20 íconos → …\panel\public\integrations y …\mobile\app\assets\integrations` (20 icons →
 …).
 
 ## Step 5: check it
@@ -118,8 +118,8 @@ It has to say something like `19 íconos → …\panel\public\integrations y …
 1. Open `panel/public/integrations/<id>.svg` in the browser (drag it to a tab): the tile with the centered logo has to
    show.
 2. Open `mobile/app/assets/integrations/<id>.png` with the image viewer: the same, sharp.
-3. In the panel: restart opensoma → **Integraciones**. If the integration is in the catalog, it appears with its icon in
-   **Agregar integración** (Add integration).
+3. In the panel: restart opensoma → **Configuración → Integraciones**. If the integration is in the catalog, it appears
+   with its icon in **Agregar integración** (Add integration).
 
 If the logo ends up too small or too big, it is because of its original SVG's margin. Try another source for the logo.
 
@@ -161,7 +161,7 @@ The icon is only shown if the integration exists in the catalog with **the same 
 },
 ```
 
-And it is good to write its guide in `docs/es/integrations/<id>.md` and `docs/en/integrations/<id>.md` (copy the
+And it is good to write its guide in `docs/es/integraciones/<id>.md` and `docs/en/integrations/<id>.md` (copy the
 structure of a similar one) and add it to the table in each language's `integrations/README.md`.
 
 ## Common problems

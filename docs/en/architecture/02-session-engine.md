@@ -14,16 +14,22 @@ engine/bin/opensoma.mjs run "Agregá el alta de usuarios"
 ```
 
 and passes the rest through the environment: `OPENSOMA_RUN_ID`, `OPENSOMA_RUN_TEAM` (which installed team works),
-`OPENSOMA_RUN_FROM` (the session it starts from) and `OPENSOMA_RUN_SPEC` (the specification: Notion link, URL, files or
-text). The runner also accepts `--equipo`, `--desde` and `--spec` (the tests use them); the person never types it.
+`OPENSOMA_RUN_FROM` (the session it starts from), `OPENSOMA_RUN_SPEC` (the specification: Notion link, URL, files or
+text) and `OPENSOMA_RUN_PROJECT_TASK` (the task of the project board, the one shared across PCs, that the session
+works on: it starts from the latest of the repository's main branch, stays in `state.projectTask` with its spending cap
+and, when it ends, marks it as done; see `project-task.mjs` and [18](18-multi-office-proposal.md)). The runner also
+accepts `--equipo`, `--desde` and `--spec` (the tests use them); the person never types it.
 
 - Without a team, the default one works (`team.yaml`). It is stored in `state.team`; everything that later loads that
   session's team (reviews, chat with a role, observability) uses `loadTeam(projectRoot, state.team)`.
-- [`src/runner/run.mjs`](../../../engine/src/runner/run.mjs) does the *preflight* (valid team, tools installed and signed
-  in, clean project) and calls `createEngine(projectRoot).start(order, opts)`.
+- [`src/runner/run.mjs`](../../../engine/src/runner/run.mjs) does the *preflight* (valid team, the project data its packs
+  ask for, an available tool for each role, the Ollama models, the integrations' keys and accesses, and it compiles the
+  team) and calls `createEngine(projectRoot).start(order, opts)`. What was unsaved in the folder does not stop it: it
+  is saved as the session's starting point.
 
-`createEngine(projectRoot, deps)` receives injectable dependencies (`runStep`, `createBoard`, `runVerify`, `log`): the
-tests replace `runStep` with a fake one and that way test the whole flow without real tools.
+`createEngine(projectRoot, deps)` receives injectable dependencies (`runStep`, `createBoard`, `runVerify`, `log`, and
+also `availableTools`, `sleep`, `readPreferences`, `pullRequestReview`, `onEvent`): the tests replace `runStep` with a
+fake one and that way test the whole flow without real tools.
 
 ## How the work is ordered: `planTeam(team)`
 
@@ -49,25 +55,30 @@ From each role's `stage`, `produces/consumes` and `flow`, `planTeam` builds:
 ```
 newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task (in parallel up to limits.max_parallel):
                                                           dev ─▶ tester ─▶ reviewer ─▶ (changes_requested ↺ dev)
-        ─▶  verify (command that tests the integrated project)  ─▶  close  ─▶  publish  ─▶  report
+                                                          ─▶ integrate + verify
+        ─▶  close  ─▶  final verification (verify) + report  ─▶  publish
 ```
 
 - `advance(state)` decides the next step according to the saved state: the engine is **resumable** (if the process
   dies, `state.json` is enough to continue; see `run-recovery.test.mjs`).
 - `taskPipeline` takes each task through its chain; `arbitrate` settles it when the reviewer and the dev do not agree.
 - `gates: [{ after: <role> }]` stops the session after that role until the person approves (`waitGate`). If the role is
-  one of those that work per task (a reviewer, a dev), it does not stop on each task: it stops only once with everything
-  finished (`final`), before the delivery. The message says which role asked for it and, if there are delivery roles
-  (publish, send), that what is missing is the delivery: the person approves so it goes out.
-- `limits`: `max_cost_usd`, `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (20),
-  `ask_person` (true).
+  one of those that work per task (a reviewer, a dev), it does not stop on each task: it stops only once. With closing
+  roles, when the tasks end and before the closing (`tasks:<role>`); without closing, with everything finished and
+  before the delivery (`final`). The message says which role asked for it and, if there are delivery roles (publish,
+  send), that what is missing is the delivery: the person approves so it goes out.
+- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
+  `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
+  paid.
 
 ## A step: `step(state, {role, cwd, prompt, …})`
 
-1. Checks the budget and the step cap.
+1. Checks the caps: the spending or token one a person put on the project front the session works on
+   (`state.projectTask.budgetUsd` / `budgetTokens`, if there is one) and the step cap (`limits.max_steps`).
 2. Chooses the tool: `toolChain(team, role)` = the role's + the fallback ones (`fallback:` or `FAILOVER_ORDER`),
    filtered by installed and without a current usage limit (`exhaustedTools()`).
-3. Builds the folder `.opensoma/runs/<id>/steps/NNN-<role>/` with `prompt.md` (from
+3. Builds the folder `.opensoma/runs/<id>/steps/NNN-<label>/` (the label is the role in planning; `<task>-<role>`,
+   `cierre-<role>`, `entrega-<role>`… in the rest) with `prompt.md` (from
    [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
 4. Calls the adapter's `runStep(step)` (see [04](04-tool-adapters.md)) with `onActivity` for the live view; the activity
    goes to `events.jsonl` (filtered by `activity-filter.mjs`: "I am going to read the prompt…" is not shown).
@@ -83,7 +94,17 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
    - **Rescue** (`rescue` inside `step`): if the role's chain runs out of options, it adds the tools that have been
      working well in the session, with the model they worked with (each step stores its `model`), and if none worked,
      the installed ones in fallback order. Event `tool_rescue`. Detail in [14](14-failures-and-recovery.md).
-6. Commits the step's work in the workspace and records `step_finished` with cost, credits and duration.
+   - Momentary limit of the provider → waits and retries with the same one (up to 2 times) before moving to another.
+     If all of them are out of usage and there is no rescue, it waits for the first one to renew (`waiting_limit`).
+   - Sandbox (Codex): if it did not let it use Docker, that role continues without a sandbox and the step is repeated;
+     if the agent stopped because of the sandbox, another tool of the role that does not have one continues
+     (`tool_failed`).
+   - Local model (Ollama) that fails or does not close with `RESULTADO` → the role's fallback tool continues, if it has
+     one (`local_escalated`).
+   - If the person changed a role's tool or model while the session is running, its next step already goes with the
+     new one.
+6. Records `step_finished` with cost, credits, tokens and duration. Afterwards, if the role can write
+   (`access: write`), its work is saved in the workspace (one commit per step).
 
 What the agent receives in `prompt.md` (`prompts.mjs`): the order, the specification (and the **index of its sections**
 with line ranges if the task names `specs/…`), its task, what is already known about the project (`project.yaml` + the
@@ -136,6 +157,7 @@ Before blocking a task or the delivery, the engine tries what an experienced tea
   15 to plan, close and deliver) and is considered hung after `limits.idle_minutes` (10) without any output. In both
   cases the step continues **right away** with the role's next tool, without retrying the slow one, and that tool stays
   at the end of the role's chain for the rest of the session (`state.slowTools`). Events `tool_slow` and `tool_idle`.
+  `OPENSOMA_STEP_MS` and `OPENSOMA_IDLE_MS` override those caps (in milliseconds).
 - **Console guard** (Windows, [`console-guard.mjs`](../../../engine/src/run/console-guard.mjs)): if a step starts
   opening console windows (more than 3 new ones), it is cut right away, those windows are closed and the step
   continues with the role's next tool (like a hung tool). The step's log and the `console_storm` event say which
@@ -155,6 +177,7 @@ Each prompt ends asking for a result line. The engine takes the **last** one (`p
 | `RESULTADO: pregunta` + `PARA: <role>` | I need a definition from another role: the engine asks it and comes back with the answer |
 | `RESULTADO: pregunta` + `PARA: persona` | Question to the person: that part waits (the rest continues). See `questions.mjs` |
 | `RESULTADO: bloqueado` | Nobody in the team can solve it: the task stays blocked with the reason |
+| `RESULTADO: nada_pendiente` | Only whoever creates the tasks: everything the order asks for is already done; the session ends without pending work |
 
 **The project's data comes from the specification** (`projectFactsBlock` in `prompts.mjs`). Every planning step, of
 whatever team, receives the same instruction: what belongs to the project (names, where each thing goes, conventions,
@@ -170,7 +193,8 @@ Explanation for the person: [features/chained-sessions.md](../features/chained-s
 - **One at a time** (`activeRun`, `assertNoOtherActiveRun`): all the sessions use the same folder, each on its branch.
   `newRun`, `resume`, `approve` and `reject` stop if another session is `running` with its process alive or
   `waiting_approval`. The panel does the same check before launching the internal runner (409) and, when sending
-  comments to a session with another one working, it does not resume it (`otherWorking`).
+  comments to a session with another one working, it does not resume it (`otherWorking`). It also stops (409) if
+  another session was just launched and has not written its state yet (`startingRun`).
 - **Chained** (`start(order, { from })`, the panel passes it in `OPENSOMA_RUN_FROM`): that session's branch is checked
   out and it starts from there (`baseBranch`). Without `from`, if the folder was left on a session's `feature/<id>`,
   that one is taken (before, it happened without saying so).
@@ -216,7 +240,9 @@ its **own route**, the ordered list of roles that take part.
 The engine does not know about git: it asks a provider for operations.
 
 - **git**: each session on its `feature/<id>` branch (`run_branch: true`), one commit per step, parallel tasks in their
-  own *worktrees* and merge at the end. `assertCleanProject` requires the project without unsaved changes.
+  own *worktrees* and merge at the end. What was unsaved when starting is saved on its own as the session's first
+  commit (`savePending`); `assertCleanProject` is only required when going back to a session's branch (`ensureOn`:
+  resume, approve, continue another one).
 - **carpeta** (folder): without git. Own versions by content hash in `.opensoma/versions/` to see what changed and go
   back; the tasks go one at a time.
 
@@ -254,7 +280,7 @@ It is chosen with `versioning: git | carpeta` (otherwise, git when there is a re
 
 A person can **take control** of a running step and give it back:
 
-1. The panel writes `steps/NNN/control.json` `{ action: "takeover" }`.
+1. The panel writes `steps/NNN-<label>/control.json` `{ action: "takeover" }`.
 2. `runStep` cuts the tool as soon as it knows its session id (`sessionFrom(ev)`) and writes `handoff.json` with the
    equivalent interactive command (`interactiveCommand`: same permissions and MCP).
 3. opensoma opens a terminal with that command; the person works.
@@ -272,6 +298,10 @@ Tools that support it: `HANDOFF_TOOLS` (all the current ones).
 | `chat.mjs` | Chat with a role of a session's team. It does not let you write to a role that is on a step of the session (`roleBusy`: the session running and a `step_started` of its own without its `step_finished`). Before answering it checks the login **only of the tool whose turn it is** (`usableTools([tool])`), and the fallback one only if the first fails: checking every installed tool was several seconds per message From the second message on it **resumes the tool's session** (`chat.session`: which tool and its id, returned by `runStep` in `sessionId`) and sends only what is new (`followUpFor`), instead of starting it from scratch with the whole conversation; only with the ones that resume by id (`canResume` in `runners.mjs`, the same ones you can take over). If resuming fails and it is not about quota or the account, it tries once more from scratch with the whole chat. `tool-chat.mjs` (the direct chat with a tool) does the same. |
 | `verify.mjs` | Runs `verify:` (e.g. `mvn -q test`) on the integrated project |
 | `stopRun`, `deleteRun` | Stop (kills the process tree) and delete a session (optionally its branch) |
+| `recovery.mjs` | Why a session stopped and how to unblock it (see [14](14-failures-and-recovery.md)) |
+| `project-task.mjs` | The session tied to a task of the project board (the one shared across PCs): it receives it through the environment and marks it as done when it ends |
+| `memory/shared.mjs → syncMemory` | In a project shared across PCs, it brings the memory up to date before and after the session |
+| `audit.mjs`, `relay.mjs`, `integrate.mjs` | Who did what, publishing a session and bringing it on another PC, joining the fronts' branches (see [18](18-multi-office-proposal.md)) |
 
 ## A session's files
 
@@ -281,7 +311,13 @@ Tools that support it: `HANDOFF_TOOLS` (all the current ones).
   events.jsonl        one event per line: run_started, step_started, activity, step_finished, task_*, gate, …
   ENTREGA.md          final report (what was done, tasks, attempts, verification)
   consultas/          questions to the person and their answers
-  steps/NNN-<role>/
+  cli.log             what the internal runner writes
+  launch.json         how it was launched (to retry if it did not get to start)
+  roles.json          tool or model changes made only for this session
+  chats/<chat>/       chats with the roles (conversacion.json, actividad.jsonl)
+  despachos/<n>/      the dispatcher's suggestions before sending a request
+  revision-prs.md     what is pending from the review of the PRs the order names
+  steps/NNN-<label>/
     prompt.md         what the agent received
     output.log        command + full stdout + stderr of the tool
     control.json / handoff.json   take control

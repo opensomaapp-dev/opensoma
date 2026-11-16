@@ -26,8 +26,13 @@ browser
   example `import { collectConsumption } from "@opensoma/run/observability.mjs"`). `turbopack.root` points to the
   repo's root for that to work.
 - `getProjectRoot()` (`lib/fs/packs-fs.ts`) = `SKILLFORGE_PROJECT_ROOT` (opensoma passes it) or the current directory.
-- [`src/proxy.ts`](../../../panel/src/proxy.ts): only accepts requests with a local `Host` and a local `Origin` (it cuts
-  DNS rebinding and CSRF: another website cannot POST to the panel).
+- [`src/proxy.ts`](../../../panel/src/proxy.ts) protects `/api/*` with the rules in `lib/request-guard.ts`: local `Host`
+  (it cuts DNS rebinding), `Origin` equal to the panel's **with its port** (another website, or another page served on
+  the same PC, cannot ask it for anything), nothing with `Sec-Fetch-Site` `cross-site` or `same-site` and, when opensoma
+  starts it, that start's credential in the `x-opensoma-token` header (`lib/panel-token.ts`: opensoma passes it in
+  `OPENSOMA_PANEL_TOKEN`, it is read once and removed from the environment so the agents do not inherit it). The only
+  exception is the OAuth login's return (`GET /api/tools/oauth/callback`), which only needs the local `Host`. With
+  `next dev`, without opensoma, the credential is not required.
 
 ## Routes (`src/app/`)
 
@@ -54,11 +59,16 @@ app/
   (app)/observability               AI usage: KPIs, charts, calls (paged 25 at a time on the server) and file reads
                                     (how much the agents reread)
   (app)/office                      the Office: a session's team as a pixel-art office (see «The Office» and doc 16)
-  (app)/tools                       installed tools, models and limits
-  (app)/phone                       connect the phone
+  (app)/floors                      Floors: this project on all the account's PCs (components/floors/: the building,
+                                    the shared board, costs, the pulse, organization, audit; see doc 18)
+  (app)/tools                       old address: redirects to /integrations (Settings → Integrations)
+  (app)/phone                       old address: redirects to /mobile (Settings → Mobile, connect the phone)
   (app)/(config)/…                  Settings with tabs: settings, keys, integrations, consoles, mobile, welcome
   (app)/(project)/…                 Project with tabs: packs, templates
-  api/…                             one folder per resource (runs, team, teams, board, specs, code, observability, …)
+  mini                              a single session's office, without menu or bar (?run=<id>): opensoma's home shows
+                                    it in its little window (it goes outside (app))
+  api/…                             one folder per resource (runs, team, teams, board, shared-board, audit, specs, code,
+                                    observability, …)
 ```
 
 The `(config)` and `(project)` groups do not change the URL: they share a `layout.tsx` with `SectionTabs`.
@@ -66,8 +76,8 @@ The `(config)` and `(project)` groups do not change the URL: they share a `layou
 ## Menu
 
 [`components/layout/Sidebar.tsx`](../../../panel/src/components/layout/Sidebar.tsx): groups **Inicio · TRABAJO** (Home ·
-WORK: Sessions, Progress, Specifications, Memory, Code, Chat, Observability, Office) **· EQUIPOS** (TEAMS: Teams, Build
-with AI, Project) **· Configuración** (Settings). Each item has its `match(pathname)` function to mark itself active.
+WORK: Sessions, Progress, Specifications, Memory, Code, Chat, Observability, Office, Floors) **· EQUIPOS** (TEAMS:
+Teams, Build with AI, Project) **· Configuración** (Settings). Each item has its `match(pathname)` function to mark itself active.
 
 ## The Office
 
@@ -133,7 +143,8 @@ with `bare`) and `ExchangesList` (from `ExchangesDialog.tsx`), and reads with `u
 screen (`OficinaPage`) decides what to show on entering (FA): the working session, the last one if it was halted or
 waiting for you, or `NuevaSesion` (the form `components/runs/NewRunForm.tsx`, the same as Sessions', with the team
 resting behind); `NextSteps.tsx` is FR's bar and window, with the same components as the session (`GatePanel`,
-`PersonQuestions`, `RecoveryPanel`, `ResumeButton`, `StopButton`, exported from `RunLive.tsx`; when an action goes
+`ResumeButton` and `StopButton`, exported from `RunLive.tsx`; `PersonQuestions` and `RecoveryPanel`, from their own
+files in `components/runs/`; when an action goes
 well, `onActed` closes the window and the page puts `Cargando` (Loading) in its `glass` version, over the blurred game,
 until `world.version` goes up with the event of what you chose or what the session waits for changes, or after 15 s;
 on the phone, the same, with the scene blurred by `blur`), and `Informe` (Report) shows the `ENTREGA.md`
@@ -291,7 +302,7 @@ compiling).
 
 | Piece | What for |
 |-------|----------|
-| `components/ui/pager.tsx` | Pager (page, total, size, "loading"). Two ways: on the server with `?pagina=N` and `placeholderData` so it does not flicker (Sessions, Observability's calls), or in the browser with `usePaged(list, size, follow?)` for lists that already arrived whole: it goes back to page 1 only if the count changes (not when the numbers refresh) and `follow` takes to the page of a row chosen with the keyboard. Observability's tables use it (per session, team, role, model, reads, giant outputs), `DataTable` (Packs: 20 at a time) and a session's usage and tool-change dialogs. **Every table or list that can grow carries a pager**, never a fixed cut with `slice(0, N)` |
+| `components/ui/pager.tsx` | Pager (page, total, size, "loading"). Two ways: on the server with `?pagina=N` and `placeholderData` so it does not flicker (Observability's calls), or in the browser with `usePaged(list, size, follow?)` for lists that already arrived whole: it goes back to page 1 only if the count changes (not when the numbers refresh) and `follow` takes to the page of a row chosen with the keyboard. Sessions cuts its list 10 at a time in the browser with the same `Pager`. Observability's tables use it (per session, team, role, model, reads, giant outputs), `DataTable` (Packs: 20 at a time) and a session's usage and tool-change dialogs. **Every table or list that can grow carries a pager**, never a fixed cut with `slice(0, N)` |
 | `components/runs/RunLive.tsx` | A session's live activity: each engine event has its `case` (`tool_failed`, `tool_rescue`, `tool_limit`…). A new engine event is added to `types/run.ts` and here |
 | `components/runs/ModelSwitchesDialog.tsx` | A session's tool or model changes, with their reason |
 | `components/runs/SpecFilesField.tsx` | The new order's **Archivos** (Files) specification: one or several files (the request and the material), stored one per line in `spec.value`. **Elegir archivos…** (Choose files…) calls `POST /api/specs/pick`, which opens the system's file dialog (`native-pick-cli.cjs document`, separate process with `@bindrs/rfd`, multiple selection; only from localhost, because the dialog opens on the panel's PC). What is outside the project is copied to `specs/fuentes/` (if there is already a different one with that name, it adds `-2`, `-3`…): the team reads each file by its path inside the project. `startRun` (`runs-fs.ts`) validates that they all exist |
@@ -366,8 +377,9 @@ The panel is in Spanish (the reference) and English, with **next-intl** without 
 doesn't change). `src/i18n/request.ts` decides the language of each request: the one the person chose in
 **Configuración → Apariencia → Idioma** (Settings → Appearance → Language) (`~/.opensoma/preferencias.json`, `idioma`:
 `es`, `en` or `sistema`; read and saved by `readLanguage` / `setLanguage` in `engine/src/lib/preferences.mjs`, through
-`api/preferences/language`) or, with `sistema` (system), the browser's (`Accept-Language`; inside opensoma it is the
-PC's). The root layout sets `<html lang>` and the `NextIntlClientProvider`.
+`api/preferences/language`) or, with `sistema` (system), the PC's (`serverLocale()`: the one opensoma passes in
+`OPENSOMA_LOCALE` or, without opensoma, the process's). The root layout sets `<html lang>` and the
+`NextIntlClientProvider`.
 
 - **Almost every text**: `tr("Spanish text")` from `src/i18n/text.ts`. Spanish is the key; English comes from
   `messages/texts/en/*.json` (Spanish → English, one file per area, imported in `index.ts`) and whatever is missing
@@ -391,13 +403,15 @@ PC's). The root layout sets `<html lang>` and the `NextIntlClientProvider`.
 - When the language changes, Settings saves it and tells opensoma (`window.studio?.idiomaCambiado?.()`), which rebuilds
   its menu and **restarts the panel**: what the server built when loading each module comes out in the new language.
   Without opensoma (`next dev`), the page reloads.
-- Still in Spanish: the Office game (`lib/office/`, copied to the phone) and the texts the engine builds (what needs
-  your attention, tool catalog notes, session messages).
+- **The Office game** (`lib/office/`) cannot use `tr` because it is copied to the phone: its texts are marked with «L»
+  (``L`Me pongo con ${task}` ``; `tl(text)` for one that arrives in a variable) and its English is in `EN` in
+  `engine.ts`; `test/lang.test.mjs` checks that none is missing.
+- Still in Spanish: the texts the engine builds (what needs your attention, tool catalog notes, session messages).
 
 ## Integration with opensoma
 
-`lib/studio.ts` types `window.studio` (`desktop/preload.cjs` exposes it): terminals, phone, dictation, new panel
-version. The panel **always** has to work without opensoma (in the browser, `window.studio` does not exist): every use
+`lib/studio.ts` types `window.studio` (`desktop/preload.cjs` exposes it): terminals, phone, the floors and the
+organization (the other PCs), dictation, new panel version and the language-change notice. The panel **always** has to work without opensoma (in the browser, `window.studio` does not exist): every use
 goes with `?.` and an alternative.
 
 ## Add a screen (recipe)

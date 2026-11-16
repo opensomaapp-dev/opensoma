@@ -126,6 +126,17 @@ If it is missing, this command **asks for it in the terminal** (do not write it 
 npx wrangler secret put RESEND_API_KEY
 ```
 
+> The command goes exactly like that, with the **name** `RESEND_API_KEY`. The key (`re_…`) is pasted afterwards, when
+> it asks *Enter a secret value*. If you put the key in the command, it gets loaded as the name of a secret: the
+> bridge still has no key and that key is left in plain sight (change it in Resend).
+
+The Resend key only needs the **Sending access** permission.
+
+It can also be loaded at dash.cloudflare.com → Workers & Pages → `opensoma-puente` → Settings → Variables and
+Secrets → Add: type **Secret**, name `RESEND_API_KEY`, value the key. It has to be **Secret** and not text: text
+variables loaded by hand on the page are lost the next time the bridge is deployed with `npm run deploy`; secrets
+are not.
+
 Without your own verified domain in Resend, the codes only reach the Resend account's email
 ([opensoma bridge](../mobile/opensoma-bridge.md), section 6). To test with several people in the meantime, link the
 phones with the **QR code**, which uses no emails.
@@ -289,6 +300,8 @@ Push notifications also need the Firebase key loaded in Expo (only once):
 | `/salud` does not answer after deploying | Look at `npx wrangler tail` and, if needed, `npx wrangler rollback` |
 | opensoma → Mobile does not get to **Conectado** | Does `/salud` answer? Does the PC have an old own bridge set (**Mobile → Otras formas**)? Clear it and **Guardar** |
 | The email code does not arrive | `RESEND_API_KEY` is missing, or the email is not the Resend account's (3.5). Use the QR code |
+| **El puente no tiene configurado el envío de emails (falta RESEND_API_KEY)** (the bridge has no email sending configured) | The secret is not there or was saved under another name: `npx wrangler secret list` has to show one called exactly `RESEND_API_KEY` (3.5) |
+| After deploying a new version of the bridge, a PC or a phone stops working | Close and open opensoma on each PC; if a phone linked earlier stops working, link it again with the QR |
 | Pisos does not show the other PCs, or a new feature errors | The bridge was left without updating (section 3), or that PC has an earlier opensoma version |
 | The phone says it cannot request unencrypted, or that the key changed | Unlink that PC in the app and link it again with the QR |
 | The APK build fails with something about `google-services.json` | The file is not in `mobile\app` (section 2) |

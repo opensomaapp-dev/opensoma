@@ -77,8 +77,9 @@ Choose **one** of these three ways.
 
 The **qa v1.1** and **front v2.1** packs already have Playwright in the roles that use it:
 
-1. Project → **Importar pack** (Import pack) → `qa-v1.1.zip` and/or `front-v2.1.zip`.
-2. Team → **Equipos** (Teams) → install (or reinstall) `qa-integral` and/or `front-web`.
+1. **Proyecto → Packs → Importar pack** (Project → Packs → Import pack) → `qa-v1.1.zip` and/or `front-v2.1.zip`.
+2. **Equipos** (Teams) → in **Equipos de tus packs** (Teams from your packs), **Instalar** (Install) on `qa-integral`
+   and/or `front-web`.
 
 Done: there is no need to connect it in Integrations.
 
@@ -90,8 +91,8 @@ Done: there is no need to connect it in Integrations.
 
 ### B. From Integrations (for any team)
 
-1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
-   **Playwright (navegador)** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Desarrollo y documentación** (Development
+   and documentation) → **Playwright (navegador)** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the roles that have to look at the app (reviewers, testers,
    QA) → **Guardar** (Save; at the top).
 
@@ -126,8 +127,8 @@ same; with `@latest`, opensoma updates it for Codex every 7 days.
 
 1. **Start the app** (for example, Meridian's Docker stack: the web at `http://localhost:3000`). The agent does not
    start it on its own.
-2. opensoma → **Integraciones** → **Playwright** → **Probar conexión** (Test connection) → *Conectada: N funciones
-   disponibles*.
+2. opensoma → **Configuración → Integraciones** → **Playwright** → **Probar conexión** (Test connection) → *Conectada: N
+   funciones disponibles*.
 3. In a chat with a role that has it, ask:
 
 > *"Abrí http://localhost:3000 con el navegador, decime el título de la página y qué ves en pantalla."* (Open

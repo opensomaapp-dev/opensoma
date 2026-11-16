@@ -1,5 +1,5 @@
 // Logos de las herramientas de IA (Claude Code, Codex, Cursor…) para la app del celular, a partir de los del panel
-// (skillforge/public/tools, ver su README con el origen de cada uno). Versión para fondo oscuro, sin fondo propio:
+// (panel/public/tools, ver su README con el origen de cada uno). Versión para fondo oscuro, sin fondo propio:
 // la app los pone sobre su mosaico.
 //
 //   node assets/tools/generate.mjs

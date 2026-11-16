@@ -7,10 +7,10 @@ on your PC.
 | Tool | Command | Account | Cost | In the backend team |
 |---|---|---|---|---|
 | [Claude Code](#31-claude-code) | `claude` | Claude Pro | USD 20/month | dev-backend ×2 |
-| [Codex](#32-codex) | `codex` | ChatGPT Plus | USD 20/month | tech-lead, tester |
-| [Cursor](#33-cursor) | `agent` | Your company's | No cost to you | reviewer |
-| [OpenCode](#34-opencode) | `opencode` | Not needed | Free | devops, documenter (with local models) |
-| [Kiro](#35-kiro) | `kiro-cli` | Kiro Free | Free (50 credits/month) | analyst, architect |
+| [Codex](#32-codex) | `codex` | ChatGPT Plus | USD 20/month | tech-lead, tester, devops |
+| [Cursor](#33-cursor) | `agent` | Your company's | No cost to you | analyst, architect, reviewer |
+| [OpenCode](#34-opencode) | `opencode` | Not needed | Free | documenter (and devops in the local variant) |
+| [Kiro](#35-kiro) | `kiro-cli` | Kiro Free | Free (50 credits/month) | Only in the `backend-java-kiro` variant |
 | [Kilo Code](#36-kilo-code) | `kilo` | Kilo (free) | Free with its free models; the rest, pay per use | Tested |
 | [CodeBuddy](#37-codebuddy) | `codebuddy` | CodeBuddy international (free) | Free (100 credits/month + 250 welcome credits) | Experimental |
 | [Qoder](#38-qoder) | `qodercli` | Qoder (free) | Free (plan credits) | Tested |
@@ -99,7 +99,7 @@ codex exec --skip-git-repo-check "Answer only: hello"
 
 ## 3.3 Cursor
 
-The reviewer uses **Cursor's command-line agent** (CLI), with the company account.
+The analyst, the architect and the reviewer use **Cursor's command-line agent** (CLI), with the company account.
 The Cursor editor is optional (it is useful to look at the code), but the CLI is required.
 
 **Install the CLI:**
@@ -158,8 +158,8 @@ opencode --version
 
 ## 3.5 Kiro
 
-The analyst and the architect use the **Kiro CLI** with the free plan (50 credits per month; a run uses between 1
-and 3).
+Kiro is used only in the `backend-java-kiro` variant: there the analyst, the architect and the documenter use the
+**Kiro CLI** with the free plan (50 credits per month; a run uses between 2 and 5).
 
 **Requirement:** the Visual C++ Redistributable (document 1, step 1.7). Without it, `kiro-cli` does nothing when you
 run it.
@@ -169,6 +169,8 @@ run it.
 ```powershell
 irm 'https://cli.kiro.dev/install.ps1' | iex
 ```
+
+Instead of the command, opensoma shows you Kiro's downloads page (https://kiro.dev/downloads).
 
 **Sign in:**
 
@@ -194,8 +196,9 @@ kiro-cli chat --no-interactive "Answer only: hello"
 ## 3.6 Kilo Code
 
 Kilo Code is a variant of OpenCode with **free models** (with usage limits) through the Kilo account. What goes beyond
-the free models is paid per use. In opensoma it is **experimental**: try it first with a small team. It receives the
-board and the integrations (Notion…) through MCP in the project's `kilo.json`, which opensoma writes.
+the free models is paid per use. It is **tested in real sessions** and appears among the tested ones when you choose a
+role's tool. It receives the board and the integrations (Notion…) through MCP in the project's `kilo.json`, which
+opensoma writes.
 
 **Install:**
 
@@ -230,7 +233,7 @@ kilo run "Answer only: hello"
 
 > To use it yourself directly, `kilo` with nothing else opens its console (same as OpenCode).
 
-**Model:** if you leave the model on automatic in the team, opensoma uses `kilo-auto/free`, which picks a free model
+**Model:** if you leave the model on automatic in the team, opensoma uses `kilo/kilo-auto/free`, which picks a free model
 that accepts tools (reading and writing files). If you choose another free one from the list, make sure it accepts
 tools: otherwise the step fails with *"No endpoints found that support tool use"* and opensoma passes it to the role's
 next tool.
@@ -334,7 +337,8 @@ copilot login
 ```
 
 The browser opens to authorize with your **GitHub** account (the one with Copilot enabled; in github.com → Settings →
-Copilot you enable the Free plan if you do not have it yet).
+Copilot you enable the Free plan if you do not have it yet). opensoma shows it to you as `copilot` and then `/login`:
+either one works.
 
 **Check:**
 
@@ -529,15 +533,15 @@ this document.
 
 ## ✔ Step 3 check
 
-**1. That each one has a session.** Open opensoma: the home screen (and **Herramientas**, Tools, in the panel) shows all
-the installed tools with their status (**lista**, ready, or **sin sesión**, no session) and **the account** (the
+**1. That each one has a session.** Open opensoma: the home screen (and **Configuración → Herramientas de IA**, Settings →
+AI tools, in the panel) shows all the installed tools with their status (**lista**, ready, or **sin sesión**, no session) and **the account** (the
 email) each one is using. If one says "sin sesión", repeat its **Sign in** step.
 
 Once you have a project with its team (documents 5 and 6), **Revisar que esté todo listo** (Check that everything is
 ready, in **Sesiones → Nueva sesión**) checks the tools that team uses and tells you how to fix what is missing.
 
-**2. That they answer.** In opensoma, **Herramientas**: each tool shows the models it has (opensoma asks it). There have
-to be models in **claude-code**, **codex**, **opencode**, **cursor** and **kiro**. Kilo Code and MiMo Code list
+**2. That they answer.** On opensoma's home screen, click each tool: it shows the models it has (opensoma asks it).
+There have to be models in **claude-code**, **codex**, **opencode**, **cursor** and **kiro**. Kilo Code and MiMo Code list
 theirs; CodeBuddy, Qoder, GitHub Copilot and the others in the catalog (Antigravity, Qwen Code, Mistral Vibe) show
 **auto**: Antigravity's models are seen with `agy models`. If one says "no instalada" (not installed), check its
 section. (The **ollama** block is completed in the next document.)

@@ -24,8 +24,8 @@ It is Sentry's official server. It connects with **your account** (login).
 
 ## 1. Connect
 
-1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
-   **Sentry** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Desarrollo y documentación** (Development
+   and documentation) → **Sentry** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. **Conectar con Sentry** (Connect with Sentry) → Sentry opens in your browser → sign in → choose the
    **organization** → **Approve**.

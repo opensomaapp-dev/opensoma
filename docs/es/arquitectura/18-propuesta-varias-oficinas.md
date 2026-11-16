@@ -183,7 +183,7 @@ sin copiar carpetas a mano.
 >   por sesión en curso, el equipo (`roles`) y su tarea del proyecto (`projectTask`). Una PC con un opensoma anterior
 >   no los manda: se ven solo los robots que están trabajando.
 > - Lo de las otras PCs llega resumido cada 20 segundos: el detalle fino (cada paso de cada agente) está al entrar al
->   piso. En el celular todavía no está.
+>   piso. En el celular está en la pantalla Pisos (`mobile/app/src/app/floors.tsx`).
 
 ### Etapa 3 · Tablero compartido (grande) — hecha
 

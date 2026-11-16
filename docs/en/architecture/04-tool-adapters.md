@@ -44,7 +44,7 @@ engine step ──runStep(step)──▶ EXECUTABLES[tool]()      → executable
 | Tool | `access: write` | `access: read-only` |
 |-------------|-----------------|---------------------|
 | Claude Code | `--dangerously-skip-permissions` (inside the worktree) | `--allowedTools Read,Glob,Grep,mcp__<board>` |
-| Codex | `--sandbox workspace-write` + `network_access=true`, `approval_policy="never"`; **delivery roles** (`stage: publish`): `--sandbox danger-full-access` (`codexSandboxArgs`) | `--sandbox read-only` |
+| Codex | `--sandbox workspace-write` + `network_access=true`, `approval_policy="never"`; **delivery roles** (`stage: publish`, the step brings `delivery: true`) and **roles that use containers** (Docker, Podman, Kubernetes: the step brings `hostAccess: true`, see `needsHostAccess` in `engine.mjs`): `--sandbox danger-full-access` (`codexSandboxArgs`) | `--sandbox read-only` |
 | Cursor | `--force` | `--force --mode ask` |
 | OpenCode | `--auto` | without `--auto` |
 | Kiro | tools `read, write, shell` in the agent | tool `read` |
@@ -54,7 +54,8 @@ Why Codex's delivery goes without a sandbox: with the project in a subfolder of 
 let it write `.git` (`FETCH_HEAD: Permission denied`), and on Windows it does not let git open its channels either
 (`couldn't create signal pipe, Win32 error 5`): without that there is no fetch, commit or push. It is the same
 permission level the write roles already have in Claude Code and Cursor, and only for the delivery roles (the step
-receives `delivery: true`).
+receives `delivery: true`). The same happens with containers: the sandbox does not let it reach the Docker daemon, so a
+write role that needs them (`hostAccess`) also runs without a sandbox.
 
 There is always the **board** (MCP server `opensoma mcp`) plus the `mcp:` servers assigned to the role, and nothing
 else.
@@ -110,9 +111,10 @@ function compileMyTool(team, ctx, files, merges) {
 }
 ```
 
-- `files`: `{ path, content }` relative to the project. They carry `GENERATED_MARK` so `buildTeam` knows they are its
-  own (it does not overwrite the person's files or generated ones someone edited, except with `--force`; it deletes the
-  ones that no longer apply).
+- `files`: `{ path, content }` relative to the project. They carry `GENERATED_MARK` and are noted in `team.lock.json`,
+  so `buildTeam` knows they are its own. If a file already existed and opensoma did not generate it, or someone edited
+  it afterwards, it saves a copy in `.opensoma/respaldo/` and generates it again (with `backupConflicts: false` it
+  leaves it as a conflict; with `force` it overwrites without a copy). It deletes the ones that no longer apply.
 - `merges`: `{ path, apply(doc) → doc | undefined }` over existing JSON.
 - Secrets: never the value. The `${VAR}` references are translated to the tool's format (`envRef`: Claude `${VAR}`,
   OpenCode `{env:VAR}`, Cursor `${env:VAR}`). `auth: oauth` is resolved with `withOAuthHeader`.
@@ -150,14 +152,18 @@ export function myToolActivity(ev) {
 }
 ```
 
-What `step` receives is documented in `runners.mjs`'s `Step` typedef (tool, agent, prompt, promptFile, cwd, boardRoot,
-model, access, budgetUsd, timeoutMs, idleMs, logFile, onActivity, images, mcp, stepDir, onHandoff).
+What `step` receives is documented in `runners.mjs`'s `Step` typedef (tool, agent, roleId, prompt, promptFile, cwd,
+boardRoot, model, access, delivery, budgetUsd, timeoutMs, idleMs, logFile, onActivity, images, readDirs, webSearch, mcp,
+stepDir, onHandoff).
 
 `runStep` **always** returns the same contract, whichever the tool:
 
 ```js
-{ ok, text, costUsd, credits, durationMs, exitCode, error, skillsRead, idle }
+{ ok, text, costUsd, credits, sessionId, resumed, skillsRead, durationMs, exitCode, idle, timedOut, consoleStorm, error }
 ```
+
+`sessionId`: the tool's session (to resume it); `resumed`: the step resumed an earlier session; `timedOut`: it was cut
+by the time cap; `consoleStorm`: the console guard cut it.
 
 Important rules:
 
@@ -173,7 +179,7 @@ Important rules:
 
 ## Catalog and generic adapter
 
-[`src/tools/catalog.mjs`](../../../engine/src/tools/catalog.mjs) lists **all** the agents opensoma supports (~36: the
+[`src/tools/catalog.mjs`](../../../engine/src/tools/catalog.mjs) lists **all** the agents opensoma supports (38: the
 ones in the table above and Gemini CLI, Antigravity, Droid, Qwen Code, CodeBuddy, Qoder, OpenClaude, Amp, Auggie, Junie,
 Cline, Goose, Crush, Kilo Code, Continue, Kimi, Mistral Vibe, Grok, Pi, oh-my-pi, Hermes, Devin, Rovo Dev, Codebuff,
 Freebuff, Command Code, Autohand, MiMo, ZCode, DeepSeek, Muse). Each entry has name, company, color and letters (the
@@ -243,14 +249,14 @@ Example: `gemini` (Gemini CLI, experimental today). The concrete flags come from
 | 1 | `src/team/spec.mjs` | The id in `TOOLS`; where it goes in `FAILOVER_ORDER`; if it accepts Ollama, in `LOCAL_MODEL_TOOLS` |
 | 2 | `src/team/adapters.mjs` | `compileGemini(team, ctx, files, merges)` and its call in `compileTeam` (`if (tools.has("gemini")) …`) |
 | 3 | `src/run/runners.mjs` | `EXECUTABLES.gemini`, `BUILDERS.gemini`, `parseGemini`, `geminiActivity`; `geminiLogin()` (does it have a session?) and add it in `usableTools()` |
-| 4 | `src/run/git.mjs` → `TOOL_CONFIG_PATHS`, `src/run/engine.mjs` → `prepareWorktree` | The configuration folder (`.gemini`): it is copied to the worktrees and does not count as a "team change". `TOOL_CONFIG_PATHS` is the only list: from it comes what stays out of the commits, of the Changes tab (`revision.mjs`) and of the versions without git (`workspace/versions.mjs`) |
+| 4 | `src/run/git.mjs` → `TOOL_CONFIG_PATHS`, `src/run/engine.mjs` → `syncToolConfig` (`prepareWorktree` calls it; it has its own list of folders to copy) | The configuration folder (`.gemini`): it is copied to the worktrees and does not count as a "team change". `TOOL_CONFIG_PATHS` is the only list: from it comes what stays out of the commits, of the Changes tab (`revision.mjs`) and of the versions without git (`workspace/versions.mjs`) |
 | 5 | `src/team/build.mjs` → `SOMA_GITIGNORE` | What is generated (`.gemini/agents/`, `.gemini/skills/`). The catalog's MCP files are added on their own. The test `engine/test/gitignore.test.mjs` (guard) compiles a team with all the tools and fails if any generated file does not end up in the `.gitignore` or gets into a commit. What was already committed is removed by `untrackSomaFiles` when each session starts |
-| 6 | `src/run/doctor.mjs` | `NAMES`, `INSTALL` (how it is installed), `LOGIN` (`check` + `fix`), `COMMANDS`, `DOCS`; and in `src/runner/run.mjs` the preflight's installation text |
+| 6 | `src/run/doctor.mjs` | `NAMES`, `INSTALL_WINDOWS` and `INSTALL` (how it is installed; `INSTALL` overrides the command for macOS and Linux when the Windows one is a PowerShell one), `LOGIN` (`check` + `fix`), `COMMANDS`, `DOCS`; and in `src/runner/run.mjs` the preflight's installation text (`hints`) |
 | 7 | `src/run/limits.mjs` | `LOGIN_HINT`; check that `LIMIT_TEXT` / `AUTH_TEXT` recognize its "out of usage" and "no session" messages (so the fallback works) |
 | 8 | `src/lib/tool-models.mjs` | How to list its models (`listModels`) |
 | 9 | `src/run/observability.mjs` | `TOOL_CAPABILITIES.gemini`, the branch in `extractConsumption` and `toolFromLog` (see [10](10-observability.md)) |
 | 10 | `src/run/handoff.mjs` | `HANDOFF_TOOLS` and the case in `interactiveCommand` (interactive command that resumes the session) |
-| 11 | `src/run/tool-chat.mjs` (`CHAT_TOOLS`, `TOOL_NAMES`), `src/run/tool-console.mjs` (`CONSOLE_TOOLS`, `consoleCommand`), `src/lib/preferences.mjs` (`DEFAULT_AGENT_TOOLS`) | Direct chat, console and "default agent" |
+| 11 | `src/run/tool-chat.mjs` (`VERIFIED_CHAT_TOOLS`; `CHAT_TOOLS` and `TOOL_NAMES` come from it and from the catalog), `src/run/tool-console.mjs` (`LOGIN_TOOLS` and the case in `consoleCommand`), `src/lib/preferences.mjs` (`DEFAULT_AGENT_TOOLS`) | Direct chat, console and "default agent" |
 | 12 | `src/run/usage.mjs` | Only if it reports how much of the plan is left |
 
 ### 2. Panel ([`panel/`](../../../panel))
@@ -280,7 +286,7 @@ Copy the style of `engine/test/kiro.test.mjs`, `test/codex.test.mjs` or `test/co
 
 - `compileTeam` generates the expected files (agent, skills, MCP) for a write role and a read-only one.
 - `BUILDERS` builds the right flags according to `access`, `model`, `resumeSession` (helpers are exported to test them).
-- `parse*` and `*Activity` with **real outputs** saved (without secrets) in `test/fixtures/`.
+- `parse*` and `*Activity` with **real outputs** (without secrets) written in the test itself, as in `kiro.test.mjs`.
 - `extractConsumption("gemini", …)` in `test/observability.test.mjs`.
 
 ### 5. Real test

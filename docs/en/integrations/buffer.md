@@ -31,7 +31,8 @@ connection for agents. The agent publishes **through Buffer**, which is already 
 
 ## 2. Connect in opensoma
 
-1. opensoma → **Integraciones** (Integrations) → **Redes sociales** (Social networks) → **Buffer** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Redes sociales** (Social networks) →
+   **Buffer** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the role that will publish → **Guardar** (Save; at the top).
 3. **Conectar con Buffer (redes sociales)** (Connect with Buffer) → Buffer opens in your browser → sign in →
    **Allow**.

@@ -15,8 +15,8 @@ Cloudflare Worker with two Durable Objects (`wrangler.toml`):
 
 | Object | Key | Stores |
 |--------|-------|--------|
-| `PcHub` | the PC's id | hash of the PC's secret, linked phones (hash of their token), push destination |
-| `Cuenta` (Account) | hash of the email | current sign-in code (hash, expires in 10 min), sessions (hash), the account's PCs |
+| `PcHub` | the PC's id | hash of the PC's secret, linked phones and other PCs (hash of their token, their public key, whether it is a viewer and which member's), push destination |
+| `Cuenta` (Account) | hash of the email | current sign-in code (hash, expires in 10 min), sessions (hash), the account's PCs, and the organization (members with their permission and their office) |
 
 Main routes (detail in the header of `src/index.js`):
 
@@ -42,7 +42,12 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   (`GET /api/observability` only with `pagina`) and the tools; act on sessions (approve, ask for changes, resume, stop,
   new order and unblock it: hint, skip a task, another tool for a role); the chat with a session's agent (the Office's:
   `GET`/`POST /api/runs/<id>/chat` and `/chat/<chat>` only with `send` or `retry`, without deleting); and the cards of a session's agents (`GET /api/runs/<id>/cards`: their tool, skills and integrations, without keys; read only). The
-  Reviewer/editor, files, keys and terminals are **not** allowed. Attachments only shrunk (`?ancho=N`).
+  Reviewer/editor, files, keys and terminals are **not** allowed. Attachments only shrunk (`?ancho=N`). Also: the list
+  of projects and creating a new one (`GET`/`POST /api/mobile/projects`, only the name); seeing the project's board
+  (`GET /api/shared-board`, without changing it); seeing the integrations and the flows (`GET /api/tools`,
+  `/api/tools/flows`); uploading a chat attachment in parts (`POST /api/attachments`); deleting a session (without
+  deleting its branch: `?rama=` is rejected) and deleting a chat with a tool. Not possible: looking for or bringing
+  sessions from other PCs (`/api/runs/published`) or launching a session tied to a project task (`projectTask`).
 - The new order carries the same as in the panel: team (`GET /api/teams` to choose it; installing or removing teams
   only from the PC), the session it starts from and the specification. `specFromPhone` leaves files **only from the
   project** (relative paths, without `..`, or `C:\`, `\\server`, `/` or `~`): from the PC they are chosen from any
@@ -61,14 +66,34 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   with the bridge…) forever. Now the file is set aside (`movil.viejo-<date>.json`) and the PC starts with a new
   identity: you have to sign in to the account and link the phone again, but it connects. And if the configuration
   cannot be read for another reason, `connect()` shows it as an error on the screen.
-- **The account's other PCs (the «floors»):** `floors(session)` lists the account's other PCs and
-  `floorRequest(...)` reads something from one (only `GET` from `allowed`): the first time this PC links as a
-  **viewer** (`/cuenta/vincular` with the PC's session) and stores the token encrypted in `movil.json` (`visores`,
-  through `main.cjs`); if the token stops working, it links again. On the other side, a `pedido` with `visor` that is
-  not a `GET` is rejected (the bridge rejects it too). The Office (the **Piso** (Floor) selector,
-  `panel/src/lib/floors.ts`) and opensoma's home (**Otros pisos**, Other floors) use it. Detail:
-  [bridge, 3.7 bis](../mobile/opensoma-bridge.md).
-- When adding a function to the phone, add its route to `allowed` **and** a test in `desktop/test/mobile.test.cjs`.
+- **Other PCs (the «floors»):** `floors(session)` lists the account's other PCs and those of the organization's other
+  members, and `floorRequest(...)` reads something from one or asks it to do something on one of its sessions. The
+  first time this PC links as a **viewer** (`/cuenta/vincular` with the PC's session) and stores the token (and the
+  other PC's public key) encrypted in `movil.json` (`visores`, through `main.cjs`); if the token stops working, it
+  links again. What another PC can do is stated by `allowedRemote(method, route, body, permiso)`, a shorter list than
+  the phone's: read the same as the phone; approve, ask for changes and answer questions with the «aprobar» (approve)
+  permission; resume, stop, give a hint, skip a task and launch an order with «lanzar» (launch). No chats, architect,
+  attachments, deleting or changing a role's tool. The PC that receives the request decides: another PC of the same
+  account can do everything on that list; a member of the organization, what their permission allows (the bridge is
+  asked and it is remembered for a minute); whoever is no longer a member, nothing. The bridge only stops old viewers
+  (without `opera`) that want more than reading. The Office (the **Piso** (Floor) selector,
+  `panel/src/lib/floors.ts`), the **Pisos** (Floors) screen and opensoma's home (**Otros pisos**, Other floors) use
+  it. Detail: [bridge, 3.7 bis](../mobile/opensoma-bridge.md).
+- **End-to-end encryption** (`lib/e2e.cjs`; in the app, `src/lib/e2e.ts`): the PC and each phone or other PC have
+  their key pair; the bridge hands out only the public ones and passes `{ cifrado: { n, c } }` without reading it.
+  Each device's key is pinned the first time (`trust`, in `movil.json`); with the QR it is checked with a secret that
+  does not go through the bridge, and without a QR both ends show a safety code. A device with a key cannot ask
+  unencrypted; each request carries its time (±5 min) and is not served twice. Older links stay unencrypted until the
+  app is updated. The notices (push) are not encrypted.
+- **Organization**: `organization()` and `organizationChange()` talk to `/cuenta/organizacion`,
+  `/cuenta/organizacion/miembro` and `/cuenta/organizacion/quitar`. The bridge says who asks (`miembro`); what they
+  are allowed is decided by the PC.
+- **News**: `announce(tema)` sends `{ tipo: "novedad", tema, proyecto }` and the bridge passes it to the other PCs of
+  the account and of the organization, which receive `onNews` (→ `studio:piso-novedad`). It carries no content.
+- **The PC's status**: `GET /api/mobile/summary` also returns `salud` (opensoma's version, system and `sinCupo`, from
+  `lib/quota.cjs`).
+- When adding a function to the phone, add its route to `allowed`; if another PC can ask for it, to `allowedRemote`
+  with the permission it requires. In both cases, with its test in `desktop/test/mobile.test.cjs`.
 - `run-watch.cjs` generates the notices that go out as push.
 
 ## App (`mobile/app/`)

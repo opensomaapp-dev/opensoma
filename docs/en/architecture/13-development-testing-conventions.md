@@ -17,7 +17,7 @@ Step by step from scratch: [build and run](../development/build-and-run.md).
 | Panel lint | `cd panel && npm run lint` |
 | Panel types | `cd panel && npx tsc --noEmit` |
 | opensoma tests | `cd desktop && npm test` |
-| Office tests | `cd panel && npm test` |
+| Panel tests (the Office, the dictionaries and the standalone rules in `src/lib/test/`: who can call the API, Floors) | `cd panel && npm test` |
 | Windows installer | `cd desktop && npm run dist` (with opensoma open: `SKILLFORGE_DIST=.next-dist`, see [`docs/en/desktop/windows-installer.md`](../desktop/windows-installer.md)) |
 | Linux installer (`.deb` and `.AppImage`) | On Linux: `cd desktop && npm run dist:linux` (see [`docs/en/desktop/linux-installer.md`](../desktop/linux-installer.md)) |
 | Phone | see [`docs/en/mobile/local-development.md`](../mobile/local-development.md) |

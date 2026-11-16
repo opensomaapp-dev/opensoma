@@ -15,8 +15,8 @@ Cloudflare Worker con dos Durable Objects (`wrangler.toml`):
 
 | Objeto | Clave | Guarda |
 |--------|-------|--------|
-| `PcHub` | id de la PC | hash del secreto de la PC, celulares vinculados (hash de su token), destino de push |
-| `Cuenta` | hash del email | código de entrada vigente (hash, vence en 10 min), sesiones (hash), PCs de la cuenta |
+| `PcHub` | id de la PC | hash del secreto de la PC, celulares y otras PCs vinculados (hash de su token, su clave pública, si es visor y de qué miembro), destino de push |
+| `Cuenta` | hash del email | código de entrada vigente (hash, vence en 10 min), sesiones (hash), PCs de la cuenta, y la organización (miembros con su permiso y su oficina) |
 
 Rutas principales (detalle en el encabezado de `src/index.js`):
 
@@ -43,7 +43,12 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   sobre sesiones (aprobar, pedir cambios, retomar, detener, nueva orden y destrabarla: indicación, saltear una tarea,
   otra herramienta para un rol); el chat con un agente de una sesión (el de la
   Oficina: `GET`/`POST /api/runs/<id>/chat` y `/chat/<chat>` solo con `send` o `retry`, sin borrar); y las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`: su herramienta, sus skills y sus integraciones, sin claves; solo leerlas). **No** se permite Revisor/editor, archivos,
-  claves ni terminales. Adjuntos solo achicados (`?ancho=N`).
+  claves ni terminales. Adjuntos solo achicados (`?ancho=N`). También: la lista de proyectos y crear uno nuevo
+  (`GET`/`POST /api/mobile/projects`, solo el nombre); ver el tablero del proyecto (`GET /api/shared-board`, sin
+  cambiarlo); ver las integraciones y los flujos (`GET /api/tools`, `/api/tools/flows`); subir un adjunto de un chat en
+  partes (`POST /api/attachments`); eliminar una sesión (sin borrar su rama: `?rama=` se rechaza) y eliminar un chat con
+  una herramienta. No se puede: buscar ni traer sesiones de otras PCs (`/api/runs/published`) ni lanzar una sesión
+  atada a una tarea del proyecto (`projectTask`).
 - La orden nueva lleva lo mismo que en el panel: equipo (`GET /api/teams` para elegirlo; instalar o quitar equipos
   solo desde la PC), sesión de la que parte y especificación. `specFromPhone` deja archivos **solo del proyecto**
   (rutas relativas, sin `..`, ni `C:\`, `\\servidor`, `/` o `~`): desde la PC se eligen de cualquier carpeta, desde el
@@ -63,13 +68,33 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   aparte (`movil.viejo-<fecha>.json`) y la PC arranca con una identidad nueva: hay que entrar de nuevo a la cuenta y
   vincular el celular, pero conecta. Y si la configuración no se puede leer por otro motivo, `connect()` lo muestra
   como error en la pantalla.
-- **Otras PCs de la cuenta (los «pisos»):** `floors(sesion)` lista las otras PCs de la cuenta y `floorRequest(...)`
-  lee algo de una (solo `GET` de `allowed`): la primera vez esta PC se vincula como **visor** (`/cuenta/vincular` con
-  la sesión de la PC) y guarda el token cifrado en `movil.json` (`visores`, por `main.cjs`); si el token deja de
-  servir, se vincula de nuevo. Del otro lado, un `pedido` con `visor` que no sea `GET` se rechaza (el puente también
-  lo rechaza). Lo usan la Oficina (selector **Piso**, `panel/src/lib/floors.ts`) y el inicio de opensoma (**Otros
-  pisos**). Detalle: [puente, 3.7 bis](../celular/puente-opensoma.md).
-- Al agregar una función al celular, sumá su ruta a `allowed` **y** una prueba en `desktop/test/mobile.test.cjs`.
+- **Otras PCs (los «pisos»):** `floors(sesion)` lista las otras PCs de la cuenta y las de los otros miembros de la
+  organización, y `floorRequest(...)` lee algo de una o le pide que haga algo sobre una de sus sesiones. La primera
+  vez esta PC se vincula como **visor** (`/cuenta/vincular` con la sesión de la PC) y guarda el token (y la clave
+  pública de la otra PC) cifrado en `movil.json` (`visores`, por `main.cjs`); si el token deja de servir, se vincula de
+  nuevo. Qué puede otra PC lo dice `allowedRemote(method, route, body, permiso)`, una lista más corta que la del
+  celular: leer lo mismo que el celular; aprobar, pedir cambios y responder consultas con el permiso «aprobar»;
+  retomar, detener, dar una indicación, saltear una tarea y lanzar una orden con «lanzar». Nada de chats, arquitecto,
+  adjuntos, borrar ni cambiar la herramienta de un rol. Lo decide la PC que recibe el pedido: otra PC de la misma
+  cuenta puede todo lo de esa lista; un miembro de la organización, lo de su permiso (se le pregunta al puente y se
+  recuerda un minuto); quien ya no es miembro, nada. El puente solo frena a los visores viejos (sin `opera`) que
+  quieran algo más que leer. Lo usan la Oficina (selector **Piso**, `panel/src/lib/floors.ts`), la pantalla **Pisos** y
+  el inicio de opensoma (**Otros pisos**). Detalle: [puente, 3.7 bis](../celular/puente-opensoma.md).
+- **Cifrado de punta a punta** (`lib/e2e.cjs`; en la app, `src/lib/e2e.ts`): la PC y cada celular u otra PC tienen su
+  par de claves; el puente reparte solo las públicas y pasa `{ cifrado: { n, c } }` sin leerlo. La clave de cada
+  dispositivo queda fija la primera vez (`trust`, en `movil.json`); con el QR se comprueba con un secreto que no pasa
+  por el puente, y sin QR las dos puntas muestran un código de seguridad. Un dispositivo con clave no puede pedir sin
+  cifrar; cada pedido lleva su hora (±5 min) y no se atiende dos veces. Los vínculos de antes siguen sin cifrar hasta
+  que la app se actualiza. Los avisos (push) no van cifrados.
+- **Organización**: `organization()` y `organizationChange()` hablan con `/cuenta/organizacion`,
+  `/cuenta/organizacion/miembro` y `/cuenta/organizacion/quitar`. El puente dice quién pide (`miembro`); qué se le deja
+  lo decide la PC.
+- **Novedades**: `announce(tema)` manda `{ tipo: "novedad", tema, proyecto }` y el puente se lo pasa a las otras PCs
+  de la cuenta y de la organización, que reciben `onNews` (→ `studio:piso-novedad`). No lleva contenido.
+- **Estado de la PC**: `GET /api/mobile/summary` devuelve también `salud` (versión de opensoma, sistema y `sinCupo`,
+  de `lib/quota.cjs`).
+- Al agregar una función al celular, sumá su ruta a `allowed`; si la puede pedir otra PC, a `allowedRemote` con el
+  permiso que pide. En los dos casos, con su prueba en `desktop/test/mobile.test.cjs`.
 - `run-watch.cjs` genera los avisos que salen como push.
 
 ## App (`mobile/app/`)

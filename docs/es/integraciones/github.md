@@ -52,7 +52,7 @@ Recomendado: **token fine-grained** (con permisos justos y solo para los repos q
 
 ## 2. Conectar en opensoma
 
-1. opensoma → **Integraciones** → **Desarrollo y documentación** → **GitHub** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Desarrollo y documentación** → **GitHub** → **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 3. En **Credenciales**, `GITHUB_TOKEN`: pegá el token → **Guardar**. Queda cifrado en Claves: no va a git ni a la
    configuración de los agentes (ahí va `Bearer ${GITHUB_TOKEN}` y se completa al lanzar cada agente).

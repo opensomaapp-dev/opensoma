@@ -35,9 +35,9 @@ Para que los agentes se ubiquen sin listar carpetas ni abrir archivos enteros (l
 en cada paso: la observabilidad lo mide en **Lecturas de archivos**, `src/run/reads.mjs`).
 
 - Índice en `.opensoma/mapa.json`: por archivo, tamaño, líneas, tipo (código, documento, configuración) y lo que
-  define con su línea — funciones, clases y métodos (TS/JS, Python, Java, Kotlin, C#, Go, Rust, PHP, Ruby, Swift,
-  Dart, C/C++, SQL, Terraform), títulos de Markdown (sin lo que está dentro de bloques de código), claves de YAML.
-  Una expresión por línea, sin parser: alcanza para ubicarse.
+  define con su línea — funciones, clases y métodos (TS/JS, Vue, Svelte, Python, Java, Kotlin, Scala, C#, Go, Rust,
+  PHP, Ruby, Swift, Dart, C/C++, SQL, scripts de shell, Terraform), títulos de Markdown (sin lo que está dentro de
+  bloques de código), claves de YAML y secciones de TOML. Una expresión por línea, sin parser: alcanza para ubicarse.
 - Archivos: los de `git ls-files -co --exclude-standard` (respeta `.gitignore`); sin git, recorriendo la carpeta.
   Nunca dependencias, compilados, cachés ni la configuración de las herramientas de IA. git se lanza directo (es un
   `.exe`): por `cmd.exe` Windows le cambia los argumentos.
@@ -61,8 +61,8 @@ Quien recibe cambios ajenos (revisor, tester) recibe además **«Cómo trabajar 
 cambios y el impacto, abrir archivos por rango de líneas y usar `buscar`/`simbolos`/`donde_se_usa`/`mapa` sin listarlas.
 
 **La fuente se lee una vez** (`prompts.mjs` → `specBlock(spec, role, run)` + `specsWrittenInRun`): si la sesión
-viene de Notion o de una URL y ya hay archivos en `specs/<área>/` (no `sources/`) escritos desde que arrancó
-(`run.createdAt`), el bloque de la especificación nombra esos archivos y pide volver a la fuente solo por un dato
+viene de Notion o de una URL y ya hay archivos en `specs/<área>/` (no en `specs/fuentes/`, donde van las fuentes
+crudas) escritos desde que arrancó (`run.createdAt`), el bloque de la especificación nombra esos archivos y pide volver a la fuente solo por un dato
 puntual, sin subpáginas. Antes cada rol recibía "leela completa (incluidas las subpáginas)": en H5 de
 wa-banking-channel el tech lead y las consultas de los devs la volvían a bajar entera.
 
@@ -73,7 +73,8 @@ por sesión; el índice de sus dos archivos (32 KB) pesa ~1,7 KB.
 
 Con solo el índice, los agentes seguían abriendo el archivo entero (16 de 95 lecturas fueron por rango). Por eso, si la
 tarea **nombra una sección** (por su título, sin "Requisito:", o como "sección <palabra>"), esa sección va **entera** en
-la indicación ("Lo que nombra tu tarea", hasta 3 secciones y 6.000 caracteres). No cuentan las rutas de los archivos
+la indicación ("Lo que nombra tu tarea", hasta 3 secciones, 2.500 caracteres cada una y 6.000 en total; si se corta,
+dice en qué líneas sigue). No cuentan las rutas de los archivos
 (`specs/usuarios/…` no nombra la sección "Usuarios"), los títulos de nivel 1 (son el documento entero) ni los de menos
 de 6 letras.
 
@@ -96,6 +97,10 @@ decisión): se anota con `recordar` (tipo `dato`, `decision`, `trampa` o `comand
 
 - `.opensoma/memoria.json`, las 200 más recientes. Lo mismo dicho otra vez no se duplica (suma `veces`). Notas de una
   oración (hasta 500 caracteres): lo extenso va en un archivo del proyecto. Se escribe y renombra (varios agentes a la vez).
+- **Entre varias PCs** ([`src/memory/shared.mjs`](../../../engine/src/memory/shared.mjs)): la memoria se junta con la de las
+  otras PCs del proyecto en `refs/opensoma/memoria` (`syncMemory`, `mergeMemory`). Lo que se saca a mano desde el panel
+  queda anotado en `forgotten` de `memoria.json` (`forget`, las últimas 300) para que no vuelva desde otra PC; si
+  alguien lo anota de nuevo, vuelve. Detalle en [18](18-propuesta-varias-oficinas.md).
 - **Lo que ya se sabe del proyecto** (`knownBlock` en `prompts.mjs`): los pasos de planificación, de tarea y de cierre
   reciben `project.yaml` (si no es enorme) y lo más reciente de la memoria (hasta ~3.000 caracteres), para no salir a
   buscarlos. En Meridian, `project.yaml` se había leído 187 veces en 16 sesiones.
@@ -148,7 +153,9 @@ corra como Node y no abra otra ventana. **Todos los pasos** reciben este servido
   `.opensoma/oauth` y se pasa como `Authorization: Bearer ${OPENSOMA_OAUTH_<NOMBRE>}` (`withOAuthHeader`).
 - `auth: tool` → el servicio no acepta el login de opensoma (Figma solo registra clientes de su lista y responde 403):
   **cada herramienta inicia sesión por su cuenta** con `<herramienta> mcp login <nombre>` (Claude Code, Cursor, Codex),
-  en una consola que abre Integraciones → Conectar (`src/lib/mcp-tool-login.mjs`, `loginConsoleCommand`). Los pasos
+  en una consola que abre Integraciones → Conectar (`loginConsoleCommand` en `src/run/tool-console.mjs`, que usa
+  `loginCommand` y `prepareLogin` de `src/lib/mcp-tool-login.mjs`; `loginStatus` dice si la herramienta ya inició
+  sesión). Los pasos
   solo reciben la dirección; el acceso lo guarda cada herramienta. Los servicios conocidos (`mcp-login-hosts.mjs`) van
   así aunque el team.yaml diga `oauth`. Trampas: Claude Code exige una terminal de verdad para el login y solo conoce
   servidores configurados (se agrega en ámbito local con la misma dirección que usan los pasos); Cursor guarda el
@@ -169,6 +176,7 @@ corra como Node y no abra otra ventana. **Todos los pasos** reciben este servido
 
 ## Flujos de n8n (`opensoma flujos-mcp`)
 
-[`src/flows/`](../../../engine/src/flows): cada flujo configurado en Herramientas (`.opensoma/flujos.json`) se expone como
-una acción MCP. En team.yaml: `mcp: { flujos: { command: opensoma, args: [flujos-mcp] } }` (`command: opensoma` se
-reemplaza por el ejecutable real y la carpeta del proyecto). Ver [`docs/es/integraciones/n8n.md`](../integraciones/n8n.md).
+[`src/flows/`](../../../engine/src/flows): cada flujo configurado en Integraciones → n8n (`.opensoma/flujos.json`) se
+expone como una acción MCP. En team.yaml: `mcp: { n8n: { command: opensoma, args: [flujos-mcp] } }` (lo agrega
+Integraciones → n8n; `command: opensoma` se reemplaza por el ejecutable real y la carpeta del proyecto,
+`expandOpensomaServer` en `src/run/board.mjs`). Ver [`docs/es/integraciones/n8n.md`](../integraciones/n8n.md).

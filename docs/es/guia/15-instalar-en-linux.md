@@ -208,7 +208,7 @@ Tiene que decir `OK` (3 pruebas).
 
 ### 5.2 Correrlo desde opensoma
 
-1. **Abrir proyecto** → `~/gastos`.
+1. **Abrir carpeta…** → `~/gastos`.
 2. **Equipos**: tiene que aparecer **prueba-linux** con sus 4 roles.
 3. **Sesiones → Nueva sesión**:
    - **Qué hay que construir:** `Exportar e importar gastos en CSV y total por mes.`
@@ -250,8 +250,9 @@ tail -50 ~/.config/opensoma/logs/panel.log
 | El `.AppImage` no abre y habla de FUSE | Instalá `libfuse2` (22.04) o `libfuse2t64` (24.04). |
 | Al abrir dice `error while loading shared libraries: libasound.so.2` (u otra `lib….so`) | Falta una librería del sistema que la app necesita. Pasa en un Ubuntu mínimo o en WSL con un instalador anterior a que el `.deb` la pidiera. Para esa: `sudo apt install -y libasound2t64` (24.04) o `libasound2` (22.04). Para todas de una vez: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
 | Elegir archivos no abre el diálogo | Escribí la ruta del archivo en el campo y tocá **Sumar**. |
-| Claves dice "En esta PC las claves quedan sin cifrar" | Falta `secret-tool`: `sudo apt install -y libsecret-tools` y volvé a abrir opensoma. Si ya está, abrí opensoma desde la sesión del escritorio (no por SSH) con el llavero desbloqueado. La próxima vez que guardes una clave, las que estaban en el archivo pasan al llavero. |
+| Claves dice "Ahora no están cifradas: opensoma no encontró el llavero de tu sesión" | Falta `secret-tool`: `sudo apt install -y libsecret-tools` y volvé a abrir opensoma. Si ya está, abrí opensoma desde la sesión del escritorio (no por SSH) con el llavero desbloqueado. La próxima vez que guardes una clave, las que estaban en el archivo pasan al llavero. |
 | Una herramienta aparece "sin sesión" | Repetí su login (paso 4) y volvé a abrir opensoma. |
 | Una herramienta instalada figura "No instalada" (por ejemplo Codex) | Con una versión anterior de opensoma pasaba con todo lo instalado con `npm install -g` usando nvm: actualizá opensoma. Si sigue, abrí una terminal y fijate que el comando ande ahí (`codex --version`); si en la terminal tampoco anda, falta instalarla. Después, en el inicio, tocá **Actualizar** |
 | Al abrir un proyecto vuelve al inicio | Pasaba con una versión anterior instalada con el `.deb` o el `.AppImage`: actualizá opensoma. Si sigue, el inicio muestra el motivo arriba («No se pudo abrir el proyecto: …») |
 | Mobile queda en «Esperando la conexión con el puente…» y nunca conecta | Pasaba con una versión anterior cuando los datos guardados de la PC eran de otra instalación: actualizá opensoma (ahora se recupera sola; después hay que entrar de nuevo a la cuenta y vincular el celular). Si sigue, la pantalla muestra el motivo |
+| Instalé la versión nueva y sigue fallando igual que antes | Puede haber quedado instalada una versión vieja (se llamaba "opensoma Studio"): sacá las dos con `sudo apt remove -y opensoma opensoma-studio`, instalá de nuevo el `.deb` nuevo (`opensoma_<versión>_amd64.deb`, sin "studio" en el nombre) y abrila con `/opt/opensoma/opensoma` para estar seguro de cuál corre |

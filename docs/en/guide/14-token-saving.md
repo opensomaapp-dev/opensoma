@@ -58,7 +58,8 @@ As a reference, in a real program with the Java team, planning (analyst, archite
 
 - If a role works with **Kilo Code** without a chosen model, Kilo picks a free model at random on each step and some
   fail or do not use cache (in H7, H8 and H9 of the example roadmap, one of the three planning roles failed or spent
-  200–620k because of that). In **Armar equipo** (Build team), in the role, **Cambiar** (Change) → choose a fixed model:
+  200–620k because of that). In **Equipos → Editar equipo** (Teams → Edit team), on the role's card, choose a fixed
+  model in **Modelo** (Model), or, for one session only, **Cambiar** (Change) on the session's board:
   `reflection/beam-free` worked in all its steps.
 - Keep the **Memory** clean: delete what is no longer valid (a decision that changed).
 - Write specifications with **headings** (`##`): the index uses those headings so the agent reads only the section it

@@ -9,8 +9,8 @@ arma por zonas con una cámara que sigue la acción.
 
 Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina) y, en el celular,
 [guía · La app](../guia/09-celular-app.md). Cómo se ve cada cosa que pasa en una sesión:
-[`office/FLOWS.md`](oficina/FLUJOS.md). El diseño para equipos grandes (zonas, cámara, minimapa):
-[`office/BIG-MAP.md`](oficina/MAPA-GRANDE.md).
+[`oficina/FLUJOS.md`](oficina/FLUJOS.md). El diseño para equipos grandes (zonas, cámara, minimapa):
+[`oficina/MAPA-GRANDE.md`](oficina/MAPA-GRANDE.md).
 
 ## Cómo se integra
 
@@ -43,7 +43,7 @@ Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina)
 | `draw.ts` | Dibuja la oficina en un `<canvas>` (cámara que encaja la sala, paredes inclinadas, de atrás hacia adelante) y dice qué hay en un punto (`hitOffice`); usa el arte propio para cada pieza que exista y formas para lo que falte. Con código: las zonas, el rack, los tableros de la pared, los hilos de lo pendiente |
 | `desk.ts` | El puesto de cada agente: la consola en el piso (un riel en arco con el proyector, la pieza `puesto` de Blender), el aro del emisor y tres paneles holográficos en arco que envuelven al robot: dos animados según lo que hace (IDE, consola, documentación, pruebas) El tercer panel (angosto: desde la cámara se ve casi de canto) son los signos vitales del agente (`vitals`). El arco es `ARC` (el mismo que `ARCO` de `muebles.py`, que arma el riel: si cambia uno, cambia el otro) y la pieza se ubica desde el emisor con `CONSOLE_AT`; cada panel se dibuja parado sobre su tramo con la proyección de su dirección sobre el piso. Cada puesto es **del oficio de su rol** (`stationOf`: planifica, prueba, revisa, entrega o hace la obra; sale de las etapas del equipo —quién planifica y quién publica— y, si no alcanza, del nombre del rol en castellano o inglés; un rol que no se reconoce es de obra, porque el equipo no tiene por qué ser de software): mientras espera, sus dos paneles muestran lo suyo, con la cabecera del color del oficio (`idle`: un tablerito, la lista de pruebas, un diff con su lupa, el paquete). Trabajando mandan `screensOf`. Con una **consulta o una devolución pendiente** entre dos agentes, el panel del medio de cada uno pasa a ser una **videollamada** con el otro (`videoCall`: su robot de frente y entero, recortado de su hoja con `FACE`, en una pantalla más grande que un panel común —`CALL`—, centrada sobre el tramo del medio y por delante de los otros paneles; marco cian si es una consulta, naranja si es una devolución, verde un momento al resolverse; la lucecita de «en vivo» y las barras de la voz, que se mueven en el panel de quien escucha). Qué llamada tiene cada puesto lo decide `deskCall` de `draw.ts` con `pendingLinks`: solo entre agentes del equipo (lo que viene de la verificación, de opensoma o de la persona no es una llamada). |
 | `sprites.ts` | Carga el atlas del arte, encaja cada pieza por lo dibujado, elige el cuadro de cada robot según lo que hace y lo recolorea cuando hay más roles que modelos |
-| `camera.ts` | La cámara de los equipos grandes: si la sala no entra legible, se acerca a un zoom fijo y se mueve (arrastrar, rueda, flechas), sigue la acción o al robot tocado (`stepCam`, `interest`); el dibujo, los toques y las terminales la usan con `viewFor` |
+| `camera.ts` | La cámara de los equipos grandes: si la sala no entra legible, se acerca a un zoom fijo y se mueve (arrastrar, rueda, flechas), sigue la acción o al robot tocado (`stepCam`, `interest`); el dibujo, los toques y las terminales la usan con `viewFor` (de `draw.ts`) |
 | `minimap.ts` | El minimapa de los equipos grandes: la sala en chiquito, un punto por robot y el recuadro de lo que se ve |
 | `source.ts` | Lee la sesión (en vivo, repetir o demo) y le pasa los eventos al motor. Si la sesión todavía no escribió su estado (recién lanzada), espera y vuelve a leer (`waiting`) |
 | `stats.ts` | La observabilidad de la sesión (de `/api/observability`, solo lectura) resumida para las pantallas y el fin de nivel (`levelResult`); en la demo, números inventados |
@@ -54,7 +54,7 @@ Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina)
 | `art/blender/vos.py` | **«Vos», hecho en Blender** con las piezas, la luz y la cámara de `robot.py`: un muñeco de cabeza grande con brazos y piernas articulados (hombro y codo, cadera y rodilla), la tablet y la taza; cada una de sus 16 animaciones es una lista de 4 poses (`filas()`); las tres últimas son llevando un cubo en la mano libre (de frente, de espaldas y parado). Los cubos no van en el arte: los dibuja el juego, de su color, en la mano de quien los lleva (`HOLD` en `draw.ts`; el punto lo informa Blender al sacar esas filas, y en los robots es entre las dos tenazas de su fila 5). Escribe `art/blender/raw/vos-fila-N.png` y `vos.json`. Con ese Vos, sentado se dibuja con su fila 10 sobre el sillón (el limpiador no arma las piezas `sofa-vos-N` de Qwen). Uso: `blender --background --python src/lib/office/art/blender/vos.py` desde `panel/` |
 | `art/blender/muebles.py` | Más piezas hechas en Blender, con lo de `robot.py`: el **sillón** (`sofa.png`), la **ventana** con la ciudad de noche (el juego dibuja encima, en el vidrio, el cielo de la hora: `drawSky`) (`ventana.png`, de frente: el juego la inclina sobre la pared) y el **robot de limpieza** (`limpieza-fila-1` a `-4`: barriendo de frente y de espaldas, dormido y contento; `limpieza.json`; y su base, `limpieza-dock.png`), la **base de carga** de los agentes (`carga.png`) y la **planta** en su cúpula de vidrio (`planta.png`: la cúpula tiene las caras dadas vuelta, así se ve su pared de atrás como fondo y la planta delante). Uso: `blender --background --python src/lib/office/art/blender/muebles.py` desde `panel/` (`-- --solo sofa,ventana,limpieza,carga,planta,dron`); también el **dron** (`dron.png`) y el **ascensor** (`ascensor.png`: solo la estructura; el vidrio y las luces los pone el juego) También la **mesa holográfica** (`mesa-holo.png`: la mesa con su emisor; lo que flota encima lo dibuja el juego) y lo de las paredes, de frente como la ventana (`de_frente`): la **pared** (`pared.png`, una textura que llena el cuadro y se repite cada dos baldosas, con los bordes iguales), el **pizarrón** (`tablero.png`, con las divisiones al 28, 50 y 72 % que espera `drawBoard`), la **pantalla** (`pantalla.png`) y la **puerta** (`puerta.png`, con las dos hojas justo donde dice `DOOR_LEAVES` de `draw.ts`, que las corre para abrirla). Con esto todo el arte de la Oficina sale de Blender; el piso, los puestos y los racks los dibuja el juego con código. **Ojo al probar el panel con `next dev` en otra carpeta** (`SKILLFORGE_DIST`): esa carpeta guarda accesos directos a `node_modules`; se borra con `cmd /c rd /s /q`, no con `rm -rf`, que vacía los paquetes a los que apuntan. Y la **consola de cada puesto** (`puesto.png`: el riel en arco con sus postes y el proyector; el origen del modelo, el emisor, cae en el centro del cuadro, y por ahí la ubica `desk.ts`). |
 | `art/atlas.ts` | Generado: una sola imagen con todas las piezas y dónde está cada una (`null` si todavía no hay arte) |
-| `test/` | Las pruebas: motor, flujos («llega este evento → los robots hacen esto»), cámara, lectura de la sesión, observabilidad, puestos, colores y limpieza del arte (`ts-ext.mjs` les resuelve los imports sin extensión) |
+| `test/` | Las pruebas: motor, flujos («llega este evento → los robots hacen esto»), cámara, lectura de la sesión, observabilidad, puestos, colores, logros, el edificio, el idioma del juego y limpieza del arte (`ts-ext.mjs` les resuelve los imports sin extensión) |
 
 **Las pantallas** — [`panel/src/components/office/`](../../../panel/src/components/office).
 
@@ -77,6 +77,8 @@ Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina)
 | `RobotAvatar.tsx` | El robot de un rol como imagen chica, para las tarjetas y el detalle de las tareas |
 | `OfficeFloating.tsx` | La ventanita que aparece sola cuando una sesión está trabajando |
 | `ViewInOffice.tsx` | El botón «Ver en la Oficina» de la pantalla de una sesión |
+| `OfficeMini.tsx` | La oficina de una sesión sola y sin nada para tocar (pantalla `/mini?run=<id>`): la enmarca el inicio de opensoma en su ventanita |
+| `BuildingScene.tsx` | El lienzo del edificio (varias oficinas): ver «El edificio» |
 | `holo.tsx` | El estilo de holograma (marco, brillo, barrido) que comparten las ventanas |
 | `window.tsx` | Mover y agrandar las ventanas; se recuerda por ventana en `localStorage` |
 
@@ -184,4 +186,5 @@ completa.
 cd panel && npm test
 ```
 
-Corre `src/lib/office/test/*.test.mjs` con Node 22.6 o más nuevo (carga el `.ts` sin compilar).
+Corre `src/lib/office/test/*.test.mjs`, y también las de `src/i18n/test/` y `src/lib/test/`, con Node 22.6 o más nuevo
+(carga el `.ts` sin compilar).

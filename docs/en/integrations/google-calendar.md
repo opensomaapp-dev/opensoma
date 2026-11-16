@@ -41,7 +41,8 @@ What each one allows:
 
 ## 2. Connect
 
-1. opensoma → **Integraciones** (Integrations) → **Google** → **Google Calendar** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Google** → **Google Calendar** →
+   **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the roles that need it → **Guardar** (Save; at the top).
 3. If it is the first Google one, in **Cuenta** (Account) load the **ID de cliente** (Client ID) and the **Secreto del
    cliente** (Client secret) (see the client's document, step 5). If you already loaded them for another one, they

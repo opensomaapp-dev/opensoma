@@ -1,7 +1,7 @@
 // Prepara build/opensoma: lo que viaja dentro del instalador (resources/opensoma), con la misma forma que el repo
 // para que el motor y el panel encuentren todo igual que en desarrollo:
 //   bin/ src/ pack/ package.json node_modules/          ← el motor (CLI), solo dependencias de producción
-//   skillforge/.next skillforge/public skillforge/scripts skillforge/node_modules …  ← el panel ya compilado
+//   panel/.next panel/public panel/scripts panel/node_modules …  ← el panel ya compilado
 // Uso: node scripts/stage.cjs   (antes: `npx next build` en panel/)
 // Con opensoma abierto no se compila sobre panel/.next (lo está usando): compilá en otra carpeta y pasala con
 // SKILLFORGE_DIST, ej. `SKILLFORGE_DIST=.next-dist npx next build` y `SKILLFORGE_DIST=.next-dist npm run dist`.

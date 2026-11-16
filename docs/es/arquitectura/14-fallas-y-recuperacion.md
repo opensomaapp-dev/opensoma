@@ -42,7 +42,8 @@ cierre o entrega) y **qué acciones** la destraban. Lo muestran la app (la sesi�
 | `herramienta` | Falló el paso y el respaldo no alcanzó | Otra herramienta o modelo para el rol · retomar |
 | `sesion` / `instalar` | Ninguna herramienta del rol tiene sesión o está instalada | Iniciar sesión · otra herramienta · retomar |
 | `integracion` | Una integración (Notion, Penpot…) no responde: clave o acceso vencido | Reconectar · retomar |
-| `presupuesto` | Se alcanzó el tope de pasos de la sesión (`limits.max_steps`; ya no hay tope en dólares) | Subir el tope (editor del equipo → Límites) · retomar |
+| `presupuesto` | Se alcanzó el tope de pasos de la sesión (`limits.max_steps`; el equipo ya no tiene tope en dólares) | Subir el tope (editor del equipo → Límites) · retomar |
+| (sin `kind` propio) | Una sesión lanzada desde un frente del tablero del proyecto llegó al tope de consumo del frente o de su PC (tokens, o dólares en los de antes): se detiene antes del paso siguiente y el motivo lo dice | Subir el tope en el tablero del proyecto (Pisos) y retomar, o darla por terminada |
 | `detenida` | La detuvo la persona (o quedó lista para volver a correr desde un rol) | Retomar · indicación · otra herramienta |
 | `interno` | Falló opensoma, no un agente | Retomar |
 | `cortada` | El proceso se cortó (se cerró opensoma, se apagó la PC) | Retomar |

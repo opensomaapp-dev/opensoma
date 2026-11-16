@@ -46,7 +46,7 @@ npx eas-cli@latest build --profile preview --platform android
 
 Al terminar te da un link para bajar el APK e instalarlo. El proyecto ya está creado en Expo (su id está en
 `app.json`, y la app lo usa para los avisos): `npx eas-cli@latest init` solo hace falta si lo armás en otra cuenta.
-EAS sube el repo desde la raíz de git y lee el `.easignore` de ahí (sube solo `mobile/app`, ~1 MB).
+EAS sube el repo desde la raíz de git y lee el `.easignore` de ahí (sube solo `mobile/app`, unos pocos MB).
 
 ### Avisos push
 

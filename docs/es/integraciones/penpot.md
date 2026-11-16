@@ -17,11 +17,11 @@ de front los lee para construirlos. Usa el servidor MCP oficial de Penpot, el qu
 
 1. En Penpot (design.penpot.app): **tu cuenta → Integraciones → MCP Server** → generá la clave. Se muestra **una sola
    vez**: copiala.
-2. opensoma → **Integraciones** → **Desarrollo y documentación** → **Penpot** → **Agregar**.
+2. opensoma → **Configuración → Integraciones** → **Desarrollo y documentación** → **Penpot** → **Agregar**.
 3. **¿Qué agentes la usan?**: tildá los roles de diseño y de front (si vienen de los packs `ux` y `front`, ya vienen
    tildados). Tienen que usar **Claude Code, Cursor, OpenCode o Copilot**: Codex y Kiro no completan la clave (que va
    dentro de la dirección) y el equipo avisa al compilar.
-4. **Clave MCP** → pegala en el campo de la tarjeta (queda cifrada en tu PC; no va a ningún archivo del proyecto) →
+4. En **Credenciales**, `PENPOT_MCP_KEY`: pegá la clave (queda cifrada en tu PC; no va a ningún archivo del proyecto) →
    **Guardar**.
 5. En Penpot, abrí el archivo del proyecto → **Archivo → MCP Server → Conectar**.
 6. **Probar conexión** → *Conectada: N funciones disponibles*.

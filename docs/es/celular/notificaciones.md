@@ -188,8 +188,8 @@ npx eas-cli@latest build --profile preview --platform android
 ```
 
 - La primera vez pregunta **"Generate a new Android Keystore?"** → **Y**. EAS crea y guarda la firma.
-- Sube el proyecto, unos 400 MB con todo, y lo arma en los servidores de Expo en unos **10 a 20 minutos**. El plan gratis
-  tiene una cantidad limitada de armados por mes y a veces hay cola.
+- Sube solo `mobile/app` (unos pocos MB, por el `.easignore` de la raíz) y lo arma en los servidores de Expo en unos
+  **10 a 20 minutos**. El plan gratis tiene una cantidad limitada de armados por mes y a veces hay cola.
 - Al final muestra un **QR** y un **link** del tipo
   `https://expo.dev/accounts/opensoma-app/projects/opensoma/builds/<id>`.
 - Pregunta **"Install and run the Android build on an emulator?"** → **n** (se instala en el celular).
@@ -269,11 +269,11 @@ Con una orden que haga preguntar al equipo y pida aprobación (ver el ejemplo de
 | 2. Bloquear el celular | — | — |
 | 3. Un agente pregunta | Aviso **"<agente> te hace una consulta"** | Tocarlo abre la corrida; responder en **Consultas** o en la corrida |
 | 4. El equipo termina y pide OK | Aviso **"Aprobación pendiente"** | Abrir → **Aprobar** o **Pedir cambios** |
-| 5. Termina | Aviso **"Corrida terminada"** | — |
+| 5. Termina | Aviso **"Sesión terminada"** | — |
 
 Otros avisos que pueden llegar: una herramienta sin sesión iniciada, una herramienta colgada, el equipo esperando que
-se renueve el uso de las herramientas, y **consumo muy alto** (una tarea o la sesión ya consumió 3 veces lo que suele
-gastar ese equipo).
+se renueve el uso de las herramientas, **consumo muy alto** (una tarea o la sesión ya consumió 3 veces lo que suele
+gastar ese equipo) y **"<rol>: sin novedades hace N min"** (un paso que puede estar trabado).
 
 ### 9.3 Ejemplo: armar un equipo y ponerlo a correr desde el celular
 
@@ -308,7 +308,7 @@ no lo muestra. Si con esa herramienta llega, Expo y Firebase están bien.
 | Dice **"No diste permiso"** | Ajustes del celular → Apps → opensoma → Notificaciones → activar |
 | Dice **"falta el proyecto de EAS"** | El APK se armó sin `projectId` en `app.json`. Revisar la sección 5 y armar de nuevo |
 | Dice **"No se pudieron activar los avisos: …"** | Sin internet, o problema con las credenciales. Revisar la sección 6 (FCM V1 cargada) y que el paquete sea `com.opensoma.app` en todos lados |
-| El script de prueba corre pero **no llega nada** | 1) ¿opensoma abierto y **Conectado** al puente publicado? 2) ¿El celular aparece en opensoma → Mobile → Celulares vinculados? 3) ¿Activaste los avisos en ese celular? 4) ¿El proyecto está entre los recientes de opensoma? 5) ¿El celular tiene las notificaciones de opensoma activadas y no está en "No molestar"? |
+| El script de prueba corre pero **no llega nada** | 1) ¿opensoma abierto y **Conectado** al puente publicado? 2) ¿El celular aparece en opensoma → Mobile → Celulares y PCs vinculados? 3) ¿Activaste los avisos en ese celular? 4) ¿El proyecto está entre los recientes de opensoma? 5) ¿El celular tiene las notificaciones de opensoma activadas y no está en "No molestar"? |
 | Llegan con la app abierta pero no cerrada | Ajustes → Apps → opensoma → **Batería → Sin restricciones** (algunas marcas, como Xiaomi o Samsung, cortan las apps en segundo plano) |
 | El armado falla con *"Project config: owner…"* | Falta `"owner": "opensoma-app"` en `app.json` |
 | El armado falla con algo de `google-services.json` | El archivo no está en `mobile/app` o el `.easignore` de la raíz del repositorio lo excluye. Tiene que estar en la carpeta y no en `.easignore` |

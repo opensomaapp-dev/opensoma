@@ -16,9 +16,9 @@ param([switch]$DejarEmulador, [switch]$BorrarDatos, [switch]$Simular)
 $repo = Split-Path -Parent $PSScriptRoot
 $sdk = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 $adb = Join-Path $sdk "platform-tools\adb.exe"
-$puenteDir = Join-Path $repo "mobile\puente"
+$puenteDir = Join-Path $repo "mobile\bridge"
 $appDir = Join-Path $repo "mobile\app"
-$studioDir = Join-Path $repo "studio"
+$studioDir = Join-Path $repo "desktop"
 
 # Corta un proceso y todos sus hijos (opensoma arranca el panel; npx arranca node; wrangler arranca workerd)
 function Stop-Tree([int]$id) {
@@ -64,7 +64,7 @@ Stop-Part "App (Expo)" (Find-Procs @("WindowTitle = 'App", "expo start", "$appDi
 # 2. opensoma (Electron de esta carpeta) y su panel (next), y su ventana
 Stop-Part "opensoma y su panel" (Find-Procs @("$studioDir\node_modules\electron", "WindowTitle = 'opensoma'"))
 
-# 3. El puente local: wrangler dev y workerd de mobile\puente, y su ventana
+# 3. El puente local: wrangler dev y workerd de mobile\bridge, y su ventana
 Stop-Part "Puente local" (Find-Procs @("$puenteDir\node_modules", "WindowTitle = 'Puente", "wrangler dev --port 8787"))
 
 # 4. La conexión emulador → PC

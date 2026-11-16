@@ -693,7 +693,7 @@ documentador, que se queda sin cupo antes de su turno.
 | Evento | Flujo | Hoy |
 |--------|-------|-----|
 | *(no son eventos: el estado de la sesión al entrar, `POST /api/runs` para arrancar)* | FA | ✅ se pone sola en el estado; «Nueva sesión» si no hay ninguna |
-| *(acciones de la sesión: `resume`, `stop`, `approve`, `reject`, `guide`, `skip`, `role`, `retry_start` y `POST /api/questions`)* | FR | ✅ «Cómo seguir», en el panel y en el celular |
+| *(acciones de la sesión: `resume`, `stop`, `approve`, `reject`, `guide`, `skip`, `role`, `retry_start` y `POST /api/questions`)* | FR | ✅ «Cómo seguir», en el panel y en el celular (`retry_start`, solo en el panel) |
 | `run_started`, `pr_review_loaded` | F1 | ✅ Vos entra y deja la orden (y sus cubos) en la mesa |
 | `step_started` (rol de planificación) / `step_finished` | F2, F6 | ✅ trabaja en su puesto, pasa su plan; la terminal muestra cada paso; una copia en paralelo llega por el teletransportador |
 | `task` (pending / running / done / blocked) | F3, F5, F14 | ✅ el pizarrón, tomar y llevar el cubo; al cerrarse, papelitos y el robot de limpieza |

@@ -22,7 +22,7 @@ tu cuenta de Google usando **tu cliente OAuth**, que se crea una sola vez para t
 
 ## 1. Antes (una sola vez)
 
-Seguí [google-oauth-client.md](google-cliente-oauth.md). Para esta integración, en ese documento:
+Seguí [google-cliente-oauth.md](google-cliente-oauth.md). Para esta integración, en ese documento:
 
 - **Paso 2:** habilitá **Google Sheets API** y **Sheets MCP API** (`sheetsmcp.googleapis.com`).
 - **Paso 3.5:** agregá estos permisos:
@@ -43,7 +43,7 @@ Qué permite cada uno:
 
 ## 2. Conectar
 
-1. opensoma → **Integraciones** → **Google** → **Google Sheets** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Google** → **Google Sheets** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles que la necesitan → **Guardar** (arriba).
 3. Si es la primera de Google, en **Cuenta** cargá el **ID de cliente** y el **Secreto del cliente** (ver el
    documento del cliente, paso 5). Si ya los cargaste para otra, aparecen con ✓.
@@ -70,7 +70,7 @@ Con `spreadsheets` el agente puede **cambiar datos** de planillas importantes. P
 
 | Problema | Qué hacer |
 |---|---|
-| **redirect_uri_mismatch**, **access_denied**, puerto ocupado | Ver los problemas de [google-oauth-client.md](google-cliente-oauth.md). |
+| **redirect_uri_mismatch**, **access_denied**, puerto ocupado | Ver los problemas de [google-cliente-oauth.md](google-cliente-oauth.md). |
 | Google rechaza el acceso a Sheets MCP API | Falta habilitar `sheetsmcp.googleapis.com` en el proyecto de Google Cloud, o anotarte en el Developer Preview Program. |
 | El agente dice que no tiene permiso para algo | Falta ese permiso en la pantalla de consentimiento (paso 3.5 del cliente). Agregalo, **Desconectar** y **Conectar** de nuevo. |
 | Pide conectarse de nuevo cada hora | Google no entregó el acceso renovable: **Desconectar** y **Conectar** de nuevo (opensoma lo pide con `access_type=offline`). |

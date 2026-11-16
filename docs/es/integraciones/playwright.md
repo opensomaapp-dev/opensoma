@@ -77,8 +77,8 @@ Elegí **una** de estas tres formas.
 
 Los packs **qa v1.1** y **front v2.1** ya tienen Playwright en los roles que lo usan:
 
-1. Proyecto → **Importar pack** → `qa-v1.1.zip` y/o `front-v2.1.zip`.
-2. Equipo → **Equipos** → instalá (o reinstalá) `qa-integral` y/o `front-web`.
+1. **Proyecto → Packs → Importar pack** → `qa-v1.1.zip` y/o `front-v2.1.zip`.
+2. **Equipos** → en **Equipos de tus packs**, **Instalar** en `qa-integral` y/o `front-web`.
 
 Listo: no hace falta conectarlo en Integraciones.
 
@@ -90,7 +90,8 @@ Listo: no hace falta conectarlo en Integraciones.
 
 ### B. Desde Integraciones (para cualquier equipo)
 
-1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Playwright (navegador)** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Desarrollo y documentación** → **Playwright (navegador)** →
+   **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles que tienen que mirar la app (revisores, testers, QA) → **Guardar**
    (arriba).
 
@@ -125,7 +126,8 @@ tienen la misma; con `@latest`, opensoma la actualiza para Codex cada 7 días.
 
 1. **Levantá la app** (por ejemplo, el stack de Docker de Meridian: la web en `http://localhost:3000`). El agente no
    la levanta solo.
-2. opensoma → **Integraciones** → **Playwright** → **Probar conexión** → *Conectada: N funciones disponibles*.
+2. opensoma → **Configuración → Integraciones** → **Playwright** → **Probar conexión** → *Conectada: N funciones
+   disponibles*.
 3. En un chat con un rol que lo tenga, pedí:
 
 > *"Abrí http://localhost:3000 con el navegador, decime el título de la página y qué ves en pantalla."*

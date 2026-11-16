@@ -40,23 +40,23 @@ Seguilos en orden. Cada uno termina con una **verificación**: no pases al sigui
 |---|---|---|---|
 | 1 | [Preparar Windows](01-preparar-windows.md) | Driver de NVIDIA, Node, Git, Java, Maven | 30 min |
 | 2 | [Instalar opensoma](02-instalar-opensoma.md) | El instalador de opensoma (motor y panel) y los packs | 10 min |
-| 3 | [Instalar los agentes](03-agentes.md) | Claude Code, Codex, Cursor, OpenCode, Kiro, Kilo Code, CodeBuddy, Qoder y GitHub Copilot: instalar e iniciar sesión | 30 min |
+| 3 | [Instalar los agentes](03-agentes.md) | Claude Code, Codex, Cursor, OpenCode, Kiro, Kilo Code, CodeBuddy, Qoder, GitHub Copilot, Antigravity CLI, Qwen Code, Mistral Vibe y MiMo Code: instalar e iniciar sesión | 30 min |
 | 4 | [Ollama y modelos locales (opcional)](04-ollama-modelos-locales.md) | Modelos gratis y privados en la placa de video | 30 min (más la descarga) |
 | 5 | [El equipo backend (pack java-v8.4)](05-equipo-backend.md) | Qué agente usa qué, y por qué | 10 min de lectura |
 | 6 | [Prueba paso a paso](06-prueba.md) | Proyecto real, primera corrida y qué medir | 1 a 3 horas |
 | 7 | [Problemas frecuentes](07-problemas.md) | Si algo no anda | — |
 | 8 | [Publicar el puente del celular](08-celular-puente.md) | Tu puente en Cloudflare (gratis) para usar opensoma desde el celular | 10 min |
 | 9 | [Probar la app del celular](09-celular-app.md) | Emulador de Android desde VS Code, tu celular con Expo Go, y el APK | 30 a 60 min |
-| 10 | [Cambiar de cuenta en cada herramienta](10-cambiar-de-cuenta.md) | Entrar con otro mail en Claude Code, Codex, Cursor, Kiro, Copilot y OpenCode para usar su cupo | 5 min |
+| 10 | [Cambiar de cuenta en cada herramienta](10-cambiar-de-cuenta.md) | Entrar con otro mail en cada herramienta (Claude Code, Codex, Cursor, Kiro, Copilot, OpenCode, Kilo Code, CodeBuddy, Qoder, Gemini CLI, Antigravity, Qwen Code, Mistral Vibe y MiMo Code) para usar su cupo | 5 min |
 | 11 | [Ejemplo completo: Meridian](11-ejemplo-meridian.md) | Los 14 pasos para crear Meridian de cero (UX, backend, web, mobile, Docker y QA): qué equipo, qué especificación de Notion, qué diseño de Penpot y qué orden en cada uno | Un par de días de sesiones |
-| 12 | [Las pantallas de opensoma](12-pantallas.md) | Qué hay en el inicio de opensoma y en cada pantalla del panel (Avance, Memoria, Observabilidad, Oficina, Herramientas…) | 10 min de lectura |
+| 12 | [Las pantallas de opensoma](12-pantallas.md) | Qué hay en el inicio de opensoma y en cada pantalla del panel (Avance, Memoria, Observabilidad, Oficina, Pisos, Configuración…) | 10 min de lectura |
 | 13 | [Armar equipos con IA](13-armar-equipos-con-ia.md) | Que el arquitecto lea tu fuente (Notion) y tu proyecto, te proponga uno o varios equipos, los ensaye, y guardarlos como pack para otro proyecto | 20 min |
 | 14 | [Ahorro de tokens](14-ahorro-de-tokens.md) | Qué hace opensoma para que los agentes gasten menos (mapa, memoria, índice de la especificación) y cómo medirlo | 10 min de lectura |
 | 15 | [Instalar en Linux (Ubuntu)](15-instalar-en-linux.md) | Lo mismo que los documentos 1 a 3, en Ubuntu: requisitos, el instalador (`.deb` o `.AppImage`), las herramientas de IA y un proyecto de prueba | 30 min |
 | 16 | [Vincular tus PCs (los pisos)](16-vincular-pcs.md) | Preparar el puente publicado (una vez) y entrar con tu cuenta en cada PC para mirar las sesiones de las otras: Otros pisos y el selector Piso de la Oficina. Con un guion para demos | 20 min |
 
 **Integraciones de los agentes** (Notion, GitHub, Google, redes sociales, n8n…): un documento por cada una en
-[docs/es/integrations](../integraciones/README.md).
+[docs/es/integraciones](../integraciones/README.md).
 
 ## Lo que vas a necesitar
 
@@ -65,8 +65,8 @@ Seguilos en orden. Cada uno termina con una **verificación**: no pases al sigui
 | Cuenta | Plan | Costo | La usa |
 |---|---|---|---|
 | Claude (claude.ai) | Pro | USD 20/mes | Claude Code: desarrolladores |
-| ChatGPT (chatgpt.com) | Plus | USD 20/mes | Codex: tech lead y tester |
-| Kiro (kiro.dev) | Free | Gratis (50 créditos/mes) | Analista y arquitecto |
+| ChatGPT (chatgpt.com) | Plus | USD 20/mes | Codex: tech lead, tester y DevOps |
+| Kiro (kiro.dev) | Free | Gratis (50 créditos/mes) | Solo en la variante `backend-java-kiro` |
 | Cursor | La de la empresa | Sin costo para vos | Reviewer |
 | Notion | La que tenga la especificación | — | El analista lee la especificación |
 | GitHub | La tuya | Gratis | Clonar el proyecto de prueba |

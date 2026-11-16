@@ -723,7 +723,7 @@ quota before its turn.
 | Event | Flow | Today |
 |--------|-------|-----|
 | *(not events: the session's state on entering, `POST /api/runs` to start)* | FA | ✅ it puts itself in the state on its own; «Nueva sesión» if there is none |
-| *(session actions: `resume`, `stop`, `approve`, `reject`, `guide`, `skip`, `role`, `retry_start` and `POST /api/questions`)* | FR | ✅ «Cómo seguir», in the panel and on the phone |
+| *(session actions: `resume`, `stop`, `approve`, `reject`, `guide`, `skip`, `role`, `retry_start` and `POST /api/questions`)* | FR | ✅ «Cómo seguir», in the panel and on the phone (`retry_start`, only in the panel) |
 | `run_started`, `pr_review_loaded` | F1 | ✅ You come in and leave the order (and its cubes) on the table |
 | `step_started` (planning role) / `step_finished` | F2, F6 | ✅ it works at its workstation, passes its plan; the terminal shows each step; a parallel copy arrives through the teleporter |
 | `task` (pending / running / done / blocked) | F3, F5, F14 | ✅ the whiteboard, take and carry the cube; when closed, bits of paper and the cleaning robot |

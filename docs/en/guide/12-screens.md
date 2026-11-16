@@ -11,6 +11,8 @@ the background.
 
 When you open opensoma you see a dashboard with **all the projects** at once:
 
+- Top right: **Abrir carpeta…** (Open folder…: a project you already have), **Nuevo proyecto…** (New project…: you
+  choose or create a folder and opensoma prepares it), **Vincular celular…** (Link phone…) and **Idioma** (Language).
 - **Filters** at the top: period (7, 30 or 90 days, or all), projects and tools.
 - **Indicators** (projects, sessions, tasks, tokens, time and errors), with **how much they changed** against the
   previous period of the same length (in green or red when going up is good or bad; with **Todo** (All) there is nothing
@@ -27,7 +29,8 @@ When you open opensoma you see a dashboard with **all the projects** at once:
   Click one and it opens in that PC's **Oficina** (Office), to watch it. To link them, sign in with the same email on
   each PC (a project → Configuración → **Mobile** → **Tu cuenta de opensoma**, Your opensoma account); while there is
   none, the card says how. From another PC **you only watch**: approving, answering or
-  chatting is done on that PC or from the phone.
+  chatting is done on that PC or from the phone (from **Pisos**, Floors, you can approve, request changes, stop and
+  resume).
 - **Uso de los planes** (Plan usage): how much is left of each plan (Claude, Codex, Kiro…) and, at the current pace,
   **at what time it runs out** (it warns at the top if one runs out of usage before it renews). The quota is yours, not a
   project's: that is why it is here. opensoma measures it when a session step runs with that tool: if a window already
@@ -50,25 +53,27 @@ The phone app has the same home (see [9](09-mobile-app.md)).
 | Screen | What for |
 |----------|----------|
 | **Inicio** (Home) | The project's summary: usage, recent sessions |
-| **Sesiones** (Sessions) | Give an order (the specification can be a Notion link, pasted text or one or several files: with **Elegir archivos…** (Choose files…) you look for them in your folders and drives, and what is outside the project is copied to `specs/fuentes/`), watch each session live (team, tasks, activity), approve, ask for changes, resume. If the project has several teams, **Equipo** (Team) chooses which one works; **Parte de** (Starts from) chooses which earlier session it starts from (by default, where the project is now: that way teams are chained, see [chained sessions](../features/chained-sessions.md)). **Revisar que esté todo listo** (Check that everything is ready) checks the project, that team's tools and the connections before launching. If another finished session already worked on the specification, it tells you which one. The list goes 10 per page |
+| **Sesiones** (Sessions) | Give an order (the specification can be a Notion link, pasted text or one or several files: with **Elegir archivos…** (Choose files…) you look for them in your folders and drives, and what is outside the project is copied to `specs/fuentes/`), watch each session live (team, tasks, activity), approve, ask for changes, resume. If the project has several teams, **Equipo** (Team) chooses which one works; **Parte de** (Starts from) chooses which earlier session it starts from (by default, where the project is now: that way teams are chained, see [chained sessions](../features/chained-sessions.md)). **Revisar que esté todo listo** (Check that everything is ready) checks the project, that team's tools and the connections before launching. If another finished session already worked on the specification, it tells you which one. The list goes 10 per page. From a session you open the **Revisor de la entrega** (Delivery reviewer: the changes, with comments that go back to the team as tasks) and, in a step in progress, **Tomar el control** (Take control) to enter the agent's terminal and hand it back afterwards |
 | **Avance** (Progress) | All the sessions and their tasks in a compact list, with filters by status: what is done, what is missing, what got blocked |
 | **Especificaciones** (Specifications) | What the team has to build (`specs/`), written by the analyst |
 | **Memoria** (Memory) | The brain opensoma gives the agents, in five views. In all the drawings: the mouse wheel zooms in and out (or the **+** and **−** buttons in the corner), dragging the background moves you, dragging a node or a block moves it, **Encuadrar** (Fit) puts everything back as it was and **Pantalla completa** (Full screen) shows only that chart on the whole monitor (Esc to exit). The charts take the window's whole width and height. **Cerebro** (Brain): the project as neurons; each area glows according to how much the agents read it, connects to the ones read in the same step and shows how many notes it has; clicking it opens it inside, with its indexed files and what the team noted about it. **Arquitectura** (Architecture): the areas as blocks on a plane (in 3D or seen from above), with the height according to how much content they have; choose one to see whom it uses and who uses it, and open its files. **Explorar** (Explore): the file tree; the chosen file with what it defines (click a definition to go to its line), how many use it, how far a change reaches and how many tests are on the way, and on the side its small galaxy. **Galaxia** (Galaxy): a function, class or table in the center, who uses it and what it uses, from 1 to 3 layers; click another to center on it or open its file. **Notas** (Notes): what they learned and noted for the rest (how it builds, environment traps, decisions); you can search and delete what is no longer valid. The relations come from the text (who names what), so they also work for documents: they are a guide, not a compiler's analysis |
 | **Código** (Code) | The project's editor with terminals and comments for the team |
 | **Chat** | Talk directly with a tool (Claude Code, Codex…) without building a session |
 | **Oficina** (Office) | Your team of agents working as robots in a futuristic office, in isometric pixel art. See [The Office](#the-office) below |
+| **Pisos** (Floors) | This project on all your PCs: what each one is doing, the board they share (**El trabajo del proyecto**, The project's work), the **Marcha del proyecto** (Project progress), the **Consumo del proyecto** (Project usage), the **Integración** (Integration) of the fronts, the organization and the **Auditoría** (Audit). From here you also approve, request changes, stop or resume a session of another PC. See [16](16-link-pcs.md) |
 | **Observabilidad** (Observability) | AI usage: tokens and credits (no money), per day, tool, session, team, role and model (each table with its pager); **Rendimiento** (Performance): what a finished task costs (tokens, time and steps), in which stage usage goes, how much is **rework**, the most expensive tasks and the errors, the time per step and the fallbacks of each tool and each role; **¿Funcionan los ahorros?** (Do the savings work?): per week (per day while all the sessions are from the same week), tokens per finished task, rework, re-reads and giant outputs; each number at the top says how much it changed against the previous period of the same length (in green or red when going up is good or bad); **Uso de los planes** (Plan usage), with at what time each plan runs out at the current pace; the list of calls (25 per page), **Lecturas de archivos** (File reads: how much the agents re-read) and **Salidas gigantes** (Giant outputs: commands that returned too much text to them); see [14](14-token-saving.md) |
 | **Equipos** (Teams) | The installed teams (choose the default, edit, remove) and the ready-made teams from the packs to add |
 | **Equipos → editar (Armar equipo)** (Teams → edit, Build team) | The team's stages one below the other, numbered in the order of the work (Planificación, Por cada tarea, Cierre, Entrega: Planning, Per task, Closing, Delivery), with the agents in compact cards: who it is, in which tool and with which model it runs (changed right there), its fallback and what it inherits. In **Por cada tarea** the ones that **do the tasks** are separated from the ones that **review them afterwards**. Agents of the same family (redactor-1 … redactor-8) go together in a group with its summary (how many and in which tools); from 4 on it starts folded: each one is seen as a small chip you click to edit it, and **Ver uno por uno** (See one by one) unfolds the cards. On the right, integrations, packs, and quality and limits |
 | **Armar con IA** (Build with AI) | Have an agent propose one or several teams to you (see [13](13-build-teams-with-ai.md)) |
-| **Herramientas** (Tools) | Installed AI tools, their session, the account they use and their models |
-| **Proyecto → Packs** (Project → Packs) | The project's packs (their copy stays in `.opensoma/packs/`): **Importar pack** (Import pack: a `.zip` with agents, skills, rules and teams; the pack's team stays installed and compiled; it accepts old packs, with `.opencode/` inside), edit them and export them to `.zip`. The lists of agents, skills and rules go 20 per page |
-| **Configuración** (Settings) | Keys (encrypted), integrations (Notion, GitHub…), consoles, phone; in **Apariencia** (Appearance), the theme, the density and the **language** |
+| **Configuración → Herramientas de IA** (Settings → AI tools) | The installed AI tools, whether they are signed in and which account they use; from there you install them and sign in. Each one's models are seen on opensoma's home screen, clicking the tool |
+| **Proyecto → Packs** (Project → Packs) | The project's packs (their copy stays in `.opensoma/packs/`): **Importar pack** (Import pack: a `.zip` with agents, skills, rules and teams; the pack's team stays installed and compiled; it accepts old packs, with `.opencode/` inside), edit them and export them to `.zip`. The lists of agents, skills and rules go 25 per page |
+| **Proyecto → Plantillas** (Project → Templates) | The base files the agents use so they do not start from scratch: see, create, edit and delete them, and which skills or agents they are assigned to (see [5.7](05-backend-team.md#57-templates)) |
+| **Configuración** (Settings) | **Herramientas de IA** (AI tools: installed, session and account), **Consolas** (Consoles), **Integraciones** (Integrations: Notion, GitHub…), **Claves** (Keys, encrypted), **Mobile** (the phone and your opensoma account); in **Apariencia** (Appearance), the theme, the density and the **language** |
 
 Each card loads on its own and shows a spinning icon meanwhile (for example, **Herramientas de IA** (AI tools) may take a
 few seconds the first time: it asks each tool which account it uses). While it loads you can keep using the rest of the
-screen and change screens. Afterwards it remembers the result for a minute; to see it instantly, **Bienvenida → Volver
-a revisar** (Welcome → Check again).
+screen and change screens. Afterwards it remembers the result for a minute; to see it instantly,
+**Configuración → Herramientas de IA → Volver a revisar** (Settings → AI tools → Check again).
 
 ## Change the language
 
@@ -82,7 +87,7 @@ follows the system language) from any of these places:
 Once English is on, those same places show in English. What you are looking at and the window menu change right
 away. Desktop and phone notices also come in that language.
 
-The whole panel and opensoma switch to the chosen language; for now the Office game labels, the phone app and some texts the engine builds (for example, each tool's notes) are still in Spanish. The language the agents of a team work in is a
+The whole panel and opensoma switch to the chosen language; for now the phone app and some texts the engine builds (for example, each tool's notes) are still in Spanish. The language the agents of a team work in is a
 different thing and doesn't change with this.
 
 ## The Office
@@ -292,7 +297,7 @@ and delivery):
   whiteboard, the screens and the end of level, but you do not approve, answer or chat (that, on that PC or from the
   phone).
 - At the top you choose the session (or **＋ Nueva sesión**) and what to watch: **En vivo** (Live: how it is now and
-  what is happening), **Repetir sesión** (Replay session: from the beginning, with its pace compressed, ×1 or ×3) or
+  what is happening), **Repetir** (Replay: the session from the beginning, with its pace compressed, ×1 or ×3) or
   **Demo** (an invented team, to show opensoma without a project; with **Equipo grande**, Large team, about 50 agents,
   to see how the camera moves through the office and the minimap; with **Varias oficinas**, Several offices, a
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,

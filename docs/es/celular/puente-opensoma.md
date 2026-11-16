@@ -153,7 +153,10 @@ un **puente** en internet al que se conectan los dos.
    Un celular puede vincular **varias PCs**: cada una le da su propio token (en la app, **PCs → Vincular otra PC**).
 2. opensoma le pide un código al puente (`pedir-codigo` por el WebSocket): 8 caracteres, 10 minutos, un solo uso,
    5 intentos.
-3. El QR contiene `{"v":1,"u":"<puente>","p":"<id de PC>","c":"<código>"}`.
+3. El QR contiene
+   `{"v":1,"u":"<puente>","p":"<id de PC>","c":"<código>","k":"<clave pública de la PC>","s":"<secreto de un solo uso>"}`.
+   `k` y `s` van solo si la PC tiene claves (3.7 quinquies). Hoy los lleva el QR de **Mobile**; el del inicio
+   todavía no, así que un celular vinculado desde ahí queda con la clave **fija**, no **comprobada**.
 4. La app lo escanea, o le pegás el texto, y llama `POST /celular/vincular?pc=<id> { codigo }`. Recibe su token
    igual que en 3.3.
 
@@ -231,7 +234,7 @@ Desde el celular no se puede elegir una ruta ni crear nada fuera de esa carpeta 
   sin reabrir nada.
 - Los logos son los mismos de opensoma, en PNG: `node assets/tools/generate.mjs` (desde `mobile/app`) los vuelve
   a generar con la lista del catálogo (`src/constants/tool-icons.ts` y `tool-catalog.ts`). Correlo al sumar una
-  herramienta al catálogo o un logo a `desktop/ui/herramientas`.
+  herramienta al catálogo o un logo a `desktop/ui/tools`.
 
 ### 3.6 Avisos push
 
@@ -241,7 +244,9 @@ Desde el celular no se puede elegir una ruta ni crear nada fuera de esa carpeta 
    - una consulta de un agente;
    - el fin de una corrida;
    - una herramienta sin sesión o colgada;
-   - el equipo esperando que se renueve el uso de las herramientas.
+   - el equipo esperando que se renueve el uso de las herramientas;
+   - consumo muy alto de una tarea o de la sesión;
+   - un rol sin novedades hace varios minutos (puede estar trabado).
 2. Muestra el aviso en el escritorio y además lo manda al puente (`aviso`).
 3. El PcHub lo manda a **Expo Push** para cada celular vinculado que tenga un token de avisos.
 4. Expo lo entrega al celular (en Android, por medio de FCM). Tocar el aviso pasa a ese proyecto y abre esa corrida
@@ -346,7 +351,7 @@ El código está en `desktop/lib/e2e.cjs` y `mobile/app/src/lib/e2e.ts` (el mism
 | Desvincular una PC | App → Más → Desvincular (la que se mira) o **PCs → ✕** | El celular le pide al puente de esa PC que borre su token (`/celular/desvincular`). Las otras PCs siguen vinculadas |
 | Cambiar de PC | App → **PCs** o Más → Cambiar de PC | Pasa a mirar otra de las PCs vinculadas. No borra nada: todas siguen mandando avisos |
 | Vincular otra PC | App → **PCs → Vincular otra PC** | QR o cuenta, como la primera vez. Se suma a la lista |
-| Salir de la cuenta | App → elegir PC → Salir de la cuenta | Se borra la sesión de la cuenta en el celular |
+| Salir de la cuenta | App → **Elegí tu PC** → **Salir** | Se borra la sesión de la cuenta en el celular |
 | Cerrar sesión | opensoma → Mobile | La PC deja la cuenta: los celulares de la cuenta ya no la ven en la lista |
 
 ---
@@ -380,6 +385,10 @@ Está en `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/runs`, `/api/runs/<id>` | Ver corridas |
 | GET | `/api/team`, `/api/onboarding`, `/api/tools/limits`, `/api/board`, `/api/project` | Equipo, estado, herramientas, tablero |
 | GET | `/api/teams` | Equipos instalados, para elegir con cuál trabajar en una orden nueva (instalar o quitar equipos, solo desde la PC) |
+| GET | `/api/shared-board` | El tablero del proyecto y sus costos (solo verlo) |
+| GET | `/api/tools`, `/api/tools/flows` | Integraciones de cada agente y si están conectadas (sin claves) |
+| GET | `/api/attachments/<id>?ancho=N` | Un adjunto de un chat, achicado (sin `ancho` no se puede) |
+| GET | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>`, `/api/runs/<id>/cards` | Chat con un agente de la sesión (Oficina) y las cartas de los agentes |
 | GET | `/api/architect`, `/api/architect/<id>` | Propuestas del arquitecto |
 | GET | `/api/questions` | Consultas pendientes |
 | GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats con las herramientas de la PC |
@@ -387,16 +396,23 @@ Está en `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/mobile/summary` | Consumo de IA (30 días, por día y herramienta), sesiones y tareas de todos los proyectos recientes: el mismo resumen del tablero de inicio de opensoma (lo contesta opensoma, con `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | Consumo de IA del proyecto o de una sesión (`&sesiones=<id>`), con filtros de fecha. Solo con `pagina`: la lista de llamadas viene de a 25 (sin ella vendrían todas y no entran en un mensaje del puente) |
 | POST | `/api/runs` | Orden nueva, con `team` (equipo), `from` (sesión de la que parte) y `spec`. Una especificación de archivos solo puede ser de **adentro del proyecto** (rutas relativas, sin `..`): así nadie con el celular vinculado lee otros archivos de la PC |
-| POST | `/api/runs/<id>` con `action`: `approve`, `reject`, `resume`, `stop` | Aprobar, pedir cambios, retomar, detener |
+| POST | `/api/runs/<id>` con `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Aprobar, pedir cambios, retomar, detener, dar una indicación, saltear una tarea, cambiar la herramienta de un rol para esa sesión |
+| POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` con `action`: `send`, `retry` | Empezar el chat con un agente de la sesión, escribirle o reintentar |
+| POST | `/api/attachments` | Subir un adjunto del chat, en partes |
 | POST | `/api/architect` | Nueva propuesta |
 | POST | `/api/architect/<id>` con `action`: `changes`, `retry`, `install` | Pedir cambios, reintentar, instalar |
 | POST | `/api/questions` | Responder una consulta |
 | POST | `/api/mobile/projects` | Proyecto nuevo: solo el nombre (lo contesta opensoma) |
 | POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Empezar un chat con una herramienta y escribirle |
+| DELETE | `/api/runs/<id>` | Eliminar una sesión (nunca con `?rama=`: la rama de git solo se borra desde la PC) |
+| DELETE | `/api/agent-chats/<id>` | Eliminar un chat con una herramienta |
 
 Cualquiera de estas rutas puede llevar `?proyecto=<id>` para otro proyecto reciente (sección 3.5 bis).
 
-Todo lo demás responde **403**. Por ejemplo: el Revisor, los archivos, las terminales, las claves, abrir carpetas o
+`/api/runs/published` (el relevo entre PCs) y una orden con `projectTask` (una tarea del proyecto) no se pueden pedir
+desde el celular.
+
+Cualquier otro método o ruta responde **403**. Por ejemplo: el Revisor, los archivos, las terminales, las claves, abrir carpetas o
 tomar el control de un paso.
 
 ### CORS
@@ -598,8 +614,8 @@ Dirección base: `https://opensoma-puente.opensoma-app.workers.dev`
 
 | Ruta | Autenticación | Cuerpo | Respuesta |
 |---|---|---|---|
-| `POST /celular/vincular?pc=ID` | — (código QR) | `{ codigo, nombre, push? }` | `{ token, celular, pc, proyecto }` |
-| `GET /celular/estado?pc=ID` | `Bearer <token del celular>` | — | `{ enLinea, pc, proyecto, celular }` |
+| `POST /celular/vincular?pc=ID` | — (código QR) | `{ codigo, nombre, push?, clave?, firma? }` | `{ token, celular, pc, proyecto, clavePc }` |
+| `GET /celular/estado?pc=ID` | `Bearer <token del celular>` | — | `{ enLinea, pc, proyecto, celular, clavePc? }` |
 | `POST /celular/pedido?pc=ID` | `Bearer <token del celular>` | `{ metodo, ruta, cuerpo? }` | La respuesta del panel de opensoma |
 | `POST /celular/push?pc=ID` | `Bearer <token del celular>` | `{ push }` | `{ ok }`: a dónde mandar los avisos |
 | `POST /celular/desvincular?pc=ID` | `Bearer <token del celular>` | — | `{ ok }`: borra su token |
@@ -621,8 +637,10 @@ Dirección base: `https://opensoma-puente.opensoma-app.workers.dev`
 
 ### Internas (solo entre objetos; desde afuera responden 404)
 
-`/interno/info`, `/interno/reclamar`, `/interno/soltar`, `/interno/celular`. Las usa la Cuenta para hablar con el
-PcHub de cada PC.
+En el PcHub: `/interno/info`, `/interno/reclamar`, `/interno/soltar`, `/interno/celular`, `/interno/avisar`. En la
+Cuenta: `/interno/org`, `/interno/pcs`, `/interno/org-unir`, `/interno/org-dejar`, `/interno/org-miembro`,
+`/interno/org-quitar`, `/interno/vincular-miembro`, `/interno/novedad`. Las usan la Cuenta y el PcHub para hablar
+entre sí.
 
 ### Errores comunes
 
@@ -631,7 +649,10 @@ PcHub de cada PC.
 | 400 | Falta un dato o es inválido |
 | 401 | Token, sesión, secreto o código incorrecto o vencido |
 | 403 | No permitido (por la lista cerrada de opensoma, o una PC que no es de tu cuenta) |
+| 404 | Ruta desconocida, o ese proyecto ya no está entre los recientes |
+| 409 | Ya estaba hecho o choca: clave ya puesta, pedido repetido, cuenta que ya está en una organización |
 | 410 | El código venció: hay que pedir otro |
+| 426 | Ese vínculo va cifrado: actualizá la app o vinculá de nuevo |
 | 429 | Demasiados intentos o envíos |
 | 502 | No se pudo mandar el email (por ejemplo, falta `RESEND_API_KEY`) |
 | 503 | La PC no está conectada (opensoma cerrado) |
@@ -698,6 +719,7 @@ opensoma/
 │           │   ├── run/[id].tsx        una sesión en vivo: aprobar, consultas, tareas, actividad, informe
 │           │   ├── run/agent.tsx       lo que hizo un agente de la sesión
 │           │   ├── office.tsx          la Oficina (el mismo juego de opensoma, en src/office/)
+│           │   ├── floors.tsx          los pisos: las otras PCs de la cuenta y de la organización
 │           │   ├── consumption/index.tsx   consumo de IA del proyecto o de una sesión
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx propuestas y nueva propuesta
@@ -720,6 +742,8 @@ opensoma/
 │               ├── account.ts          cuenta: pedir código, entrar, listar PCs, vincular, salir
 │               ├── link.ts             vínculos con varias PCs (guardados cifrados) y vinculación por QR
 │               ├── api.ts              pedidos al panel a través del puente
+│               ├── e2e.ts              cifrado de punta a punta (mismo formato que desktop/lib/e2e.cjs)
+│               ├── attachments.ts, floors.ts  adjuntos de los chats; los pisos (otras PCs)
 │               ├── session.tsx         las PCs vinculadas, cuál se mira y el proyecto elegido en cada una
 │               ├── push.ts             registrar los avisos push y mandar el token al puente de cada PC
 │               ├── expo-go.ts          detecta Expo Go (ahí no se cargan las notificaciones)
@@ -736,8 +760,14 @@ opensoma/
 │   ├── ui/home.html                    inicio de opensoma: «Vincular celular…» (QR sin abrir un proyecto)
 │   ├── lib/mobile.cjs                  el conector: WebSocket al puente, lista cerrada, pedidos al panel,
 │   │                                   avisos, código QR, entrar y salir de la cuenta
+│   ├── lib/mobile-identity.cjs         la identidad de la PC ante el puente (movil.json); si no se puede leer,
+│   │                                   arranca con una nueva
+│   ├── lib/e2e.cjs                     cifrado de punta a punta (mismo formato que mobile/app/src/lib/e2e.ts)
+│   ├── lib/project-panels.cjs          los paneles en segundo plano de los otros proyectos
+│   ├── lib/new-project.cjs             proyecto nuevo desde el celular (solo el nombre)
 │   ├── lib/run-watch.cjs               qué avisar de las corridas (aprobaciones, consultas, fin…)
-│   └── test/mobile.test.cjs            pruebas del conector con un puente local
+│   └── test/                           mobile.test.cjs (el conector con un puente local), e2e.test.cjs,
+│                                       mobile-floors.test.cjs, mobile-identity.test.cjs
 │
 ├── panel/src/                          ← el panel (Next.js)
 │   ├── app/(app)/phone/page.tsx        la pantalla Mobile
@@ -841,7 +871,7 @@ otro puerto y lo apaga al terminar.
 | **"Pediste muchos códigos"** | Límite de 5 envíos por hora por email: esperá |
 | **"El código venció"** o **"Demasiados intentos"** | Pedí uno nuevo |
 | **opensoma dice "Sin conexión · Se cortó la conexión con el puente"** y el celular no carga (en el log del puente: *Exceeded allowed duration in Durable Objects free tier*; por fuera, `error code: 1101`) | El puente se quedó sin el tiempo diario del plan gratis de Cloudflare. Pasaba con versiones viejas del puente, que dejaban despierta la conexión de cada opensoma todo el día. Publicá el puente nuevo (`npm run deploy` en `mobile/bridge`). El cupo vuelve a las 00:00 UTC (21:00 en Argentina); antes, solo con el plan pago de Workers |
-| **"Secreto de la PC inválido"** | Esa PC ya se registró con otro secreto (por ejemplo, se copió `movil.json` de otra PC). Borrá `movil.json` en la carpeta de datos de opensoma: se crea otro id |
+| **"Secreto de la PC inválido"** | Esa PC ya se registró con otro secreto (por ejemplo, se copió `movil.json` de otra PC). Borrá `movil.json` en la carpeta de datos de opensoma: se crea otro id. Si `movil.json` no se puede descifrar (otra instalación, otro llavero en Linux), opensoma lo guarda solo como `movil.viejo-<fecha>.json` y arranca con una identidad nueva: hay que vincular de nuevo |
 | La app dice **"La PC no está conectada"** | opensoma cerrado, la PC suspendida o sin internet. Abrí opensoma: se reconecta solo |
 | La app no muestra **ninguna PC** después de entrar | En opensoma no se entró con el mismo email, o se cerró sesión. opensoma → Mobile → entrá → en la app tocá **Actualizar** |
 | En la app, **"Tu sesión venció"** | Se cerró la sesión (o se borró la cuenta en el puente): volvé a entrar con el email |

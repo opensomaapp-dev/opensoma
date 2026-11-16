@@ -23,7 +23,7 @@ proyectos y espacios a los que vos tenés acceso. Funciona con **Atlassian Cloud
 
 ## 1. Conectar
 
-1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Jira y Confluence** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Desarrollo y documentación** → **Jira y Confluence** → **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 3. **Conectar con Jira y Confluence** → se abre Atlassian en tu navegador → entrá → elegí el **sitio**
    (`tuempresa.atlassian.net`) → **Aceptar**.

@@ -58,8 +58,8 @@ Como referencia, en un programa real con el equipo Java la planificación (anali
 
 - Si un rol trabaja con **Kilo Code** sin modelo elegido, Kilo sortea un modelo gratis en cada paso y algunos fallan o
   no usan caché (en H7, H8 y H9 del roadmap de ejemplo, uno de los tres roles de planificación falló o gastó 200–620k
-  por eso). En **Armar equipo**, en el rol, **Cambiar** → elegí un modelo fijo: `reflection/beam-free` anduvo en todos
-  sus pasos.
+  por eso). En **Equipos → Editar equipo**, en la tarjeta del rol, elegí un modelo fijo en **Modelo** (o, solo para una
+  sesión, **Cambiar** en el tablero de la sesión): `reflection/beam-free` anduvo en todos sus pasos.
 
 - Mantené la **Memoria** limpia: borrá lo que ya no vale (una decisión que cambió).
 - Escribí especificaciones con **títulos** (`##`): el índice usa esos títulos para que el agente lea solo la sección

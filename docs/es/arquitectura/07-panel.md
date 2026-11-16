@@ -17,7 +17,7 @@ navegador
         │ HTTP /api/...
   app/api/<recurso>/route.ts   rutas: validan (zod), llaman a lib/fs y devuelven JSON (errorResponse)
         │
-  lib/fs/*-fs.ts               servidor: lee/escribe el proyecto; reutiliza el motor con  @opensoma/* → ../src/*
+  lib/fs/*-fs.ts               servidor: lee/escribe el proyecto; reutiliza el motor con  @opensoma/* → ../engine/src/*
         │
   engine/src/ (motor de opensoma)     loadTeam, collectConsumption, requestChanges, …
 ```
@@ -26,8 +26,13 @@ navegador
   `import { collectConsumption } from "@opensoma/run/observability.mjs"`). `turbopack.root` apunta a la raíz del
   repo para que eso funcione.
 - `getProjectRoot()` (`lib/fs/packs-fs.ts`) = `SKILLFORGE_PROJECT_ROOT` (lo pasa opensoma) o el directorio actual.
-- [`src/proxy.ts`](../../../panel/src/proxy.ts): solo acepta pedidos con `Host` local y `Origin` local
-  (corta DNS rebinding y CSRF: otra web no puede hacer POST al panel).
+- [`src/proxy.ts`](../../../panel/src/proxy.ts) protege `/api/*` con las reglas de `lib/request-guard.ts`: `Host` local
+  (corta el DNS rebinding), `Origin` igual al del panel **con su puerto** (otra web, u otra página servida en la misma
+  PC, no puede pedirle nada), nada con `Sec-Fetch-Site` `cross-site` o `same-site` y, cuando lo levanta opensoma, la
+  credencial de ese arranque en el encabezado `x-opensoma-token` (`lib/panel-token.ts`: opensoma la pasa en
+  `OPENSOMA_PANEL_TOKEN`, se lee una vez y se saca del entorno para que no la hereden los agentes). La única excepción
+  es la vuelta del login OAuth (`GET /api/tools/oauth/callback`), que solo necesita el `Host` local. Con `next dev`,
+  sin opensoma, la credencial no se exige.
 
 ## Rutas (`src/app/`)
 
@@ -55,11 +60,16 @@ app/
                                     lecturas de archivos (cuánto releen los agentes)
   (app)/office                      la Oficina: el equipo de una sesión como una oficina en pixel art (ver «La
                                     Oficina» y el doc 16)
-  (app)/tools                       herramientas instaladas, modelos y límites
-  (app)/phone                       conectar el celular
+  (app)/floors                      Pisos: este proyecto en todas las PCs de la cuenta (components/floors/: el edificio,
+                                    el tablero compartido, costos, la marcha, organización, auditoría; ver doc 18)
+  (app)/tools                       dirección vieja: redirige a /integrations (Configuración → Integraciones)
+  (app)/phone                       dirección vieja: redirige a /mobile (Configuración → Mobile, conectar el celular)
   (app)/(config)/…                  Configuración con pestañas: settings, keys, integrations, consoles, mobile, welcome
   (app)/(project)/…                 Proyecto con pestañas: packs, templates
-  api/…                             una carpeta por recurso (runs, team, teams, board, specs, code, observability, …)
+  mini                              la oficina de una sesión sola, sin menú ni barra (?run=<id>): la muestra el inicio
+                                    de opensoma en su ventanita (va fuera de (app))
+  api/…                             una carpeta por recurso (runs, team, teams, board, shared-board, audit, specs, code,
+                                    observability, …)
 ```
 
 Los grupos `(config)` y `(project)` no cambian la URL: comparten un `layout.tsx` con `SectionTabs`.
@@ -67,8 +77,8 @@ Los grupos `(config)` y `(project)` no cambian la URL: comparten un `layout.tsx`
 ## Menú
 
 [`components/layout/Sidebar.tsx`](../../../panel/src/components/layout/Sidebar.tsx): grupos **Inicio · TRABAJO**
-(Sesiones, Avance, Especificaciones, Memoria, Código, Chat, Observabilidad, Oficina) **· EQUIPOS** (Equipos, Armar con IA,
-Proyecto) **· Configuración**. Cada ítem tiene su función `match(pathname)` para marcarse activo.
+(Sesiones, Avance, Especificaciones, Memoria, Código, Chat, Observabilidad, Oficina, Pisos) **· EQUIPOS** (Equipos,
+Armar con IA, Proyecto) **· Configuración**. Cada ítem tiene su función `match(pathname)` para marcarse activo.
 
 ## La Oficina
 
@@ -117,8 +127,8 @@ aparecen solas con un brillo (`postCard`); la plaquita de la herramienta aparece
 después de los eventos del mismo lote (un item `sync` al final de la cola). Si la primera lectura no trae estado (la sesión recién lanzada todavía no escribió `state.json`, o se leyó justo mientras se escribía), espera y vuelve a leer avisando `waiting` (la pantalla de carga, `Loading.tsx`, dice «Arrancando la sesión»); solo si la sesión no pudo arrancar (`startFailed`) muestra el error. El pizarrón lleva las tareas del equipo (`state.tasks`) y las del cierre (`state.closeTaskInfo`), como el tablero de Sesiones. Al salir de la pantalla, `source.ts` guarda el mundo de esa sesión (en memoria y en `localStorage`, `opensoma.oficina.<id>`, cada 3 s y al salir; vence a las 6 h) con el último evento animado; al volver lo retoma y lee solo lo nuevo (si la orden leída no coincide, se arma de cero). Con la sesión detenida o frenada, los robots sin trabajo no se van a sus bases, y el paso que estaba en curso se da por cortado (`cutSteps`: opensoma no escribe su `step_finished` y lo rehace al retomar, a veces con el mismo número y otro rol), así su robot no queda trabajando para siempre. Al abrir en vivo, la historia se aplica de una salvo lo del último minuto (`RECENT_MS`), que se anima: con la sesión recién lanzada se ve a Vos entrar con la orden. La consola (`Console.tsx`) usa `ActivityFeed` (exportado de `RunLive.tsx`, con `bare`) y `ExchangesList` (de `ExchangesDialog.tsx`), y lee con `useRunStream`, como la sesión. La pantalla (`OficinaPage`) decide qué
 mostrar al entrar (FA): la sesión trabajando, la última si quedó frenada o esperándote, o `NuevaSesion` (el formulario
 `components/runs/NewRunForm.tsx`, el mismo de Sesiones, con el equipo descansando atrás); `NextSteps.tsx` es la barra
-y la ventana de FR, con los mismos componentes de la sesión (`GatePanel`, `PersonQuestions`, `RecoveryPanel`,
-`ResumeButton`, `StopButton`, exportados de `RunLive.tsx`; cuando una acción sale bien, `onActed` cierra la ventana y la
+y la ventana de FR, con los mismos componentes de la sesión (`GatePanel`, `ResumeButton` y `StopButton`,
+exportados de `RunLive.tsx`; `PersonQuestions` y `RecoveryPanel`, de sus archivos en `components/runs/`; cuando una acción sale bien, `onActed` cierra la ventana y la
 página pone `Cargando` en su versión `glass`, sobre el juego borroso, hasta que `world.version` sube con el evento de lo
 que elegiste o cambia lo que la sesión espera, o a los 15 s; en el celular, igual, con la escena borrosa por `blur`), y `Informe` muestra el `ENTREGA.md` (`DeliveryReport`). La
 pantalla de la sesión tiene «Ver en la Oficina» (`VerEnLaOficina`, en `components/office/ViewInOffice.tsx`). Mientras le escribís y el agente responde, la pantalla avisa al motor (`setChatting`): el
@@ -249,7 +259,7 @@ El juego tiene sus pruebas en `src/lib/office/test/` (`npm test` en `panel`, Nod
 
 | Pieza | Para qué |
 |-------|----------|
-| `components/ui/pager.tsx` | Paginador (página, total, tamaño, "cargando"). Dos formas: en el servidor con `?pagina=N` y `placeholderData` para no parpadear (Sesiones, las llamadas de Observabilidad), o en el navegador con `usePaged(lista, tamaño, seguir?)` para listas que ya llegaron enteras: vuelve a la página 1 solo si cambia la cantidad (no al refrescar los números) y `seguir` lleva a la página de una fila elegida con el teclado. Lo usan las tablas de Observabilidad (por sesión, equipo, rol, modelo, lecturas, salidas gigantes), `DataTable` (Packs: de a 20) y los diálogos de consumo y de cambios de herramienta de una sesión. **Toda tabla o lista que pueda crecer lleva paginador**, nunca un corte fijo con `slice(0, N)` |
+| `components/ui/pager.tsx` | Paginador (página, total, tamaño, "cargando"). Dos formas: en el servidor con `?pagina=N` y `placeholderData` para no parpadear (las llamadas de Observabilidad), o en el navegador con `usePaged(lista, tamaño, seguir?)` para listas que ya llegaron enteras: vuelve a la página 1 solo si cambia la cantidad (no al refrescar los números) y `seguir` lleva a la página de una fila elegida con el teclado. Sesiones corta su lista de a 10 en el navegador con el mismo `Pager`. Lo usan las tablas de Observabilidad (por sesión, equipo, rol, modelo, lecturas, salidas gigantes), `DataTable` (Packs: de a 20) y los diálogos de consumo y de cambios de herramienta de una sesión. **Toda tabla o lista que pueda crecer lleva paginador**, nunca un corte fijo con `slice(0, N)` |
 | `components/runs/RunLive.tsx` | Actividad en vivo de una sesión: cada evento del motor tiene su `case` (`tool_failed`, `tool_rescue`, `tool_limit`…). Un evento nuevo del motor se suma a `types/run.ts` y acá |
 | `components/runs/ModelSwitchesDialog.tsx` | Cambios de herramienta o modelo de una sesión, con su motivo |
 | `components/runs/SpecFilesField.tsx` | Especificación **Archivos** de la nueva orden: uno o varios archivos (el pedido y el material), guardados uno por línea en `spec.value`. **Elegir archivos…** llama a `POST /api/specs/pick`, que abre el diálogo de archivos del sistema (`native-pick-cli.cjs document`, proceso aparte con `@bindrs/rfd`, selección múltiple; solo desde localhost, porque el diálogo se abre en la PC del panel). Lo que esté fuera del proyecto se copia a `specs/fuentes/` (si ya hay otro distinto con ese nombre, le suma `-2`, `-3`…): el equipo lee cada archivo por su ruta dentro del proyecto. `startRun` (`runs-fs.ts`) valida que existan todos |
@@ -325,8 +335,8 @@ El panel está en castellano (la referencia) y en inglés, con **next-intl** sin
 cambia). `src/i18n/request.ts` decide el idioma de cada pedido: el que la persona eligió en **Configuración →
 Apariencia → Idioma** (`~/.opensoma/preferencias.json`, `idioma`: `es`, `en` o `sistema`; lo leen y guardan
 `readLanguage` / `setLanguage` de `engine/src/lib/preferences.mjs`, por `api/preferences/language`) o, con «sistema»,
-el del navegador (`Accept-Language`; dentro de opensoma es el de la PC). El layout raíz pone `<html lang>` y el
-`NextIntlClientProvider`.
+el de la PC (`serverLocale()`: el que opensoma pasa en `OPENSOMA_LOCALE` o, sin opensoma, el del proceso). El layout
+raíz pone `<html lang>` y el `NextIntlClientProvider`.
 
 - **Casi todos los textos**: `tr("Texto en castellano")` de `src/i18n/text.ts`. El castellano es la clave; el inglés
   sale de `messages/texts/en/*.json` (castellano → inglés, un archivo por área, importados en `index.ts`) y lo que
@@ -350,13 +360,16 @@ el del navegador (`Accept-Language`; dentro de opensoma es el de la PC). El layo
 - Al cambiar el idioma, Configuración lo guarda y le avisa a opensoma (`window.studio?.idiomaCambiado?.()`), que rearma
   su menú y **vuelve a levantar el panel**: lo que el servidor armó al cargar cada módulo queda en el idioma nuevo.
   Sin opensoma (`next dev`), la página se recarga.
-- Todavía en castellano: el juego de la Oficina (`lib/office/`, se copia al celular) y los textos que arma el motor
-  (lo que necesita tu atención, notas del catálogo de herramientas, mensajes de las sesiones).
+- **El juego de la Oficina** (`lib/office/`) no puede usar `tr` porque se copia al celular: sus textos van marcados con
+  «L» (``L`Me pongo con ${task}` ``; `tl(texto)` para uno que llega en una variable) y su inglés está en `EN` de
+  `engine.ts`; `test/lang.test.mjs` revisa que no falte ninguno.
+- Todavía en castellano: los textos que arma el motor (lo que necesita tu atención, notas del catálogo de
+  herramientas, mensajes de las sesiones).
 
 ## Integración con opensoma
 
-`lib/studio.ts` tipa `window.studio` (lo expone `desktop/preload.cjs`): terminales, celular, dictado, versión nueva
-del panel. El panel **siempre** tiene que funcionar sin opensoma (en el navegador, `window.studio` no existe): todo
+`lib/studio.ts` tipa `window.studio` (lo expone `desktop/preload.cjs`): terminales, celular, los pisos y la
+organización (las otras PCs), dictado, versión nueva del panel y el aviso de cambio de idioma. El panel **siempre** tiene que funcionar sin opensoma (en el navegador, `window.studio` no existe): todo
 uso va con `?.` y una alternativa.
 
 ## Agregar una pantalla (receta)

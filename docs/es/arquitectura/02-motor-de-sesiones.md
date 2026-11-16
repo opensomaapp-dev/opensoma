@@ -14,17 +14,22 @@ engine/bin/opensoma.mjs run "Agregá el alta de usuarios"
 ```
 
 y le pasa el resto por entorno: `OPENSOMA_RUN_ID`, `OPENSOMA_RUN_TEAM` (qué equipo instalado trabaja),
-`OPENSOMA_RUN_FROM` (la sesión de la que parte) y `OPENSOMA_RUN_SPEC` (la especificación: link de Notion, URL, archivos
-o texto). El ejecutor también acepta `--equipo`, `--desde` y `--spec` (las pruebas los usan); la persona nunca lo
-escribe.
+`OPENSOMA_RUN_FROM` (la sesión de la que parte), `OPENSOMA_RUN_SPEC` (la especificación: link de Notion, URL, archivos
+o texto) y `OPENSOMA_RUN_PROJECT_TASK` (la tarea del tablero del proyecto, el compartido entre PCs, que trabaja la
+sesión: arranca de lo último de la rama principal del repositorio, queda en `state.projectTask` con su tope de gasto y,
+al terminar, la da por hecha; ver `project-task.mjs` y [18](18-propuesta-varias-oficinas.md)). El ejecutor también
+acepta `--equipo`, `--desde` y `--spec` (las pruebas los usan); la persona nunca lo escribe.
 
 - Sin equipo, trabaja el predeterminado (`team.yaml`). Queda guardado en `state.team`; todo lo que después carga el
   equipo de esa sesión (revisiones, chat con un rol, observabilidad) usa `loadTeam(projectRoot, state.team)`.
-- [`src/runner/run.mjs`](../../../engine/src/runner/run.mjs) hace el *preflight* (equipo válido, herramientas instaladas y
-  con sesión, proyecto limpio) y llama a `createEngine(projectRoot).start(order, opts)`.
+- [`src/runner/run.mjs`](../../../engine/src/runner/run.mjs) hace el *preflight* (equipo válido, los datos del proyecto que
+  piden sus packs, una herramienta disponible para cada rol, los modelos de Ollama, las claves y los accesos de las
+  integraciones, y compila el equipo) y llama a `createEngine(projectRoot).start(order, opts)`. Lo que había sin
+  guardar en la carpeta no frena: queda guardado como punto de partida de la sesión.
 
-`createEngine(projectRoot, deps)` recibe dependencias inyectables (`runStep`, `createBoard`, `runVerify`, `log`):
-las pruebas reemplazan `runStep` por un falso y así prueban todo el flujo sin herramientas reales.
+`createEngine(projectRoot, deps)` recibe dependencias inyectables (`runStep`, `createBoard`, `runVerify`, `log`, y
+también `availableTools`, `sleep`, `readPreferences`, `pullRequestReview`, `onEvent`): las pruebas reemplazan `runStep`
+por un falso y así prueban todo el flujo sin herramientas reales.
 
 ## Cómo se ordena el trabajo: `planTeam(team)`
 
@@ -50,25 +55,30 @@ A partir de `stage`, `produces/consumes` y `flow` de cada rol, `planTeam` arma:
 ```
 newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  por tarea (en paralelo hasta limits.max_parallel):
                                                                   dev ─▶ tester ─▶ revisor ─▶ (changes_requested ↺ dev)
-        ─▶  verify (comando que prueba el proyecto integrado)  ─▶  close  ─▶  publish  ─▶  reporte
+                                                                  ─▶ integrar + verify
+        ─▶  close  ─▶  verificación final (verify) + reporte  ─▶  publish
 ```
 
 - `advance(state)` decide el próximo paso según el estado guardado: el motor es **reanudable** (si el proceso muere,
   `state.json` alcanza para seguir; ver `run-recovery.test.mjs`).
 - `taskPipeline` lleva cada tarea por su cadena; `arbitrate` resuelve cuando el revisor y el dev no se ponen de acuerdo.
 - `gates: [{ after: <rol> }]` frena la sesión después de ese rol hasta que la persona apruebe (`waitGate`).
-  Si el rol es de los que trabajan por tarea (un revisor, un dev), no frena en cada tarea: frena una sola vez con todo
-  terminado (`final`), antes de la entrega. El mensaje dice qué rol la pidió y, si hay roles de entrega (publicar,
-  enviar), que lo que falta es la entrega: la persona aprueba para que salga.
-- `limits`: `max_cost_usd`, `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (20),
-  `ask_person` (true).
+  Si el rol es de los que trabajan por tarea (un revisor, un dev), no frena en cada tarea: frena una sola vez. Con
+  roles de cierre, al terminar las tareas y antes del cierre (`tasks:<rol>`); sin cierre, con todo terminado y antes de
+  la entrega (`final`). El mensaje dice qué rol la pidió y, si hay roles de entrega (publicar, enviar), que lo que
+  falta es la entrega: la persona aprueba para que salga.
+- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
+  `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
+  herramientas no se paga.
 
 ## Un paso: `step(state, {role, cwd, prompt, …})`
 
-1. Revisa presupuesto y tope de pasos.
+1. Revisa los topes: el de gasto o de tokens que una persona le puso al frente del proyecto que trabaja la sesión
+   (`state.projectTask.budgetUsd` / `budgetTokens`, si lo hay) y el tope de pasos (`limits.max_steps`).
 2. Elige la herramienta: `toolChain(team, role)` = la del rol + las de respaldo (`fallback:` o `FAILOVER_ORDER`),
    filtradas por instaladas y sin límite de uso vigente (`exhaustedTools()`).
-3. Arma la carpeta `.opensoma/runs/<id>/steps/NNN-<rol>/` con `prompt.md` (de [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
+3. Arma la carpeta `.opensoma/runs/<id>/steps/NNN-<etiqueta>/` (la etiqueta es el rol en la planificación;
+   `<tarea>-<rol>`, `cierre-<rol>`, `entrega-<rol>`… en el resto) con `prompt.md` (de [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
 4. Llama a `runStep(step)` del adaptador (ver [04](04-adaptadores-de-herramientas.md)) con `onActivity` para la vista
    en vivo; la actividad va a `events.jsonl` (filtrada por `activity-filter.mjs`: no se muestra "voy a leer el prompt…").
 5. Con el resultado:
@@ -83,7 +93,16 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
    - **Rescate** (`rescue` dentro de `step`): si la cadena del rol se queda sin opciones, suma las herramientas que
      vienen andando bien en la sesión, con el modelo con el que anduvieron (cada paso guarda su `model`), y si ninguna
      anduvo, las instaladas en el orden de respaldo. Evento `tool_rescue`. Detalle en [14](14-fallas-y-recuperacion.md).
-6. Hace commit del trabajo del paso en el espacio de trabajo y registra `step_finished` con costo, créditos y duración.
+   - Límite momentáneo del proveedor → espera y reintenta con la misma (hasta 2 veces) antes de pasar a otra. Si todas
+     están sin uso y no hay rescate, espera a que se renueve la primera (`waiting_limit`).
+   - Sandbox (Codex): si no lo dejó usar Docker, ese rol sigue sin sandbox y el paso se repite; si el agente se frenó
+     por el sandbox, sigue otra herramienta del rol que no lo tenga (`tool_failed`).
+   - Modelo local (Ollama) que falla o no cierra con `RESULTADO` → sigue la herramienta de respaldo del rol, si tiene
+     (`local_escalated`).
+   - Si la persona le cambió la herramienta o el modelo a un rol con la sesión andando, su próximo paso ya va con el
+     nuevo.
+6. Registra `step_finished` con costo, créditos, tokens y duración. Después, si el rol puede escribir
+   (`access: write`), se guarda su trabajo en el espacio de trabajo (un commit por paso).
 
 Qué recibe el agente en `prompt.md` (`prompts.mjs`): la orden, la especificación (y el **índice de sus secciones**
 con rango de líneas si la tarea nombra `specs/…`), su tarea, lo que ya se sabe del proyecto (`project.yaml` + la
@@ -133,7 +152,7 @@ Antes de bloquear una tarea o la entrega, el motor intenta lo que haría un equi
   las tareas y 15 para planificar, cerrar y entregar) y se considera colgado tras `limits.idle_minutes` (10) sin
   ninguna salida. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
   con la lenta, y esa herramienta queda al final de la cadena del rol el resto de la sesión (`state.slowTools`).
-  Eventos `tool_slow` y `tool_idle`.
+  Eventos `tool_slow` y `tool_idle`. `OPENSOMA_STEP_MS` y `OPENSOMA_IDLE_MS` pisan esos topes (en milisegundos).
 - **Guardián de consolas** (Windows, [`console-guard.mjs`](../../../engine/src/run/console-guard.mjs)): si un paso empieza a
   abrir ventanas de consola (más de 3 nuevas), se corta enseguida, se cierran esas ventanas y el paso sigue con la
   siguiente herramienta del rol (como una herramienta colgada). El registro del paso y el evento `console_storm` dicen
@@ -153,6 +172,7 @@ Cada prompt termina pidiendo una línea de resultado. El motor toma la **última
 | `RESULTADO: pregunta` + `PARA: <rol>` | Necesito una definición de otro rol: el motor le pregunta y vuelve con la respuesta |
 | `RESULTADO: pregunta` + `PARA: persona` | Consulta a la persona: esa parte espera (el resto sigue). Ver `questions.mjs` |
 | `RESULTADO: bloqueado` | Nadie del equipo lo puede resolver: la tarea queda bloqueada con el motivo |
+| `RESULTADO: nada_pendiente` | Solo quien crea las tareas: todo lo que pide la orden ya está hecho; la sesión termina sin trabajo pendiente |
 
 **Los datos del proyecto salen de la especificación** (`projectFactsBlock` en `prompts.mjs`). Todo paso de
 planificación, del equipo que sea, recibe la misma indicación: lo propio del proyecto (nombres, dónde va cada cosa,
@@ -168,7 +188,8 @@ Explicación para la persona: [funcionalidades/sesiones-en-cadena.md](../funcion
 - **Una a la vez** (`activeRun`, `assertNoOtherActiveRun`): todas las sesiones usan la misma carpeta, cada una en su
   rama. `newRun`, `resume`, `approve` y `reject` cortan si otra sesión está `running` con su proceso vivo o
   `waiting_approval`. El panel hace el mismo control antes de lanzar el ejecutor interno (409) y, al mandar comentarios a una sesión
-  con otra trabajando, no la retoma (`otherWorking`).
+  con otra trabajando, no la retoma (`otherWorking`). También corta (409) si otra sesión se lanzó recién y todavía no
+  escribió su estado (`startingRun`).
 - **En cadena** (`start(order, { from })`, el panel lo pasa en `OPENSOMA_RUN_FROM`): se hace checkout de la
   rama de esa sesión y se parte de ahí (`baseBranch`). Sin `from`, si la carpeta quedó en `feature/<id>` de una
   sesión, se toma esa (antes pasaba sin decirlo).
@@ -214,7 +235,9 @@ una **ruta propia**, la lista ordenada de roles que intervienen.
 El motor no sabe de git: le pide operaciones a un proveedor.
 
 - **git**: cada sesión en su rama `feature/<id>` (`run_branch: true`), un commit por paso, tareas en paralelo en
-  *worktrees* propios y merge al terminar. `assertCleanProject` exige el proyecto sin cambios sin guardar.
+  *worktrees* propios y merge al terminar. Lo que había sin guardar al empezar se guarda solo como primer commit de la
+  sesión (`savePending`); `assertCleanProject` solo se exige al volver a la rama de una sesión (`ensureOn`: retomar,
+  aprobar, continuar otra).
 - **carpeta**: sin git. Versiones propias por hash de contenido en `.opensoma/versions/` para ver qué cambió y volver
   atrás; las tareas van de a una.
 
@@ -252,7 +275,7 @@ worktrees` dice si el equipo escribe en la carpeta del proyecto o en copias.
 
 Una persona puede **tomar el control** de un paso en curso y devolverlo:
 
-1. El panel escribe `steps/NNN/control.json` `{ action: "takeover" }`.
+1. El panel escribe `steps/NNN-<etiqueta>/control.json` `{ action: "takeover" }`.
 2. `runStep` corta la herramienta apenas conoce su id de sesión (`sessionFrom(ev)`) y escribe `handoff.json` con el
    comando interactivo equivalente (`interactiveCommand`: mismos permisos y MCP).
 3. opensoma abre una terminal con ese comando; la persona trabaja.
@@ -270,6 +293,10 @@ Herramientas que lo soportan: `HANDOFF_TOOLS` (todas las actuales).
 | `chat.mjs` | Chat con un rol del equipo de una sesión. No deja escribirle a un rol que está con un paso de la sesión (`roleBusy`: la sesión andando y un `step_started` suyo sin su `step_finished`). Antes de responder revisa la sesión iniciada **solo de la herramienta que le toca** (`usableTools([herramienta])`), y la de respaldo recién si la primera falla: revisar todas las instaladas eran varios segundos por mensaje Desde el segundo mensaje **retoma la sesión de la herramienta** (`chat.session`: con cuál y su id, que devuelve `runStep` en `sessionId`) y le manda solo lo nuevo (`followUpFor`), en vez de arrancarla de cero con toda la conversación; solo con las que retoman por id (`canResume` de `runners.mjs`, las mismas de tomar el control). Si falla al retomar y no es por el cupo ni por la cuenta, prueba una vez más de cero con todo el chat. `tool-chat.mjs` (el chat directo con una herramienta) hace lo mismo. |
 | `verify.mjs` | Corre `verify:` (ej. `mvn -q test`) sobre el proyecto integrado |
 | `stopRun`, `deleteRun` | Parar (mata el árbol de procesos) y borrar una sesión (opcionalmente su rama) |
+| `recovery.mjs` | Por qué se frenó una sesión y cómo destrabarla (ver [14](14-fallas-y-recuperacion.md)) |
+| `project-task.mjs` | La sesión atada a una tarea del tablero del proyecto (el compartido entre PCs): la recibe por entorno y la da por hecha al terminar |
+| `memory/shared.mjs → syncMemory` | En un proyecto compartido entre PCs, pone al día la memoria antes y después de la sesión |
+| `audit.mjs`, `relay.mjs`, `integrate.mjs` | Quién hizo qué, publicar una sesión y traerla en otra PC, juntar las ramas de los frentes (ver [18](18-propuesta-varias-oficinas.md)) |
 
 ## Archivos de una sesión
 
@@ -279,7 +306,13 @@ Herramientas que lo soportan: `HANDOFF_TOOLS` (todas las actuales).
   events.jsonl        un evento por línea: run_started, step_started, activity, step_finished, task_*, gate, …
   ENTREGA.md          reporte final (qué se hizo, tareas, intentos, verificación)
   consultas/          preguntas a la persona y sus respuestas
-  steps/NNN-<rol>/
+  cli.log             lo que escribe el ejecutor interno
+  launch.json         cómo se lanzó (para reintentar si no llegó a arrancar)
+  roles.json          cambios de herramienta o modelo hechos solo para esta sesión
+  chats/<chat>/       chats con los roles (conversacion.json, actividad.jsonl)
+  despachos/<n>/      sugerencias del despachador antes de enviar un pedido
+  revision-prs.md     lo pendiente de la revisión de los PRs que nombra la orden
+  steps/NNN-<etiqueta>/
     prompt.md         lo que recibió el agente
     output.log        comando + stdout + stderr completos de la herramienta
     control.json / handoff.json   tomar el control

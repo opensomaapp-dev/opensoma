@@ -210,7 +210,7 @@ It has to say `OK` (3 tests).
 
 ### 5.2 Run it from opensoma
 
-1. **Abrir proyecto** (Open project) → `~/gastos`.
+1. **Abrir carpeta…** (Open folder…) → `~/gastos`.
 2. **Equipos** (Teams): **prueba-linux** has to appear with its 4 roles.
 3. **Sesiones → Nueva sesión** (Sessions → New session):
    - **Qué hay que construir** (What has to be built): `Exportar e importar gastos en CSV y total por mes.`
@@ -252,8 +252,9 @@ tail -50 ~/.config/opensoma/logs/panel.log
 | The `.AppImage` does not open and talks about FUSE | Install `libfuse2` (22.04) or `libfuse2t64` (24.04). |
 | On opening it says `error while loading shared libraries: libasound.so.2` (or another `lib….so`) | A system library the app needs is missing. It happens on a minimal Ubuntu or on WSL with an installer older than the `.deb` requiring it. For that one: `sudo apt install -y libasound2t64` (24.04) or `libasound2` (22.04). For all of them at once: `sudo apt install -y libasound2t64 libgbm1 libdrm2 libxkbcommon0` |
 | Choose files does not open the dialog | Type the file's path in the field and click **Sumar** (Add). |
-| Claves says "En esta PC las claves quedan sin cifrar" (On this PC the keys stay unencrypted) | `secret-tool` is missing: `sudo apt install -y libsecret-tools` and open opensoma again. If it is already there, open opensoma from the desktop session (not over SSH) with the keyring unlocked. The next time you save a key, the ones that were in the file move to the keyring. |
+| Claves says "Ahora no están cifradas: opensoma no encontró el llavero de tu sesión" (They are not encrypted now: opensoma did not find your session's keyring) | `secret-tool` is missing: `sudo apt install -y libsecret-tools` and open opensoma again. If it is already there, open opensoma from the desktop session (not over SSH) with the keyring unlocked. The next time you save a key, the ones that were in the file move to the keyring. |
 | A tool shows "sin sesión" (no session) | Repeat its login (step 4) and open opensoma again. |
 | An installed tool shows "No instalada" (not installed), for example Codex | With an earlier opensoma version this happened with everything installed with `npm install -g` using nvm: update opensoma. If it persists, open a terminal and check the command works there (`codex --version`); if it does not work there either, it is not installed. Then, on the home screen, click **Actualizar** (Refresh) |
 | Opening a project goes back to the home screen | It happened with an earlier version installed with the `.deb` or the `.AppImage`: update opensoma. If it persists, the home screen shows the reason at the top ("No se pudo abrir el proyecto: …") |
 | Mobile stays on "Esperando la conexión con el puente…" (Waiting for the connection with the bridge…) and never connects | It happened with an earlier version when the PC's saved data came from another install: update opensoma (it now recovers on its own; afterwards you have to sign in to the account and link the phone again). If it persists, the screen shows the reason |
+| I installed the new version and it still fails the same way | An old version may still be installed (it was called "opensoma Studio"): remove both with `sudo apt remove -y opensoma opensoma-studio`, install the new `.deb` again (`opensoma_<version>_amd64.deb`, without "studio" in the name) and open it with `/opt/opensoma/opensoma` to be sure which one runs |

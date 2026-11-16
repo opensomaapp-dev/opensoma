@@ -75,7 +75,7 @@ Desde la raíz del repositorio. Cómo armar todo de cero: [compilar y levantar](
 ```bash
 npm run install:all                  # las dependencias de cada parte (engine, panel, desktop, mobile)
 npm run desktop                      # abre opensoma desde el código
-npm test                             # pruebas del motor, de opensoma y de la Oficina (tienen que pasar todas)
+npm test                             # pruebas del motor, de opensoma y del panel: Oficina, idiomas y pisos (tienen que pasar todas)
 cd engine && node --test test/<archivo>.test.mjs   # una prueba del motor
 cd panel && npm run lint             # lint del panel
 cd panel && npx tsc --noEmit         # tipos del panel (ignorá errores que vengan de .next*/)

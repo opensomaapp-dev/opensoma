@@ -187,7 +187,7 @@ copying folders by hand.
 >   session in progress, the team (`roles`) and its project task (`projectTask`). A PC with an earlier opensoma does
 >   not send them: only the robots that are working are shown.
 > - What comes from other PCs arrives summarized every 20 seconds: the fine detail (each step of each agent) is seen
->   on entering the floor. It is not on the phone yet.
+>   on entering the floor. On the phone it is in the Pisos (Floors) screen (`mobile/app/src/app/floors.tsx`).
 
 ### Stage 3 · Shared board (large) — done
 

@@ -15,8 +15,12 @@ conexión con el celular).
 | `lib/project-panels.cjs` | Hasta 2 paneles vivos (uno por proyecto), apaga el que queda sin uso 10 min |
 | `lib/projects.cjs`, `lib/new-project.cjs` | Recientes (`studio.json` en la carpeta de datos de la app) y proyecto nuevo |
 | `lib/terminals.cjs` | Terminales con `node-pty`: tomar el control de un paso, consola de una herramienta o de un rol, shell del editor |
-| `lib/run-watch.cjs` | Mira `events.jsonl` de las sesiones y genera avisos (aprobación pendiente, terminó, sin actividad) |
-| `lib/mobile.cjs` | Conexión con el puente del celular y lista cerrada de pedidos permitidos (ver [09](09-celular-y-puente.md)) |
+| `lib/run-watch.cjs` | Mira `events.jsonl` de las sesiones y genera avisos (consulta de un agente, aprobación pendiente, sesión terminada, fallada, bloqueada o detenida, herramienta sin sesión o colgada, consumo muy alto, sin uso en las herramientas, y un paso sin novedades hace 10 min) |
+| `lib/mobile.cjs` | Conexión con el puente: la lista cerrada del celular (`allowed()`) y la de otra PC, más corta y según el permiso (`allowedRemote()`); las otras PCs (`floors`, `floorRequest`), la organización, los avisos de que algo cambió y el cifrado de punta a punta de cada pedido (ver [09](09-celular-y-puente.md)) |
+| `lib/mobile-identity.cjs` | La identidad de la PC ante el puente (`movil.json`); si el secreto no se puede descifrar, arranca con una nueva (ver [09](09-celular-y-puente.md)) |
+| `lib/e2e.cjs` | Cifrado de punta a punta con el celular y las otras PCs (par de claves, cifrar y abrir, firma del QR, código de seguridad) |
+| `lib/quota.cjs` | Las herramientas de esta PC sin cupo ahora (lee `limits.json`), para el estado que ven las otras PCs y el celular |
+| `lib/links.cjs` | Qué direcciones son de confianza para la ventana: el panel por su origen exacto (`sameOrigin`), qué se abre afuera (`opensOutside`) y las pantallas propias (`isOwnScreen`). Ver [11](11-seguridad-y-secretos.md) |
 | `lib/agents.cjs` + `lib/agents.mjs` | Estado de las herramientas, sus modelos y el resumen de los proyectos recientes (`proyectos` → `src/run/projects-overview.mjs`: consumo de 30 días, sesiones y tareas) **en un proceso hijo** (no traba la ventana) |
 | `lib/dictation.cjs` | Dictado por voz del sistema: Windows (Win+H), macOS (`startDictation:`), Linux → mensaje |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | El idioma de opensoma por fuera del panel (menú, avisos, inicio, cargando): ver «Idioma» más abajo |
@@ -38,7 +42,9 @@ cuenta que el motor recuerda de las herramientas lentas), y la repite cada vez q
 - Se lanza con **el mismo ejecutable de Electron como Node** (`ELECTRON_RUN_AS_NODE=1`): la persona no necesita
   Node instalado.
 - `next start` si hay versión armada (rápido); si no, `next dev` mientras se arma en segundo plano.
-- Variables que recibe: `SKILLFORGE_PROJECT_ROOT` (el proyecto), puerto.
+- Variables que recibe: `SKILLFORGE_PROJECT_ROOT` (el proyecto), `OPENSOMA_STUDIO=1`, `OPENSOMA_LOCALE` (el idioma de
+  la PC, para «El de la PC») y `OPENSOMA_PANEL_TOKEN` (la credencial de la API de ese arranque: ver
+  [11](11-seguridad-y-secretos.md)). El puerto va como argumento (`-p <puerto> -H 127.0.0.1`).
 - `startRoute(panelRoot)`: abre en `/home`; si el panel armado es anterior a esa pantalla, abre en `/sessions`.
 
 ## El PATH en macOS y Linux
@@ -81,7 +87,11 @@ Cuando opensoma se actualiza (`isPanelStale`: el código es más nuevo que `.nex
 |---------|----------|
 | `terminal.*` | Abrir/escribir/redimensionar/cerrar terminales (tomar el control, consolas, shell del editor) |
 | `movil.*` | Estado y vinculación del celular, cuenta, carpeta de proyectos |
-| `pisos.{lista, pedir}` | Las otras PCs de la cuenta de opensoma y leer algo de una, solo `GET` (`studio:pisos`, `studio:piso-pedido`; el panel y el inicio). Ver [09](09-celular-y-puente.md) |
+| `pisos.{lista, pedir, operar, avisar, alCambiar}` | Las otras PCs de la cuenta y de la organización: la lista (`studio:pisos`), leer algo de una (`studio:piso-pedido`, `GET`; el panel y el inicio), pedirle que haga algo sobre una de sus sesiones (`studio:piso-operar`, solo el panel: lo de `allowedRemote`, según el permiso de quien pide), avisarles que algo cambió (`studio:piso-avisar`) y enterarse cuando otra avisa (`studio:piso-novedad`). Ver [09](09-celular-y-puente.md) |
+| `organizacion.{ver, cambiar}` | La organización de la cuenta: verla, crearla, y sumar, cambiar o quitar miembros (`studio:organizacion`, `studio:organizacion-cambiar`; solo el panel) |
+| `recent()`, `pick(title)`, `info(dir)`, `init(dir)`, `forget(dir)`, `version()` | Pantalla de inicio: recientes, elegir carpeta, estado de una carpeta, prepararla, sacarla de recientes y la versión de la app |
+| `herramientas()` | Todo el catálogo de herramientas del motor, con su logo (`studio:herramientas`) |
+| `oficinaMini(dir, runId)` | Solo el inicio: la dirección de la pantalla `/mini` de una sesión que trabaja en un proyecto reciente (`studio:oficina-mini`); opensoma levanta el panel de ese proyecto en segundo plano |
 | `dictado()` | Dictado por voz del sistema |
 | `agentesEstado()`, `modelos(tool)`, `agenteDefecto(tool, model)` | Pantalla de inicio: herramientas y agente por defecto (`~/.opensoma/preferencias.json`) |
 | `proyectosResumen()`, `planes()` | Pantalla de inicio: resumen de cada proyecto (`projects-overview.mjs`, con lo que necesita tu atención y la eficiencia) y uso de los planes con su proyección (`usage.mjs`); los dos en el proceso aparte (`lib/agents.mjs`) |
@@ -122,6 +132,10 @@ opensoma usa el mismo idioma que el panel (Configuración → Apariencia → Idi
 
 ## Pruebas
 
-`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-identity, shell-path, terminals, agents, dictation, new-project, studio, i18n).
+`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-floors, mobile-identity, e2e, links, quota, shell-path, terminals, agents, dictation, new-project, studio, i18n).
 
-Datos de la app (carpeta `userData` de Electron): `studio.json` (recientes), `movil.json` (celular), `logs/panel.log`.
+Datos de la app (carpeta `userData` de Electron): `studio.json` (recientes, la carpeta de proyectos nuevos del celular
+y si ya se mostró la bienvenida), `movil.json` (el puente propio, la identidad de la PC, la sesión de la cuenta, el par
+de claves del cifrado, las claves fijas de cada dispositivo y los tokens de visor de otras PCs; lo secreto, cifrado con
+el sistema), `logs/panel.log`. Si existe la carpeta de datos de cuando la app se llamaba «opensoma Studio» y la nueva
+no tiene datos, se muda sola al arrancar.
