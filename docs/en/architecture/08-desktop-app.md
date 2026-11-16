@@ -40,7 +40,22 @@ focus back (no more often than every 20 s) and with the **Actualizar** (Refresh)
 - Variables it receives: `SKILLFORGE_PROJECT_ROOT` (the project), port.
 - `startRoute(panelRoot)`: opens at `/home`; if the built panel is older than that screen, it opens at `/sessions`.
 
+## The PATH on macOS and Linux
+
+An app opened from the desktop menu does not get the terminal's PATH: what the profile adds only in interactive
+terminals (nvm and, with it, Node and everything installed with `npm install -g`: Codex, OpenCode, Kilo Code…) is
+missing, and those tools showed as "not installed". On startup, `lib/shell-path.cjs` asks the user's terminal for its
+PATH (`$SHELL -ilc`, without blocking the window) and adds the missing folders, plus the known ones in case the
+terminal does not answer (`~/.local/bin`, the newest nvm version, npm, pnpm, volta, bun). The panel, the sessions and
+the tool queries inherit it; the `OPENSOMA_SHELL_PATH` mark tells them it is already done. The engine does the same on
+its own if it runs without opensoma (`refreshPathFromSystem` in `engine/src/lib/system-path.mjs`).
+
 ## New panel version (without cutting the work)
+
+Only when running **from source**. The installed app ships the panel already built and without its code (`src`):
+`isPanelStale` answers no and `updatePanelInBackground` does nothing. (Before, the installed app thought it was out of
+date, because the installer build leaves `public` and the engine with a newer date than `.next`, and tried to rebuild:
+on Linux, with the app folder read-only, that made no project open.)
 
 When opensoma is updated (`isPanelStale`: the code is newer than `.next/BUILD_ID`):
 

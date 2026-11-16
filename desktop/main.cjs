@@ -76,7 +76,8 @@ const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
 const { newKeys: newE2eKeys } = require("./lib/e2e.cjs");
 const { startDictation } = require("./lib/dictation.cjs");
-const { queryAgents, cachedQuery } = require("./lib/agents.cjs");
+const { queryAgents, cachedQuery, forgetQuery } = require("./lib/agents.cjs");
+const { loadShellPath } = require("./lib/shell-path.cjs");
 const { createProjectPanels, projectId } = require("./lib/project-panels.cjs");
 const { createProject, defaultProjectsRoot } = require("./lib/new-project.cjs");
 const i18n = require("./lib/i18n.cjs");
@@ -308,9 +309,15 @@ async function openProject(dir, route = null) {
     firstTime(settingsFile());
     await win.loadURL(`${p.url}${safeRoute(route) ?? startRoute(PANEL_ROOT)}`);
     if (process.env.STUDIO_CAPTURE) setTimeout(capture, 2500); // solo para probar la app sin mirarla
-    updatePanelInBackground();
   } catch (err) {
     showHome(tr("No se pudo abrir el proyecto: {error}", { error: err.message }));
+    return;
+  }
+  // Fuera del `try`: el proyecto ya abrió. Si rearmar el panel falla, no se vuelve al inicio por eso.
+  try {
+    updatePanelInBackground();
+  } catch {
+    /* sin versión nueva: se sigue con la que está */
   }
 }
 
@@ -321,7 +328,8 @@ let panelBuild = null;
  * usando la actual. Se pone en uso sola al volver a abrir opensoma (instantáneo), o antes desde Ver en el menú.
  */
 function updatePanelInBackground() {
-  if (panelBuild || !isPanelStale(PANEL_ROOT)) return;
+  // La app instalada trae su panel armado: solo se rearma corriendo desde el código
+  if (app.isPackaged || panelBuild || !isPanelStale(PANEL_ROOT)) return;
   // Sin cartel: la versión nueva se usa sola la próxima vez que se abra opensoma (o antes, desde Ver en el menú)
   panelBuild = buildPanel({ panelRoot: PANEL_ROOT, logFile: logFile() }).then((r) => {
     panelBuild = null;
@@ -848,6 +856,9 @@ if (!app.requestSingleInstanceLock()) {
   // Windows: sin esto los avisos de escritorio no salen con el nombre de la app
   app.setAppUserModelId(APP_ID);
   app.whenReady().then(() => {
+    // macOS y Linux: abierta desde el menú, la app no trae el PATH de la terminal (nvm, ~/.local/bin…). Se suma acá,
+    // sin frenar la ventana, y lo heredan el panel, las sesiones y las consultas de herramientas.
+    loadShellPath().then(() => forgetQuery("agentes-estado"));
     // Con «El de la PC» en Configuración, el idioma de opensoma es el del sistema
     i18n.setSystemLocale(app.getLocale());
     buildMenu();

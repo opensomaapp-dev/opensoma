@@ -41,7 +41,22 @@ cuenta que el motor recuerda de las herramientas lentas), y la repite cada vez q
 - Variables que recibe: `SKILLFORGE_PROJECT_ROOT` (el proyecto), puerto.
 - `startRoute(panelRoot)`: abre en `/home`; si el panel armado es anterior a esa pantalla, abre en `/sessions`.
 
+## El PATH en macOS y Linux
+
+Una app abierta desde el menú del escritorio no trae el PATH de la terminal: lo que el perfil agrega solo en
+terminales interactivas (nvm y, con él, Node y todo lo instalado con `npm install -g`: Codex, OpenCode, Kilo Code…) no
+está, y esas herramientas figuraban como «no instalada». Al arrancar, `lib/shell-path.cjs` le pregunta el PATH a la
+terminal del usuario (`$SHELL -ilc`, sin frenar la ventana) y suma las carpetas que falten, más las conocidas por si
+la terminal no contesta (`~/.local/bin`, la versión más nueva de nvm, npm, pnpm, volta, bun). Lo heredan el panel, las
+sesiones y las consultas de herramientas; la marca `OPENSOMA_SHELL_PATH` les avisa que ya está hecho. El motor hace lo
+mismo por su cuenta si corre sin opensoma (`refreshPathFromSystem` en `engine/src/lib/system-path.mjs`).
+
 ## Versión nueva del panel (sin cortar el trabajo)
+
+Solo corriendo **desde el código**. La app instalada trae el panel armado y sin su código (`src`): `isPanelStale`
+contesta que no y `updatePanelInBackground` no hace nada. (Antes la instalada se creía desactualizada, porque el
+armado del instalador deja `public` y el motor con fecha más nueva que `.next`, y trataba de rearmar: en Linux, con la
+carpeta de la app de solo lectura, eso hacía que ningún proyecto abriera.)
 
 Cuando opensoma se actualiza (`isPanelStale`: el código es más nuevo que `.next/BUILD_ID`):
 

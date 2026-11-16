@@ -35,6 +35,9 @@ test("panel desactualizado: el código (panel o motor) es más nuevo que el buil
     at(path.join(panel, "src", "page.tsx"), 100);
     at(path.join(root, "engine", "src", "engine.mjs"), 1);
     assert.equal(isPanelStale(panel), true, "cambió el motor que importa el panel");
+    // La app instalada: el panel viene armado y sin su código. Aunque el motor tenga fecha más nueva, no se rearma
+    fs.rmSync(path.join(panel, "src"), { recursive: true, force: true });
+    assert.equal(isPanelStale(panel), false, "sin el código del panel no hay de dónde rearmarlo");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

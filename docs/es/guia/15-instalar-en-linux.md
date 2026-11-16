@@ -252,3 +252,5 @@ tail -50 ~/.config/opensoma/logs/panel.log
 | Elegir archivos no abre el diálogo | Escribí la ruta del archivo en el campo y tocá **Sumar**. |
 | Claves dice "En esta PC las claves quedan sin cifrar" | Falta `secret-tool`: `sudo apt install -y libsecret-tools` y volvé a abrir opensoma. Si ya está, abrí opensoma desde la sesión del escritorio (no por SSH) con el llavero desbloqueado. La próxima vez que guardes una clave, las que estaban en el archivo pasan al llavero. |
 | Una herramienta aparece "sin sesión" | Repetí su login (paso 4) y volvé a abrir opensoma. |
+| Una herramienta instalada figura "No instalada" (por ejemplo Codex) | Con una versión anterior de opensoma pasaba con todo lo instalado con `npm install -g` usando nvm: actualizá opensoma. Si sigue, abrí una terminal y fijate que el comando ande ahí (`codex --version`); si en la terminal tampoco anda, falta instalarla. Después, en el inicio, tocá **Actualizar** |
+| Al abrir un proyecto vuelve al inicio | Pasaba con una versión anterior instalada con el `.deb` o el `.AppImage`: actualizá opensoma. Si sigue, el inicio muestra el motivo arriba («No se pudo abrir el proyecto: …») |

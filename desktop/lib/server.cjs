@@ -81,6 +81,11 @@ const READY = "LISTO";
  * el motor que importa (../src). Si ya hay una versión nueva armada y lista, no hace falta armar otra.
  */
 function isPanelStale(panelRoot) {
+  // La app instalada trae el panel ya armado y **sin su código** (`src`): no hay de dónde rearmarlo. Sin esto, la
+  // instalada se creía desactualizada (el armado del instalador copia `public` y el motor después que `.next`, y
+  // quedan con fecha más nueva) y en cada apertura lanzaba un `next build` condenado a fallar; en Linux, donde la
+  // carpeta de la app es de solo lectura, ni siquiera podía crear la carpeta y el proyecto no abría.
+  if (!fs.existsSync(path.join(panelRoot, "src"))) return false;
   const buildId = path.join(panelRoot, ".next", "BUILD_ID");
   // Sin build (nunca se armó o se cortó a la mitad): mientras tanto corre `next dev`, y se arma en segundo plano
   if (!fs.existsSync(buildId)) return !hasNewBuild(panelRoot);
@@ -155,8 +160,15 @@ function buildPanel({ panelRoot, logFile, nodeExe = process.execPath, runAsNode 
   const nextCli = path.join(panelRoot, "node_modules", "next", "dist", "bin", "next");
   const target = path.join(panelRoot, NEW_DIR);
   const cache = path.join(panelRoot, ".next", "cache");
-  removeBuild(target);
-  fs.mkdirSync(target, { recursive: true });
+  // Si la carpeta del panel no se puede escribir (una instalación de solo lectura), no hay armado: se informa, sin
+  // tirar un error que corte lo que esté haciendo quien llamó (abrir un proyecto)
+  try {
+    removeBuild(target);
+    fs.mkdirSync(target, { recursive: true });
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  } catch (err) {
+    return Promise.resolve({ ok: false, error: err.message });
+  }
   // `next start` no usa la caché: se lleva al armado nuevo (renombrar es instantáneo)
   try {
     if (fs.existsSync(cache)) fs.renameSync(cache, path.join(target, "cache"));
