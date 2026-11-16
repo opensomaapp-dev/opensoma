@@ -122,6 +122,6 @@ opensoma usa el mismo idioma que el panel (Configuración → Apariencia → Idi
 
 ## Pruebas
 
-`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, terminals, agents, dictation, new-project, studio, i18n).
+`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-identity, shell-path, terminals, agents, dictation, new-project, studio, i18n).
 
 Datos de la app (carpeta `userData` de Electron): `studio.json` (recientes), `movil.json` (celular), `logs/panel.log`.

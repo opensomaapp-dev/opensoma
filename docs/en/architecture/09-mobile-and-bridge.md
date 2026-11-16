@@ -54,6 +54,13 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   `engine/src/tools/catalog.mjs`: after changing the catalog, `node assets/tools/generate.mjs` from `mobile/app`.
 - Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
+- **The PC's identity** (`lib/mobile-identity.cjs`): its id and its secret, in `movil.json`, with the secret
+  encrypted by the system (`safeStorage`). On Linux that encryption depends on the session's keyring: a `movil.json`
+  saved with another keyring (another install, another desktop session) cannot be decrypted. Before, that error left
+  opensoma without connecting and the screen on "Esperando la conexión con el puente…" (Waiting for the connection
+  with the bridge…) forever. Now the file is set aside (`movil.viejo-<date>.json`) and the PC starts with a new
+  identity: you have to sign in to the account and link the phone again, but it connects. And if the configuration
+  cannot be read for another reason, `connect()` shows it as an error on the screen.
 - **The account's other PCs (the «floors»):** `floors(session)` lists the account's other PCs and
   `floorRequest(...)` reads something from one (only `GET` from `allowed`): the first time this PC links as a
   **viewer** (`/cuenta/vincular` with the PC's session) and stores the token encrypted in `movil.json` (`visores`,

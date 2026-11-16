@@ -125,7 +125,7 @@ next-intl: **the Spanish text is the key**.
 
 ## Tests
 
-`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, terminals, agents,
+`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-identity, shell-path, terminals, agents,
 dictation, new-project, studio, i18n).
 
 The app's data (Electron's `userData` folder): `studio.json` (recent ones), `movil.json` (phone), `logs/panel.log`.

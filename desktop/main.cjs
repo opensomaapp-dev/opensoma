@@ -74,6 +74,7 @@ function sendPanelTokens(ses) {
 const { createTerminals } = require("./lib/terminals.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
+const { loadIdentity } = require("./lib/mobile-identity.cjs");
 const { newKeys: newE2eKeys } = require("./lib/e2e.cjs");
 const { startDictation } = require("./lib/dictation.cjs");
 const { queryAgents, cachedQuery, forgetQuery } = require("./lib/agents.cjs");
@@ -110,19 +111,11 @@ const mobileFile = () => path.join(app.getPath("userData"), "movil.json");
 const seal = (v) => (safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(v).toString("base64")}` : v);
 const unseal = (v) => (v && String(v).startsWith("enc:") ? safeStorage.decryptString(Buffer.from(String(v).slice(4), "base64")) : v);
 function mobileConfig() {
-  let c = {};
-  try {
-    c = JSON.parse(fs.readFileSync(mobileFile(), "utf8"));
-  } catch {
-    /* primera vez */
-  }
-  if (!c.pcId || !c.secret) {
-    const secret = randomBytes(32).toString("hex");
-    c = { ...c, pcId: randomBytes(12).toString("hex"), secret: seal(secret) };
-    saveMobileConfig(c);
-  }
+  // Si el secreto guardado no se puede descifrar (Linux: otro llavero), la PC arranca con una identidad nueva
+  const { file: c, secret, sesion, reset } = loadIdentity({ file: mobileFile(), seal, unseal });
+  if (reset) pcKeysCache = null;
   const url = c.url || DEFAULT_PUENTE;
-  return { url, oficial: Boolean(url) && url === DEFAULT_PUENTE, pcId: c.pcId, secret: unseal(c.secret), sesion: c.sesion ? unseal(c.sesion) : null };
+  return { url, oficial: Boolean(url) && url === DEFAULT_PUENTE, pcId: c.pcId, secret, sesion };
 }
 /**
  * El par de claves de esta PC para el cifrado de punta a punta (se crea la primera vez). La privada queda cifrada con
@@ -763,7 +756,11 @@ ipcMain.handle("studio:movil-cuenta-salir", async (e) => {
 // Otras PCs de la cuenta (los «pisos» de la Oficina): solo mirar. Los tokens de visor, cifrados en movil.json
 const floorToken = (pc) => {
   const v = readMobileFile().visores?.[pc];
-  return v ? unseal(v) : null;
+  try {
+    return v ? unseal(v) : null;
+  } catch {
+    return null; // no se puede leer: se pide uno nuevo
+  }
 };
 const saveFloorToken = (pc, token) => {
   const f = readMobileFile();

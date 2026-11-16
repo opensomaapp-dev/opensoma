@@ -56,6 +56,13 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   `mobile/app`.
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
+- **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado
+  por el sistema (`safeStorage`). En Linux ese cifrado depende del llavero de la sesión: un `movil.json` guardado con
+  otro llavero (otra instalación, otra sesión de escritorio) no se puede descifrar. Antes ese error dejaba a opensoma
+  sin conectarse y la pantalla en «Esperando la conexión con el puente…» para siempre. Ahora el archivo se guarda
+  aparte (`movil.viejo-<fecha>.json`) y la PC arranca con una identidad nueva: hay que entrar de nuevo a la cuenta y
+  vincular el celular, pero conecta. Y si la configuración no se puede leer por otro motivo, `connect()` lo muestra
+  como error en la pantalla.
 - **Otras PCs de la cuenta (los «pisos»):** `floors(sesion)` lista las otras PCs de la cuenta y `floorRequest(...)`
   lee algo de una (solo `GET` de `allowed`): la primera vez esta PC se vincula como **visor** (`/cuenta/vincular` con
   la sesión de la PC) y guarda el token cifrado en `movil.json` (`visores`, por `main.cjs`); si el token deja de

@@ -381,8 +381,14 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
   }
 
   function connect() {
-    const c = getConfig();
     clearTimeout(retryTimer);
+    let c;
+    try {
+      c = getConfig();
+    } catch (err) {
+      // Que no quede en «Esperando…» sin motivo: lo que impide conectar se muestra
+      return fail(err, false);
+    }
     if (!c.url) {
       state = "desconectado";
       lastError = null;
