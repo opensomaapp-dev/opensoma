@@ -369,5 +369,10 @@
   "Le toca a": "Assigned to",
   "Lo tiene": "Taken by",
   "No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.": "The repository could not be reached: you cannot launch from here until the connection is back.",
-  "Ver en el tablero del proyecto": "See on the project board"
+  "Ver en el tablero del proyecto": "See on the project board",
+  "No se pudo lanzar: {error}": "Could not launch: {error}",
+  "Lanzando {id}: va a buscar el cubo y lo sube a su piso…": "Launching {id}: going to fetch the cube and take it up to its floor…",
+  "Con qué equipo se lanza": "Which team it is launched with",
+  "Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar": "Open «Nueva sesión» (New session) to refine the order or add a specification before launching",
+  "Con más detalle…": "With more detail…"
 }

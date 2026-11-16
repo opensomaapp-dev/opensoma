@@ -5,7 +5,7 @@
  * píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontSpot, groundZ, officeFaces, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
@@ -412,14 +412,23 @@ const FRONT_COLORS: Record<BuildingFront["state"], [string, string, string, stri
  * Los frentes del tablero del proyecto, en la vereda de la planta baja: un cubo por cada uno. Encendido el que se
  * puede empezar, apagado el que espera a otro, ámbar el que tiene una oficina y verde el terminado.
  */
-function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: number | null, t: number) {
+/**
+ * Los cubos de los frentes. `picked`: el que alguien fue a buscar (su id): mientras lo va a buscar late, y cuando se lo
+ * lleva ya no está en la vereda. `afterRow`: se llama al terminar cada fila (la de atrás primero), para dibujar entre
+ * una y otra a quien camina por ahí.
+ */
+function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: number | null, t: number, picked: { id: string; gone: boolean } | null = null, afterRow: (y: number) => void = () => {}) {
   const shown = Math.min(fronts.length, frontCapacity(a));
   const h = FRONT_SIZE / 2;
   for (let i = 0; i < shown; i++) {
     const f = fronts[i];
     const at = frontSpot(a, i);
-    // El que se puede empezar flota apenas; el que se señala, sube un poco más
-    const lift = (hover === i ? 0.22 : 0) + (f.state === "ready" ? 0.06 + 0.05 * Math.sin(t / 520 + i) : 0);
+    // Cambia la fila: lo que camina entre las dos va acá
+    if (i > 0 && frontSpot(a, i - 1).y !== at.y) afterRow(at.y);
+    const wanted = picked?.id === f.id;
+    if (wanted && picked?.gone) continue;
+    // El que se puede empezar flota apenas; el que se señala (o el que van a buscar), sube un poco más
+    const lift = (hover === i ? 0.22 : 0) + (wanted ? 0.16 + 0.1 * Math.sin(t / 160) : 0) + (f.state === "ready" ? 0.06 + 0.05 * Math.sin(t / 520 + i) : 0);
     const q = (dx: number, dy: number, dz: number) => project(a, { x: at.x + dx, y: at.y + dy, z: at.z + dz + lift });
     const [top, left, right, glow] = FRONT_COLORS[f.state];
     shadow(ctx, project(a, at), 6);
@@ -438,15 +447,39 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
     path(ctx, [q(-h, -h, FRONT_SIZE), q(h, -h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(-h, h, FRONT_SIZE)]);
     ctx.fillStyle = top;
     ctx.fill();
-    if (hover === i) {
+    if (hover === i || wanted) {
       path(ctx, [q(-h, -h, FRONT_SIZE), q(-h, h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(h, h, 0), q(h, -h, 0), q(-h, -h, 0)]);
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
   }
+  afterRow(Number.NEGATIVE_INFINITY);
   // Los que no entraron en la vereda
   if (fronts.length > shown) tag(ctx, `+${fronts.length - shown}`, project(a, { ...frontSpot(a, shown - 1), z: groundZ(a) + FRONT_SIZE + 0.9 }), `rgba(${CYAN}, 0.8)`);
+}
+
+/** El cubo de un frente, chico, que alguien lleva en alto: su base está en `p` (en pantalla). */
+function carriedCube(ctx: Ctx, a: BuildingAtlas, p: Point, t: number) {
+  const h = 0.17;
+  const bob = Math.sin(t / 180) * 0.6;
+  const q = (dx: number, dy: number, dz: number) => {
+    const d = project(a, { x: dx, y: dy, z: dz });
+    return { x: p.x + d.x, y: p.y + d.y + bob };
+  };
+  const [top, left, right, glow] = FRONT_COLORS.doing;
+  ctx.shadowColor = `rgba(${glow}, 0.95)`;
+  ctx.shadowBlur = 6;
+  path(ctx, [q(-h, -h, 0), q(h, -h, 0), q(h, -h, 2 * h), q(-h, -h, 2 * h)]);
+  ctx.fillStyle = left;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  path(ctx, [q(h, -h, 0), q(h, h, 0), q(h, h, 2 * h), q(h, -h, 2 * h)]);
+  ctx.fillStyle = right;
+  ctx.fill();
+  path(ctx, [q(-h, -h, 2 * h), q(h, -h, 2 * h), q(h, h, 2 * h), q(-h, h, 2 * h)]);
+  ctx.fillStyle = top;
+  ctx.fill();
 }
 
 export type BuildingView = {
@@ -475,8 +508,11 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
   const small = m.sala[2] * 1.2;
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
-  if (view.fronts?.length) drawFronts(ctx, a, view.fronts, view.hoverFront ?? null, t);
 
+  // Quien fue a buscar el cubo de un frente (un mandado): lo lleva en alto desde que lo levanta
+  const job = state.errand ?? null;
+  // A qué altura de la persona va el cubo que lleva (píxeles del juego sobre sus pies)
+  const overHead = 36 * small;
   const drawPerson = (i: number) => {
     const p = state.people[i];
     if (!art || !p) return;
@@ -487,7 +523,22 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const flip = p.walking ? (p.back ? !p.flip : p.flip) : false;
     // (sin cambiarle el color: girar los tonos de una persona le deja la piel verde; se la reconoce por su cartel)
     sprite(ctx, art, "vos-hoja", { row, col, flip }, at, small);
+    if (job?.office === i && job.carrying && !job.done) carriedCube(ctx, a, { x: at.x, y: at.y - overHead }, t);
   };
+
+  // La vereda: los cubos de los frentes y, entre sus filas, quien salió a buscar uno
+  const walkers = state.people.map((_, i) => i).filter((i) => onSidewalk(state, i));
+  const drawn = new Set<number>();
+  const walkersBehind = (y: number) => {
+    for (const i of walkers) {
+      if (drawn.has(i) || state.people[i].pos.y <= y) continue;
+      drawn.add(i);
+      drawPerson(i);
+      if (offices[i]) tag(ctx, offices[i].person, project(a, { ...state.people[i].pos, z: state.people[i].pos.z + 2.6 }), `rgba(${AMBER}, 0.9)`);
+    }
+  };
+  if (view.fronts?.length) drawFronts(ctx, a, view.fronts, view.hoverFront ?? null, t, job && !job.done ? { id: job.front, gone: job.carrying } : null, walkersBehind);
+  walkersBehind(Number.NEGATIVE_INFINITY);
 
   const pulse = 0.5 + 0.5 * Math.sin(t / 380);
   for (let floor = 0; floor < floors; floor++) {
@@ -587,7 +638,9 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const seen = riderAlpha(a, c);
     if (c.rider !== null && art && seen > 0) {
       ctx.globalAlpha = seen;
-      sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, project(a, { ...base, z: c.z + 0.1 }), small);
+      const feet = project(a, { ...base, z: c.z + 0.1 });
+      sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, feet, small);
+      if (job?.office === c.rider && job.carrying && !job.done) carriedCube(ctx, a, { x: feet.x, y: feet.y - overHead }, t);
       ctx.globalAlpha = 1;
     }
     const q = (dx: number, dy: number, dz: number) => project(a, { x: base.x + dx, y: base.y + dy, z: base.z + dz });

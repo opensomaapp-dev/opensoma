@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type PublishedRun, type SpecInput, bringRun, listPublishedRuns, listRuns, startRun } from "@/lib/api/runs";
 import { listInstalledTeams } from "@/lib/api/teams";
+import { projectTaskOrder } from "@/lib/project-task-order";
 import { getTeam } from "@/lib/api/team";
 import { specKey, specLabel } from "@/lib/spec";
 import type { SharedBoard } from "@/lib/fs/shared-board-fs";
@@ -82,16 +83,8 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
                   : null;
   // Sin escribir nada, la orden es la tarea misma
   // Con lo que tiene que entregar y lo que ya dejaron los frentes de los que depende (su sesión y su rama)
-  const taskDeps = (task?.dependsOn ?? []).map((d) => board.data?.tasks.find((t) => t.id === d)).filter((t) => t !== undefined);
-  const taskOrder = task
-    ? tr("Tarea {id} del proyecto: {title}", { id: task.id, title: task.title }) +
-      (task.description ? "\n\n" + task.description : "") +
-      (task.deliverables ? "\n\n" + tr("Qué hay que entregar: {text}", { text: task.deliverables }) : "") +
-      (taskDeps.length ? "\n\n" + tr("Se apoya en estos trabajos ya terminados del proyecto:") + taskDeps.map((d) => `\n- ${d.id} ${d.title}${d.deliverables ? ` — ${d.deliverables}` : ""}${d.note ? ` (${d.note})` : ""}`).join("") : "") +
-      // Los contratos: los que este frente escribe (otros van a trabajar contra ellos) y los que tiene que respetar
-      (task.contracts?.length ? "\n\n" + tr("Contratos que este trabajo tiene que dejar escritos (otros frentes van a trabajar contra ellos): {list}", { list: task.contracts.join(", ") }) : "") +
-      (task.expects?.length ? "\n\n" + tr("Contratos que tiene que respetar tal como están, sin cambiarlos (si alguno no alcanza, avisá en vez de modificarlo): {list}", { list: task.expects.map((c) => `${c.file} (${c.from})`).join(", ") }) : "")
-    : "";
+  // (`projectTaskOrder`: la misma orden que arma el cubo del frente en el edificio de la Oficina)
+  const taskOrder = task ? projectTaskOrder(task, board.data?.tasks ?? []) : "";
   const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
   // Sesiones publicadas por otras PCs (se buscan en el repositorio remoto recién cuando la persona lo pide: tarda)
   const queryClient = useQueryClient();

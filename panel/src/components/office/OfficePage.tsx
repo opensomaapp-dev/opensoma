@@ -28,6 +28,9 @@ import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
 import type { BuildingFront, BuildingOffice } from "@/lib/office/building";
 import { useProjectBuilding } from "@/lib/hooks/use-project-building";
+import { listInstalledTeams } from "@/lib/api/teams";
+import { startRun } from "@/lib/api/runs";
+import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
@@ -169,6 +172,57 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       .map((f): BuildingFront => ({ id: f.id, title: f.title, state: f.state, office: f.office, waitingFor: f.waitingFor, deliverables: f.deliverables }));
   }, [project.tasks]);
   const frontTask = frontOpen ? (project.tasks.find((t) => t.id === frontOpen) ?? null) : null;
+  // Lanzar una sesión desde un cubo: la persona de esta PC baja a buscarlo y lo sube a su piso (el «mandado» del
+  // edificio); la sesión se lanza en el momento, y cuando llegó con el cubo se entra a su oficina con esa sesión
+  const teamsQ = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, enabled: Boolean(frontOpen), staleTime: 10_000 });
+  const frontTeams = (teamsQ.data?.items ?? []).filter((t) => !t.error);
+  const [frontTeam, setFrontTeam] = useState(""); // "" = el por defecto
+  const [errand, setErrand] = useState<{ front: string; office: number } | null>(null);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  // Lo que falta para entrar: la sesión lanzada y que haya llegado con el cubo
+  const pending = useRef<{ run: string | null; arrived: boolean }>({ run: null, arrived: false });
+  const enterLaunched = () => {
+    const l = pending.current;
+    if (!l.run || !l.arrived) return;
+    const run = l.run;
+    pending.current.run = null;
+    pending.current.arrived = false;
+    setErrand(null);
+    setPiso(null);
+    setPicked(run);
+    setMode("vivo");
+    setScreen("juego");
+    setInBuilding(false);
+    setRound((r) => r + 1);
+    void runsQ.refetch();
+  };
+  const onErrandDone = () => {
+    pending.current.arrived = true;
+    enterLaunched();
+  };
+  const launchFront = (task: (typeof project.tasks)[number]) => {
+    const mineAt = realOffices.findIndex((o) => o.mine);
+    setFrontOpen(null);
+    setLaunchError(null);
+    // (sin la oficina de esta PC en el edificio no hay a quién mandar: se entra apenas arranca)
+    pending.current.run = null;
+    pending.current.arrived = mineAt < 0;
+    if (mineAt >= 0) setErrand({ front: task.id, office: mineAt });
+    startRun(projectTaskOrder(task, project.tasks), null, frontTeam || null, null, task.id)
+      .then(({ id }) => {
+        pending.current.run = id;
+        enterLaunched();
+      })
+      .catch((e: unknown) => {
+        pending.current.run = null;
+    pending.current.arrived = false;
+        setErrand(null);
+        setLaunchError(e instanceof Error ? e.message : String(e));
+      });
+  };
+  const launchOpenFront = () => {
+    if (frontTask) launchFront(frontTask);
+  };
   // (en orden al azar: en qué piso cae cada oficina cambia cada vez; la de Ana hace de «esta PC», la iluminada)
   const [demoOffices] = useState<BuildingOffice[]>(() => {
     const list: BuildingOffice[] = [
@@ -568,12 +622,29 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       </div>
 
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden bg-panel">
+        {/* Lanzando desde un cubo: qué está pasando mientras baja a buscarlo, o por qué no se pudo */}
+        {inReal && (errand || launchError) ? (
+          <div role="status" className={cn("pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%] rounded border px-3 py-1.5 text-[13px] shadow-float", launchError ? "pointer-events-auto border-danger bg-popover text-danger" : "border-accent bg-popover text-ink")}>
+            {launchError ? (
+              <span className="flex items-center gap-3">
+                {tr("No se pudo lanzar: {error}", { error: launchError })}
+                <button type="button" onClick={() => setLaunchError(null)} className="text-ink-muted hover:text-ink">
+                  {tr("Cerrar")}
+                </button>
+              </span>
+            ) : (
+              tr("Lanzando {id}: va a buscar el cubo y lo sube a su piso…", { id: errand!.front })
+            )}
+          </div>
+        ) : null}
         {inReal ? (
           <BuildingScene
             offices={realOffices}
             fronts={fronts}
             label={tr("El edificio del proyecto: sus oficinas")}
-            onFront={(i) => setFrontOpen(fronts[i]?.id ?? null)}
+            onFront={(i) => !errand && setFrontOpen(fronts[i]?.id ?? null)}
+            errand={errand}
+            onErrandDone={onErrandDone}
             onOpen={(i) => {
               const l = realLevels[i];
               if (!l) return;
@@ -853,13 +924,35 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                   {frontTask.description ? <p className="max-h-40 overflow-auto whitespace-pre-wrap text-meta text-ink-muted">{frontTask.description}</p> : null}
                   {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta text-ink-muted">{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {canLaunch && frontTeams.length > 1 ? (
+                      <select
+                        aria-label={tr("Equipo")}
+                        title={tr("Con qué equipo se lanza")}
+                        className="h-control max-w-56 rounded border border-line-strong bg-surface px-2 text-[13px] text-ink"
+                        value={frontTeam}
+                        onChange={(e) => setFrontTeam(e.target.value)}
+                      >
+                        {frontTeams.map((t) => (
+                          <option key={t.name} value={t.isDefault ? "" : t.name}>
+                            {t.name}
+                            {t.isDefault ? " " + tr("(por defecto)") : ""}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
                     {canLaunch ? (
-                      <Link
-                        href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)}
+                      <button
+                        type="button"
+                        onClick={launchOpenFront}
                         title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
                         className="inline-flex h-control items-center gap-1.5 rounded border border-accent bg-accent-tint px-3 text-[13px] font-medium text-accent-text hover:bg-surface-hover"
                       >
                         <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
+                      </button>
+                    ) : null}
+                    {canLaunch ? (
+                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className="inline-flex h-control items-center rounded px-2 text-[13px] text-accent-text hover:underline" title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
+                        {tr("Con más detalle…")}
                       </Link>
                     ) : null}
                     {mineRun ? (

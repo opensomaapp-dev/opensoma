@@ -120,7 +120,21 @@ arrives every so often: that is why nobody walks there.
 **The ground floor is the project's reception.** On the pavement are the **fronts of the project board**, one cube
 each: lit when it can start, dark when it waits for another, amber when an office has it and green when finished.
 Clicking one opens its card (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
-(Launch session), the same launch as in Floors (`/sessions?tarea=<id>`).
+(Launch session) and, if there is more than one team, which one.
+
+**Launching from a cube is shown.** The session is launched right away (the same request «Nueva sesión» (New session)
+makes from a project task, with the order built by `lib/project-task-order.ts`) and, while it starts, this PC's person
+runs the **errand** (`Errand` in `building.ts`): if it was upstairs it comes down in the elevator, walks out to the
+pavement, stops in front of the cube, picks it up, goes back to the cabin holding the cube up, rides to its floor and
+walks into its wing. When it has arrived **and** the session already has its id, the Office enters this PC's office on
+its own with that session live. If the launch fails (another PC took the front first, there is no connection), the
+errand is cancelled (`cancelErrand`), the cube stays in its place and the reason is shown at the top. It is the only
+time someone is seen on the ground floor: the rest of the time they come and go from inside. **Con más detalle…** (With
+more detail…) opens «Nueva sesión» (`/sessions?tarea=<id>`) to refine the order before launching.
+
+**The rooftop is alive** (`roofLife` in `building-draw.ts`, drawn on top of the art, which is a still picture): the fans
+of the air units spin, there are more antennas with their beacon and a few drones come and go between the two helipads.
+The positions are those of `art/blender/edificio.py`.
 
 The **demo** is still there (Office → Demo → **Varias oficinas**, Several offices): nine invented offices, to show it
 without other PCs.

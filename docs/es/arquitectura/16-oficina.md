@@ -116,7 +116,20 @@ cambia nada. Lo de las otras PCs llega resumido y cada tanto: por eso ahí nadie
 **La planta baja es la recepción del proyecto.** En la vereda están los **frentes del tablero del proyecto**, un cubo
 por cada uno: encendido el que se puede empezar, apagado el que espera a otro, ámbar el que tiene una oficina y verde
 el terminado. Tocando uno se abre su ficha (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
-sesión**, que es el mismo lanzamiento que el de Pisos (`/sessions?tarea=<id>`).
+sesión** y, si hay más de un equipo, con cuál.
+
+**Lanzar desde un cubo se ve.** La sesión se lanza en el momento (el mismo pedido que hace «Nueva sesión» desde una
+tarea del proyecto, con la orden que arma `lib/project-task-order.ts`) y, mientras arranca, la persona de esta PC hace
+el **mandado** (`Errand` en `building.ts`): si estaba arriba baja por el ascensor, sale a la vereda, se para delante
+del cubo, lo levanta, vuelve a la cabina con el cubo en alto, sube a su piso y entra a su ala. Cuando llegó **y** la
+sesión ya tiene su id, la Oficina entra sola a la oficina de esta PC con esa sesión en vivo. Si el lanzamiento falla
+(otra PC tomó el frente antes, no hay conexión), el mandado se cancela (`cancelErrand`), el cubo queda en su lugar y
+arriba se dice por qué. Es la única vez que alguien se ve en la planta baja: el resto del tiempo entra y sale por
+adentro. **Con más detalle…** abre «Nueva sesión» (`/sessions?tarea=<id>`) para precisar la orden antes de lanzar.
+
+**La terraza tiene vida** (`roofLife` en `building-draw.ts`, dibujado encima del arte, que es una foto quieta): los
+ventiladores de los equipos de aire giran, hay más antenas con su baliza y unos drones van y vienen entre los dos
+helipuertos. Las posiciones son las de `art/blender/edificio.py`.
 
 La **demo** sigue estando (Oficina → Demo → **Varias oficinas**): nueve oficinas inventadas, para mostrarlo sin otras
 PCs.

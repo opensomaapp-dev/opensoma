@@ -277,7 +277,9 @@ en ámbar y las que no están conectadas quedan a oscuras.
 - **Pasá el puntero por una oficina** para ver de quién es, cuántos trabajan y qué frente tiene.
 - **Tocá una oficina** para entrar: la tuya es tu Oficina de siempre; la de otra PC se puede mirar.
 - **En la planta baja están los frentes del proyecto**, un cubo por cada uno. Los encendidos se pueden empezar: tocá
-  uno y apretá **Lanzar sesión**. Los apagados esperan a otro frente.
+  uno y apretá **Lanzar sesión** (si tenés más de un equipo, elegí con cuál). Vas a ver a la persona de tu PC bajar
+  por el ascensor, levantar el cubo y subirlo a su piso; cuando llega, entrás sola a tu oficina con la sesión ya
+  trabajando. Los apagados esperan a otro frente. Con **Con más detalle…** escribís la orden antes de lanzar.
 - **Edificio** (arriba) vuelve al edificio desde cualquier oficina.
 
 ### En el celular

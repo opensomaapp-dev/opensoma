@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register("./ts-ext.mjs", import.meta.url);
-const { boxOutline, createBuilding, floorsFor, floorZ, frontAt, frontCapacity, frontSpot, FRONT_SIZE, groundZ, officeAt, officeFaces, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, wingX } =
+const { boxOutline, cancelErrand, createBuilding, onSidewalk, startErrand, stepBuilding: stepB, floorsFor, floorZ, frontAt, frontCapacity, frontSpot, FRONT_SIZE, groundZ, officeAt, officeFaces, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, wingX } =
   await import("../building.ts");
 const { createWorld } = await import("../engine.ts");
 const { iso } = await import("../draw.ts");
@@ -218,4 +218,50 @@ test("en la planta baja se entra y se sale por dentro: quien viaja aparece al su
     else if (alpha < 1) fadedOut = true;
   }
   assert.ok(fadedIn && fadedOut, "abajo aparece al subirse y se va al llegar");
+});
+
+test("un mandado: la persona baja, sale a la vereda, levanta el cubo del frente y lo sube a su oficina (así se lanza una sesión desde un cubo)", () => {
+  for (const startInside of [false, true]) {
+    const s = createBuilding(A, 4);
+    const who = startInside ? 1 : 0; // (la 1 arranca arriba, con su equipo; la 0, abajo)
+    assert.equal(s.people[who].stage, startInside ? "inside" : "away");
+    const spot = frontSpot(A, 3);
+    startErrand(s, who, "P-7", spot);
+    const seen = new Set();
+    let pickedAt = null;
+    for (let i = 0; i < 4000 && !s.errand.done; i++) {
+      stepB(A, s, 0.05);
+      const p = s.people[who];
+      seen.add(p.stage);
+      if (p.stage === "pick" && !pickedAt) pickedAt = { ...p.pos };
+      // En la vereda se la ve; arriba y en la cabina la dibuja lo de siempre
+      if (p.stage === "out" || p.stage === "pick" || p.stage === "back") assert.ok(onSidewalk(s, who));
+      // Las demás siguen con lo suyo: ninguna sale a la vereda
+      for (let k = 0; k < 4; k++) if (k !== who) assert.ok(!onSidewalk(s, k));
+    }
+    assert.ok(s.errand.done, "llega a su oficina con el cubo");
+    assert.ok(s.errand.carrying);
+    for (const stage of ["out", "pick", "back", "waiting", "up", "entering"]) assert.ok(seen.has(stage), `pasa por ${stage}`);
+    if (startInside) for (const stage of ["leaving", "calling", "down"]) assert.ok(seen.has(stage), `estaba arriba: primero ${stage}`);
+    // Se para delante del cubo, sobre la vereda
+    assert.ok(Math.abs(pickedAt.x - spot.x) < 0.01 && pickedAt.y < spot.y && Math.abs(pickedAt.z - groundZ(A)) < 0.01);
+    assert.equal(s.people[who].stage, "inside");
+    // Después sigue su vida de siempre
+    for (let i = 0; i < 600; i++) stepB(A, s, 0.05);
+    assert.ok(!onSidewalk(s, who));
+  }
+});
+
+test("un mandado que se cancela (no se pudo lanzar): la persona vuelve a quedar dentro del edificio y el cubo, en su lugar", () => {
+  const s = createBuilding(A, 2);
+  startErrand(s, 0, "P-1", frontSpot(A, 0));
+  for (let i = 0; i < 40 && s.people[0].stage !== "out"; i++) stepB(A, s, 0.05);
+  assert.equal(s.people[0].stage, "out");
+  cancelErrand(A, s);
+  assert.equal(s.errand, null);
+  assert.equal(s.people[0].stage, "away");
+  assert.ok(!onSidewalk(s, 0));
+  // Sin oficina a quien mandar, no hay mandado
+  startErrand(s, 9, "P-1", frontSpot(A, 0));
+  assert.equal(s.errand, null);
 });

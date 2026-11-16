@@ -316,11 +316,13 @@ export type Cabin = {
  *  · away: está en la planta baja, no se ve · waiting: espera la cabina abajo · up: sube en la cabina
  *  · entering: camina del ascensor a su sala · inside: está con su equipo (adentro lo muestra su oficina) · leaving: sale al ascensor
  *  · calling: espera la cabina en su piso · down: baja
+ * Con un mandado (`Errand`: la persona eligió un frente para lanzarlo) sí sale a la vereda:
+ *  · out: camina de la cabina al cubo · pick: lo levanta · back: vuelve a la cabina con el cubo, y sube como siempre
  */
 export type Person = {
   office: number;
   cabin: number;
-  stage: "waiting" | "up" | "entering" | "inside" | "leaving" | "calling" | "down" | "away";
+  stage: "waiting" | "up" | "entering" | "inside" | "leaving" | "calling" | "down" | "away" | "out" | "pick" | "back";
   pos: Vec3;
   /** Para dónde mira al caminar (en pantalla): a la derecha o a la izquierda, de frente o de espaldas. */
   flip: boolean;
@@ -332,7 +334,44 @@ export type Person = {
   leg: number;
 };
 
-export type BuildingState = { t: number; cabins: Cabin[]; people: Person[] };
+/**
+ * Un mandado: la persona de una oficina baja a la vereda a buscar el cubo de un frente y lo sube a su piso (es lo que
+ * se ve cuando se lanza una sesión desde un cubo de la planta baja). `spot`: dónde estaba el cubo al empezar (la lista
+ * de frentes puede reordenarse mientras tanto); `carrying`: ya lo levantó; `done`: llegó con él a su oficina.
+ */
+export type Errand = { office: number; front: string; spot: Vec3; carrying: boolean; done: boolean };
+
+export type BuildingState = { t: number; cabins: Cabin[]; people: Person[]; errand?: Errand | null };
+
+/** Manda a la persona de `office` a buscar el cubo del frente `front`, que está en `spot`. */
+export function startErrand(s: BuildingState, office: number, front: string, spot: Vec3) {
+  s.errand = s.people[office] ? { office, front, spot: { ...spot }, carrying: false, done: false } : null;
+}
+
+/** Se cancela el mandado (no se pudo lanzar): si ya había salido a la vereda, vuelve a quedar adentro del edificio. */
+export function cancelErrand(a: BuildingAtlas, s: BuildingState) {
+  const job = s.errand;
+  s.errand = null;
+  const p = job ? s.people[job.office] : null;
+  if (!p || (p.stage !== "out" && p.stage !== "pick" && p.stage !== "back")) return;
+  p.stage = "away";
+  p.walking = false;
+  p.wait = 3;
+  p.leg = 0;
+  p.pos = { ...spots(a, p, s.cabins[p.cabin]).cabinDown };
+}
+
+/** ¿A esta persona hay que dibujarla en la planta baja? (Solo cuando hace un mandado: si no, abajo va por adentro.) */
+export function onSidewalk(s: BuildingState, i: number): boolean {
+  const p = s.people[i];
+  if (!p || !s.errand || s.errand.office !== i) return false;
+  return p.stage === "out" || p.stage === "pick" || p.stage === "back" || (p.stage === "waiting" && s.errand.carrying);
+}
+
+/** Dónde se para a levantar el cubo: delante de él (del lado de la calle). */
+const pickSpot = (spot: Vec3): Vec3 => ({ x: spot.x, y: spot.y - 0.66, z: spot.z });
+/** Con un mandado camina más rápido: lo están esperando. */
+const ERRAND_HURRY = 1.6;
 
 const CABIN_SPEED = 1.9; // unidades por segundo
 const WALK_SPEED = 1.3;
@@ -388,11 +427,11 @@ export function createBuilding(a: BuildingAtlas, offices: number): BuildingState
 }
 
 /** Camina hacia `to`; devuelve true cuando llegó. */
-function walk(a: BuildingAtlas, p: Person, to: Vec3, dt: number): boolean {
+function walk(a: BuildingAtlas, p: Person, to: Vec3, dt: number, hurry = 1): boolean {
   const dx = to.x - p.pos.x;
   const dy = to.y - p.pos.y;
   const dist = Math.hypot(dx, dy);
-  const step = WALK_SPEED * dt;
+  const step = WALK_SPEED * hurry * dt;
   p.walking = dist > step;
   if (!p.walking) {
     p.pos = { ...to };
@@ -415,15 +454,74 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
     const cabin = s.cabins[p.cabin];
     const sp = spots(a, p, cabin);
     const mine = cabin.rider === p.office;
+    // Su mandado, si tiene uno: ir a buscar el cubo de un frente (`fetching`: todavía no lo levantó)
+    const job = s.errand && s.errand.office === p.office && !s.errand.done ? s.errand : null;
+    const fetching = Boolean(job && !job.carrying);
+    const hurry = job ? ERRAND_HURRY : 1;
     switch (p.stage) {
       case "away":
         p.walking = false;
+        // Está abajo: sale a la vereda a buscar el cubo
+        if (fetching) {
+          p.stage = "out";
+          p.leg = 0;
+          p.pos = { ...sp.cabinDown };
+          break;
+        }
         p.wait -= dt;
         if (p.wait <= 0) p.stage = "waiting";
         break;
+      case "out": {
+        // Por la vereda: primero hasta la línea del cubo, después hasta él
+        if (!job) {
+          p.stage = "back";
+          p.leg = 1;
+          break;
+        }
+        const stand = pickSpot(job.spot);
+        if (walk(a, p, p.leg ? stand : { x: sp.cabinDown.x, y: stand.y, z: stand.z }, dt, hurry)) {
+          if (p.leg) {
+            p.stage = "pick";
+            p.wait = 0.7;
+            p.walking = false;
+            p.back = true;
+          } else p.leg = 1;
+        }
+        break;
+      }
+      case "pick":
+        p.walking = false;
+        p.wait -= dt;
+        if (p.wait <= 0) {
+          if (job) job.carrying = true;
+          p.stage = "back";
+          p.leg = 0;
+        }
+        break;
+      case "back": {
+        // De vuelta a la cabina, con el cubo: por la misma línea y después hasta la puerta
+        const lane = { x: sp.cabinDown.x, y: p.pos.y, z: sp.cabinDown.z };
+        if (walk(a, p, p.leg ? sp.cabinDown : lane, dt, hurry)) {
+          if (p.leg) {
+            p.stage = "waiting";
+            p.leg = 0;
+            p.walking = false;
+            p.back = true;
+          } else p.leg = 1;
+        }
+        break;
+      }
       case "waiting":
         // Abajo: llama la cabina a la planta baja y se sube cuando llega vacía
         p.walking = false;
+        // Lo mandaron a buscar un cubo antes de subir: suelta la cabina y sale
+        if (fetching) {
+          if (cabin.calledBy === p.office) cabin.calledBy = null;
+          p.stage = "out";
+          p.leg = 0;
+          p.pos = { ...sp.cabinDown };
+          break;
+        }
         if (cabin.rider === null && cabin.calledBy === null) cabin.calledBy = p.office;
         if (cabin.calledBy !== p.office) break;
         if (cabin.target === null && Math.abs(cabin.z - ground) > 0.01) cabin.target = ground;
@@ -446,9 +544,11 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         break;
       case "entering":
         // Del ascensor al hall, y de ahí a su ala
-        if (walk(a, p, p.leg ? sp.seat : sp.door, dt)) {
+        if (walk(a, p, p.leg ? sp.seat : sp.door, dt, hurry)) {
           if (p.leg) {
             p.stage = "inside";
+            // Llegó con el cubo: el mandado está hecho (quien mira el edificio entra ahora a esa oficina)
+            if (job?.carrying) job.done = true;
             p.wait = 9 + ((p.office * 37) % 7);
             p.back = false;
             p.leg = 0;
@@ -457,11 +557,13 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         break;
       case "inside":
         p.walking = false;
+        // Lo mandaron a buscar un cubo: sale ya
+        if (fetching) p.wait = 0;
         p.wait -= dt;
         if (p.wait <= 0) p.stage = "leaving";
         break;
       case "leaving":
-        if (walk(a, p, sp.door, dt)) p.stage = "calling";
+        if (walk(a, p, sp.door, dt, hurry)) p.stage = "calling";
         break;
       case "calling":
         if (cabin.rider === null && cabin.calledBy === null) cabin.calledBy = p.office;
@@ -471,7 +573,7 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
         }
         if (cabin.target === null && Math.abs(cabin.z - sp.cabinUp.z) > 0.01) cabin.target = sp.cabinUp.z;
         if (cabin.target === null && cabin.pause <= 0 && Math.abs(cabin.z - sp.cabinUp.z) <= 0.01) {
-          if (walk(a, p, sp.cabinUp, dt)) {
+          if (walk(a, p, sp.cabinUp, dt, hurry)) {
             cabin.calledBy = null;
             cabin.rider = p.office;
             cabin.target = ground;

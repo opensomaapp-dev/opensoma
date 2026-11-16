@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { createBuilding, frontAt, frontCapacity, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
+import { cancelErrand, createBuilding, frontAt, frontCapacity, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, startErrand, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
 import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, settle, type OfficeWorld } from "@/lib/office/engine";
@@ -78,6 +78,8 @@ export function BuildingScene({
   label,
   fronts = [],
   onFront,
+  errand = null,
+  onErrandDone,
 }: {
   offices: BuildingOffice[];
   onOpen: (index: number) => void;
@@ -86,6 +88,13 @@ export function BuildingScene({
   fronts?: BuildingFront[];
   /** Tocaron un frente (su lugar en la lista). */
   onFront?: (index: number) => void;
+  /**
+   * Un mandado: la persona de la oficina `office` baja a buscar el cubo del frente `front`, lo levanta y lo sube a su
+   * piso (lo que se ve al lanzar una sesión desde un cubo). Con `null` se cancela.
+   */
+  errand?: { front: string; office: number } | null;
+  /** Llegó a su oficina con el cubo. */
+  onErrandDone?: () => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,6 +117,26 @@ export function BuildingScene({
   const hand = useRef({ zoom: 1, x: 0, y: 0 });
   const relayout = useRef<() => void>(() => {});
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // El mandado en curso y a quién avisar cuando termina (se leen dentro del dibujo, que no se vuelve a armar por esto)
+  const errandRef = useRef<{ front: string; office: number } | null>(null);
+  const errandDone = useRef<(() => void) | undefined>(undefined);
+  const errandTold = useRef(false);
+  useEffect(() => {
+    errandDone.current = onErrandDone;
+  }, [onErrandDone]);
+  const errandKey = errand ? `${errand.office}:${errand.front}` : "";
+  useEffect(() => {
+    errandRef.current = errand;
+    errandTold.current = false;
+    const s = state.current;
+    if (!s || !arts || arts === "error") return;
+    const a = arts.building.atlas;
+    if (!errand) return void cancelErrand(a, s);
+    // Dónde está su cubo ahora (si no entró en la vereda, el último que se ve)
+    const i = live.current.fronts.findIndex((f) => f.id === errand.front);
+    startErrand(s, errand.office, errand.front, frontSpot(a, Math.max(0, Math.min(i, frontCapacity(a) - 1))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errandKey, arts]);
 
   useEffect(() => {
     live.current = { offices, hover, fronts, hoverFront };
@@ -153,6 +182,12 @@ export function BuildingScene({
     if (!canvas || !box) return;
     const a = arts.building.atlas;
     state.current = createBuilding(a, n);
+    // Si el edificio se rearma (cambió la cantidad de oficinas) con un mandado en curso, sigue
+    const pending = errandRef.current;
+    if (pending) {
+      const i = live.current.fronts.findIndex((f) => f.id === pending.front);
+      startErrand(state.current, pending.office, pending.front, frontSpot(a, Math.max(0, Math.min(i, frontCapacity(a) - 1))));
+    }
     const bounds = sceneBounds(a, n);
     const shots: (RoomShot | null)[] = Array.from({ length: n }, () => null);
     const layout = () => {
@@ -203,6 +238,11 @@ export function BuildingScene({
       const ms = Math.min(100, now - last);
       last = now;
       stepBuilding(a, state.current, ms / 1000);
+      // Llegó con el cubo a su oficina: se avisa una sola vez
+      if (state.current.errand?.done && !errandTold.current) {
+        errandTold.current = true;
+        errandDone.current?.();
+      }
       const dpr = window.devicePixelRatio || 1;
       // La oficina de cada piso, dibujada a la medida en que se va a ver
       const px = Math.min(3, Math.max(0.5, a.medidas.sala[2] * f.scale * dpr));
