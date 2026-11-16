@@ -88,3 +88,13 @@ test("puente: si no se puede leer la configuración, la pantalla muestra el moti
   assert.match(s.error, /identidad de la PC/);
   link.stop();
 });
+
+test("el panel abierto llega al puente con su credencial: sin ella su API contesta «Este pedido no viene de opensoma» al celular y a las otras PCs", () => {
+  // `getPanel` y `openPanel` de main.cjs son lo que usa el puente para pedirle al panel: tienen que pasar `token`
+  const main = fs.readFileSync(path.join(__dirname, "..", "main.cjs"), "utf8");
+  for (const name of ["getPanel", "openPanel"]) {
+    const line = main.split("\n").find((l) => l.includes(`${name}: () => (panel ?`));
+    assert.ok(line, `no encuentro ${name} en main.cjs`);
+    assert.ok(line.includes("token: panel.token"), `${name} tiene que pasar la credencial del panel`);
+  }
+});

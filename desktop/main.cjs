@@ -151,7 +151,7 @@ const recentProjects = () => listRecent(settingsFile()).filter((r) => r.initiali
 const projectPanels = createProjectPanels({
   start: (projectRoot) => startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() }),
   recent: recentProjects,
-  openPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot } : null),
+  openPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot, token: panel.token } : null),
   log: (l) => {
     try {
       fs.appendFileSync(logFile(), `[${new Date().toISOString()}] ${l}\n`);
@@ -184,7 +184,7 @@ async function createProjectFromPhone(nombre) {
   return { id: projectId(dir), nombre: name, ruta: dir, abierto: false, equipo: false };
 }
 const mobile = createMobileLink({
-  getPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot } : null),
+  getPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot, token: panel.token } : null),
   getConfig: mobileConfig,
   listProjects: () =>
     recentProjects().map((r) => ({ id: projectId(r.path), nombre: r.name, ruta: r.path, abierto: Boolean(panel && sameDir(panel.projectRoot, r.path)), equipo: r.hasTeam })),
