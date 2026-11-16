@@ -225,7 +225,10 @@ Desde el celular no se puede elegir una ruta ni crear nada fuera de esa carpeta 
   mismo consumo de esa sesión (`&sesiones=<id>`).
 - **Herramientas de IA** (App → Más → *Herramientas de IA*, pantalla `tools.tsx`): las instaladas en la PC con
   su sesión, la cuenta y el uso del plan (`/api/onboarding`, `/api/tools/limits`), y todas las que soporta opensoma
-  con el comando para instalarlas o iniciar sesión (eso se hace en la PC).
+  con el comando para instalarlas o iniciar sesión (eso se hace en la PC). Al entrar y al tirar para refrescar pide
+  `/api/onboarding?revisar=fondo`: la PC contesta lo que recuerda y revisa sus herramientas por detrás (tarda ~30 s,
+  más de lo que espera el puente), y la app vuelve a leer a los 30 y a los 60 segundos. Así una cuenta nueva aparece
+  sin reabrir nada.
 - Los logos son los mismos de opensoma, en PNG: `node assets/tools/generate.mjs` (desde `mobile/app`) los vuelve
   a generar con la lista del catálogo (`src/constants/tool-icons.ts` y `tool-catalog.ts`). Correlo al sumar una
   herramienta al catálogo o un logo a `desktop/ui/herramientas`.

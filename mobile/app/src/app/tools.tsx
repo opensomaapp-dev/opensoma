@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -43,7 +43,25 @@ const when = (ms: number) => new Date(ms).toLocaleString('es-AR', { weekday: 'sh
  */
 export default function Herramientas() {
   const { api } = useSession();
-  const tools = usePoll(() => api<{ tools: ToolOverview[] }>('GET', '/api/onboarding'), 120_000);
+  // Iniciar sesión o cambiar de cuenta en una herramienta se hace en la PC y no avisa: al entrar a la pantalla y al
+  // tirar para refrescar se le pide a la PC que las revise de nuevo. Revisar tarda (~30 s) y el puente no espera
+  // tanto: la PC contesta lo que recuerda y revisa por detrás, y acá se vuelve a leer un rato después.
+  const again = useRef(true);
+  const later = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const reloadTools = useRef<() => void>(() => {});
+  const tools = usePoll(() => {
+    const check = again.current;
+    again.current = false;
+    if (check) {
+      later.current.forEach(clearTimeout);
+      later.current = [30_000, 60_000].map((ms) => setTimeout(() => reloadTools.current(), ms));
+    }
+    return api<{ tools: ToolOverview[] }>('GET', check ? '/api/onboarding?revisar=fondo' : '/api/onboarding');
+  }, 120_000);
+  useEffect(() => {
+    reloadTools.current = tools.reload;
+  });
+  useEffect(() => () => later.current.forEach(clearTimeout), []);
   const limits = usePoll(() => api<Limits>('GET', '/api/tools/limits'), 60_000);
   const [view, setView] = useState<'instaladas' | 'todas'>('instaladas');
   const [open, setOpen] = useState<string | null>(null);
@@ -57,7 +75,7 @@ export default function Herramientas() {
   const groups = (['verificado', 'experimental', 'consola'] as const).map((k) => [k, shown.filter((t) => t.catalogStatus === k)] as const).filter(([, l]) => l.length);
 
   return (
-    <Screen padTop={false} onRefresh={() => (tools.reload(), limits.reload())}>
+    <Screen padTop={false} onRefresh={() => ((again.current = true), tools.reload(), limits.reload())}>
       <Appear>
         <View style={{ flexDirection: 'row', gap: Space.sm }}>
           <Count value={installed.filter((t) => t.status === 'lista').length} label="listas" color={C.ok} />

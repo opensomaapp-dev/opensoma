@@ -226,7 +226,10 @@ From the phone you cannot choose a path or create anything outside that folder (
   same usage for that session (`&sesiones=<id>`).
 - **Herramientas de IA** (AI tools; App → Más → *Herramientas de IA*, screen `tools.tsx`): the ones installed on the PC
   with their session, the account and the plan usage (`/api/onboarding`, `/api/tools/limits`), and all the ones
-  opensoma supports with the command to install them or sign in (that is done on the PC).
+  opensoma supports with the command to install them or sign in (that is done on the PC). On entering and on pull to
+  refresh it asks for `/api/onboarding?revisar=fondo`: the PC answers what it remembers and checks its tools in the
+  background (it takes ~30 s, more than the bridge waits), and the app reads again after 30 and 60 seconds. That way a
+  new account shows up without reopening anything.
 - The logos are the same as opensoma's, in PNG: `node assets/tools/generate.mjs` (from `mobile/app`) regenerates them
   with the catalog's list (`src/constants/tool-icons.ts` and `tool-catalog.ts`). Run it when you add a tool to the
   catalog or a logo to `desktop/ui/herramientas`.

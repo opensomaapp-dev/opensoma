@@ -15,13 +15,16 @@ import { tr } from "@/i18n/text";
 export const dynamic = "force-dynamic";
 
 /**
- * GET [?revisar=1] → herramientas de esta PC (instaladas, con sesión, cómo instalarlas o entrar) y si el proyecto ya
- * tiene equipo. Sin `revisar` puede devolver lo del último minuto (y renovarlo por detrás).
+ * GET [?revisar=1|fondo] → herramientas de esta PC (instaladas, con sesión, cómo instalarlas o entrar) y si el proyecto
+ * ya tiene equipo. Sin `revisar` puede devolver lo recordado (y renovarlo por detrás). `revisar=1` espera una revisión
+ * nueva; `revisar=fondo` devuelve lo recordado y pide la revisión por detrás (el celular y las otras PCs: iniciar
+ * sesión en una herramienta no avisa, y ellos no pueden esperar los ~30 s que tarda revisar).
  */
 export async function GET(req: Request) {
   try {
     const root = getProjectRoot();
-    const fresh = new URL(req.url).searchParams.get("revisar") === "1";
+    const revisar = new URL(req.url).searchParams.get("revisar");
+    const fresh = revisar === "1" ? true : revisar === "fondo" ? ("background" as const) : false;
     return NextResponse.json({
       tools: await toolsOverviewAsync(fresh),
       project: { root, hasTeam: fs.existsSync(path.join(root, "team.yaml")) },
