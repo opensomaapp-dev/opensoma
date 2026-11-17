@@ -292,7 +292,7 @@ not connected stay dark.
 
 - **Hover an office** to see whose it is, how many are working and which front it has.
 - **Click an office** to go in: yours is your usual Office; another PC's can be watched.
-- **The project's fronts are on the ground floor**, one cube each. The lit ones can start: click one and press
+- **The project's fronts are on the ground floor**, one cube each (if there are many they are stacked, with the ones that can start on top). The lit ones can start: click one and press
   **Lanzar sesión** (Launch session; if you have more than one team, choose which). You will see your PC's person come
   down in the elevator, pick up the cube and take it up to its floor; when it arrives, you enter your office on your
   own with the session already working. The dark ones wait for another front. With **Con más detalle…** (With more

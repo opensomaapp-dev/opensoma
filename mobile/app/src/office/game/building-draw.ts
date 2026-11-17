@@ -6,7 +6,7 @@
  * píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
@@ -623,22 +623,28 @@ const FRONT_COLORS: Record<BuildingFront["state"], [string, string, string, stri
  * una y otra a quien camina por ahí.
  */
 function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: number | null, t: number, picked: { id: string; gone: boolean } | null = null, afterRow: (y: number) => void = () => {}) {
-  const shown = Math.min(fronts.length, frontCapacity(a));
+  const shown = Math.min(fronts.length, frontRoom(a));
   const h = FRONT_SIZE / 2;
-  for (let i = 0; i < shown; i++) {
+  // Si no entran de a uno van apilados; se dibujan de atrás para adelante y cada pila de abajo para arriba
+  let lastY: number | null = null;
+  for (const i of frontOrder(a, shown)) {
     const f = fronts[i];
-    const at = frontSpot(a, i);
+    const at = frontSpot(a, i, shown);
+    // Si tiene otro encima: no flota, ni proyecta su haz, ni se le ve la cara de arriba
+    const onTop = i < frontCapacity(a);
+    const onDeck = frontSlot(a, i, shown).level === 0;
     // Cambia la fila: lo que camina entre las dos va acá
-    if (i > 0 && frontSpot(a, i - 1).y !== at.y) afterRow(at.y);
+    if (lastY !== null && lastY !== at.y) afterRow(at.y);
+    lastY = at.y;
     const wanted = picked?.id === f.id;
     if (wanted && picked?.gone) continue;
     // El que se puede empezar flota apenas; el que se señala (o el que van a buscar), sube un poco más
-    const lift = (hover === i ? 0.22 : 0) + (wanted ? 0.16 + 0.1 * Math.sin(t / 160) : 0) + (f.state === "ready" ? 0.06 + 0.05 * Math.sin(t / 520 + i) : 0);
+    const lift = (hover === i ? 0.22 : 0) + (wanted ? 0.16 + 0.1 * Math.sin(t / 160) : 0) + (f.state === "ready" && onTop ? 0.06 + 0.05 * Math.sin(t / 520 + i) : 0);
     const q = (dx: number, dy: number, dz: number) => project(a, { x: at.x + dx, y: at.y + dy, z: at.z + dz + lift });
     const [top, left, right, glow] = FRONT_COLORS[f.state];
-    shadow(ctx, project(a, at), 6);
+    if (onDeck) shadow(ctx, project(a, at), 6);
     // El que está en curso: su lugar de la playa late
-    if (f.state === "doing") {
+    if (f.state === "doing" && onDeck) {
       const g = FRONT_SIZE / 2 + 0.07 + 0.05 * Math.sin(t / 300 + i);
       path(ctx, [project(a, { x: at.x - g, y: at.y - g, z: at.z }), project(a, { x: at.x + g, y: at.y - g, z: at.z }), project(a, { x: at.x + g, y: at.y + g, z: at.z }), project(a, { x: at.x - g, y: at.y + g, z: at.z })]);
       ctx.strokeStyle = `rgba(${glow}, ${0.55 + 0.35 * Math.sin(t / 300 + i)})`;
@@ -666,7 +672,7 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
     ctx.stroke();
     path(ctx, [q(h, -h, 0), q(h, -h, FRONT_SIZE)]);
     ctx.stroke();
-    if (f.state === "ready") {
+    if (f.state === "ready" && onTop) {
       // El que se puede empezar proyecta un haz hacia arriba: se lo ve de lejos
       const foot = q(0, 0, FRONT_SIZE);
       const head = q(0, 0, FRONT_SIZE + 1.0 + 0.15 * Math.sin(t / 700 + i));
@@ -675,7 +681,7 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
       beam.addColorStop(1, `rgba(${glow}, 0)`);
       ctx.fillStyle = beam;
       ctx.fillRect(foot.x - 2.2, head.y, 4.4, foot.y - head.y);
-    } else if (f.state === "done") {
+    } else if (f.state === "done" && onTop) {
       // El terminado lleva su tilde en la cara de arriba
       const tick = [q(-0.14, 0.02, FRONT_SIZE), q(-0.02, -0.12, FRONT_SIZE), q(0.18, 0.16, FRONT_SIZE)];
       ctx.beginPath();
@@ -694,8 +700,8 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
     }
   }
   afterRow(Number.NEGATIVE_INFINITY);
-  // Los que no entraron en la vereda
-  if (fronts.length > shown) tag(ctx, `+${fronts.length - shown}`, project(a, { ...frontSpot(a, shown - 1), z: groundZ(a) + FRONT_SIZE + 0.9 }), `rgba(${CYAN}, 0.8)`);
+  // Los que no entraron ni apilados
+  if (fronts.length > shown) tag(ctx, `+${fronts.length - shown}`, project(a, { ...frontSpot(a, frontCapacity(a) - 1), z: groundZ(a) + FRONT_SIZE * 3 + 1.2 }), `rgba(${CYAN}, 0.8)`);
 }
 
 /** El cubo de un frente, chico, que alguien lleva en alto: su base está en `p` (en pantalla). */

@@ -265,3 +265,31 @@ test("un mandado que se cancela (no se pudo lanzar): la persona vuelve a quedar 
   startErrand(s, 9, "P-1", frontSpot(A, 0));
   assert.equal(s.errand, null);
 });
+
+test("cuando los frentes no entran de a uno se apilan: los primeros (los que se pueden empezar) quedan arriba, ninguno encima de otro, y todos se pueden tocar", async () => {
+  const { frontOrder, frontRoom, frontSlot } = await import("../building.ts");
+  const slots = frontCapacity(A);
+  // Mientras entran, uno por lugar y a nivel de la tarima
+  for (let i = 0; i < slots; i++) assert.equal(frontSlot(A, i, slots).level, 0);
+  for (const n of [slots + 1, 51, frontRoom(A)]) {
+    const seen = new Set();
+    const heights = new Map();
+    for (let i = 0; i < n; i++) {
+      const { slot, level } = frontSlot(A, i, n);
+      assert.ok(!seen.has(`${slot}:${level}`), `${n} frentes: el ${i} cae encima de otro`);
+      seen.add(`${slot}:${level}`);
+      heights.set(slot, Math.max(heights.get(slot) ?? 0, level + 1));
+    }
+    // Las pilas no tienen huecos, y los primeros de la lista están arriba de la suya
+    for (const [slot, height] of heights) for (let l = 0; l < height; l++) assert.ok(seen.has(`${slot}:${l}`), `${n} frentes: hueco en la pila ${slot}`);
+    for (let i = 0; i < slots; i++) assert.equal(frontSlot(A, i, n).level, heights.get(i) - 1, `${n} frentes: el ${i} queda arriba`);
+    // Se dibujan todos, y tocando la cara de arriba de uno que está arriba responde él
+    assert.equal(frontOrder(A, n).length, n);
+    for (let i = 0; i < slots; i++) {
+      const at = frontSpot(A, i, n);
+      assert.equal(frontAt(A, n, project(A, { x: at.x, y: at.y, z: at.z + FRONT_SIZE })), i);
+    }
+  }
+  // Más de los que entran apilados: se muestran los que entran
+  assert.equal(frontOrder(A, frontRoom(A) + 9).length, frontRoom(A));
+});

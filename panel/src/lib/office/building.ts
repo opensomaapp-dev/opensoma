@@ -249,19 +249,56 @@ export function roomPlace(a: BuildingAtlas, k: number, gx: number, gy: number): 
 /** Cuánto mide el cubo de un frente (unidades del modelo) y cuántos entran por fila en la vereda. */
 export const FRONT_SIZE = 0.62;
 
-/** Cuántos frentes entran en la playa de la vereda (los demás se cuentan aparte: «y N más»). */
+/** Cuántos lugares tiene la playa de los frentes (un cubo en cada uno, sin apilar). */
 export function frontCapacity(a: BuildingAtlas): number {
   return a.medidas.frentes.columnas * a.medidas.frentes.filas;
+}
+
+/** Hasta cuántos cubos se apilan en un lugar cuando los frentes no entran de a uno. */
+const FRONT_LEVELS = 3;
+
+/** Cuántos frentes entran en la playa apilando (los demás se cuentan aparte: «+N»). */
+export function frontRoom(a: BuildingAtlas): number {
+  return frontCapacity(a) * FRONT_LEVELS;
+}
+
+/**
+ * En qué lugar de la playa y a qué altura de su pila va el frente `i` cuando hay `count`. Mientras entran, uno por
+ * lugar. Si no, se apilan, y **los primeros de la lista quedan arriba** (son los que se pueden empezar: así siempre
+ * están a la vista y a mano); debajo van los que siguen (en curso, esperando, terminados).
+ */
+export function frontSlot(a: BuildingAtlas, i: number, count = 1): { slot: number; level: number } {
+  const slots = frontCapacity(a);
+  const n = Math.min(Math.max(count, i + 1), frontRoom(a));
+  const slot = i % slots;
+  // Cuántos cubos tiene la pila de ese lugar, y a cuántos del de arriba está este
+  const height = Math.floor(n / slots) + (slot < n % slots ? 1 : 0);
+  return { slot, level: Math.max(0, height - 1 - Math.floor(i / slots)) };
 }
 
 /**
  * Dónde va el cubo del frente número `i` (el centro de su base): en su lugar de la playa de los frentes, la tarima
  * que está en la vereda delante del ala de la izquierda (del otro lado están la entrada y, en el medio, los
- * ascensores), en filas, la primera del lado del edificio. Los lugares los marca el arte (`medidas.frentes`).
+ * ascensores), en filas, la primera del lado del edificio. Los lugares los marca el arte (`medidas.frentes`). Con
+ * `count` (cuántos frentes hay), si no entran de a uno van apilados (`frontSlot`).
  */
-export function frontSpot(a: BuildingAtlas, i: number): Vec3 {
+export function frontSpot(a: BuildingAtlas, i: number, count = 1): Vec3 {
   const f = a.medidas.frentes;
-  return { x: f.x + (i % f.columnas) * f.dx, y: f.y + Math.floor(i / f.columnas) * f.dy, z: groundZ(a) + f.alto };
+  const { slot, level } = frontSlot(a, i, count);
+  return { x: f.x + (slot % f.columnas) * f.dx, y: f.y + Math.floor(slot / f.columnas) * f.dy, z: groundZ(a) + f.alto + level * FRONT_SIZE };
+}
+
+/**
+ * En qué orden se dibujan los cubos de `count` frentes (sus lugares en la lista): de atrás para adelante y, en cada
+ * pila, de abajo para arriba. El último es el que queda delante de todos.
+ */
+export function frontOrder(a: BuildingAtlas, count: number): number[] {
+  const shown = Math.min(count, frontRoom(a));
+  const key = (i: number) => {
+    const { slot, level } = frontSlot(a, i, shown);
+    return slot * FRONT_LEVELS + level;
+  };
+  return Array.from({ length: shown }, (_, i) => i).sort((p, q) => key(p) - key(q));
 }
 
 /** El contorno en pantalla del cubo de un frente parado en `at`. */
@@ -271,9 +308,10 @@ export function frontOutline(a: BuildingAtlas, at: Vec3): Point[] {
   return [q(-h, -h, FRONT_SIZE), q(-h, h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(h, h, 0), q(h, -h, 0), q(-h, -h, 0)];
 }
 
-/** Qué frente se tocó (su lugar en la lista), o null. De adelante hacia atrás: los de la última fila tapan a los otros. */
+/** Qué frente se tocó (su lugar en la lista), o null. De adelante hacia atrás: el que tapa a los otros responde primero. */
 export function frontAt(a: BuildingAtlas, count: number, p: Point): number | null {
-  for (let i = Math.min(count, frontCapacity(a)) - 1; i >= 0; i--) if (inside(frontOutline(a, frontSpot(a, i)), p)) return i;
+  const order = frontOrder(a, count);
+  for (let k = order.length - 1; k >= 0; k--) if (inside(frontOutline(a, frontSpot(a, order[k], order.length)), p)) return order[k];
   return null;
 }
 

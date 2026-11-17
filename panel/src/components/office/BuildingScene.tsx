@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { cancelErrand, createBuilding, frontAt, frontCapacity, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, startErrand, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
+import { cancelErrand, createBuilding, frontAt, frontRoom, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, startErrand, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
 import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, settle, type OfficeWorld } from "@/lib/office/engine";
@@ -39,6 +39,15 @@ type FloorInfo = { status: string; working: number; waiting: boolean; title: str
 const ROOM_EVERY_MS = 55;
 
 /** Una oficina de muestra: la sesión de la demo en un momento dado (su pizarrón, sus pantallas), con el equipo quieto y repartido por la sala. */
+/**
+ * Dónde está el cubo que alguien va a buscar: su lugar en la playa de los frentes (`i`: su lugar en la lista; si no
+ * está, el primero). Aunque esté arriba de una pila, quien lo busca se para a nivel de la tarima.
+ */
+function errandSpot(a: Parameters<typeof frontSpot>[0], i: number, count: number) {
+  const k = Math.max(0, Math.min(i, frontRoom(a) - 1));
+  return { ...frontSpot(a, k, Math.max(count, k + 1)), z: frontSpot(a, 0).z };
+}
+
 function demoWorld(index: number, seed: number): OfficeWorld {
   const { run, events } = demoRun();
   const world = createWorld({ ...run, id: `edificio-${index}` });
@@ -134,7 +143,7 @@ export function BuildingScene({
     if (!errand) return void cancelErrand(a, s);
     // Dónde está su cubo ahora (si no entró en la vereda, el último que se ve)
     const i = live.current.fronts.findIndex((f) => f.id === errand.front);
-    startErrand(s, errand.office, errand.front, frontSpot(a, Math.max(0, Math.min(i, frontCapacity(a) - 1))));
+    startErrand(s, errand.office, errand.front, errandSpot(a, i, live.current.fronts.length));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errandKey, arts]);
 
@@ -186,7 +195,7 @@ export function BuildingScene({
     const pending = errandRef.current;
     if (pending) {
       const i = live.current.fronts.findIndex((f) => f.id === pending.front);
-      startErrand(state.current, pending.office, pending.front, frontSpot(a, Math.max(0, Math.min(i, frontCapacity(a) - 1))));
+      startErrand(state.current, pending.office, pending.front, errandSpot(a, i, live.current.fronts.length));
     }
     const bounds = sceneBounds(a, n);
     const shots: (RoomShot | null)[] = Array.from({ length: n }, () => null);
@@ -376,7 +385,7 @@ export function BuildingScene({
           {/* Los frentes de la planta baja, también con el teclado */}
           {fronts.length ? (
             <ul className="sr-only">
-              {fronts.slice(0, frontCapacity(arts.building.atlas)).map((f, i) => (
+              {fronts.slice(0, frontRoom(arts.building.atlas)).map((f, i) => (
                 <li key={f.id}>
                   <button
                     type="button"
@@ -398,7 +407,7 @@ export function BuildingScene({
           {fit && hoverFront !== null && fronts[hoverFront]
             ? (() => {
                 const f = fronts[hoverFront];
-                const spot = project(arts.building.atlas, frontSpot(arts.building.atlas, hoverFront));
+                const spot = project(arts.building.atlas, frontSpot(arts.building.atlas, hoverFront, fronts.length));
                 const at = pointer ?? { x: spot.x * fit.scale + fit.dx, y: spot.y * fit.scale + fit.dy - 40 };
                 const w = 270;
                 const left = Math.max(8, Math.min(at.x + 18, fit.w - w - 8));
