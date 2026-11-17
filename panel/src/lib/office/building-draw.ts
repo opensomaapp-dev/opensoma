@@ -187,10 +187,11 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
 }
 
 /**
- * Los drones que **recorren todo el edificio por fuera**: dos le dan vueltas en espiral (suben hasta pasar la terraza y
- * bajan hasta la vereda, cada uno para su lado) y otro revisa el frente, yendo y viniendo a lo ancho mientras cambia de
- * altura. Nunca pisan la planta del edificio: así, para saber si uno queda tapado alcanza con mirar de qué lado está
- * (`droneHidden`).
+ * Los drones **vigilantes**, que recorren todo el edificio por fuera: dos le dan vueltas en espiral (suben hasta pasar
+ * la terraza y bajan hasta la vereda, cada uno para su lado) y otro revisa el frente, yendo y viniendo a lo ancho
+ * mientras cambia de altura. Hacen la ronda **por paradas**: avanzan un tramo, se quedan quietos frente al edificio y
+ * lo barren con su reflector (`look` y `scan`), y siguen. Nunca pisan la planta del edificio: así, para saber si uno
+ * queda tapado alcanza con mirar de qué lado está (`droneHidden`).
  */
 function patrolDrones(a: BuildingAtlas, roofZ: number, t: number): Drone[] {
   const m = a.medidas;
@@ -202,29 +203,41 @@ function patrolDrones(a: BuildingAtlas, roofZ: number, t: number): Drone[] {
     const f = ((u % 1) + 1) % 1;
     return ease(f < 0.5 ? f * 2 : 2 - f * 2);
   };
+  // La ronda por paradas: de cada tramo, el primer 62 % es viaje y el resto, quieto vigilando. Devuelve por dónde va
+  // (la misma vuelta de 0 a 1, pero a los saltos) y cuánto está vigilando (0 viajando; sube y baja suave en la parada)
+  const beat = (u: number, stops: number) => {
+    const f = (((u * stops) % 1) + 1) % 1;
+    const go = Math.min(1, f / 0.62);
+    const still = f <= 0.62 ? 0 : (f - 0.62) / 0.38;
+    return { at: (Math.floor(u * stops) + ease(go)) / stops, scan: Math.sin(still * Math.PI) ** 0.5 };
+  };
   // Una vuelta alrededor: un rectángulo de puntas redondas (con una elipse cortaría las esquinas del edificio)
   const round = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
+  // Adónde apunta el reflector: al punto del edificio que tiene enfrente, un poco más abajo; vigilando, lo barre a lo
+  // largo de esa cara
+  const watch = (x: number, y: number, z: number, scan: number, k: number) => {
+    const sweep = Math.sin(t / 430 + k * 2) * 1.6 * scan;
+    const side = Math.abs(x) > m.ancho / 2 && Math.abs(y) <= m.fondo / 2 + 1;
+    const lim = (v: number, half: number) => Math.max(-half, Math.min(half, v));
+    return { x: lim(x + (side ? 0 : sweep), m.ancho / 2), y: lim(y + (side ? sweep : 0), m.fondo / 2), z: Math.max(groundZ(a) + 0.3, Math.min(roofZ + m.losa, z - 0.9)) };
+  };
   const out: Drone[] = [];
-  for (const [dir, lapMs, climbMs, shift, far, color] of [
-    [1, 27_000, 104_000, 0, 0, "rgb(255, 93, 108)"],
-    [-1, 35_000, 139_000, 0.5, 1, "rgb(178, 120, 255)"],
+  for (const [k, dir, lapMs, climbMs, shift, far, color] of [
+    [0, 1, 46_000, 150_000, 0, 0, "rgb(255, 93, 108)"],
+    [1, -1, 58_000, 190_000, 0.5, 1, "rgb(178, 120, 255)"],
   ] as const) {
-    const ang = (dir * (t / lapMs) + shift) * Math.PI * 2;
-    out.push({
-      x: round(Math.cos(ang)) * (m.ancho / 2 + 2.2 + far),
-      y: round(Math.sin(ang)) * (m.fondo / 2 + 3.2 + far),
-      z: low + (high - low) * wave(t / climbMs + shift) + Math.sin(t / 600 + shift * 9) * 0.12,
-      color,
-      flying: true,
-    });
+    const lap = beat(t / lapMs, 8);
+    const ang = (dir * lap.at + shift) * Math.PI * 2;
+    const x = round(Math.cos(ang)) * (m.ancho / 2 + 2.2 + far);
+    const y = round(Math.sin(ang)) * (m.fondo / 2 + 3.2 + far);
+    const z = low + (high - low) * wave(t / climbMs + shift) + Math.sin(t / 600 + shift * 9) * 0.12;
+    out.push({ x, y, z, color, flying: true, look: watch(x, y, z, lap.scan, k), scan: lap.scan });
   }
-  out.push({
-    x: Math.cos((t / 21_000) * Math.PI * 2) * (m.ancho / 2 + 0.8),
-    y: -m.fondo / 2 - 3.6,
-    z: low + (high - 2.2 - low) * wave(t / 160_000 + 0.3) + Math.sin(t / 520) * 0.1,
-    color: "rgb(110, 231, 168)",
-    flying: true,
-  });
+  const pass = beat(t / 40_000, 6);
+  const x = Math.cos(pass.at * Math.PI * 2) * (m.ancho / 2 + 0.8);
+  const y = -m.fondo / 2 - 3.6;
+  const z = low + (high - 2.2 - low) * wave(t / 200_000 + 0.3) + Math.sin(t / 520) * 0.1;
+  out.push({ x, y, z, color: "rgb(110, 231, 168)", flying: true, look: watch(x, y, z, pass.scan, 2), scan: pass.scan });
   return out;
 }
 
@@ -233,7 +246,8 @@ function droneHidden(a: BuildingAtlas, d: Drone): boolean {
   return !(d.y < -a.medidas.fondo / 2 || d.x > a.medidas.ancho / 2);
 }
 
-type Drone = { x: number; y: number; z: number; color: string; flying: boolean };
+/** Un dron. `look` y `scan`: adónde apunta su reflector (los vigilantes) y cuánto está vigilando en este momento (0 a 1). */
+type Drone = { x: number; y: number; z: number; color: string; flying: boolean; look?: Vec3; scan?: number };
 
 /** Un dron: la pieza de Blender, con sus hélices y sus luces. `top`: la terraza, si le da sombra (null: anda por fuera). */
 function drawDrone(ctx: Ctx, b: BuildingArt, d: Drone, t: number, top: number | null) {
@@ -267,6 +281,44 @@ function drawDrone(ctx: Ctx, b: BuildingArt, d: Drone, t: number, top: number | 
     ctx.beginPath();
     ctx.ellipse(belly.x, belly.y + 3, 9, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // El reflector de los vigilantes: un haz desde la cámara hasta el edificio, con la marca de lo que mira; cuando se
+  // para a vigilar, se enciende y la marca late
+  if (d.look) {
+    const tint = (alpha: number) => d.color.replace("rgb(", "rgba(").replace(")", `, ${alpha})`);
+    const scan = d.scan ?? 0;
+    const to = at(d.look.x, d.look.y, d.look.z);
+    const len = Math.hypot(to.x - belly.x, to.y - belly.y) || 1;
+    const w = 5 + 5 * scan;
+    const nx = (-(to.y - belly.y) / len) * w;
+    const ny = ((to.x - belly.x) / len) * w;
+    const beam = ctx.createLinearGradient(belly.x, belly.y, to.x, to.y);
+    beam.addColorStop(0, tint(0.16 + 0.5 * scan));
+    beam.addColorStop(1, tint(0.04 + 0.16 * scan));
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(belly.x, belly.y);
+    ctx.lineTo(to.x + nx, to.y + ny);
+    ctx.lineTo(to.x - nx, to.y - ny);
+    ctx.closePath();
+    ctx.fill();
+    const pulse = 0.5 + 0.5 * Math.sin(t / 140);
+    ctx.strokeStyle = tint(0.2 + scan * (0.35 + 0.35 * pulse));
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.ellipse(to.x, to.y, w, w * 0.6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (scan > 0.05) {
+      ctx.fillStyle = tint(0.1 * scan);
+      ctx.fill();
+      // (la mira: una cruz chiquita en el centro)
+      ctx.beginPath();
+      ctx.moveTo(to.x - 1.6, to.y);
+      ctx.lineTo(to.x + 1.6, to.y);
+      ctx.moveTo(to.x, to.y - 1.2);
+      ctx.lineTo(to.x, to.y + 1.2);
+      ctx.stroke();
+    }
   }
   ctx.drawImage(b.img, r.x, r.y, r.w, r.h, c.x - r.ox * DRONE_SIZE, c.y - r.oy * DRONE_SIZE, (r.w / a.escala) * DRONE_SIZE, (r.h / a.escala) * DRONE_SIZE);
   // Las hélices: en vuelo, un disco tenue con dos palas que giran; apoyado, las palas quietas
@@ -594,7 +646,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const anyMine = offices.some((o) => o.mine);
   // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
   const small = m.sala[2] * 1.2;
-  // Los drones que recorren el edificio por fuera: los que pasan por detrás van primero (el edificio los tapa)
+  // Los drones vigilantes, que recorren el edificio por fuera: los que pasan por detrás van primero (el edificio los tapa)
   const patrol = patrolDrones(a, floorZ(a, floors), t);
   for (const d of patrol) if (droneHidden(a, d)) drawDrone(ctx, b, d, t, null);
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
