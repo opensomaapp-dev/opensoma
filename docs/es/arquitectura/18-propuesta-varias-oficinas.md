@@ -481,6 +481,12 @@ permiso no puede.
 >   de un frente terminado, cuánto se fue en **repetir** (`redoTokens`: los pasos en que un rol volvió sobre una
 >   tarea que ya había trabajado, porque la devolvió el revisor, fallaron los tests o falló la herramienta) y, por
 >   rol, cuánto usa cada herramienta por paso y qué parte de sus pasos fue repetir (`effortOf`).
+> - **Cierre del proyecto** (`summary`, de `summaryOf`; en Pisos, `Closing.tsx`): en una hoja, cuánto duró (de
+>   cuando se tomó el primer frente a cuando terminó el último, o hasta ahora), el tiempo trabajado (la suma de lo
+>   que cada frente estuvo tomado) y frenado, cuántas sesiones corrieron, los tokens y lo que se fue en repetir; y
+>   lo mismo por PC y por frente. Las sesiones y los tokens van a la PC que corrió cada sesión; el tiempo de un
+>   frente, a la PC que lo tiene o lo terminó (si pasó por dos, entero a la última). Cuenta solo las sesiones
+>   lanzadas desde un frente, que son las que informan al tablero. En el celular va en una frase, en Pisos.
 
 - Consumo por proyecto, por oficina, por frente y por herramienta, sumando todos los pisos.
 - Topes de gasto por frente y por oficina.

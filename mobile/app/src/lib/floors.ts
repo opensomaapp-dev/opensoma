@@ -42,6 +42,8 @@ export type BoardInsight = {
   /** Frentes que todavía no se juntaron y tocaron lo mismo, y cuánto del consumo se fue en repetir (un opensoma anterior no los manda) */
   clashes?: { a: string; b: string; sameCount: number; usesCount: number }[];
   efficiency?: { tokens: number; redoTokens: number; redoShare: number; perDone: number | null };
+  /** El cierre del proyecto: cuánto duró, cuánto se trabajó y cuánto se usó entre todas las PCs */
+  summary?: { finished: boolean; startedAt: string | null; elapsedMs: number; workedMs: number; sessions: number; tokens: number; offices: { floor: string; sessions: number }[] };
 };
 export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number; tokens?: number }; insight?: BoardInsight };
 
@@ -61,7 +63,7 @@ const dayText = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { wee
  * La marcha del proyecto en frases, para el celular: cuánto va, cuándo termina a este ritmo, si llega a la fecha
  * objetivo y qué frentes conviene mirar. null: la PC tiene un opensoma anterior (no la manda) o no hay frentes.
  */
-export function pulseSummary(board: Board | null): { progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[]; clashes: string[]; efficiency: string | null } | null {
+export function pulseSummary(board: Board | null): { progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[]; clashes: string[]; efficiency: string | null; closing: string | null } | null {
   const i = board?.shared ? board.insight : undefined;
   if (!i || !i.progress.total) return null;
   const p = i.progress;
@@ -89,6 +91,11 @@ export function pulseSummary(board: Board | null): { progress: string; eta: stri
     efficiency:
       i.efficiency && i.efficiency.tokens > 0
         ? `${i.efficiency.perDone !== null ? `Un frente terminado cuesta ${tokensText(i.efficiency.perDone)} tokens en promedio. ` : ''}En repetir trabajo se fue el ${Math.round(i.efficiency.redoShare * 100)} %.`
+        : null,
+    // El cierre, en una frase: lo que duró, lo trabajado, las sesiones y los tokens de todas las PCs
+    closing:
+      i.summary && i.summary.startedAt
+        ? `${i.summary.finished ? 'El proyecto llevó' : 'Hasta ahora lleva'} ${durationText(i.summary.elapsedMs)}: ${durationText(i.summary.workedMs)} de trabajo, ${i.summary.sessions === 1 ? '1 sesión' : `${i.summary.sessions} sesiones`} y ${tokensText(i.summary.tokens)} tokens entre todas las PCs.`
         : null,
   };
 }

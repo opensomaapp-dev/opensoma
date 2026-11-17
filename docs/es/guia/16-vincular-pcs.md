@@ -235,6 +235,13 @@ que esas oficinas se pongan de acuerdo. Cada sesión informa lo que tocó cuando
 esperando; una sesión que está trabajando sin frenar todavía no aparece. Cuando los frentes se integran sin chocar,
 el aviso se va.
 
+**El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
+llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto
+tiempo se trabajó y cuánto estuvo frenado, cuántas sesiones corrieron, cuántos tokens se usaron y qué parte se fue
+en repetir trabajo; y lo mismo por PC, por herramienta y por frente. Con **Copiar resumen** te lo llevás como texto
+para pegarlo en un informe. Cuenta las sesiones lanzadas desde un frente: una sesión suelta queda en el consumo de
+su PC. El tiempo de un frente se le cuenta a la PC que lo tiene o lo terminó.
+
 **Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron las sesiones lanzadas desde los frentes,
 sumando todas las PCs: por PC, por frente y por herramienta. Se mide **en tokens**, porque es lo que informan casi
 todas las herramientas; el costo en dólares lo informan pocas, y aparece al lado, más chico, cuando alguna lo dio

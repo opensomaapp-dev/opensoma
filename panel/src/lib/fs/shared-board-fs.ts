@@ -103,11 +103,34 @@ export type BoardEfficiency = {
   fronts: { id: string; title: string; tokens: number; redoTokens: number; redoShare: number }[];
   roles: { role: string; tools: { tool: string; tokens: number; steps: number; redo: number; perStep: number | null; redoShare: number }[] }[];
 };
+/** El cierre del proyecto: cuánto duró, cuánto se trabajó y cuánto se usó, en total, por PC y por frente (`summaryOf` del motor) */
+export type BoardSummary = {
+  finished: boolean;
+  /** cuándo se tomó el primer frente, y cuándo terminó el último (null: todavía no terminó) */
+  startedAt: string | null;
+  endedAt: string | null;
+  elapsedMs: number;
+  fronts: number;
+  done: number;
+  /** la suma del tiempo que cada frente estuvo tomado; sin cupo; esperando a una persona */
+  workedMs: number;
+  stalledMs: number;
+  waitingMs: number;
+  sessions: number;
+  tokens: number;
+  usd: number;
+  redoTokens: number;
+  rework: number;
+  reopened: number;
+  offices: { floor: string; fronts: number; done: number; workedMs: number; sessions: number; tokens: number; usd: number }[];
+  rows: { id: string; title: string; status: string; floor: string | null; workedMs: number; haltedMs: number; sessions: number; tokens: number; usd: number; rework: number }[];
+};
 /** La marcha del proyecto: el avance contra la fecha, la salud de cada frente y la línea de tiempo */
 export type BoardInsight = {
   /** Lo que sigue lo manda un opensoma de esta versión en adelante */
   clashes?: FrontClash[];
   efficiency?: BoardEfficiency;
+  summary?: BoardSummary;
   progress: { total: number; done: number; doing: number; todo: number; perDay: number; etaAt: string | null; deadline: string | null; daysLeft: number | null; late: boolean | null; series: { day: string; done: number }[] };
   fronts: FrontHealth[];
   attention: number;

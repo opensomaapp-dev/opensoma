@@ -499,6 +499,12 @@ without permission cannot.
 >   finished front, how much went into **repeating** (`redoTokens`: the steps where a role went back to a task it
 >   had already worked on, because the reviewer sent it back, the tests failed or the tool failed) and, per role,
 >   how much each tool uses per step and what share of its steps was repeating (`effortOf`).
+> - **Project wrap-up** (`summary`, from `summaryOf`; in Pisos, `Closing.tsx`): on one sheet, how long it took (from
+>   when the first front was taken to when the last one finished, or until now), the time worked (the sum of what
+>   each front was taken) and paused, how many sessions ran, the tokens and what went into repeating; and the same
+>   by PC and by front. Sessions and tokens go to the PC that ran each session; a front's time, to the PC that holds
+>   it or finished it (if it went through two, all of it to the last one). It only counts the sessions launched from
+>   a front, which are the ones that report to the board. On the phone it is one sentence, in Pisos.
 
 - Consumption per project, per office, per front and per tool, adding up every floor.
 - Spending caps per front and per office.

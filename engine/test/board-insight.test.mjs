@@ -135,3 +135,34 @@ test("eficiencia: lo que cuesta un frente terminado, cuánto se fue en repetir y
   // Sin nada informado: en cero, sin romper
   assert.deepEqual(boardInsight({ tasks: [task("P-1")] }, NOW).efficiency, { tokens: 0, redoTokens: 0, redoShare: 0, doneFronts: 0, perDone: null, fronts: [], roles: [] });
 });
+
+test("el cierre: cuánto duró, cuánto se trabajó y cuánto se usó, en total, por PC y por frente", () => {
+  const vacio = boardInsight({ tasks: [] }, NOW).summary;
+  assert.deepEqual([vacio.finished, vacio.startedAt, vacio.elapsedMs, vacio.sessions, vacio.rows], [false, null, 0, 0, []]);
+  const tasks = [
+    task("P-1", { status: "done", doneAt: ago(2 * DAY), doneBy: { floor: "PC-A" }, times: { startedAt: ago(5 * DAY), workedMs: 5 * HOUR, stalledMs: HOUR, reopened: 1 }, spent: { runs: { r1: { floor: "PC-A", usd: 1.5, tokens: 1000, loops: 2, redoTokens: 200 }, r2: { floor: "PC-B", usd: 0, tokens: 500, loops: 1 } } } }),
+    task("P-2", { status: "doing", claim: { floor: "PC-B", at: ago(3 * HOUR) }, times: { workedMs: HOUR, waitingMs: 30 * 60_000 }, spent: { runs: { r3: { floor: "PC-B", usd: 0, tokens: 300 } } } }),
+    task("P-3"),
+  ];
+  const s = boardInsight({ tasks }, NOW).summary;
+  assert.deepEqual([s.finished, s.endedAt, s.fronts, s.done, s.sessions, s.tokens, s.usd, s.redoTokens, s.rework, s.reopened], [false, null, 3, 1, 3, 1800, 1.5, 200, 3, 1]);
+  assert.equal(s.startedAt, ago(5 * DAY));
+  assert.equal(s.elapsedMs, 5 * DAY, "a medias: del comienzo hasta ahora");
+  assert.deepEqual([s.workedMs, s.stalledMs, s.waitingMs], [5 * HOUR + HOUR + 3 * HOUR, HOUR, 30 * 60_000], "lo que está en curso suma hasta ahora");
+  // Por PC: las sesiones y los tokens, a la que corrió cada sesión; el tiempo del frente, a la que lo tiene o lo terminó
+  assert.deepEqual(s.offices, [
+    { floor: "PC-A", fronts: 1, done: 1, workedMs: 5 * HOUR, sessions: 1, tokens: 1000, usd: 1.5 },
+    { floor: "PC-B", fronts: 1, done: 0, workedMs: 4 * HOUR, sessions: 2, tokens: 800, usd: 0 },
+  ]);
+  // Por frente: solo los que alguien tomó
+  assert.deepEqual(
+    s.rows.map((r) => [r.id, r.floor, r.workedMs, r.haltedMs, r.sessions, r.tokens, r.rework]),
+    [
+      ["P-1", "PC-A", 5 * HOUR, HOUR, 2, 1500, 3],
+      ["P-2", "PC-B", 4 * HOUR, 30 * 60_000, 1, 300, 0],
+    ],
+  );
+  // Terminado: queda fijo, de cuando se tomó el primero a cuando terminó el último
+  const fin = boardInsight({ tasks: [tasks[0], task("P-2", { status: "done", doneAt: ago(DAY), doneBy: { floor: "PC-B" }, times: { startedAt: ago(4 * DAY), workedMs: 2 * HOUR } })] }, NOW).summary;
+  assert.deepEqual([fin.finished, fin.endedAt, fin.elapsedMs, fin.workedMs], [true, ago(DAY), 4 * DAY, 7 * HOUR]);
+});

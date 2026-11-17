@@ -250,6 +250,13 @@ before integrating, so those offices can agree. Each session reports what it tou
 left waiting; a session that is working without stopping does not show yet. When the fronts are integrated without
 clashing, the warning goes away.
 
+**The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
+is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it
+took, how much time was worked and how much was paused, how many sessions ran, how many tokens were used and what
+share went into repeated work; and the same by PC, by tool and by front. **Copy summary** gives it to you as text
+to paste into a report. It counts the sessions launched from a front: a loose session stays in its PC's usage. A
+front's time is counted for the PC that holds it or finished it.
+
 **How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
 from the fronts used, adding up all PCs: per PC, per front and per tool. It is measured **in tokens**, because that
 is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool

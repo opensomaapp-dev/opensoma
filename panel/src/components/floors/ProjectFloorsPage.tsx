@@ -15,6 +15,7 @@ import { Organization } from "./Organization";
 import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
 import { Building } from "./Building";
 import { Integration } from "./Integration";
+import { Closing } from "./Closing";
 import { Costs } from "./Costs";
 import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
@@ -189,6 +190,9 @@ export function ProjectFloorsPage() {
 
         {/* Lo que gastaron los frentes, sumando todas las PCs, con sus topes */}
         <Costs floors={(others.data?.floors ?? []).map((f) => f.name)} />
+
+        {/* El cierre: cuánto duró, cuánto se trabajó y cuánto se usó, en una hoja */}
+        <Closing />
 
         {/* Un bloque por piso */}
         <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">

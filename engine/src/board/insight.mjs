@@ -12,6 +12,7 @@
  *    usa, antes de que se integren. Sale de lo que cada sesión informa que tocó (`work`).
  *  - **Eficiencia del consumo** (`efficiency`): cuántos tokens cuesta un frente terminado, cuánto se fue en repetir
  *    trabajo y cuánto usa cada herramienta en cada rol.
+ *  - **Cierre del proyecto** (`summary`): cuánto duró, cuánto se trabajó y cuánto se usó en total, por PC y por frente.
  *
  * Todo sale de lo que el tablero ya guarda (cada operación deja su evento y sus tiempos): se ve desde cualquier PC
  * y desde el celular aunque las otras estén apagadas. Acá no hay red ni archivos: son cuentas sobre el documento.
@@ -229,6 +230,81 @@ function efficiencyOf(tasks) {
   };
 }
 
+/**
+ * El **cierre** del proyecto en una hoja: cuánto duró, cuánto se trabajó y cuánto se usó, sumando todas las sesiones
+ * de todas las PCs; y lo mismo por PC y por frente. Sirve en cualquier momento (con el proyecto a medias es «hasta
+ * ahora»), y queda fijo cuando termina el último frente.
+ *
+ * El tiempo de un frente se le cuenta a **la PC que lo tiene** (o la que lo terminó): si pasó por dos, va entero a la
+ * última. Las sesiones, los tokens y los dólares sí van a la PC que corrió cada sesión.
+ * @param {object[]} tasks
+ * @param {object[]} health  la salud de cada frente (`frontHealth`)
+ * @returns {{ finished: boolean, startedAt: string|null, endedAt: string|null, elapsedMs: number,
+ *   fronts: number, done: number, workedMs: number, stalledMs: number, waitingMs: number, sessions: number,
+ *   tokens: number, usd: number, redoTokens: number, rework: number, reopened: number,
+ *   offices: { floor: string, fronts: number, done: number, workedMs: number, sessions: number, tokens: number, usd: number }[],
+ *   rows: { id: string, title: string, status: string, floor: string|null, workedMs: number, haltedMs: number, sessions: number, tokens: number, usd: number, rework: number }[] }}
+ *   `startedAt`: cuándo se tomó el primer frente · `endedAt`: cuándo terminó el último (null: todavía no terminó) ·
+ *   `elapsedMs`: del comienzo al final (o a ahora) · `workedMs`: la suma del tiempo que cada frente estuvo tomado ·
+ *   `rows`: los frentes que alguien tomó alguna vez, en el orden del tablero
+ */
+function summaryOf(tasks, health, now) {
+  const byId = new Map(health.map((h) => [h.id, h]));
+  const starts = tasks.flatMap((t) => [ms(t.times?.startedAt), ms(t.claim?.at)]).filter((n) => n !== null);
+  const doneAt = tasks.filter((t) => t.status === "done").map((t) => ms(t.doneAt)).filter((n) => n !== null);
+  const first = starts.length || doneAt.length ? Math.min(...starts, ...doneAt) : null;
+  const finished = tasks.length > 0 && tasks.every((t) => t.status === "done");
+  const last = finished && doneAt.length ? Math.max(...doneAt) : null;
+  const offices = new Map();
+  const office = (floor) => {
+    if (!offices.has(floor)) offices.set(floor, { floor, fronts: 0, done: 0, workedMs: 0, sessions: 0, tokens: 0, usd: 0 });
+    return offices.get(floor);
+  };
+  const total = { workedMs: 0, stalledMs: 0, waitingMs: 0, sessions: 0, tokens: 0, usd: 0, redoTokens: 0, rework: 0, reopened: 0 };
+  const rows = [];
+  for (const t of tasks) {
+    const h = byId.get(t.id);
+    const runs = Object.values(t.spent?.runs ?? {});
+    const tokens = runs.reduce((a, r) => a + (Number(r.tokens) || 0), 0);
+    const usd = runs.reduce((a, r) => a + (Number(r.usd) || 0), 0);
+    total.workedMs += h.workedMs;
+    total.stalledMs += h.stalledMs;
+    total.waitingMs += h.waitingMs;
+    total.sessions += runs.length;
+    total.tokens += tokens;
+    total.usd += usd;
+    total.redoTokens += runs.reduce((a, r) => a + (Number(r.redoTokens) || 0), 0);
+    total.rework += h.rework;
+    total.reopened += h.reopened;
+    for (const r of runs) {
+      const o = office(r.floor ?? "—");
+      o.sessions += 1;
+      o.tokens += Number(r.tokens) || 0;
+      o.usd += Number(r.usd) || 0;
+    }
+    const touched = h.workedMs > 0 || runs.length > 0 || t.status !== "todo";
+    if (h.floor && touched) {
+      const o = office(h.floor);
+      o.fronts += 1;
+      o.done += Number(t.status === "done");
+      o.workedMs += h.workedMs;
+    }
+    if (touched) rows.push({ id: t.id, title: t.title, status: t.status, floor: h.floor, workedMs: h.workedMs, haltedMs: h.stalledMs + h.waitingMs, sessions: runs.length, tokens, usd: Math.round(usd * 1e4) / 1e4, rework: h.rework });
+  }
+  return {
+    finished,
+    startedAt: first === null ? null : new Date(first).toISOString(),
+    endedAt: last === null ? null : new Date(last).toISOString(),
+    elapsedMs: first === null ? 0 : Math.max(0, (last ?? now) - first),
+    fronts: tasks.length,
+    done: doneAt.length,
+    ...total,
+    usd: Math.round(total.usd * 1e4) / 1e4,
+    offices: [...offices.values()].map((o) => ({ ...o, usd: Math.round(o.usd * 1e4) / 1e4 })).sort((a, b) => b.tokens - a.tokens || b.workedMs - a.workedMs || a.floor.localeCompare(b.floor)),
+    rows,
+  };
+}
+
 /** Lo que se puede saber de un tablero que todavía no llevaba registro: cuándo se creó, se tomó y se terminó cada frente. */
 function inferred(tasks) {
   const out = [];
@@ -245,6 +321,7 @@ function inferred(tasks) {
  * @param {number} [now]
  * @returns {{ progress: object, fronts: object[], attention: number, clashes: object[], efficiency: object,
  *   timeline: { at: string, kind: string, id: string|null, title: string|null, floor: string|null, account: string|null, to?: string|null, text?: string|null }[] }}
+ *   (más `summary`: el cierre del proyecto, ver `summaryOf`)
  *   `fronts`: primero los que piden que los miren, después los que llevan más tiempo así; los terminados, al final ·
  *   `attention`: cuántos piden que los miren · `timeline`: lo más nuevo primero
  */
@@ -261,5 +338,5 @@ export function boardInsight(board, now = Date.now()) {
   const logged = new Set(log.map((e) => `${e.kind}:${e.id}`));
   const before = inferred(tasks).filter((e) => (oldest === null || String(e.at) < oldest) && !logged.has(`${e.kind}:${e.id}`));
   const timeline = [...before, ...log].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  return { progress: progressOf(tasks, board?.deadline ?? null, now), fronts, attention: fronts.filter((f) => f.attention).length, clashes: clashesOf(tasks), efficiency: efficiencyOf(tasks), timeline };
+  return { progress: progressOf(tasks, board?.deadline ?? null, now), fronts, attention: fronts.filter((f) => f.attention).length, clashes: clashesOf(tasks), efficiency: efficiencyOf(tasks), summary: summaryOf(tasks, fronts, now), timeline };
 }

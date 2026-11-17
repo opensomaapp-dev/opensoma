@@ -33,7 +33,7 @@ const card = "rounded-container border border-line bg-panel";
 const DAY = 86_400_000;
 
 /** Una duración, corta: «45 min», «3 h», «2 d 4 h». */
-function dur(ms: number): string {
+export function dur(ms: number): string {
   const min = Math.round(ms / 60_000);
   if (min < 1) return tr("menos de 1 min");
   if (min < 60) return tr("{n} min", { n: min });

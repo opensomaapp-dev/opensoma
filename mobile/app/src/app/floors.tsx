@@ -291,6 +291,7 @@ export default function Pisos() {
               ))}
               {pulse.clashes.length > 4 ? <T kind="faint">y {pulse.clashes.length - 4} choques más</T> : null}
               {pulse.efficiency ? <T kind="faint">{pulse.efficiency}</T> : null}
+              {pulse.closing ? <T kind="muted">{pulse.closing}</T> : null}
             </View>
           </Card>
         </Appear>
