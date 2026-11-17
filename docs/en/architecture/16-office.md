@@ -133,7 +133,7 @@ time someone is seen on the ground floor: the rest of the time they come and go 
 more detail…) opens «Nueva sesión» (`/sessions?tarea=<id>`) to refine the order before launching.
 
 **The rooftop is alive** (`roofLife` in `building-draw.ts`, drawn on top of the art, which is a still picture): the fans
-of the air units spin, there are more antennas with their beacon and a few drones come and go between the two helipads.
+of the air units spin, there are more antennas with their beacon and a few drones (a quadcopter made in Blender, the `dron` piece of the art; the game adds the spinning propellers, the belly light and the beacon, each in its own colour, using `medidas.dron`) come and go between the two helipads.
 The positions are those of `art/blender/edificio.py`.
 
 The **demo** is still there (Office → Demo → **Varias oficinas**, Several offices): nine invented offices, to show it
@@ -152,7 +152,7 @@ on the panel's Floors screen (`components/floors/Building.tsx`).
 
 | What | Where |
 |------|-------|
-| The model, in Blender: the ground floor with its entrance, an empty floor that stacks (two wings, each the size of an Office room, and the hall), the roof and the lift cabin | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
+| The model, in Blender: the ground floor with its entrance, an empty floor that stacks (two wings, each the size of an Office room, and the hall), the roof, the lift cabin and the rooftop drone | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
 | The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Where each thing goes (`slotOf`: each office's floor and wing), which office was clicked (`officeAt`) and the building's life (lifts and people). No React | `lib/office/building.ts` |
 | The drawing: stacks the pieces, pastes each floor's office (`renderRoom` draws it with `drawOffice` on a separate canvas), the glass and the lifts | `lib/office/building-draw.ts` |

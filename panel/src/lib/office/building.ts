@@ -20,7 +20,7 @@ export type BuildingAtlas = {
   src: string;
   escala: number;
   ejes: { x: [number, number]; y: [number, number]; z: [number, number] };
-  piezas: Record<"base" | "piso" | "techo" | "cabina", BuildingPiece>;
+  piezas: Record<"base" | "piso" | "techo" | "cabina" | "dron", BuildingPiece>;
   medidas: {
     ancho: number;
     fondo: number;
@@ -36,6 +36,8 @@ export type BuildingAtlas = {
     sala: number[];
     /** La punta de la antena de la terraza (desde la losa de la terraza): ahí va la baliza. */
     antena: number[];
+    /** El dron de la terraza: dónde van sus rotores (x, y), a qué altura giran, cuánto mide una hélice y a qué altura van sus luces. */
+    dron: { rotores: number[][]; rotorZ: number; helice: number; luzZ: number; balizaZ: number };
   };
 };
 

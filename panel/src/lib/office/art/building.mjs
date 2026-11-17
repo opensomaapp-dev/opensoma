@@ -1,6 +1,6 @@
 /**
  * Arma el arte del **edificio** (`art/building-atlas.ts`) con lo que deja `art/blender/edificio.py` en
- * `art/blender/raw/`: las cuatro piezas (`edificio-base`, `-piso`, `-techo`, `-cabina`) recortadas, achicadas a la
+ * `art/blender/raw/`: las cinco piezas (`edificio-base`, `-piso`, `-techo`, `-cabina`, `-dron`) recortadas, achicadas a la
  * medida del juego y pegadas en una sola imagen, más lo que el juego necesita para apilarlas: dónde cae el origen del
  * modelo dentro de cada pieza y cuántos píxeles del juego mide una unidad del modelo hacia cada lado.
  *
@@ -21,7 +21,7 @@ const OUT = join(HERE, "building-atlas.ts");
 const ESCALA = 2;
 /** Cuántos píxeles del juego mide, a lo ancho, una unidad del modelo hacia +X (la mitad de una baldosa de 32 × 16). */
 const UNIDAD = 16;
-const PIEZAS = ["base", "piso", "techo", "cabina"];
+const PIEZAS = ["base", "piso", "techo", "cabina", "dron"];
 
 async function main() {
   const datos = JSON.parse(readFileSync(join(RAW, "edificio.json"), "utf8"));

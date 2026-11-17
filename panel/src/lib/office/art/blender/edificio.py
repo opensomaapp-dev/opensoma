@@ -12,6 +12,7 @@ Se arma **por piezas que se apilan**, todas con la misma cámara, así encajan s
   sala (`SALA`).
 - `edificio-techo.png`: la terraza, con los equipos de aire y la antena.
 - `edificio-cabina.png`: la cabina de un ascensor (el juego la sube y la baja, con Vos adentro).
+- `edificio-dron.png`: un dron de los que vuelan sobre la terraza (el juego le pone las hélices girando y sus luces).
 
 La sala de cada piso, quien viaja en el ascensor, el vidrio y las luces que se mueven los pone el juego (`building.ts`). Además escribe
 `edificio.json`: dónde cae el origen del modelo en la imagen y cuántos píxeles mide una unidad hacia cada lado, que
@@ -281,12 +282,62 @@ def cabina(destino):
     foto(destino, s)
 
 
+# El dron de la terraza: dónde van sus cuatro rotores (x, y), a qué altura giran, cuánto mide cada hélice y a qué
+# altura quedan la luz de la panza y la baliza de arriba. El juego dibuja con esto lo que se mueve (`roofLife`).
+DRON_ROTORES = [(0.58, 0.58), (-0.58, 0.58), (-0.58, -0.58), (0.58, -0.58)]
+DRON_ROTOR_Z = 0.19
+DRON_HELICE = 0.27
+DRON_LUZ_Z = -0.27
+DRON_BALIZA_Z = 0.42
+
+
+def dron(destino):
+    """
+    Un dron de la terraza: un cuadricóptero con su cuerpo, la cúpula, los cuatro brazos con su motor y su aro
+    protector, los patines y la cámara que cuelga. Va **sin hélices y sin luces de color**: las hélices girando, la luz
+    de la panza y la baliza (cada dron de su color) las dibuja el juego encima.
+    """
+    s = escena()
+    raiz = R.vacio("dron")
+    casco = (0.20, 0.25, 0.46)
+    claro = (0.42, 0.50, 0.74)
+    # Los brazos (por debajo del cuerpo en la lista: el cuerpo los tapa en el medio)
+    for i, (x, y) in enumerate(DRON_ROTORES):
+        brazo = R.caja("brazo", (0.74, 0.085, 0.055), (x / 2, y / 2, 0.02), METAL, raiz, bisel=0.015, contorno=0.025)
+        brazo.rotation_euler = (0, 0, g(45 + 90 * i))
+        cilindro("motor", 0.085, 0.20, (x, y, 0.07), claro, raiz, contorno=0.025, lados=14)
+        cilindro("motor_tapa", 0.05, 0.03, (x, y, DRON_ROTOR_Z + 0.01), OSCURO, raiz, contorno=0, lados=12)
+        # El aro que protege la hélice
+        bpy.ops.mesh.primitive_torus_add(major_radius=DRON_HELICE + 0.035, minor_radius=0.022, major_segments=40, minor_segments=8, location=(x, y, DRON_ROTOR_Z - 0.03))
+        R.terminar(bpy.context.object, claro, raiz, contorno=0.02)
+        # (dos rayos que lo sostienen)
+        for a in (45 + 90 * i + 90, 45 + 90 * i):
+            rayo = R.caja("rayo", (2 * DRON_HELICE + 0.05, 0.025, 0.02), (x, y, DRON_ROTOR_Z - 0.06), METAL, raiz, contorno=0)
+            rayo.rotation_euler = (0, 0, g(a))
+    # El cuerpo: un casco chato, la cúpula de arriba y una franja clara que lo rodea
+    R.esfera("cuerpo", (0.70, 0.70, 0.34), (0, 0, 0), casco, raiz, contorno=0.03)
+    R.esfera("cupula", (0.40, 0.40, 0.26), (0, 0, 0.10), (0.30, 0.37, 0.62), raiz, contorno=0.025)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.345, minor_radius=0.018, major_segments=48, minor_segments=8, location=(0, 0, 0.0))
+    R.terminar(bpy.context.object, (0.78, 0.92, 1.0), raiz, contorno=0, luz=1.0)
+    # La antena
+    cilindro("antena", 0.012, 0.22, (-0.10, 0.10, 0.30), METAL, raiz, contorno=0.012, lados=6)
+    # Los patines, con sus cuatro patas
+    for x in (-0.20, 0.20):
+        R.caja("patin", (0.05, 0.78, 0.04), (x, 0, -0.34), claro, raiz, bisel=0.012, contorno=0.025)
+        for y in (-0.22, 0.22):
+            R.caja("pata", (0.035, 0.035, 0.22), (x, y, -0.24), METAL, raiz, contorno=0.02)
+    # La cámara que cuelga (su luz la pone el juego)
+    cilindro("cuello", 0.05, 0.08, (0, 0, -0.18), METAL, raiz, contorno=0.02, lados=10)
+    R.esfera("camara", (0.20, 0.20, 0.18), (0, 0, DRON_LUZ_Z), OSCURO, raiz, contorno=0.025)
+    foto(destino, s)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     solo = set(args[args.index("--solo") + 1].split(",")) if "--solo" in args else None
     os.makedirs(R.SALIDA, exist_ok=True)
     s = None
-    for nombre, arma in (("piso", piso), ("base", base), ("techo", techo), ("cabina", cabina)):
+    for nombre, arma in (("piso", piso), ("base", base), ("techo", techo), ("cabina", cabina), ("dron", dron)):
         if not solo or nombre in solo:
             arma(os.path.join(R.SALIDA, f"edificio-{nombre}.png"))
             s = bpy.context.scene
@@ -310,6 +361,7 @@ def main():
             "cabina": list(CABINA),
             "sala": list(SALA),
             "antena": [ANTENA[0], ANTENA[1], LOSA_ALTO + 1.55],
+            "dron": {"rotores": [list(r) for r in DRON_ROTORES], "rotorZ": DRON_ROTOR_Z, "helice": DRON_HELICE, "luzZ": DRON_LUZ_Z, "balizaZ": DRON_BALIZA_Z},
         },
     }
     with open(os.path.join(R.SALIDA, "edificio.json"), "w", encoding="utf-8") as f:

@@ -42,6 +42,8 @@ const AMBER = "246, 201, 69";
  * Las posiciones son las de `art/blender/edificio.py` (los equipos de aire y los helipuertos): si se mueven ahí, acá
  * también. Todo sale de `t`, así se ve igual en el panel y en el celular.
  */
+/** A qué tamaño se dibuja el dron de Blender (1 = el del modelo). */
+const DRONE_SIZE = 1;
 const ROOF_FANS: [number, number][] = [
   [-9.0, 2.2],
   [-7.2, 2.2],
@@ -57,7 +59,8 @@ const ROOF_MASTS: { at: [number, number]; h: number; ms: number; color: string; 
   { at: [11.4, -3.3], h: 0.9, ms: 1500, color: `rgb(${CYAN})`, dish: true },
 ];
 
-function roofLife(ctx: Ctx, a: BuildingAtlas, roofZ: number, t: number) {
+function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
+  const a = b.atlas;
   const m = a.medidas;
   const top = roofZ + m.losa;
   const at = (x: number, y: number, z: number) => project(a, { x, y, z });
@@ -155,7 +158,7 @@ function roofLife(ctx: Ctx, a: BuildingAtlas, roofZ: number, t: number) {
     [padX, -1.2],
   ];
   const ease = (u: number) => u * u * (3 - 2 * u);
-  const drones: { x: number; y: number; z: number; color: string }[] = [];
+  const drones: { x: number; y: number; z: number; color: string; flying: boolean }[] = [];
   for (const [k, period, shift] of [
     [0, 26_000, 0],
     [1, 34_000, 0.45],
@@ -172,12 +175,13 @@ function roofLife(ctx: Ctx, a: BuildingAtlas, roofZ: number, t: number) {
     drones.push({
       x: from[0] + (to[0] - from[0]) * ease(fly),
       y: from[1] + (to[1] - from[1]) * ease(fly) + Math.sin(fly * Math.PI) * (k ? 1.6 : -0.9),
-      z: top + 0.12 + up * cruise + (up === 1 ? Math.sin(t / 420 + k) * 0.08 : 0),
+      z: top + 0.38 + up * cruise + (up === 1 ? Math.sin(t / 420 + k) * 0.08 : 0),
       color: k ? `rgb(${AMBER})` : `rgb(${CYAN})`,
+      flying: up > 0.03,
     });
   }
   const lap = (t / 21_000) * Math.PI * 2;
-  drones.push({ x: Math.cos(lap) * (m.ancho / 2 + 1.6), y: Math.sin(lap) * (m.fondo / 2 + 1.8), z: top + 3.1 + Math.sin(t / 600) * 0.15, color: "#ff5d6c" });
+  drones.push({ x: Math.cos(lap) * (m.ancho / 2 + 1.6), y: Math.sin(lap) * (m.fondo / 2 + 1.8), z: top + 3.1 + Math.sin(t / 600) * 0.15, color: "rgb(255, 93, 108)", flying: true });
   // De atrás para adelante (en esta vista, lo que tiene más «y − x» queda detrás)
   drones.sort((p, q) => q.y - q.x - (p.y - p.x));
   for (const d of drones) {
@@ -187,47 +191,75 @@ function roofLife(ctx: Ctx, a: BuildingAtlas, roofZ: number, t: number) {
       const high = Math.min(1, (d.z - top) / 3);
       ctx.fillStyle = `rgba(0, 4, 12, ${0.4 - 0.25 * high})`;
       ctx.beginPath();
-      ctx.ellipse(s.x, s.y, 5.2 - high * 1.5, 2.6 - high * 0.75, 0, 0, Math.PI * 2);
+      ctx.ellipse(s.x, s.y, 13 - high * 4, 6.5 - high * 2, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    // El dron, hecho en Blender (`edificio-dron`): el juego le pone encima lo que se mueve y lo que es de su color
+    const r = a.piezas.dron;
+    const dm = m.dron;
     const c = at(d.x, d.y, d.z);
-    // Los cuatro brazos con sus hélices (un disco que titila: giran muy rápido)
-    ctx.strokeStyle = "#0b1322";
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    const arms = [
-      [-0.42, -0.42],
-      [0.42, -0.42],
-      [-0.42, 0.42],
-      [0.42, 0.42],
-    ].map(([dx, dy]) => at(d.x + dx, d.y + dy, d.z + 0.04));
-    for (const p of arms) {
-      ctx.moveTo(c.x, c.y);
-      ctx.lineTo(p.x, p.y);
-    }
-    ctx.stroke();
-    const blur = 0.35 + 0.25 * Math.sin(t / 37);
-    for (const p of arms) {
-      ctx.fillStyle = `rgba(200, 240, 255, ${blur})`;
+    const on = (dx: number, dy: number, dz: number) => {
+      const o = project(a, { x: dx * DRONE_SIZE, y: dy * DRONE_SIZE, z: dz * DRONE_SIZE });
+      return { x: c.x + o.x, y: c.y + o.y };
+    };
+    // La luz de la panza, que alumbra hacia abajo mientras vuela
+    const belly = on(0, 0, dm.luzZ);
+    if (d.flying) {
+      const glow = ctx.createRadialGradient(belly.x, belly.y + 3, 0, belly.x, belly.y + 3, 9);
+      glow.addColorStop(0, d.color.replace("rgb(", "rgba(").replace(")", ", 0.35)"));
+      glow.addColorStop(1, d.color.replace("rgb(", "rgba(").replace(")", ", 0)"));
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, 3.4, 1.7, 0, 0, Math.PI * 2);
+      ctx.ellipse(belly.x, belly.y + 3, 9, 5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // El cuerpo y su luz
-    ctx.fillStyle = "#1a2440";
-    ctx.strokeStyle = "#0b1322";
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.ellipse(c.x, c.y, 3.6, 2.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const blink = Math.floor(t / 300) % 3 !== 0;
+    ctx.drawImage(b.img, r.x, r.y, r.w, r.h, c.x - r.ox * DRONE_SIZE, c.y - r.oy * DRONE_SIZE, (r.w / a.escala) * DRONE_SIZE, (r.h / a.escala) * DRONE_SIZE);
+    // Las hélices: en vuelo, un disco tenue con dos palas que giran; apoyado, las palas quietas
+    dm.rotores.forEach(([rx, ry], i) => {
+      const hub = on(rx, ry, dm.rotorZ);
+      const blade = (ang: number, alpha: number) => {
+        const p0 = on(rx - Math.cos(ang) * dm.helice, ry - Math.sin(ang) * dm.helice, dm.rotorZ);
+        const p1 = on(rx + Math.cos(ang) * dm.helice, ry + Math.sin(ang) * dm.helice, dm.rotorZ);
+        ctx.strokeStyle = `rgba(225, 246, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      };
+      ctx.lineCap = "round";
+      ctx.lineWidth = 0.7;
+      if (d.flying) {
+        ctx.fillStyle = "rgba(200, 240, 255, 0.2)";
+        ctx.beginPath();
+        for (let k = 0; k <= 16; k++) {
+          const p = on(rx + Math.cos((k / 16) * Math.PI * 2) * dm.helice, ry + Math.sin((k / 16) * Math.PI * 2) * dm.helice, dm.rotorZ);
+          if (k) ctx.lineTo(p.x, p.y);
+          else ctx.moveTo(p.x, p.y);
+        }
+        ctx.fill();
+        // (cada rotor a su vuelta, y los vecinos al revés, como en un dron de verdad)
+        const turn = (t / 26) * (i % 2 ? -1 : 1) + i * 0.8;
+        blade(turn, 0.75);
+        blade(turn + Math.PI / 2, 0.35);
+      } else blade(0.6 + i * 1.1, 0.8);
+      ctx.fillStyle = "#0b1322";
+      ctx.beginPath();
+      ctx.arc(hub.x, hub.y, 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    // Sus luces: la de la cámara, fija, y la baliza de arriba, que parpadea
     ctx.fillStyle = d.color;
     ctx.shadowColor = d.color;
-    ctx.shadowBlur = blink ? 5 : 0;
-    ctx.globalAlpha = blink ? 1 : 0.35;
+    ctx.shadowBlur = 5;
     ctx.beginPath();
-    ctx.arc(c.x, c.y + 1.4, 1.1, 0, Math.PI * 2);
+    ctx.arc(belly.x, belly.y + 0.6, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+    const blink = Math.floor(t / 300) % 3 !== 0;
+    const tip = on(-0.1, 0.1, dm.balizaZ);
+    ctx.shadowBlur = blink ? 5 : 0;
+    ctx.globalAlpha = blink ? 1 : 0.3;
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 0.9, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
@@ -610,7 +642,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   ctx.arc(beacon.x, beacon.y, 1.6, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-  roofLife(ctx, a, floorZ(a, floors), t);
+  roofLife(ctx, b, floorZ(a, floors), t);
 
   // Los ascensores, por delante de todo: la cabina, quien viaja, y su vidrio
   const [cw, cd, ch] = m.cabina;

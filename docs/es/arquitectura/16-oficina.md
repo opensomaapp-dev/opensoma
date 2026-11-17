@@ -128,7 +128,7 @@ arriba se dice por qué. Es la única vez que alguien se ve en la planta baja: e
 adentro. **Con más detalle…** abre «Nueva sesión» (`/sessions?tarea=<id>`) para precisar la orden antes de lanzar.
 
 **La terraza tiene vida** (`roofLife` en `building-draw.ts`, dibujado encima del arte, que es una foto quieta): los
-ventiladores de los equipos de aire giran, hay más antenas con su baliza y unos drones van y vienen entre los dos
+ventiladores de los equipos de aire giran, hay más antenas con su baliza y unos drones (un cuadricóptero hecho en Blender, la pieza `dron` del arte; el juego le pone las hélices girando, la luz de la panza y la baliza, cada uno de su color, con lo que dice `medidas.dron`) van y vienen entre los dos
 helipuertos. Las posiciones son las de `art/blender/edificio.py`.
 
 La **demo** sigue estando (Oficina → Demo → **Varias oficinas**): nueve oficinas inventadas, para mostrarlo sin otras
@@ -146,7 +146,7 @@ edificio plano de la pantalla Pisos del panel (`components/floors/Building.tsx`)
 
 | Qué | Dónde |
 |-----|-------|
-| El modelo, en Blender: la planta baja con su entrada, un piso vacío que se apila (dos alas, cada una de la medida de una sala de la Oficina, y el hall), la terraza y la cabina | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
+| El modelo, en Blender: la planta baja con su entrada, un piso vacío que se apila (dos alas, cada una de la medida de una sala de la Oficina, y el hall), la terraza, la cabina y el dron de la terraza | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
 | Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
 | Dónde va cada cosa (`slotOf`: el piso y el ala de cada oficina), qué oficina se tocó (`officeAt`) y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
 | El dibujo: apila las piezas, pega en cada piso su oficina (`renderRoom` la dibuja con `drawOffice` en un lienzo aparte), el vidrio y los ascensores | `lib/office/building-draw.ts` |
