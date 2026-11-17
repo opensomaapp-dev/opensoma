@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
 import { studioPisos } from "@/lib/studio";
 import { leerPiso, type PisoElegido } from "@/lib/floors";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DialogTitle } from "@/components/ui/dialog";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { Cargando } from "./Loading";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ import { Consola } from "./Console";
 import { Terminal } from "./Terminal";
 import { FinNivel } from "./LevelComplete";
 import { Verificacion } from "./Verification";
-import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
+import { HOLO, HOLO_BOX, HoloDialog, HoloFrame } from "./holo";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
@@ -624,17 +624,21 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden bg-panel">
         {/* Lanzando desde un cubo: qué está pasando mientras baja a buscarlo, o por qué no se pudo */}
         {inReal && (errand || launchError) ? (
-          <div role="status" className={cn("pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%] rounded border px-3 py-1.5 text-[13px] shadow-float", launchError ? "pointer-events-auto border-danger bg-popover text-danger" : "border-accent bg-popover text-ink")}>
-            {launchError ? (
-              <span className="flex items-center gap-3">
-                {tr("No se pudo lanzar: {error}", { error: launchError })}
-                <button type="button" onClick={() => setLaunchError(null)} className="text-ink-muted hover:text-ink">
-                  {tr("Cerrar")}
-                </button>
-              </span>
-            ) : (
-              tr("Lanzando {id}: va a buscar el cubo y lo sube a su piso…", { id: errand!.front })
-            )}
+          <div role="status" className={cn("dark pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%]", launchError && "pointer-events-auto")}>
+            <HoloFrame className="rounded-lg">
+              <div className="relative z-20 px-4 py-2 text-[13px]">
+                {launchError ? (
+                  <span className="flex items-center gap-3" style={{ color: "#ff9a9a" }}>
+                    {tr("No se pudo lanzar: {error}", { error: launchError })}
+                    <button type="button" onClick={() => setLaunchError(null)} className="hover:underline" style={{ color: HOLO.muted }}>
+                      {tr("Cerrar")}
+                    </button>
+                  </span>
+                ) : (
+                  <span className="oficina-holo-glow">{tr("Lanzando {id}: va a buscar el cubo y lo sube a su piso…", { id: errand!.front })}</span>
+                )}
+              </div>
+            </HoloFrame>
           </div>
         ) : null}
         {inReal ? (
@@ -884,51 +888,74 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         {world && <Detail world={world} hit={hit} sessionHref={sessionHref} />}
       </HoloDialog>
       {/* La ficha de un frente del proyecto (un cubo de la planta baja del edificio) */}
-      <Dialog open={Boolean(frontTask)} onOpenChange={(o) => !o && setFrontOpen(null)}>
-        <DialogContent className="border border-line bg-popover shadow-float sm:max-w-lg">
+      <HoloDialog id="frente" open={Boolean(frontTask)} onOpenChange={(o) => !o && setFrontOpen(null)} width="w-[min(600px,calc(100vw-2rem))]">
           {frontTask &&
             (() => {
               const waiting = frontTask.waitingFor ?? [];
               const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : waiting.length ? tr("Espera a otro frente") : tr("Se puede empezar");
+              // (los mismos colores que los cubos de la vereda: hecho, en curso, esperando, listo para empezar)
+              const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#7cc4ff" : waiting.length ? "#ffc66b" : "#3ee6f0";
               const who = frontTask.claim?.floor ?? frontTask.assignedTo ?? null;
               const canLaunch = frontTask.status === "todo" && !waiting.length && !project.boardOffline;
               const mineRun = frontTask.status === "doing" && frontTask.claim?.run && frontTask.claim.floor === project.myFloor ? frontTask.claim.run : null;
+              const label = (text: string) => (
+                <dt className="font-mono text-[11px] tracking-[0.18em] uppercase" style={{ color: HOLO.muted }}>
+                  {text}
+                </dt>
+              );
+              const link = "inline-flex h-control items-center gap-1 rounded px-2 text-[13px] hover:underline";
               return (
-                <div className="flex flex-col gap-3">
-                  <DialogTitle className="flex items-baseline gap-2 text-ink">
-                    <span className="font-mono text-meta text-ink-muted">{frontTask.id}</span>
-                    <span className="min-w-0">{frontTask.title}</span>
-                  </DialogTitle>
-                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-ui">
-                    <dt className="text-ink-muted">{tr("Cómo está")}</dt>
-                    <dd className="text-ink">{state}</dd>
-                    {waiting.length ? (
-                      <>
-                        <dt className="text-ink-muted">{tr("Espera a")}</dt>
-                        <dd className="font-mono text-ink">{waiting.join(", ")}</dd>
-                      </>
-                    ) : null}
-                    {who ? (
-                      <>
-                        <dt className="text-ink-muted">{frontTask.status === "todo" ? tr("Le toca a") : tr("Lo tiene")}</dt>
-                        <dd className="text-ink">{who}</dd>
-                      </>
-                    ) : null}
-                    {frontTask.deliverables ? (
-                      <>
-                        <dt className="text-ink-muted">{tr("Qué entrega")}</dt>
-                        <dd className="text-ink">{frontTask.deliverables}</dd>
-                      </>
-                    ) : null}
-                  </dl>
-                  {frontTask.description ? <p className="max-h-40 overflow-auto whitespace-pre-wrap text-meta text-ink-muted">{frontTask.description}</p> : null}
-                  {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta text-ink-muted">{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="oficina-holo-scroll relative min-h-0 flex-1 overflow-y-auto">
+                <div className="flex flex-col gap-4 p-5 pr-12">
+                  <header className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="oficina-holo-glow rounded px-2 py-0.5 font-mono text-meta font-semibold tracking-widest" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(62,230,240,0.1)", color: "#3ee6f0" }}>
+                        {frontTask.id}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta font-medium" style={{ border: `1px solid ${stateColor}66`, background: `${stateColor}14`, color: stateColor }}>
+                        <span className="size-1.5 rounded-full" style={{ background: stateColor, boxShadow: `0 0 8px ${stateColor}` }} aria-hidden />
+                        {state}
+                      </span>
+                    </div>
+                    <DialogTitle className="oficina-holo-glow text-[18px] leading-snug font-bold" style={{ color: HOLO.text }}>
+                      {frontTask.title}
+                    </DialogTitle>
+                  </header>
+                  {waiting.length || who ? (
+                    <dl className="oficina-holo-item grid grid-cols-2 gap-2 text-ui">
+                      {waiting.length ? (
+                        <div className="rounded-md p-2.5" style={HOLO_BOX}>
+                          {label(tr("Espera a"))}
+                          <dd className="mt-0.5 font-mono">{waiting.join(", ")}</dd>
+                        </div>
+                      ) : null}
+                      {who ? (
+                        <div className="rounded-md p-2.5" style={HOLO_BOX}>
+                          {label(frontTask.status === "todo" ? tr("Le toca a") : tr("Lo tiene"))}
+                          <dd className="mt-0.5">{who}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                  ) : null}
+                  {frontTask.deliverables ? (
+                    <dl className="oficina-holo-item rounded-md p-3" style={{ ...HOLO_BOX, borderLeft: `2px solid ${HOLO.line}`, animationDelay: "60ms" }}>
+                      {label(tr("Qué entrega"))}
+                      <dd className="mt-1 text-ui leading-relaxed break-words">{frontTask.deliverables}</dd>
+                    </dl>
+                  ) : null}
+                  {frontTask.description ? (
+                    <p className="oficina-holo-item oficina-holo-scroll max-h-44 overflow-auto rounded-md p-3 text-meta leading-relaxed break-words whitespace-pre-wrap" style={{ background: "rgba(0,0,0,0.4)", border: `1px solid ${HOLO.soft}`, color: HOLO.muted, animationDelay: "120ms" }}>
+                      {frontTask.description}
+                    </p>
+                  ) : null}
+                  {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta" style={{ color: "#ffc66b" }}>{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
+                  <div className="flex flex-wrap items-center gap-2 pt-1" style={{ borderTop: `1px solid ${HOLO.soft}`, paddingTop: 14 }}>
                     {canLaunch && frontTeams.length > 1 ? (
                       <select
                         aria-label={tr("Equipo")}
                         title={tr("Con qué equipo se lanza")}
-                        className="h-control max-w-56 rounded border border-line-strong bg-surface px-2 text-[13px] text-ink"
+                        className="h-control max-w-56 rounded px-2 text-[13px] outline-none"
+                        style={{ border: `1px solid ${HOLO.soft}`, background: "rgba(2,8,12,0.9)", color: HOLO.text }}
                         value={frontTeam}
                         onChange={(e) => setFrontTeam(e.target.value)}
                       >
@@ -945,46 +972,35 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                         type="button"
                         onClick={launchOpenFront}
                         title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
-                        className="inline-flex h-control items-center gap-1.5 rounded border border-accent bg-accent-tint px-3 text-[13px] font-medium text-accent-text hover:bg-surface-hover"
+                        className="oficina-holo-glow inline-flex h-control items-center gap-1.5 rounded px-4 text-[13px] font-semibold tracking-wide transition-[filter,transform] hover:brightness-125 active:scale-[0.98]"
+                        style={{ border: "1px solid #3ee6f0", background: "linear-gradient(180deg, rgba(62,230,240,0.28), rgba(62,230,240,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(62,230,240,.45), inset 0 0 12px rgba(62,230,240,.2)" }}
                       >
                         <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
                       </button>
                     ) : null}
                     {canLaunch ? (
-                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className="inline-flex h-control items-center rounded px-2 text-[13px] text-accent-text hover:underline" title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
+                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className={link} style={{ color: "#3ee6f0" }} title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
                         {tr("Con más detalle…")}
                       </Link>
                     ) : null}
                     {mineRun ? (
-                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover">
+                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded px-3 text-[13px] font-medium hover:brightness-125" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(62,230,240,0.1)", color: HOLO.text }}>
                         {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
                       </Link>
                     ) : null}
-                    <Link href="/floors#trabajo-del-proyecto" className="inline-flex h-control items-center rounded px-2 text-[13px] text-accent-text hover:underline">
+                    <Link href="/floors#trabajo-del-proyecto" className={link} style={{ color: "#3ee6f0" }}>
                       {tr("Ver en el tablero del proyecto")}
                     </Link>
                   </div>
                 </div>
+                </div>
               );
             })()}
-        </DialogContent>
-      </Dialog>
-      <Dialog open={Boolean(world) && diary} onOpenChange={setDiary}>
-        <DialogContent className="border border-line bg-popover shadow-float sm:max-w-lg">{world && <Feed world={world} />}</DialogContent>
-      </Dialog>
+      </HoloDialog>
+      <HoloDialog id="diario" open={Boolean(world) && diary} onOpenChange={setDiary} width="w-[min(560px,calc(100vw-2rem))]">
+        {world && <Feed world={world} />}
+      </HoloDialog>
     </div>
-  );
-}
-
-/** Lo de adentro de una ventana emergente: su título y su contenido. */
-function Card({ title, icon: Icon, children }: { title: string; icon: typeof Users; children: React.ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2 pr-6">
-      <DialogTitle className="flex items-center gap-1.5 text-meta font-medium text-ink-muted">
-        <Icon size={14} aria-hidden /> {title}
-      </DialogTitle>
-      {children}
-    </section>
   );
 }
 
@@ -1041,21 +1057,32 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
 function Feed({ world }: { world: OfficeWorld }) {
   const { rows, pager } = usePaged(world.feed, 10);
   return (
-    <Card title={tr("Diario de la oficina")} icon={StickyNote}>
-      {world.feed.length === 0 ? (
-        <p className="text-meta text-ink-faint">{tr("Todavía no pasó nada.")}</p>
-      ) : (
-        <ol className="flex flex-col gap-1.5">
-          {rows.map((f, i) => (
-            <li key={`${pager.page}-${i}`} className="flex gap-2 text-meta">
-              <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", TONE_CLASS[f.tone])} aria-hidden />
-              <span className="min-w-0 flex-1 break-words text-ink">{f.text}</span>
-              {f.at && <span className="shrink-0 tabular-nums text-ink-faint">{new Date(f.at).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}</span>}
-            </li>
-          ))}
-        </ol>
-      )}
-      <Pager {...pager} label={tr("Páginas del diario")} />
-    </Card>
+    <div className="oficina-holo-scroll relative min-h-0 flex-1 overflow-y-auto">
+      <div className="flex flex-col gap-3 p-5 pr-12">
+        <DialogTitle className="oficina-holo-glow flex items-center gap-2 text-[18px] font-bold" style={{ color: HOLO.text }}>
+          <StickyNote size={18} aria-hidden /> {tr("Diario de la oficina")}
+        </DialogTitle>
+        {world.feed.length === 0 ? (
+          <p className="text-meta" style={{ color: HOLO.muted }}>
+            {tr("Todavía no pasó nada.")}
+          </p>
+        ) : (
+          <ol className="flex flex-col gap-1.5">
+            {rows.map((f, i) => (
+              <li key={`${pager.page}-${i}`} className="oficina-holo-item flex gap-2 rounded-md px-2.5 py-1.5 text-meta" style={{ ...HOLO_BOX, animationDelay: `${i * 30}ms` }}>
+                <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", TONE_CLASS[f.tone])} aria-hidden />
+                <span className="min-w-0 flex-1 break-words">{f.text}</span>
+                {f.at && (
+                  <span className="shrink-0 font-mono tabular-nums" style={{ color: HOLO.muted }}>
+                    {new Date(f.at).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+        <Pager {...pager} label={tr("Páginas del diario")} />
+      </div>
+    </div>
   );
 }

@@ -119,7 +119,7 @@ arrives every so often: that is why nobody walks there.
 
 **The ground floor is the project's reception.** On the pavement are the **fronts of the project board**, one cube
 each: lit when it can start, dark when it waits for another, amber when an office has it and green when finished.
-Clicking one opens its card (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
+Clicking one opens its card, a holographic window like the others in the Office (`HoloDialog`) (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
 (Launch session) and, if there is more than one team, which one.
 
 **Launching from a cube is shown.** The session is launched right away (the same request «Nueva sesión» (New session)

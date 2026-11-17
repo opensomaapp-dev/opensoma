@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Agarre, Esquina, useVentana } from "./window";
 
 /*
- * Las ventanas holográficas de la Oficina (el pizarrón, la ficha de cada agente, la observabilidad y el chat): vidrio negro con brillo
+ * Las ventanas holográficas de la Oficina (el pizarrón, la ficha de cada agente, la observabilidad, el chat, el diario y la ficha de un frente del edificio): vidrio negro con brillo
  * cian, líneas de barrido y una franja de luz que lo recorre; se enciende desde una línea y titila apenas.
  *
  * Son parte de la escena (como el dibujo), no de la interfaz del panel: por eso tienen su propia paleta y van siempre
