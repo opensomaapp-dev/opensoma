@@ -38,7 +38,7 @@ const AMBER = "246, 201, 69";
 
 /**
  * Lo que se mueve en la terraza, dibujado encima del arte (que es una foto quieta): los ventiladores de los equipos de
- * aire girando, más antenas con su baliza y unos drones que van y vienen entre los dos helipuertos (otros recorren
+ * aire girando, los equipos de comunicaciones (`roofGear`) y unos drones que van y vienen entre los dos helipuertos (otros recorren
  * el edificio entero por fuera: `patrolDrones`).
  * Las posiciones son las de `art/blender/edificio.py` (los equipos de aire y los helipuertos): si se mueven ahí, acá
  * también. Todo sale de `t`, así se ve igual en el panel y en el celular.
@@ -51,14 +51,302 @@ const ROOF_FANS: [number, number][] = [
   [6.4, 2.2],
   [8.2, 2.2],
 ];
-/** Las antenas de más: dónde (x, y), cuánto miden, cada cuánto parpadea su baliza (ms) y de qué color. */
-const ROOF_MASTS: { at: [number, number]; h: number; ms: number; color: string; dish?: boolean }[] = [
-  { at: [11.2, 3.3], h: 2.1, ms: 900, color: "#ff5d6c" },
-  { at: [-11.4, 3.4], h: 1.2, ms: 1300, color: `rgb(${AMBER})` },
-  { at: [3.2, 3.5], h: 1.0, ms: 1100, color: `rgb(${CYAN})`, dish: true },
-  { at: [-3.4, 3.5], h: 1.5, ms: 760, color: "#ff5d6c" },
-  { at: [11.4, -3.3], h: 0.9, ms: 1500, color: `rgb(${CYAN})`, dish: true },
-];
+/** Cada cuánto da una vuelta el radar (ms), y hasta dónde «ve» más allá del edificio (para su pantalla). */
+const RADAR_TURN_MS = 5200;
+const RADAR_REACH = 5;
+
+/**
+ * Lo que se mueve en los equipos de comunicaciones de la terraza (la torre, el radar, el radomo, el plato y los
+ * mástiles están en la foto de Blender; las medidas vienen en `medidas.terraza`): la antena del radar girando con su
+ * haz, y arriba su **pantalla holográfica**, que marca de verdad a los drones (`drones`: los de la terraza y los
+ * vigilantes) cuando el barrido les pasa por encima; las ondas que emite la torre y las luces de su plataforma; el
+ * radomo que late y se escanea; la señal que sube del plato; y la baliza de cada mástil.
+ */
+function roofGear(ctx: Ctx, a: BuildingAtlas, roofZ: number, t: number, drones: Drone[]) {
+  const m = a.medidas;
+  const g = m.terraza;
+  const at = (x: number, y: number, z: number) => project(a, { x, y, z: roofZ + z });
+  // Un círculo en el espacio: el centro y los dos ejes de su plano (acostado: u = X, v = Y)
+  const ring = (c: number[], r: number, u = [1, 0, 0], v = [0, 1, 0], from = 0, to = Math.PI * 2) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const ang = from + ((to - from) * i) / 28;
+      const [cu, sv] = [Math.cos(ang) * r, Math.sin(ang) * r];
+      const p = at(c[0] + u[0] * cu + v[0] * sv, c[1] + u[1] * cu + v[1] * sv, c[2] + u[2] * cu + v[2] * sv);
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    }
+  };
+  const glow = (color: string, blur: number) => {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = blur;
+  };
+  const light = (p: Point, color: string, on: boolean, r = 1.2) => {
+    ctx.globalAlpha = on ? 1 : 0.3;
+    ctx.fillStyle = color;
+    glow(color, on ? 6 : 0);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  };
+  ctx.lineCap = "round";
+
+  // ── El radomo: late por dentro y un aro lo recorre de abajo arriba ──
+  {
+    const [x, y, z, r] = g.radomo;
+    const c = at(x, y, z);
+    const px = Math.abs(at(x, y, z + r).y - c.y);
+    const pulse = 0.5 + 0.5 * Math.sin(t / 900);
+    const halo = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, px * 1.5);
+    halo.addColorStop(0, `rgba(${CYAN}, ${0.16 + 0.14 * pulse})`);
+    halo.addColorStop(1, `rgba(${CYAN}, 0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, px * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    const f = (t / 2600) % 1;
+    const lat = -0.55 + f * 1.45;
+    // Solo la mitad de adelante del aro (la que da a la cámara)
+    ring([x, y, z + Math.sin(lat) * r], Math.cos(lat) * r * 1.02, [1, 0, 0], [0, 1, 0], -Math.PI * 0.75, Math.PI * 0.25);
+    ctx.strokeStyle = `rgba(${CYAN}, ${0.85 * Math.sin(f * Math.PI)})`;
+    ctx.lineWidth = 0.7;
+    glow(`rgb(${CYAN})`, 3);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // ── El plato satelital: la señal sube por donde mira, en aros que se abren y se apagan ──
+  {
+    const { foco, dir } = g.plato;
+    // Dos ejes cualquiera perpendiculares a la dirección
+    const len = Math.hypot(dir[0], dir[1]) || 1;
+    const u = [-dir[1] / len, dir[0] / len, 0];
+    const v = [dir[1] * u[2] - dir[2] * u[1], dir[2] * u[0] - dir[0] * u[2], dir[0] * u[1] - dir[1] * u[0]];
+    const end = at(foco[0] + dir[0] * 3.4, foco[1] + dir[1] * 3.4, foco[2] + dir[2] * 3.4);
+    const start = at(foco[0], foco[1], foco[2]);
+    const beam = ctx.createLinearGradient(start.x, start.y, end.x, end.y);
+    beam.addColorStop(0, `rgba(${CYAN}, 0.5)`);
+    beam.addColorStop(1, `rgba(${CYAN}, 0)`);
+    ctx.strokeStyle = beam;
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([1.5, 2]);
+    ctx.lineDashOffset = -t / 60;
+    ctx.beginPath();
+    ctx.moveTo(start.x, start.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < 4; i++) {
+      const f = (t / 2200 + i / 4) % 1;
+      const s = 0.15 + f * 3;
+      ring([foco[0] + dir[0] * s, foco[1] + dir[1] * s, foco[2] + dir[2] * s], 0.12 + f * 0.55, u, v);
+      ctx.closePath();
+      ctx.strokeStyle = `rgba(${CYAN}, ${0.8 * (1 - f)})`;
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+    light(start, `rgb(${CYAN})`, Math.floor(t / 450) % 2 === 0, 0.9);
+  }
+
+  // ── El radar: la antena que gira, su haz, y arriba la pantalla holográfica ──
+  {
+    const [x, y, z] = g.radar;
+    const ang = (t / RADAR_TURN_MS) * Math.PI * 2;
+    // Hacia dónde mira la antena, y a lo largo de qué va
+    const [fx, fy] = [Math.cos(ang), Math.sin(ang)];
+    const [sx, sy] = [-fy, fx];
+    // El haz: una cuña acostada que barre la terraza
+    const hub = at(x, y, z + 0.45);
+    const reach = 3.6;
+    const wedge = ctx.createRadialGradient(hub.x, hub.y, 0, hub.x, hub.y, Math.hypot(at(x + reach, y, z + 0.45).x - hub.x, at(x + reach, y, z + 0.45).y - hub.y));
+    wedge.addColorStop(0, `rgba(${CYAN}, 0.3)`);
+    wedge.addColorStop(1, `rgba(${CYAN}, 0)`);
+    ctx.fillStyle = wedge;
+    ctx.beginPath();
+    ctx.moveTo(hub.x, hub.y);
+    for (const d of [-0.2, 0, 0.2]) {
+      const p = at(x + Math.cos(ang + d) * reach, y + Math.sin(ang + d) * reach, z + 0.45);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // El poste y el reflector: un panel parado que se ve de frente (claro, con su grilla) o de atrás (oscuro)
+    const foot = at(x, y, z);
+    const neck = at(x, y, z + 0.24);
+    ctx.strokeStyle = "#0b1322";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(foot.x, foot.y);
+    ctx.lineTo(neck.x, neck.y);
+    ctx.stroke();
+    const half = 0.82;
+    // (un poco curvo: las puntas se adelantan)
+    const edge = (k: number, h: number) => at(x + sx * half * k + fx * 0.16 * k * k, y + sy * half * k + fy * 0.16 * k * k, z + h);
+    const ks = [-1, -0.5, 0, 0.5, 1];
+    const facing = fx - fy > 0; // la cámara mira desde +X −Y
+    ctx.beginPath();
+    ks.forEach((k, i) => {
+      const p = edge(k, 0.24);
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    });
+    [...ks].reverse().forEach((k) => {
+      const p = edge(k, 0.72);
+      ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = facing ? "rgba(201, 212, 238, 0.95)" : "#39456b";
+    ctx.strokeStyle = "#0b1322";
+    ctx.lineWidth = 0.6;
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = facing ? "rgba(40, 60, 110, 0.7)" : "rgba(140, 160, 210, 0.5)";
+    ctx.lineWidth = 0.3;
+    ctx.beginPath();
+    for (const k of [-0.5, 0, 0.5]) {
+      const [p, q] = [edge(k, 0.24), edge(k, 0.72)];
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+    }
+    const [l, r] = [edge(-1, 0.48), edge(1, 0.48)];
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(edge(0, 0.48).x, edge(0, 0.48).y);
+    ctx.lineTo(r.x, r.y);
+    ctx.stroke();
+    // El emisor, delante del reflector
+    light(at(x + fx * 0.3, y + fy * 0.3, z + 0.48), `rgb(${AMBER})`, true, 0.8);
+
+    // La pantalla: un disco de luz que flota sobre el radar, proyectado desde el pedestal
+    const R = 1.25;
+    const c = [x - 0.2, y, z + 2.35];
+    for (const side of [-1, 1]) {
+      const p = at(c[0] + side * R * 0.7, c[1] + side * R * 0.7, c[2]);
+      const beam = ctx.createLinearGradient(0, neck.y, 0, p.y);
+      beam.addColorStop(0, `rgba(${CYAN}, 0.35)`);
+      beam.addColorStop(1, `rgba(${CYAN}, 0.05)`);
+      ctx.strokeStyle = beam;
+      ctx.lineWidth = 0.4;
+      ctx.beginPath();
+      ctx.moveTo(neck.x, neck.y - 4);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+    ring(c, R);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(4, 22, 34, 0.55)";
+    ctx.fill();
+    // La estela del barrido: unas cuñas cada vez más apagadas detrás de la línea
+    for (let i = 0; i < 12; i++) {
+      const [a0, a1] = [ang - (i + 1) * 0.09, ang - i * 0.09];
+      const o = at(c[0], c[1], c[2]);
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y);
+      for (const d of [a0, a1]) {
+        const p = at(c[0] + Math.cos(d) * R, c[1] + Math.sin(d) * R, c[2]);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = `rgba(${CYAN}, ${0.34 * (1 - i / 12)})`;
+      ctx.fill();
+    }
+    glow(`rgb(${CYAN})`, 4);
+    ctx.strokeStyle = `rgba(${CYAN}, 0.95)`;
+    ctx.lineWidth = 0.8;
+    ring(c, R);
+    ctx.closePath();
+    ctx.stroke();
+    const o = at(c[0], c[1], c[2]);
+    const tip = at(c[0] + fx * R, c[1] + fy * R, c[2]);
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = `rgba(${CYAN}, 0.35)`;
+    ctx.lineWidth = 0.35;
+    for (const f of [0.33, 0.66]) {
+      ring(c, R * f);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+    ]) {
+      const [p, q] = [at(c[0] - dx * R, c[1] - dy * R, c[2]), at(c[0] + dx * R, c[1] + dy * R, c[2])];
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+    }
+    ctx.stroke();
+    // El edificio, en el medio de la pantalla, y cada dron donde está de verdad: se enciende cuando el barrido le
+    // pasa por encima y se va apagando hasta la vuelta siguiente
+    const range = m.ancho / 2 + RADAR_REACH;
+    const k = R / range;
+    ctx.strokeStyle = `rgba(${CYAN}, 0.6)`;
+    ctx.beginPath();
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].forEach(([ex, ey], i) => {
+      const p = at(c[0] + (ex * m.ancho * k) / 2, c[1] + (ey * m.fondo * k) / 2, c[2]);
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.stroke();
+    for (const d of drones) {
+      const far = Math.hypot(d.x, d.y);
+      const cut = far > range ? range / far : 1;
+      const seen = (((ang - Math.atan2(d.y, d.x)) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const fresh = 1 - seen / (Math.PI * 2);
+      const p = at(c[0] + d.x * cut * k, c[1] + d.y * cut * k, c[2]);
+      ctx.globalAlpha = 0.2 + 0.8 * fresh ** 2;
+      ctx.fillStyle = d.color;
+      glow(d.color, 5 * fresh);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 0.9 + 0.5 * fresh, 0, Math.PI * 2);
+      ctx.fill();
+      // Recién detectado: un aro que se abre
+      if (seen < 0.9) {
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = 0.4;
+        ctx.globalAlpha = 1 - seen / 0.9;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.2 + seen * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ── Los mástiles: su baliza ──
+  g.mastiles.forEach(([x, y, z], i) => light(at(x, y, z + 0.04), i % 2 ? `rgb(${CYAN})` : `rgb(${AMBER})`, Math.floor(t / (1100 + i * 400)) % 2 === 0));
+
+  // ── La torre: las luces de la plataforma se persiguen, y de la punta salen las ondas de lo que transmite ──
+  {
+    const [x, y, z] = m.antena;
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+    ];
+    corners.forEach(([dx, dy], i) => light(at(x + dx * g.torre.radio, y + dy * g.torre.radio, g.torre.plataforma + 0.05), "#ff5d6c", Math.floor(t / 260) % corners.length === i, 0.9));
+    for (let i = 0; i < 3; i++) {
+      const f = (t / 2400 + i / 3) % 1;
+      ring([x, y, z - 0.15], 0.15 + f * 1.5);
+      ctx.closePath();
+      ctx.strokeStyle = `rgba(255, 93, 108, ${0.7 * (1 - f)})`;
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+  }
+}
 
 function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
   const a = b.atlas;
@@ -105,52 +393,6 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
     ctx.lineWidth = 0.5;
     ctx.stroke();
   });
-
-  // Las antenas de más: el mástil con sus brazos, a veces un plato, y la baliza que parpadea
-  for (const mast of ROOF_MASTS) {
-    const [x, y] = mast.at;
-    const foot = at(x, y, top);
-    const head = at(x, y, top + mast.h);
-    ctx.lineCap = "butt";
-    ctx.strokeStyle = "#0b1322";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(foot.x, foot.y);
-    ctx.lineTo(head.x, head.y);
-    ctx.stroke();
-    ctx.strokeStyle = "#8a97b8";
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(foot.x, foot.y);
-    ctx.lineTo(head.x, head.y);
-    for (const f of [0.5, 0.75]) {
-      const l = at(x - 0.22, y, top + mast.h * f);
-      const r = at(x + 0.22, y, top + mast.h * f);
-      ctx.moveTo(l.x, l.y);
-      ctx.lineTo(r.x, r.y);
-    }
-    ctx.stroke();
-    if (mast.dish) {
-      const c = at(x, y, top + mast.h * 0.62);
-      ctx.fillStyle = "#c9d4ee";
-      ctx.strokeStyle = "#0b1322";
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.ellipse(c.x + 1.6, c.y, 2.4, 3.2, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    const lit = Math.floor(t / mast.ms) % 2 === 0;
-    ctx.globalAlpha = lit ? 1 : 0.3;
-    ctx.fillStyle = mast.color;
-    ctx.shadowColor = mast.color;
-    ctx.shadowBlur = lit ? 6 : 0;
-    ctx.beginPath();
-    ctx.arc(head.x, head.y, 1.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 1;
-  }
 
   // Los drones de la terraza: van de un helipuerto al otro, bajan, esperan y vuelven (los que recorren el edificio
   // por fuera van aparte: `patrolDrones`)
@@ -243,6 +485,8 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
     ctx.fillRect(c.x + w / 2, c.y - 1.2, 1.3, 2.4);
   };
   // De atrás para adelante (en esta vista, lo que tiene más «y − x» queda detrás)
+  // Los equipos de comunicaciones, antes que los drones (que les pasan por delante); el radar marca a todos
+  roofGear(ctx, a, roofZ, t, [...drones, ...patrolDrones(a, roofZ, t)]);
   drones.sort((p, q) => q.y - q.x - (p.y - p.x));
   for (const d of drones) {
     if (d.charge !== undefined) chargeBack(d);
