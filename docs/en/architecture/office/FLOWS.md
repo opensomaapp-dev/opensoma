@@ -328,7 +328,11 @@ decides.
 **Today ✅:** whoever asks **stays at its workstation** until it is answered: the question travels through the ceiling
 tube, the two see each other on the video call of their screens and, while it waits, it does not go to charge
 (`waitingAnswer`). If it was away from its workstation, it goes back to wait there. The other says "Respondo…" (I'm
-answering…).
+answering…). With **parallel copies** (a role with several tasks at once), the question, its thread, the video call
+and the "?" belong to the robot that holds that task (`actorOf`; each pending item stores which robot each end is:
+`fromKey` and `toKey`), not to the first one of its role; the copy that waits does not fade away, and when it is
+answered (or the task is sent back) **that same robot goes on with it at its workstation** (`sameWorker` in
+`actorFor`), instead of the first free one taking it.
 **Proposal:**
 1. Normal question: whoever asks goes to the other's workstation with a "?" bubble and the first line of the question.
    The one answering turns towards it; its bubble shows the beginning of the answer. They go back to their things.

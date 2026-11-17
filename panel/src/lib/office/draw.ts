@@ -8,7 +8,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, tl, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, tl, linkActor, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { drawWorkstation, type DeskCall } from "./desk";
@@ -1284,12 +1284,15 @@ export function deskCall(world: OfficeWorld, art: Art | null, owner: Actor | nul
   const links = pendingLinks(world);
   for (let i = links.length - 1; i >= 0; i--) {
     const l = links[i];
-    const other = l.to === owner.role ? l.from : l.from === owner.role ? l.to : null;
+    // De este puesto: su robot es una de las puntas (con copias en paralelo, solo la que hizo o recibió la consulta)
+    const mineTo = l.toKey ? l.toKey === owner.key : l.to === owner.role;
+    const mineFrom = l.fromKey ? l.fromKey === owner.key : l.from === owner.role;
+    const other = mineTo ? l.from : mineFrom ? l.to : null;
     if (!other || other === owner.role || !world.actors.some((a) => a.role === other)) continue;
     const pick = robotOf(world, art, other);
     // De frente, flotando quieto (fila 1)
     const face = pick ? frameSource(art, pick.name, { row: 1, col: 0 }, pick.variant) : null;
-    return { face, color: looksOf(world, other).body, kind: l.kind, incoming: l.to === owner.role, done: l.done !== null };
+    return { face, color: looksOf(world, other).body, kind: l.kind, incoming: mineTo, done: l.done !== null };
   }
   return null;
 }
@@ -1443,13 +1446,13 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
 const LINK_COLOR = { question: "#3ee6f0", return: "#ff9f43", done: "#4ade80" } as const;
 
 /** Dónde nace el hilo de un puesto: sobre su emisor, a la altura de las pantallas. */
-const linkEnd = (world: OfficeWorld, role: string | null): Pt | null => {
+const linkEnd = (world: OfficeWorld, role: string | null, who: Actor | null = null): Pt | null => {
   if (!role) {
     const r = world.room.rack;
     const p = iso(r.x - 0.6, r.y - 0.6);
     return { x: p.x, y: p.y - RACK_H * 0.8 };
   }
-  const a = world.actors.find((x) => x.role === role && !x.away) ?? world.actors.find((x) => x.role === role);
+  const a = who ?? world.actors.find((x) => x.role === role && !x.away) ?? world.actors.find((x) => x.role === role);
   if (!a) return null;
   const d = world.desks[a.desk];
   const p = iso(d.x + 1, d.y + 1.15);
@@ -1469,8 +1472,9 @@ function drawLinks(ctx: Ctx, world: OfficeWorld, t: number) {
   if (!links.length) return;
   ctx.save();
   for (const [i, l] of links.entries()) {
-    const a = linkEnd(world, l.from);
-    const b = linkEnd(world, l.to);
+    // Cada punta, en el puesto del robot que hizo la consulta o al que le toca (no en el del primero de su rol)
+    const a = linkEnd(world, l.from, l.from ? linkActor(world, l, "from") : null);
+    const b = linkEnd(world, l.to, linkActor(world, l, "to"));
     if (!a || !b) continue;
     const fade = l.done === null ? 1 : Math.max(0, 1 - (world.t - l.done) / LINK_DONE_MS);
     const color = l.done === null ? LINK_COLOR[l.kind] : LINK_COLOR.done;
@@ -1522,16 +1526,17 @@ function drawLinks(ctx: Ctx, world: OfficeWorld, t: number) {
   const marks = new Map<string, { kind: "question" | "return"; round: number }>();
   for (const l of links) {
     if (l.done !== null) continue;
-    const who = l.kind === "question" ? l.from : l.to;
-    if (!who) continue;
-    const key = `${who}:${l.kind}`;
+    // Sobre el robot de esa punta (el que preguntó, o al que le toca corregir), no sobre el primero de su rol
+    const who = l.kind === "question" ? (l.from ? linkActor(world, l, "from") : null) : linkActor(world, l, "to");
+    if (!who || who.away) continue;
+    const key = `${who.key}:${l.kind}`;
     const was = marks.get(key);
     if (!was || l.round > was.round) marks.set(key, { kind: l.kind, round: l.round });
   }
   let n = 0;
   for (const [key, mk] of marks) {
-    const role = key.slice(0, key.lastIndexOf(":"));
-    const a = world.actors.find((x) => x.role === role && !x.away);
+    const actorKey = key.slice(0, key.lastIndexOf(":"));
+    const a = world.actors.find((x) => x.key === actorKey);
     if (!a) continue;
     const p = iso(a.x, a.y);
     const beat = 0.5 + 0.5 * Math.sin(t / 300 + n++);

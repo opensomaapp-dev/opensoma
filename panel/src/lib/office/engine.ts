@@ -348,7 +348,18 @@ export type FeedItem = { at: string | null; text: string; tone: Tone; role: stri
  * integración, que salen del rack); `to`, quien tiene que responder o corregir. `round`: la vuelta de la devolución.
  * `done`: cuándo se resolvió (el hilo se pone verde un momento y se va).
  */
-export type PendingLink = { kind: "question" | "return"; from: string | null; to: string; task: string | null; round: number; start: number; done: number | null };
+export type PendingLink = {
+  kind: "question" | "return";
+  from: string | null;
+  to: string;
+  task: string | null;
+  round: number;
+  start: number;
+  done: number | null;
+  /** De qué robot es cada punta (un rol puede tener copias en paralelo, cada una en su puesto). Lo guardado antes no lo tiene. */
+  fromKey?: string | null;
+  toKey?: string | null;
+};
 
 /** Cuánto dura el hilo verde de algo que se resolvió, y la onda del puesto que recibe. */
 export const LINK_DONE_MS = 1600;
@@ -1091,24 +1102,68 @@ function arriveByPortal(world: OfficeWorld, a: Actor) {
   a.beam = world.t - BEAM_MS / 2;
 }
 
+/** Una copia que se había desvanecido vuelve a su puesto (con su destello). */
+function comeBack(world: OfficeWorld, a: Actor) {
+  a.away = false;
+  a.fade = null;
+  a.spawn = world.t;
+  a.state = "idle";
+  Object.assign(a, world.desks[a.desk].seat);
+  arriveByPortal(world, a);
+}
+
+/** De los robots de un rol (`mine`), el que venía con esa tarea y no está en otra: el que la tiene o el que la trabajó último. */
+function sameWorker(world: OfficeWorld, mine: Actor[], task: string): Actor | null {
+  const holder = world.taskInfo[task]?.holder ?? null;
+  const free = (a: Actor) => a.state !== "work" || a.chatWork || a.task === task;
+  return mine.find((a) => a.key === holder && free(a)) ?? mine.find((a) => a.task === task && free(a)) ?? null;
+}
+
+/**
+ * El robot de un rol que tiene que ver con una tarea, para lo que pasa **entre** roles (una consulta, su respuesta, una
+ * devolución): el que tiene la tarea o la está trabajando; si no, uno del rol que esté en la oficina. Con copias en
+ * paralelo no alcanza con «el primero del rol»: la consulta salía de un puesto y el que esperaba estaba en otro.
+ */
+export function actorOf(world: OfficeWorld, role: string | null, task: string | null): Actor | null {
+  if (!role) return null;
+  const mine = world.actors.filter((a) => a.role === role);
+  const holder = task ? (world.taskInfo[task]?.holder ?? null) : null;
+  return (
+    (task ? mine.find((a) => !a.away && a.task === task && a.state === "work") : undefined) ??
+    (holder ? mine.find((a) => !a.away && a.key === holder) : undefined) ??
+    (task ? mine.find((a) => !a.away && a.task === task) : undefined) ??
+    mine.find((a) => !a.away && a.state === "work") ??
+    mine.find((a) => !a.away) ??
+    mine[0] ??
+    null
+  );
+}
+
+/** El robot de una punta de una consulta o devolución pendiente: el que quedó anotado; si no (lo guardado antes), el del rol. */
+export function linkActor(world: OfficeWorld, l: PendingLink, end: "from" | "to"): Actor | null {
+  const key = end === "from" ? l.fromKey : l.toKey;
+  const role = end === "from" ? l.from : l.to;
+  return (key ? world.actors.find((a) => a.key === key) : null) ?? actorOf(world, role, l.task);
+}
+
 /** El personaje de un rol para un paso: el que ya tiene ese paso o tarea, uno libre del rol, o uno nuevo en paralelo. */
 function actorFor(world: OfficeWorld, role: string, step: number | null, task: string | null, starting = false): Actor {
   const mine = world.actors.filter((a) => a.role === role);
   const exact = mine.find((a) => (step !== null && a.step === step) || (task !== null && a.task === task && a.state === "work"));
   if (exact) return exact;
+  // La tarea sigue con quien la tenía (hizo una consulta y le contestaron, se la devolvieron para corregir): si no, con
+  // copias en paralelo el paso siguiente lo tomaba el primer robot libre del rol, y el trabajo «saltaba» de puesto
+  const same = task === null ? null : sameWorker(world, mine, task);
+  if (same && (!same.away || starting)) {
+    if (same.away) comeBack(world, same);
+    return same;
+  }
   if (!starting && mine.length) return mine.find((a) => a.state === "work") ?? mine[0];
   // Libre: sin un paso de la sesión (el que trabaja solo por un chat también cuenta como libre). Primero los que están
   // en la oficina; si no, una copia que se había desvanecido vuelve (con su destello), así la sala no crece de más
   const free = mine.find((a) => !a.away && (a.state !== "work" || a.chatWork)) ?? mine.find((a) => a.away);
   if (free) {
-    if (free.away) {
-      free.away = false;
-      free.fade = null;
-      free.spawn = world.t;
-      free.state = "idle";
-      Object.assign(free, world.desks[free.desk].seat);
-      arriveByPortal(world, free);
-    }
+    if (free.away) comeBack(world, free);
     return free;
   }
   if (!mine.length) return ensureActor(world, role);
@@ -1178,7 +1233,7 @@ function canWalk(a: Actor, task: string | null = null): boolean {
 
 /** ¿Este robot hizo una consulta a otro rol y todavía no le contestaron? Mientras tanto la espera en su puesto. */
 function waitingAnswer(world: OfficeWorld, a: Actor): boolean {
-  return Boolean(world.links?.some((l) => l.kind === "question" && l.done === null && l.from === a.role));
+  return Boolean(world.links?.some((l) => l.kind === "question" && l.done === null && (l.fromKey ? l.fromKey === a.key : l.from === a.role)));
 }
 
 /** Una copia en paralelo sin nada que hacer se desvanece un rato después (su puesto queda apagado). */
@@ -1568,11 +1623,13 @@ function addLink(world: OfficeWorld, link: Omit<PendingLink, "start" | "done">, 
   // La misma, otra vez (una pregunta repetida, otra vuelta de la misma devolución): se renueva
   const same = links.findIndex((l) => !l.done && l.kind === link.kind && l.from === link.from && l.to === link.to && l.task === link.task);
   if (same >= 0) links.splice(same, 1);
-  links.push({ ...link, start: world.t, done: null });
+  const fromKey = link.fromKey ?? actorOf(world, link.from, link.task)?.key ?? null;
+  const toKey = link.toKey ?? actorOf(world, link.to, link.task)?.key ?? null;
+  links.push({ ...link, fromKey, toKey, start: world.t, done: null });
   // Un tope, por si algo nunca se resuelve (el mundo se guarda en el navegador)
   if (links.length > 40) links.splice(0, links.length - 40);
   if (instant) return;
-  const b = world.actors.find((x) => x.role === link.to && !x.away) ?? world.actors.find((x) => x.role === link.to);
+  const b = world.actors.find((x) => x.key === toKey);
   if (b) (world.ripples ??= {})[b.desk] = { color: link.kind, start: world.t };
 }
 
@@ -1744,9 +1801,11 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       if (isRole(world, from)) deedsOf(world, from).returned++;
       const b = actorFor(world, to, null, task);
       const reason = firstLine(str(ev.text));
+      // (quien devuelve: el del rol que venía con esa tarea, no el primero de su rol)
+      const giverOf = actorOf(world, from, task);
       // ¿Quién devuelve? Un rol del equipo camina con el cubo; la verificación o la integración (que no son robots) lo
       // mandan con el dron desde el rack; la entrega devuelta vuelve por la ventana
-      const giver = from ? world.actors.find((x) => x.role === from && !x.away) : null;
+      const giver = giverOf && !giverOf.away ? giverOf : null;
       if (!instant) {
         const round = info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1;
         world.deskNote[b.desk] = { text: L`Vuelta ${round}`, until: world.t + 9000, tone: "warn" };
@@ -1761,7 +1820,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       }
       if (info) info.holder = b.key;
       // Queda pendiente hasta que quien corrige termine su paso con esa tarea (o la tarea se cierre)
-      addLink(world, { kind: "return", from: giver ? from : null, to, task, round: info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1 }, instant);
+      addLink(world, { kind: "return", from: giver ? from : null, to, task, round: info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1, fromKey: giver?.key ?? null, toKey: b.key }, instant);
       log(world, ev, L`${from ?? L`Alguien`} le devuelve ${task ?? L`el trabajo`} a ${to}${reason ? `: ${reason}` : ""}`, "warn", giver ? from : to);
       break;
     }
@@ -1778,7 +1837,8 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       if (from !== "opensoma" && to !== "persona" && from !== to) addLink(world, { kind: "question", from, to, task, round: 0 }, instant);
       if (instant) break;
       const people: Actor[] = [];
-      const b = world.actors.find((x) => x.role === to && !x.away);
+      const found = actorOf(world, to, task);
+      const b = found && !found.away ? found : undefined;
       if (b) people.push(b);
       if (from === "opensoma") {
         // Los de la tarea (o, en la entrega, los que vienen devolviéndose el trabajo)
@@ -1787,7 +1847,8 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
           if (x && !people.includes(x)) people.push(x);
         }
       } else {
-        const a = world.actors.find((x) => x.role === from && !x.away);
+        const asking = actorOf(world, from, task);
+        const a = asking && !asking.away ? asking : undefined;
         if (a && !people.includes(a)) people.unshift(a);
         if (a) say(world, a, `? ${text ?? L`Pregunta para ${to}`}`, "info", 6000);
       }
@@ -1811,12 +1872,14 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       if (isRole(world, from) && to !== "persona") deedsOf(world, from).answered++;
       const text = firstLine(str(ev.text));
       log(world, ev, L`${from} responde${to ? L` a ${to}` : ""}${text ? `: ${text}` : ""}`, "info", from);
-      resolveLinks(world, (l) => l.kind === "question" && l.to === from && (!to || l.from === to), instant);
+      // (con copias en paralelo: la de esa tarea, no todas las consultas de ese rol)
+      resolveLinks(world, (l) => l.kind === "question" && l.to === from && (!to || l.from === to) && (!task || !l.task || l.task === task), instant);
       if (instant) {
         for (const a of world.actors) if (a.meeting && !isPlannerNow(world, a)) a.meeting = null;
         break;
       }
-      const a = world.actors.find((x) => x.role === from && !x.away);
+      const answering = actorOf(world, from, task);
+      const a = answering && !answering.away ? answering : undefined;
       if (a) say(world, a, text ?? L`Respondo`, "ok", 6000);
       // Termina la reunión: cada uno vuelve a lo suyo (los que planifican siguen en la mesa)
       world.table.titleUntil = Math.min(world.table.titleUntil, world.t + 4000);
@@ -2933,7 +2996,8 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       } else if (p.kind === "cup") a.cup = world.t + CUP_MS;
       else if (p.kind === "vanish") {
         // Solo si sigue sin nada que hacer (mientras esperaba pudo tocarle otra tarea)
-        if (a.state === "idle" && !a.chatting) a.fade = world.t;
+        // (ni si hizo una consulta y espera la respuesta: se queda en su puesto, donde llega)
+        if (a.state === "idle" && !a.chatting && !waitingAnswer(world, a)) a.fade = world.t;
       } else runShared(world, p, a.key);
     }
     if (a.path.length) {

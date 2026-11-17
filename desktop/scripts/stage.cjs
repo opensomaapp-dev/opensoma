@@ -136,6 +136,10 @@ async function smoke(panelOut) {
     env: { ...process.env, PORT: String(port), HOSTNAME: "127.0.0.1", SKILLFORGE_PROJECT_ROOT: project, OPENSOMA_HOME: path.join(tmp, "home"), OPENSOMA_STUDIO: "1", OPENSOMA_PANEL_TOKEN: token, NEXT_TELEMETRY_DISABLED: "1" },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
+    // En Linux y macOS, en su propia sesión, sin la terminal de quien arma: el panel averigua el PATH de la persona
+    // con un `bash -i`, y un bash interactivo que toca la terminal desde un proceso de fondo **frena todo el armado**
+    // (queda «Stopped», sin error, y en `dist` sigue el instalador anterior). La app instalada no tiene terminal.
+    detached: process.platform !== "win32",
   });
   let alive = true;
   child.on("exit", () => (alive = false));
@@ -163,14 +167,38 @@ async function smoke(panelOut) {
   } finally {
     if (alive) {
       if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true });
-      else child.kill("SIGTERM");
+      else {
+        // A todo su grupo: el panel deja procesos hijos (los del motor)
+        try {
+          process.kill(-child.pid, "SIGTERM");
+        } catch {
+          child.kill("SIGTERM");
+        }
+      }
     }
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
   if (bad.length) throw new Error(`El panel armado no anda:\n  ${bad.join("\n  ")}\n${log.split("\n").slice(-25).join("\n")}`);
 }
 
+/**
+ * Saca de `dist` los instaladores de esta plataforma de un armado anterior. Si este armado se corta, que no quede
+ * uno viejo con cara de recién hecho (pasó: se instaló el `.deb` anterior creyendo que era el nuevo).
+ */
+function dropOldInstallers() {
+  const dist = path.join(__dirname, "..", "dist");
+  const mine = process.platform === "win32" ? /^opensoma-Setup-.*\.exe(\.blockmap)?$/ : /^opensoma[-_].*(\.deb|\.AppImage)$/;
+  let names = [];
+  try {
+    names = fs.readdirSync(dist);
+  } catch {
+    return; // todavía no se armó ninguno
+  }
+  for (const name of names) if (mine.test(name) && !/studio/i.test(name)) fs.rmSync(path.join(dist, name), { force: true });
+}
+
 async function main() {
+  dropOldInstallers();
   if (process.env.OPENSOMA_SIN_COMPILAR !== "1") buildPanel();
   if (!fs.existsSync(path.join(STANDALONE, "server.js"))) throw new Error(`Falta el panel compilado en panel/${DIST}/standalone: sacá OPENSOMA_SIN_COMPILAR`);
 

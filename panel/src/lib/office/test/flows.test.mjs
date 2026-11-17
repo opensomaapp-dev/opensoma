@@ -3,7 +3,7 @@
 // paralelo. Correr con: node --test "panel/src/lib/office/test/*.test.mjs"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, createWorld, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
+import { applyEvent, createWorld, linkActor, pendingLinks, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
 
 const world = () =>
   createWorld({
@@ -295,4 +295,33 @@ test("Café: si lo necesitan (una aprobación), entra a esperar, no a tomar caf�
   for (let t = 0; t < 120000; t += 50) tick(w, 50, () => 0);
   assert.ok(w.boss.inside, "entra porque lo necesitan");
   assert.equal(w.boss.lounge ?? null, null, "pero no a tomar café");
+});
+
+test("copias en paralelo: la consulta sale del puesto de la copia que tiene la tarea, y la tarea sigue con ella", () => {
+  const w = world();
+  withTask(w, "TASK-1");
+  withTask(w, "TASK-2");
+  ev(w, { type: "task", task: "TASK-1", status: "running" });
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" });
+  ev(w, { type: "task", task: "TASK-2", status: "running" });
+  ev(w, { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" });
+  const copy = actor(w, "dev·2");
+  settleAll(w);
+  // La copia (TASK-2) le consulta al líder: su paso termina y espera la respuesta en SU puesto
+  ev(w, { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true, outcome: "pregunta" });
+  ev(w, { type: "question", from: "dev", to: "lider", task: "TASK-2", text: "¿Qué nombre lleva?" });
+  const link = pendingLinks(w).find((l) => l.kind === "question");
+  assert.deepEqual([link.fromKey, link.toKey], ["dev·2", "lider"], "la consulta es de la copia, no del primer dev");
+  assert.equal(linkActor(w, link, "from").desk, copy.desk);
+  for (let t = 0; t < 6000; t += 50) tick(w, 50, () => 0.5);
+  assert.equal(copy.away, false, "espera la respuesta: no se desvanece");
+  // Le contestan y sigue con la tarea: la retoma la misma copia, en su puesto (antes la tomaba el primer dev libre)
+  ev(w, { type: "answer", from: "lider", to: "dev", task: "TASK-2", text: "clientes" });
+  ev(w, { type: "step_finished", step: 1, role: "dev", task: "TASK-1", ok: true });
+  ev(w, { type: "step_started", step: 3, role: "dev", tool: "codex", task: "TASK-2" });
+  assert.equal(w.actors.find((a) => a.step === 3).key, "dev·2");
+  // Una devolución de esa tarea también le llega a ella
+  ev(w, { type: "step_finished", step: 3, role: "dev", task: "TASK-2", ok: true });
+  ev(w, { type: "handoff", from: "revisor", to: "dev", task: "TASK-2", text: "falta un caso" });
+  assert.equal(pendingLinks(w).find((l) => l.kind === "return").toKey, "dev·2");
 });

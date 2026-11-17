@@ -191,7 +191,7 @@ export function renderRoleInstructions(team, role, ctx) {
       "`BLOQUEADO` es solo cuando no podés **hacer** el trabajo. Si te falta una herramienta del entorno solo para **verificar** (un programa sin acceso, una herramienta sin instalar, sin red, un servicio externo), **no es un bloqueo**: validá lo que se pueda sin ella (sintaxis, `config`, tests), dejá anotado qué quedó sin verificar y con qué comando, y terminá con `ok`.",
   );
   if (role.access === "read-only") {
-    lines.push("- Tu acceso es de **solo lectura**: no edites archivos del proyecto.");
+    lines.push("- Tu acceso es de **solo lectura**: no edites archivos del proyecto. El tablero no es un archivo del proyecto: sus herramientas (`opensoma`) las usás igual.");
   } else {
     lines.push("- Trabajá solo en los archivos que tu tarea necesita; no reformatees ni refactorices fuera de alcance.");
   }

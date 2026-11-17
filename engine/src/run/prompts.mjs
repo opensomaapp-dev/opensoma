@@ -454,6 +454,16 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
       "",
       "Creá las tareas en el tablero con la herramienta `task_create` del MCP `opensoma`. Para CADA tarea:",
       "",
+      // Un rol de solo lectura con una herramienta que lo encierra (Codex) llegó a darse por bloqueado sin llamar a
+      // `task_create`: leyó «solo lectura» en su entorno y dedujo que tampoco podía escribir el tablero
+      ...(role.access === "read-only"
+        ? [
+            "(Tu acceso de **solo lectura** es sobre los archivos del proyecto. El tablero no es un archivo: `task_create` y las " +
+              "demás herramientas del MCP `opensoma` funcionan igual en este paso. **Llamalas**: no des por hecho que no podés " +
+              "escribir sin haberlo intentado; si una devuelve un error, copialo textual en tu respuesta.)",
+            "",
+          ]
+        : []),
       several
         ? `- etiquetas exactas: \`run:${run.id}\` y \`role:<dev>\` con el rol que la ejecuta (uno solo por tarea)`
         : `- etiquetas exactas: \`run:${run.id}\` y \`role:${devs[0].id}\``,

@@ -270,6 +270,7 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
 | El `.AppImage` no abre y habla de *sandbox* (Ubuntu 24.04) | Ubuntu limita los sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrilo con `--no-sandbox` para probar |
 | Armaste desde WSL sobre `/mnt/d/…` (o `/mnt/c/…`) y el opensoma de Windows dejó de abrir terminales | Se recompiló `node-pty` para Linux en la carpeta de Windows: en Windows, `npm install` en `desktop` de nuevo, y armá desde la copia de `~/opensoma` (sección 1.1, paso 3) |
 | `wsl --install` dice que falta la virtualización | Hay que activarla en la BIOS de la PC (suele llamarse *Intel VT-x* o *AMD-V / SVM*) y volver a correr el comando |
+| Instalé el `.deb` y es la versión anterior | El armado se cortó y copiaste un instalador viejo que había quedado en `desktop/dist`. Ahora el armado borra los anteriores al empezar: si no hay un `.deb` nuevo, mirá el error en la terminal. (Pasaba que la prueba del final dejaba el armado «Stopped», sin error; ya está corregido) |
 | En WSL, `npm run dist:linux` tarda mucho o se queda sin memoria | WSL usa por defecto la mitad de la memoria de la PC: cerrá programas pesados de Windows mientras arma |
 
 ## 8. Pendiente

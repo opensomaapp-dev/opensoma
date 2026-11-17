@@ -270,6 +270,7 @@ It needs FUSE: on Ubuntu 22.04 `sudo apt install libfuse2`; on 24.04 `sudo apt i
 | The `.AppImage` does not open and talks about *sandbox* (Ubuntu 24.04) | Ubuntu limits the sandbox of apps that do not come installed: use the `.deb`, or open it with `--no-sandbox` to test |
 | You built from WSL over `/mnt/d/…` (or `/mnt/c/…`) and the Windows opensoma stopped opening terminals | `node-pty` was recompiled for Linux in the Windows folder: on Windows, `npm install` in `desktop` again, and build from the `~/opensoma` copy (section 1.1, step 3) |
 | `wsl --install` says virtualization is missing | It has to be turned on in the PC's BIOS (usually called *Intel VT-x* or *AMD-V / SVM*) and the command run again |
+| I installed the `.deb` and it is the previous version | The build stopped and you copied an old installer that was left in `desktop/dist`. The build now deletes the previous ones when it starts: if there is no new `.deb`, look at the error in the terminal. (The final check used to leave the build "Stopped", with no error; that is fixed) |
 | In WSL, `npm run dist:linux` takes very long or runs out of memory | WSL uses half of the PC's memory by default: close heavy Windows programs while it builds |
 
 ## 8. Pending

@@ -311,7 +311,11 @@ un revisor y quien hace el trabajo no se ponen de acuerdo, opensoma le pregunta 
 decide.
 **Hoy ✅:** quien pregunta **se queda en su puesto** hasta que le contestan: la pregunta viaja por el tubo del techo,
 los dos se ven por la videollamada de sus pantallas y, mientras espera, no se va a cargar (`waitingAnswer`). Si
-estaba lejos de su puesto, vuelve a esperar ahí. El otro dice "Respondo…".
+estaba lejos de su puesto, vuelve a esperar ahí. El otro dice "Respondo…". Con **copias en paralelo** (un rol con
+varias tareas a la vez), la consulta, su hilo, la videollamada y el «?» son del robot que tiene esa tarea (`actorOf`;
+cada pendiente guarda de qué robot es cada punta: `fromKey` y `toKey`), no del primero de su rol; la copia que espera
+no se desvanece, y cuando le contestan (o le devuelven la tarea) la sigue **ese mismo robot en su puesto**
+(`sameWorker` en `actorFor`), en vez de tomarla el primero que esté libre.
 **Propuesta:**
 1. Pregunta normal: quien pregunta va al puesto del otro con un globito "?" y la primera línea de la pregunta. El que
    responde gira hacia él; su globito muestra el comienzo de la respuesta. Vuelven a lo suyo. (Casi como hoy.)
