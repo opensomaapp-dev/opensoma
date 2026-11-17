@@ -240,22 +240,28 @@ function useNewBuild(panelRoot) {
 }
 
 /**
- * Arranca el panel. `next start` si hay build (rápido); si no, `next dev`.
+ * Arranca el panel. En la app instalada, con su `server.js` (el panel viene armado en modo «standalone»: trae solo
+ * los archivos de `node_modules` que usa al correr, sin el `next` de línea de comandos; ver `scripts/stage.cjs`).
+ * Desde el código: `next start` si hay build (rápido); si no, `next dev`.
  * @returns {Promise<{url: string, port: number, stop: () => void, child: import("node:child_process").ChildProcess}>}
  */
 async function startPanel({ panelRoot, projectRoot, logFile, nodeExe = process.execPath, runAsNode = Boolean(process.versions.electron) }) {
   const nextCli = path.join(panelRoot, "node_modules", "next", "dist", "bin", "next");
-  if (!fs.existsSync(nextCli)) throw new Error(`Falta el panel (${nextCli}). Corré npm install en panel/.`);
-  const mode = fs.existsSync(path.join(panelRoot, ".next", "BUILD_ID")) ? "start" : "dev";
+  const standalone = path.join(panelRoot, "server.js");
+  const mode = fs.existsSync(standalone) ? "standalone" : fs.existsSync(path.join(panelRoot, ".next", "BUILD_ID")) ? "start" : "dev";
+  if (mode !== "standalone" && !fs.existsSync(nextCli)) throw new Error(`Falta el panel (${nextCli}). Corré npm install en panel/.`);
   const port = await freePort();
   const token = randomBytes(32).toString("hex");
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const log = fs.openSync(logFile, "a");
   fs.writeSync(log, `\n[${new Date().toISOString()}] next ${mode} :${port} — ${projectRoot}\n`);
-  const child = spawn(nodeExe, [nextCli, mode, "-p", String(port), "-H", "127.0.0.1"], {
+  const child = spawn(nodeExe, mode === "standalone" ? [standalone] : [nextCli, mode, "-p", String(port), "-H", "127.0.0.1"], {
     cwd: panelRoot,
     env: {
       ...process.env,
+      // `server.js` toma el puerto y la dirección de acá (en Linux HOSTNAME ya viene con el nombre de la PC: se pisa,
+      // así el panel escucha solo en esta máquina)
+      ...(mode === "standalone" ? { PORT: String(port), HOSTNAME: "127.0.0.1" } : {}),
       // El idioma de la PC con el mismo criterio que el menú de opensoma: el panel lo usa con «El de la PC»
       OPENSOMA_LOCALE: require("./i18n.cjs").locale(),
       ...(runAsNode ? { ELECTRON_RUN_AS_NODE: "1" } : {}),

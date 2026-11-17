@@ -431,6 +431,7 @@ goes with `?.` and an alternative.
 | Variable | Effect |
 |----------|--------|
 | `SKILLFORGE_DIST` | Builds in another folder (`distDir`). For tests: `.next-prueba` |
+| `OPENSOMA_STANDALONE` | With `1`, `next build` leaves in `<distDir>/standalone` the panel with only the `node_modules` files it uses at run time and a `server.js`. Turned on by `desktop/scripts/stage.cjs` when building the installers |
 | `SKILLFORGE_SIN_TIPOS=1` | Builds without checking types (opensoma uses it when updating; it takes half the time) |
 | `SKILLFORGE_PROJECT_ROOT` | The project the panel shows |
 | `SKILLFORGE_PACKS_ROOT` | Where the portable packs are (by default `<project>/.opensoma/packs`) |

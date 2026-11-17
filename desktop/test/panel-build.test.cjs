@@ -134,3 +134,26 @@ test("borrar un armado no vacía los paquetes a los que apuntan sus accesos dire
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("la app instalada arranca el panel con su server.js, en el puerto y la dirección que le pasa opensoma", async () => {
+  const { startPanel, TOKEN_HEADER } = require("../lib/server.cjs");
+  const { root, panel } = fakePanel();
+  const project = path.join(root, "proyecto");
+  fs.mkdirSync(project);
+  // El panel «standalone»: sin el `next` de línea de comandos, con un server.js que lee PORT y HOSTNAME
+  fs.rmSync(path.join(panel, "src"), { recursive: true, force: true });
+  fs.writeFileSync(
+    path.join(panel, "server.js"),
+    'require("http").createServer((q, s) => s.end(JSON.stringify({ app: "opensoma-panel", projectRoot: process.env.SKILLFORGE_PROJECT_ROOT, host: process.env.HOSTNAME, token: q.headers["x-opensoma-token"] === process.env.OPENSOMA_PANEL_TOKEN, cwd: process.cwd() }))).listen(Number(process.env.PORT), process.env.HOSTNAME);',
+  );
+  let p;
+  try {
+    p = await startPanel({ panelRoot: panel, projectRoot: project, logFile: path.join(root, "logs", "panel.log"), runAsNode: false });
+    const r = await fetch(`${p.url}/api/project`, { headers: { [TOKEN_HEADER]: p.token } }).then((x) => x.json());
+    assert.deepEqual([r.app, r.host, r.token, fs.realpathSync(r.cwd)], ["opensoma-panel", "127.0.0.1", true, fs.realpathSync(panel)]);
+    assert.equal(startRoute(panel), "/home", "sin la carpeta .next abre igual en Inicio");
+  } finally {
+    p?.stop();
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});

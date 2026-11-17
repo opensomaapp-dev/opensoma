@@ -24,7 +24,7 @@ conexión con el celular).
 | `lib/agents.cjs` + `lib/agents.mjs` | Estado de las herramientas, sus modelos y el resumen de los proyectos recientes (`proyectos` → `src/run/projects-overview.mjs`: consumo de 30 días, sesiones y tareas) **en un proceso hijo** (no traba la ventana) |
 | `lib/dictation.cjs` | Dictado por voz del sistema: Windows (Win+H), macOS (`startDictation:`), Linux → mensaje |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | El idioma de opensoma por fuera del panel (menú, avisos, inicio, cargando): ver «Idioma» más abajo |
-| `scripts/stage.cjs` | Prepara `build/opensoma` (`engine/` y `panel/` compilado) para los instaladores: Windows (`npm run dist`) y Linux, armado en Linux (`npm run dist:linux`: `.deb` y `.AppImage`, recompilando `node-pty` para Electron) |
+| `scripts/stage.cjs` | Compila el panel en modo «standalone» de Next (`OPENSOMA_STANDALONE=1`, en `panel/.next-instalador`) y prepara `build/opensoma` para los instaladores: `engine/` y `panel/` con su `server.js` y **solo los archivos de `node_modules` que usa al correr** (unos 6 mil archivos en vez de 51 mil: lo que hacía lenta la instalación en Windows). Suma lo que Next no ve (`EXTRA`: el QR, el diálogo de archivos; los complementos nativos con su paquete entero, por sus `.dll`) y al final **arranca ese panel y le pide cada pantalla**. Lo corren `npm run dist` (Windows) y `npm run dist:linux` (Linux: `.deb` y `.AppImage`, recompilando `node-pty` para Electron) |
 
 ## Consultas lentas del inicio
 
@@ -41,7 +41,7 @@ cuenta que el motor recuerda de las herramientas lentas), y la repite cada vez q
 
 - Se lanza con **el mismo ejecutable de Electron como Node** (`ELECTRON_RUN_AS_NODE=1`): la persona no necesita
   Node instalado.
-- `next start` si hay versión armada (rápido); si no, `next dev` mientras se arma en segundo plano.
+- En la app instalada, el `server.js` del panel «standalone» (`startPanel` le pasa el puerto y la dirección por `PORT` y `HOSTNAME`). Desde el código: `next start` si hay versión armada (rápido); si no, `next dev` mientras se arma en segundo plano.
 - Variables que recibe: `SKILLFORGE_PROJECT_ROOT` (el proyecto), `OPENSOMA_STUDIO=1`, `OPENSOMA_LOCALE` (el idioma de
   la PC, para «El de la PC») y `OPENSOMA_PANEL_TOKEN` (la credencial de la API de ese arranque: ver
   [11](11-seguridad-y-secretos.md)). El puerto va como argumento (`-p <puerto> -H 127.0.0.1`).

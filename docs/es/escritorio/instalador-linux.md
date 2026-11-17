@@ -110,14 +110,6 @@ La primera vez tarda varios minutos. Repetilo después de cada paso 3 por si cam
 ### Paso 5 — Armar
 
 ```bash
-cd ~/opensoma
-```
-
-```bash
-npm run build:panel
-```
-
-```bash
 cd ~/opensoma/desktop
 ```
 
@@ -207,17 +199,7 @@ versión nueva, subilo ahí antes de armar.
 
 ## 5. Armar los instaladores
 
-1. Compilar el panel (en esta PC no hay un opensoma abierto usando `.next`):
-
-   ```bash
-   cd ~/opensoma
-   ```
-
-   ```bash
-   npm run build:panel
-   ```
-
-2. Armar:
+Un solo paso (compila el panel solo, en `panel/.next-instalador`):
 
    ```bash
    cd ~/opensoma/desktop
@@ -228,7 +210,8 @@ versión nueva, subilo ahí antes de armar.
    ```
 
    `npm run dist:linux` hace tres cosas:
-   - `scripts/stage.cjs` prepara `desktop/build/opensoma` (con `engine/` y `panel/` adentro, como en el repositorio): el
+   - `scripts/stage.cjs` compila el panel en modo «standalone» (solo los archivos de `node_modules` que usa al
+     correr), arranca ese panel para probar que cada pantalla responde, y prepara `desktop/build/opensoma` (con `engine/` y `panel/` adentro, como en el repositorio): el
      motor y el panel compilado, cada uno solo con sus
      dependencias de producción (las de Linux, porque se instalan en esta PC);
    - recompila `node-pty` para Electron (`-c.npmRebuild=true`);

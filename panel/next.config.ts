@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   ...(process.env.SKILLFORGE_DIST ? { distDir: process.env.SKILLFORGE_DIST } : {}),
   // opensoma arma el panel al actualizarse: sin la revisión de tipos (se hace al programar), tarda la mitad
   ...(process.env.SKILLFORGE_SIN_TIPOS === "1" ? { typescript: { ignoreBuildErrors: true } } : {}),
+  // OPENSOMA_STANDALONE: el armado para los instaladores (`desktop/scripts/stage.cjs`). Deja en `<distDir>/standalone`
+  // el panel con **solo los archivos de `node_modules` que usa al correr** (unos miles, en vez de los 46 mil del
+  // `node_modules` entero, que hacían eterna la instalación en Windows) y un `server.js` que lo arranca. Para el
+  // trabajo de todos los días no se prende: tarda más y en Windows crea accesos directos.
+  ...(process.env.OPENSOMA_STANDALONE === "1" ? { output: "standalone" as const, outputFileTracingRoot: path.resolve(process.cwd(), "..") } : {}),
   // Raíz = el repositorio: el panel importa el motor (`@opensoma/*` → ../engine/src). No subir más para no tomar
   // lockfiles ajenos.
   turbopack: {

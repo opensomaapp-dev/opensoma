@@ -23,7 +23,7 @@ project and adds what a browser cannot do (real terminals, dictation, system not
 | `lib/agents.cjs` + `lib/agents.mjs` | Status of the tools, their models and the summary of the recent projects (`proyectos` → `src/run/projects-overview.mjs`: 30-day usage, sessions and tasks) **in a child process** (it does not block the window) |
 | `lib/dictation.cjs` | System voice dictation: Windows (Win+H), macOS (`startDictation:`), Linux → message |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | opensoma's language outside the panel (menu, notices, home, loading): see «Language» below |
-| `scripts/stage.cjs` | Prepares `build/opensoma` (`engine/` and the built `panel/`) for the installers: Windows (`npm run dist`) and Linux, built on Linux (`npm run dist:linux`: `.deb` and `.AppImage`, recompiling `node-pty` for Electron) |
+| `scripts/stage.cjs` | Builds the panel in Next's "standalone" mode (`OPENSOMA_STANDALONE=1`, in `panel/.next-instalador`) and prepares `build/opensoma` for the installers: `engine/` and `panel/` with its `server.js` and **only the `node_modules` files it uses at run time** (about 6 thousand files instead of 51 thousand: what made installing slow on Windows). It adds what Next cannot see (`EXTRA`: the QR, the file dialog; native addons with their whole package, for their `.dll` files) and at the end **starts that panel and requests every screen**. Run by `npm run dist` (Windows) and `npm run dist:linux` (Linux: `.deb` and `.AppImage`, recompiling `node-pty` for Electron) |
 
 ## Slow queries on the home screen
 

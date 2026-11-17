@@ -110,14 +110,6 @@ The first time it takes several minutes. Repeat it after each step 3 in case the
 ### Step 5 — Build
 
 ```bash
-cd ~/opensoma
-```
-
-```bash
-npm run build:panel
-```
-
-```bash
 cd ~/opensoma/desktop
 ```
 
@@ -207,17 +199,7 @@ version, bump it there before building.
 
 ## 5. Build the installers
 
-1. Build the panel (on this PC there is no open opensoma using `.next`):
-
-   ```bash
-   cd ~/opensoma
-   ```
-
-   ```bash
-   npm run build:panel
-   ```
-
-2. Build:
+A single step (it builds the panel itself, in `panel/.next-instalador`):
 
    ```bash
    cd ~/opensoma/desktop
@@ -228,7 +210,8 @@ version, bump it there before building.
    ```
 
    `npm run dist:linux` does three things:
-   - `scripts/stage.cjs` prepares `desktop/build/opensoma` (with `engine/` and `panel/` inside, as in the repository):
+   - `scripts/stage.cjs` builds the panel in "standalone" mode (only the `node_modules` files it uses at run
+     time), starts that panel to check every screen answers, and prepares `desktop/build/opensoma` (with `engine/` and `panel/` inside, as in the repository):
      the engine and the built panel, each one only with its production dependencies (the Linux ones, because they are
      installed on this PC);
    - it recompiles `node-pty` for Electron (`-c.npmRebuild=true`);

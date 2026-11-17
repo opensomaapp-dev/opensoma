@@ -389,6 +389,7 @@ uso va con `?.` y una alternativa.
 | Variable | Efecto |
 |----------|--------|
 | `SKILLFORGE_DIST` | Compila en otra carpeta (`distDir`). Para pruebas: `.next-prueba` |
+| `OPENSOMA_STANDALONE` | Con `1`, `next build` deja en `<distDir>/standalone` el panel con solo los archivos de `node_modules` que usa al correr y un `server.js`. Lo prende `desktop/scripts/stage.cjs` al armar los instaladores |
 | `SKILLFORGE_SIN_TIPOS=1` | Compila sin revisar tipos (lo usa opensoma al actualizar; tarda la mitad) |
 | `SKILLFORGE_PROJECT_ROOT` | Proyecto que muestra el panel |
 | `SKILLFORGE_PACKS_ROOT` | Dónde están los packs portables (por defecto `<proyecto>/.opensoma/packs`) |

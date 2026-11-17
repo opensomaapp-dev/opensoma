@@ -25,58 +25,8 @@ a new version, bump it there before building.
 
 ## 3. Build the installer
 
-There are two steps: build the panel and build the installer. Since opensoma is almost always open (and using
-`panel\.next`), the panel is built **in another folder** and passed to the build; inside the installer it still ends up
-as `.next`.
-
-1. Build the panel in `.next-dist`:
-
-   ```powershell
-   cd D:\Workspaces\opensoma\panel
-   ```
-
-   ```powershell
-   $env:SKILLFORGE_DIST=".next-dist"; npx next build
-   ```
-
-2. Build the installer with that build. **Careful: this step is in the `desktop` folder, not in `panel`** (the first
-   command changes the folder):
-
-   ```powershell
-   cd D:\Workspaces\opensoma\desktop
-   ```
-
-   ```powershell
-   $env:SKILLFORGE_DIST=".next-dist"; npm run dist
-   ```
-
-   `npm run dist` does two things:
-   - `scripts/stage.cjs` prepares `desktop\build\opensoma` with `engine\` (the engine: `bin`, `src`, `pack`) and
-     `panel\` (the built interface), each one only with its production dependencies, with the same layout as the
-     repository;
-   - `electron-builder --win` builds the installer (NSIS) with opensoma and that folder inside.
-
-3. Delete the temporary build:
-
-   ```powershell
-   cd D:\Workspaces\opensoma\panel
-   ```
-
-   ```powershell
-   cmd /c "rd /s /q .next-dist"
-   ```
-
-   Use `rd`, not `Remove-Item`: the build has shortcuts to packages in `node_modules`.
-
-**With opensoma closed** you can build straight into `.next` and build without the variable:
-
-```powershell
-cd D:\Workspaces\opensoma\panel
-```
-
-```powershell
-npx next build
-```
+A single step, in the `desktop` folder. You can do it **with opensoma open**: the panel is built in a separate folder
+(`panel\.next-instalador`) and does not touch the `panel\.next` used by the app opened from the code.
 
 ```powershell
 cd D:\Workspaces\opensoma\desktop
@@ -86,11 +36,29 @@ cd D:\Workspaces\opensoma\desktop
 npm run dist
 ```
 
+It takes about 8 minutes. `npm run dist` does two things:
+
+- `scripts/stage.cjs` **builds the panel** in Next's "standalone" mode and prepares `desktop\build\opensoma` with
+  `engine\` (the engine: `bin`, `src`, `pack`, with its production dependencies) and `panel\` (the built interface, a
+  `server.js` that starts it and **only the `node_modules` files it uses at run time**). That is about 6 thousand
+  files; with the whole `node_modules` it was 51 thousand, which is why installing took so long (Windows copies small
+  files slowly and the antivirus checks each one). At the end it **starts that panel and requests every screen**: if
+  something it needs was left out, the build stops there with the error instead of failing on the PC of whoever
+  installs it;
+- `electron-builder --win` builds the installer (NSIS) with opensoma and that folder inside.
+
+**Do not build two installers at once** (two terminals, or you and an agent): both write to `desktop\build` and
+`desktop\dist` and the result ends up mixed.
+
+The `panel\.next-instalador` folder is kept so the next build is faster. To delete it, use
+`cmd /c "rd /s /q .next-instalador"` from `panel` (`rd`, not `Remove-Item`: it has shortcuts to packages in
+`node_modules`).
+
 ## 4. What you get
 
 | File | What it is |
 |---------|--------|
-| `desktop\dist\opensoma-Setup-<version>.exe` | The installer, to distribute (~300 MB) |
+| `desktop\dist\opensoma-Setup-<version>.exe` | The installer, to distribute (~150 MB) |
 | `desktop\dist\win-unpacked\` | The app without installing: `opensoma.exe` opens directly. Useful to test before distributing |
 | `desktop\build\opensoma\` | What travels inside (engine and panel). It is rebuilt on each `npm run dist` |
 
@@ -128,8 +96,8 @@ touched.
 
 | What happens | What to do |
 |----------|-----------|
-| `npm error Missing script: "dist"` | You ran it in `panel`: the build is in `desktop` (`cd D:\Workspaces\opensoma\desktop`, step 3.2) |
-| `Falta compilar el panel en panel/.next…` (the panel has to be built) | The panel was not built, or it was built in another folder and `SKILLFORGE_DIST` was missing in the build (step 3) |
+| `npm error Missing script: "dist"` | You ran it in `panel`: the build is in `desktop` (`cd D:\Workspaces\opensoma\desktop`, step 3) |
+| `El panel armado no anda: …` (the built panel does not work) | The final check found a screen that fails or a package that does not load (it says which, with the last lines of the log). It is almost always a package the panel looks up by its path and Next cannot see: add it to `EXTRA` in `desktop\scripts\stage.cjs` |
 | `npm ci falló en …` (npm ci failed in …) | The dependencies are missing or the `package-lock.json` does not match: `npm run install:all` at the root, and again |
 | The build cannot delete `desktop\dist` | The `win-unpacked` app or the installer is open: close them |
 | The installed `.exe` does not open the panel | Check the log: in opensoma, **Proyecto → Registro del panel** (Project → Panel log) |

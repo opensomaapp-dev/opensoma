@@ -223,7 +223,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `lib/terminals.cjs` | Terminales (node-pty) para tomar el control de un paso |
 | `lib/dictation.cjs` | Dictado por voz |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | El idioma de opensoma por fuera del panel: el traductor `tr("texto en castellano")` (menú, avisos, inicio y cargando) y el diccionario inglés |
-| `scripts/stage.cjs` | Arma `build/opensoma` para los instaladores (`npm run dist` en Windows, `npm run dist:linux` en Linux; con `SKILLFORGE_DIST` toma el panel de otra carpeta) |
+| `scripts/stage.cjs` | Compila el panel en modo «standalone» y arma `build/opensoma` para los instaladores (`npm run dist` en Windows, `npm run dist:linux` en Linux), con solo los archivos de `node_modules` que el panel usa al correr; al final arranca ese panel y le pide cada pantalla. `SKILLFORGE_DIST` cambia la carpeta donde compila (por defecto `panel/.next-instalador`) |
 | `resources/icon.png`, `resources/icon.ico` | El ícono de la app (Linux y Windows), generados por `assets/brand/generate.mjs` |
 | `test/` | Pruebas de opensoma (`npm test` en `desktop/`) |
 | `package.json` (`build`) | La configuración de los instaladores: Windows (`npm run dist`, NSIS) y Linux (`npm run dist:linux`, `.deb` y `.AppImage`; se arma en Linux) |
