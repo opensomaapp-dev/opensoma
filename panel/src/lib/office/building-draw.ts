@@ -37,7 +37,8 @@ const AMBER = "246, 201, 69";
 
 /**
  * Lo que se mueve en la terraza, dibujado encima del arte (que es una foto quieta): los ventiladores de los equipos de
- * aire girando, más antenas con su baliza y unos drones que van y vienen entre los dos helipuertos.
+ * aire girando, más antenas con su baliza y unos drones que van y vienen entre los dos helipuertos (otros recorren
+ * el edificio entero por fuera: `patrolDrones`).
  * Las posiciones son las de `art/blender/edificio.py` (los equipos de aire y los helipuertos): si se mueven ahí, acá
  * también. Todo sale de `t`, así se ve igual en el panel y en el celular.
  */
@@ -150,14 +151,15 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
     ctx.globalAlpha = 1;
   }
 
-  // Los drones: van de un helipuerto al otro, bajan, esperan y vuelven; uno más da vueltas alrededor del edificio
+  // Los drones de la terraza: van de un helipuerto al otro, bajan, esperan y vuelven (los que recorren el edificio
+  // por fuera van aparte: `patrolDrones`)
   const padX = m.hall / 2 + (m.ancho - m.hall) / 4;
   const pads: [number, number][] = [
     [-padX, -1.2],
     [padX, -1.2],
   ];
   const ease = (u: number) => u * u * (3 - 2 * u);
-  const drones: { x: number; y: number; z: number; color: string; flying: boolean }[] = [];
+  const drones: Drone[] = [];
   for (const [k, period, shift] of [
     [0, 26_000, 0],
     [1, 34_000, 0.45],
@@ -179,90 +181,143 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
       flying: up > 0.03,
     });
   }
-  const lap = (t / 21_000) * Math.PI * 2;
-  drones.push({ x: Math.cos(lap) * (m.ancho / 2 + 1.6), y: Math.sin(lap) * (m.fondo / 2 + 1.8), z: top + 3.1 + Math.sin(t / 600) * 0.15, color: "rgb(255, 93, 108)", flying: true });
   // De atrás para adelante (en esta vista, lo que tiene más «y − x» queda detrás)
   drones.sort((p, q) => q.y - q.x - (p.y - p.x));
-  for (const d of drones) {
-    // Su sombra, solo mientras vuela sobre la terraza
-    if (Math.abs(d.x) < m.ancho / 2 && Math.abs(d.y) < m.fondo / 2) {
-      const s = at(d.x, d.y, top + 0.02);
-      const high = Math.min(1, (d.z - top) / 3);
-      ctx.fillStyle = `rgba(0, 4, 12, ${0.4 - 0.25 * high})`;
-      ctx.beginPath();
-      ctx.ellipse(s.x, s.y, 13 - high * 4, 6.5 - high * 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // El dron, hecho en Blender (`edificio-dron`): el juego le pone encima lo que se mueve y lo que es de su color
-    const r = a.piezas.dron;
-    const dm = m.dron;
-    const c = at(d.x, d.y, d.z);
-    const on = (dx: number, dy: number, dz: number) => {
-      const o = project(a, { x: dx * DRONE_SIZE, y: dy * DRONE_SIZE, z: dz * DRONE_SIZE });
-      return { x: c.x + o.x, y: c.y + o.y };
-    };
-    // La luz de la panza, que alumbra hacia abajo mientras vuela
-    const belly = on(0, 0, dm.luzZ);
-    if (d.flying) {
-      const glow = ctx.createRadialGradient(belly.x, belly.y + 3, 0, belly.x, belly.y + 3, 9);
-      glow.addColorStop(0, d.color.replace("rgb(", "rgba(").replace(")", ", 0.35)"));
-      glow.addColorStop(1, d.color.replace("rgb(", "rgba(").replace(")", ", 0)"));
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(belly.x, belly.y + 3, 9, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.drawImage(b.img, r.x, r.y, r.w, r.h, c.x - r.ox * DRONE_SIZE, c.y - r.oy * DRONE_SIZE, (r.w / a.escala) * DRONE_SIZE, (r.h / a.escala) * DRONE_SIZE);
-    // Las hélices: en vuelo, un disco tenue con dos palas que giran; apoyado, las palas quietas
-    dm.rotores.forEach(([rx, ry], i) => {
-      const hub = on(rx, ry, dm.rotorZ);
-      const blade = (ang: number, alpha: number) => {
-        const p0 = on(rx - Math.cos(ang) * dm.helice, ry - Math.sin(ang) * dm.helice, dm.rotorZ);
-        const p1 = on(rx + Math.cos(ang) * dm.helice, ry + Math.sin(ang) * dm.helice, dm.rotorZ);
-        ctx.strokeStyle = `rgba(225, 246, 255, ${alpha})`;
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
-      };
-      ctx.lineCap = "round";
-      ctx.lineWidth = 0.7;
-      if (d.flying) {
-        ctx.fillStyle = "rgba(200, 240, 255, 0.2)";
-        ctx.beginPath();
-        for (let k = 0; k <= 16; k++) {
-          const p = on(rx + Math.cos((k / 16) * Math.PI * 2) * dm.helice, ry + Math.sin((k / 16) * Math.PI * 2) * dm.helice, dm.rotorZ);
-          if (k) ctx.lineTo(p.x, p.y);
-          else ctx.moveTo(p.x, p.y);
-        }
-        ctx.fill();
-        // (cada rotor a su vuelta, y los vecinos al revés, como en un dron de verdad)
-        const turn = (t / 26) * (i % 2 ? -1 : 1) + i * 0.8;
-        blade(turn, 0.75);
-        blade(turn + Math.PI / 2, 0.35);
-      } else blade(0.6 + i * 1.1, 0.8);
-      ctx.fillStyle = "#0b1322";
-      ctx.beginPath();
-      ctx.arc(hub.x, hub.y, 0.7, 0, Math.PI * 2);
-      ctx.fill();
+  for (const d of drones) drawDrone(ctx, b, d, t, top);
+}
+
+/**
+ * Los drones que **recorren todo el edificio por fuera**: dos le dan vueltas en espiral (suben hasta pasar la terraza y
+ * bajan hasta la vereda, cada uno para su lado) y otro revisa el frente, yendo y viniendo a lo ancho mientras cambia de
+ * altura. Nunca pisan la planta del edificio: así, para saber si uno queda tapado alcanza con mirar de qué lado está
+ * (`droneHidden`).
+ */
+function patrolDrones(a: BuildingAtlas, roofZ: number, t: number): Drone[] {
+  const m = a.medidas;
+  const low = groundZ(a) + 1.4;
+  const high = roofZ + m.losa + 2.8;
+  const ease = (u: number) => u * u * (3 - 2 * u);
+  // De 0 a 1 y de vuelta a 0, frenando en las puntas
+  const wave = (u: number) => {
+    const f = ((u % 1) + 1) % 1;
+    return ease(f < 0.5 ? f * 2 : 2 - f * 2);
+  };
+  // Una vuelta alrededor: un rectángulo de puntas redondas (con una elipse cortaría las esquinas del edificio)
+  const round = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
+  const out: Drone[] = [];
+  for (const [dir, lapMs, climbMs, shift, far, color] of [
+    [1, 27_000, 104_000, 0, 0, "rgb(255, 93, 108)"],
+    [-1, 35_000, 139_000, 0.5, 1, "rgb(178, 120, 255)"],
+  ] as const) {
+    const ang = (dir * (t / lapMs) + shift) * Math.PI * 2;
+    out.push({
+      x: round(Math.cos(ang)) * (m.ancho / 2 + 2.2 + far),
+      y: round(Math.sin(ang)) * (m.fondo / 2 + 3.2 + far),
+      z: low + (high - low) * wave(t / climbMs + shift) + Math.sin(t / 600 + shift * 9) * 0.12,
+      color,
+      flying: true,
     });
-    // Sus luces: la de la cámara, fija, y la baliza de arriba, que parpadea
-    ctx.fillStyle = d.color;
-    ctx.shadowColor = d.color;
-    ctx.shadowBlur = 5;
-    ctx.beginPath();
-    ctx.arc(belly.x, belly.y + 0.6, 1.2, 0, Math.PI * 2);
-    ctx.fill();
-    const blink = Math.floor(t / 300) % 3 !== 0;
-    const tip = on(-0.1, 0.1, dm.balizaZ);
-    ctx.shadowBlur = blink ? 5 : 0;
-    ctx.globalAlpha = blink ? 1 : 0.3;
-    ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 0.9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = 1;
   }
+  out.push({
+    x: Math.cos((t / 21_000) * Math.PI * 2) * (m.ancho / 2 + 0.8),
+    y: -m.fondo / 2 - 3.6,
+    z: low + (high - 2.2 - low) * wave(t / 160_000 + 0.3) + Math.sin(t / 520) * 0.1,
+    color: "rgb(110, 231, 168)",
+    flying: true,
+  });
+  return out;
+}
+
+/** Si un dron de los que andan por fuera queda detrás del edificio (la cámara mira desde +X −Y: se ven el frente y el costado derecho). */
+function droneHidden(a: BuildingAtlas, d: Drone): boolean {
+  return !(d.y < -a.medidas.fondo / 2 || d.x > a.medidas.ancho / 2);
+}
+
+type Drone = { x: number; y: number; z: number; color: string; flying: boolean };
+
+/** Un dron: la pieza de Blender, con sus hélices y sus luces. `top`: la terraza, si le da sombra (null: anda por fuera). */
+function drawDrone(ctx: Ctx, b: BuildingArt, d: Drone, t: number, top: number | null) {
+  const a = b.atlas;
+  const m = a.medidas;
+  const at = (x: number, y: number, z: number) => project(a, { x, y, z });
+  // Su sombra, solo mientras vuela sobre la terraza (los que andan por fuera no dan sombra en nada)
+  if (top !== null && Math.abs(d.x) < m.ancho / 2 && Math.abs(d.y) < m.fondo / 2) {
+    const s = at(d.x, d.y, top + 0.02);
+    const high = Math.min(1, (d.z - top) / 3);
+    ctx.fillStyle = `rgba(0, 4, 12, ${0.4 - 0.25 * high})`;
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y, 13 - high * 4, 6.5 - high * 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // El dron, hecho en Blender (`edificio-dron`): el juego le pone encima lo que se mueve y lo que es de su color
+  const r = a.piezas.dron;
+  const dm = m.dron;
+  const c = at(d.x, d.y, d.z);
+  const on = (dx: number, dy: number, dz: number) => {
+    const o = project(a, { x: dx * DRONE_SIZE, y: dy * DRONE_SIZE, z: dz * DRONE_SIZE });
+    return { x: c.x + o.x, y: c.y + o.y };
+  };
+  // La luz de la panza, que alumbra hacia abajo mientras vuela
+  const belly = on(0, 0, dm.luzZ);
+  if (d.flying) {
+    const glow = ctx.createRadialGradient(belly.x, belly.y + 3, 0, belly.x, belly.y + 3, 9);
+    glow.addColorStop(0, d.color.replace("rgb(", "rgba(").replace(")", ", 0.35)"));
+    glow.addColorStop(1, d.color.replace("rgb(", "rgba(").replace(")", ", 0)"));
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(belly.x, belly.y + 3, 9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.drawImage(b.img, r.x, r.y, r.w, r.h, c.x - r.ox * DRONE_SIZE, c.y - r.oy * DRONE_SIZE, (r.w / a.escala) * DRONE_SIZE, (r.h / a.escala) * DRONE_SIZE);
+  // Las hélices: en vuelo, un disco tenue con dos palas que giran; apoyado, las palas quietas
+  dm.rotores.forEach(([rx, ry], i) => {
+    const hub = on(rx, ry, dm.rotorZ);
+    const blade = (ang: number, alpha: number) => {
+      const p0 = on(rx - Math.cos(ang) * dm.helice, ry - Math.sin(ang) * dm.helice, dm.rotorZ);
+      const p1 = on(rx + Math.cos(ang) * dm.helice, ry + Math.sin(ang) * dm.helice, dm.rotorZ);
+      ctx.strokeStyle = `rgba(225, 246, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    };
+    ctx.lineCap = "round";
+    ctx.lineWidth = 0.7;
+    if (d.flying) {
+      ctx.fillStyle = "rgba(200, 240, 255, 0.2)";
+      ctx.beginPath();
+      for (let k = 0; k <= 16; k++) {
+        const p = on(rx + Math.cos((k / 16) * Math.PI * 2) * dm.helice, ry + Math.sin((k / 16) * Math.PI * 2) * dm.helice, dm.rotorZ);
+        if (k) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      }
+      ctx.fill();
+      // (cada rotor a su vuelta, y los vecinos al revés, como en un dron de verdad)
+      const turn = (t / 26) * (i % 2 ? -1 : 1) + i * 0.8;
+      blade(turn, 0.75);
+      blade(turn + Math.PI / 2, 0.35);
+    } else blade(0.6 + i * 1.1, 0.8);
+    ctx.fillStyle = "#0b1322";
+    ctx.beginPath();
+    ctx.arc(hub.x, hub.y, 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // Sus luces: la de la cámara, fija, y la baliza de arriba, que parpadea
+  ctx.fillStyle = d.color;
+  ctx.shadowColor = d.color;
+  ctx.shadowBlur = 5;
+  ctx.beginPath();
+  ctx.arc(belly.x, belly.y + 0.6, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+  const blink = Math.floor(t / 300) % 3 !== 0;
+  const tip = on(-0.1, 0.1, dm.balizaZ);
+  ctx.shadowBlur = blink ? 5 : 0;
+  ctx.globalAlpha = blink ? 1 : 0.3;
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, 0.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
 }
 
 /** La sala de una oficina ya dibujada: su lienzo, dónde quedó la baldosa (0, 0) y con cuántos píxeles por píxel del juego. */
@@ -539,6 +594,9 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const anyMine = offices.some((o) => o.mine);
   // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
   const small = m.sala[2] * 1.2;
+  // Los drones que recorren el edificio por fuera: los que pasan por detrás van primero (el edificio los tapa)
+  const patrol = patrolDrones(a, floorZ(a, floors), t);
+  for (const d of patrol) if (droneHidden(a, d)) drawDrone(ctx, b, d, t, null);
   piece(ctx, b, "base", { x: 0, y: 0, z: 0 });
 
   // Quien fue a buscar el cubo de un frente (un mandado): lo lleva en alto desde que lo levanta
@@ -690,6 +748,9 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     }
     if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
   });
+
+  // Los drones que pasan por delante del edificio
+  for (const d of patrol) if (!droneHidden(a, d)) drawDrone(ctx, b, d, t, null);
 
   // El nombre de cada oficina, arriba de su ala, del lado de afuera
   if (view.labels) {

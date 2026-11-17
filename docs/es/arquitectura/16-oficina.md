@@ -129,7 +129,7 @@ adentro. **Con más detalle…** abre «Nueva sesión» (`/sessions?tarea=<id>`)
 
 **La terraza tiene vida** (`roofLife` en `building-draw.ts`, dibujado encima del arte, que es una foto quieta): los
 ventiladores de los equipos de aire giran, hay más antenas con su baliza y unos drones (un cuadricóptero hecho en Blender, la pieza `dron` del arte; el juego le pone las hélices girando, la luz de la panza y la baliza, cada uno de su color, con lo que dice `medidas.dron`) van y vienen entre los dos
-helipuertos. Las posiciones son las de `art/blender/edificio.py`.
+helipuertos. Las posiciones son las de `art/blender/edificio.py`. Otros tres drones **recorren el edificio entero por fuera** (`patrolDrones`): dos le dan vueltas en espiral, de la vereda hasta pasar la terraza y de vuelta, cada uno para su lado, y otro revisa el frente yendo y viniendo a lo ancho. Nunca pisan la planta del edificio, así que alcanza con mirar de qué lado están para saber si quedan tapados (`droneHidden`): los que pasan por detrás se dibujan antes que el edificio y los demás, al final.
 
 La **demo** sigue estando (Oficina → Demo → **Varias oficinas**): nueve oficinas inventadas, para mostrarlo sin otras
 PCs.

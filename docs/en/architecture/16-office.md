@@ -134,7 +134,7 @@ more detail…) opens «Nueva sesión» (`/sessions?tarea=<id>`) to refine the o
 
 **The rooftop is alive** (`roofLife` in `building-draw.ts`, drawn on top of the art, which is a still picture): the fans
 of the air units spin, there are more antennas with their beacon and a few drones (a quadcopter made in Blender, the `dron` piece of the art; the game adds the spinning propellers, the belly light and the beacon, each in its own colour, using `medidas.dron`) come and go between the two helipads.
-The positions are those of `art/blender/edificio.py`.
+The positions are those of `art/blender/edificio.py`. Three more drones **fly around the whole building on the outside** (`patrolDrones`): two circle it in a spiral, from the pavement up past the rooftop and back, each in its own direction, and another one inspects the front, going back and forth across it. They never cross the building's footprint, so which side they are on is enough to know whether they are hidden (`droneHidden`): the ones passing behind are drawn before the building and the rest at the end.
 
 The **demo** is still there (Office → Demo → **Varias oficinas**, Several offices): nine invented offices, to show it
 without other PCs.
