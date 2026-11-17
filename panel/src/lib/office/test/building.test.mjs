@@ -133,13 +133,13 @@ test("con el equipo de verdad: los que trabajan van sentados en su puesto y el r
 
 test("los frentes del proyecto van en la vereda de la planta baja, delante del ala izquierda, y se tocan por su lugar", () => {
   const cap = frontCapacity(A);
-  assert.ok(cap >= 8, "entran varios");
+  assert.ok(cap >= 24, "entran muchos: la playa tiene lugar marcado para cada uno");
   const [x0, x1] = wingX(A, 0);
   const seen = new Set();
   for (let i = 0; i < cap; i++) {
     const at = frontSpot(A, i);
-    // En la vereda (al nivel de la calle), delante del edificio y sin pasarse del ala izquierda
-    assert.equal(at.z, groundZ(A));
+    // En la vereda (sobre la tarima de la playa de los frentes), delante del edificio y sin pasarse del ala izquierda
+    assert.equal(at.z, groundZ(A) + A.medidas.frentes.alto);
     assert.ok(at.y < -A.medidas.fondo / 2 - FRONT_SIZE / 2 && at.x - FRONT_SIZE / 2 >= x0 && at.x + FRONT_SIZE / 2 <= x1, `frente ${i}`);
     seen.add(`${at.x.toFixed(2)},${at.y.toFixed(2)}`);
     // Tocando el medio de su cubo responde él
@@ -244,7 +244,7 @@ test("un mandado: la persona baja, sale a la vereda, levanta el cubo del frente 
     for (const stage of ["out", "pick", "back", "waiting", "up", "entering"]) assert.ok(seen.has(stage), `pasa por ${stage}`);
     if (startInside) for (const stage of ["leaving", "calling", "down"]) assert.ok(seen.has(stage), `estaba arriba: primero ${stage}`);
     // Se para delante del cubo, sobre la vereda
-    assert.ok(Math.abs(pickedAt.x - spot.x) < 0.01 && pickedAt.y < spot.y && Math.abs(pickedAt.z - groundZ(A)) < 0.01);
+    assert.ok(Math.abs(pickedAt.x - spot.x) < 0.01 && pickedAt.y < spot.y && Math.abs(pickedAt.z - groundZ(A)) < 0.1);
     assert.equal(s.people[who].stage, "inside");
     // Después sigue su vida de siempre
     for (let i = 0; i < 600; i++) stepB(A, s, 0.05);

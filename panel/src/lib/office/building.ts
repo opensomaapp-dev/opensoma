@@ -38,6 +38,8 @@ export type BuildingAtlas = {
     antena: number[];
     /** El dron de la terraza: dónde van sus rotores (x, y), a qué altura giran, cuánto mide una hélice y a qué altura van sus luces. */
     dron: { rotores: number[][]; rotorZ: number; helice: number; luzZ: number; balizaZ: number };
+    /** La playa de los frentes, en la vereda: dónde va el primer cubo (x, y), cada cuánto van los demás, cuántos entran y el alto de la tarima. */
+    frentes: { x: number; y: number; dx: number; dy: number; columnas: number; filas: number; alto: number };
   };
 };
 
@@ -246,25 +248,20 @@ export function roomPlace(a: BuildingAtlas, k: number, gx: number, gy: number): 
 
 /** Cuánto mide el cubo de un frente (unidades del modelo) y cuántos entran por fila en la vereda. */
 export const FRONT_SIZE = 0.62;
-const FRONT_GAP = 0.34;
-const FRONT_ROWS = 2;
 
-/** Cuántos frentes entran en la vereda (los demás se cuentan aparte: «y N más»). */
+/** Cuántos frentes entran en la playa de la vereda (los demás se cuentan aparte: «y N más»). */
 export function frontCapacity(a: BuildingAtlas): number {
-  const [x0, x1] = wingX(a, 0);
-  return Math.max(1, Math.floor((x1 - x0 - 1.6) / (FRONT_SIZE + FRONT_GAP))) * FRONT_ROWS;
+  return a.medidas.frentes.columnas * a.medidas.frentes.filas;
 }
 
 /**
- * Dónde va el cubo del frente número `i` (el centro de su base): en la vereda, delante del ala de la izquierda (del
- * otro lado están la entrada y, en el medio, los ascensores), en filas, la primera pegada al edificio.
+ * Dónde va el cubo del frente número `i` (el centro de su base): en su lugar de la playa de los frentes, la tarima
+ * que está en la vereda delante del ala de la izquierda (del otro lado están la entrada y, en el medio, los
+ * ascensores), en filas, la primera del lado del edificio. Los lugares los marca el arte (`medidas.frentes`).
  */
 export function frontSpot(a: BuildingAtlas, i: number): Vec3 {
-  const m = a.medidas;
-  const perRow = frontCapacity(a) / FRONT_ROWS;
-  const col = i % perRow;
-  const row = Math.floor(i / perRow);
-  return { x: -m.ancho / 2 + 1.1 + col * (FRONT_SIZE + FRONT_GAP), y: -m.fondo / 2 - 1.0 - row * (FRONT_SIZE + FRONT_GAP + 0.25), z: groundZ(a) };
+  const f = a.medidas.frentes;
+  return { x: f.x + (i % f.columnas) * f.dx, y: f.y + Math.floor(i / f.columnas) * f.dy, z: groundZ(a) + f.alto };
 }
 
 /** El contorno en pantalla del cubo de un frente parado en `at`. */

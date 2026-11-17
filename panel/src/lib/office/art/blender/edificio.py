@@ -67,6 +67,11 @@ CABINA_Y = -FONDO / 2 - 0.8
 CABINAS = [(-1.5, CABINA_Y), (0.0, CABINA_Y), (1.5, CABINA_Y)]
 ANTENA = (-ANCHO / 2 + 1.0, -FONDO / 2 + 1.0)
 
+# La playa de los frentes, en la vereda delante del ala de la izquierda: una tarima con un lugar marcado para el cubo de
+# cada frente del proyecto. Dónde va el primero (x, y), cada cuánto van los demás y cuántos entran; el juego pone los
+# cubos con esto (`frontSpot`).
+FRENTES = {"x": -ANCHO / 2 + 0.75, "y": -FONDO / 2 - 1.25, "dx": 0.96, "dy": -1.21, "columnas": 9, "filas": 3, "alto": 0.06}
+
 VISTA = 31.0  # unidades que entran en el cuadro
 LADO = 2000  # píxeles del cuadro
 
@@ -193,7 +198,8 @@ def base(destino):
     s = escena()
     raiz = R.vacio("base")
     # La vereda: una placa más grande que el edificio (más hacia el frente, donde paran los ascensores), con su filo de luz
-    vw, vd, vy = ANCHO + 2.6, FONDO + 4.0, -0.9
+    # (hacia el frente llega más lejos: ahí va la playa de los frentes, con aire alrededor)
+    vw, vd, vy = ANCHO + 2.6, FONDO + 6.2, -2.0
     R.caja("vereda", (vw, vd, 0.16), (0.2, vy, -BASE_ALTO - 0.08), (0.10, 0.12, 0.22), raiz, bisel=0.05)
     R.caja("filo", (vw + 0.04, 0.03, 0.035), (0.2, vy - vd / 2 - 0.012, -BASE_ALTO - 0.06), CIAN, raiz, contorno=0, luz=1.0)
     R.caja("filo", (0.03, vd + 0.04, 0.035), (0.2 + vw / 2 + 0.012, vy, -BASE_ALTO - 0.06), CIAN, raiz, contorno=0, luz=1.0)
@@ -222,8 +228,24 @@ def base(destino):
         R.caja("parada", (CABINA[0] + 0.3, CABINA[1] + 0.5, 0.08), (cx, cy, -BASE_ALTO + 0.04), METAL, raiz, bisel=0.02, contorno=0.03)
         R.caja("parada_luz", (CABINA[0] + 0.1, CABINA[1] + 0.3, 0.02), (cx, cy, -BASE_ALTO + 0.09), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0)
     # Unas plantas en la vereda
-    for x in (-ANCHO / 2 + 0.8, -HALL / 2 - 1.2, ANCHO / 2 - 0.6):
-        planta(raiz, x, -FONDO / 2 - 1.0, -BASE_ALTO)
+    planta(raiz, ANCHO / 2 - 0.6, -FONDO / 2 - 1.0, -BASE_ALTO)
+    # La playa de los frentes: la tarima con su filo de luz y, para cada cubo, su lugar encendido
+    f = FRENTES
+    fw = (f["columnas"] - 1) * f["dx"] + 1.1
+    fd = (f["filas"] - 1) * -f["dy"] + 1.1
+    fx = f["x"] + (f["columnas"] - 1) * f["dx"] / 2
+    fy = f["y"] + (f["filas"] - 1) * f["dy"] / 2
+    R.caja("playa", (fw, fd, f["alto"]), (fx, fy, -BASE_ALTO + f["alto"] / 2), (0.06, 0.08, 0.17), raiz, bisel=0.02, contorno=0.03)
+    for dx, dy, medida in ((0, -fd / 2, (fw, 0.03, 0.03)), (0, fd / 2, (fw, 0.03, 0.03)), (-fw / 2, 0, (0.03, fd, 0.03)), (fw / 2, 0, (0.03, fd, 0.03))):
+        R.caja("playa_filo", medida, (fx + dx, fy + dy, -BASE_ALTO + f["alto"] + 0.005), CIAN, raiz, contorno=0, luz=1.0)
+    for i in range(f["columnas"]):
+        for j in range(f["filas"]):
+            x, y = f["x"] + i * f["dx"], f["y"] + j * f["dy"]
+            R.caja("lugar", (0.78, 0.78, 0.012), (x, y, -BASE_ALTO + f["alto"] + 0.006), (0.05, 0.22, 0.38), raiz, contorno=0, luz=1.0)
+            R.caja("lugar_centro", (0.62, 0.62, 0.012), (x, y, -BASE_ALTO + f["alto"] + 0.012), (0.04, 0.07, 0.16), raiz, contorno=0, luz=1.0)
+    # Unas plantas en las puntas de la playa, del lado de la calle (lejos de los cubos)
+    for x in (fx - fw / 2 - 0.45, fx + fw / 2 + 0.45):
+        planta(raiz, x, fy - fd / 2 - 0.1, -BASE_ALTO)
     planta(raiz, ANCHO / 2 + 0.9, FONDO / 2 - 0.4, -BASE_ALTO)
     foto(destino, s)
 
@@ -361,6 +383,7 @@ def main():
             "cabina": list(CABINA),
             "sala": list(SALA),
             "antena": [ANTENA[0], ANTENA[1], LOSA_ALTO + 1.55],
+            "frentes": FRENTES,
             "dron": {"rotores": [list(r) for r in DRON_ROTORES], "rotorZ": DRON_ROTOR_Z, "helice": DRON_HELICE, "luzZ": DRON_LUZ_Z, "balizaZ": DRON_BALIZA_Z},
         },
     }

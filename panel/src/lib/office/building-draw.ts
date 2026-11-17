@@ -612,8 +612,9 @@ const FRONT_COLORS: Record<BuildingFront["state"], [string, string, string, stri
 };
 
 /**
- * Los frentes del tablero del proyecto, en la vereda de la planta baja: un cubo por cada uno. Encendido el que se
- * puede empezar, apagado el que espera a otro, ámbar el que tiene una oficina y verde el terminado.
+ * Los frentes del tablero del proyecto, en la playa de los frentes (la tarima de la vereda, con un lugar marcado para
+ * cada uno): un cubo por frente. Encendido y con un haz hacia arriba el que se puede empezar, apagado el que espera a
+ * otro, ámbar y con su lugar latiendo el que tiene una oficina, y verde con su tilde el terminado.
  */
 /**
  * Los cubos de los frentes. `picked`: el que alguien fue a buscar (su id): mientras lo va a buscar late, y cuando se lo
@@ -635,6 +636,14 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
     const q = (dx: number, dy: number, dz: number) => project(a, { x: at.x + dx, y: at.y + dy, z: at.z + dz + lift });
     const [top, left, right, glow] = FRONT_COLORS[f.state];
     shadow(ctx, project(a, at), 6);
+    // El que está en curso: su lugar de la playa late
+    if (f.state === "doing") {
+      const g = FRONT_SIZE / 2 + 0.07 + 0.05 * Math.sin(t / 300 + i);
+      path(ctx, [project(a, { x: at.x - g, y: at.y - g, z: at.z }), project(a, { x: at.x + g, y: at.y - g, z: at.z }), project(a, { x: at.x + g, y: at.y + g, z: at.z }), project(a, { x: at.x - g, y: at.y + g, z: at.z })]);
+      ctx.strokeStyle = `rgba(${glow}, ${0.55 + 0.35 * Math.sin(t / 300 + i)})`;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
     if (f.state !== "blocked") {
       ctx.shadowColor = `rgba(${glow}, 0.9)`;
       ctx.shadowBlur = hover === i ? 9 : f.state === "ready" ? 5 : 3;
@@ -650,6 +659,32 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
     path(ctx, [q(-h, -h, FRONT_SIZE), q(h, -h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(-h, h, FRONT_SIZE)]);
     ctx.fillStyle = top;
     ctx.fill();
+    // Los filos de la cara de arriba, con luz (los que esperan, apenas)
+    ctx.strokeStyle = f.state === "blocked" ? "rgba(140, 160, 210, 0.35)" : "rgba(255, 255, 255, 0.7)";
+    ctx.lineWidth = 0.4;
+    ctx.stroke();
+    path(ctx, [q(h, -h, 0), q(h, -h, FRONT_SIZE)]);
+    ctx.stroke();
+    if (f.state === "ready") {
+      // El que se puede empezar proyecta un haz hacia arriba: se lo ve de lejos
+      const foot = q(0, 0, FRONT_SIZE);
+      const head = q(0, 0, FRONT_SIZE + 1.0 + 0.15 * Math.sin(t / 700 + i));
+      const beam = ctx.createLinearGradient(0, foot.y, 0, head.y);
+      beam.addColorStop(0, `rgba(${glow}, 0.5)`);
+      beam.addColorStop(1, `rgba(${glow}, 0)`);
+      ctx.fillStyle = beam;
+      ctx.fillRect(foot.x - 2.2, head.y, 4.4, foot.y - head.y);
+    } else if (f.state === "done") {
+      // El terminado lleva su tilde en la cara de arriba
+      const tick = [q(-0.14, 0.02, FRONT_SIZE), q(-0.02, -0.12, FRONT_SIZE), q(0.18, 0.16, FRONT_SIZE)];
+      ctx.beginPath();
+      ctx.moveTo(tick[0].x, tick[0].y);
+      ctx.lineTo(tick[1].x, tick[1].y);
+      ctx.lineTo(tick[2].x, tick[2].y);
+      ctx.strokeStyle = "#0d4a2c";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     if (hover === i || wanted) {
       path(ctx, [q(-h, -h, FRONT_SIZE), q(-h, h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(h, h, 0), q(h, -h, 0), q(-h, -h, 0)]);
       ctx.strokeStyle = "#ffffff";

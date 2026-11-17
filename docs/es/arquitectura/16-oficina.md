@@ -115,7 +115,7 @@ cambia nada. Lo de las otras PCs llega resumido y cada tanto: por eso ahí nadie
 
 **La planta baja es la recepción del proyecto.** En la vereda están los **frentes del tablero del proyecto**, un cubo
 por cada uno: encendido el que se puede empezar, apagado el que espera a otro, ámbar el que tiene una oficina y verde
-el terminado. Tocando uno se abre su ficha, una ventana holográfica como las demás de la Oficina (`HoloDialog`) (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
+el terminado. Van en la **playa de los frentes**: una tarima en la vereda con un lugar marcado para cada cubo (27; el arte dice dónde, `medidas.frentes`, y `frontSpot` los pone ahí), con las plantas en sus puntas, lejos de los cubos. El que se puede empezar proyecta un haz hacia arriba, el que está en curso hace latir su lugar y el terminado lleva un tilde. Tocando uno se abre su ficha, una ventana holográfica como las demás de la Oficina (`HoloDialog`) (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
 sesión** y, si hay más de un equipo, con cuál.
 
 **Lanzar desde un cubo se ve.** La sesión se lanza en el momento (el mismo pedido que hace «Nueva sesión» desde una

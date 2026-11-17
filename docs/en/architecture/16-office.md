@@ -118,7 +118,7 @@ goes straight to that office. With a single PC nothing changes. What comes from 
 arrives every so often: that is why nobody walks there.
 
 **The ground floor is the project's reception.** On the pavement are the **fronts of the project board**, one cube
-each: lit when it can start, dark when it waits for another, amber when an office has it and green when finished.
+each: lit when it can start, dark when it waits for another, amber when an office has it and green when finished. They sit on the **fronts deck**: a platform on the pavement with a marked slot for each cube (27; the art says where, `medidas.frentes`, and `frontSpot` places them there), with the plants at its ends, away from the cubes. The one that can start projects a beam upwards, the one in progress makes its slot pulse and the finished one carries a tick.
 Clicking one opens its card, a holographic window like the others in the Office (`HoloDialog`) (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
 (Launch session) and, if there is more than one team, which one.
 
