@@ -161,17 +161,17 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
   const ease = (u: number) => u * u * (3 - 2 * u);
   const drones: Drone[] = [];
   for (const [k, period, shift] of [
-    [0, 26_000, 0],
-    [1, 34_000, 0.45],
+    [0, 40_000, 0],
+    [1, 52_000, 0.45],
   ] as const) {
-    // Un viaje: despega, cruza, aterriza, espera; y después lo mismo de vuelta
+    // Un viaje: despega, cruza, aterriza y se queda cargando (casi la mitad del tiempo); y después lo mismo de vuelta
     const u = ((t / period + shift) % 1) * 2;
     const back = u >= 1;
     const v = back ? u - 1 : u;
     const from = pads[back ? 1 - k : k];
     const to = pads[back ? k : 1 - k];
-    const fly = Math.min(1, Math.max(0, (v - 0.12) / 0.6));
-    const up = v < 0.12 ? ease(v / 0.12) : v > 0.72 ? ease(Math.max(0, 1 - (v - 0.72) / 0.12)) : 1;
+    const fly = Math.min(1, Math.max(0, (v - 0.08) / 0.42));
+    const up = v < 0.08 ? ease(v / 0.08) : v > 0.5 ? ease(Math.max(0, 1 - (v - 0.5) / 0.08)) : 1;
     const cruise = 1.9 + k * 0.7;
     drones.push({
       x: from[0] + (to[0] - from[0]) * ease(fly),
@@ -179,11 +179,75 @@ function roofLife(ctx: Ctx, b: BuildingArt, roofZ: number, t: number) {
       z: top + 0.38 + up * cruise + (up === 1 ? Math.sin(t / 420 + k) * 0.08 : 0),
       color: k ? `rgb(${AMBER})` : `rgb(${CYAN})`,
       flying: up > 0.03,
+      // Apoyado en el helipuerto después del viaje: carga la batería hasta que le toca salir de nuevo
+      charge: v >= 0.58 ? Math.min(1, (v - 0.58) / 0.4) : undefined,
     });
   }
+  const tint = (color: string, alpha: number) => color.replace("rgb(", "rgba(").replace(")", `, ${alpha})`);
+  // La carga, detrás del dron: el helipuerto se enciende y proyecta un tubo de luz (unos haces que suben desde el aro)
+  const chargeBack = (d: Drone) => {
+    const pulse = 0.5 + 0.5 * Math.sin(t / 260);
+    ring(d.x, d.y, top + 0.03, 1.06);
+    ctx.fillStyle = tint(d.color, 0.1 + 0.08 * pulse);
+    ctx.fill();
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + t / 2600;
+      const foot = at(d.x + Math.cos(ang) * 1.06, d.y + Math.sin(ang) * 1.06, top + 0.03);
+      const head = at(d.x + Math.cos(ang) * 1.06, d.y + Math.sin(ang) * 1.06, top + 1.5);
+      const g = ctx.createLinearGradient(0, foot.y, 0, head.y);
+      g.addColorStop(0, tint(d.color, 0.45));
+      g.addColorStop(1, tint(d.color, 0));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(foot.x, foot.y);
+      ctx.lineTo(head.x, head.y);
+      ctx.stroke();
+    }
+  };
+  // Y delante: los aros de energía que suben y se cierran sobre él, y arriba la batería llenándose
+  const chargeFront = (d: Drone) => {
+    const charge = d.charge ?? 0;
+    for (let i = 0; i < 4; i++) {
+      const f = (t / 1500 + i / 4) % 1;
+      ring(d.x, d.y, top + 0.05 + f * 1.5, 1.06 - f * 0.45);
+      ctx.strokeStyle = tint(d.color, 0.75 * (1 - f));
+      ctx.lineWidth = 0.7;
+      ctx.shadowColor = d.color;
+      ctx.shadowBlur = 3;
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    // La batería: el contorno, lo que lleva cargado (el último tramo titila) y el borne
+    const c = at(d.x, d.y, top + 2.15);
+    const [w, h] = [13, 5];
+    ctx.fillStyle = "rgba(2, 8, 14, 0.75)";
+    ctx.fillRect(c.x - w / 2, c.y - h / 2, w, h);
+    const full = charge >= 0.99;
+    const lit = full || Math.floor(t / 350) % 2 === 0;
+    const cells = 5;
+    const done = Math.floor(charge * cells);
+    for (let i = 0; i < cells; i++) {
+      if (i > done || (i === done && (!lit || full))) continue;
+      ctx.fillStyle = tint(d.color, i === done ? 0.6 : 1);
+      ctx.fillRect(c.x - w / 2 + 1 + i * ((w - 2) / cells), c.y - h / 2 + 1, (w - 2) / cells - 0.5, h - 2);
+    }
+    ctx.strokeStyle = tint(d.color, 0.95);
+    ctx.lineWidth = 0.6;
+    ctx.shadowColor = d.color;
+    ctx.shadowBlur = full ? 6 : 3;
+    ctx.strokeRect(c.x - w / 2, c.y - h / 2, w, h);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = tint(d.color, 0.95);
+    ctx.fillRect(c.x + w / 2, c.y - 1.2, 1.3, 2.4);
+  };
   // De atrás para adelante (en esta vista, lo que tiene más «y − x» queda detrás)
   drones.sort((p, q) => q.y - q.x - (p.y - p.x));
-  for (const d of drones) drawDrone(ctx, b, d, t, top);
+  for (const d of drones) {
+    if (d.charge !== undefined) chargeBack(d);
+    drawDrone(ctx, b, d, t, top);
+    if (d.charge !== undefined) chargeFront(d);
+  }
 }
 
 /**
@@ -247,7 +311,7 @@ function droneHidden(a: BuildingAtlas, d: Drone): boolean {
 }
 
 /** Un dron. `look` y `scan`: adónde apunta su reflector (los vigilantes) y cuánto está vigilando en este momento (0 a 1). */
-type Drone = { x: number; y: number; z: number; color: string; flying: boolean; look?: Vec3; scan?: number };
+type Drone = { x: number; y: number; z: number; color: string; flying: boolean; look?: Vec3; scan?: number; /** Cargando en su helipuerto: cuánto lleva (0 a 1). */ charge?: number };
 
 /** Un dron: la pieza de Blender, con sus hélices y sus luces. `top`: la terraza, si le da sombra (null: anda por fuera). */
 function drawDrone(ctx: Ctx, b: BuildingArt, d: Drone, t: number, top: number | null) {
