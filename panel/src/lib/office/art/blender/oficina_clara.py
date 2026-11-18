@@ -174,9 +174,9 @@ def escritorio(raiz):
     for z in (0.16, 0.36):
         caja("tirador", (0.16, 0.02, 0.02), (0.68, -0.28, z), GRIS_MEDIO, raiz)
     pantallas = []
-    # (izquierda, medio, derecha: en ese orden las usa el juego. El de la izquierda casi no se gira: desde donde mira la
-    # cámara del juego, girado hacia el agente quedaría de canto)
-    for x, y, giro, ancho, alto in ((-0.72, 0.20, -6, 0.64, 0.42), (0.0, 0.24, 0, 0.80, 0.50), (0.70, 0.12, 24, 0.64, 0.42)):
+    # (izquierda, medio, derecha: en ese orden las usa el juego. Los de los costados van girados hacia adentro, apuntando
+    # a quien está sentado: con el giro positivo la pantalla del de la izquierda mira hacia +X, y al revés el otro)
+    for x, y, giro, ancho, alto in ((-0.72, 0.10, 26, 0.64, 0.42), (0.0, 0.26, 0, 0.80, 0.50), (0.72, 0.10, -26, 0.64, 0.42)):
         eje = R.vacio("monitor", (x, y, 0.76), raiz)
         eje.rotation_euler = (0, 0, g(giro))
         cilindro("base", 0.12, 0.02, (0, 0, 0.01), GRIS_MEDIO, eje)
