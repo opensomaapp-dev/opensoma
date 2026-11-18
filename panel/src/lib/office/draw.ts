@@ -174,7 +174,7 @@ function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolea
   // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
   if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" ? 10 : 11, col: col(520), flip: true, lift: 0 };
   // Jugando: sentado de espaldas, mirando la tele, con el mando en las manos
-  if (spot.kind === "juego") return { row: 2, col: col(170), flip: false, lift: -1 };
+  if (spot.kind === "juego") return { row: 15, col: col(260), flip: false, lift: 1 };
   const flip = spot.face === "right";
   if (spot.kind === "charla") return { row: alone ? 10 : 13, col: col(alone ? 520 : 380), flip, lift: 0 };
   return { row: 12, col: col(640), flip, lift: spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0 };
@@ -637,7 +637,7 @@ export function drawOffice(
       }
       // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
       // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
-      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.6 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
       items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
     }
   }
@@ -2988,6 +2988,8 @@ function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, 
     const rest = kitchenAt(world, a);
     const mate = rest && rest.spot.mate !== undefined ? world.actors.some((x) => x !== a && kitchenAt(world, x)?.index === rest.spot.mate) : false;
     const kf = rest && LIGHT.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
+    // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
+    if (kf?.row === 15 && !LIGHT.atlas.personas.filas.includes(15)) kf.row = 2;
     const f = kf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);
     if (f) person(ctx, LIGHT, lookFor(world, a.role), f, p.x, p.y - (kf?.lift ?? 0));
     if (rest && mate && (Math.floor(t / 2600) + (rest.index < rest.spot.mate! ? 0 : 1)) % 2 === 0) chatDots(ctx, p.x + (kf?.flip ? -7 : 7), p.y - 50 - (kf?.lift ?? 0), t);

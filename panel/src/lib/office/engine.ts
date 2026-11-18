@@ -905,8 +905,9 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
   const games = (cx: number, cy: number) => {
     items.push({ kind: "tv", x: cx, y: cy, solid: true, box: box(cx - 0.85, cy - 0.25, 1.7, 0.5) });
     items.push({ kind: "sillon-juegos", x: cx, y: cy + 2.0, box: box(cx - 0.95, cy + 2.15, 1.9, 0.3) });
-    spots.push({ x: cx - 0.42, y: cy + 2.0, kind: "juego", face: "back" });
-    spots.push({ x: cx + 0.42, y: cy + 2.0, kind: "juego", face: "back" });
+    // (sentados contra el respaldo, que es lo que se ve del sillón desde atrás)
+    spots.push({ x: cx - 0.42, y: cy + 2.15, kind: "juego", face: "back" });
+    spots.push({ x: cx + 0.42, y: cy + 2.15, kind: "juego", face: "back" });
     mate(spots.length - 2, spots.length - 1);
   };
   // (va en lo que sobra de ancho después de los módulos; si no sobra, en el primer módulo, en vez de los que charlan)

@@ -19,7 +19,9 @@ Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/
 
 Filas 10 a 14, las de la **cocina** (donde descansan): 10 toma café parada · 11 come algo parada · 12 sentada de
 frente (en una banqueta, una silla o un sillón: toma, charla) · 13 charla parada · 14 usa algo de espaldas (la cafetera,
-la heladera, el microondas). La taza y lo que come van con colores sin tinte (el juego no los cambia).
+la heladera, el microondas) · 15 juega a la consola: sentada casi de espaldas, mirando la tele, con el joystick en las
+manos (se la ve un poco de costado para que el joystick se vea). La taza, lo que come y el joystick van con colores sin
+tinte (el juego no los cambia).
 
 Filas: 1 parada · 2 trabajando sentada, de espaldas y de tres cuartos (tecleando) · 3 y 4 caminando de frente y de
 espaldas · 5 llevando algo con las dos manos adelante · 6 consulta (levanta la mano) · 7 festeja · 8 descansa (cuadros
@@ -154,6 +156,13 @@ class Persona:
             R.caja("pan", (0.17, 0.07, 0.13), (0, -0.07, -0.03), PAN, punta, bisel=0.02, contorno=0),
             R.caja("relleno", (0.175, 0.02, 0.135), (0, -0.07, -0.03), RELLENO, punta, contorno=0),
         ]
+        # El joystick (en la mano derecha, con las dos manos juntas adelante): oscuro, con sus palancas y sus botones
+        self.joystick = [
+            R.caja("joystick", (0.30, 0.13, 0.07), (0.07, -0.03, -0.07), (0.18, 0.20, 0.26), punta, bisel=0.03, contorno=0),
+            R.esfera("palanca", (0.05, 0.05, 0.05), (-0.02, -0.03, -0.02), (0.55, 0.58, 0.64), punta, contorno=0),
+            R.esfera("palanca_2", (0.05, 0.05, 0.05), (0.15, -0.03, -0.02), (0.55, 0.58, 0.64), punta, contorno=0),
+            R.caja("botones", (0.06, 0.04, 0.02), (0.07, -0.09, -0.03), BLANCO, punta, contorno=0, luz=1.0),
+        ]
         pierna = (ABAJO if abajo != "pollera" else PIEL, ABAJO if abajo == "pantalon" else PIEL)
         self.piernas = {}
         for nombre, lado in (("izq", 1), ("der", -1)):
@@ -214,6 +223,8 @@ class Persona:
             o.hide_render = p.get("mano") != "taza"
         for o in self.comida:
             o.hide_render = p.get("mano") != "comida"
+        for o in self.joystick:
+            o.hide_render = p.get("mano") != "joystick"
         if self.pollera:
             # Sentada, la pollera acompaña a las piernas
             self.pollera.rotation_euler = (g(70) if p.get("sentada") else 0, 0, 0)
@@ -311,6 +322,15 @@ def filas():
         dict(giro=180, brazo_der=(70, 4, 26), cabeza_baja=6),
         dict(giro=180, brazo_izq=(56, 4, 50), brazo_der=(40, 4, 70), cabeza_baja=8),
         dict(giro=180, brazo_izq=(30, 4, 60), cabeza_baja=2, cabeza_ladea=5),
+    ]
+    # 15 · Juega a la consola: sentada mirando la tele (un poco de costado), con el joystick en las dos manos; se
+    # inclina a un lado y al otro, y festeja apenas
+    jugando = dict(giro=138, agacha=-0.42, sentada=True, pierna_izq=(84, 86), pierna_der=(84, 86), mano="joystick")
+    f[15] = [
+        dict(brazo_der=(38, -22, 74), brazo_izq=(38, -22, 74), inclina=8, **jugando),
+        dict(brazo_der=(42, -22, 80), brazo_izq=(42, -22, 80), inclina=12, ladea=5, cabeza_ladea=4, **jugando),
+        dict(brazo_der=(38, -22, 74), brazo_izq=(38, -22, 74), inclina=8, cabeza_baja=-4, **jugando),
+        dict(brazo_der=(44, -22, 82), brazo_izq=(44, -22, 82), inclina=12, ladea=-5, cabeza_ladea=-4, cara="feliz", **jugando),
     ]
     return f
 
