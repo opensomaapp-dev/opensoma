@@ -2552,6 +2552,7 @@ const TUBE_LOW = 40;
 /** Su base de carga, a la derecha de la mesa holográfica. Sin arte, un rombo oscuro con borde cian. */
 function drawDock(ctx: Ctx, art: Art | null, world: OfficeWorld) {
   const p = iso(dockOf(world).x, dockOf(world).y);
+  if (lightPiece(ctx, LIGHT, "dock-limpieza", p.x, p.y)) return;
   if (piece(ctx, art, "limpieza-dock", p.x - 16, p.y + 7 - 20)) return;
   ellipse(ctx, p.x, p.y + 1, 12, 6, "#22272f");
   ctx.strokeStyle = "rgba(62, 230, 240, 0.7)";
@@ -2710,6 +2711,27 @@ function drawCleaner(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
   } else if (c.mode === "happy") {
     f = { row: 4, col: loop(160), flip: false };
     dy = -Math.abs(Math.sin(t / 160)) * 3;
+  }
+  if (LIGHT?.atlas.piezas.aspiradora) {
+    // La aspiradora de la oficina clara: despierta (sus cepillos giran mientras anda o barre), dormida en su base (con
+    // sus «z») o contenta cuando termina
+    const busy = moving || c.mode === "sweep";
+    const name = c.mode === "happy" ? "aspiradora-feliz" : c.mode === "dock" ? "aspiradora-dormida" : busy && Math.floor(t / 110) % 2 ? "aspiradora-2" : "aspiradora";
+    const x = p.x + dx;
+    const y = p.y + dy - (c.mode === "dock" ? 1 : 0);
+    softShadow(ctx, p.x, p.y + 1, 8, 4, 0.14);
+    // (anda hacia donde va: el dibujo mira abajo a la izquierda; hacia la derecha, espejado)
+    lightPiece(ctx, LIGHT, name, x, y, moving ? sx > 0 : c.mode === "sweep" && Math.floor(t / 520) % 2 === 1);
+    if (c.mode === "dock") {
+      ctx.save();
+      ctx.fillStyle = "#6f86b8";
+      ctx.font = "600 5px ui-sans-serif, system-ui, sans-serif";
+      const k = (t / 1600) % 1;
+      ctx.globalAlpha = 1 - k;
+      ctx.fillText("z", x + 6 + k * 3, y - 8 - k * 7);
+      ctx.restore();
+    }
+    return;
   }
   // En la base: apoyado arriba de ella
   if (c.mode === "dock") dy -= 3;
@@ -3618,8 +3640,9 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
     z = 80 - 40 * e + Math.sin(t / 250) * 2;
   }
   const p = iso(at.x, at.y);
+  const lightDrone = Boolean(LIGHT?.atlas.piezas.dron);
   if (trip) {
-    ctx.strokeStyle = "rgba(124, 243, 255, 0.5)";
+    ctx.strokeStyle = lightDrone ? "rgba(90, 110, 150, 0.7)" : "rgba(124, 243, 255, 0.5)";
     ctx.lineWidth = 0.5;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y - z);
@@ -3628,7 +3651,7 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
     if (trip.carry) drawCube(ctx, p.x, p.y - z + 16, trip.carry, t);
     else {
       // Sin cubo: va a escanear (un haz de luz hacia abajo)
-      ctx.fillStyle = "rgba(124, 243, 255, 0.18)";
+      ctx.fillStyle = lightDrone ? "rgba(47, 111, 237, 0.16)" : "rgba(124, 243, 255, 0.18)";
       ctx.beginPath();
       ctx.moveTo(p.x - 2, p.y - z + 2);
       ctx.lineTo(p.x + 2, p.y - z + 2);
@@ -3637,6 +3660,12 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
       ctx.closePath();
       ctx.fill();
     }
+  }
+  if (lightDrone) {
+    // El dron de la oficina clara: de cuatro hélices, con su sombra en el piso (más chica cuanto más alto vuela)
+    softShadow(ctx, p.x, p.y, 7 - z / 40, 3.5 - z / 80, 0.16);
+    lightPiece(ctx, LIGHT, "dron", p.x, p.y - z);
+    return;
   }
   ellipse(ctx, p.x, p.y, 5, 2.5, "rgba(0,0,0,0.2)");
   if (!piece(ctx, art, "dron", p.x - 8, p.y - z - 6)) {

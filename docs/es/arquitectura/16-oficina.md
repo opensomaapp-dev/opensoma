@@ -242,6 +242,11 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
   las letras blancas, en vez del vidrio negro y cian. Lo de adentro no cambia: los colores del holograma salen de
   variables (`--holo-line`…, con el cian de siempre si nadie las pone) y el marco violeta las pone en lila (`VIOLET`);
   las cartas del mazo toman su fondo de `--carta-fondo`, así también van de vidrio violeta.
+- **La aspiradora y el dron** también tienen su versión clara (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,
+  `dock-limpieza` y `dron` en `oficina_clara.py`): una aspiradora robot oscura con su aro azul y su pantallita con ojos
+  (sus cepillos giran mientras anda o barre, duerme en su base con sus «z» y se pone contenta al terminar), y un dron de
+  cuatro hélices azul. Hacen lo mismo que en la oficina de siempre; cambia el dibujo (`drawCleaner`, `drawDock`,
+  `drawDrone`).
 - **La cámara**: la oficina clara se puede acercar, alejar y mover siempre, no solo con un equipo grande (`cam.free`
   en `camera.ts`, que la pantalla enciende con el estilo claro). Arranca mostrando la sala entera, con la cocina hasta
   la punta de adelante, y queda donde la lleva quien mira; tiene el mismo minimapa y los mismos botones.

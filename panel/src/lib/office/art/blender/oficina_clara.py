@@ -3,7 +3,8 @@ Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): 
 la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
-sillón, visto de atrás). Blancos y grises claros con
+sillón, visto de atrás). Y la **aspiradora** robot (despierta, dormida y contenta), su base y el **dron** de cuatro
+hélices, blancos con detalles azules. Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
 
 Medidas: **una unidad es una baldosa del piso**, y el «y» del juego (hacia abajo a la izquierda) es −Y de Blender. El
@@ -464,6 +465,68 @@ def sillon_juegos(raiz):
         cilindro("pata", 0.03, 0.07, (x, y, 0.035), GRIS_OSCURO, eje)
 
 
+# ── La aspiradora y el dron ────────────────────────────────────────────────────────────────────────────────────────────
+def aspiradora(raiz, cara="normal", cepillos=0.0):
+    # Una aspiradora robot: un disco blanco bajo con su paragolpes gris, el aro de luz azul, la tapa con su pantallita
+    # (los ojos) y dos cepillos al costado que giran. `cara`: normal, dormida o feliz
+    # (oscura: sobre el piso claro, blanca casi no se veía)
+    cilindro("cuerpo", 0.36, 0.10, (0, 0, 0.07), GRIS_OSCURO, raiz, lados=48)
+    cilindro("paragolpes", 0.375, 0.05, (0, 0, 0.045), NEGRO, raiz, lados=48)
+    cilindro("aro", 0.30, 0.012, (0, 0, 0.126), AZUL_SUAVE if cara == "dormida" else AZUL, raiz, luz=1.0, lados=48)
+    cilindro("tapa", 0.27, 0.014, (0, 0, 0.132), GRIS_OSCURO, raiz, lados=48)
+    cilindro("torre", 0.09, 0.05, (0.0, 0.10, 0.16), GRIS_MEDIO, raiz, lados=24)
+    # La pantallita, adelante (hacia −Y), con los ojos
+    caja("pantalla", (0.24, 0.13, 0.012), (0, -0.10, 0.142), PANTALLA, raiz, bisel=0.02, luz=1.0)
+    celeste = (0.55, 0.85, 1.0)
+    for x in (-0.055, 0.055):
+        if cara == "dormida":
+            caja("ojo", (0.05, 0.012, 0.004), (x, -0.10, 0.15), celeste, raiz, luz=1.0)
+        elif cara == "feliz":
+            caja("ojo", (0.05, 0.016, 0.004), (x, -0.085, 0.15), celeste, raiz, luz=1.0, giro=25 if x < 0 else -25)
+            caja("ojo_2", (0.05, 0.016, 0.004), (x, -0.115, 0.15), celeste, raiz, luz=1.0, giro=-25 if x < 0 else 25)
+        else:
+            caja("ojo", (0.035, 0.05, 0.004), (x, -0.10, 0.15), celeste, raiz, luz=1.0)
+    # Los cepillos: tres pelos cada uno, que giran
+    for x in (-0.27, 0.27):
+        for k in range(3):
+            pelo = caja("pelo", (0.20, 0.018, 0.01), (x, -0.25, 0.012), NARANJA, raiz, giro=cepillos + k * 60)
+            pelo.location = (x, -0.25, 0.012)
+
+
+def dock_limpieza(raiz):
+    # La base de la aspiradora: una placa blanca con su rampa, el borde azul y la torrecita de carga atrás
+    caja("placa", (0.90, 0.90, 0.03), (0, 0, 0.015), BLANCO, raiz, bisel=0.10)
+    caja("borde", (0.78, 0.78, 0.008), (0, 0, 0.034), AZUL_SUAVE, raiz, bisel=0.08, luz=1.0)
+    caja("centro", (0.70, 0.70, 0.008), (0, 0, 0.038), GRIS, raiz, bisel=0.07)
+    caja("torre", (0.50, 0.12, 0.26), (0, 0.42, 0.13), BLANCO, raiz, bisel=0.03)
+    caja("luz", (0.16, 0.012, 0.03), (0, 0.357, 0.18), LIMA, raiz, luz=1.0)
+
+
+def dron_claro(raiz):
+    # Un dron de cuatro hélices, blanco con detalles azules: el cuerpo, los cuatro brazos con su motor y su hélice
+    # girando (un disco translúcido con las palas), la cámara abajo y dos lucecitas. El origen es el centro del cuerpo
+    # (azul y gris oscuro: contra las paredes blancas, blanco casi no se veía)
+    caja("cuerpo", (0.34, 0.44, 0.12), (0, 0, 0), AZUL, raiz, bisel=0.05)
+    caja("lomo", (0.20, 0.26, 0.04), (0, 0.02, 0.075), BLANCO, raiz, bisel=0.015)
+    for x, y in ((-0.34, -0.30), (0.34, -0.30), (-0.34, 0.30), (0.34, 0.30)):
+        largo = math.hypot(x, y)
+        brazo = caja("brazo", (0.06, largo, 0.035), (x / 2, y / 2, 0.0), GRIS_OSCURO, raiz, bisel=0.012, giro=-math.degrees(math.atan2(x, y)))
+        brazo.location = (x / 2, y / 2, 0.0)
+        cilindro("motor", 0.055, 0.09, (x, y, 0.03), GRIS_OSCURO, raiz, lados=16)
+        cilindro("giro", 0.21, 0.008, (x, y, 0.085), (0.62, 0.72, 0.92), raiz, lados=32)
+        for a in (20, 110):
+            caja("pala", (0.40, 0.045, 0.006), (x, y, 0.092), BLANCO, raiz, luz=1.0, giro=a + (40 if x * y > 0 else 0))
+    # La cámara, abajo y adelante, y las lucecitas
+    esfera("camara", (0.14, 0.14, 0.12), (0, -0.14, -0.09), GRIS_OSCURO, raiz)
+    esfera("lente", (0.06, 0.04, 0.06), (0, -0.20, -0.09), AZUL_SUAVE, raiz, luz=1.0)
+    esfera("luz_verde", (0.045, 0.045, 0.03), (-0.10, 0.20, 0.065), LIMA, raiz, luz=1.0)
+    esfera("luz_roja", (0.045, 0.045, 0.03), (0.10, 0.20, 0.065), (0.95, 0.30, 0.30), raiz, luz=1.0)
+    for x in (-0.13, 0.13):
+        caja("patin", (0.03, 0.36, 0.02), (x, 0, -0.14), GRIS_MEDIO, raiz, bisel=0.008)
+        for y in (-0.12, 0.12):
+            caja("pata", (0.025, 0.025, 0.09), (x, y, -0.10), GRIS_MEDIO, raiz)
+
+
 PIEZAS = {
     # nombre: (constructor, ancho y alto del cuadro en unidades de pantalla, a qué altura mira la cámara)
     "escritorio": (escritorio, 3.0, 2.5, 0.65),
@@ -487,6 +550,13 @@ PIEZAS = {
     "mesita": (mesita, 1.6, 1.2, 0.2),
     "dispenser": (dispenser, 1.2, 2.2, 0.75),
     "tv-juegos": (tv_juegos, 2.8, 2.6, 0.7),
+    # La aspiradora (despierta con los cepillos en dos posiciones, dormida y contenta), su base y el dron
+    "aspiradora": (aspiradora, 1.4, 1.0, 0.08),
+    "aspiradora-2": (lambda raiz: aspiradora(raiz, cepillos=30), 1.4, 1.0, 0.08),
+    "aspiradora-dormida": (lambda raiz: aspiradora(raiz, cara="dormida"), 1.4, 1.0, 0.08),
+    "aspiradora-feliz": (lambda raiz: aspiradora(raiz, cara="feliz", cepillos=15), 1.4, 1.0, 0.08),
+    "dock-limpieza": (dock_limpieza, 1.8, 1.4, 0.1),
+    "dron": (dron_claro, 1.8, 1.4, 0.0),
     "sillon-juegos": (sillon_juegos, 3.0, 2.4, 0.35),
 }
 

@@ -195,6 +195,42 @@
     271.5,
     271.86
    ]
+  },
+  "aspiradora": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "aspiradora-2": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "aspiradora-dormida": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "aspiradora-feliz": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "dock-limpieza": {
+   "origen": [
+    163.0,
+    142.18
+   ]
+  },
+  "dron": {
+   "origen": [
+    163.0,
+    126.5
+   ]
   }
  },
  "px_por_unidad": 181.01933598375615

@@ -250,6 +250,11 @@ which one stays.
   with white text, instead of the black and cyan glass. The content does not change: the hologram colours come from
   variables (`--holo-line`…, with the usual cyan if nobody sets them) and the violet frame sets them to lilac
   (`VIOLET`); the deck cards take their background from `--carta-fondo`, so they are violet glass too.
+- **The vacuum and the drone** have their bright version too (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,
+  `dock-limpieza` and `dron` in `oficina_clara.py`): a dark robot vacuum with its blue ring and a little screen with
+  eyes (its brushes spin while it moves or sweeps, it sleeps on its dock with its "z" and gets happy when done), and a
+  blue four-rotor drone. They do the same as in the usual office; only the drawing changes (`drawCleaner`, `drawDock`,
+  `drawDrone`).
 - **The camera**: the bright office can always be zoomed and moved, not only with a large team (`cam.free` in
   `camera.ts`, which the screen turns on with the bright style). It starts showing the whole room, with the kitchen up
   to the front tip, and stays where the viewer takes it; it has the same minimap and the same buttons.
