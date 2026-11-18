@@ -48,6 +48,8 @@ test("sin trabajo, el equipo va a la cocina: cada uno a un lugar distinto, y se 
   assert.equal(resting.length, w.actors.length, "todos descansando en su lugar");
   assert.equal(new Set(resting.map((r) => r.index)).size, w.actors.length);
   for (const a of w.actors) assert.ok(a.y > w.kitchen.y0, `${a.key} está en la cocina`);
+  // Los dos primeros se sentaron a jugar: la tele ya tiene quién la mire
+  assert.equal(resting.filter((r) => r.spot.kind === "juego").length, 2);
   // Se puede ir de un puesto a cualquier lugar (los muebles no encierran ninguno)
   for (const s of w.kitchen.spots) {
     const path = route(w, w.desks[0].seat, { x: s.x, y: s.y });

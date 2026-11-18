@@ -978,7 +978,11 @@ function kitchenSpotOf(world: OfficeWorld, a: Actor): Pt {
   const k = world.kitchen!;
   let i = k.at[a.key];
   if (i === undefined || !k.spots[i]) {
-    i = freeKitchenSpot(world, a, seed(a.key));
+    // Los primeros en quedar libres van derecho al rincón de juegos (así la tele se prende enseguida); los demás, a
+    // un lugar libre cualquiera
+    const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
+    const game = k.spots.findIndex((s, j) => s.kind === "juego" && !taken.has(j));
+    i = game >= 0 ? game : freeKitchenSpot(world, a, seed(a.key));
     k.at[a.key] = i;
   }
   return { x: k.spots[i].x, y: k.spots[i].y };
