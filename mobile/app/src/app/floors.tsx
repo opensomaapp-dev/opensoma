@@ -382,15 +382,23 @@ function Floor({ level, active, onPress }: { level: Level; active: boolean; onPr
   const roles = session?.roles?.length ? session.roles : (session?.working ?? []).map((w) => ({ id: w.role, tool: w.tool }));
   const dim = level.state === 'offline' || level.state === 'none';
   return (
-    <Touch onPress={onPress} accessibilityLabel={active ? `Piso ${level.number}: ${level.name}, la PC que estás viendo` : `Piso ${level.number}: ${level.name}. Tocá para pasar a esa PC`}>
+    <Touch onPress={onPress} accessibilityLabel={active ? `Piso ${level.number}: ${level.team ? `equipo ${level.team}, ` : ''}${level.name}, la PC que estás viendo` : `Piso ${level.number}: ${level.team ? `equipo ${level.team}, ` : ''}${level.name}. Tocá para pasar a esa PC`}>
       <View style={{ borderTopWidth: 1, borderTopColor: C.glassBorder, padding: Space.md, gap: Space.sm, opacity: dim ? 0.55 : 1, backgroundColor: active ? 'rgba(34,211,238,0.06)' : 'transparent' }}>
         <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
           <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: C.glassStrong, borderWidth: 1, borderColor: active ? C.cyan : C.glassBorder, alignItems: 'center', justifyContent: 'center' }}>
             <T style={{ fontWeight: '800', fontSize: 13 }}>{level.number}</T>
           </View>
-          <T style={{ fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
-            {level.name}
-          </T>
+          {/* Por lo que hace (su equipo por defecto) y, más chico, su nombre de red */}
+          <View style={{ flexShrink: 1 }}>
+            <T style={{ fontWeight: '800' }} numberOfLines={1}>
+              {level.team ? `Equipo ${level.team}` : level.name}
+            </T>
+            {level.team ? (
+              <T kind="faint" numberOfLines={1}>
+                {level.name}
+              </T>
+            ) : null}
+          </View>
           {level.state === 'waiting' ? <Pulse /> : null}
           <Badge label={st.label} tone={st.tone} />
           <View style={{ flex: 1 }} />

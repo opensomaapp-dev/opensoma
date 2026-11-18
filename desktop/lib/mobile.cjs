@@ -154,6 +154,7 @@ const CLOCK_SKEW_MS = 5 * 60_000;
 /**
  * @param {{
  *   getPanel: () => ({ url: string, projectRoot: string } | null),
+ *   getTeam?: () => string | null,
  *   getConfig: () => ({ url: string|null, pcId: string, secret: string }),
  *   listProjects?: () => { id: string, nombre: string, ruta: string, abierto: boolean, equipo: boolean }[],
  *   panelFor?: (projectId: string) => Promise<{ url: string, projectRoot: string } | null>,
@@ -168,7 +169,7 @@ const CLOCK_SKEW_MS = 5 * 60_000;
  *   WebSocketImpl?: typeof WebSocket, fetchImpl?: typeof fetch, log?: (s: string) => void,
  * }} deps
  */
-function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
+function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
   let ws = null;
   let state = "desconectado"; // desconectado | conectando | conectado | error
   let lastError = null;
@@ -233,7 +234,9 @@ function createMobileLink({ getPanel, getConfig, listProjects = () => [], panelF
 
   function hello() {
     const panel = getPanel();
-    send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null, clave: getKeys()?.pub ?? null });
+    // (`equipo`: el equipo por defecto del proyecto abierto; en el celular una PC se reconoce por lo que hace, no
+    // por su nombre de red)
+    send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null, equipo: panel ? getTeam() : null, clave: getKeys()?.pub ?? null });
   }
 
   // La organización de esta cuenta (quién tiene qué permiso), recordada un minuto para no preguntarle al puente por

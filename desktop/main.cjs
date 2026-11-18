@@ -186,6 +186,7 @@ async function createProjectFromPhone(nombre) {
 }
 const mobile = createMobileLink({
   getPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot, token: panel.token } : null),
+  getTeam: () => (panel && openTeam.root === panel.projectRoot ? openTeam.name : null),
   getConfig: mobileConfig,
   listProjects: () =>
     recentProjects().map((r) => ({ id: projectId(r.path), nombre: r.name, ruta: r.path, abierto: Boolean(panel && sameDir(panel.projectRoot, r.path)), equipo: r.hasTeam })),
@@ -440,14 +441,34 @@ function watchPhoneRuns() {
  */
 const BOARD_EVERY_MS = 60_000;
 let boardTimer = null;
+/** El equipo por defecto del proyecto abierto (lo que el celular muestra junto al nombre de esta PC). */
+const openTeam = { root: null, name: null };
+
+/** Lo lee de nuevo y, si cambió (otro proyecto, o elegiste otro equipo por defecto), se lo avisa al puente. */
+async function refreshOpenTeam(projectRoot) {
+  let name = null;
+  try {
+    name = (await engineModule("team/build.mjs")).defaultTeamName(projectRoot);
+  } catch {
+    /* sin equipo todavía */
+  }
+  if (!panel || !sameDir(panel.projectRoot, projectRoot)) return;
+  if (openTeam.root === panel.projectRoot && openTeam.name === name) return;
+  openTeam.root = panel.projectRoot;
+  openTeam.name = name;
+  mobile.projectChanged();
+}
+
 function watchBoard(projectRoot) {
   clearInterval(boardTimer);
+  void refreshOpenTeam(projectRoot);
   const watch = createBoardWatch({ floor: require("node:os").hostname() });
   let busy = false;
   boardTimer = setInterval(async () => {
     const p = panel;
     if (busy || !p || !sameDir(p.projectRoot, projectRoot)) return;
     busy = true;
+    void refreshOpenTeam(projectRoot);
     try {
       const res = await fetch(`${p.url}/api/shared-board`, { headers: { ...(p.token ? { [TOKEN_HEADER]: p.token } : {}), ...personHeaders() }, signal: AbortSignal.timeout(120_000) });
       if (!res.ok) return;

@@ -14,7 +14,8 @@ import { secure, type Link } from './link';
 export const DEFAULT_PUENTE: string = String(process.env.EXPO_PUBLIC_PUENTE || Constants.expoConfig?.extra?.puente || '').replace(/\/+$/, '');
 
 export type Account = { puente: string; email: string; sesion: string };
-export type AccountPc = { id: string; nombre: string; proyecto: string | null; enLinea: boolean; desde?: string };
+/** `equipo`: el equipo por defecto del proyecto que tiene abierto (un puente o un opensoma anterior no lo mandan). */
+export type AccountPc = { id: string; nombre: string; proyecto: string | null; equipo?: string | null; enLinea: boolean; desde?: string };
 
 const KEY = 'opensoma.cuenta';
 

@@ -59,6 +59,12 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   integration), add it in both.
 - The app's tool catalog (`src/constants/tool-catalog.ts`, with its tested or experimental status) is generated from
   `engine/src/tools/catalog.mjs`: after changing the catalog, `node assets/tools/generate.mjs` from `mobile/app`.
+- **A PC is recognised by its team, not by its network name.** A PC's name (`DESKTOP-…`) does not say what it does;
+  its default team does ("backend"). It arrives two ways: the PC's hello to the bridge carries `equipo` (the default
+  team of the open project; `getTeam` in `mobile.cjs`, which `main.cjs` reads again every minute and reports if it
+  changed), and the bridge returns it with each PC of the account; and each project's summary
+  (`projects-overview.mjs`) brings `defaultTeam`, so Pisos shows it per project. The phone puts "Equipo backend" first
+  and the PC's name smaller. An earlier opensoma or bridge does not send it: only the name shows.
 - Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
 - **The PC's identity** (`lib/mobile-identity.cjs`): its id and its secret, in `movil.json`, with the secret

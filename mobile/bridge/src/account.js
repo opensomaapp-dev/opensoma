@@ -195,7 +195,7 @@ export class Cuenta {
         .then((r) => r.json())
         .catch(() => null);
       if (!info || info.cuenta !== account) continue;
-      out.push({ id: p.id, nombre: info.nombre || p.nombre, proyecto: info.proyecto ?? null, enLinea: info.enLinea, desde: p.desde });
+      out.push({ id: p.id, nombre: info.nombre || p.nombre, proyecto: info.proyecto ?? null, equipo: info.equipo ?? null, enLinea: info.enLinea, desde: p.desde });
     }
     if (out.length !== pcs.length) await this.state.storage.put("pcs", pcs.filter((p) => out.some((o) => o.id === p.id)));
     // Las conectadas primero (puede haber varias con el mismo nombre: la que tiene opensoma abierto es la que sirve)

@@ -138,7 +138,7 @@ export class PcHub {
       if (!phone) return json({ error: "Este celular no está vinculado a esa PC" }, 401);
       if (route === "GET /celular/estado") {
         const info = (await this.state.storage.get("pc")) ?? {};
-        return json({ enLinea: Boolean(this.socket), pc: info.nombre ?? null, proyecto: info.proyecto ?? null, celular: phone.nombre, ...(info.clave ? { clavePc: info.clave } : {}) });
+        return json({ enLinea: Boolean(this.socket), pc: info.nombre ?? null, proyecto: info.proyecto ?? null, equipo: info.equipo ?? null, celular: phone.nombre, ...(info.clave ? { clavePc: info.clave } : {}) });
       }
       if (route === "POST /celular/clave") {
         // Un vínculo de antes del cifrado sube su clave pública. Una vez puesta no se cambia: para eso se vincula de nuevo.
@@ -177,7 +177,7 @@ export class PcHub {
     const owner = await this.state.storage.get("cuenta");
     if (path === "/interno/info") {
       const info = (await this.state.storage.get("pc")) ?? {};
-      return json({ cuenta: owner?.id ?? null, enLinea: Boolean(this.socket), nombre: info.nombre ?? null, proyecto: info.proyecto ?? null });
+      return json({ cuenta: owner?.id ?? null, enLinea: Boolean(this.socket), nombre: info.nombre ?? null, proyecto: info.proyecto ?? null, equipo: info.equipo ?? null });
     }
     if (path === "/interno/reclamar") {
       // La PC prueba que es ella con su secreto (el mismo con el que se conecta)
@@ -273,7 +273,7 @@ export class PcHub {
       return;
     }
     if (msg.tipo === "hola") {
-      await this.state.storage.put("pc", { nombre: String(msg.nombre ?? "").slice(0, 80), proyecto: String(msg.proyecto ?? "").slice(0, 200), clave: publicKey(msg.clave) });
+      await this.state.storage.put("pc", { nombre: String(msg.nombre ?? "").slice(0, 80), proyecto: String(msg.proyecto ?? "").slice(0, 200), equipo: typeof msg.equipo === "string" ? msg.equipo.slice(0, 80) : null, clave: publicKey(msg.clave) });
       const phones = (await this.state.storage.get("phones")) ?? [];
       const owner = await this.state.storage.get("cuenta");
       ws.send(JSON.stringify({ tipo: "bienvenida", cuenta: owner?.email ?? null, celulares: phones.map(listed) }));

@@ -11,6 +11,8 @@ export type ProjectOverview = {
   id: string;
   path: string;
   name: string;
+  /** Su equipo por defecto en esa PC (un opensoma anterior no lo manda) */
+  defaultTeam?: string | null;
   daily: DailyRow[];
   runs: ProjectRun[];
   consumption: { tokens: number; calls: number; byDay: number[] };

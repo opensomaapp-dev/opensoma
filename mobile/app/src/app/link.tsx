@@ -217,10 +217,13 @@ function AccountFlow() {
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row>
                   <Ionicons name="desktop" size={18} color={pc.enLinea ? C.ok : C.faint} />
-                  <T style={{ fontWeight: '800' }}>{pc.nombre}</T>
+                  <T style={{ fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
+                    {pc.equipo ? `Equipo ${pc.equipo}` : pc.nombre}
+                  </T>
                 </Row>
                 <Badge label={links.some((l) => l.pc === pc.id) ? 'Ya vinculada' : pc.enLinea ? 'Conectada' : 'opensoma cerrado'} tone={pc.enLinea ? 'ok' : 'neutral'} />
               </Row>
+              {pc.equipo ? <T kind="muted">PC: {pc.nombre}</T> : null}
               {pc.proyecto ? <T kind="muted">Proyecto: {pc.proyecto}</T> : null}
               {pc.desde ? <T kind="faint">Entró con tu cuenta el {new Date(pc.desde).toLocaleDateString('es-AR')}</T> : null}
             </View>

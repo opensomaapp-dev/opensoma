@@ -98,7 +98,7 @@ test("la PC se conecta, el celular se vincula con el código, hace un pedido que
   assert.equal((await phone("/celular/vincular", null, { codigo, nombre: "Otro" })).status, 410, "el código ya se usó");
 
   const estado = await (await phone("/celular/estado", token)).json();
-  assert.deepEqual(estado, { enLinea: true, pc: "PC de prueba", proyecto: "wa-users-service", celular: "Pixel de Marcelo" });
+  assert.deepEqual(estado, { enLinea: true, pc: "PC de prueba", proyecto: "wa-users-service", equipo: null, celular: "Pixel de Marcelo" });
 
   // Un pedido del celular: lo responde la PC
   const pending = phone("/celular/pedido", token, { metodo: "get", ruta: "/api/runs" });
@@ -144,7 +144,7 @@ test("cuentas: opensoma y el celular entran con el mismo email y código; el cel
   const post = (path, body, token) =>
     fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   const pc = await connectPc(sec, id);
-  pc.send({ tipo: "hola", nombre: "Notebook", proyecto: "prueba" });
+  pc.send({ tipo: "hola", nombre: "Notebook", proyecto: "prueba", equipo: "backend" });
   await pc.next("bienvenida");
 
   // opensoma: pide el código (en modo prueba vuelve en la respuesta; de verdad llega por email) y entra
@@ -166,7 +166,7 @@ test("cuentas: opensoma y el celular entran con el mismo email y código; el cel
   const c2 = await (await post("/cuenta/codigo", { email })).json();
   const phone = await (await post("/cuenta/entrar", { email, codigo: c2.codigo, tipo: "celular", nombre: "Pixel" })).json();
   assert.equal(phone.pcs.length, 1);
-  assert.deepEqual({ id: phone.pcs[0].id, enLinea: phone.pcs[0].enLinea, proyecto: phone.pcs[0].proyecto }, { id, enLinea: true, proyecto: "prueba" });
+  assert.deepEqual({ id: phone.pcs[0].id, enLinea: phone.pcs[0].enLinea, proyecto: phone.pcs[0].proyecto, equipo: phone.pcs[0].equipo }, { id, enLinea: true, proyecto: "prueba", equipo: "backend" }, "con el equipo por defecto del proyecto abierto");
   const link = await (await post("/cuenta/vincular", { pc: id }, phone.sesion)).json();
   assert.equal(link.proyecto, "prueba");
   assert.equal((await pc.next("vinculado")).celular.nombre, "Pixel");

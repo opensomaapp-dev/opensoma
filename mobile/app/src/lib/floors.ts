@@ -144,6 +144,8 @@ export type LevelState = 'offline' | 'waiting' | 'working' | 'idle' | 'none';
 export type Level = {
   pc: string;
   name: string;
+  /** El equipo por defecto de ese proyecto en esa PC: por él se la reconoce («backend»), más que por su nombre de red */
+  team: string | null;
   /** El número de piso (1 = la PC que se está mirando) */
   number: number;
   online: boolean;
@@ -191,6 +193,7 @@ export function buildLevels(activePc: string, mine: ProjectOverview | null, sour
     return {
       pc: s.pc,
       name: s.name,
+      team: project?.defaultTeam ?? null,
       number: 0,
       online: s.online,
       state,

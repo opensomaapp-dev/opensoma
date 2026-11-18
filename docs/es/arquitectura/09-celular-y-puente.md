@@ -60,6 +60,12 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
 - El catálogo de herramientas de la app (`src/constants/tool-catalog.ts`, con su estado probada o experimental) se
   genera desde `engine/src/tools/catalog.mjs`: después de cambiar el catálogo, `node assets/tools/generate.mjs` desde
   `mobile/app`.
+- **Una PC se reconoce por su equipo, no por su nombre de red.** El nombre de una PC (`DESKTOP-…`) no dice qué
+  hace; su equipo por defecto, sí («backend»). Llega por dos caminos: el saludo de la PC al puente lleva `equipo`
+  (el equipo por defecto del proyecto abierto; `getTeam` en `mobile.cjs`, que `main.cjs` vuelve a leer cada minuto y
+  avisa si cambió), y el puente lo devuelve con cada PC de la cuenta; y el resumen de cada proyecto
+  (`projects-overview.mjs`) trae `defaultTeam`, con lo que Pisos lo muestra por proyecto. El celular pone «Equipo
+  backend» adelante y el nombre de la PC más chico. Un opensoma o un puente anterior no lo mandan: se ve solo el nombre.
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado
