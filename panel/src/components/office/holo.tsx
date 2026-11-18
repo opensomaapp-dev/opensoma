@@ -13,10 +13,51 @@ import { Agarre, Esquina, useVentana } from "./window";
  * movimiento» del sistema, aparecen sin animar.
  */
 
-export const HOLO = { line: "rgba(62, 230, 240, 0.55)", soft: "rgba(62, 230, 240, 0.16)", text: "#d8fbff", muted: "rgba(190, 240, 250, 0.65)" };
+// (cada color sale de una variable, con el cian de siempre si nadie la pone: así una ventana puede ir en otro tono —
+// las hojas violetas de la ficha en la oficina clara, `VIOLET`— sin tocar lo que tiene adentro)
+export const HOLO = {
+  line: "var(--holo-line, rgba(62, 230, 240, 0.55))",
+  soft: "var(--holo-soft, rgba(62, 230, 240, 0.16))",
+  text: "var(--holo-text, #d8fbff)",
+  muted: "var(--holo-muted, rgba(190, 240, 250, 0.65))",
+};
 
 /** Una caja dentro del holograma (borde y fondo tenues). */
-export const HOLO_BOX = { border: `1px solid ${HOLO.soft}`, background: "rgba(62,230,240,0.04)" };
+export const HOLO_BOX = { border: `1px solid ${HOLO.soft}`, background: "var(--holo-box, rgba(62,230,240,0.04))" };
+
+/** Los colores del holograma en violeta (para lo que va dentro de una `HoloPane`). */
+export const VIOLET = {
+  "--holo-line": "rgba(222, 217, 255, 0.8)",
+  "--holo-soft": "rgba(222, 217, 255, 0.3)",
+  "--holo-text": "#ffffff",
+  "--holo-muted": "rgba(238, 235, 255, 0.8)",
+  "--holo-box": "rgba(255, 255, 255, 0.1)",
+} as React.CSSProperties;
+
+/**
+ * Una **hoja de vidrio** violeta, translúcida (deja ver la oficina detrás): varias, una delante de la otra y apenas
+ * giradas, arman una ventana por capas. `depth`: cuán adelante va (0 la de más atrás). Con «reducir movimiento», sin girar.
+ */
+export function HoloPane({ depth = 0, className, children }: { depth?: number; className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn("oficina-capa relative rounded-2xl", className)}
+      style={{
+        color: "#ffffff",
+        background: "linear-gradient(155deg, rgba(124, 116, 255, 0.66), rgba(98, 108, 240, 0.56) 55%, rgba(152, 124, 255, 0.6))",
+        border: "1px solid rgba(228, 224, 255, 0.75)",
+        boxShadow: "0 22px 60px rgba(60, 50, 190, 0.38), 0 2px 0 rgba(255, 255, 255, 0.25) inset, 0 0 70px rgba(255, 255, 255, 0.08) inset",
+        backdropFilter: "blur(12px) saturate(1.25)",
+        ["--capa" as string]: depth,
+        animationDelay: `${(2 - depth) * 90}ms`,
+      }}
+    >
+      {/* El brillo del vidrio: una franja clara en diagonal */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl" style={{ background: "linear-gradient(115deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 32%, rgba(255,255,255,0) 70%, rgba(255,255,255,0.1))" }} />
+      {children}
+    </div>
+  );
+}
 
 const CSS = `
 @keyframes oficina-holo-in { 0% { transform: scaleY(0.02) scaleX(0.6); opacity: 0; filter: brightness(2.5); }
@@ -32,6 +73,12 @@ const CSS = `
 .oficina-holo-float { animation: oficina-holo-float 3s ease-in-out infinite; }
 .oficina-holo-glow { text-shadow: 0 0 8px rgba(62,230,240,.7), 0 0 18px rgba(62,230,240,.3); }
 .oficina-holo-scroll { scrollbar-color: rgba(62,230,240,.45) transparent; scrollbar-width: thin; }
+/* Las hojas de vidrio (HoloPane): el grupo va girado apenas y cada hoja, más adelante que la anterior */
+@keyframes oficina-capa-in { from { opacity: 0; transform: translateZ(calc(var(--capa) * 34px)) translateY(26px) rotateX(10deg); } to { opacity: 1; transform: translateZ(calc(var(--capa) * 34px)); } }
+.ficha-capas { transform: rotateY(-6deg) rotateX(2.5deg); transform-style: preserve-3d; transition: transform .35s ease; }
+.ficha-capas:hover { transform: rotateY(-2.5deg) rotateX(1deg); }
+.oficina-capa { transform: translateZ(calc(var(--capa) * 34px)); animation: oficina-capa-in .5s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .ficha-capas, .ficha-capas:hover { transform: none; } .oficina-capa { animation: none; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .oficina-holo, .oficina-holo-sweep, .oficina-holo-item, .oficina-holo-float { animation: none; } }
 `;
 
@@ -73,6 +120,7 @@ export function HoloDialog({
   onOpenChange,
   onOpenChangeComplete,
   width = "w-[min(1200px,calc(100vw-2rem))]",
+  frame = true,
   children,
 }: {
   id: string;
@@ -81,6 +129,8 @@ export function HoloDialog({
   onOpenChangeComplete?: (open: boolean) => void;
   /** Ancho de la ventana (clase de Tailwind). */
   width?: string;
+  /** Con el marco del holograma (vidrio negro y cian). Sin él, lo de adentro trae sus propias hojas (`HoloPane`). */
+  frame?: boolean;
   children: React.ReactNode;
 }) {
   const v = useVentana(id, [360, 240]);
@@ -96,7 +146,14 @@ export function HoloDialog({
           width,
         )}
       >
-        <HoloFrame className={v.rect ? "h-full" : "max-h-[90vh]"}>{children}</HoloFrame>
+        {frame ? (
+          <HoloFrame className={v.rect ? "h-full" : "max-h-[90vh]"}>{children}</HoloFrame>
+        ) : (
+          <div className={cn("flex flex-col", v.rect ? "h-full" : "max-h-[90vh]")}>
+            <style>{CSS}</style>
+            {children}
+          </div>
+        )}
         <Agarre />
         <Esquina onPointerDown={v.resize} />
       </DialogContent>
