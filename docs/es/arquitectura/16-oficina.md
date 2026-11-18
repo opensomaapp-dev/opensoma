@@ -233,6 +233,9 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
   alguien los usa, la heladera se abre, la cafetera larga vapor y el microondas se enciende; y dos que quedan al lado
   (`mate`) hablan de a uno, con su globito. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
+- **La cámara**: la oficina clara se puede acercar, alejar y mover siempre, no solo con un equipo grande (`cam.free`
+  en `camera.ts`, que la pantalla enciende con el estilo claro). Arranca mostrando la sala entera, con la cocina hasta
+  la punta de adelante, y queda donde la lleva quien mira; tiene el mismo minimapa y los mismos botones.
 - **En el edificio** cada ala se dibuja con el estilo elegido (sin la cocina: ahí cada uno descansa en su lugar); **Vos** es una persona más, de saco (del color de su
   oficina si el proyecto tiene varias).
 

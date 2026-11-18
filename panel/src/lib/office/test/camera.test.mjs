@@ -193,3 +193,35 @@ test("tocar a un agente abre su ficha; tocar su puesto, su consola (unida al pue
   dev.away = true;
   assert.equal(deskScreen(w, dev.key, W, H), null, "si no está en la oficina, no hay consola");
 });
+
+test("cámara libre (la oficina clara): con un equipo chico igual manda, arranca viendo la sala entera y se puede acercar y mover", async () => {
+  const { setKitchen } = await import("../engine.ts");
+  const w = team(5);
+  setKitchen(w, true);
+  const cam = newCam();
+  attachCam(w, cam);
+  stepCam(cam, w, 1200, 700, 16);
+  assert.equal(cam.on, false, "sin pedirla, una sala chica no la usa");
+  cam.free = true;
+  stepCam(cam, w, 1200, 700, 16);
+  assert.equal(cam.on, true);
+  assert.equal(cam.mode, "mano", "no se mueve sola: la lleva quien mira");
+  const fit = fitZoom(w, 1200, 700);
+  assert.ok(Math.abs(cam.z - fit) < 1e-9, "arranca con la sala entera");
+  // Entra hasta la punta de adelante del piso (donde está la cocina)
+  const b = roomBoundsOf(w);
+  assert.ok(b.maxY >= iso(w.room.gx, w.room.gy).y);
+  // Se acerca con la rueda y, ya acercada, se puede mover
+  zoomAt(cam, w, 2, 600, 350);
+  assert.ok(cam.z > fit * 1.9);
+  const cx = cam.cx;
+  panBy(cam, w, -200, 0);
+  assert.ok(cam.cx > cx);
+  // Y vuelve a alejarse hasta verla toda, no más
+  zoomAt(cam, w, 0.01);
+  assert.ok(cam.z <= fit + 1e-9 && cam.z > fit * 0.5);
+  // Al volver a la oficina de siempre, deja de mandar
+  cam.free = false;
+  stepCam(cam, w, 1200, 700, 16);
+  assert.equal(cam.on, false);
+});

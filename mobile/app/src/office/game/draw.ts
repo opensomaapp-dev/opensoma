@@ -330,6 +330,8 @@ export function roomBounds(world: OfficeWorld) {
     ...furniture.map((f) => iso(f.box.x + f.box.w, f.box.y + f.box.h).y + 4),
     // La base del robot de limpieza, en el rincón de adelante (más abajo que las bases de carga): que entre entera
     iso(dockOf(world).x, dockOf(world).y).y + 10,
+    // Con la cocina (la oficina clara), hasta la punta de adelante del piso: ahí hay cosas para ver
+    ...(world.kitchen ? [iso(gx, gy).y + 8] : []),
   ];
   return { minX, maxX, minY, maxY: Math.max(...lowest) };
 }

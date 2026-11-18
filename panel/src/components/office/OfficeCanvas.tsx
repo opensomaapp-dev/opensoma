@@ -114,6 +114,8 @@ export function OfficeCanvas({
       last = now;
       const k = camRef.current;
       if (k) {
+        // La oficina clara se puede acercar, alejar y mover siempre (no solo con un equipo grande)
+        k.free = light;
         stepCam(k, w, canvas.clientWidth || 1, canvas.clientHeight || 1, dt);
         const who = k.mode === "robot" ? (w.actors.find((a) => a.key === k.key)?.role ?? null) : k.mode === "accion" ? (k.focus?.why ?? null) : null;
         const sig = `${k.on}|${k.mode}|${who}`;

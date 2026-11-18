@@ -240,6 +240,9 @@ which one stays.
   mug; they chat. While someone uses them, the fridge opens, the coffee machine steams and the microwave lights up; and
   two who end up side by side (`mate`) talk in turns, with a little bubble. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
+- **The camera**: the bright office can always be zoomed and moved, not only with a large team (`cam.free` in
+  `camera.ts`, which the screen turns on with the bright style). It starts showing the whole room, with the kitchen up
+  to the front tip, and stays where the viewer takes it; it has the same minimap and the same buttons.
 - **In the building** each wing is drawn in the chosen style (without the kitchen: there each one rests at their spot); **You** is one more person, in a jacket (in their
   office's colour if the project has several).
 

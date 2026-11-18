@@ -205,6 +205,8 @@ export default function Escena({
           attachCam(w, cam);
           attached = w;
         }
+        // La oficina clara se puede acercar, alejar y mover siempre
+        cam.free = Boolean(live.current.light);
         stepCam(cam, w, canvas.clientWidth || 1, canvas.clientHeight || 1, now - last);
         const who = cam.mode === 'robot' ? (w.actors.find((a) => a.key === cam.key)?.role ?? null) : cam.mode === 'accion' ? (cam.focus?.why ?? null) : null;
         const sig = `${cam.on}|${cam.mode}|${who}`;
