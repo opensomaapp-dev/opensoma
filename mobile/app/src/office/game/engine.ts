@@ -1903,6 +1903,31 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       // Una pregunta que vuelve a quien preguntó (la respuesta llega con `answer`): solo el Diario
       log(world, ev, L`${str(ev.from) ?? L`Alguien`} sigue con la respuesta de ${str(ev.to) ?? L`otro rol`}`, "info", str(ev.from));
       break;
+    case "office_request":
+    case "office_waiting":
+    case "office_answer": {
+      // F22 · Pedidos entre oficinas (`board/requests.mjs` del motor): el robot necesita algo que hace otra oficina.
+      // Vos va a su puesto, se lleva el pedido y sale a buscarlo; si todavía no está, el puesto lo dice mientras espera;
+      // cuando llega, el puesto dice de qué oficina vino (la entrega en mano es la de `person_answer`, que viene atrás)
+      const who = str(ev.role);
+      const a = who ? actorOf(world, who, task) : null;
+      const other = (ev.type === "office_request" ? str(ev.to) : str(ev.from)) ?? L`otra oficina`;
+      const front = str(ev.front);
+      if (ev.type === "office_request") {
+        if (a && !a.away && !instant) {
+          world.deskNote[a.desk] = { text: L`Pedido a ${other}`, until: world.t + 12000, tone: "info" };
+          bossDo(world, [{ kind: "go", to: besides(world, a) }, { kind: "pick", task: "", carry: "note" }, { kind: "sayTo", key: a.key, text: L`Se lo pido a ${other}`, tone: "info" }, { kind: "wait", ms: 700 }]);
+        }
+        log(world, ev, L`Le pediste a ${other} lo que necesita ${who ?? L`el equipo`}: ${short(str(ev.text) ?? "", 90)}`, "info", who);
+      } else if (ev.type === "office_waiting") {
+        if (a && !a.away && !instant) world.deskNote[a.desk] = { text: front ? L`Espera a ${front} (${other})` : L`Espera a ${other}`, until: world.t + 20000, tone: "warn" };
+        log(world, ev, L`${other} todavía no lo tiene${front ? L`: lo entrega ${front}` : ""}. ${who ?? L`El equipo`} sigue esperando`, "warn", who);
+      } else {
+        if (a && !a.away && !instant) world.deskNote[a.desk] = { text: L`Llegó de ${other}`, until: world.t + 12000, tone: "ok" };
+        log(world, ev, L`${other} entregó lo que necesitaba ${who ?? L`el equipo`}${front ? L` (al terminar ${front})` : ""}: ${short(str(ev.text) ?? "", 90)}`, "ok", who);
+      }
+      break;
+    }
     case "person_question": {
       // F10: el robot va a tu puerta con la mano levantada, deja la consulta y vuelve a esperar
       const from = str(ev.from);
@@ -3436,6 +3461,18 @@ const EN: Record<string, string> = {
   "otro rol": "another role",
   "{} sigue con la respuesta de {}": "{} carries on with {}'s answer",
   "{} te hizo una consulta: {}": "{} asked you: {}",
+  "otra oficina": "another office",
+  "Pedido a {}": "Asked {}",
+  "Se lo pido a {}": "I'll ask {}",
+  "Le pediste a {} lo que necesita {}: {}": "You asked {} for what {} needs: {}",
+  "Espera a {} ({})": "Waiting for {} ({})",
+  "Espera a {}": "Waiting for {}",
+  "{} todavía no lo tiene{}. {} sigue esperando": "{} does not have it yet{}. {} keeps waiting",
+  ": lo entrega {}": ": {} will deliver it",
+  "El equipo": "The team",
+  "Llegó de {}": "Came from {}",
+  "{} entregó lo que necesitaba {}{}: {}": "{} delivered what {} needed{}: {}",
+  " (al terminar {})": " (when {} finished)",
   " de {}": " from {}",
   "Respondiste la consulta{}{}": "You answered the question{}{}",
   "Espera tu aprobación: {}": "Waiting for your approval: {}",

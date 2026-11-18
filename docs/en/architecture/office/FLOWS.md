@@ -529,6 +529,17 @@ Diary.
 **Proposal 🆕:** You walk to the workstation, the robot **moves aside** and You stay in front of the screens («typing on
 the tablet» animation). When giving it back, You leave and the robot goes back to its place: "Sigo yo".
 
+### F22 · Requests between offices (`office_request`, `office_waiting`, `office_answer`)
+
+**What happens:** an agent needs something another office does and the person asks for it (Pisos → Pedidos entre
+oficinas); if it is not ready yet, the request waits for the front that delivers it and the answer arrives by itself
+(`board/requests.mjs`).
+**Today ✅:** on asking, You goes to the robot's workstation, takes the request (note cube) and says "Se lo pido a …";
+the workstation shows "Pedido a …". If it is put on hold, the workstation says "Espera a P-3 (PC-B)". When it
+arrives, it says "Llegó de …" and the hand-over is F10's (`person_answer`, which comes right after). Everything is in
+the Diary.
+**Missing 🆕:** the other office's You crossing floors through the building's lift to deliver it.
+
 ---
 
 ## 4. Pace and priorities

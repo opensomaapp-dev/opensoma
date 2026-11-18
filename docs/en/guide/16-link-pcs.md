@@ -250,6 +250,15 @@ before integrating, so those offices can agree. Each session reports what it tou
 left waiting; a session that is working without stopping does not show yet. When the fronts are integrated without
 clashing, the warning goes away.
 
+**When one office needs something from another.** In **Pisos → Pedidos entre oficinas** (Requests between
+offices) you write what you need (a fact, a file, a decision: anything), which office and, if a session on this PC is
+held by an agent's question, you pick that question. The other office sees it in the same place and can **answer**
+it (with the project files where it is, when it applies) or press **Todavía no está** (Not ready yet) and choose
+which front will deliver it: the request waits and **is answered by itself when that front finishes**. When the
+answer arrives, the agent's question is answered by itself and the session carries on; it is written to the project
+memory, to the task and to the timeline. In the Office you see it: You takes the request, the workstation says who it
+is waiting for and where the answer came from.
+
 **The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
 is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it
 took, how much time was worked and how much was paused, how many sessions ran, how many tokens were used and what

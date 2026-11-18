@@ -136,8 +136,32 @@ export type BoardInsight = {
   attention: number;
   timeline: BoardEvent[];
 };
+/**
+ * Un **pedido entre oficinas** (`board/shared.mjs` del motor): lo que una PC necesita de otra. `open`: sin responder ·
+ * `waiting`: todavía no está, lo entrega el frente `waitingFor` (se responde solo cuando termine) · `answered`.
+ */
+export type OfficeRequest = {
+  id: string;
+  text: string;
+  from: SharedPerson;
+  /** A qué PC se le pide (null: a cualquiera que lo tenga) */
+  to: string | null;
+  /** Para qué es en la oficina que pide: su sesión, la consulta que la frena, la tarea y el rol */
+  run: string | null;
+  question: string | null;
+  task: string | null;
+  role: string | null;
+  status: "open" | "waiting" | "answered";
+  waitingFor: string | null;
+  hold: { text: string | null; by: SharedPerson; at: string | null } | null;
+  answer: { text: string; files: string[]; by: SharedPerson; at: string | null; front: string | null; auto: boolean } | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
 export type SharedBoard = {
   tasks: SharedTask[];
+  /** Los pedidos entre oficinas (un opensoma anterior no los manda) */
+  requests?: OfficeRequest[];
   /** La marcha del proyecto (un opensoma anterior no la manda) y su fecha objetivo («AAAA-MM-DD») */
   insight?: BoardInsight;
   deadline?: string | null;
@@ -168,7 +192,54 @@ export async function getSharedBoard(who: Who, { fresh = false }: { fresh?: bool
   // `fresh`: otra PC avisó que el tablero cambió; lo que se recordaba ya no sirve
   if (fresh) forgetEngineCache(key());
   const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
-  return { ...board, floor: floorOf(who) };
+  const floor = floorOf(who);
+  deliverToSessions(board.requests ?? [], floor);
+  return { ...board, floor };
+}
+
+/** Lo último que se entregó de cada pedido de esta PC («R-3:waiting:P-2», «R-3:answered»): para no pedirlo de nuevo en cada lectura. */
+const delivered = new Set<string>();
+/**
+ * Los pedidos de esta PC que cambiaron (quedaron en espera, o llegó la respuesta) se entregan a su sesión: la consulta
+ * que la frenaba se responde sola (`board/requests.mjs`). No espera: es trabajo del motor, en un proceso aparte, y si
+ * falla se intenta en la próxima lectura. La sesión también lo hace por su cuenta mientras espera, con la pantalla cerrada.
+ */
+function deliverToSessions(requests: OfficeRequest[], floor: string) {
+  const root = getProjectRoot();
+  const mine = requests.filter((r) => r.from.floor === floor && r.status !== "open");
+  const fresh = mine.filter((r) => !delivered.has(`${root}:${r.id}:${r.status}:${r.waitingFor ?? ""}`));
+  if (!fresh.length) return;
+  const marks = fresh.map((r) => `${root}:${r.id}:${r.status}:${r.waitingFor ?? ""}`);
+  for (const m of marks) delivered.add(m);
+  void engineCall("board/requests.mjs", "syncRequests", [root, { requests: requests.filter((r) => r.from.floor === floor) }, { floor }], { timeoutMs: 60_000 }).catch(() => {
+    for (const m of marks) delivered.delete(m);
+  });
+}
+
+/**
+ * Un pedido entre oficinas: pedirle algo a otra (`ask`, atado o no a la consulta que frena a una sesión), dejarlo en
+ * espera de un frente (`hold`), responderlo (`answer`) o retirarlo (`cancel`). El autor sale del pedido, no lo elige la pantalla.
+ */
+export async function officeRequestOp(
+  input:
+    | { op: "ask"; text: string; to?: string | null; run?: string | null; question?: string | null }
+    | { op: "hold"; request: string; front: string; text?: string | null }
+    | { op: "answer"; request: string; text: string; files?: string[] }
+    | { op: "cancel"; request: string },
+  who: Who,
+) {
+  const by = { account: who.account, floor: floorOf(who) };
+  const root = getProjectRoot();
+  try {
+    if (input.op === "ask") return await engineCall("board/requests.mjs", "requestFromOffice", [root, { text: input.text, to: input.to ?? null, by, run: input.run ?? null, question: input.question ?? null }], { timeoutMs: NETWORK_MS });
+    if (input.op === "hold") return await engineCall("board/shared.mjs", "holdRequest", [root, input.request, { front: input.front, text: input.text ?? null, by }], { timeoutMs: NETWORK_MS });
+    if (input.op === "answer") return await engineCall("board/shared.mjs", "answerRequest", [root, input.request, { text: input.text, files: input.files ?? [], by }], { timeoutMs: NETWORK_MS });
+    return await engineCall("board/shared.mjs", "cancelRequest", [root, input.request, { by }], { timeoutMs: NETWORK_MS });
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  } finally {
+    forgetEngineCache(key());
+  }
 }
 
 const OPS = {

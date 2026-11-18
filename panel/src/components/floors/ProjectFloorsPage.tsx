@@ -17,6 +17,7 @@ import { Building } from "./Building";
 import { Integration } from "./Integration";
 import { Closing } from "./Closing";
 import { Costs } from "./Costs";
+import { Requests } from "./Requests";
 import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
 import { quotaOf, type FloorQuota } from "@/lib/floors-quota";
@@ -184,6 +185,9 @@ export function ProjectFloorsPage() {
 
         {/* El trabajo del proyecto: el tablero que comparten todas las PCs */}
         <SharedBoard floors={(others.data?.floors ?? []).map((f) => f.name)} quota={quota} />
+
+        {/* Lo que una oficina necesita de otra para seguir */}
+        <Requests floors={(others.data?.floors ?? []).map((f) => f.name)} />
 
         {/* Juntar lo que hicieron los frentes en una sola rama */}
         <Integration />

@@ -350,3 +350,25 @@ test("le cambiás la herramienta a un agente: va al ascensor y vuelve con otro a
   applyEvent(w2, { at: at(), type: "role_changed", role: "dev", tool: "cursor", model: null }, { instant: true });
   assert.ok(lookShift(w2, "dev") > 0);
 });
+
+test("F22: un pedido a otra oficina — Vos se lleva el pedido, el puesto dice que espera y de dónde llegó", () => {
+  const w = world();
+  withTask(w, "TASK-1");
+  ev(w, { type: "task", task: "TASK-1", status: "running" });
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" });
+  settleAll(w);
+  const dev = actor(w, "dev");
+  ev(w, { type: "office_request", request: "R-1", to: "PC-B", role: "dev", task: "TASK-1", text: "El catálogo de estados" });
+  assert.match(w.deskNote[dev.desk].text, /PC-B/);
+  assert.ok(w.boss.plan.some((p) => p.kind === "pick" && p.carry === "note"), "Vos va a buscar el pedido");
+  ev(w, { type: "office_waiting", request: "R-1", from: "PC-B", front: "P-3", role: "dev", task: "TASK-1" });
+  assert.match(w.deskNote[dev.desk].text, /P-3/);
+  assert.equal(w.deskNote[dev.desk].tone, "warn");
+  ev(w, { type: "office_answer", request: "R-1", from: "PC-B", front: "P-3", role: "dev", task: "TASK-1", text: "docs/estados.md" });
+  assert.equal(w.deskNote[dev.desk].tone, "ok");
+  assert.deepEqual(w.feed.slice(0, 3).map((f) => f.tone), ["ok", "warn", "info"], "queda en el diario");
+  // Al armar lo que ya pasó no camina nadie
+  const w2 = world();
+  applyEvent(w2, { at: at(), type: "office_request", request: "R-1", to: "PC-B", role: "dev", text: "algo" }, { instant: true });
+  assert.equal(w2.boss.plan.length, 0);
+});

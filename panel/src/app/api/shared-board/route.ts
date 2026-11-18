@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
-import { getSharedBoard, sharedBoardOp } from "@/lib/fs/shared-board-fs";
+import { getSharedBoard, officeRequestOp, sharedBoardOp } from "@/lib/fs/shared-board-fs";
 import { whoFrom } from "@/lib/who";
 import { tr } from "@/i18n/text";
 
@@ -26,6 +26,7 @@ export async function GET(req: Request) {
 }
 
 const id = z.string().regex(/^P-\d{1,6}$/, tr("Tarea inválida"));
+const request = z.string().regex(/^R-\d{1,6}$/, tr("Pedido inválido"));
 // Lo del frente: de qué depende, a qué PC le toca y qué entrega
 const money = z.number().positive().max(1_000_000).nullable().optional();
 // El tope en tokens: un entero (el que vale para todas las herramientas)
@@ -45,6 +46,12 @@ const schema = z.discriminatedUnion("op", [
   // La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca
   z.object({ op: z.literal("deadline"), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, tr("Esa fecha no es válida")).nullable() }),
   z.object({ op: z.literal("notes") }),
+  // Pedidos entre oficinas: pedirle algo a otra (atado o no a la consulta que frena a una sesión de esta PC), dejarlo
+  // en espera de un frente, responderlo y retirarlo
+  z.object({ op: z.literal("ask"), text: z.string().trim().min(3, tr("Escribí qué necesitás de la otra oficina")).max(2000), to: z.string().trim().max(80).nullable().optional(), run: z.string().regex(/^[\w-]{4,64}$/).nullable().optional(), question: z.string().regex(/^[a-z0-9]{10}$/).nullable().optional() }),
+  z.object({ op: z.literal("hold"), request, front: id, text: z.string().max(600).nullable().optional() }),
+  z.object({ op: z.literal("answer"), request, text: z.string().trim().min(1, tr("Escribí la respuesta")).max(4000), files: z.array(z.string().max(300)).max(20).optional() }),
+  z.object({ op: z.literal("cancel"), request }),
 ]);
 
 /** POST { op, … } → un cambio en el tablero del proyecto. Devuelve el tablero como quedó. */
@@ -52,7 +59,8 @@ export async function POST(req: Request) {
   try {
     const body = schema.parse(await req.json());
     const who = whoFrom(req);
-    await sharedBoardOp(body.op, body, who);
+    if (body.op === "ask" || body.op === "hold" || body.op === "answer" || body.op === "cancel") await officeRequestOp(body, who);
+    else await sharedBoardOp(body.op, body, who);
     return NextResponse.json(await getSharedBoard(who));
   } catch (err) {
     return errorResponse(err);

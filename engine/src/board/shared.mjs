@@ -33,6 +33,12 @@
  * Cada sesión deja además **qué archivos tocó** su frente (`work`) y cuánto de su consumo fue **repetir** trabajo
  * (`redoTokens`, `roles`): de ahí salen los choques entre frentes antes de integrar y la eficiencia del consumo.
  *
+ * **Pedidos entre oficinas** (`requests`). Una oficina necesita algo que hace (o va a hacer) otra: un dato, un
+ * archivo, una decisión, lo que sea. El pedido queda en el tablero (`ask`), a la vista de todas las PCs. La otra lo
+ * **responde** (`answer`) o dice que **todavía no está** y qué frente lo va a entregar (`hold`): ahí queda en espera,
+ * y cuando ese frente se termina **se responde solo** con lo que entregó. Quien pidió recibe la respuesta en la
+ * consulta que lo frenaba y su sesión sigue (`board/requests.mjs`). Todo deja su evento en el registro.
+ *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { randomBytes } from "node:crypto";
@@ -55,7 +61,12 @@ const MAX_NOTES = 20;
 const MAX_OFFICES = 100;
 /** Cuántos eventos guarda el registro (los más nuevos): viaja entero en cada cambio, no puede crecer sin fin */
 const MAX_LOG = 200;
-const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated"];
+const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled"];
+/** Los pedidos entre oficinas: su número, sus estados y cuántos se guardan (los resueltos más viejos se van primero) */
+const REQUEST_ID = /^R-\d{1,6}$/;
+const REQUEST_STATUSES = ["open", "waiting", "answered"];
+const MAX_REQUESTS = 300;
+const QUESTION_ID = /^[a-z0-9]{10}$/;
 const MAX_FILES = 150;
 const MAX_USES = 60;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -151,7 +162,7 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0 });
 
 /** Una duración acumulada en milisegundos: un entero de cero para arriba. */
 const duration = (v) => {
@@ -201,7 +212,7 @@ function cleanLog(v) {
   const out = [];
   for (const e of Array.isArray(v) ? v.slice(-MAX_LOG) : []) {
     if (!e || typeof e !== "object" || !LOG_KINDS.includes(e.kind) || Number.isNaN(Date.parse(e.at))) continue;
-    const id = e.id !== null && e.id !== undefined && TASK_ID.test(String(e.id)) ? String(e.id) : null;
+    const id = e.id !== null && e.id !== undefined && (TASK_ID.test(String(e.id)) || REQUEST_ID.test(String(e.id))) ? String(e.id) : null;
     out.push({ at: text(e.at, 40), kind: e.kind, id, title: text(e.title, 200), floor: text(e.floor, 80), account: text(e.account, 200), ...(e.to ? { to: text(e.to, 80) } : {}), ...(e.text ? { text: text(e.text, 300) } : {}) });
   }
   return out;
@@ -297,7 +308,41 @@ function parse(raw) {
     const floor = text(name, 80);
     if (floor && o && typeof o === "object" && (money(o.budgetUsd) !== null || tokenCap(o.budgetTokens) !== null)) offices[floor] = { budgetUsd: money(o.budgetUsd), budgetTokens: tokenCap(o.budgetTokens) };
   }
-  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline) };
+  const requests = cleanRequests(doc.requests);
+  const reqSeq = Math.max(Number(doc.reqSeq) || 0, ...requests.map((r) => Number(r.id.slice(2))), 0);
+  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq };
+}
+
+/** Los pedidos entre oficinas, saneados. Si son demasiados, se van los resueltos más viejos. */
+function cleanRequests(v) {
+  const out = [];
+  for (const r of Array.isArray(v) ? v : []) {
+    if (!r || typeof r !== "object" || !REQUEST_ID.test(String(r.id)) || !text(r.text, 2000)) continue;
+    const a = r.answer && typeof r.answer === "object" && text(r.answer.text, 4000) ? r.answer : null;
+    out.push({
+      id: String(r.id),
+      text: text(r.text, 2000),
+      from: person(r.from),
+      // A quién se le pide: una PC, o null (a cualquiera que lo tenga)
+      to: text(r.to, 80),
+      // Para qué es en la oficina que pide: su sesión, la consulta que la frena, la tarea y el rol que preguntó
+      run: RUN_ID.test(String(r.run ?? "")) ? String(r.run) : null,
+      question: QUESTION_ID.test(String(r.question ?? "")) ? String(r.question) : null,
+      task: text(r.task, 40),
+      role: text(r.role, 80),
+      status: a ? "answered" : REQUEST_STATUSES.includes(r.status) && r.status !== "answered" ? r.status : "open",
+      // En espera: el frente que lo va a entregar, y lo que dijo quien lo dejó en espera
+      waitingFor: TASK_ID.test(String(r.waitingFor ?? "")) ? String(r.waitingFor) : null,
+      hold: r.hold && typeof r.hold === "object" ? { text: text(r.hold.text, 600), by: person(r.hold.by), at: text(r.hold.at, 40) } : null,
+      answer: a ? { text: text(a.text, 4000), files: cleanPaths(a.files, 20), by: person(a.by), at: text(a.at, 40), front: TASK_ID.test(String(a.front ?? "")) ? String(a.front) : null, auto: Boolean(a.auto) } : null,
+      createdAt: text(r.createdAt, 40),
+      updatedAt: text(r.updatedAt, 40),
+    });
+  }
+  if (out.length <= MAX_REQUESTS) return out;
+  const extra = out.length - MAX_REQUESTS;
+  const old = new Set(out.filter((r) => r.status === "answered").slice(0, extra).map((r) => r.id));
+  return out.filter((r) => !old.has(r.id)).slice(-MAX_REQUESTS);
 }
 
 const serialize = (doc) => `${JSON.stringify(doc, null, 2)}\n`;
@@ -346,6 +391,26 @@ const find = (doc, id) => {
   if (!t) throw new BoardError(`La tarea ${id} ya no está en el tablero del proyecto`);
   return t;
 };
+
+const findRequest = (doc, id) => {
+  if (!REQUEST_ID.test(String(id))) throw new BoardError("Pedido inválido");
+  const r = (doc.requests ?? []).find((x) => x.id === id);
+  if (!r) throw new BoardError(`El pedido ${id} ya no está en el tablero del proyecto`);
+  return r;
+};
+/** El pedido como evento del registro (el título es el principio de lo que se pide). */
+const asEvent = (r) => ({ id: r.id, title: r.text.split("\n")[0].slice(0, 200) });
+/** Responde un pedido (a mano, o solo al terminar el frente que lo iba a entregar). */
+function answerInto(doc, r, { text: body, files = [], by = {}, front = null, auto = false }) {
+  const t = text(body, 4000);
+  if (!t) throw new BoardError("Escribí la respuesta");
+  r.answer = { text: t, files: cleanPaths(files, 20), by: person(by), at: now(), front, auto };
+  r.status = "answered";
+  r.waitingFor = null;
+  r.updatedAt = now();
+  logEvent(doc, "request_answered", asEvent(r), by, { to: r.from.floor ?? undefined, text: t.slice(0, 300) });
+  return r;
+}
 
 const newTask = (id, f, by) => ({
   id,
@@ -587,6 +652,16 @@ const OPS = {
     if (note !== null) task.note = text(note, 2000);
     addSpent(task, { run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work, floor: me.floor });
     task.updatedAt = now();
+    // Los pedidos de otras oficinas que esperaban este frente se responden solos, con lo que entregó
+    for (const r of doc.requests ?? []) {
+      if (r.status !== "waiting" || r.waitingFor !== id) continue;
+      const parts = [`${id} «${task.title}» ya está terminado (${whoText(me)}).`];
+      if (task.deliverables) parts.push(`Qué entrega: ${task.deliverables}`);
+      if (task.note) parts.push(`Nota: ${task.note}`);
+      const branch = task.claim?.run ? `feature/${task.claim.run}` : null;
+      if (branch) parts.push(`Está en la rama ${branch} del repositorio${task.integratedAt ? " (ya integrada)" : ""}.`);
+      answerInto(doc, r, { text: parts.join("\n"), files: [...contractFiles(task.deliverables), ...(task.work?.files ?? [])].slice(0, 20), by: me, front: id, auto: true });
+    }
     return task;
   },
   /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
@@ -641,6 +716,13 @@ const OPS = {
     logEvent(doc, "removed", task, me);
     // Las que dependían de ella dejan de esperarla
     for (const t of doc.tasks) if ((t.dependsOn ?? []).includes(id)) t.dependsOn = t.dependsOn.filter((d) => d !== id);
+    // Y los pedidos que lo esperaban vuelven a quedar abiertos: ya nadie lo va a entregar
+    for (const r of doc.requests ?? []) {
+      if (r.waitingFor !== id) continue;
+      r.status = "open";
+      r.waitingFor = null;
+      r.updatedAt = now();
+    }
     return { id };
   },
   /**
@@ -672,6 +754,57 @@ const OPS = {
     if (done.length) logEvent(doc, "integrated", null, by, { text: done.join(", ") });
     return { integrated: done };
   },
+  /**
+   * Una oficina le pide algo a otra (o a cualquiera). `run`, `question`, `task` y `role` dicen para qué es en la
+   * oficina que pide: al llegar la respuesta, esa consulta se contesta sola y la sesión sigue.
+   */
+  ask(doc, { text: body, to = null, by = {}, run = null, question = null, task = null, role = null }) {
+    const me = person(by);
+    if (!me.floor) throw new BoardError("No se sabe qué PC lo pide");
+    const t = text(body, 2000);
+    if (!t || t.length < 3) throw new BoardError("Escribí qué necesitás de la otra oficina");
+    const target = text(to, 80);
+    if (target && target === me.floor) throw new BoardError("El pedido es para otra oficina, no para esta PC");
+    doc.requests ??= [];
+    if (doc.requests.filter((r) => r.status !== "answered").length >= 100) throw new BoardError("Hay demasiados pedidos sin responder en este proyecto");
+    doc.reqSeq = (doc.reqSeq ?? 0) + 1;
+    const r = cleanRequests([{ id: `R-${doc.reqSeq}`, text: t, from: me, to: target, run, question, task, role, status: "open", createdAt: now(), updatedAt: now() }])[0];
+    doc.requests.push(r);
+    logEvent(doc, "requested", asEvent(r), me, { to: target ?? undefined, text: t.slice(0, 300) });
+    return r;
+  },
+  /** «Todavía no está»: el pedido queda en espera del frente que lo va a entregar (se responde solo cuando termine). */
+  hold(doc, { id, front, text: body = null, by = {} }) {
+    const me = person(by);
+    const r = findRequest(doc, id);
+    if (r.status === "answered") throw new BoardError(`${id} ya tiene respuesta`);
+    if (sameFloor(r.from, me)) throw new BoardError("Lo deja en espera la oficina a la que se lo pediste");
+    const task = find(doc, front);
+    if (task.status === "done") throw new BoardError(`${front} ya está terminado: respondé el pedido con lo que entregó`);
+    r.status = "waiting";
+    r.waitingFor = task.id;
+    r.hold = { text: text(body, 600), by: me, at: now() };
+    r.updatedAt = now();
+    logEvent(doc, "request_waiting", asEvent(r), me, { to: task.id, text: text(body, 300) ?? undefined });
+    return r;
+  },
+  /** La respuesta de la otra oficina: un texto y, si corresponde, los archivos del proyecto donde está lo pedido. */
+  answer(doc, { id, text: body, files = [], by = {} }) {
+    const me = person(by);
+    const r = findRequest(doc, id);
+    if (r.status === "answered") throw new BoardError(`${id} ya tiene respuesta`);
+    if (sameFloor(r.from, me)) throw new BoardError("Lo responde la oficina a la que se lo pediste (si ya no hace falta, retiralo)");
+    return answerInto(doc, r, { text: body, files, by: me });
+  },
+  /** Quien lo pidió lo retira (ya no hace falta). */
+  cancel(doc, { id, by = {} }) {
+    const me = person(by);
+    const r = findRequest(doc, id);
+    if (!sameFloor(r.from, me)) throw new BoardError(`${id} lo pidió ${whoText(r.from)}: lo retira esa PC`);
+    doc.requests = doc.requests.filter((x) => x.id !== id);
+    logEvent(doc, "request_cancelled", asEvent(r), me);
+    return { id };
+  },
   /** La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca. */
   deadline(doc, { date = null, by = {} }) {
     const next = date === null || date === "" ? null : cleanDate(date);
@@ -697,6 +830,10 @@ const MESSAGE = {
   office: (a) => `tope de gasto de ${a.floor}`,
   integrated: (a) => `se integraron ${(a.ids ?? []).join(", ")}`,
   deadline: (a) => (a.date ? `fecha objetivo ${a.date}` : "sin fecha objetivo"),
+  ask: (a) => `${a.by?.floor ?? "una PC"} pide algo${a.to ? ` a ${a.to}` : ""}`,
+  hold: (a) => `${a.id} espera a ${a.front}`,
+  answer: (a) => `respuesta a ${a.id}`,
+  cancel: (a) => `se retiró ${a.id}`,
 };
 
 // ─── Lo hecho sin conexión: la cola y los avisos ────────────────────────────────────────────────────────────────
@@ -857,17 +994,17 @@ export function sharedBoard(projectRoot) {
   try {
     remoteOf(projectRoot);
   } catch (err) {
-    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, offline: false, error: err.message, shared: false, queued: 0, notes: [] };
+    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], offline: false, error: err.message, shared: false, queued: 0, notes: [] };
   }
   try {
     flush(projectRoot);
     const { tip } = store.fetch(projectRoot);
     const doc = parse(tip ? store.show(projectRoot, tip) : null);
-    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
+    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
   } catch (err) {
     const view = offlineView(projectRoot);
     const tasks = withProgram(view.doc.tasks).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
-    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
+    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
   }
 }
 
@@ -1005,6 +1142,29 @@ export function markIntegrated(projectRoot, ids, { by = {} } = {}, hooks) {
 }
 
 /** La fecha objetivo del proyecto («AAAA-MM-DD»), contra la que se mide el avance; null la saca. */
+/**
+ * Un pedido de esta oficina a otra (ver arriba, «Pedidos entre oficinas»).
+ * @param {{ text: string, to?: string|null, by?: object, run?: string|null, question?: string|null, task?: string|null, role?: string|null }} input
+ */
+export function askOffice(projectRoot, input, hooks) {
+  return change(projectRoot, "ask", { ...input }, hooks);
+}
+
+/** «Todavía no está»: el pedido espera al frente `front` y se responde solo cuando termine. */
+export function holdRequest(projectRoot, id, { front, text: body = null, by = {} } = {}, hooks) {
+  return change(projectRoot, "hold", { id, front, text: body, by }, hooks);
+}
+
+/** La respuesta a un pedido de otra oficina. */
+export function answerRequest(projectRoot, id, { text: body, files = [], by = {} } = {}, hooks) {
+  return change(projectRoot, "answer", { id, text: body, files, by }, hooks);
+}
+
+/** Quien pidió retira su pedido. */
+export function cancelRequest(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "cancel", { id, by }, hooks);
+}
+
 export function setProjectDeadline(projectRoot, date, { by = {} } = {}, hooks) {
   return change(projectRoot, "deadline", { date, by }, hooks);
 }

@@ -41,7 +41,7 @@ test("lo que crea una oficina lo ve la otra; se toma, se termina y queda quién 
   const { base, remote, a, b } = twoOffices();
   try {
     const { insight: _marcha, ...vacio } = sharedBoard(a);
-    assert.deepEqual(vacio, { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] }, deadline: null, offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
+    assert.deepEqual(vacio, { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] }, deadline: null, requests: [], offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
     const t1 = createSharedTask(a, { title: "Backend de turnos", description: "API con las tres reglas", by: A });
     const t2 = createSharedTask(b, { title: "Pruebas de punta a punta", by: B });
     assert.deepEqual([t1.id, t2.id], ["P-1", "P-2"], "la numeración no choca entre PCs");

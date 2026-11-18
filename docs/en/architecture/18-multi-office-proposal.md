@@ -499,6 +499,18 @@ without permission cannot.
 >   finished front, how much went into **repeating** (`redoTokens`: the steps where a role went back to a task it
 >   had already worked on, because the reviewer sent it back, the tests failed or the tool failed) and, per role,
 >   how much each tool uses per step and what share of its steps was repeating (`effortOf`).
+> - **Requests between offices** (`requests` on the board; `board/requests.mjs`; in Pisos, `Requests.tsx`): one
+>   office needs something another one does (a fact, a file, a decision: it is **agnostic**, a text and, when it
+>   applies, the project files where it is). The request stays on the board (`ask`), visible to every PC, and can be
+>   tied to the **question holding a session**. The other office **answers** it (`answer`) or says it is **not
+>   ready yet** and which front will deliver it (`hold`): it waits, and when that front finishes it is **answered by
+>   itself** with what it delivered, its note and the branch where it is. On the asking side, `deliverRequests`
+>   answers the question (the session carries on by itself), writes it to the project **memory** and leaves the
+>   events in the session; the **note on the task** is left by the engine when it receives the answer, as with any
+>   answer from the person. Everything goes to the board log (`requested`, `request_waiting`, `request_answered`,
+>   `request_cancelled`). It does not use the bridge or the closed list: each PC reads and writes the board through
+>   the repository. Missing: the walk of You between floors in the building and a You that searches by itself in
+>   what its team already did.
 > - **Project wrap-up** (`summary`, from `summaryOf`; in Pisos, `Closing.tsx`): on one sheet, how long it took (from
 >   when the first front was taken to when the last one finished, or until now), the time worked (the sum of what
 >   each front was taken) and paused, how many sessions ran, the tokens and what went into repeating; and the same

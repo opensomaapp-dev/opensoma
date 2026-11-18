@@ -111,6 +111,15 @@ function eventText(e: BoardEvent): string {
       return tr("{front} dejó de esperar en {pc}", { pc, front });
     case "integrated":
       return tr("{pc} integró {fronts}", { pc, fronts: e.text ?? "" });
+    // Pedidos entre oficinas (`Requests.tsx`)
+    case "requested":
+      return tr("{pc} le pidió algo a {to}: {text}", { pc, to: e.to ?? tr("cualquier oficina"), text: e.text ?? e.title ?? "" });
+    case "request_waiting":
+      return tr("{pc} dejó el pedido {id} en espera de {front}", { pc, id: e.id ?? "", front: e.to ?? "" });
+    case "request_answered":
+      return tr("{pc} respondió el pedido {id}", { pc, id: e.id ?? "" });
+    case "request_cancelled":
+      return tr("{pc} retiró el pedido {id}", { pc, id: e.id ?? "" });
     case "deadline":
       return e.text ? tr("{pc} puso la fecha objetivo: {date}", { pc, date: day(dateOf(e.text)) }) : tr("{pc} sacó la fecha objetivo", { pc });
     default:

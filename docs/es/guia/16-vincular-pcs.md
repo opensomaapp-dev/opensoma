@@ -235,6 +235,14 @@ que esas oficinas se pongan de acuerdo. Cada sesión informa lo que tocó cuando
 esperando; una sesión que está trabajando sin frenar todavía no aparece. Cuando los frentes se integran sin chocar,
 el aviso se va.
 
+**Cuando una oficina necesita algo de otra.** En **Pisos → Pedidos entre oficinas** escribís qué necesitás (un
+dato, un archivo, una decisión: lo que sea), a qué oficina y, si una sesión de esta PC está frenada por una consulta
+de un agente, elegís esa consulta. La otra oficina lo ve en el mismo lugar y puede **responderlo** (con los archivos
+del proyecto donde está, si corresponde) o tocar **Todavía no está** y elegir qué frente lo va a entregar: el pedido
+queda en espera y **se responde solo cuando ese frente termina**. Cuando llega la respuesta, la consulta del agente
+se contesta sola y la sesión sigue; queda anotado en la memoria del proyecto, en la tarea y en la línea de tiempo.
+En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y de dónde llegó.
+
 **El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
 llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto
 tiempo se trabajó y cuánto estuvo frenado, cuántas sesiones corrieron, cuántos tokens se usaron y qué parte se fue

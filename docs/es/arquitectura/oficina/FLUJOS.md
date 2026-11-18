@@ -505,6 +505,15 @@ la "lee" (globito con la primera línea).
 **Propuesta 🆕:** Vos camina al puesto, el robot **se corre a un costado** y Vos queda frente a las pantallas
 (animación «escribiendo en la tablet»). Al devolver, Vos se va y el robot vuelve a su lugar: "Sigo yo".
 
+### F22 · Pedidos entre oficinas (`office_request`, `office_waiting`, `office_answer`)
+
+**Qué pasa:** un agente necesita algo que hace otra oficina y la persona se lo pide (Pisos → Pedidos entre oficinas);
+si todavía no está, el pedido espera al frente que lo entrega y la respuesta llega sola (`board/requests.mjs`).
+**Hoy ✅:** al pedir, Vos va al puesto del robot, se lleva el pedido (cubo de nota) y dice «Se lo pido a …»; el puesto
+muestra «Pedido a …». Si queda en espera, el puesto dice «Espera a P-3 (PC-B)». Cuando llega, dice «Llegó de …» y
+la entrega en mano es la de F10 (`person_answer`, que viene enseguida). Todo queda en el Diario.
+**Falta 🆕:** que el Vos de la otra oficina cruce de piso por el ascensor del edificio a entregarlo.
+
 ---
 
 ## 4. Ritmo y prioridades

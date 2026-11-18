@@ -481,6 +481,17 @@ permiso no puede.
 >   de un frente terminado, cuánto se fue en **repetir** (`redoTokens`: los pasos en que un rol volvió sobre una
 >   tarea que ya había trabajado, porque la devolvió el revisor, fallaron los tests o falló la herramienta) y, por
 >   rol, cuánto usa cada herramienta por paso y qué parte de sus pasos fue repetir (`effortOf`).
+> - **Pedidos entre oficinas** (`requests` en el tablero; `board/requests.mjs`; en Pisos, `Requests.tsx`): una oficina
+>   necesita algo que hace otra (un dato, un archivo, una decisión: es **agnóstico**, un texto y, si corresponde, los
+>   archivos del proyecto donde está). El pedido queda en el tablero (`ask`), a la vista de todas las PCs, y puede
+>   ir atado a la **consulta que frena a una sesión**. La otra oficina lo **responde** (`answer`) o dice que
+>   **todavía no está** y qué frente lo va a entregar (`hold`): queda en espera, y cuando ese frente termina **se
+>   responde solo** con lo que entregó, su nota y la rama donde está. Del lado que pide, `deliverRequests` contesta
+>   la consulta (la sesión sigue sola), lo anota en la **memoria** del proyecto y deja los eventos en la sesión; la
+>   **nota en la tarea** la deja el motor al recibir la respuesta, como con cualquier respuesta de la persona. Todo
+>   va al registro del tablero (`requested`, `request_waiting`, `request_answered`, `request_cancelled`). No usa el
+>   puente ni la lista cerrada: cada PC lee y escribe el tablero por el repositorio. Falta: el recorrido de Vos
+>   entre pisos en el edificio y un Vos que busque solo en lo que su equipo ya hizo.
 > - **Cierre del proyecto** (`summary`, de `summaryOf`; en Pisos, `Closing.tsx`): en una hoja, cuánto duró (de
 >   cuando se tomó el primer frente a cuando terminó el último, o hasta ahora), el tiempo trabajado (la suma de lo
 >   que cada frente estuvo tomado) y frenado, cuántas sesiones corrieron, los tokens y lo que se fue en repetir; y

@@ -1063,7 +1063,10 @@ ${got.answer}` }];
       emit(state, { type: "person_question", id: q.id, from: role.id, task: taskId ?? null, text: q.question.slice(0, 2000) });
       log(`❓ ${role.id} le pregunta a la persona (${q.id}): ${firstLine(q.question)}`);
     }
-    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" });
+    // Mientras espera: si la persona se lo pidió a otra oficina, la respuesta llega por el tablero del proyecto
+    // (`board/requests.mjs`). Se carga recién acá: ese módulo importa este.
+    const { watchRequests } = await import("../board/requests.mjs");
+    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running", tick: watchRequests(projectRoot, state.id) });
     if (!got) return null;
     markUsed(projectRoot, state.id, q.id);
     emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
@@ -2719,6 +2722,19 @@ export function recordPersonAction(projectRoot, id, action, by, detail = {}) {
   const extra = {};
   for (const k of ["gate", "task", "role", "tool", "step"]) if (detail[k] !== undefined && detail[k] !== null) extra[k] = typeof detail[k] === "number" ? detail[k] : shortText(detail[k], 120);
   appendEvent({ projectRoot, id }, { type: "person_action", action, by: personBy(by), ...extra });
+}
+
+/**
+ * Deja en una sesión un evento de un **pedido entre oficinas** (`board/requests.mjs`): que se pidió algo a otra
+ * oficina, que quedó en espera de un frente, o que llegó la respuesta. La Oficina lo muestra.
+ */
+export function recordOfficeEvent(projectRoot, id, event) {
+  if (!["office_request", "office_waiting", "office_answer"].includes(event?.type)) throw new Error(`Evento desconocido: ${event?.type}`);
+  const clean = { type: event.type };
+  for (const k of ["request", "from", "to", "front", "role", "task"]) if (event[k] !== undefined && event[k] !== null) clean[k] = shortText(event[k], 200);
+  if (event.text) clean.text = String(event.text).slice(0, 600);
+  if (event.auto !== undefined) clean.auto = Boolean(event.auto);
+  appendEvent({ projectRoot, id }, clean);
 }
 
 /** ¿Ese rol tiene un paso en curso? (por los eventos: arrancó y todavía no terminó) */
