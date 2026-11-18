@@ -332,7 +332,11 @@ answering…). With **parallel copies** (a role with several tasks at once), the
 and the "?" belong to the robot that holds that task (`actorOf`; each pending item stores which robot each end is:
 `fromKey` and `toKey`), not to the first one of its role; the copy that waits does not fade away, and when it is
 answered (or the task is sent back) **that same robot goes on with it at its workstation** (`sameWorker` in
-`actorFor`), instead of the first free one taking it.
+`actorFor`), instead of the first free one taking it. A **return** follows whoever really fixes it: when the step
+for that task starts, its thread and its "↺" move to the workstation of the robot that took it; and when a session
+with history is opened (where the copies have already faded away) it stays under the copies that worked on it, not
+under the first robot of each role. Otherwise the thread reached one workstation while the robot fixing it sat at
+another.
 **Proposal:**
 1. Normal question: whoever asks goes to the other's workstation with a "?" bubble and the first line of the question.
    The one answering turns towards it; its bubble shows the beginning of the answer. They go back to their things.

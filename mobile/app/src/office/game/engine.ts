@@ -1195,6 +1195,9 @@ function actorFor(world: OfficeWorld, role: string, step: number | null, task: s
     if (same.away) comeBack(world, same);
     return same;
   }
+  // Al armar lo que ya pasó (sin animar) las copias se desvanecen al instante: la tarea sigue siendo de la que la
+  // tenía, aunque no esté (si no, todo quedaba a nombre del primer robot del rol y no del que la trabajó)
+  if (same && instantNow) return same;
   if (!starting && mine.length) return mine.find((a) => a.state === "work") ?? mine[0];
   // Libre: sin un paso de la sesión (el que trabaja solo por un chat también cuenta como libre). Primero los que están
   // en la oficina; si no, una copia que se había desvanecido vuelve (con su destello), así la sala no crece de más
@@ -1721,6 +1724,10 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
     case "step_started": {
       if (!role) break;
       const a = actorFor(world, role, step, task, true);
+      // La devolución pendiente de esa tarea es de **quien la corrige de verdad**: si la tomó otra copia del rol (la que
+      // la tenía estaba con otra tarea, o se abrió una sesión con historia), el hilo y el «↺» pasan a su puesto. Si no,
+      // el hilo llegaba a un puesto y el robot que corregía estaba sentado en otro
+      if (task) for (const l of world.links ?? []) if (l.kind === "return" && l.done === null && l.to === role && l.task === task) l.toKey = a.key;
       const prevTool = a.tool;
       a.state = "work";
       // Trabaja por la sesión (no por un chat): al terminar el chat no hay que dejarlo libre
@@ -1839,7 +1846,9 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       const b = actorFor(world, to, null, task);
       const reason = firstLine(str(ev.text));
       // (quien devuelve: el del rol que venía con esa tarea, no el primero de su rol)
-      const giverOf = actorOf(world, from, task);
+      // (y si la copia que la trabajó ya se desvaneció, sigue siendo ella: el hilo sale de su puesto, no del de otro)
+      const had = (x: Actor) => x.role === from && x.task === task;
+      const giverOf = (task && from ? (world.actors.find((x) => had(x) && x.key === info?.holder) ?? world.actors.find(had)) : null) ?? actorOf(world, from, task);
       // ¿Quién devuelve? Un rol del equipo camina con el cubo; la verificación o la integración (que no son robots) lo
       // mandan con el dron desde el rack; la entrega devuelta vuelve por la ventana
       const giver = giverOf && !giverOf.away ? giverOf : null;
@@ -1857,7 +1866,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       }
       if (info) info.holder = b.key;
       // Queda pendiente hasta que quien corrige termine su paso con esa tarea (o la tarea se cierre)
-      addLink(world, { kind: "return", from: giver ? from : null, to, task, round: info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1, fromKey: giver?.key ?? null, toKey: b.key }, instant);
+      addLink(world, { kind: "return", from: giverOf ? from : null, to, task, round: info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1, fromKey: giverOf?.key ?? null, toKey: b.key }, instant);
       log(world, ev, L`${from ?? L`Alguien`} le devuelve ${task ?? L`el trabajo`} a ${to}${reason ? `: ${reason}` : ""}`, "warn", giver ? from : to);
       break;
     }

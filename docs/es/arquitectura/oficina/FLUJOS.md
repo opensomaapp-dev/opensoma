@@ -315,7 +315,10 @@ estaba lejos de su puesto, vuelve a esperar ahí. El otro dice "Respondo…". Co
 varias tareas a la vez), la consulta, su hilo, la videollamada y el «?» son del robot que tiene esa tarea (`actorOf`;
 cada pendiente guarda de qué robot es cada punta: `fromKey` y `toKey`), no del primero de su rol; la copia que espera
 no se desvanece, y cuando le contestan (o le devuelven la tarea) la sigue **ese mismo robot en su puesto**
-(`sameWorker` en `actorFor`), en vez de tomarla el primero que esté libre.
+(`sameWorker` en `actorFor`), en vez de tomarla el primero que esté libre. Una **devolución** sigue a quien la
+corrige de verdad: al empezar el paso de esa tarea, su hilo y su «↺» pasan al puesto del robot que la tomó; y al abrir
+una sesión con historia (donde las copias ya se desvanecieron) queda a nombre de las copias que la trabajaron, no del
+primer robot de cada rol. Si no, el hilo llegaba a un puesto y el robot que corregía estaba sentado en otro.
 **Propuesta:**
 1. Pregunta normal: quien pregunta va al puesto del otro con un globito "?" y la primera línea de la pregunta. El que
    responde gira hacia él; su globito muestra el comienzo de la respuesta. Vuelven a lo suyo. (Casi como hoy.)

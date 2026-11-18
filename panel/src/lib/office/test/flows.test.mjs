@@ -326,6 +326,37 @@ test("copias en paralelo: la consulta sale del puesto de la copia que tiene la t
   assert.equal(pendingLinks(w).find((l) => l.kind === "return").toKey, "dev·2");
 });
 
+test("copias en paralelo: al abrir una sesión con historia, la devolución queda en el puesto del robot que corrige (pasó: el hilo iba a un puesto y el robot estaba en otro)", () => {
+  // Dos dev y dos tester en paralelo; el tester·2 devuelve TASK-2, que es de la copia dev·2
+  const history = [
+    { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" },
+    { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" },
+    { type: "step_finished", step: 1, role: "dev", task: "TASK-1", ok: true },
+    { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true },
+    { type: "step_started", step: 3, role: "tester", tool: "opencode", task: "TASK-1" },
+    { type: "step_started", step: 4, role: "tester", tool: "opencode", task: "TASK-2" },
+    { type: "step_finished", step: 4, role: "tester", task: "TASK-2", ok: true },
+    { type: "handoff", from: "tester", to: "dev", task: "TASK-2", text: "falla una prueba" },
+  ];
+  const w = world();
+  withTask(w, "TASK-1");
+  withTask(w, "TASK-2");
+  // Sin animar, como al abrir el juego con la sesión ya empezada: las copias se desvanecen al terminar su paso
+  for (const e of history) applyEvent(w, { at: at(), ...e }, { instant: true });
+  const link = pendingLinks(w).find((l) => l.kind === "return");
+  assert.deepEqual([link.fromKey, link.toKey], ["tester·2", "dev·2"], "es de las copias que trabajaron esa tarea, aunque ya no estén");
+  // Y si la corrige otro robot del rol (la copia quedó con otra tarea), el hilo se va con él
+  ev(w, { type: "step_started", step: 5, role: "dev", tool: "codex", task: "TASK-3" });
+  assert.equal(actor(w, "dev·2").step, null, "TASK-3 la toma el primero, que estaba libre");
+  actor(w, "dev·2").state = "work";
+  actor(w, "dev·2").task = "TASK-9";
+  w.taskInfo["TASK-2"].holder = null;
+  ev(w, { type: "step_started", step: 6, role: "dev", tool: "codex", task: "TASK-2" });
+  const fixer = w.actors.find((a) => a.step === 6);
+  assert.equal(link.toKey, fixer.key, "el hilo llega al puesto de quien corrige");
+  assert.equal(linkActor(w, link, "to").desk, fixer.desk);
+});
+
 test("le cambiás la herramienta a un agente: va al ascensor y vuelve con otro aspecto; con la del principio, vuelve a ser el de antes", () => {
   const w = world();
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex" });
