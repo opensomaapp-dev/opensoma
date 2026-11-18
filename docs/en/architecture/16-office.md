@@ -243,11 +243,11 @@ which one stays.
   hand) and while someone is there the TV shows an original platform game, drawn with code (`drawTvGame`); with nobody,
   it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
-- **An agent's card** is shown, in the bright office, as **violet glass sheets** (`HoloPane` in `holo.tsx`): three
-  translucent sheets, one in front of the other and slightly turned — who it is, what it does, and its deck with its
-  history — instead of the black and cyan frame (`HoloDialog` with `frame={false}`). The content is the same: the
-  hologram colours come from variables (`--holo-line`…, with the usual cyan if nobody sets them) and the sheets set
-  them to violet (`VIOLET`).
+- **An agent's card** is shown, in the bright office, in **translucent violet glass** (`HoloFrame` and `HoloDialog`
+  with `tone="violeta"`, in `holo.tsx`): the same window as always, but in a lilac that lets the office show through,
+  with white text, instead of the black and cyan glass. The content does not change: the hologram colours come from
+  variables (`--holo-line`…, with the usual cyan if nobody sets them) and the violet frame sets them to lilac
+  (`VIOLET`); the deck cards take their background from `--carta-fondo`, so they are violet glass too.
 - **The camera**: the bright office can always be zoomed and moved, not only with a large team (`cam.free` in
   `camera.ts`, which the screen turns on with the bright style). It starts showing the whole room, with the kitchen up
   to the front tip, and stays where the viewer takes it; it has the same minimap and the same buttons.

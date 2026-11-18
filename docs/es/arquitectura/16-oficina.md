@@ -235,10 +235,11 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
   un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
-- **La ficha de un agente** va, en la oficina clara, en **hojas de vidrio violeta** (`HoloPane` en `holo.tsx`): tres
-  hojas translúcidas, una delante de la otra y apenas giradas — quién es, qué hace, y su mazo con su historial—, en vez
-  del marco negro y cian (`HoloDialog` con `frame={false}`). Lo de adentro es lo mismo: los colores del holograma salen
-  de variables (`--holo-line`…, con el cian de siempre si nadie las pone) y las hojas las ponen en violeta (`VIOLET`).
+- **La ficha de un agente** va, en la oficina clara, en **vidrio violeta translúcido** (`HoloFrame` y `HoloDialog` con
+  `tone="violeta"`, en `holo.tsx`): la misma ventana de siempre, pero de un lila que deja ver la oficina detrás, con
+  las letras blancas, en vez del vidrio negro y cian. Lo de adentro no cambia: los colores del holograma salen de
+  variables (`--holo-line`…, con el cian de siempre si nadie las pone) y el marco violeta las pone en lila (`VIOLET`);
+  las cartas del mazo toman su fondo de `--carta-fondo`, así también van de vidrio violeta.
 - **La cámara**: la oficina clara se puede acercar, alejar y mover siempre, no solo con un equipo grande (`cam.free`
   en `camera.ts`, que la pantalla enciende con el estilo claro). Arranca mostrando la sala entera, con la cocina hasta
   la punta de adelante, y queda donde la lleva quien mira; tiene el mismo minimapa y los mismos botones.

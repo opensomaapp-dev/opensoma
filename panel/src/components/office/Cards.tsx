@@ -275,7 +275,7 @@ function CartaView({ carta, flipped, onFlip }: { carta: Carta; flipped: boolean;
             {carta.sub}
           </span>
           {carta.badge && (
-            <span aria-hidden className="absolute bottom-[26px] right-1 grid size-[30px] place-items-center rounded-full" style={{ background: "#060b16", border: `1px solid ${k.color}` }}>
+            <span aria-hidden className="absolute bottom-[26px] right-1 grid size-[30px] place-items-center rounded-full" style={{ background: "var(--carta-fondo, #060b16)", border: `1px solid ${k.color}` }}>
               {carta.badge}
             </span>
           )}
@@ -303,7 +303,8 @@ const CSS = `
 .oficina-carta-in { transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .oficina-carta-in[data-vuelta] { transform: rotateY(180deg); }
 .oficina-carta-cara { backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 1px solid var(--color);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--color) 22%, #060b16) 0%, #060b16 46%, color-mix(in srgb, var(--color) 12%, #060b16) 100%);
+  /* (el fondo sale de una variable: negro como siempre o, en la ficha violeta, vidrio lila translúcido) */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color) 26%, var(--carta-fondo, #060b16)) 0%, var(--carta-fondo, #060b16) 46%, color-mix(in srgb, var(--color) 14%, var(--carta-fondo, #060b16)) 100%);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 14px color-mix(in srgb, var(--color) 35%, transparent), inset 0 0 18px color-mix(in srgb, var(--color) 12%, transparent); }
 .oficina-carta:focus-visible .oficina-carta-cara { box-shadow: 0 0 0 2px var(--color), 0 0 20px var(--color); }
 .oficina-carta-dorso { transform: rotateY(180deg); }

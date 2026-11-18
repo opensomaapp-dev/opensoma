@@ -15,7 +15,7 @@ import { COLUMNS, columnOf, type Actor, type OfficeWorld } from "@/lib/office/en
 import { looksOf } from "@/lib/office/draw";
 import { RobotAvatar } from "./RobotAvatar";
 import { Mazo } from "./Cards";
-import { HOLO, HOLO_BOX, HoloDialog, HoloPane, VIOLET } from "./holo";
+import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { useOfficeLight } from "@/lib/hooks/office-style";
 import { achievements, type OfficeStats } from "@/lib/office/stats";
 import type { RunCards } from "@/lib/fs/cards-fs";
@@ -80,16 +80,16 @@ export function FichaAgente({
   onOpenTask: (id: string) => void;
   sessionHref: string | null;
 }) {
-  // En la oficina clara la ficha es de hojas de vidrio violeta, sin el marco del holograma
+  // En la oficina clara la ficha es de vidrio violeta translúcido
   const [light] = useOfficeLight();
   return (
     <HoloDialog
-      id={light ? "ficha-capas" : "ficha"}
+      id="ficha"
       open={open && Boolean(actor)}
       onOpenChange={onOpenChange}
       onOpenChangeComplete={(o) => !o && onClosed?.()}
-      width={light ? "w-[min(1180px,calc(100vw-2rem))]" : "w-[min(860px,calc(100vw-2rem))]"}
-      frame={!light}
+      width="w-[min(860px,calc(100vw-2rem))]"
+      tone={light ? "violeta" : "cian"}
     >
       {actor && <Ficha world={world} actor={actor} stats={stats} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} sessionHref={sessionHref} runId={runId} decks={decks} onChanged={() => onOpenChange(false)} />}
     </HoloDialog>
@@ -130,7 +130,6 @@ function Ficha({
   const tasks = Object.keys(world.tasks).filter((id) => world.taskInfo[id]?.workers.includes(actor.role) || world.taskInfo[id]?.role === actor.role);
   const done = tasks.filter((id) => columnOf(world.tasks[id]) === "done").length;
   const feed = world.feed.filter((f) => f.role === actor.role);
-  const [light] = useOfficeLight();
 
   // Las partes de la ficha (las mismas en los dos estilos; cambia cómo se acomodan)
   const whoEl = (
@@ -302,29 +301,6 @@ function Ficha({
       <Link href={sessionHref} className="inline-flex w-fit items-center gap-1 text-meta hover:underline" style={{ color: HOLO.text }}>
         {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
       </Link>
-    );
-
-  // En la oficina clara: tres hojas de vidrio violeta, una delante de la otra y apenas giradas (quién es, qué hace,
-  // y su mazo con su historial)
-  if (light)
-    return (
-      <div className="oficina-holo-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-7 py-8" style={{ perspective: "1700px", ...VIOLET }}>
-        <div className="ficha-capas grid items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)_minmax(0,330px)]">
-          <HoloPane depth={2} className="flex flex-col items-center gap-3 p-5 text-center">
-            {whoEl.props.children}
-          </HoloPane>
-          <HoloPane depth={1} className="flex min-w-0 flex-col gap-4 p-5">
-            {statsEl}
-            {lastEl}
-            {tasksEl}
-            {linkEl}
-          </HoloPane>
-          <HoloPane depth={0} className="flex min-w-0 flex-col gap-4 p-5">
-            {deckEl}
-            {feedEl}
-          </HoloPane>
-        </div>
-      </div>
     );
 
   return (
