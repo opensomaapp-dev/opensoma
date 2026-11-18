@@ -372,3 +372,32 @@ test("F22: un pedido a otra oficina — Vos se lleva el pedido, el puesto dice q
   applyEvent(w2, { at: at(), type: "office_request", request: "R-1", to: "PC-B", role: "dev", text: "algo" }, { instant: true });
   assert.equal(w2.boss.plan.length, 0);
 });
+
+test("la sala no cambia de escena en medio de la sesión: con copias en paralelo sigue con la disposición con la que arrancó", () => {
+  // Un equipo de 11: una sala común. Con tres copias pasaría de 12 puestos, y antes ahí se rearmaba entera por zonas
+  const roles = ["lider", "arq", "d1", "d2", "d3", "d4", "d5", "d6", "tester", "revisor", "pub"].map((id) => ({ id, tool: "codex" }));
+  const w = createWorld({ id: "r1", order: "x", status: "running", roles, tasks: {}, stages: { plan: ["lider", "arq"], close: ["pub"], publish: [] } });
+  assert.equal(w.room.zones, undefined, "arranca sin zonas");
+  const before = { gx: w.room.gx, desks: w.desks.slice(0, 8).map((d) => [d.x, d.y]), board: w.room.board.x, door: w.room.door.x };
+  for (let i = 1; i <= 4; i++) {
+    ev(w, { type: "task", task: `TASK-${i}`, title: "t", status: "pending", role: "d1" });
+    ev(w, { type: "task", task: `TASK-${i}`, status: "running" });
+    ev(w, { type: "step_started", step: i, role: "d1", tool: "codex", task: `TASK-${i}` });
+  }
+  assert.ok(w.desks.length >= 14, `aparecieron copias (${w.desks.length} puestos)`);
+  assert.equal(w.room.zones, undefined, "sigue sin zonas");
+  assert.deepEqual({ gx: w.room.gx, desks: w.desks.slice(0, 8).map((d) => [d.x, d.y]), board: w.room.board.x, door: w.room.door.x }, before, "los puestos, el pizarrón y la puerta no se mueven");
+  assert.equal(w.room.chargers.length, w.desks.length, "cada puesto nuevo tiene su base de carga");
+  // Un equipo que ya arranca grande sigue yendo por zonas
+  const big = createWorld({ id: "r2", order: "x", status: "running", roles: Array.from({ length: 14 }, (_, i) => ({ id: `r${i}`, tool: "codex" })), tasks: {}, stages: { plan: ["r0"], close: ["r13"], publish: [] } });
+  assert.ok(big.room.zones?.length, "el equipo grande arranca por zonas");
+  // Un mundo guardado antes (sin la disposición): al sumar un puesto se queda con la sala que tenía
+  const old = createWorld({ id: "r3", order: "x", status: "running", roles, tasks: {} });
+  delete old.layout;
+  for (let i = 1; i <= 4; i++) {
+    ev(old, { type: "task", task: `TASK-${i}`, title: "t", status: "pending", role: "d1" });
+    ev(old, { type: "task", task: `TASK-${i}`, status: "running" });
+    ev(old, { type: "step_started", step: i, role: "d1", tool: "codex", task: `TASK-${i}` });
+  }
+  assert.equal(old.room.zones, undefined);
+});

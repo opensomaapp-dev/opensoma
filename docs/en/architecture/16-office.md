@@ -5,7 +5,7 @@ Each role is at its workstation, they pass the task's cube, raise their hand whe
 and wait at the door when they ask for approval. You also see the shift change when a tool runs out of quota, the rack
 and the verification's drone, the usage, progress and quality screens, the whiteboard with one card per task, the
 charging bases and the celebration at the end. The room grows with the team and, with a large team, it is laid out by
-zones with a camera that follows the action.
+zones with a camera that follows the action. The layout is decided **when the session starts**, from the team, and does not change afterwards (`OfficeWorld.layout`): if parallel copies show up in the middle, the room stays the same — same columns, same width, board and door in place — and the new workstation takes the next spot (before, past 12 workstations the whole office was rebuilt by zones in front of whoever was watching).
 
 How the person sees it: [guide · Screens](../guide/12-screens.md#the-office) and, on the phone,
 [guide · The app](../guide/09-mobile-app.md). How each thing that happens in a session looks:

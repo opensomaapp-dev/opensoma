@@ -448,6 +448,11 @@ export type OfficeWorld = {
   desks: Desk[];
   /** La sala: crece cuando se suma un puesto. */
   room: Room;
+  /**
+   * La disposición con la que arrancó (`layoutRoom`): no cambia aunque después se sumen puestos. `null` mientras se
+   * arma el equipo al crear el mundo; lo guardado antes no la tiene y se fija con la sala que tenga al sumar un puesto.
+   */
+  layout?: RoomLayout | null;
   /** Estado de cada tarea, para el pizarrón. */
   tasks: Record<string, string>;
   gate: { message: string; role: string | null } | null;
@@ -628,6 +633,8 @@ function packZones(sizes: [string, number][], cols: number) {
 
 /** Desde cuántos puestos la sala se arma por zonas (con menos, entra entera en la pantalla y queda como siempre). */
 export const ZONED_FROM = 13;
+/** La disposición de la sala con la que arrancó la sesión: por zonas o no, cuántas columnas de puestos y su ancho. */
+export type RoomLayout = { zoned: boolean; cols?: number; gx: number };
 
 /**
  * La zona de un rol: planifica, cierra o entrega (las etapas del equipo, `world.stages`), o trabaja en las tareas; los
@@ -667,19 +674,27 @@ const TALK_MS = 8000;
  * pizarrón y tu puerta) hacia adelante, planificación, cada grupo de roles que trabaja en el orden del equipo, y cierre
  * y entrega; cada zona con sus puestos y, detrás, un pasillo con las bases de carga de los suyos. Las zonas chicas van
  * una al lado de la otra y el ancho se elige para que la sala quede lo más cuadrada posible.
+ *
+ * `fixed`: la disposición con la que arrancó la sesión (`OfficeWorld.layout`). Con ella la sala **no cambia de forma**
+ * cuando se suma un puesto en medio de la sesión (una copia en paralelo): sigue siendo por zonas o no, con las mismas
+ * columnas y el mismo ancho; el puesto nuevo va en el lugar que sigue y, si hace falta, la sala crece hacia adelante.
+ * Sin esto, al pasar de `ZONED_FROM` puestos la oficina entera se rearmaba por zonas delante de quien la miraba.
  */
-export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks: { x: number; y: number; seat: Pt }[] } {
+export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): { room: Room; desks: { x: number; y: number; seat: Pt }[]; cols: number } {
   const count = Math.max(1, n);
-  const zoned = Boolean(zoneKeys && n >= ZONED_FROM);
+  const zoned = fixed ? fixed.zoned && Boolean(zoneKeys) : Boolean(zoneKeys && n >= ZONED_FROM);
   // Por zonas: el orden es planificación, los grupos que trabajan (como aparecen en el equipo) y el cierre
   const order = zoned ? [...new Set(zoneKeys)].sort((a, b) => (a === "plan" ? -1 : b === "plan" ? 1 : a === "cierre" ? 1 : b === "cierre" ? -1 : 0)) : [];
   const sizes = order.map((key) => [key, zoneKeys!.filter((k) => k === key).length] as [string, number]);
   // Más ancha que profunda (así entra mejor en la pantalla) y con filas parejas; por zonas, el ancho que deja la sala
   // más cuadrada (las zonas chicas comparten franja: ver `packZones`)
   let cols = count <= 3 ? count : Math.ceil(Math.sqrt(count * 1.5));
-  const rows = Math.ceil(count / cols);
+  let rows = Math.ceil(count / cols);
   cols = Math.ceil(count / rows);
-  if (zoned) {
+  if (fixed?.cols) {
+    cols = fixed.cols;
+    rows = Math.ceil(count / cols);
+  } else if (zoned) {
     let best = Number.POSITIVE_INFINITY;
     for (let c = 4; c <= 16; c++) {
       const w = X0 + c * PITCH.x + 5;
@@ -695,7 +710,8 @@ export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks:
   // atrás y parecen fuera de su base
   // Por zonas, al menos 29: las tres pantallas pasan a la pared derecha, antes del pizarrón (ver más abajo)
   // (20 y no 18, y 31 por zonas: el ascensor va en la pared de atrás, entre los racks y lo que cuelga de ella)
-  const gx = Math.max(20, X0 + cols * PITCH.x + 5, zoned ? 31 : Math.ceil(3 + Math.min(count, ZONED_FROM - 1) * 1.5));
+  // (con la disposición fija, el ancho de cuando arrancó: las bases de carga que no entren van en otra fila)
+  const gx = fixed?.gx ?? Math.max(20, X0 + cols * PITCH.x + 5, zoned ? 31 : Math.ceil(3 + Math.min(count, ZONED_FROM - 1) * 1.5));
   const perRow = Math.floor((gx - 3) / 1.5);
   /** Una fila de puestos en `y`, centrada si no está llena. */
   const row = (y: number, inRow: number, c: number) => {
@@ -808,7 +824,7 @@ export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks:
     rack: { x: 1.8, y: 1.8 },
   };
   if (zones) room.zones = zones;
-  return { room, desks };
+  return { room, desks, cols };
 }
 
 // ── Caminos ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -966,6 +982,7 @@ export function createWorld(run: OfficeRunInput): OfficeWorld {
     actors: [],
     desks: [],
     room: layoutRoom(0).room,
+    layout: null,
     tasks: {},
     gate: null,
     questions: 0,
@@ -995,11 +1012,15 @@ export function createWorld(run: OfficeRunInput): OfficeWorld {
     version: 0,
   };
   Object.assign(world.boss, bossDoorway(world));
+  forming = null;
   for (const r of run.roles ?? []) {
     const a = ensureActor(world, r.id);
     a.tool = r.tool ?? null;
     a.model = r.model ?? null;
   }
+  // El equipo ya está: la sala queda con esta disposición aunque después aparezcan copias en paralelo
+  world.layout = forming ?? { zoned: Boolean(world.room.zones), gx: world.room.gx };
+  forming = null;
   syncRun(world, run);
   return world;
 }
@@ -1033,11 +1054,18 @@ export function syncRun(world: OfficeWorld, run: OfficeRunInput) {
   world.version++;
 }
 
+/** La disposición que va tomando la sala mientras `createWorld` suma al equipo (ver `addDesk`). */
+let forming: RoomLayout | null = null;
+
 function addDesk(world: OfficeWorld, owner: string): number {
   world.desks.push({ x: 0, y: 0, seat: { x: 0, y: 0 }, owner });
   // La zona de cada puesto (equipos grandes): la del rol de su dueño (una copia en paralelo, «rol·2», la de su rol)
   const keys = world.desks.map((d) => zoneKeyOf(world.stages, (d.owner ?? "").split("·")[0]));
-  const { room, desks } = layoutRoom(world.desks.length, keys);
+  // Un mundo guardado antes de que existiera la disposición fija: se queda con la sala que ya tiene
+  if (world.layout === undefined) world.layout = { zoned: Boolean(world.room.zones), gx: world.room.gx };
+  const { room, desks, cols } = layoutRoom(world.desks.length, keys, world.layout ?? undefined);
+  // Mientras se arma el equipo (`createWorld`), la sala toma la forma que le corresponde: se anota para fijarla al terminar
+  if (world.layout === null) forming = { zoned: Boolean(room.zones), cols, gx: room.gx };
   world.room = room;
   world.desks.forEach((d, i) => Object.assign(d, desks[i]));
   // Los que estaban sentados siguen en su silla (el escritorio pudo moverse al sumarse otro)

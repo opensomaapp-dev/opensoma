@@ -5,7 +5,7 @@ isométrico. Cada rol está en su puesto, se pasan el cubo de la tarea, levantan
 la persona y esperan en la puerta cuando piden aprobación. También se ven el cambio de turno cuando una herramienta se
 queda sin cupo, el rack y el dron de la verificación, las pantallas de consumo, avance y calidad, el pizarrón con una
 tarjeta por tarea, las bases de carga y el festejo al terminar. La sala crece con el equipo y, con un equipo grande, se
-arma por zonas con una cámara que sigue la acción.
+arma por zonas con una cámara que sigue la acción. La disposición se decide **al arrancar la sesión**, con el equipo, y no cambia después (`OfficeWorld.layout`): si en el medio aparecen copias en paralelo, la sala sigue igual —mismas columnas, mismo ancho, pizarrón y puerta en su lugar— y el puesto nuevo va en el lugar que sigue (antes, al pasar de 12 puestos, la oficina entera se rearmaba por zonas delante de quien la miraba).
 
 Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina) y, en el celular,
 [guía · La app](../guia/09-celular-app.md). Cómo se ve cada cosa que pasa en una sesión:
