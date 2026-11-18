@@ -5,7 +5,7 @@
  * píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { deliveryPose, type Delivery, boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { deliveryPose, hueRgb, type Delivery, type VosLook, boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
@@ -687,7 +687,7 @@ export type RoomShot = { canvas: HTMLCanvasElement; ox: number; oy: number; s: n
  * Dibuja la oficina de `world` en su lienzo aparte, con unos `px` píxeles por cada píxel del juego (lo justo para
  * que, pegada en su ala, se vea nítida). Es la sala entera, con sus paredes, sus puestos y su equipo, sin fondo.
  */
-export function renderRoom(shot: RoomShot | null, world: OfficeWorld, art: Art | null, px: number): RoomShot {
+export function renderRoom(shot: RoomShot | null, world: OfficeWorld, art: Art | null, px: number, vos: VosLook | null = null): RoomShot {
   const b = roomBounds(world);
   const cw = Math.max(8, Math.ceil((b.maxX - b.minX) * px));
   const ch = Math.max(8, Math.ceil((b.maxY - b.minY) * px));
@@ -701,7 +701,7 @@ export function renderRoom(shot: RoomShot | null, world: OfficeWorld, art: Art |
   if (!ctx) return out;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
-  drawOffice(ctx, world, cw, ch, { art, compact: true, bare: true });
+  drawOffice(ctx, world, cw, ch, { art, compact: true, bare: true, vos });
   const v = viewFor(world, cw, ch);
   return { ...out, ox: v.ox, oy: v.oy, s: v.s };
 }
@@ -720,14 +720,14 @@ function path(ctx: Ctx, pts: Point[]) {
 }
 
 /** Un dibujo de la hoja de Vos, achicado, con el centro de su base en `p`. */
-function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, p: Point, scale: number) {
+function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, p: Point, scale: number, suit: number | null = null) {
   const sheet = art.atlas.robots[name];
   if (!sheet) return false;
   const row = sheet.filas.includes(f.row) ? f.row : 1;
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.scale(scale, scale);
-  const ok = robot(ctx, art, name, { ...f, row }, 0, 0, 0);
+  const ok = robot(ctx, art, name, { ...f, row }, 0, 0, 0, suit);
   ctx.restore();
   return ok;
 }
@@ -1006,6 +1006,9 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const job = state.errand ?? null;
   // A qué altura de la persona va el cubo que lleva (píxeles del juego sobre sus pies)
   const overHead = 36 * small;
+  // Cada oficina, con su color: el traje de su Vos y su cartel (sin color, el azul y el ámbar de siempre)
+  const suitOf = (i: number) => offices[i]?.hue ?? null;
+  const colorOf = (i: number, alpha: number) => `rgba(${suitOf(i) === null ? AMBER : hueRgb(suitOf(i)!)}, ${alpha})`;
   const drawPerson = (i: number) => {
     const p = state.people[i];
     if (!art || !p) return;
@@ -1014,8 +1017,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const row = p.walking ? (p.back ? 3 : 2) : 1;
     const col = p.walking ? Math.floor(t / 140) % 4 : Math.floor(t / 500) % 4;
     const flip = p.walking ? (p.back ? !p.flip : p.flip) : false;
-    // (sin cambiarle el color: girar los tonos de una persona le deja la piel verde; se la reconoce por su cartel)
-    sprite(ctx, art, "vos-hoja", { row, col, flip }, at, small);
+    // (solo el traje, del color de su oficina: girar todos los tonos de una persona le deja la piel verde)
+    sprite(ctx, art, "vos-hoja", { row, col, flip }, at, small, suitOf(i));
     if (job?.office === i && job.carrying && !job.done) carriedCube(ctx, a, { x: at.x, y: at.y - overHead }, t);
   };
 
@@ -1027,7 +1030,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       if (drawn.has(i) || state.people[i].pos.y <= y) continue;
       drawn.add(i);
       drawPerson(i);
-      if (offices[i]) tag(ctx, offices[i].person, project(a, { ...state.people[i].pos, z: state.people[i].pos.z + 2.6 }), `rgba(${AMBER}, 0.9)`);
+      if (offices[i]) tag(ctx, offices[i].person, project(a, { ...state.people[i].pos, z: state.people[i].pos.z + 2.6 }), colorOf(i, 0.9));
     }
   };
   if (view.fronts?.length) drawFronts(ctx, a, view.fronts, view.hoverFront ?? null, t, job && !job.done ? { id: job.front, gone: job.carrying } : null, walkersBehind);
@@ -1132,7 +1135,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     if (c.rider !== null && art && seen > 0) {
       ctx.globalAlpha = seen;
       const feet = project(a, { ...base, z: c.z + 0.1 });
-      sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, feet, small);
+      sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, feet, small, suitOf(c.rider));
       if (job?.office === c.rider && job.carrying && !job.done) carriedCube(ctx, a, { x: feet.x, y: feet.y - overHead }, t);
       ctx.globalAlpha = 1;
     }
@@ -1149,7 +1152,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       ctx.lineWidth = 0.6;
       ctx.stroke();
     }
-    if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
+    if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), colorOf(c.rider, 0.9));
   });
 
   // Las entregas entre oficinas: quien le lleva a otra oficina lo que le pidió. Va con el cubo en alto (a la ida), por
@@ -1168,17 +1171,17 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
         [-r, r],
       ].map(([dx, dy]) => project(a, { x: pose.pos.x + dx, y: pose.pos.y + dy, z: pose.pos.z + 0.05 }));
       path(ctx, corners);
-      ctx.fillStyle = `rgba(${AMBER}, 0.35)`;
+      ctx.fillStyle = colorOf(d.from, 0.35);
       ctx.fill();
-      ctx.strokeStyle = `rgba(${AMBER}, 0.95)`;
+      ctx.strokeStyle = colorOf(d.from, 0.95);
       ctx.lineWidth = 0.8;
       ctx.stroke();
     } else shadow(ctx, at, 6 * small);
     const row = pose.walking ? (pose.back ? 3 : 2) : pose.giving ? 4 : 1;
     const col = pose.walking ? Math.floor(t / 110) % 4 : Math.floor(t / 400) % 4;
-    sprite(ctx, art, "vos-hoja", { row, col, flip: pose.walking ? (pose.back ? !pose.flip : pose.flip) : false }, at, small);
+    sprite(ctx, art, "vos-hoja", { row, col, flip: pose.walking ? (pose.back ? !pose.flip : pose.flip) : false }, at, small, suitOf(d.from));
     if (pose.carrying) carriedCube(ctx, a, { x: at.x, y: at.y - overHead }, t);
-    if (offices[d.from]) tag(ctx, offices[d.from].person, project(a, { ...pose.pos, z: pose.pos.z + 2.6 }), `rgba(${AMBER}, 0.95)`);
+    if (offices[d.from]) tag(ctx, offices[d.from].person, project(a, { ...pose.pos, z: pose.pos.z + 2.6 }), colorOf(d.from, 0.95));
     // Al entregar: un destello en el ala que lo recibe
     if (pose.giving) {
       for (const f of officeFaces(a, d.to)) {

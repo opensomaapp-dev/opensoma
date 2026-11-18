@@ -289,7 +289,7 @@ export function BuildingScene({
         const i = stale >= 0 ? stale : turn++ % all.length;
         const w = all[i];
         if (w) {
-          shots[i] = renderRoom(shots[i], w, arts.office, stale >= 0 ? px : (drawnAt[i] ?? px));
+          shots[i] = renderRoom(shots[i], w, arts.office, stale >= 0 ? px : (drawnAt[i] ?? px), { hue: live.current.offices[i]?.hue ?? null });
           drawnAt[i] = stale >= 0 ? px : (drawnAt[i] ?? px);
           lastRoom = now;
         }

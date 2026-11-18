@@ -100,7 +100,13 @@ Cuando un proyecto se trabaja en varias oficinas (una por PC), el juego las mues
 dos oficinas por piso**: un ala a cada lado, y el hall con los ascensores en el medio (así es ancho y aprovecha la
 pantalla, en vez de una torre). En cada ala se ve **su oficina de verdad** (la misma sala de la pantalla Oficina, viva, con sus
 puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el frente suben y bajan tres ascensores con
-la persona de cada oficina, con su nombre. Un piso que espera a una persona late en ámbar; uno sin conexión queda a
+la persona de cada oficina, con su cartel. **Cada oficina tiene su color**: el Vos de cada una lleva el traje de ese
+color y su cartel dice su equipo por defecto («Backend Java»; sin equipo, el nombre de su PC), en el edificio (cuando
+camina, viaja en el ascensor o cruza a entregar un pedido) y **dentro de su sala**, donde además lleva un aro de ese
+color a los pies; así se sabe de quién es cada Vos, que si no son todos iguales. El color sale del nombre de la PC
+(`officeHues` en `building.ts`), por eso es el mismo en todas las PCs y en el celular sin ponerse de acuerdo; solo se
+pinta el azul del traje (`dyeSuit` en `sprites.ts`: la piel, el pelo y la tablet quedan igual). Con una sola oficina
+no hay nada que distinguir y Vos queda como siempre. Un piso que espera a una persona late en ámbar; uno sin conexión queda a
 oscuras. Del ascensor, cada persona cruza el hall hasta su ala; en la planta
 baja entra y sale por dentro del edificio, sin pisar la vereda. Al pasar por una oficina aparece su cartel (de quién es,
 cuántos trabajan, si te espera) y tocándola se entra; con el teclado, cada oficina es un botón. Ocupa toda la

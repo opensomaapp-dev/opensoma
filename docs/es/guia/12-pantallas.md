@@ -296,7 +296,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
 - **Con el proyecto en dos o más PCs**, la Oficina arranca en ese edificio con las oficinas de verdad, una por PC,
-  y los frentes del proyecto en la vereda para lanzarlos desde ahí. Está explicado en
+  y los frentes del proyecto en la vereda para lanzarlos desde ahí. Cada oficina tiene **su color**: su Vos lleva el
+  traje de ese color y un cartel con su equipo («Backend Java»), en el edificio y dentro de su oficina, así sabés de
+  quién es el que cruza a entregar un pedido; el mismo color marca su piso en Pisos y se ve igual en el celular. Está explicado en
   [16 · Vincular tus PCs](16-vincular-pcs.md).
 
 ### Ventanas

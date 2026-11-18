@@ -226,7 +226,7 @@ export default function Edificio({
         const w = all[i];
         if (w) {
           if (stale >= 0) drawnAt[i] = px;
-          shots[i] = renderRoom(shots[i] ?? null, w, arts.office, drawnAt[i] ?? px);
+          shots[i] = renderRoom(shots[i] ?? null, w, arts.office, drawnAt[i] ?? px, { hue: live.current.offices[i]?.hue ?? null });
           lastRoom = now;
         }
       }

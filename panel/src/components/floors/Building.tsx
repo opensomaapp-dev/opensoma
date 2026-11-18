@@ -8,7 +8,7 @@ import { RunStatusBadge } from "@/components/runs/run-parts";
 import { createWorld } from "@/lib/office/engine";
 import type { BuildingLevel } from "@/lib/floors-building";
 import { cn } from "@/lib/utils";
-import { teamTitle } from "@/lib/floor-names";
+import { floorColor, teamTitle } from "@/lib/floor-names";
 import type { RunStatus } from "@/types/run";
 import { tr } from "@/i18n/text";
 
@@ -114,6 +114,8 @@ function Floor({ level: l }: { level: BuildingLevel }) {
       <div className="flex flex-col justify-center gap-0.5 px-3 py-2" style={{ borderRight: `1px solid ${C.soft}`, background: "rgba(62,230,240,0.03)" }}>
         <span className="text-[26px] font-semibold leading-7 tabular-nums" style={{ color: lit ? C.text : C.muted, textShadow: lit ? "0 0 12px rgba(62,230,240,.6)" : undefined }}>
           {l.number}
+          {/* El color de esta oficina: el del traje de su Vos en la Oficina */}
+          {floorColor(l.name, l.mine) ? <span className="ml-1.5 inline-block size-2 rounded-full align-middle" style={{ background: floorColor(l.name, l.mine)! }} title={tr("El color de esta oficina: el del traje de su Vos")} aria-hidden /> : null}
         </span>
         {/* Por lo que hace (su equipo por defecto) y, debajo, su nombre de red */}
         {l.team ? (

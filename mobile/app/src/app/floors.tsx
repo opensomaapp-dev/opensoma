@@ -6,9 +6,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
-import { pcStatus, request, teamTitle } from '@/lib/api';
-import type { ProjectOverview } from '@/lib/dashboard';
-import { boardSummary, buildLevels, pickProject, pulseSummary, quotaText, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
+import { teamTitle } from '@/lib/api';
+import { boardSummary, buildLevels, pickProject, pulseSummary, quotaText, spentText, tokensText, versionsOf, type Board, type Level } from '@/lib/floors';
+import { loadFloorSources, officeColor, officeLook, rememberOfficeLooks } from '@/lib/office-colors';
 import Edificio from '@/office/building';
 import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { OfficeRequests } from '@/components/office-requests';
@@ -29,8 +29,6 @@ import { usePoll } from '@/lib/use-poll';
  *
  * Etapa 1 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md).
  */
-type Summary = { items?: ProjectOverview[]; salud?: { version?: string | null; sinCupo?: Record<string, number> | null } };
-
 const STATE: Record<Level['state'], { label: string; tone: Tone }> = {
   offline: { label: 'Sin conexión', tone: 'neutral' },
   waiting: { label: 'Te espera', tone: 'warn' },
@@ -43,23 +41,7 @@ export default function Pisos() {
   const { api, link, links, project, switchPc } = useSession();
 
   // Cada PC vinculada: si está conectada y el resumen de sus proyectos (las que no contestan quedan con su motivo)
-  const floors = usePoll(
-    () =>
-      Promise.all(
-        links.map(async (l): Promise<FloorSource> => {
-          const base = { pc: l.pc, name: l.pcNombre ?? 'PC' };
-          try {
-            const st = await pcStatus(l);
-            if (!st.enLinea) return { ...base, name: st.pc ?? base.name, online: false, items: null };
-            const s = await request<Summary>(l, 'GET', '/api/mobile/summary');
-            return { ...base, name: st.pc ?? base.name, online: true, items: s.items ?? [], health: s.salud ?? null };
-          } catch (err) {
-            return { ...base, online: false, items: null, error: err instanceof Error ? err.message : String(err) };
-          }
-        }),
-      ),
-    20_000,
-  );
+  const floors = usePoll(() => loadFloorSources(links), 20_000);
   // El tablero del proyecto (lo comparten todas las PCs por el repositorio: alcanza con leerlo de una)
   const board = usePoll(() => api<Board>('GET', '/api/shared-board'), 30_000);
   // Las consultas sin responder de esa PC: un pedido a otra oficina puede ir atado a una
@@ -72,11 +54,13 @@ export default function Pisos() {
   const pulse = pulseSummary(board.data ?? null);
   const versions = versionsOf(levels);
   const withProject = levels.filter((l) => l.project);
+  // El color de cada oficina (el traje de su Vos, su cartel, su punto en la lista): el mismo que en las PCs
+  rememberOfficeLooks(levels);
 
   // El edificio del juego: las PCs que tienen el proyecto, la que se mira primero y las demás por nombre (siempre en
   // el mismo lugar), y los frentes del tablero para la planta baja (primero los que se pueden empezar)
   // (la lista se arma de nuevo en cada lectura: para no rehacer el edificio, se mira solo lo que la cambia)
-  const changes = JSON.stringify(withProject.map((l) => [l.pc, l.name, l.state, l.sessions[0]?.id, l.sessions[0]?.status, l.sessions[0]?.working.map((w) => w.role), l.sessions[0]?.roles?.map((r) => r.id), l.tasks[0]?.id]));
+  const changes = JSON.stringify(withProject.map((l) => [l.pc, l.name, l.team, l.state, l.sessions[0]?.id, l.sessions[0]?.status, l.sessions[0]?.working.map((w) => w.role), l.sessions[0]?.roles?.map((r) => r.id), l.tasks[0]?.id]));
   const inBuilding = useMemo(() => {
     const mineFirst = withProject.filter((l) => l.pc === link?.pc);
     const rest = withProject.filter((l) => l.pc !== link?.pc).sort((a, b) => a.name.localeCompare(b.name));
@@ -91,7 +75,9 @@ export default function Pisos() {
         return {
           key: l.pc,
           name: l.name,
-          person: l.name,
+          // El cartel de su Vos (su equipo por defecto, que dice qué hace) y su color
+          person: officeLook(l.pc)?.label ?? l.name,
+          hue: officeLook(l.pc)?.hue ?? null,
           mine: l.pc === link?.pc,
           offline: l.state === 'offline',
           team: {
@@ -388,6 +374,8 @@ function Floor({ level, active, onPress }: { level: Level; active: boolean; onPr
           <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: C.glassStrong, borderWidth: 1, borderColor: active ? C.cyan : C.glassBorder, alignItems: 'center', justifyContent: 'center' }}>
             <T style={{ fontWeight: '800', fontSize: 13 }}>{level.number}</T>
           </View>
+          {/* El color de esta oficina: el del traje de su Vos en la Oficina y en el edificio */}
+          {officeColor(level.pc) ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: officeColor(level.pc)! }} /> : null}
           {/* Por lo que hace (su equipo por defecto) y, más chico, su nombre de red */}
           <View style={{ flexShrink: 1 }}>
             <T style={{ fontWeight: '800' }} numberOfLines={1}>

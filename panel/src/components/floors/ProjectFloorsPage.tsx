@@ -20,7 +20,7 @@ import { Costs } from "./Costs";
 import { Requests } from "./Requests";
 import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
-import { floorLabel, rememberFloorTeams, teamTitle } from "@/lib/floor-names";
+import { floorLabel, rememberFloorColors, rememberFloorTeams, teamTitle } from "@/lib/floor-names";
 import { quotaOf, type FloorQuota } from "@/lib/floors-quota";
 import { readOtherFloors as readOthers } from "@/lib/hooks/use-project-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
@@ -121,6 +121,11 @@ export function ProjectFloorsPage() {
   // El equipo por defecto de cada PC, para nombrarlas en todas las secciones (`floorLabel`). Esta PC figura en el
   // tablero con su nombre de red
   rememberFloorTeams([...summary.withProject, ...summary.others].map((r) => ({ name: r.pc === null ? (board.data?.floor ?? null) : r.name, team: r.team })));
+  // Y su color, el del traje de su Vos en la Oficina y en el edificio (entre las PCs que tienen este proyecto)
+  rememberFloorColors(
+    summary.withProject.map((r) => (r.pc === null ? (board.data?.floor ?? r.name) : r.name)),
+    board.data?.floor ?? null,
+  );
   const t = summary.totals;
   const otherCount = others.data?.floors.length ?? 0;
   const tasks = board.data?.shared ? board.data.tasks : [];

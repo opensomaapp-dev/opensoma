@@ -6,6 +6,7 @@
  * Todo se dibuja en "píxeles de arte" (una baldosa del piso mide 32 × 16): `draw.ts` ya dejó el lienzo escalado.
  */
 import type { Actor, OfficeWorld } from "./engine";
+import type { VosLook } from "./building";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Atlas = {
@@ -237,17 +238,60 @@ export function shiftHue(data: Uint8ClampedArray | Uint8Array, deg: number) {
   }
 }
 
+// ── El traje de Vos, del color de su oficina ───────────────────────────────────────────────────────────────────
+// En un proyecto con varias oficinas (una por PC), el Vos de cada una lleva el traje del color de la suya: así se
+// sabe de quién es cuando cruza el edificio, y es el mismo adentro de su sala. Solo se cambia el azul del traje: la
+// piel, el pelo, la camisa y la pantalla de la tablet quedan igual (girar todos los tonos le deja la piel verde).
+
+let mine: VosLook | null = null;
+/** El Vos de esta PC (lo anota la pantalla que conoce las oficinas del proyecto): así se dibuja en toda sala que no diga otra cosa. */
+export function setMyVos(look: VosLook | null) {
+  mine = look;
+}
+export function myVos(): VosLook | null {
+  return mine;
+}
+
+/** Pinta el traje (los azules oscuros de la hoja de Vos) con el tono `hue` (0 a 360), un poco más claro para que se note de lejos. */
+export function dyeSuit(data: Uint8ClampedArray | Uint8Array, hue: number) {
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const r = data[i] / 255;
+    const g = data[i + 1] / 255;
+    const b = data[i + 2] / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    let l = (max + min) / 2;
+    // Lo casi negro y lo claro (la camisa, los brillos) no son traje; el pelo, azulado pero apagado, tampoco
+    if (d < 0.06 || l < 0.12 || l > 0.5) continue;
+    const sat = d / (1 - Math.abs(2 * l - 1));
+    if (sat < 0.55) continue;
+    const h0 = (((max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60) + 360) % 360;
+    // Solo el azul marino del traje (la pantalla de la tablet es celeste: queda afuera)
+    if (h0 < 203 || h0 > 245) continue;
+    l = Math.min(0.62, l * 1.5 + 0.03);
+    const c = (1 - Math.abs(2 * l - 1)) * Math.min(0.75, sat + 0.1);
+    const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const m = l - c / 2;
+    const [r1, g1, b1] = hue < 60 ? [c, x, 0] : hue < 120 ? [x, c, 0] : hue < 180 ? [0, c, x] : hue < 240 ? [0, x, c] : hue < 300 ? [x, 0, c] : [c, 0, x];
+    data[i] = Math.round((r1 + m) * 255);
+    data[i + 1] = Math.round((g1 + m) * 255);
+    data[i + 2] = Math.round((b1 + m) * 255);
+  }
+}
+
 /** Hojas de robot ya recoloreadas (se arman una vez por modelo y variante, la primera vez que se dibujan). */
 const tinted = new WeakMap<Art, Map<string, HTMLCanvasElement | null>>();
 
 /** La hoja del robot con su variante de color: el atlas (variante 0) o una copia recoloreada; `null` si no se pudo. */
-function sheetOf(art: Art, name: string, variant: number): { src: CanvasImageSource; x: number; y: number } | null {
+function sheetOf(art: Art, name: string, variant: number, suit: number | null = null): { src: CanvasImageSource; x: number; y: number } | null {
   const s = art.atlas.robots[name];
   const deg = VARIANT_HUES[variant % VARIANT_HUES.length];
-  if (!deg) return { src: art.img, x: s.x, y: s.y };
+  if (!deg && suit === null) return { src: art.img, x: s.x, y: s.y };
   let cache = tinted.get(art);
   if (!cache) tinted.set(art, (cache = new Map()));
-  const key = `${name}:${deg}`;
+  const key = `${name}:${deg}:${suit ?? ""}`;
   if (!cache.has(key)) {
     let canvas: HTMLCanvasElement | null = null;
     try {
@@ -259,6 +303,7 @@ function sheetOf(art: Art, name: string, variant: number): { src: CanvasImageSou
         g.drawImage(art.img, s.x, s.y, s.w, s.h, 0, 0, s.w, s.h);
         const im = g.getImageData(0, 0, s.w, s.h);
         shiftHue(im.data, deg);
+        if (suit !== null) dyeSuit(im.data, suit);
         g.putImageData(im, 0, 0);
       } else canvas = null;
     } catch {
@@ -273,12 +318,12 @@ function sheetOf(art: Art, name: string, variant: number): { src: CanvasImageSou
 
 /**
  * Dibuja el robot con el centro de su base en (x, y); `variant`: la vuelta de modelos (0 = su color original, 1 en
- * adelante = otro color). Devuelve `false` si no está.
+ * adelante = otro color); `suit`: para Vos, el tono del traje de su oficina (`dyeSuit`). Devuelve `false` si no está.
  */
-export function robot(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, x: number, y: number, variant = 0): boolean {
+export function robot(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, x: number, y: number, variant = 0, suit: number | null = null): boolean {
   const s = art.atlas.robots[name];
   if (!s) return false;
-  const sheet = sheetOf(art, name, variant);
+  const sheet = sheetOf(art, name, variant, suit);
   if (!sheet) return false;
   const k = scaleOf(art);
   const [CW, CH] = s.celda ?? CELL;

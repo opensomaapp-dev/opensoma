@@ -103,7 +103,13 @@ When a project is worked on from several offices (one per PC), the game shows th
 offices per floor**: a wing on each side, and the hall with the lifts in the middle (so it is wide and uses the
 screen, instead of a tower). Each wing shows **its real office** (the same room as the Office screen, alive, with its workstations,
 its board and its team working, at half size), and on the front three lifts go up and down with each office's person,
-with their name. A floor waiting for a person pulses amber; an offline one stays dark. From the lift, each person
+with their sign. **Each office has its colour**: each one's You wears a suit of that colour and their sign says its
+default team ("Backend Java"; without a team, the PC's name), in the building (walking, riding the lift or crossing to
+deliver a request) and **inside its room**, where they also get a ring of that colour at their feet; that is how you
+tell whose each You is, since otherwise they all look the same. The colour comes from the PC's name (`officeHues` in
+`building.ts`), so it is the same on every PC and on the phone without them agreeing on it; only the blue of the suit
+is painted (`dyeSuit` in `sprites.ts`: skin, hair and tablet stay the same). With a single office there is nothing to
+tell apart and You stays as always. A floor waiting for a person pulses amber; an offline one stays dark. From the lift, each person
 crosses the hall to their wing; on the ground floor they get in and out
 from inside the building, without stepping on the pavement. Hovering an office shows its sign (whose it is, how many are
 working, whether it is waiting for you) and clicking it goes in; with the keyboard, each office is a button. It fills the whole screen; the wheel zooms, dragging moves

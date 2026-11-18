@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from '@/components/ui';
 import { useSession } from '@/lib/session';
+import { loadOfficeLooks, officeLook } from '@/lib/office-colors';
 import { usePoll } from '@/lib/use-poll';
 import Escena from '@/office/scene';
 import { HOLO, HoloBox, HoloModal, HoloText, TONE_COLOR } from '@/office/holo';
@@ -57,7 +58,23 @@ const title = (order: string) => order.split('\n')[0].slice(0, 90) || 'Sesión';
  */
 export default function Oficina() {
   const params = useLocalSearchParams<{ run?: string }>();
-  const { api } = useSession();
+  const { api, link, links, project } = useSession();
+  // El Vos de esta oficina (con el proyecto en varias PCs): el color de su traje y su cartel, los mismos que en el
+  // edificio. Si Pisos ya leyó las PCs, sale de ahí; si no, se leen una vez
+  const [, looksRead] = useState(0);
+  const vos = officeLook(link?.pc);
+  useEffect(() => {
+    const pc = link?.pc;
+    if (!pc || officeLook(pc) || links.length < 2) return;
+    let alive = true;
+    void loadOfficeLooks(links, pc, project?.id ?? null)
+      .then(() => alive && looksRead((n) => n + 1))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link?.pc, links.length, project?.id]);
   const insets = useSafeAreaInsets();
   const runs = usePoll(async () => {
     const d = await api<{ items?: RunItem[] }>('GET', '/api/runs');
@@ -204,6 +221,7 @@ export default function Oficina() {
       <View style={StyleSheet.absoluteFill}>
         <Escena
           source={source}
+          vos={vos}
           obs={obs.data ?? null}
           decks={deckNames}
           chatting={chatting}

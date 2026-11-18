@@ -29,7 +29,7 @@ import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
 import type { BuildingFront, BuildingOffice } from "@/lib/office/building";
 import { useProjectBuilding } from "@/lib/hooks/use-project-building";
-import { floorLabel, rememberFloorTeams } from "@/lib/floor-names";
+import { floorHue, floorLabel, rememberFloorColors, rememberFloorTeams, teamTitle, vosOf } from "@/lib/floor-names";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { startRun } from "@/lib/api/runs";
 import { projectTaskOrder } from "@/lib/project-task-order";
@@ -131,6 +131,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const project = useProjectBuilding();
   // El equipo por defecto de cada PC, para nombrarlas (`floorLabel`): en el selector de piso y en los pedidos
   rememberFloorTeams([...project.summary.withProject, ...project.summary.others].map((r) => ({ name: r.pc === null ? project.myFloor : r.name, team: r.team })));
+  // Y su color (el traje de su Vos, su cartel): entre las PCs que tienen este proyecto. Esta PC va con su nombre de red
+  const myFloor = project.myFloor;
+  rememberFloorColors(project.levels.map((l) => (l.mine ? (myFloor ?? l.name) : l.name)), myFloor);
   const [inBuilding, setInBuilding] = useState(!initialRun && !initialPiso);
   const [frontOpen, setFrontOpen] = useState<string | null>(null);
   const realLevels = useMemo(() => {
@@ -147,7 +150,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       realLevels.map((l) => ({
         key: l.key,
         name: l.name,
-        person: l.name,
+        // El cartel de su Vos: su equipo por defecto («Backend Java»), que dice qué hace; sin equipo, el nombre de su PC
+        person: l.team ? teamTitle(l.team) : l.name,
+        hue: floorHue(l.mine ? (myFloor ?? l.name) : l.name),
         mine: l.mine,
         offline: l.state === "offline",
         team: {
@@ -161,7 +166,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
           front: l.projectTask,
         },
       })),
-    [realLevels],
+    [realLevels, myFloor],
   );
   // Los frentes del tablero del proyecto, para la planta baja: primero los que se pueden empezar
   const fronts = useMemo<BuildingFront[]>(() => {
@@ -736,6 +741,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             stats={stats}
             selected={selectedActor?.key ?? null}
             onPick={pick}
+            vos={effective === "demo" ? null : pisoActual ? vosOf(pisoActual.nombre) : undefined}
             label={tr("Oficina de la sesión {title}", { title: world.title })} />
         ) : (
           <Cargando label={runsQ.isLoading ? tr("Buscando sesiones") : tr("Abriendo la oficina")} waiting={office.waiting} />

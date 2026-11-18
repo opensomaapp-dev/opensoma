@@ -10,7 +10,8 @@
  * de los puestos, papelitos) siempre va con código encima.
  */
 import { L, gameLocale, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
-import { bossRow, frameOf, frameSource, hasPiece, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
+import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
+import { hueRgb, type VosLook } from "./building";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { drawWorkstation, type DeskCall } from "./desk";
 import { camOf, camView, visibleRect } from "./camera";
@@ -189,10 +190,12 @@ export function drawOffice(
   cw: number,
   ch: number,
   /** `bare`: solo la sala, sin lo que tiñe el lienzo entero (la luz de ambiente, el velo de pausa, el encendido): para pegarla en un piso del edificio. */
-  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null; bare?: boolean } = {},
+  /** `vos`: el Vos de la oficina que se dibuja (el color de su traje y su cartel); sin decirlo, el de esta PC (`setMyVos`). */
+  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null; bare?: boolean; vos?: VosLook | null } = {},
 ) {
   const t = world.t;
   const art = opts.art ?? null;
+  const vos = opts.vos === undefined ? myVos() : opts.vos;
   const view = viewFor(world, cw, ch);
   const { gx, gy } = world.room;
   // Con la cámara (equipos grandes), los puestos y los robots que quedan fuera de cuadro no se dibujan
@@ -250,7 +253,7 @@ export function drawOffice(
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
   if (bossVisible(world)) {
     const v = { x: world.boss.x, y: world.boss.y };
-    items.push({ depth: v.x + v.y, draw: () => drawBoss(ctx, art, world, v, t) });
+    items.push({ depth: v.x + v.y, draw: () => drawBoss(ctx, art, world, v, t, vos?.hue ?? null) });
   }
   for (const a of world.actors) {
     if (!seen(a.x, a.y)) continue;
@@ -288,7 +291,7 @@ export function drawOffice(
     ctx.fillStyle = "rgba(5, 8, 14, 0.35)";
     ctx.fillRect(0, 0, cw, ch);
   }
-  drawLabels(ctx, world, view, cw, ch, t, opts.compact);
+  drawLabels(ctx, world, view, cw, ch, t, opts.compact, opts.bare ? null : vos);
   if (opts.bare) return;
   // Las luces se encienden de atrás hacia adelante (al abrir y al retomar, F0)
   const k = (t - world.entrance) / ENTRANCE_MS;
@@ -1620,7 +1623,7 @@ function vosEnElSillon(world: OfficeWorld, art: Art | null): boolean {
   return Boolean(b.lounge?.seated && !b.path.length && hasPiece(art, "sofa-vos-1"));
 }
 
-function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: number) {
+function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: number, suit: number | null = null) {
   const b = world.boss;
   if (vosEnElSillon(world, art)) return;
   const sheet = art?.atlas.robots["vos-hoja"];
@@ -1628,12 +1631,20 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
   if (b.lounge?.seated && !b.path.length) {
     if (art && sheet?.filas.includes(VOS_SENTADO)) {
       const s = iso(v.x, v.y);
-      if (robot(ctx, art, "vos-hoja", { row: VOS_SENTADO, col: Math.floor(t / 700) % 4, flip: false }, s.x, s.y + 1)) return;
+      if (robot(ctx, art, "vos-hoja", { row: VOS_SENTADO, col: Math.floor(t / 700) % 4, flip: false }, s.x, s.y + 1, 0, suit)) return;
     }
     v = sofaFront(world);
   }
   const p = iso(v.x, v.y);
   ellipse(ctx, p.x, p.y, 9, 4, "rgba(0,0,0,0.35)");
+  // El aro de su oficina a los pies (con varias oficinas): el mismo color que su traje y su cartel
+  if (suit !== null) {
+    ctx.strokeStyle = `rgba(${hueRgb(suit)}, 0.85)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // Animado (la hoja de Vos, como la de un robot); si no está, la pieza quieta
   let drawn = false;
   if (art && sheet) {
@@ -1662,7 +1673,7 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
       const ms = row === 4 ? 160 : row === 9 ? 450 : row === 7 ? 180 : 500;
       col = Math.floor(t / ms) % 4;
     }
-    drawn = robot(ctx, art, "vos-hoja", { row, col, flip }, p.x, p.y + 1);
+    drawn = robot(ctx, art, "vos-hoja", { row, col, flip }, p.x, p.y + 1, 0, suit);
     // El cubo, en su mano (si el dibujo es uno de los de llevarlo); si no, al lado
     const hand = drawn && b.carrying && row >= VOS_CUBO_FRENTE ? HOLD[row as keyof typeof HOLD] : null;
     if (hand && b.carrying) drawCube(ctx, p.x + (flip ? -hand.x : hand.x), p.y + 1 - hand.y, b.carrying, t);
@@ -2995,7 +3006,7 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
 
 // ── Textos (a la resolución del lienzo) ─────────────────────────────────────────────────────────────────────────
 
-function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: number, t: number, compact?: boolean) {
+function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: number, t: number, compact?: boolean, vos: VosLook | null = null) {
   const at = (p: Pt, dy = 0) => ({ x: view.ox + p.x * view.s, y: view.oy + (p.y + dy) * view.s });
   const fs = Math.max(10, Math.min(18, cw / 95));
   ctx.textAlign = "center";
@@ -3042,6 +3053,14 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
     if (!a.bubble || a.away) continue;
     const head = at(iso(a.x, a.y), -54);
     bubble(ctx, head.x, head.y, a.bubble.text, a.bubble.tone, fs, cw, t - (a.bubble.from ?? t - 10_000), compact);
+  }
+  // El cartel de Vos (con varias oficinas): de qué oficina es, con su color. Es el mismo que lleva en el edificio
+  const b = world.boss;
+  const reading = Boolean(b.reading && b.reading.until > t && b.busy);
+  if (vos?.label && vos.hue !== null && !compact && !reading && bossVisible(world)) {
+    const seated = Boolean(b.lounge?.seated && !b.path.length);
+    const q = at(iso(b.x, b.y), seated ? -40 : -56);
+    pill(ctx, vos.label.length > 24 ? `${vos.label.slice(0, 23)}…` : vos.label, q.x, q.y, fs * 0.8, "rgba(2, 6, 12, 0.86)", `rgb(${hueRgb(vos.hue)})`);
   }
   // Vos leyendo una tarjeta del pizarrón: globito con el texto «cargando» (como un esqueleto que brilla)
   const rd = world.boss.reading;

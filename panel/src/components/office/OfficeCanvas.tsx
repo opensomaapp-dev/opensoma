@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Crosshair, Minus, Plus } from "lucide-react";
 import { tick, type Hit, type OfficeWorld } from "@/lib/office/engine";
 import { ASPECT, drawOffice, hitOffice } from "@/lib/office/draw";
+import type { VosLook } from "@/lib/office/building";
 import { attachCam, edgeAlerts, focusOn, newCam, panBy, stepCam, zoomAt, type Cam, type CamMode, type EdgeAlert } from "@/lib/office/camera";
 import { drawMinimap, minimapPoint, MINI_W } from "@/lib/office/minimap";
 import { loadArt, type Art } from "@/lib/office/sprites";
@@ -27,6 +28,7 @@ export function OfficeCanvas({
   fill = false,
   onPick,
   label,
+  vos,
 }: {
   world: OfficeWorld;
   selected?: string | null;
@@ -37,10 +39,12 @@ export function OfficeCanvas({
   fill?: boolean;
   onPick?: (hit: Hit | null) => void;
   label: string;
+  /** El Vos de la oficina que se mira, si es la de otra PC (el color de su traje y su cartel); sin decirlo, el de esta PC. */
+  vos?: VosLook | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ world, selected, compact, stats });
+  const live = useRef({ world, selected, compact, stats, vos });
   const fillRef = useRef(fill);
   // La cámara de los equipos grandes (solo en la pantalla Oficina; la ventanita muestra siempre la sala entera)
   const camRef = useRef<Cam | null>(null);
@@ -53,8 +57,8 @@ export function OfficeCanvas({
   const alertsKey = useRef("");
   const alertEls = useRef(new Map<string, HTMLButtonElement>());
   useEffect(() => {
-    live.current = { world, selected, compact, stats };
-  }, [world, selected, compact, stats]);
+    live.current = { world, selected, compact, stats, vos };
+  }, [world, selected, compact, stats, vos]);
   // La cámara se anota en el mundo que se mira (la usan el dibujo, los toques y las terminales)
   useEffect(() => {
     if (!camRef.current) return;
@@ -89,7 +93,7 @@ export function OfficeCanvas({
     let raf = 0;
     let last = performance.now();
     const frame = (now: number) => {
-      const { world: w, selected: sel, compact: c, stats: st } = live.current;
+      const { world: w, selected: sel, compact: c, stats: st, vos: look } = live.current;
       const dt = now - last;
       tick(w, dt);
       last = now;
@@ -124,7 +128,7 @@ export function OfficeCanvas({
         }
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawOffice(ctx, w, canvas.width, canvas.height, { selected: sel, compact: c, art, stats: st });
+      drawOffice(ctx, w, canvas.width, canvas.height, { selected: sel, compact: c, art, stats: st, vos: look });
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

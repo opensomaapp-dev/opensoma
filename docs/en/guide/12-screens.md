@@ -304,7 +304,10 @@ and delivery):
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
 - **With the project on two or more PCs**, the Office starts in that building with the real offices, one per PC, and
-  the project's fronts on the pavement to launch them from there. It is explained in
+  the project's fronts on the pavement to launch them from there. Each office has **its colour**: its You wears a
+  suit of that colour and a sign with its team ("Backend Java"), in the building and inside its office, so you know
+  whose is the one crossing to deliver a request; the same colour marks its floor in Pisos and looks the same on the
+  phone. It is explained in
   [16 · Link your PCs](16-link-pcs.md).
 
 ### Windows

@@ -50,12 +50,55 @@ export type BuildingAtlas = {
   };
 };
 
+// ── El color de cada oficina ───────────────────────────────────────────────────────────────────────────────────
+// Con varias oficinas en un proyecto, cada una tiene su color: el traje de su Vos (en su sala y en el edificio), su
+// cartel y su punto en las listas. Así se sabe de quién es el Vos que cruza a entregar un pedido.
+
+/** Los tonos de traje que se reparten entre las oficinas de un proyecto (el primero es el azul de siempre). */
+export const OFFICE_HUES = [218, 0, 135, 280, 42, 175, 322, 20];
+
+/**
+ * Qué tono le toca a cada oficina, por su nombre (el de su PC). Sale del nombre, así cada PC y el celular llegan al
+ * mismo color sin ponerse de acuerdo; si dos nombres caen en el mismo, la que va después en orden alfabético toma el
+ * siguiente libre (con más oficinas que tonos, se repiten).
+ */
+export function officeHues(names: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const used = new Set<number>();
+  const n = OFFICE_HUES.length;
+  for (const name of [...new Set(names)].sort()) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    let k = h % n;
+    if (used.size < n) while (used.has(k)) k = (k + 1) % n;
+    used.add(k);
+    out.set(name, OFFICE_HUES[k]);
+  }
+  return out;
+}
+
+/** El color de una oficina para dibujar (su cartel, el aro a los pies de su Vos): `r, g, b` suelto, para armar un `rgba(…)`. */
+export function hueRgb(hue: number): string {
+  const c = 0.72;
+  const l = 0.62;
+  const k = (1 - Math.abs(2 * l - 1)) * c;
+  const x = k * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = l - k / 2;
+  const [r, g, b] = hue < 60 ? [k, x, 0] : hue < 120 ? [x, k, 0] : hue < 180 ? [0, k, x] : hue < 240 ? [0, x, k] : hue < 300 ? [x, 0, k] : [k, 0, x];
+  return [r, g, b].map((v) => Math.round((v + m) * 255)).join(", ");
+}
+
+/** Cómo se ve el Vos de una oficina: el tono de su traje y lo que dice su cartel (su equipo por defecto, o el nombre de su PC). */
+export type VosLook = { hue: number | null; label?: string | null };
+
 /** Una oficina del proyecto (una PC): el ala que le toca en el edificio. */
 export type BuildingOffice = {
   key: string;
   name: string;
   /** Quién es la persona de esa oficina (lo que dice el cartel del ascensor). */
   person: string;
+  /** El tono de esta oficina (`officeHues`): el traje de su Vos y su cartel. Sin él, el azul y el ámbar de siempre. */
+  hue?: number | null;
   /** Sin conexión: el ala queda a oscuras y no se entra. */
   offline?: boolean;
   /** Es la oficina de esta PC: su ala va iluminada y las demás, más oscuras. */

@@ -74,7 +74,10 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   (`backend-java` → «Backend Java»: `teamTitle`, igual en el panel, el celular y opensoma). **En la PC** pasa lo mismo
   en todo Pisos y en la Oficina (`panel/src/lib/floor-names.ts`): el tablero del proyecto, los pedidos entre oficinas,
   los costos, la marcha, el cierre, la auditoría, las otras PCs de la cuenta y el selector de piso dicen «Backend Java
-  (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente).
+  (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente). Y cada oficina
+  del proyecto tiene **su color** (el traje y el cartel de su Vos en el juego, y un punto en Pisos): sale del nombre
+  de la PC, así es el mismo en las PCs y en el celular (`lib/office-colors.ts` en la app; ver
+  [16 · La Oficina](16-oficina.md)).
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado
