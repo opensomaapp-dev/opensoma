@@ -59,9 +59,10 @@ export function ComoSeguir({ runId, open, onOpenChange, onActed }: { runId: stri
 function Contenido({ runId, onActed }: { runId: string; onActed?: () => void }) {
   const { state, events, refresh: reread, stale } = useRunStream(runId);
   // Lo mismo que la pantalla de la sesión (volver a leer) y además avisarle a la Oficina
-  const refresh = () => {
+  // (solo si lo que hiciste cambia la marcha de la sesión: saltear una tarea no, falta retomar)
+  const refresh = (wait?: boolean) => {
     reread();
-    onActed?.();
+    if (wait) onActed?.();
   };
   const roles = useRoles(state, events);
   if (!state) {

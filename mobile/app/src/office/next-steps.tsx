@@ -96,7 +96,8 @@ function Contenido({ runId, onActed }: { runId: string; onActed?: () => void }) 
       setFeedback('');
       run.reload();
       recovery.reload();
-      onActed?.();
+      // Solo si cambia la marcha de la sesión (saltear una tarea o cambiar una herramienta no: falta retomar)
+      if (['approve', 'reject', 'resume', 'stop'].includes(action) || (action === 'guide' && (extra.resume || extra.rerun))) onActed?.();
     } catch (err) {
       Alert.alert('No se pudo', err instanceof Error ? err.message : String(err));
     } finally {

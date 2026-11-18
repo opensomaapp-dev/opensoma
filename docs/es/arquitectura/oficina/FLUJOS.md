@@ -160,7 +160,10 @@ escena, y tocar lo que corresponde abre lo mismo:
 carga («Aplicando tu decisión») hasta que **cambia lo que la sesión espera** (arrancó, pasó a otra aprobación; no
 alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca segundos después. A los
 40 s se saca igual). Mientras tanto no se puede tocar nada: el botón Retomar queda apagado y el servidor rechaza un
-segundo «retomar» de la misma sesión en esos segundos (`launchCli` en `runs-fs.ts`). Después:
+segundo «retomar» de la misma sesión en esos segundos (`launchCli` en `runs-fs.ts`). Lo mismo en la pantalla de la
+sesión (`acted` y `Applying` en `RunLive.tsx`) y en la Oficina del celular. Solo bloquea lo que cambia la marcha de la
+sesión (aprobar, pedir cambios, retomar, detener, una indicación que retoma): saltear una tarea no, porque falta
+retomar. Después:
 - **Reanudar:** las luces vuelven a subir, cada uno sigue donde estaba (F18, «La retomaste»).
 - **Aprobar / Pedir cambios:** las animaciones de F16 (Vos con pulgar arriba o con el lápiz).
 - **Responder una consulta:** Vos lleva la respuesta al robot y él baja la mano (F10).

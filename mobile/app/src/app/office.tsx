@@ -153,10 +153,12 @@ export default function Oficina() {
   // oficina se entera (llega algo nuevo de la sesión, o cambia lo que espera); por las dudas, a los 15 s se saca igual
   const [applying, setApplying] = useState<{ need: string; version: number } | null>(null);
   const events = snap?.version ?? 0;
-  if (applying && (need !== applying.need || events !== applying.version)) setApplying(null);
+  // Hasta que cambia lo que la sesión espera (no alcanza con un evento: «retomó la sesión» se anota al instante y el
+  // equipo arranca segundos después; en ese rato volvía «Cómo seguir» y se podía retomar dos veces). A los 40 s, igual
+  if (applying && need !== applying.need) setApplying(null);
   useEffect(() => {
     if (!applying) return;
-    const id = setTimeout(() => setApplying(null), 15_000);
+    const id = setTimeout(() => setApplying(null), 40_000);
     return () => clearTimeout(id);
   }, [applying]);
 
@@ -254,7 +256,7 @@ export default function Oficina() {
       ) : null}
 
       {snap && applying ? (
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View pointerEvents="auto" style={StyleSheet.absoluteFill}>
           <Cargando glass label="Aplicando tu decisión" tips={APPLY_TIPS} />
         </View>
       ) : null}

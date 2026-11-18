@@ -75,6 +75,22 @@ export function RunLive({ id }: { id: string }) {
   const [view, setView] = useView();
   const roles = useRoles(state, events);
   const now = useNow(state?.status === "running");
+  // Aprobaste, pediste cambios, retomaste o detuviste: la pantalla queda bloqueada («Aplicando tu decisión») hasta que
+  // **cambia lo que la sesión espera**. El equipo tarda unos segundos en arrancar o en cortar, y en ese rato los
+  // botones seguían ahí como si no hubiera pasado nada (se podía tocar dos veces). A los 40 s se saca igual
+  const waitingFor = state ? `${state.status}|${state.gate?.key ?? ""}|${stale}` : "";
+  const [applying, setApplying] = useState<string | null>(null);
+  if (applying !== null && applying !== waitingFor) setApplying(null);
+  useEffect(() => {
+    if (applying === null) return;
+    const timer = setTimeout(() => setApplying(null), 40_000);
+    return () => clearTimeout(timer);
+  }, [applying]);
+  /** Lo que avisan los botones al terminar bien. `wait`: lo que hiciste cambia la marcha de la sesión. */
+  const acted = (wait?: boolean) => {
+    refresh();
+    if (wait) setApplying(waitingFor);
+  };
 
   if (!state) {
     return (
@@ -173,10 +189,10 @@ export function RunLive({ id }: { id: string }) {
             {["failed", "stopped", "blocked"].includes(state.status) ||
             stale ||
             (state.status === "done" && Object.values(state.tasks).some((t) => t.status !== "done")) ? (
-              <ResumeButton id={id} onDone={refresh} />
+              <ResumeButton id={id} onDone={acted} />
             ) : null}
             {(state.status === "running" && !stale) || state.status === "waiting_approval" ? (
-              <StopButton id={id} onDone={refresh} />
+              <StopButton id={id} onDone={acted} />
             ) : (
               <DeleteRunButton id={id} branch={state.branch} working={false} onDone={() => router.push("/sessions")} />
             )}
@@ -199,7 +215,7 @@ export function RunLive({ id }: { id: string }) {
           ) : null}
           {/* Frenada (o «nada pendiente»): qué pasó y cómo destrabarla sin perder lo hecho */}
           {(["failed", "stopped", "blocked"].includes(state.status) && !stale) || (state.status === "done" && state.nothingPending) ? (
-            <RecoveryPanel state={state} roles={roles} onDone={refresh} />
+            <RecoveryPanel state={state} roles={roles} onDone={acted} />
           ) : state.reason && state.status !== "running" && state.status !== "waiting_approval" ? (
             <p
               className={cn(
@@ -214,7 +230,8 @@ export function RunLive({ id }: { id: string }) {
 
         <StepControl runId={id} events={events} active={state.status === "running" && !stale} />
 
-        {state.status === "waiting_approval" && state.gate ? <GatePanel state={state} onDone={refresh} /> : null}
+        {state.status === "waiting_approval" && state.gate ? <GatePanel state={state} onDone={acted} /> : null}
+        {applying !== null ? <Applying /> : null}
 
         <PersonQuestions runId={id} events={events} />
 
@@ -1156,7 +1173,22 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
 
 // ─── Aprobación ─────────────────────────────────────────────────────────────
 
-export function GatePanel({ state, onDone }: { state: RunState; onDone: () => void }) {
+/** La pantalla bloqueada mientras la sesión aplica lo que elegiste (ver `acted` en `RunLive`). */
+function Applying() {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" role="status" aria-live="polite">
+      <div className="flex items-center gap-3 rounded-container border border-line bg-popover px-5 py-4 shadow-float">
+        <Loader2 size={20} className="animate-spin text-accent-text" aria-hidden />
+        <div>
+          <p className="text-[15px] font-medium text-ink">{tr("Aplicando tu decisión")}</p>
+          <p className="text-meta text-ink-muted">{tr("El equipo tarda unos segundos en enterarse.")}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function GatePanel({ state, onDone }: { state: RunState; onDone: (wait?: boolean) => void }) {
   const [mode, setMode] = useState<"idle" | "reject">("idle");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1171,10 +1203,13 @@ export function GatePanel({ state, onDone }: { state: RunState; onDone: () => vo
       toast.success(body.action === "approve" ? tr("Aprobado: el equipo sigue trabajando") : tr("Devolución enviada"));
       setMode("idle");
       setFeedback("");
-      setTimeout(onDone, 800);
+      // Los botones siguen apagados hasta que la pantalla queda bloqueada (`onDone(true)`): sin hueco para un segundo toque
+      setTimeout(() => {
+        onDone(true);
+        setBusy(false);
+      }, 800);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
       setBusy(false);
     }
   }
@@ -1320,7 +1355,7 @@ function DiffView({ patch }: { patch: string }) {
 }
 
 /** Detener ya: corta el orquestador y los agentes que estén trabajando. Pide confirmación. */
-export function StopButton({ id, onDone }: { id: string; onDone: () => void }) {
+export function StopButton({ id, onDone }: { id: string; onDone: (wait?: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
@@ -1354,7 +1389,7 @@ export function StopButton({ id, onDone }: { id: string; onDone: () => void }) {
                   await runAction(id, { action: "stop" });
                   toast.success(tr("Sesión detenida"));
                   setOpen(false);
-                  onDone();
+                  onDone(true);
                 } catch (err) {
                   toast.error(err instanceof Error ? err.message : String(err));
                 } finally {
@@ -1453,7 +1488,7 @@ function StartFailed({
 }
 
 /** Pull request de la entrega: publica la rama de la corrida en GitHub (lo decide el usuario). */
-export function ResumeButton({ id, onDone }: { id: string; onDone: () => void }) {
+export function ResumeButton({ id, onDone }: { id: string; onDone: (wait?: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -1464,7 +1499,7 @@ export function ResumeButton({ id, onDone }: { id: string; onDone: () => void })
         try {
           await runAction(id, { action: "resume" });
           toast.success(tr("Retomando la sesión"));
-          setTimeout(onDone, 800);
+          onDone(true);
           // Sigue apagado hasta que la sesión arranca (ahí el botón se va solo): el equipo tarda unos segundos, y
           // si se podía tocar de nuevo se retomaba dos veces. Si no arrancó, vuelve a los 40 s
           setTimeout(() => setBusy(false), 40_000);

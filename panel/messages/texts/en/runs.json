@@ -1,6 +1,7 @@
 {
   "Vuelve a correr desde {id}": "Running again from {id}",
   "Retomando la sesión": "Resuming the session",
+  "El equipo tarda unos segundos en enterarse.": "The team takes a few seconds to find out.",
   "{id} usa la herramienta nueva desde su próximo paso": "{id} uses the new tool from its next step",
   "Cambio guardado para esta sesión": "Change saved for this session",
   "Cambiar": "Change",

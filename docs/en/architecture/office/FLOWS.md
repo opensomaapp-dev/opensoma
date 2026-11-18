@@ -170,7 +170,9 @@ the loading screen («Aplicando tu decisión», Applying your decision) until **
 changes** (it started, it moved to another approval; an event arriving is not enough: "resumed the session" is
 recorded at once and the team starts seconds later. After 40 s it is removed anyway). Meanwhile nothing can be
 pressed: the Retomar button stays disabled and the server rejects a second "resume" of the same session during those
-seconds (`launchCli` in `runs-fs.ts`). Then:
+seconds (`launchCli` in `runs-fs.ts`). The same on the session screen (`acted` and `Applying` in `RunLive.tsx`) and
+in the phone's Office. Only what changes the course of the session blocks (approve, ask for changes, resume, stop, an
+instruction that resumes): skipping a task does not, because resuming is still needed. Then:
 - **Resume:** the lights come up again, each one continues where it was (F18, «You resumed it»).
 - **Approve / Ask for changes:** F16's animations (You with a thumbs up or with the pencil).
 - **Answer a question:** You take the answer to the robot and it lowers its hand (F10).
