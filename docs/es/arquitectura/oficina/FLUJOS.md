@@ -512,7 +512,10 @@ si todavía no está, el pedido espera al frente que lo entrega y la respuesta l
 **Hoy ✅:** al pedir, Vos va al puesto del robot, se lleva el pedido (cubo de nota) y dice «Se lo pido a …»; el puesto
 muestra «Pedido a …». Si queda en espera, el puesto dice «Espera a P-3 (PC-B)». Cuando llega, dice «Llegó de …» y
 la entrega en mano es la de F10 (`person_answer`, que viene enseguida). Todo queda en el Diario.
-**Falta 🆕:** que el Vos de la otra oficina cruce de piso por el ascensor del edificio a entregarlo.
+**En el edificio ✅:** la persona de la oficina que respondió sale de su sala con el cubo, cruza el hall, sube o baja por
+el hueco de su ascensor sobre una plataforma de luz, entra a la otra oficina (su ala destella en verde al recibirlo)
+y vuelve a la suya (`deliveryPose`). Se ve una vez por pedido y solo si se respondió hace poco.
+**Pedir desde el juego ✅:** el botón «Pedidos entre oficinas» (o «Pedirle algo a esta oficina», mirando la de otra PC).
 
 ---
 

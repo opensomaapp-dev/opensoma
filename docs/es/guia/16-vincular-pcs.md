@@ -243,6 +243,13 @@ queda en espera y **se responde solo cuando ese frente termina**. Cuando llega l
 se contesta sola y la sesión sigue; queda anotado en la memoria del proyecto, en la tarea y en la línea de tiempo.
 En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y de dónde llegó.
 
+También se pide **desde el juego**: en la Oficina, el botón **Pedidos entre oficinas**; y si entraste a mirar la
+oficina de otra PC, **Pedirle algo a esta oficina**. En el edificio, cuando un pedido se responde, la persona de esa
+oficina cruza de piso por el ascensor con el cubo, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
+tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
+los pedidos que le llegan, sin esperar a una persona; lo que no sabe queda para vos, y la respuesta avisa que no la
+revisó nadie. Desde el **celular**, en Pisos, ves los pedidos y podés pedir, responder, dejar en espera y retirar.
+
 **El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
 llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto
 tiempo se trabajó y cuánto estuvo frenado, cuántas sesiones corrieron, cuántos tokens se usaron y qué parte se fue

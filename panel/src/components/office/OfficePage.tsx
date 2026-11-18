@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
+import { ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
 import { studioPisos } from "@/lib/studio";
 import { leerPiso, type PisoElegido } from "@/lib/floors";
 import { DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +23,7 @@ import { Terminal } from "./Terminal";
 import { FinNivel } from "./LevelComplete";
 import { Verificacion } from "./Verification";
 import { HOLO, HOLO_BOX, HoloDialog, HoloFrame } from "./holo";
+import { PedirAOficina } from "./OfficeAsk";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
@@ -172,6 +173,15 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       .map((f): BuildingFront => ({ id: f.id, title: f.title, state: f.state, office: f.office, waitingFor: f.waitingFor, deliverables: f.deliverables }));
   }, [project.tasks]);
   const frontTask = frontOpen ? (project.tasks.find((t) => t.id === frontOpen) ?? null) : null;
+  // Los pedidos entre oficinas que se respondieron: en el edificio, la persona de la oficina que respondió cruza a
+  // entregarlo (cada oficina por su nombre en el tablero; la de esta PC, por el suyo)
+  const handovers = useMemo(() => {
+    const indexOf = (floor: string | null | undefined) => (floor ? realOffices.findIndex((o) => o.name === floor || (o.mine && floor === project.myFloor)) : -1);
+    return (project.board?.requests ?? [])
+      .filter((r) => r.status === "answered" && r.answer)
+      .map((r) => ({ key: r.id, from: indexOf(r.answer?.by.floor), to: indexOf(r.from.floor), at: r.answer?.at ?? null }))
+      .filter((h) => h.from >= 0 && h.to >= 0);
+  }, [project.board?.requests, project.myFloor, realOffices]);
   // Lanzar una sesión desde un cubo: la persona de esta PC baja a buscarlo y lo sube a su piso (el «mandado» del
   // edificio); la sesión se lanza en el momento, y cuando llegó con el cubo se entra a su oficina con esa sesión
   const teamsQ = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, enabled: Boolean(frontOpen), staleTime: 10_000 });
@@ -316,6 +326,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setDetail(true);
   };
   const [diary, setDiary] = useState(false);
+  // Pedirle algo a otra oficina (a la que estás mirando, o a la que elijas)
+  const [asking, setAsking] = useState(false);
   // FR · «Cómo seguir» (aprobar, responder, destrabar, retomar) y el informe final (la mesa)
   const [help, setHelp] = useState(false);
   const [consola, setConsola] = useState(true);
@@ -461,6 +473,16 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <Eye size={12} aria-hidden /> {tr("Solo mirar")}{pisoActual ? ` · ${pisoActual.nombre}` : ""}
           </span>
         )}
+        {mode !== "demo" ? (
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-meta text-ink-muted hover:text-ink"
+            title={tr("Lo que tu equipo necesita de otra oficina para seguir. Si todavía no está, espera al frente que lo entrega y llega solo.")}
+          >
+            <ArrowLeftRight size={12} aria-hidden /> {pisoActual ? tr("Pedirle algo a esta oficina") : tr("Pedidos entre oficinas")}
+          </button>
+        ) : null}
         {!noRuns && (
           <select
             value={showNew ? "__nueva" : (runId ?? "")}
@@ -649,6 +671,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             onFront={(i) => !errand && setFrontOpen(fronts[i]?.id ?? null)}
             errand={errand}
             onErrandDone={onErrandDone}
+            handovers={handovers}
             onOpen={(i) => {
               const l = realLevels[i];
               if (!l) return;
@@ -997,6 +1020,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
               );
             })()}
       </HoloDialog>
+      <PedirAOficina open={asking} onOpenChange={setAsking} office={pisoActual?.nombre ?? null} />
       <HoloDialog id="diario" open={Boolean(world) && diary} onOpenChange={setDiary} width="w-[min(560px,calc(100vw-2rem))]">
         {world && <Feed world={world} />}
       </HoloDialog>

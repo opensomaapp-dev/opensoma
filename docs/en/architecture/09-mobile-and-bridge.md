@@ -44,7 +44,8 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   `GET`/`POST /api/runs/<id>/chat` and `/chat/<chat>` only with `send` or `retry`, without deleting); and the cards of a session's agents (`GET /api/runs/<id>/cards`: their tool, skills and integrations, without keys; read only). The
   Reviewer/editor, files, keys and terminals are **not** allowed. Attachments only shrunk (`?ancho=N`). Also: the list
   of projects and creating a new one (`GET`/`POST /api/mobile/projects`, only the name); seeing the project's board
-  (`GET /api/shared-board`, without changing it); seeing the integrations and the flows (`GET /api/tools`,
+  (`GET /api/shared-board`) and, on it, changing **only the requests between offices** (`POST` with `op` `ask`, `hold`,
+  `answer` or `cancel`: the fronts still belong to the PC); seeing the integrations and the flows (`GET /api/tools`,
   `/api/tools/flows`); uploading a chat attachment in parts (`POST /api/attachments`); deleting a session (without
   deleting its branch: `?rama=` is rejected) and deleting a chat with a tool. Not possible: looking for or bringing
   sessions from other PCs (`/api/runs/published`) or launching a session tied to a project task (`projectTask`).

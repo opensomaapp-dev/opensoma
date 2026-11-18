@@ -128,3 +128,50 @@ test("retirar un pedido, y un frente que se quita deja abiertos los pedidos que 
     clean(base);
   }
 });
+
+test("la oficina contesta sola: responde lo que ya tiene, deja en espera lo que va a entregar un frente, y lo dudoso queda para la persona", async () => {
+  const { autoAnswerRequests, readAutoAnswer, setAutoAnswer, autoAnswerPrompt } = await import("../src/board/request-auto.mjs");
+  const { base, a, b } = twoOffices();
+  try {
+    writeFileSync(join(b, "estados.md"), "pendiente, en-curso, hecho\n");
+    const front = createSharedTask(b, { title: "Catálogo de errores", by: B });
+    claimSharedTask(b, front.id, { by: B, run: "20261118-cd34" });
+    requestFromOffice(a, { text: "El listado de estados", to: "PC-B", by: A });
+    requestFromOffice(a, { text: "El catálogo de errores", by: A });
+    requestFromOffice(a, { text: "Algo que nadie sabe", to: "PC-B", by: A });
+    requestFromOffice(a, { text: "Esto es para otra oficina", to: "PC-C", by: A });
+    const asked = [];
+    // La IA de mentira: contesta según lo que le piden
+    const runStep = async (step) => {
+      asked.push([step.access, step.cwd === b, /Los frentes de esta oficina/.test(step.prompt), /P-1 \[en curso\] Catálogo de errores/.test(step.prompt)]);
+      if (/listado de estados/.test(step.prompt)) return { ok: true, text: 'Lo encontré.\nRESPUESTA: {"estado": "tiene", "texto": "Son tres", "archivos": ["estados.md", "no-existe.md", "../afuera.md"]}' };
+      if (/catálogo de errores/.test(step.prompt)) return { ok: true, text: 'RESPUESTA: {"estado": "espera", "frente": "P-1", "texto": "falta terminarlo"}' };
+      return { ok: true, text: "No sé de qué hablan." };
+    };
+    const prefs = { defaultTool: "codex", defaultModel: null };
+    const done = await autoAnswerRequests(b, { by: B, runStep, prefs });
+    assert.deepEqual(done, [{ id: "R-1", kind: "tiene" }, { id: "R-2", kind: "espera" }, { id: "R-3", kind: "no" }], "el que es para otra oficina no se toca");
+    assert.deepEqual(asked, [[...["read-only", true, true, true]], ["read-only", true, true, true], ["read-only", true, true, true]]);
+    const reqs = Object.fromEntries(sharedBoard(a).requests.map((r) => [r.id, r]));
+    assert.deepEqual([reqs["R-1"].status, reqs["R-1"].answer.auto, reqs["R-1"].answer.front, reqs["R-1"].answer.files], ["answered", true, null, ["estados.md"]], "solo los archivos que existen en el proyecto");
+    assert.match(answerText(reqs["R-1"]), /no la revisó una persona/);
+    assert.deepEqual([reqs["R-2"].status, reqs["R-2"].waitingFor], ["waiting", "P-1"]);
+    assert.deepEqual([reqs["R-3"].status, reqs["R-4"].status], ["open", "open"]);
+    // Una sola vez por pedido: no vuelve a gastar en lo que ya intentó
+    assert.deepEqual(await autoAnswerRequests(b, { by: B, runStep, prefs }), []);
+    assert.equal(asked.length, 3);
+    // Apagado en esta PC, no contesta nada
+    requestFromOffice(a, { text: "Otro listado de estados", to: "PC-B", by: A });
+    setAutoAnswer(b, false);
+    assert.deepEqual(await autoAnswerRequests(b, { by: B, runStep, prefs }), []);
+    // Lo que no cierra con el tablero no se acepta
+    const fronts = [{ id: "P-1", status: "doing" }, { id: "P-2", status: "done" }];
+    assert.deepEqual(readAutoAnswer('RESPUESTA: {"estado": "espera", "frente": "P-2"}', fronts), { kind: "no" }, "un frente terminado no es una espera");
+    assert.deepEqual(readAutoAnswer('RESPUESTA: {"estado": "espera", "frente": "P-9"}', fronts), { kind: "no" });
+    assert.deepEqual(readAutoAnswer('RESPUESTA: {"estado": "tiene", "texto": ""}', fronts), { kind: "no" });
+    assert.deepEqual(readAutoAnswer("RESPUESTA: {roto", fronts), { kind: "no" });
+    assert.match(autoAnswerPrompt({ request: { id: "R-9", text: "x", from: { floor: "PC-A" } }, fronts: [], floor: "PC-B" }), /no tiene frentes/);
+  } finally {
+    clean(base);
+  }
+});

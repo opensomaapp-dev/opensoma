@@ -52,6 +52,8 @@ const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("hold"), request, front: id, text: z.string().max(600).nullable().optional() }),
   z.object({ op: z.literal("answer"), request, text: z.string().trim().min(1, tr("Escribí la respuesta")).max(4000), files: z.array(z.string().max(300)).max(20).optional() }),
   z.object({ op: z.literal("cancel"), request }),
+  // Que esta PC conteste sola (o no) los pedidos que ya puede resolver
+  z.object({ op: z.literal("auto"), on: z.boolean() }),
 ]);
 
 /** POST { op, … } → un cambio en el tablero del proyecto. Devuelve el tablero como quedó. */
@@ -59,7 +61,7 @@ export async function POST(req: Request) {
   try {
     const body = schema.parse(await req.json());
     const who = whoFrom(req);
-    if (body.op === "ask" || body.op === "hold" || body.op === "answer" || body.op === "cancel") await officeRequestOp(body, who);
+    if (body.op === "ask" || body.op === "hold" || body.op === "answer" || body.op === "cancel" || body.op === "auto") await officeRequestOp(body, who);
     else await sharedBoardOp(body.op, body, who);
     return NextResponse.json(await getSharedBoard(who));
   } catch (err) {

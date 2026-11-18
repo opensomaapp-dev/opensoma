@@ -45,7 +45,29 @@ export type BoardInsight = {
   /** El cierre del proyecto: cuánto duró, cuánto se trabajó y cuánto se usó entre todas las PCs */
   summary?: { finished: boolean; startedAt: string | null; elapsedMs: number; workedMs: number; sessions: number; tokens: number; offices: { floor: string; sessions: number }[] };
 };
-export type Board = { shared: boolean; offline: boolean; tasks: BoardTask[]; costs?: { usd: number; tokens?: number }; insight?: BoardInsight };
+/** Un pedido entre oficinas, como lo guarda el tablero del proyecto (`board/shared.mjs` del motor). */
+export type OfficeRequest = {
+  id: string;
+  text: string;
+  from: { account: string | null; floor: string | null };
+  to: string | null;
+  run: string | null;
+  question: string | null;
+  status: 'open' | 'waiting' | 'answered';
+  waitingFor: string | null;
+  hold: { text: string | null; by: { floor: string | null } } | null;
+  answer: { text: string; files: string[]; by: { floor: string | null }; front: string | null; auto: boolean } | null;
+};
+export type Board = {
+  shared: boolean;
+  offline: boolean;
+  tasks: BoardTask[];
+  costs?: { usd: number; tokens?: number };
+  insight?: BoardInsight;
+  /** El nombre de la PC que se está mirando en el tablero, y los pedidos entre oficinas (un opensoma anterior no los manda) */
+  floor?: string;
+  requests?: OfficeRequest[];
+};
 
 /** Una duración, corta: «45 min», «3 h», «2 d 4 h». */
 export function durationText(ms: number): string {

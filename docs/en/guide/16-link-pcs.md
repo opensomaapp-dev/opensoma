@@ -259,6 +259,14 @@ answer arrives, the agent's question is answered by itself and the session carri
 memory, to the task and to the timeline. In the Office you see it: You takes the request, the workstation says who it
 is waiting for and where the answer came from.
 
+You can also ask **from the game**: in the Office, the **Pedidos entre oficinas** button; and if you entered another
+PC's office, **Pedirle algo a esta oficina**. In the building, when a request is answered, that office's person
+crosses floors through the lift with the cube, hands it over and comes back. With **Esta oficina contesta sola lo que
+ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
+what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; what it
+does not know is left for you, and the answer says nobody reviewed it. From the **phone**, in Pisos, you see the
+requests and can ask, answer, put on hold and withdraw.
+
 **The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
 is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it
 took, how much time was worked and how much was paused, how many sessions ran, how many tokens were used and what

@@ -490,8 +490,19 @@ permiso no puede.
 >   la consulta (la sesión sigue sola), lo anota en la **memoria** del proyecto y deja los eventos en la sesión; la
 >   **nota en la tarea** la deja el motor al recibir la respuesta, como con cualquier respuesta de la persona. Todo
 >   va al registro del tablero (`requested`, `request_waiting`, `request_answered`, `request_cancelled`). No usa el
->   puente ni la lista cerrada: cada PC lee y escribe el tablero por el repositorio. Falta: el recorrido de Vos
->   entre pisos en el edificio y un Vos que busque solo en lo que su equipo ya hizo.
+>   puente: cada PC lee y escribe el tablero por el repositorio.
+>   - **El Vos que contesta solo** (`board/request-auto.mjs`): cuando a una oficina le llega un pedido y nadie lo
+>     respondió, la IA por defecto de esa PC mira los frentes de su oficina y los archivos del proyecto, en un paso de
+>     **solo lectura**, y decide: lo tiene (lo responde, con los archivos que existan), lo va a entregar un frente sin
+>     terminar (lo deja en espera) o no sabe (queda para la persona). Una sola vez por pedido; se apaga por PC y por
+>     proyecto (`setAutoAnswer`, el interruptor de la sección). La respuesta queda marcada como automática.
+>   - **Desde el juego** (`OfficeAsk.tsx`): el botón «Pedidos entre oficinas» de la Oficina, o «Pedirle algo a esta
+>     oficina» cuando se entró a mirar la de otra PC, abre la charla con esa oficina y el pedido nuevo.
+>   - **La entrega en el edificio** (`Delivery`, `deliveryPose` en `building.ts`): al responderse un pedido, la persona
+>     de la oficina que respondió sale con el cubo, cruza por el hueco de su ascensor al piso de la otra, se lo entrega
+>     y vuelve. Es un recorrido que sale del tiempo: no usa las cabinas ni puede trabar un ascensor.
+>   - **Desde el celular** (`office-requests.tsx`): ver los pedidos, pedir, responder, dejar en espera y retirar. Es
+>     lo único del tablero que el celular puede cambiar (`REQUEST_OPS` en la lista cerrada `allowed()`, con su prueba).
 > - **Cierre del proyecto** (`summary`, de `summaryOf`; en Pisos, `Closing.tsx`): en una hoja, cuánto duró (de
 >   cuando se tomó el primer frente a cuando terminó el último, o hasta ahora), el tiempo trabajado (la suma de lo
 >   que cada frente estuvo tomado) y frenado, cuántas sesiones corrieron, los tokens y lo que se fue en repetir; y

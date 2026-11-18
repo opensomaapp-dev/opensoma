@@ -11,6 +11,8 @@ import type { ProjectOverview } from '@/lib/dashboard';
 import { boardSummary, buildLevels, pickProject, pulseSummary, quotaText, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
 import Edificio from '@/office/building';
 import type { BuildingFront, BuildingOffice } from '@/office/game/building';
+import { OfficeRequests } from '@/components/office-requests';
+import type { PersonQuestion } from '@/lib/types';
 import { useSession } from '@/lib/session';
 import { usePoll } from '@/lib/use-poll';
 
@@ -60,6 +62,8 @@ export default function Pisos() {
   );
   // El tablero del proyecto (lo comparten todas las PCs por el repositorio: alcanza con leerlo de una)
   const board = usePoll(() => api<Board>('GET', '/api/shared-board'), 30_000);
+  // Las consultas sin responder de esa PC: un pedido a otra oficina puede ir atado a una
+  const questions = usePoll(() => api<{ items: PersonQuestion[] }>('GET', '/api/questions'), 30_000);
 
   const sources = floors.data ?? [];
   const mine = pickProject(sources.find((s) => s.pc === link?.pc)?.items ?? null, project?.id ?? null);
@@ -294,6 +298,14 @@ export default function Pisos() {
               {pulse.closing ? <T kind="muted">{pulse.closing}</T> : null}
             </View>
           </Card>
+        </Appear>
+      ) : null}
+
+      {/* Los pedidos entre oficinas: lo que le piden a esta PC y lo que ella pidió */}
+      {board.data?.shared && board.data.requests !== undefined ? (
+        <Appear index={2}>
+          <SectionTitle>Pedidos entre oficinas</SectionTitle>
+          <OfficeRequests board={board.data} questions={questions.data?.items ?? []} onChanged={() => void board.reload()} />
         </Appear>
       ) : null}
 

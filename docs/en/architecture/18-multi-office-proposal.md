@@ -508,9 +508,19 @@ without permission cannot.
 >   answers the question (the session carries on by itself), writes it to the project **memory** and leaves the
 >   events in the session; the **note on the task** is left by the engine when it receives the answer, as with any
 >   answer from the person. Everything goes to the board log (`requested`, `request_waiting`, `request_answered`,
->   `request_cancelled`). It does not use the bridge or the closed list: each PC reads and writes the board through
->   the repository. Missing: the walk of You between floors in the building and a You that searches by itself in
->   what its team already did.
+>   `request_cancelled`). It does not use the bridge: each PC reads and writes the board through the repository.
+>   - **The You that answers by itself** (`board/request-auto.mjs`): when a request reaches an office and nobody
+>     answered it, that PC's default AI looks at its office's fronts and the project files, in a **read-only** step,
+>     and decides: it has it (it answers, with the files that exist), an unfinished front will deliver it (it puts it
+>     on hold) or it does not know (left for the person). Once per request; it is turned off per PC and per project
+>     (`setAutoAnswer`, the switch in the section). The answer is marked as automatic.
+>   - **From the game** (`OfficeAsk.tsx`): the "Pedidos entre oficinas" button in the Office, or "Pedirle algo a
+>     esta oficina" when you entered another PC's office, opens the conversation with that office and the new request.
+>   - **The delivery in the building** (`Delivery`, `deliveryPose` in `building.ts`): when a request is answered, the
+>     person of the office that answered leaves with the cube, crosses through its lift shaft to the other's floor,
+>     hands it over and comes back. It is a path derived from time: it does not use the cabins and cannot jam a lift.
+>   - **From the phone** (`office-requests.tsx`): see the requests, ask, answer, put on hold and withdraw. It is the
+>     only thing on the board the phone can change (`REQUEST_OPS` in the `allowed()` closed list, with its test).
 > - **Project wrap-up** (`summary`, from `summaryOf`; in Pisos, `Closing.tsx`): on one sheet, how long it took (from
 >   when the first front was taken to when the last one finished, or until now), the time worked (the sum of what
 >   each front was taken) and paused, how many sessions ran, the tokens and what went into repeating; and the same

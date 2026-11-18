@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import { ApiError } from "@/lib/api/client";
 import { cachedEngineCall, engineCall, forgetEngineCache } from "@/lib/engine-worker";
 import { getProjectRoot } from "@/lib/fs/packs-fs";
@@ -162,6 +164,8 @@ export type SharedBoard = {
   tasks: SharedTask[];
   /** Los pedidos entre oficinas (un opensoma anterior no los manda) */
   requests?: OfficeRequest[];
+  /** ¿Esta PC contesta sola los pedidos que ya puede resolver? (`board/request-auto.mjs`; se apaga por PC y por proyecto) */
+  autoAnswer?: boolean;
   /** La marcha del proyecto (un opensoma anterior no la manda) y su fecha objetivo («AAAA-MM-DD») */
   insight?: BoardInsight;
   deadline?: string | null;
@@ -194,7 +198,35 @@ export async function getSharedBoard(who: Who, { fresh = false }: { fresh?: bool
   const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
   const floor = floorOf(who);
   deliverToSessions(board.requests ?? [], floor);
-  return { ...board, floor };
+  const autoAnswer = autoAnswerOn();
+  if (autoAnswer) answerAlone(board.requests ?? [], { account: who.account, floor });
+  return { ...board, floor, autoAnswer };
+}
+
+/** ¿Esta PC contesta sola? Lo guarda el motor en un archivo chico del proyecto (`setAutoAnswer`). */
+function autoAnswerOn(): boolean {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(getProjectRoot(), ".opensoma", "tablero", "pedidos", "config.json"), "utf8"))?.auto !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Los pedidos que esta PC ya mandó a contestar sola (el motor igual lo intenta una sola vez por pedido). */
+const tried = new Set<string>();
+/**
+ * Los pedidos sin responder que le llegaron a esta oficina: la IA por defecto mira lo que su equipo ya hizo y, si lo
+ * tiene, lo responde; si lo va a entregar un frente, lo deja en espera (`board/request-auto.mjs`). Tarda (corre una
+ * herramienta): va en un proceso aparte y no se espera; al terminar, el tablero se lee de nuevo.
+ */
+function answerAlone(requests: OfficeRequest[], by: { account: string | null; floor: string }) {
+  const root = getProjectRoot();
+  const mine = requests.filter((r) => r.status === "open" && r.from.floor !== by.floor && (!r.to || r.to === by.floor) && !tried.has(`${root}:${r.id}`));
+  if (!mine.length) return;
+  for (const r of mine) tried.add(`${root}:${r.id}`);
+  void engineCall("board/request-auto.mjs", "autoAnswerRequests", [root, { by }], { timeoutMs: 30 * 60_000 })
+    .catch(() => {})
+    .finally(() => forgetEngineCache(key()));
 }
 
 /** Lo último que se entregó de cada pedido de esta PC («R-3:waiting:P-2», «R-3:answered»): para no pedirlo de nuevo en cada lectura. */
@@ -225,13 +257,15 @@ export async function officeRequestOp(
     | { op: "ask"; text: string; to?: string | null; run?: string | null; question?: string | null }
     | { op: "hold"; request: string; front: string; text?: string | null }
     | { op: "answer"; request: string; text: string; files?: string[] }
-    | { op: "cancel"; request: string },
+    | { op: "cancel"; request: string }
+    | { op: "auto"; on: boolean },
   who: Who,
 ) {
   const by = { account: who.account, floor: floorOf(who) };
   const root = getProjectRoot();
   try {
     if (input.op === "ask") return await engineCall("board/requests.mjs", "requestFromOffice", [root, { text: input.text, to: input.to ?? null, by, run: input.run ?? null, question: input.question ?? null }], { timeoutMs: NETWORK_MS });
+    if (input.op === "auto") return await engineCall("board/request-auto.mjs", "setAutoAnswer", [root, input.on]);
     if (input.op === "hold") return await engineCall("board/shared.mjs", "holdRequest", [root, input.request, { front: input.front, text: input.text ?? null, by }], { timeoutMs: NETWORK_MS });
     if (input.op === "answer") return await engineCall("board/shared.mjs", "answerRequest", [root, input.request, { text: input.text, files: input.files ?? [], by }], { timeoutMs: NETWORK_MS });
     return await engineCall("board/shared.mjs", "cancelRequest", [root, input.request, { by }], { timeoutMs: NETWORK_MS });

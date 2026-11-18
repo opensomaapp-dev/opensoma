@@ -108,6 +108,10 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
           <h2 className="text-[15px] font-semibold text-ink">{tr("Pedidos entre oficinas")}</h2>
           <p className="text-meta text-ink-muted">{tr("Lo que una oficina necesita de otra para seguir. Si todavía no está, el pedido espera y se responde solo cuando termina el frente que lo entrega.")}</p>
         </div>
+        <label className="flex items-center gap-1.5 text-meta text-ink-muted" title={tr("Cuando te piden algo, la IA por defecto de esta PC mira lo que tu equipo ya hizo: si lo tiene, lo responde; si lo va a entregar un frente, lo deja en espera. Es de solo lectura y lo intenta una vez por pedido.")}>
+          <input type="checkbox" checked={data.autoAnswer !== false} disabled={busy} onChange={(e) => void send({ op: "auto", on: e.target.checked }, () => {})} />
+          {tr("Esta oficina contesta sola lo que ya tiene")}
+        </label>
         {forMe.length ? <span className="rounded-full border border-warn px-2 py-0.5 text-meta font-medium text-warn">{tr("{n, plural, one {# para responder} other {# para responder}}", { n: forMe.length })}</span> : null}
       </div>
 
@@ -192,7 +196,11 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
                   {r.answer ? (
                     <div className="mt-1.5 rounded bg-surface-sunk px-2 py-1.5">
                       <p className="text-meta text-ink-muted">
-                        {r.answer.auto ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front ?? "", pc: r.answer.by.floor ?? "" }) : tr("Respondió {pc}", { pc: r.answer.by.floor ?? tr("otra oficina") })}
+                        {r.answer.auto && r.answer.front
+                          ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: r.answer.by.floor ?? "" })
+                          : r.answer.auto
+                            ? tr("Respondió sola {pc}, mirando lo que su equipo ya hizo (no la revisó una persona)", { pc: r.answer.by.floor ?? tr("otra oficina") })
+                            : tr("Respondió {pc}", { pc: r.answer.by.floor ?? tr("otra oficina") })}
                         {r.answer.at ? ` · ${moment(r.answer.at)}` : ""}
                       </p>
                       <p className="whitespace-pre-wrap break-words text-ui text-ink">{r.answer.text}</p>

@@ -27,6 +27,10 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.equal(allowed("GET", "/api/shared-board"), null);
   assert.equal(allowed("GET", "/api/shared-board?proyecto=abc"), null);
   assert.match(allowed("POST", "/api/shared-board", { op: "claim", id: "P-1" }), /No permitido/);
+  // Salvo los pedidos entre oficinas: pedir, responder, dejar en espera de un frente y retirar
+  for (const op of ["ask", "hold", "answer", "cancel"]) assert.equal(allowed("POST", "/api/shared-board", { op, request: "R-1", text: "algo" }), null, op);
+  for (const op of ["create", "edit", "finish", "release", "reopen", "remove", "move", "office", "deadline", "notes", "auto", undefined]) assert.match(allowed("POST", "/api/shared-board", { op, id: "P-1" }), /No permitido/, String(op));
+  assert.match(allowed("POST", "/api/shared-board", null), /No permitido/);
   assert.match(allowed("GET", "/api/project/overview"), /No permitido/);
   // La propuesta de frentes de un director la aprueba una persona en la PC
   assert.match(allowed("GET", "/api/shared-board/plan"), /No permitido/);

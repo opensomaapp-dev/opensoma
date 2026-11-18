@@ -789,12 +789,12 @@ const OPS = {
     return r;
   },
   /** La respuesta de la otra oficina: un texto y, si corresponde, los archivos del proyecto donde está lo pedido. */
-  answer(doc, { id, text: body, files = [], by = {} }) {
+  answer(doc, { id, text: body, files = [], by = {}, auto = false }) {
     const me = person(by);
     const r = findRequest(doc, id);
     if (r.status === "answered") throw new BoardError(`${id} ya tiene respuesta`);
     if (sameFloor(r.from, me)) throw new BoardError("Lo responde la oficina a la que se lo pediste (si ya no hace falta, retiralo)");
-    return answerInto(doc, r, { text: body, files, by: me });
+    return answerInto(doc, r, { text: body, files, by: me, auto: Boolean(auto) });
   },
   /** Quien lo pidió lo retira (ya no hace falta). */
   cancel(doc, { id, by = {} }) {
@@ -1155,9 +1155,9 @@ export function holdRequest(projectRoot, id, { front, text: body = null, by = {}
   return change(projectRoot, "hold", { id, front, text: body, by }, hooks);
 }
 
-/** La respuesta a un pedido de otra oficina. */
-export function answerRequest(projectRoot, id, { text: body, files = [], by = {} } = {}, hooks) {
-  return change(projectRoot, "answer", { id, text: body, files, by }, hooks);
+/** La respuesta a un pedido de otra oficina. `auto`: la dio la oficina sola, sin una persona (`board/request-auto.mjs`). */
+export function answerRequest(projectRoot, id, { text: body, files = [], by = {}, auto = false } = {}, hooks) {
+  return change(projectRoot, "answer", { id, text: body, files, by, auto }, hooks);
 }
 
 /** Quien pidió retira su pedido. */

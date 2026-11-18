@@ -31,6 +31,8 @@ const e2e = require("./e2e.cjs");
 // herramienta solo para esa sesión): la Oficina del celular destraba igual que la de la PC
 const RUN_ACTIONS = new Set(["approve", "reject", "resume", "stop", "guide", "skip", "role"]);
 const ARCHITECT_ACTIONS = new Set(["changes", "retry", "install"]);
+// Del tablero del proyecto, lo único que cambia el celular: los pedidos entre oficinas
+const REQUEST_OPS = new Set(["ask", "hold", "answer", "cancel"]);
 const RUN_ID = "[A-Za-z0-9][A-Za-z0-9-]{2,80}";
 const CHAT_ID = "[a-z0-9]{10}";
 /** Chat con un agente de una sesión (el de la Oficina y la pantalla de la sesión): `chat.mjs` le da 8 caracteres. */
@@ -121,6 +123,9 @@ function allowed(method, route, body) {
     if (is("/api/architect")) return null;
     if (is(`/api/architect/${RUN_ID}`)) return ARCHITECT_ACTIONS.has(body?.action) ? null : "Esa acción no se puede hacer desde el celular";
     if (is("/api/questions")) return null; // responder una consulta del equipo
+    // Del tablero del proyecto, solo los pedidos entre oficinas: pedirle algo a otra, responder lo que le piden a
+    // esta PC, dejarlo en espera de un frente o retirarlo. Los frentes (tomar, terminar, mover) siguen siendo de la PC.
+    if (is("/api/shared-board")) return REQUEST_OPS.has(body?.op) ? null : "No permitido desde el celular: del tablero solo se manejan los pedidos entre oficinas";
     if (is("/api/agent-chats") || is(`/api/agent-chats/${CHAT_ID}`)) return null; // chatear con una herramienta
     // Chat con un agente de la sesión (Oficina): empezarlo, mandar un mensaje o reintentar (nada más)
     if (is(`/api/runs/${RUN_ID}/chat`)) return null;

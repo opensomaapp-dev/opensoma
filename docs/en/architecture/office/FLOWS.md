@@ -538,7 +538,10 @@ oficinas); if it is not ready yet, the request waits for the front that delivers
 the workstation shows "Pedido a …". If it is put on hold, the workstation says "Espera a P-3 (PC-B)". When it
 arrives, it says "Llegó de …" and the hand-over is F10's (`person_answer`, which comes right after). Everything is in
 the Diary.
-**Missing 🆕:** the other office's You crossing floors through the building's lift to deliver it.
+**In the building ✅:** the person of the office that answered leaves its room with the cube, crosses the hall, goes
+up or down its lift shaft on a platform of light, enters the other office (its wing flashes green on receiving it)
+and goes back to its own (`deliveryPose`). It is shown once per request and only if it was answered recently.
+**Asking from the game ✅:** the "Pedidos entre oficinas" button (or "Pedirle algo a esta oficina", watching another PC's).
 
 ---
 

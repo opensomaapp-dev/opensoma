@@ -501,5 +501,13 @@
   "{pc} le pidió algo a {to}: {text}": "{pc} asked {to} for something: {text}",
   "{pc} dejó el pedido {id} en espera de {front}": "{pc} put request {id} on hold for {front}",
   "{pc} respondió el pedido {id}": "{pc} answered request {id}",
-  "{pc} retiró el pedido {id}": "{pc} withdrew request {id}"
+  "{pc} retiró el pedido {id}": "{pc} withdrew request {id}",
+  "Cuando te piden algo, la IA por defecto de esta PC mira lo que tu equipo ya hizo: si lo tiene, lo responde; si lo va a entregar un frente, lo deja en espera. Es de solo lectura y lo intenta una vez por pedido.": "When you are asked for something, this PC's default AI looks at what your team already did: if it has it, it answers; if a front will deliver it, it puts it on hold. It is read-only and tries once per request.",
+  "Esta oficina contesta sola lo que ya tiene": "This office answers by itself what it already has",
+  "Respondió sola {pc}, mirando lo que su equipo ya hizo (no la revisó una persona)": "{pc} answered by itself, looking at what its team already did (no person reviewed it)",
+  "Pedirle algo a {pc}": "Ask {pc} for something",
+  "Lo que tu equipo necesita de otra oficina para seguir. Si todavía no está, espera al frente que lo entrega y llega solo.": "What your team needs from another office to carry on. If it is not ready yet, it waits for the front that delivers it and arrives by itself.",
+  "Este proyecto todavía no comparte un tablero entre oficinas.": "This project does not share a board between offices yet.",
+  "Todavía no hay pedidos con esta oficina.": "There are no requests with this office yet.",
+  "Pedirle algo a esta oficina": "Ask this office for something"
 }

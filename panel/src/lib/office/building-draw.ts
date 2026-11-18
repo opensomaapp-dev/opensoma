@@ -5,7 +5,7 @@
  * píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { deliveryPose, type Delivery, boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { robot, type Art } from "./sprites";
@@ -980,6 +980,8 @@ export type BuildingView = {
   hoverFront?: number | null;
   /** Escribir el nombre de cada oficina sobre su ala (el celular: ahí no hay puntero para pasar por encima). */
   labels?: boolean;
+  /** Las entregas entre oficinas en curso: alguien le lleva a otra oficina lo que le pidió (`deliveryPose`). */
+  deliveries?: Delivery[];
 };
 
 /**
@@ -1149,6 +1151,44 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     }
     if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), `rgba(${AMBER}, 0.9)`);
   });
+
+  // Las entregas entre oficinas: quien le lleva a otra oficina lo que le pidió. Va con el cubo en alto (a la ida), por
+  // el hueco del ascensor sobre una plataforma de luz, y con su nombre para que se sepa de qué oficina sale
+  for (const d of view.deliveries ?? []) {
+    const pose = art ? deliveryPose(a, d, t) : null;
+    if (!pose || !art) continue;
+    const at = project(a, { ...pose.pos, z: pose.pos.z + (pose.riding ? 0.1 : 0) });
+    if (pose.riding) {
+      // La plataforma: un rombo de luz bajo los pies y su haz hacia abajo
+      const r = 0.55;
+      const corners = [
+        [-r, -r],
+        [r, -r],
+        [r, r],
+        [-r, r],
+      ].map(([dx, dy]) => project(a, { x: pose.pos.x + dx, y: pose.pos.y + dy, z: pose.pos.z + 0.05 }));
+      path(ctx, corners);
+      ctx.fillStyle = `rgba(${AMBER}, 0.35)`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${AMBER}, 0.95)`;
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else shadow(ctx, at, 6 * small);
+    const row = pose.walking ? (pose.back ? 3 : 2) : pose.giving ? 4 : 1;
+    const col = pose.walking ? Math.floor(t / 110) % 4 : Math.floor(t / 400) % 4;
+    sprite(ctx, art, "vos-hoja", { row, col, flip: pose.walking ? (pose.back ? !pose.flip : pose.flip) : false }, at, small);
+    if (pose.carrying) carriedCube(ctx, a, { x: at.x, y: at.y - overHead }, t);
+    if (offices[d.from]) tag(ctx, offices[d.from].person, project(a, { ...pose.pos, z: pose.pos.z + 2.6 }), `rgba(${AMBER}, 0.95)`);
+    // Al entregar: un destello en el ala que lo recibe
+    if (pose.giving) {
+      for (const f of officeFaces(a, d.to)) {
+        path(ctx, f);
+        ctx.strokeStyle = `rgba(74, 222, 128, ${0.5 + 0.4 * Math.sin(t / 120)})`;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    }
+  }
 
   // Los drones que pasan por delante del edificio
   for (const d of patrol) if (!droneHidden(a, d)) drawDrone(ctx, b, d, t, null);

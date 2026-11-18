@@ -30,7 +30,7 @@ import { askOffice, sharedBoard } from "./shared.mjs";
 
 const dir = (projectRoot) => join(projectRoot, ".opensoma", "tablero", "pedidos");
 /** Marca algo como hecho por este proceso: `true` solo para el primero que llega (crear el archivo es atómico). */
-function once(projectRoot, name) {
+export function once(projectRoot, name) {
   mkdirSync(dir(projectRoot), { recursive: true });
   try {
     closeSync(openSync(join(dir(projectRoot), name), "wx"));
@@ -54,6 +54,7 @@ export function answerText(r) {
   const from = r.answer?.by?.floor ?? "otra oficina";
   const lines = [`Respuesta de ${from} al pedido ${r.id} («${r.text.split("\n")[0].slice(0, 200)}»):`, r.answer?.text ?? ""];
   if (r.answer?.files?.length) lines.push("", "Archivos del proyecto donde está:", ...r.answer.files.map((f) => `- ${f}`));
+  if (r.answer?.auto && !r.answer.front) lines.push("", `(La dio ${from} sola, mirando lo que su equipo ya hizo: no la revisó una persona. Si no cierra, verificala.)`);
   if (r.answer?.auto && r.answer.front) lines.push("", `(Llegó sola al terminar el frente ${r.answer.front}. Si esos archivos todavía no están en tu copia, están en la rama que nombra la respuesta.)`);
   return lines.join("\n");
 }
