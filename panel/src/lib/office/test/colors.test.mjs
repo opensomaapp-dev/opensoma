@@ -1,8 +1,12 @@
 // Pruebas de las variantes de color de los robots (sprites.ts): Node carga el .ts sin compilar (22.6 o más nuevo).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VARIANT_HUES, dyeSuit, shiftHue } from "../sprites.ts";
-import { OFFICE_HUES, hueRgb, officeHues } from "../building.ts";
+import { register } from "node:module";
+
+// (`sprites.ts` importa otras partes del juego sin extensión)
+register("./ts-ext.mjs", import.meta.url);
+const { VARIANT_HUES, dyeSuit, shiftHue } = await import("../sprites.ts");
+const { OFFICE_HUES, hueRgb, officeHues } = await import("../building.ts");
 
 const px = (...rgba) => new Uint8ClampedArray(rgba);
 

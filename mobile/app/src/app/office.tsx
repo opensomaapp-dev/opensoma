@@ -6,6 +6,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { loadOfficeLooks, officeLook } from '@/lib/office-colors';
+import { useOfficeLight } from '@/lib/office-style';
+import type { Look } from '@/office/game/people';
 import { usePoll } from '@/lib/use-poll';
 import Escena from '@/office/scene';
 import { HOLO, HoloBox, HoloModal, HoloText, TONE_COLOR } from '@/office/holo';
@@ -61,6 +63,10 @@ export default function Oficina() {
   const { api, link, links, project } = useSession();
   // El Vos de esta oficina (con el proyecto en varias PCs): el color de su traje y su cartel, los mismos que en el
   // edificio. Si Pisos ya leyó las PCs, sale de ahí; si no, se leen una vez
+  // El estilo de la Oficina (la de siempre o la clara, con personas) y, en la clara, cómo vistió la persona a cada
+  // agente: se lee de la PC (se los viste allá)
+  const [light, setLight] = useOfficeLight();
+  const dressed = usePoll(() => (light ? api<{ roles?: Record<string, Partial<Look>> }>('GET', '/api/office/looks').catch(() => null) : Promise.resolve(null)), 60_000);
   const [, looksRead] = useState(0);
   const vos = officeLook(link?.pc);
   useEffect(() => {
@@ -222,6 +228,8 @@ export default function Oficina() {
         <Escena
           source={source}
           vos={vos}
+          light={light}
+          looks={effective === 'demo' ? null : (dressed.data?.roles ?? null)}
           obs={obs.data ?? null}
           decks={deckNames}
           chatting={chatting}
@@ -352,6 +360,8 @@ export default function Oficina() {
             ))}
           </View>
         ) : null}
+        {/* El estilo: la oficina de siempre o la clara (de día, con personas) */}
+        <BarBtn icon={light ? 'sunny' : 'moon'} label={light ? 'Estilo claro: tocá para la oficina de siempre' : 'Estilo de siempre: tocá para la oficina clara'} onPress={() => setLight(!light)} />
         {snap?.level ? <BarBtn icon="trophy" label="Resultado" text onPress={() => setLevel(true)} /> : null}
         {effective !== 'vivo' && snap?.finished ? <BarBtn icon="refresh" label="Ver de nuevo" text onPress={() => (setRound((r) => r + 1), reset())} /> : null}
         <View style={{ flex: 1 }} />

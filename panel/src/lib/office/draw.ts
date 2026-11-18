@@ -11,6 +11,7 @@
 import { L, gameLocale, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
+import { lightPiece, person, resolveLook, type LightArt, type Look } from "./people";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { drawWorkstation, type DeskCall } from "./desk";
 import { camOf, camView, visibleRect } from "./camera";
@@ -61,6 +62,100 @@ export function looksOf(world: OfficeWorld, role: string) {
 }
 
 type Ctx = CanvasRenderingContext2D;
+
+// ── La oficina clara ─────────────────────────────────────────────────────────────────────────────────────────────
+// La misma sala y los mismos flujos, dibujados de día: piso y paredes claros, escritorios con monitores y sillas, y
+// **personas** en vez de robots (`people.ts`). Se elige con el arte: si trae `clara` (`loadLightArt`), cada parte del
+// dibujo que cambia mira `LIGHT`; lo demás (el pizarrón, las pantallas, los cubos, los avisos) es lo de siempre.
+
+/** El arte claro de lo que se está dibujando ahora (lo anota `drawOffice` al empezar; null: la oficina de siempre). */
+let LIGHT: LightArt | null = null;
+/** Cómo vistió la persona a cada rol (lo que falte, lo que le toca por defecto). */
+let LOOKS: Record<string, Partial<Look> | null | undefined> | null = null;
+
+const L_FLOOR = { a: "#eef2f8", b: "#dfe6f0", line: "rgba(120, 140, 172, 0.16)", strong: "rgba(120, 140, 172, 0.30)" };
+const L_WALL = { right: "#f6f8fc", left: "#e6ebf3", cap: "#c3cddc", base: "#d3dbe8" };
+
+/** El aspecto de un rol en la oficina clara: el que le eligieron o el que le toca por su nombre y su lugar en el equipo. */
+export function lookFor(world: OfficeWorld, role: string, looks: Record<string, Partial<Look> | null | undefined> | null = LOOKS, art: LightArt | null = LIGHT): Look {
+  const order = Math.max(0, [...new Set(world.actors.map((x) => x.role))].indexOf(role));
+  return resolveLook(looks?.[role], role, order, art?.atlas.personas ?? null);
+}
+
+/** Vos en la oficina clara: de saco, con el color de su oficina si el proyecto tiene varias. */
+function vosLook(suit: number | null): Look {
+  const hex = suit === null ? "#1f3a6b" : `#${hueRgb(suit).split(", ").map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
+  return { body: "a", top: "saco", bottom: "pantalon", hair: "corto", skin: "#eebd98", hairColor: "#1d1b22", topColor: hex, bottomColor: "#3a4150", shoes: "#2b2f3a" };
+}
+
+/** Una sombra suave en el piso (la oficina clara no tiene resplandores: las cosas se apoyan con su sombra). */
+function softShadow(ctx: Ctx, x: number, y: number, rx: number, ry: number, alpha = 0.16) {
+  ctx.save();
+  ctx.fillStyle = `rgba(40, 60, 100, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Los colores de las líneas de lo que se ve en un monitor. */
+const MONITOR_LINES = ["#7cc4ff", "#8be0a4", "#f6d365", "#c9a4ff"];
+
+/**
+ * El puesto en la oficina clara: el escritorio con sus dos monitores (lo que muestran depende de qué hace su agente:
+ * escribiendo, frenado, o en reposo) y la silla. `chair`: solo la silla (va después de quien está sentado, que mira a su
+ * escritorio: el respaldo lo tapa).
+ */
+function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; seat: Pt }, owner: Actor | null, t: number, chair: boolean) {
+  if (chair) {
+    const s = iso(d.seat.x, d.seat.y);
+    softShadow(ctx, s.x, s.y + 1, 9, 4.5);
+    lightPiece(ctx, light, "silla", s.x, s.y);
+    return;
+  }
+  const o = iso(d.x + 1, d.y + 1.75);
+  // La sombra del escritorio: un rombo corrido apenas hacia adelante
+  ctx.save();
+  ctx.fillStyle = "rgba(40, 60, 100, 0.10)";
+  const sh = [iso(d.x + 0.1, d.y + 1.35), iso(d.x + 1.95, d.y + 1.35), iso(d.x + 1.95, d.y + 2.25), iso(d.x + 0.1, d.y + 2.25)];
+  ctx.beginPath();
+  sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y + 2) : ctx.moveTo(p.x, p.y + 2)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  lightPiece(ctx, light, "escritorio", o.x, o.y);
+  const here = owner && !owner.away ? owner : null;
+  const state = !here ? "off" : here.state === "blocked" ? "error" : here.state === "work" ? "work" : "idle";
+  const seed = hash(owner?.key ?? `${d.x},${d.y}`);
+  (light.atlas.piezas.escritorio?.pantallas ?? []).forEach((q, i) => {
+    const [p0, p1, , p3] = q;
+    ctx.save();
+    // La pantalla como un cuadro de 1 × 1: de la esquina de arriba a la izquierda, hacia la derecha y hacia abajo
+    ctx.transform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], o.x + p0[0], o.y + p0[1]);
+    ctx.fillStyle = state === "off" ? "#1a2233" : state === "error" ? "#3a1420" : "#10203c";
+    ctx.fillRect(0, 0, 1, 1);
+    if (state === "work" || state === "idle") {
+      // Renglones de colores (escribiendo, se van corriendo hacia arriba)
+      const shift = state === "work" ? Math.floor(t / 260) : 0;
+      for (let r = 0; r < 6; r++) {
+        const n = (seed + i * 7 + r + shift) % 97;
+        ctx.fillStyle = MONITOR_LINES[n % MONITOR_LINES.length];
+        ctx.globalAlpha = state === "work" ? 0.95 : 0.4;
+        ctx.fillRect(0.08 + (n % 3) * 0.06, 0.1 + r * 0.14, 0.25 + ((n * 13) % 50) / 100, 0.07);
+      }
+      if (state === "work" && i === 0 && Math.floor(t / 300) % 2) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0.82, 0.8, 0.06, 0.1);
+      }
+    } else if (state === "error") {
+      ctx.fillStyle = Math.floor(t / 400) % 2 ? "#ff6b6b" : "#b83a4a";
+      ctx.fillRect(0.42, 0.18, 0.16, 0.42);
+      ctx.fillRect(0.42, 0.7, 0.16, 0.14);
+    }
+    ctx.restore();
+  });
+}
 
 // ── Proyección y cámara ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -190,10 +285,13 @@ export function drawOffice(
   ch: number,
   /** `bare`: solo la sala, sin lo que tiñe el lienzo entero (la luz de ambiente, el velo de pausa, el encendido): para pegarla en un piso del edificio. */
   /** `vos`: el Vos de la oficina que se dibuja (el color de su traje y su cartel); sin decirlo, el de esta PC (`setMyVos`). */
-  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null; bare?: boolean; vos?: VosLook | null } = {},
+  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null; bare?: boolean; vos?: VosLook | null; /** En la oficina clara: cómo se vistió a cada rol. */ looks?: Record<string, Partial<Look> | null | undefined> | null } = {},
 ) {
   const t = world.t;
   const art = opts.art ?? null;
+  LIGHT = art?.clara ?? null;
+  LOOKS = opts.looks ?? null;
+  const light = LIGHT;
   const vos = opts.vos === undefined ? myVos() : opts.vos;
   const view = viewFor(world, cw, ch);
   const { gx, gy } = world.room;
@@ -208,7 +306,9 @@ export function drawOffice(
 
   ctx.save();
   ctx.setTransform(view.s, 0, 0, view.s, view.ox, view.oy);
-  ctx.imageSmoothingEnabled = false;
+  // La oficina de siempre es de píxeles duros; la clara, de bordes suaves
+  ctx.imageSmoothingEnabled = Boolean(light);
+  if (light) ctx.imageSmoothingQuality = "high";
 
   drawFloor(ctx, gx, gy);
   drawZones(ctx, world, t);
@@ -219,6 +319,14 @@ export function drawOffice(
   world.room.chargers.forEach((c, i) => {
     if (i >= world.actors.length) return;
     const p = iso(c.x, c.y);
+    // En la oficina clara nadie se carga: donde descansa cada uno hay una alfombrita redonda
+    if (light) {
+      ctx.fillStyle = "rgba(47, 111, 237, 0.10)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 1, 11, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
     if (!piece(ctx, art, "carga", p.x - 16, p.y + 10 - 32)) {
       ellipse(ctx, p.x, p.y + 1, 11, 5.5, "#14304a");
       ellipse(ctx, p.x, p.y + 1, 8, 4, "#3ee6f0", 0.35);
@@ -239,7 +347,11 @@ export function drawOffice(
   world.desks.forEach((d, i) => {
     if (!seen(d.x + 1, d.y + 1)) return;
     const owner = world.actors.find((a) => a.desk === i && !a.away) ?? world.actors.find((a) => a.desk === i) ?? null;
-    items.push({ depth: d.x + d.y + 2, draw: () => drawDesk(ctx, art, world, d, owner, paused ? 1000 : t) });
+    if (light) {
+      // El escritorio va con lo de atrás; la silla, justo después de quien está sentado en ella
+      items.push({ depth: d.x + d.y + 2.6, draw: () => drawLightDesk(ctx, light, d, owner, paused ? 1000 : t, false) });
+      items.push({ depth: d.seat.x + d.seat.y + 0.02, draw: () => drawLightDesk(ctx, light, d, owner, t, true) });
+    } else items.push({ depth: d.x + d.y + 2, draw: () => drawDesk(ctx, art, world, d, owner, paused ? 1000 : t) });
     // La alarma de consumo gira sobre el puesto (F19)
     if (owner && owner.alarm > t) items.push({ depth: d.x + d.y + 2.05, draw: () => drawAlarm(ctx, d, t) });
   });
@@ -268,7 +380,8 @@ export function drawOffice(
   // El ascensor, en dos capas: la estructura detrás de quien está adentro, y el vidrio, las luces y la tapa por delante
   const portal = portalOf(world);
   items.push({ depth: portal.x + portal.y - 0.05, draw: () => drawPortal(ctx, art, world, t) });
-  items.push({ depth: portal.x + portal.y + 0.05, draw: () => (hasPiece(art, "ascensor") ? drawLiftFront(ctx, art, world, t) : drawPortalBeam(ctx, world, t)) });
+  // (el ascensor claro es abierto adelante: no tiene vidrio ni luces que vayan por delante de quien viaja)
+  if (!light?.atlas.piezas.ascensor) items.push({ depth: portal.x + portal.y + 0.05, draw: () => (hasPiece(art, "ascensor") ? drawLiftFront(ctx, art, world, t) : drawPortalBeam(ctx, world, t)) });
   items.sort((a, b) => a.depth - b.depth);
   for (const it of items) it.draw();
 
@@ -326,11 +439,12 @@ function drawAmbient(ctx: Ctx, world: OfficeWorld, cw: number, ch: number, t: nu
     cur = { r: now.r + (target.r - now.r) * k, g: now.g + (target.g - now.g) * k, b: now.b + (target.b - now.b) * k, a: now.a + (target.a - now.a) * k };
   }
   ambientNow.set(world, { ...cur, t });
-  const a = cur.a * (want.pulse ? 0.75 + 0.25 * Math.sin(t / 380) : 1);
+  // (en la oficina clara, de día, la luz de ambiente es apenas un tinte en los bordes: no la suma de una luz en lo oscuro)
+  const a = cur.a * (want.pulse ? 0.75 + 0.25 * Math.sin(t / 380) : 1) * (LIGHT ? 0.5 : 1);
   if (a <= 0.005) return;
   const rgb = `${Math.round(cur.r)}, ${Math.round(cur.g)}, ${Math.round(cur.b)}`;
   ctx.save();
-  ctx.globalCompositeOperation = "screen";
+  ctx.globalCompositeOperation = LIGHT ? "source-over" : "screen";
   // Desde los bordes: el medio queda limpio para ver a los robots
   const r = Math.hypot(cw, ch) / 2;
   const edge = ctx.createRadialGradient(cw / 2, ch / 2, r * 0.45, cw / 2, ch / 2, r);
@@ -501,6 +615,39 @@ function drawChargerFx(ctx: Ctx, world: OfficeWorld, i: number, p: Pt, t: number
 function drawFloor(ctx: Ctx, gx: number, gy: number) {
   const back = iso(0, 0);
   const front = iso(gx, gy);
+  if (LIGHT) {
+    // De día: baldosas claras con la junta apenas marcada, y el borde del piso con su espesor
+    const tone = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
+    tone.addColorStop(0, L_FLOOR.a);
+    tone.addColorStop(1, L_FLOOR.b);
+    const left = iso(0, gy);
+    const right = iso(gx, 0);
+    ctx.fillStyle = "#c9d3e2";
+    ctx.beginPath();
+    ctx.moveTo(left.x, left.y);
+    ctx.lineTo(front.x, front.y);
+    ctx.lineTo(right.x, right.y);
+    ctx.lineTo(right.x, right.y + 5);
+    ctx.lineTo(front.x, front.y + 5);
+    ctx.lineTo(left.x, left.y + 5);
+    ctx.closePath();
+    ctx.fill();
+    diamond(ctx, 0, 0, gx, gy, tone);
+    ctx.save();
+    ctx.clip();
+    ctx.lineWidth = 0.5;
+    const seam = (a: Pt, b: Pt, strong: boolean) => {
+      ctx.strokeStyle = strong ? L_FLOOR.strong : L_FLOOR.line;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    };
+    for (let x = 1; x < gx; x++) seam(iso(x, 0), iso(x, gy), x % 4 === 0);
+    for (let y = 1; y < gy; y++) seam(iso(0, y), iso(gx, y), y % 4 === 0);
+    ctx.restore();
+    return;
+  }
   const glass = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
   glass.addColorStop(0, "rgba(22, 34, 66, 0.75)");
   glass.addColorStop(1, "rgba(10, 16, 34, 0.55)");
@@ -533,6 +680,14 @@ function drawWalls(ctx: Ctx, art: Art | null, gx: number, gy: number) {
       const part = Math.min(2, len - from);
       const box = wallBox({ wall: side, from, len: part }, WALL_H, 0);
       onWall(ctx, box, (w, h) => {
+        if (LIGHT) {
+          // Pared blanca con su zócalo
+          ctx.fillStyle = side === "R" ? L_WALL.right : L_WALL.left;
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = L_WALL.base;
+          ctx.fillRect(0, h - 4, w, 4);
+          return;
+        }
         ctx.fillStyle = side === "R" ? C.wall : C.wallSide;
         ctx.fillRect(0, 0, w, h);
         if (pieceFill(ctx, art, "pared", 0, 0, 32, WALL_H, part / 2)) return;
@@ -549,7 +704,7 @@ function drawWalls(ctx: Ctx, art: Art | null, gx: number, gy: number) {
   const right = iso(gx, 0);
   const left = iso(0, gy);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = C.wallCap;
+  ctx.strokeStyle = LIGHT ? L_WALL.cap : C.wallCap;
   ctx.beginPath();
   ctx.moveTo(top(left).x, top(left).y);
   ctx.lineTo(top(corner).x, top(corner).y);
@@ -560,7 +715,7 @@ function drawWalls(ctx: Ctx, art: Art | null, gx: number, gy: number) {
   ctx.lineTo(top(right).x, top(right).y);
   ctx.stroke();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = C.neon;
+  ctx.strokeStyle = LIGHT ? L_WALL.cap : C.neon;
   ctx.beginPath();
   ctx.moveTo(left.x, left.y);
   ctx.lineTo(corner.x, corner.y);
@@ -642,12 +797,40 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
   onWall(ctx, box, (w, h) => {
     // Lo de encima (tarjetas, números) va dentro de lo dibujado por el arte
     let area: Rect = { x: 0, y: 0, w, h };
-    const fit = pieceFit(ctx, art, spec.piece, w, h);
+    // En la oficina clara lo de las paredes va con marcos lisos (sin los neones del arte de siempre)
+    const fit = LIGHT ? null : pieceFit(ctx, art, spec.piece, w, h);
     if (fit) {
       area = fit;
       if (art && opening > 0) drawDoorOpening(ctx, art, area, opening, t);
-    }
-    else {
+    } else if (LIGHT) {
+      if (it.kind === "door") {
+        // Una puerta de madera clara con su marco; abierta, se ve el pasillo
+        ctx.fillStyle = "#b9c4d4";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#3a4a66";
+        ctx.fillRect(3, 3, w - 6, h - 3);
+        const leaf = (w - 6) * (1 - opening * 0.82);
+        ctx.fillStyle = "#d9b98c";
+        ctx.fillRect(3, 3, leaf, h - 3);
+        ctx.fillStyle = "#c7a577";
+        ctx.fillRect(3 + leaf * 0.12, 8, leaf * 0.76, (h - 16) * 0.42);
+        ctx.fillRect(3 + leaf * 0.12, 12 + (h - 16) * 0.46, leaf * 0.76, (h - 16) * 0.46);
+        ctx.fillStyle = "#6b7890";
+        ctx.fillRect(3 + leaf * 0.84, h * 0.52, Math.max(1, leaf * 0.06), 4);
+      } else if (it.kind === "window") {
+        // El marco blanco; el cielo de esta hora lo pone `drawSky`, y los parantes van encima (más abajo)
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        area = { x: 0, y: 0, w, h };
+      } else {
+        // Una pantalla: vidrio oscuro con un marco fino gris
+        ctx.fillStyle = "#c2ccdb";
+        roundRect(ctx, 0, 0, w, h, 2.5);
+        ctx.fillStyle = "#0d1528";
+        roundRect(ctx, 1.5, 1.5, w - 3, h - 3, 1.5);
+        area = { x: 1.5, y: 1.5, w: w - 3, h: h - 3 };
+      }
+    } else {
       ctx.fillStyle = it.kind === "door" ? "#1c2336" : it.kind === "window" ? "#0e1a33" : C.board;
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = it.kind === "screen" ? "#9a6cff" : it.kind === "door" ? "#f6a93b" : C.boardFrame;
@@ -661,6 +844,12 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
         ? { x: area.x + area.w * GLASS.x0, y: area.y + area.h * GLASS.y0, w: area.w * (GLASS.x1 - GLASS.x0), h: area.h * (GLASS.y1 - GLASS.y0) }
         : { x: 2, y: 2, w: w - 4, h: h - 4 };
       drawSky(ctx, glass, world.hour ?? hourNow(), t);
+      if (LIGHT) {
+        // Los parantes de la ventana
+        ctx.fillStyle = "#ffffff";
+        for (const k of [1 / 3, 2 / 3]) ctx.fillRect(w * k - 0.75, 2, 1.5, h - 4);
+        ctx.fillRect(2, h * 0.5 - 0.75, w - 4, 1.5);
+      }
     }
     ctx.save();
     ctx.translate(area.x, area.y);
@@ -1317,6 +1506,13 @@ function drawDesk(ctx: Ctx, art: Art | null, world: OfficeWorld, d: { x: number;
 
 function drawFurniture(ctx: Ctx, art: Art | null, world: OfficeWorld, kind: string, b: { x: number; y: number; w: number; h: number }, t: number) {
   const { cx, bottom } = anchor(b.x, b.y, b.w, b.h);
+  if (LIGHT) {
+    // Los muebles claros se ubican por su origen (el centro de su lugar en el piso)
+    const o = iso(b.x + b.w / 2, b.y + (kind === "sofa" ? 0.7 : b.h / 2));
+    const name = kind === "rack" ? "archivero" : kind === "sofa" ? "sofa" : kind === "mesa" ? "mesa-reunion" : "planta";
+    softShadow(ctx, o.x, o.y + 2, kind === "planta" ? 9 : 16 * b.w * 0.7, kind === "planta" ? 4.5 : 8 * b.h * 0.6, 0.1);
+    if (lightPiece(ctx, LIGHT, name, o.x, o.y)) return;
+  }
   if (kind === "rack") {
     drawRack(ctx, world, b, t);
     return;
@@ -1611,6 +1807,8 @@ const VOS_CUBO_QUIETO = 16;
  */
 const HOLD = {
   robot: { x: -7, y: 12 },
+  // Las personas de la oficina clara: entre sus dos manos («AGARRE», `art/blender/persona.py`)
+  persona: { x: -7, y: 22 },
   [VOS_CUBO_FRENTE]: { x: -12, y: 24 },
   [VOS_CUBO_ESPALDAS]: { x: 13, y: 20 },
   [VOS_CUBO_QUIETO]: { x: -12, y: 23 },
@@ -1624,6 +1822,31 @@ function vosEnElSillon(world: OfficeWorld, art: Art | null): boolean {
 
 function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: number, suit: number | null = null) {
   const b = world.boss;
+  if (LIGHT) {
+    // En la oficina clara Vos es una persona más, de saco: las mismas animaciones que el equipo
+    const lounging = Boolean(b.lounge?.seated && !b.path.length);
+    const at = lounging ? sofaFront(world) : v;
+    const p = iso(at.x, at.y);
+    softShadow(ctx, p.x, p.y, 8, 4);
+    if (suit !== null) {
+      ctx.strokeStyle = `rgba(${hueRgb(suit)}, 0.9)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 10, 4.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
+    if (b.path.length) {
+      const sx = b.dir.x - b.dir.y;
+      const back = b.dir.x + b.dir.y < 0;
+      f = { row: b.carrying && !back ? 5 : back ? 4 : 3, col: Math.floor(b.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
+    } else if (b.anim === 7 || b.anim === 5) f = { row: 7, col: Math.floor(t / 180) % 4, flip: false };
+    else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
+    else if (b.carrying) f = { row: 5, col: 0, flip: false };
+    person(ctx, LIGHT, vosLook(suit), f, p.x, p.y);
+    if (b.carrying) heldCube(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.persona.x : HOLD.persona.x) : 9), p.y - (f.row === 5 ? HOLD.persona.y : 22), b.carrying, t);
+    return;
+  }
   if (vosEnElSillon(world, art)) return;
   const sheet = art?.atlas.robots["vos-hoja"];
   // Sentado en el sillón con su café: con el dibujo de sentado, en el asiento; sin él, parado delante del sillón
@@ -2471,6 +2694,25 @@ function drawThruster(ctx: Ctx, a: Actor, p: Pt, color: string, t: number, lift:
 }
 
 function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean, p: Pt) {
+  if (LIGHT) {
+    // Una persona: sin propulsor ni flotar; se apoya en el piso con su sombra
+    softShadow(ctx, p.x, p.y, 8, 4);
+    if (selected) {
+      ctx.strokeStyle = "rgba(246, 201, 69, 0.95)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 11, 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const f = frameOf(a, t, seated, LIGHT.atlas.personas.filas);
+    if (f) person(ctx, LIGHT, lookFor(world, a.role), f, p.x, p.y);
+    if (a.carrying && f?.row === 5) heldCube(ctx, p.x + (f.flip ? -HOLD.persona.x : HOLD.persona.x), p.y - HOLD.persona.y, a.carryKind, t);
+    else if (a.carrying && seated) drawCube(ctx, p.x + 14, p.y - 1, a.carryKind, t);
+    else if (a.carrying) drawCube(ctx, p.x + 10, p.y - 20, a.carryKind, t);
+    else if (a.cup && a.cup > t) drawCup(ctx, p.x + 8, p.y - 20, t);
+    if (a.cardFx && t - a.cardFx.t < CARD_FX_MS && t >= a.cardFx.t) drawCardFx(ctx, p.x + CARD_AT.x, p.y + CARD_AT.y, a.cardFx.kind, (t - a.cardFx.t) / CARD_FX_MS, t);
+    return;
+  }
   const look = looksOf(world, a.role);
   const party = a.state === "party" && !a.path.length;
   const jump = party ? -Math.abs(Math.sin(t / 180 + hash(a.key))) * 6 : 0;
@@ -2639,6 +2881,21 @@ function drawPortal(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
   const at = portalOf(world);
   const p = iso(at.x, at.y);
   const on = portalActivity(world, t);
+  if (LIGHT) {
+    // El ascensor claro: la plataforma con sus columnas y su aro; cuando alguien viaja, la plataforma se enciende
+    softShadow(ctx, p.x, p.y + 2, 22, 11, 0.12);
+    if (lightPiece(ctx, LIGHT, "ascensor", p.x, p.y)) {
+      if (on > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(47, 111, 237, ${0.28 * on})`;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 2, LIFT.rx - 2, LIFT.ry - 1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+  }
   const size = pieceSize(art, "ascensor");
   if (size && piece(ctx, art, "ascensor", p.x - size.w / 2, p.y + LIFT.below - size.h)) {
     ctx.save();
@@ -2836,6 +3093,11 @@ function drawPortalBeam(ctx: Ctx, world: OfficeWorld, t: number) {
 /** La máquina de café holográfica, en el rincón de descanso (a la derecha del sofá). */
 function drawCoffee(ctx: Ctx, art: Art | null, at: Pt, t: number) {
   const p = iso(at.x, at.y);
+  if (LIGHT) {
+    softShadow(ctx, p.x, p.y + 2, 14, 7, 0.1);
+    lightPiece(ctx, LIGHT, "cafetera", p.x, p.y);
+    return;
+  }
   if (!piece(ctx, art, "cafetera", p.x - 12, p.y + 7 - 40)) {
     isoBox(ctx, at.x - 0.35, at.y - 0.35, 0.7, 0.7, 26, "#3a4566", "#232c46", "#171d30");
     // El frente (la cara de abajo a la izquierda): la pantallita holográfica con una taza, la ranura con su taza, una

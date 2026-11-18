@@ -75,7 +75,9 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   audit, the account's other PCs and the floor picker say "Backend Java (DESKTOP-…)"; for a PC that does not have this
   project, the team of its open project is used (the bridge reports it). And each office of the project has **its
   colour** (the suit and the sign of its You in the game, and a dot in Pisos): it comes from the PC's name, so it is
-  the same on the PCs and on the phone (`lib/office-colors.ts` in the app; see [16 · The Office](16-office.md)).
+  the same on the PCs and on the phone (`lib/office-colors.ts` in the app; see [16 · The Office](16-office.md)). The **bright office** (people instead of
+  robots) is on the phone too: the style is chosen on the phone (`lib/office-style.ts`) and how each agent is dressed
+  is **read** from the PC (`GET /api/office/looks`, on the closed list; dressing them, only on the PC).
 - Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
 - **The PC's identity** (`lib/mobile-identity.cjs`): its id and its secret, in `movil.json`, with the secret

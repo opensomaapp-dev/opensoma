@@ -6,7 +6,8 @@ import { cancelErrand, createBuilding, deliveryMs, type Delivery, frontAt, front
 import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, settle, type OfficeWorld } from "@/lib/office/engine";
-import { loadArt, type Art } from "@/lib/office/sprites";
+import { loadArt, loadLightArt, type Art } from "@/lib/office/sprites";
+import { useOfficeLight } from "@/lib/hooks/office-style";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
 import { Cargando } from "./Loading";
@@ -116,6 +117,7 @@ export function BuildingScene({
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [light] = useOfficeLight();
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null | "error">(null);
   const [hover, setHover] = useState<number | null>(null);
   // El frente (cubo de la planta baja) bajo el puntero
@@ -165,13 +167,14 @@ export function BuildingScene({
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([loadBuildingArt(), loadArt()]).then(([building, office]) => {
+    // (cada oficina se dibuja con el estilo elegido: la de siempre o la clara)
+    void Promise.all([loadBuildingArt(), light ? loadLightArt() : loadArt()]).then(([building, office]) => {
       if (alive) setArts(building ? { building, office } : "error");
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [light]);
 
   const n = offices.length;
   // La oficina de cada ala: la de verdad si esa PC informó su equipo, o una de muestra (la demo). Se vuelve a armar

@@ -28,6 +28,7 @@ Todo el estado de opensoma son archivos legibles. No hay base de datos.
                                     despachos/<n>/ (sugerencias de a quién le toca un pedido),
                                     roles.json (otra herramienta para un rol, solo en esa sesión),
                                     revision.json (comentarios del Revisor)
+    oficina/aspectos.json           cómo vistió la persona a cada agente en la oficina clara (por rol)
     tablero/pendientes.json, avisos.json   tablero del proyecto compartido: lo hecho sin conexión que falta subir y
                                     los avisos de lo que no entró
     programa/vistas.json, integracion.json   propuestas de frentes ya sumadas o descartadas, y cómo salió la última

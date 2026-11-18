@@ -31,6 +31,7 @@ All of opensoma's state is readable files. There is no database.
                                     despachos/<n>/ (suggestions of whose turn a request is),
                                     roles.json (another tool for a role, only in that session),
                                     revision.json (the Reviewer's comments)
+    oficina/aspectos.json           how the person dressed each agent in the bright office (per role)
     tablero/pendientes.json, avisos.json   the shared project board: what was done offline and is still to be pushed,
                                     and the notices of what did not get in
     programa/vistas.json, integracion.json   proposals of fronts already added or discarded, and how the last

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import type { OfficeWorld } from "@/lib/office/engine";
-import { looksOf, robotOf } from "@/lib/office/draw";
+import { lookFor, looksOf, robotOf } from "@/lib/office/draw";
+import { loadLightPack, lookKey, personSheet } from "@/lib/office/people";
+import { useOfficeLight, useOfficeLooks } from "@/lib/hooks/office-style";
 import { frameSource, loadArt, pieceFit, type Art } from "@/lib/office/sprites";
 import { tr } from "@/i18n/text";
 
@@ -16,7 +18,11 @@ const recortes = new Map<string, { x: number; y: number; w: number; h: number } 
 function cuadroEntero(ctx: CanvasRenderingContext2D, art: Art | null, name: string, row: number, variant: number, w: number, h: number): boolean {
   const f = frameSource(art, name, { row, col: 0 }, variant);
   if (!f) return false;
-  const clave = `${name}:${row}:${variant}`;
+  return encajar(ctx, f, `${name}:${row}:${variant}`, w, h);
+}
+
+/** Lo mismo, con el cuadro ya ubicado (`clave`: para medir su recorte una sola vez). */
+function encajar(ctx: CanvasRenderingContext2D, f: { src: CanvasImageSource; x: number; y: number; w: number; h: number }, clave: string, w: number, h: number): boolean {
   let r = recortes.get(clave);
   if (r === undefined) {
     r = null;
@@ -62,12 +68,16 @@ function cuadroEntero(ctx: CanvasRenderingContext2D, art: Art | null, name: stri
 export function RobotAvatar({ world, role, size = 28, active = false }: { world: OfficeWorld; role: string; size?: number; active?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const color = looksOf(world, role).body;
+  // En la oficina clara el agente es una persona: la misma, vestida como en la sala
+  const [light] = useOfficeLight();
+  const { looks } = useOfficeLooks(light);
+  const dressed = light ? JSON.stringify(looks[role] ?? null) : "";
   // El modelo depende del orden del rol en el equipo: se redibuja si cambia el equipo
   const team = [...new Set(world.actors.map((a) => a.role))].join("|");
 
   useEffect(() => {
     let alive = true;
-    void loadArt().then((art) => {
+    void Promise.all([loadArt(), light ? loadLightPack() : null]).then(([art, pack]) => {
       const canvas = ref.current;
       const ctx = canvas?.getContext("2d");
       if (!alive || !canvas || !ctx) return;
@@ -75,6 +85,14 @@ export function RobotAvatar({ world, role, size = 28, active = false }: { world:
       canvas.width = Math.round(size * dpr);
       canvas.height = Math.round(size * dpr);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (pack) {
+        // Parada (fila 1, primer cuadro), entera
+        const look = lookFor(world, role, looks, pack);
+        const sheet = personSheet(pack, look);
+        const [cw, ch] = pack.atlas.personas.celda;
+        const k = pack.atlas.escala;
+        if (sheet && encajar(ctx, { src: sheet, x: 0, y: 0, w: cw * k, h: ch * k }, `persona:${lookKey(look)}`, canvas.width, canvas.height)) return;
+      }
       const pick = robotOf(world, art, role);
       // Flotando quieto (fila 1, primer cuadro), entero
       if (art && pick && cuadroEntero(ctx, art, pick.name, 1, pick.variant, canvas.width, canvas.height)) return;
@@ -90,7 +108,7 @@ export function RobotAvatar({ world, role, size = 28, active = false }: { world:
     };
     // `team` cubre el cambio de orden de los roles; `world` es el mismo objeto mientras dura la sesión
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role, size, color, team]);
+  }, [role, size, color, team, light, dressed]);
 
   return (
     // Solo la imagen del robot (sin círculo de fondo ni anillo); si está trabajando ahora, late

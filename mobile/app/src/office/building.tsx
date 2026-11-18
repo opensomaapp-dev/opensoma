@@ -5,7 +5,7 @@ import type { DOMProps } from 'expo/dom';
 import { createBuilding, deliveryMs, type Delivery, frontAt, officeAt, scatterTeam, sceneBounds, seeded, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from './game/building';
 import { drawBuilding, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from './game/building-draw';
 import { createWorld, settle, type OfficeWorld } from './game/engine';
-import { loadArt, type Art } from './game/sprites';
+import { loadArt, loadLightArt, type Art } from './game/sprites';
 
 /**
  * El **edificio** del proyecto en el celular: el mismo del panel (la lógica, el dibujo y el arte se copian en `game/`
@@ -43,7 +43,10 @@ export default function Edificio({
   handovers = [],
   onOpen,
   onFront,
+  light = false,
 }: {
+  /** Cada oficina se dibuja en el estilo claro (de día, con personas). */
+  light?: boolean;
   offices: BuildingOffice[];
   fronts: BuildingFront[];
   /**
@@ -78,13 +81,13 @@ export default function Edificio({
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([loadBuildingArt(), loadArt()]).then(([building, office]) => {
+    void Promise.all([loadBuildingArt(), light ? loadLightArt() : loadArt()]).then(([building, office]) => {
       if (alive && building) setArts({ building, office });
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [light]);
 
   // La oficina de cada ala: se vuelve a armar solo la que cambió
   const keys = offices.map(teamKey).join('|');

@@ -1,0 +1,333 @@
+"""
+Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): el escritorio con sus dos monitores,
+la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Blancos y grises claros con
+acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
+
+Medidas: **una unidad es una baldosa del piso**, y el «y» del juego (hacia abajo a la izquierda) es −Y de Blender. El
+origen de cada mueble es el punto del piso por el que el juego lo ubica (`piezas` en `atlas-clara.ts` trae dónde cae
+ese punto dentro del dibujo). Del escritorio se anota además dónde quedan las pantallas de sus monitores, para que el
+juego dibuje encima lo que hace el agente.
+
+Escribe en `art/blender/raw-clara/` (`<mueble>.png` y `clara.json`); `art/light.mjs` arma con eso `atlas-clara.ts`.
+
+Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/oficina_clara.py
+                       (`-- --solo escritorio,silla` para algunos)
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import robot as R  # noqa: E402
+
+SALIDA = os.path.join(AQUI, "raw-clara")
+# Píxeles del render por unidad de pantalla: 4 veces lo que mide en el atlas (una baldosa = 32 px del juego de ancho,
+# el atlas va al doble; a lo ancho, una unidad hacia +X mide cos 45° unidades de pantalla)
+PX = 4 * 2 * 16 / math.cos(math.radians(45))
+
+BLANCO = (0.97, 0.98, 1.0)
+GRIS = (0.80, 0.84, 0.90)
+GRIS_MEDIO = (0.60, 0.66, 0.74)
+GRIS_OSCURO = (0.30, 0.35, 0.44)
+AZUL = (0.22, 0.47, 0.88)
+AZUL_SUAVE = (0.62, 0.76, 0.95)
+LIMA = (0.70, 0.84, 0.28)
+MADERA = (0.88, 0.76, 0.58)
+VERDE = (0.33, 0.68, 0.36)
+VERDE_OSCURO = (0.22, 0.52, 0.30)
+PANTALLA = (0.09, 0.14, 0.26)
+NARANJA = (0.98, 0.62, 0.22)
+
+g = math.radians
+MATS = {}
+
+
+def mat(color, luz=0.0):
+    """Como el de los robots (tres tonos planos), pero con la sombra suave de una oficina de día."""
+    clave = (tuple(round(c, 3) for c in color), luz)
+    if clave in MATS:
+        return MATS[clave]
+    lin = tuple(c**2.2 for c in color)
+    m = bpy.data.materials.new(str(clave))
+    m.use_nodes = True
+    t = m.node_tree
+    for n in list(t.nodes):
+        t.nodes.remove(n)
+    salida = t.nodes.new("ShaderNodeOutputMaterial")
+    plano = t.nodes.new("ShaderNodeEmission")
+    if luz:
+        plano.inputs["Color"].default_value = (*lin, 1)
+        plano.inputs["Strength"].default_value = luz
+    else:
+        difuso = t.nodes.new("ShaderNodeBsdfDiffuse")
+        difuso.inputs["Color"].default_value = (1, 1, 1, 1)
+        a_color = t.nodes.new("ShaderNodeShaderToRGB")
+        rampa = t.nodes.new("ShaderNodeValToRGB")
+        rampa.color_ramp.interpolation = "CONSTANT"
+        r, gg, b = color
+        sombra = tuple(c**2.2 for c in (r * 0.74, gg * 0.78, b * 0.86))
+        media = tuple(c**2.2 for c in (r * 0.88, gg * 0.90, b * 0.94))
+        e0 = rampa.color_ramp.elements[0]
+        e0.position = 0.0
+        e0.color = (*sombra, 1)
+        e1 = rampa.color_ramp.elements[1]
+        e1.position = 0.16
+        e1.color = (*media, 1)
+        e2 = rampa.color_ramp.elements.new(0.55)
+        e2.color = (*lin, 1)
+        t.links.new(difuso.outputs["BSDF"], a_color.inputs["Shader"])
+        t.links.new(a_color.outputs["Color"], rampa.inputs["Fac"])
+        t.links.new(rampa.outputs["Color"], plano.inputs["Color"])
+    t.links.new(plano.outputs["Emission"], salida.inputs["Surface"])
+    MATS[clave] = m
+    return m
+
+
+def terminar(ob, color, padre, luz=0.0):
+    ob.data.materials.append(mat(color, luz))
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    ob.parent = padre
+    return ob
+
+
+def caja(nombre, medida, pos, color, padre, bisel=0.0, luz=0.0, giro=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=pos)
+    ob = bpy.context.object
+    ob.name = nombre
+    ob.scale = medida
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    ob.rotation_euler = (0, 0, g(giro))
+    if bisel:
+        b = ob.modifiers.new("bisel", "BEVEL")
+        b.width = min(bisel, min(medida) * 0.49)
+        b.segments = 5
+    return terminar(ob, color, padre, luz)
+
+
+def cilindro(nombre, radio, alto, pos, color, padre, luz=0.0, lados=32, radio2=None):
+    if radio2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=lados, radius=radio, depth=alto, location=pos)
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=lados, radius1=radio, radius2=radio2, depth=alto, location=pos)
+    ob = bpy.context.object
+    ob.name = nombre
+    return terminar(ob, color, padre, luz)
+
+
+def esfera(nombre, medida, pos, color, padre, luz=0.0):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, segments=24, ring_count=12, location=pos)
+    ob = bpy.context.object
+    ob.name = nombre
+    ob.scale = medida
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return terminar(ob, color, padre, luz)
+
+
+def escena(ancho, alto, mira):
+    """La cámara del juego, con un cuadro de `ancho × alto` unidades de pantalla mirando al punto `mira`."""
+    s = R.escena()
+    MATS.clear()
+    s.render.resolution_x = round(ancho * PX)
+    s.render.resolution_y = round(alto * PX)
+    cam = s.camera
+    cam.data.ortho_scale = max(ancho, alto)
+    m = Vector(mira)
+    d = 14
+    cam.location = m + Vector((d * math.cos(g(30)) / math.sqrt(2), -d * math.cos(g(30)) / math.sqrt(2), d * math.sin(g(30))))
+    cam.rotation_euler = (m - cam.location).to_track_quat("-Z", "Y").to_euler()
+    # Luz de día: más pareja que la de los robots
+    for o in s.collection.objects:
+        if o.type == "LIGHT":
+            o.data.energy = 1.0 if o.name == "sol" else 0.45
+    try:
+        s.eevee.taa_render_samples = 32
+    except Exception:
+        pass
+    return s
+
+
+def en_pixeles(s, punto):
+    bpy.context.view_layer.update()
+    u, v, _ = world_to_camera_view(s, s.camera, Vector(punto))
+    return [round(u * s.render.resolution_x, 2), round((1 - v) * s.render.resolution_y, 2)]
+
+
+# ── El escritorio: la tapa, sus patas, un panel de color, dos monitores, el teclado y el mouse ─────────────────────────
+def escritorio(raiz):
+    # El agente se sienta del lado −Y (hacia la cámara) y mira hacia +Y: los monitores van en el borde de atrás, de frente a él
+    caja("tapa", (1.70, 0.76, 0.05), (0, 0, 0.735), BLANCO, raiz, bisel=0.02)
+    for x in (-0.80, 0.80):
+        caja("pata", (0.05, 0.70, 0.71), (x, 0, 0.355), GRIS, raiz, bisel=0.015)
+    caja("panel", (1.56, 0.03, 0.34), (0, 0.33, 0.53), LIMA, raiz, bisel=0.01)
+    caja("cajonera", (0.40, 0.56, 0.50), (0.56, 0.02, 0.25), GRIS, raiz, bisel=0.02)
+    for z in (0.16, 0.36):
+        caja("tirador", (0.16, 0.02, 0.02), (0.56, -0.27, z), GRIS_MEDIO, raiz)
+    pantallas = []
+    for x, giro in ((-0.36, -9), (0.36, 9)):
+        eje = R.vacio("monitor", (x, 0.20, 0.76), raiz)
+        eje.rotation_euler = (0, 0, g(giro))
+        cilindro("base", 0.11, 0.02, (0, 0, 0.01), GRIS_MEDIO, eje)
+        caja("cuello", (0.05, 0.04, 0.16), (0, 0.02, 0.09), GRIS_MEDIO, eje)
+        caja("marco", (0.66, 0.035, 0.40), (0, 0, 0.36), GRIS_OSCURO, eje, bisel=0.012)
+        vidrio = caja("vidrio", (0.61, 0.01, 0.35), (0, -0.02, 0.36), PANTALLA, eje, luz=1.0)
+        pantallas.append(vidrio)
+    caja("teclado", (0.44, 0.15, 0.02), (-0.06, -0.20, 0.77), GRIS, raiz, bisel=0.008)
+    esfera("mouse", (0.07, 0.10, 0.035), (0.27, -0.20, 0.775), GRIS, raiz)
+    cilindro("taza", 0.04, 0.08, (-0.66, -0.16, 0.80), NARANJA, raiz)
+    return pantallas
+
+
+def silla(raiz, giro=0.0):
+    # El respaldo queda del lado −Y: quien se sienta mira hacia +Y (a su escritorio)
+    if giro:
+        eje = R.vacio("silla_girada", (0, 0, 0), raiz)
+        eje.rotation_euler = (0, 0, g(giro))
+        raiz = eje
+    cilindro("pie", 0.26, 0.03, (0, 0, 0.035), GRIS_OSCURO, raiz, lados=5)
+    cilindro("poste", 0.035, 0.36, (0, 0, 0.23), GRIS_MEDIO, raiz)
+    caja("asiento", (0.46, 0.46, 0.08), (0, 0, 0.45), AZUL, raiz, bisel=0.035)
+    caja("soporte", (0.06, 0.04, 0.26), (0, -0.23, 0.56), GRIS_OSCURO, raiz)
+    caja("respaldo", (0.44, 0.07, 0.46), (0, -0.25, 0.86), AZUL, raiz, bisel=0.03)
+
+
+def mesa_reunion(raiz):
+    # Una mesa ovalada de madera clara sobre un pie blanco, con cuatro sillas alrededor
+    tapa = cilindro("tapa", 0.5, 0.05, (0, 0, 0.72), MADERA, raiz, lados=48)
+    tapa.scale = (1.9, 1.15, 1)
+    pie = cilindro("pie", 0.16, 0.68, (0, 0, 0.35), BLANCO, raiz)
+    pie.scale = (1.6, 1, 1)
+    cilindro("base", 0.34, 0.03, (0, 0, 0.02), GRIS, raiz).scale = (1.6, 1, 1)
+    for x, y, giro in ((-0.45, -0.86, 0), (0.45, -0.86, 0), (-0.45, 0.86, 180), (0.45, 0.86, 180)):
+        s = R.vacio("silla", (x, y, 0), raiz)
+        s.rotation_euler = (0, 0, g(giro))
+        silla(s)
+    # Lo que quedó de la reunión: una notebook y unos papeles
+    caja("notebook", (0.30, 0.20, 0.015), (-0.30, -0.10, 0.755), GRIS_MEDIO, raiz, giro=12)
+    caja("hoja", (0.20, 0.27, 0.006), (0.34, 0.08, 0.752), BLANCO, raiz, giro=-18)
+
+
+def sillon(raiz):
+    # Mira hacia −Y, con el respaldo atrás y el diván en la punta izquierda (como el de siempre)
+    tela = AZUL_SUAVE
+    almohadon = (0.72, 0.83, 0.98)
+    caja("base", (2.30, 0.98, 0.28), (0, 0, 0.20), tela, raiz, bisel=0.07)
+    caja("divan", (0.98, 0.96, 0.28), (-0.66, -0.92, 0.20), tela, raiz, bisel=0.07)
+    caja("respaldo", (2.30, 0.26, 0.74), (0, 0.44, 0.44), tela, raiz, bisel=0.10)
+    caja("brazo_der", (0.24, 0.98, 0.50), (1.15, 0, 0.32), tela, raiz, bisel=0.09)
+    caja("brazo_izq", (0.24, 1.94, 0.50), (-1.15, -0.47, 0.32), tela, raiz, bisel=0.09)
+    for x in (-0.50, 0.52):
+        caja("asiento", (0.98, 0.70, 0.14), (x, -0.08, 0.40), almohadon, raiz, bisel=0.06)
+        caja("espalda", (0.98, 0.20, 0.44), (x, 0.26, 0.66), almohadon, raiz, bisel=0.08)
+    caja("asiento_divan", (0.76, 0.84, 0.14), (-0.60, -0.90, 0.40), almohadon, raiz, bisel=0.06)
+    caja("almohadon", (0.34, 0.12, 0.30), (0.86, 0.10, 0.62), LIMA, raiz, bisel=0.06, giro=-14)
+    for x, y in ((-1.0, -1.3), (1.05, -0.4), (-1.0, 0.4), (1.05, 0.4)):
+        cilindro("pata", 0.035, 0.07, (x, y, 0.035), GRIS_OSCURO, raiz)
+
+
+def planta(raiz):
+    cilindro("maceta", 0.20, 0.36, (0, 0, 0.18), BLANCO, raiz, radio2=0.26)
+    cilindro("tierra", 0.24, 0.02, (0, 0, 0.355), (0.42, 0.32, 0.24), raiz)
+    hojas = [(0, 0, 0.95, 0, 0), (0.20, 0.06, 0.78, 24, 20), (-0.20, -0.04, 0.80, -26, -10), (0.04, 0.22, 0.74, 8, 110), (-0.04, -0.22, 0.72, -10, -100), (0.16, -0.16, 0.62, 30, -40), (-0.16, 0.16, 0.64, -30, 140)]
+    for i, (x, y, z, inclina, gira) in enumerate(hojas):
+        h = esfera("hoja", (0.20, 0.09, 0.62), (x, y, z), VERDE if i % 2 == 0 else VERDE_OSCURO, raiz)
+        h.rotation_euler = (0, g(inclina), g(gira))
+
+
+def archivero(raiz):
+    # Un mueble de estantes de 2 × 1 contra la pared: carpetas de colores, cajas y una planta chica arriba
+    caja("cuerpo", (1.90, 0.56, 1.50), (0, 0, 0.75), BLANCO, raiz, bisel=0.02)
+    for z in (0.28, 0.75, 1.22):
+        caja("hueco", (1.78, 0.04, 0.40), (0, -0.275, z), GRIS, raiz)
+    colores = (AZUL, LIMA, NARANJA, GRIS_MEDIO, AZUL_SUAVE)
+    for fila, z in enumerate((0.28, 0.75, 1.22)):
+        x = -0.82
+        i = fila
+        while x < 0.80:
+            ancho = 0.07 + 0.03 * ((i * 7) % 3)
+            if (i + fila) % 6 != 5:
+                caja("carpeta", (ancho, 0.10, 0.30 + 0.03 * (i % 2)), (x + ancho / 2, -0.30, z - 0.03), colores[i % len(colores)], raiz, bisel=0.008)
+            x += ancho + 0.02
+            i += 1
+    cilindro("maceta", 0.10, 0.16, (0.62, 0, 1.58), LIMA, raiz, radio2=0.13)
+    esfera("mata", (0.34, 0.34, 0.30), (0.62, 0, 1.80), VERDE, raiz)
+
+
+def cafetera(raiz):
+    # La barra del café: un mueble bajo blanco con la máquina y unas tazas
+    caja("mueble", (1.10, 0.56, 0.86), (0, 0, 0.43), BLANCO, raiz, bisel=0.02)
+    caja("mesada", (1.16, 0.60, 0.04), (0, 0, 0.88), MADERA, raiz, bisel=0.012)
+    for x in (-0.27, 0.27):
+        caja("puerta", (0.48, 0.02, 0.70), (x, -0.285, 0.42), GRIS, raiz, bisel=0.01)
+    caja("maquina", (0.34, 0.30, 0.42), (-0.24, 0.04, 1.11), GRIS_OSCURO, raiz, bisel=0.04)
+    caja("frente", (0.26, 0.02, 0.14), (-0.24, -0.115, 1.20), AZUL, raiz, luz=1.0)
+    caja("bandeja", (0.26, 0.12, 0.02), (-0.24, -0.20, 0.91), GRIS_MEDIO, raiz)
+    for x, c in ((0.16, BLANCO), (0.30, NARANJA), (0.42, BLANCO)):
+        cilindro("taza", 0.045, 0.09, (x, -0.06, 0.945), c, raiz)
+
+
+def ascensor(raiz):
+    # Por donde llegan y se van los agentes: una plataforma blanca con tres columnas atrás y un aro arriba, con su luz
+    # (abierto adelante: quien sube se ve). Mismas medidas que el de siempre: `LIFT` en draw.ts
+    cilindro("base", 0.92, 0.10, (0, 0, 0.05), BLANCO, raiz, lados=48)
+    cilindro("piso", 0.78, 0.02, (0, 0, 0.11), AZUL_SUAVE, raiz, lados=48)
+    for ang in (60, 105, 150, 195):
+        x, y = 0.80 * math.cos(g(ang)), 0.80 * math.sin(g(ang))
+        cilindro("columna", 0.05, 2.20, (x, y, 1.20), GRIS, raiz, lados=12)
+    cilindro("aro", 0.92, 0.16, (0, 0, 2.36), BLANCO, raiz, lados=48)
+    cilindro("luz", 0.93, 0.04, (0, 0, 2.30), AZUL, raiz, luz=1.0, lados=48)
+    cilindro("tapa", 0.60, 0.10, (0, 0, 2.48), GRIS, raiz, lados=48)
+
+
+PIEZAS = {
+    # nombre: (constructor, ancho y alto del cuadro en unidades de pantalla, a qué altura mira la cámara)
+    "escritorio": (escritorio, 2.6, 2.2, 0.55),
+    # (girada como se sienta la persona que trabaja: `giro=160` en la fila 2 de persona.py)
+    "silla": (lambda raiz: silla(raiz, -20), 1.2, 1.5, 0.50),
+    "mesa-reunion": (mesa_reunion, 3.6, 2.8, 0.45),
+    "sofa": (sillon, 3.6, 2.8, 0.35),
+    "planta": (planta, 1.4, 1.9, 0.60),
+    "archivero": (archivero, 2.6, 2.6, 0.80),
+    "cafetera": (cafetera, 2.0, 2.0, 0.65),
+    "ascensor": (ascensor, 2.4, 3.4, 1.25),
+}
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    solo = set(args[args.index("--solo") + 1].split(",")) if "--solo" in args else None
+    os.makedirs(SALIDA, exist_ok=True)
+    archivo = os.path.join(SALIDA, "clara.json")
+    datos = json.load(open(archivo, encoding="utf-8")) if os.path.exists(archivo) else {"piezas": {}}
+    datos["px_por_unidad"] = PX
+    for nombre, (hacer, ancho, alto, mira_z) in PIEZAS.items():
+        if solo and nombre not in solo:
+            continue
+        s = escena(ancho, alto, (0, 0, mira_z))
+        raiz = R.vacio(nombre)
+        extra = hacer(raiz)
+        info = {"origen": en_pixeles(s, (0, 0, 0))}
+        if nombre == "escritorio":
+            # Las cuatro esquinas de cada pantalla (arriba izquierda, arriba derecha, abajo derecha, abajo izquierda)
+            info["pantallas"] = []
+            bpy.context.view_layer.update()
+            for v in extra:
+                w = v.matrix_world
+                esquinas = [w @ Vector((x, -0.006, z)) for x, z in ((-0.305, 0.175), (0.305, 0.175), (0.305, -0.175), (-0.305, -0.175))]
+                info["pantallas"].append([en_pixeles(s, p) for p in esquinas])
+        s.render.filepath = os.path.join(SALIDA, f"{nombre}.png")
+        bpy.ops.render.render(write_still=True)
+        datos["piezas"][nombre] = info
+        print(f"· {nombre}.png", flush=True)
+    with open(archivo, "w", encoding="utf-8") as f:
+        json.dump(datos, f, indent=1)
+
+
+if __name__ == "__main__":
+    main()

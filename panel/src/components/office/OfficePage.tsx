@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
+import { Shirt, ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
 import { studioPisos } from "@/lib/studio";
 import { leerPiso, type PisoElegido } from "@/lib/floors";
 import { DialogTitle } from "@/components/ui/dialog";
@@ -30,6 +30,9 @@ import { demoCards } from "@/lib/office/demo";
 import type { BuildingFront, BuildingOffice } from "@/lib/office/building";
 import { useProjectBuilding } from "@/lib/hooks/use-project-building";
 import { floorHue, floorLabel, rememberFloorColors, rememberFloorTeams, teamTitle, vosOf } from "@/lib/floor-names";
+import { useOfficeLight, useOfficeLooks } from "@/lib/hooks/office-style";
+import { LookEditor } from "./LookEditor";
+import type { Look } from "@/lib/office/people";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { startRun } from "@/lib/api/runs";
 import { projectTaskOrder } from "@/lib/project-task-order";
@@ -411,6 +414,14 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setLevel(false);
   };
   const tool = "inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-meta";
+  // El estilo de la oficina (la de siempre o la clara, con personas) y cómo vistió la persona a cada agente
+  const [light, setLight] = useOfficeLight();
+  const dressed = useOfficeLooks(light && effective !== "demo" && !piso);
+  const [dressing, setDressing] = useState(false);
+  // En la demo no hay proyecto donde guardar: lo que se elige queda para esta vista
+  const [demoLooks, setDemoLooks] = useState<Record<string, Partial<Look>>>({});
+  const looks = effective === "demo" ? demoLooks : dressed.looks;
+  const teamRoles = world ? [...new Set(world.actors.map((a) => a.role))] : [];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -614,6 +625,31 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <span className="text-ink-faint">· {demoOffices[floorOpen]?.name}</span>
           </button>
         )}
+        {/* El estilo: la oficina de siempre o la clara (de día, con personas que se visten) */}
+        <div className="inline-flex rounded border border-line bg-panel p-0.5" role="group" aria-label={tr("Estilo de la oficina")}>
+          {(
+            [
+              [false, tr("Futurista")],
+              [true, tr("Clara")],
+            ] as const
+          ).map(([on, text]) => (
+            <button
+              key={text}
+              type="button"
+              aria-pressed={light === on}
+              title={on ? tr("Una oficina de día, con personas en vez de robots (nueva, de prueba)") : tr("La oficina de siempre, con robots")}
+              onClick={() => setLight(on)}
+              className={cn("h-7 rounded px-2.5 text-meta", light === on ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+        {light && world && !piso && (
+          <button type="button" onClick={() => setDressing(true)} title={tr("Elegí cómo se ve cada agente: piel, pelo, ropa y colores")} className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}>
+            <Shirt size={13} aria-hidden /> {tr("Vestir al equipo")}
+          </button>
+        )}
         {effective !== "vivo" && office.finished && (
           <button type="button" onClick={() => setRound((r) => r + 1)} className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}>
             <RotateCcw size={13} aria-hidden /> {tr("Ver de nuevo")}
@@ -742,6 +778,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             selected={selectedActor?.key ?? null}
             onPick={pick}
             vos={effective === "demo" ? null : pisoActual ? vosOf(pisoActual.nombre) : undefined}
+            light={light}
+            looks={looks}
             label={tr("Oficina de la sesión {title}", { title: world.title })} />
         ) : (
           <Cargando label={runsQ.isLoading ? tr("Buscando sesiones") : tr("Abriendo la oficina")} waiting={office.waiting} />
@@ -1031,6 +1069,15 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             })()}
       </HoloDialog>
       <PedirAOficina open={asking} onOpenChange={setAsking} office={pisoActual?.nombre ?? null} />
+      {/* Vestir al equipo (la oficina clara): se guarda en el proyecto; en la demo, solo para esta vista */}
+      <LookEditor
+        open={dressing && teamRoles.length > 0}
+        onOpenChange={setDressing}
+        roles={teamRoles}
+        looks={looks}
+        onSave={effective === "demo" ? async (role, look) => setDemoLooks((d) => ({ ...d, [role]: look ?? {} })) : dressed.save}
+        initialRole={selectedActor?.role ?? null}
+      />
       <HoloDialog id="diario" open={Boolean(world) && diary} onOpenChange={setDiary} width="w-[min(560px,calc(100vw-2rem))]">
         {world && <Feed world={world} />}
       </HoloDialog>

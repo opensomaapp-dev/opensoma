@@ -76,6 +76,9 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.equal(allowed("GET", "/api/runs/20261010-0faa/cards"), null);
   assert.match(allowed("POST", "/api/runs/20261010-0faa/cards", {}), /No permitido/);
   assert.match(allowed("GET", "/api/runs/20261010-0faa/cards/otra"), /No permitido/);
+  // El aspecto de los agentes en la oficina clara: verlo, no cambiarlo
+  assert.equal(allowed("GET", "/api/office/looks"), null);
+  assert.match(allowed("POST", "/api/office/looks", { role: "dev", look: null }), /No permitido/);
   assert.equal(allowed("GET", "/api/runs/20261010-0faa/chat"), null);
   assert.equal(allowed("GET", "/api/runs/20261010-0faa/chat/0a1b2c3d"), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa/chat", { role: "dev", text: "hola", adjuntos: [] }), null);

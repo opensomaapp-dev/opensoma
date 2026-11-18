@@ -192,6 +192,38 @@ hasta que terminó de cerrarse.
 Una cabina llamada espera a quien la llamó (`calledBy`): si no, con dos personas en el mismo ascensor una se la
 llevaba a la otra antes de que subiera.
 
+## La oficina clara (personas que se visten)
+
+La Oficina tiene dos **estilos**, que se eligen arriba en la pantalla: **Futurista** (la de siempre, con robots) y
+**Clara**, una oficina de día con escritorios, monitores, sillas y **personas** en vez de robots. Es la misma sala y
+son los mismos flujos (el motor no cambia: quién camina a dónde, los puestos, el pizarrón, los cubos, las consultas);
+cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se decida cuál queda.
+
+- **Cómo se elige**: `loadLightArt()` (`sprites.ts`) devuelve el arte de siempre más `clara` (`LightArt`, de
+  `people.ts`). `drawOffice` anota ese arte en `LIGHT` y cada parte que cambia lo mira: el piso y las paredes
+  (claros, dibujados con código), los marcos de lo que cuelga de las paredes (pantallas, ventana, puerta), el puesto
+  (`drawLightDesk`: el escritorio, lo que muestran sus dos monitores según qué hace el agente, y la silla, que va
+  después de quien está sentado), los muebles (archivero, sillón, mesa de reuniones, planta, cafetera), los agentes y
+  Vos. Lo demás es lo de siempre. Los bordes van suavizados (la de siempre es de píxeles duros).
+- **Las personas** (`people.ts`): cada agente es un maniquí con un **aspecto** (`Look`): género (dos siluetas), ropa
+  de arriba (remera, camisa, saco, buzo), de abajo (pantalón, short, pollera), peinado (siete, o sin pelo) y los
+  colores de la piel, el pelo, la ropa y el calzado. El arte trae una hoja por cada cuerpo vestido y otra por cada
+  peinado, con las mismas 9 animaciones que los robots (`frameOf` no cambia), pintadas con **colores marcadores**
+  (uno por zona). `personSheet` arma la hoja de cada aspecto —el cuerpo, con el pelo encima— y `recolor` cambia cada
+  marcador por el color elegido conservando la sombra y el brillo. Así no hay que dibujar cada combinación de colores:
+  24 cuerpos y 7 peinados alcanzan para cualquier color.
+- **El aspecto por defecto** sale del nombre del rol y de su lugar en el equipo (`defaultLook`): siempre el mismo, y
+  dos vecinos no quedan iguales. **Vestir al equipo** (`LookEditor.tsx`) lo cambia: se guarda por rol en el proyecto
+  (`.opensoma/oficina/aspectos.json`, `engine/src/lib/office-looks.mjs`, `/api/office/looks`), así vale para todas
+  las sesiones y lo ven la PC y el celular (que solo lo lee). En la demo, lo elegido queda para esa vista.
+- **El arte** se hace en Blender, sin contorno oscuro y con sombras suaves: `art/blender/persona.py` (el maniquí;
+  saca el cuerpo vestido y, aparte, cada peinado ya recortado por lo que lo tapa) y `art/blender/oficina_clara.py`
+  (los muebles, a una unidad por baldosa, con el punto del piso por el que se ubican y las esquinas de las pantallas
+  de los monitores). `art/light.mjs` arma con eso `art/atlas-clara.ts`, que va aparte del atlas de siempre: solo se
+  baja si alguien abre la oficina clara.
+- **En el edificio** cada ala se dibuja con el estilo elegido; **Vos** es una persona más, de saco (del color de su
+  oficina si el proyecto tiene varias).
+
 ## El arte
 
 Es propio de opensoma (generado con Qwen siguiendo [los pedidos de arte](oficina/PEDIDOS-DE-ARTE.md): estilo, medidas y el texto para pedir cada pieza, los robots y Vos); no usa kits comprados ni arte de otros juegos.

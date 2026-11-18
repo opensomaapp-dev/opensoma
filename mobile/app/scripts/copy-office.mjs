@@ -27,6 +27,9 @@ const FILES = [
   "demo.ts",
   "source.ts",
   "art/atlas.ts",
+  // La oficina clara: las personas que se visten y su arte (muebles claros y personas)
+  "people.ts",
+  "art/atlas-clara.ts",
   // El edificio (el proyecto con varias oficinas): su lógica, su dibujo y su arte
   "building.ts",
   "building-draw.ts",

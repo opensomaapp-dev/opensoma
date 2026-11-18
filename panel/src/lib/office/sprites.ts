@@ -6,6 +6,7 @@
  */
 import type { Actor, OfficeWorld } from "./engine";
 import type { VosLook } from "./building";
+import { loadLightPack, type LightArt } from "./people";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Atlas = {
@@ -20,7 +21,14 @@ export type Atlas = {
   robots: Record<string, Rect & { filas: number[]; celda?: [number, number] }>;
 };
 /** `bounds`: lo dibujado de cada pieza (sin el margen transparente), para encajarla justo donde va. */
-export type Art = { img: HTMLImageElement; atlas: Atlas; robots: string[]; bounds: Record<string, Rect> };
+export type Art = {
+  img: HTMLImageElement;
+  atlas: Atlas;
+  robots: string[];
+  bounds: Record<string, Rect>;
+  /** La **oficina clara** (`people.ts`): con esto, la sala se dibuja de día, con sus muebles y con personas en vez de robots. */
+  clara?: LightArt | null;
+};
 
 // La celda de cada cuadro de robot en el juego (en el atlas, por su `escala`: ver `CELDA` en `art/clean.mjs`)
 const CELL: [number, number] = [48, 56];
@@ -49,6 +57,17 @@ export function loadArt(): Promise<Art | null> {
     })
     .catch(() => null);
   return loading;
+}
+
+let loadingLight: Promise<Art | null> | null = null;
+
+/**
+ * El arte de la **oficina clara**: el de siempre (de ahí salen el robot de limpieza, los cubos y lo de las paredes) más
+ * los muebles claros y las personas. Si esa parte no carga, queda la oficina de siempre.
+ */
+export function loadLightArt(): Promise<Art | null> {
+  loadingLight ??= Promise.all([loadArt(), loadLightPack()]).then(([art, clara]) => (art && clara ? { ...art, clara } : art));
+  return loadingLight;
 }
 
 type Ctx = CanvasRenderingContext2D;

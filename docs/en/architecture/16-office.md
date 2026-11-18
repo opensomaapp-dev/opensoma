@@ -197,6 +197,40 @@ not leave until it has finished closing.
 A called cabin waits for whoever called it (`calledBy`): otherwise, with two people on the same lift, one took it
 away before the other got in.
 
+## The bright office (people you dress)
+
+The Office has two **styles**, chosen at the top of the screen: **Futurista** (the usual one, with robots) and
+**Clara** (bright), a daytime office with desks, monitors, chairs and **people** instead of robots. It is the same
+room and the same flows (the engine does not change: who walks where, the workstations, the board, the cubes, the
+questions); what changes is how it is drawn. The bright one is new and lives alongside the other until it is decided
+which one stays.
+
+- **How it is chosen**: `loadLightArt()` (`sprites.ts`) returns the usual art plus `clara` (`LightArt`, from
+  `people.ts`). `drawOffice` records that art in `LIGHT` and each part that changes checks it: the floor and the
+  walls (bright, drawn with code), the frames of what hangs on the walls (screens, window, door), the workstation
+  (`drawLightDesk`: the desk, what its two monitors show depending on what the agent is doing, and the chair, which
+  goes after whoever is sitting), the furniture (filing cabinet, sofa, meeting table, plant, coffee bar), the agents
+  and You. The rest is the usual. Edges are smoothed (the usual office uses hard pixels).
+- **The people** (`people.ts`): each agent is a mannequin with a **look** (`Look`): gender (two silhouettes), top
+  (T-shirt, shirt, jacket, hoodie), bottom (trousers, shorts, skirt), hairstyle (seven, or no hair) and the colours of
+  skin, hair, clothes and shoes. The art brings one sheet per dressed body and one per hairstyle, with the same 9
+  animations as the robots (`frameOf` does not change), painted with **marker colours** (one per zone). `personSheet`
+  builds the sheet for each look —the body, with the hair on top— and `recolor` swaps each marker for the chosen
+  colour keeping shadow and highlight. That way no colour combination has to be drawn: 24 bodies and 7 hairstyles are
+  enough for any colour.
+- **The default look** comes from the role's name and its place in the team (`defaultLook`): always the same, and two
+  neighbours do not end up identical. **Vestir al equipo** (Dress the team, `LookEditor.tsx`) changes it: it is saved
+  per role in the project (`.opensoma/oficina/aspectos.json`, `engine/src/lib/office-looks.mjs`,
+  `/api/office/looks`), so it applies to every session and both the PC and the phone see it (the phone only reads
+  it). In the demo, what you choose stays for that view only.
+- **The art** is made in Blender, without a dark outline and with soft shadows: `art/blender/persona.py` (the
+  mannequin; it renders the dressed body and, separately, each hairstyle already cut by what hides it) and
+  `art/blender/oficina_clara.py` (the furniture, one unit per tile, with the floor point it is placed by and the
+  corners of the monitors' screens). `art/light.mjs` builds `art/atlas-clara.ts` from that, kept apart from the usual
+  atlas: it is only downloaded if someone opens the bright office.
+- **In the building** each wing is drawn in the chosen style; **You** is one more person, in a jacket (in their
+  office's colour if the project has several).
+
 ## The art
 
 It is opensoma's own (generated with Qwen following [the art requests](office/ART-REQUESTS.md): style, sizes and the text to request each piece, the robots and You); it does not use bought kits or other games' art.

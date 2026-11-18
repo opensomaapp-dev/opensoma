@@ -77,7 +77,9 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente). Y cada oficina
   del proyecto tiene **su color** (el traje y el cartel de su Vos en el juego, y un punto en Pisos): sale del nombre
   de la PC, así es el mismo en las PCs y en el celular (`lib/office-colors.ts` en la app; ver
-  [16 · La Oficina](16-oficina.md)).
+  [16 · La Oficina](16-oficina.md)). La **oficina clara** (personas en vez de robots) también está en el celular: el
+  estilo se elige en el teléfono (`lib/office-style.ts`) y cómo está vestido cada agente se **lee** de la PC
+  (`GET /api/office/looks`, en la lista cerrada; vestirlos, solo en la PC).
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado

@@ -115,6 +115,8 @@ function allowed(method, route, body) {
     if (is(`/api/runs/${RUN_ID}/chat`) || is(`/api/runs/${RUN_ID}/chat/${RUN_CHAT_ID}`)) return null; // chat con un agente de la sesión (Oficina)
     // Las cartas de los agentes de una sesión (su herramienta, sus skills y sus integraciones, sin claves): solo verlas
     if (is(`/api/runs/${RUN_ID}/cards`)) return null;
+    // Cómo está vestido cada agente en la oficina clara: solo verlo (se los viste en la PC)
+    if (is("/api/office/looks")) return null;
     return "No permitido desde el celular";
   }
   if (m === "POST") {

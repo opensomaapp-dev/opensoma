@@ -17,3 +17,9 @@ assets/*
 !assets/tools/
 !assets/integrations/
 !assets/brand/
+
+# Renders intermedios de las personas de la oficina clara (74 MB): se regeneran con art/blender/persona.py; lo que usa el
+# juego es art/atlas-clara.ts, que sí va
+panel/src/lib/office/art/blender/raw-personas/
+panel/src/lib/office/art/blender/tmp-personas/
+panel/src/lib/office/art/blender/__pycache__/
