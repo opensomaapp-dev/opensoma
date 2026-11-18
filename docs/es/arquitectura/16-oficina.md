@@ -202,8 +202,10 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
 - **Cómo se elige**: `loadLightArt()` (`sprites.ts`) devuelve el arte de siempre más `clara` (`LightArt`, de
   `people.ts`). `drawOffice` anota ese arte en `LIGHT` y cada parte que cambia lo mira: el piso y las paredes
   (claros, dibujados con código), los marcos de lo que cuelga de las paredes (pantallas, ventana, puerta), el puesto
-  (`drawLightDesk`: el escritorio, lo que muestran sus dos monitores según qué hace el agente, y la silla, que va
-  después de quien está sentado), los muebles (archivero, sillón, mesa de reuniones, planta, cafetera), los agentes y
+  (`drawLightDesk`: el escritorio, lo que muestran sus tres monitores según qué hace el agente, y la silla, que va
+  después de quien está sentado; cuando el agente habla con otro por una consulta o una devolución, el monitor del
+  medio —el de la cámara— muestra la **videollamada**, `drawMeet`: el otro en grande, uno mismo en un recuadro, los
+  botones, el borde del color de lo que es y las barritas de la voz de quien habla), los muebles (archivero, sillón, mesa de reuniones, planta, cafetera), los agentes y
   Vos. Lo demás es lo de siempre. Los bordes van suavizados (la de siempre es de píxeles duros).
 - **Las personas** (`people.ts`): cada agente es un maniquí con un **aspecto** (`Look`): género (dos siluetas), ropa
   de arriba (remera, camisa, saco, buzo), de abajo (pantalón, short, pollera), peinado (siete, o sin pelo) y los

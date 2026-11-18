@@ -1,5 +1,5 @@
 """
-Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): el escritorio con sus dos monitores,
+Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): el escritorio con sus tres monitores,
 la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
@@ -164,26 +164,33 @@ def en_pixeles(s, punto):
 
 # ── El escritorio: la tapa, sus patas, un panel de color, dos monitores, el teclado y el mouse ─────────────────────────
 def escritorio(raiz):
-    # El agente se sienta del lado −Y (hacia la cámara) y mira hacia +Y: los monitores van en el borde de atrás, de frente a él
-    caja("tapa", (1.70, 0.76, 0.05), (0, 0, 0.735), BLANCO, raiz, bisel=0.02)
-    for x in (-0.80, 0.80):
-        caja("pata", (0.05, 0.70, 0.71), (x, 0, 0.355), GRIS, raiz, bisel=0.015)
-    caja("panel", (1.56, 0.03, 0.34), (0, 0.33, 0.53), LIMA, raiz, bisel=0.01)
-    caja("cajonera", (0.40, 0.56, 0.50), (0.56, 0.02, 0.25), GRIS, raiz, bisel=0.02)
+    # El agente se sienta del lado −Y (hacia la cámara) y mira hacia +Y: los tres monitores van en el borde de atrás, de
+    # frente a él, en abanico. El del medio, más grande, lleva la cámara arriba: ahí se ven las llamadas con otro agente
+    caja("tapa", (1.96, 0.80, 0.05), (0, 0, 0.735), BLANCO, raiz, bisel=0.02)
+    for x in (-0.93, 0.93):
+        caja("pata", (0.05, 0.74, 0.71), (x, 0, 0.355), GRIS, raiz, bisel=0.015)
+    caja("panel", (1.82, 0.03, 0.34), (0, 0.35, 0.53), LIMA, raiz, bisel=0.01)
+    caja("cajonera", (0.40, 0.58, 0.50), (0.68, 0.02, 0.25), GRIS, raiz, bisel=0.02)
     for z in (0.16, 0.36):
-        caja("tirador", (0.16, 0.02, 0.02), (0.56, -0.27, z), GRIS_MEDIO, raiz)
+        caja("tirador", (0.16, 0.02, 0.02), (0.68, -0.28, z), GRIS_MEDIO, raiz)
     pantallas = []
-    for x, giro in ((-0.36, -9), (0.36, 9)):
-        eje = R.vacio("monitor", (x, 0.20, 0.76), raiz)
+    # (izquierda, medio, derecha: en ese orden las usa el juego. El de la izquierda casi no se gira: desde donde mira la
+    # cámara del juego, girado hacia el agente quedaría de canto)
+    for x, y, giro, ancho, alto in ((-0.72, 0.20, -6, 0.64, 0.42), (0.0, 0.24, 0, 0.80, 0.50), (0.70, 0.12, 24, 0.64, 0.42)):
+        eje = R.vacio("monitor", (x, y, 0.76), raiz)
         eje.rotation_euler = (0, 0, g(giro))
-        cilindro("base", 0.11, 0.02, (0, 0, 0.01), GRIS_MEDIO, eje)
-        caja("cuello", (0.05, 0.04, 0.16), (0, 0.02, 0.09), GRIS_MEDIO, eje)
-        caja("marco", (0.66, 0.035, 0.40), (0, 0, 0.36), GRIS_OSCURO, eje, bisel=0.012)
-        vidrio = caja("vidrio", (0.61, 0.01, 0.35), (0, -0.02, 0.36), PANTALLA, eje, luz=1.0)
-        pantallas.append((vidrio, 0.305, 0.175))
-    caja("teclado", (0.44, 0.15, 0.02), (-0.06, -0.20, 0.77), GRIS, raiz, bisel=0.008)
-    esfera("mouse", (0.07, 0.10, 0.035), (0.27, -0.20, 0.775), GRIS, raiz)
-    cilindro("taza", 0.04, 0.08, (-0.66, -0.16, 0.80), NARANJA, raiz)
+        cilindro("base", 0.12, 0.02, (0, 0, 0.01), GRIS_MEDIO, eje)
+        caja("cuello", (0.05, 0.04, 0.18), (0, 0.02, 0.10), GRIS_MEDIO, eje)
+        medio = 0.16 + alto / 2
+        caja("marco", (ancho + 0.05, 0.035, alto + 0.05), (0, 0, medio), GRIS_OSCURO, eje, bisel=0.012)
+        vidrio = caja("vidrio", (ancho, 0.01, alto), (0, -0.02, medio), PANTALLA, eje, luz=1.0)
+        pantallas.append((vidrio, ancho / 2, alto / 2))
+        if giro == 0:
+            # La cámara, arriba del monitor del medio
+            caja("camara", (0.10, 0.04, 0.035), (0, -0.005, medio + alto / 2 + 0.045), GRIS_OSCURO, eje, bisel=0.01)
+    caja("teclado", (0.46, 0.15, 0.02), (-0.04, -0.22, 0.77), GRIS, raiz, bisel=0.008)
+    esfera("mouse", (0.07, 0.10, 0.035), (0.30, -0.22, 0.775), GRIS, raiz)
+    cilindro("taza", 0.04, 0.08, (-0.74, -0.22, 0.80), NARANJA, raiz)
     return pantallas
 
 
@@ -459,7 +466,7 @@ def sillon_juegos(raiz):
 
 PIEZAS = {
     # nombre: (constructor, ancho y alto del cuadro en unidades de pantalla, a qué altura mira la cámara)
-    "escritorio": (escritorio, 2.6, 2.2, 0.55),
+    "escritorio": (escritorio, 3.0, 2.5, 0.65),
     # (girada como se sienta la persona que trabaja: `giro=160` en la fila 2 de persona.py)
     "silla": (lambda raiz: silla(raiz, -20), 1.2, 1.5, 0.50),
     "mesa-reunion": (mesa_reunion, 3.6, 2.8, 0.45),

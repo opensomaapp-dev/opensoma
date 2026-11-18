@@ -208,8 +208,10 @@ which one stays.
 - **How it is chosen**: `loadLightArt()` (`sprites.ts`) returns the usual art plus `clara` (`LightArt`, from
   `people.ts`). `drawOffice` records that art in `LIGHT` and each part that changes checks it: the floor and the
   walls (bright, drawn with code), the frames of what hangs on the walls (screens, window, door), the workstation
-  (`drawLightDesk`: the desk, what its two monitors show depending on what the agent is doing, and the chair, which
-  goes after whoever is sitting), the furniture (filing cabinet, sofa, meeting table, plant, coffee bar), the agents
+  (`drawLightDesk`: the desk, what its three monitors show depending on what the agent is doing, and the chair, which
+  goes after whoever is sitting; when the agent talks to another over a question or a return, the middle monitor —the
+  one with the camera— shows the **video call**, `drawMeet`: the other one large, oneself in a small tile, the
+  buttons, the border in the colour of what it is and the voice bars of whoever is speaking), the furniture (filing cabinet, sofa, meeting table, plant, coffee bar), the agents
   and You. The rest is the usual. Edges are smoothed (the usual office uses hard pixels).
 - **The people** (`people.ts`): each agent is a mannequin with a **look** (`Look`): gender (two silhouettes), top
   (T-shirt, shirt, jacket, hoodie), bottom (trousers, shorts, skirt), hairstyle (seven, or no hair) and the colours of

@@ -11,7 +11,7 @@
 import { L, gameLocale, kitchenAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
-import { lightPiece, person, resolveLook, type LightArt, type Look } from "./people";
+import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { drawWorkstation, type DeskCall } from "./desk";
 import { camOf, camView, visibleRect } from "./camera";
@@ -102,11 +102,12 @@ function softShadow(ctx: Ctx, x: number, y: number, rx: number, ry: number, alph
 const MONITOR_LINES = ["#7cc4ff", "#8be0a4", "#f6d365", "#c9a4ff"];
 
 /**
- * El puesto en la oficina clara: el escritorio con sus dos monitores (lo que muestran depende de qué hace su agente:
- * escribiendo, frenado, o en reposo) y la silla. `chair`: solo la silla (va después de quien está sentado, que mira a su
+ * El puesto en la oficina clara: el escritorio con sus tres monitores (lo que muestran depende de qué hace su agente:
+ * escribiendo, frenado, o en reposo; y, cuando habla con otro agente por una consulta o una devolución, el del medio
+ * muestra la videollamada: `drawMeet`) y la silla. `chair`: solo la silla (va después de quien está sentado, que mira a su
  * escritorio: el respaldo lo tapa).
  */
-function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; seat: Pt }, owner: Actor | null, t: number, chair: boolean) {
+function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; seat: Pt }, owner: Actor | null, t: number, chair: boolean, world: OfficeWorld | null = null) {
   if (chair) {
     const s = iso(d.seat.x, d.seat.y);
     softShadow(ctx, s.x, s.y + 1, 9, 4.5);
@@ -127,21 +128,30 @@ function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; sea
   const here = owner && !owner.away ? owner : null;
   const state = !here ? "off" : here.state === "blocked" ? "error" : here.state === "work" ? "work" : "idle";
   const seed = hash(owner?.key ?? `${d.x},${d.y}`);
-  (light.atlas.piezas.escritorio?.pantallas ?? []).forEach((q, i) => {
+  const screens = light.atlas.piezas.escritorio?.pantallas ?? [];
+  // La llamada con otro agente (una consulta o una devolución) va en el monitor del medio, el de la cámara
+  const call = world ? lightCall(world, owner) : null;
+  const callAt = call ? Math.min(1, screens.length - 1) : -1;
+  screens.forEach((q, i) => {
     const [p0, p1, , p3] = q;
     ctx.save();
     // La pantalla como un cuadro de 1 × 1: de la esquina de arriba a la izquierda, hacia la derecha y hacia abajo
     ctx.transform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], o.x + p0[0], o.y + p0[1]);
+    if (call && world && i === callAt) {
+      drawMeet(ctx, light, world, owner!, call, t, seed);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = state === "off" ? "#1a2233" : state === "error" ? "#3a1420" : "#10203c";
     ctx.fillRect(0, 0, 1, 1);
     if (state === "work" || state === "idle") {
       // Renglones de colores (escribiendo, se van corriendo hacia arriba)
       const shift = state === "work" ? Math.floor(t / 260) : 0;
-      for (let r = 0; r < 6; r++) {
+      for (let r = 0; r < 7; r++) {
         const n = (seed + i * 7 + r + shift) % 97;
         ctx.fillStyle = MONITOR_LINES[n % MONITOR_LINES.length];
         ctx.globalAlpha = state === "work" ? 0.95 : 0.4;
-        ctx.fillRect(0.08 + (n % 3) * 0.06, 0.1 + r * 0.14, 0.25 + ((n * 13) % 50) / 100, 0.07);
+        ctx.fillRect(0.07 + (n % 3) * 0.06, 0.09 + r * 0.125, 0.25 + ((n * 13) % 50) / 100, 0.06);
       }
       if (state === "work" && i === 0 && Math.floor(t / 300) % 2) {
         ctx.globalAlpha = 1;
@@ -155,6 +165,90 @@ function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; sea
     }
     ctx.restore();
   });
+  // La lucecita de la cámara, encendida durante la llamada
+  if (call && screens[callAt]) {
+    const [p0, p1] = screens[callAt];
+    ctx.fillStyle = call.done ? "#5ef2a0" : Math.floor(t / 450) % 2 ? "#ff5a5a" : "#7a2a2a";
+    ctx.fillRect(o.x + (p0[0] + p1[0]) / 2 - 0.6, o.y + (p0[1] + p1[1]) / 2 - 2.6, 1.2, 1.2);
+  }
+}
+
+/** La llamada del puesto de `owner` con otro agente del equipo (la consulta o la devolución más nueva entre los dos): con quién, qué es y quién habla. */
+function lightCall(world: OfficeWorld, owner: Actor | null): { other: string; kind: "question" | "return"; incoming: boolean; done: boolean } | null {
+  if (!owner || owner.away) return null;
+  const links = pendingLinks(world);
+  for (let i = links.length - 1; i >= 0; i--) {
+    const l = links[i];
+    const mineTo = l.toKey ? l.toKey === owner.key : l.to === owner.role;
+    const mineFrom = l.fromKey ? l.fromKey === owner.key : l.from === owner.role;
+    const other = mineTo ? l.from : mineFrom ? l.to : null;
+    if (!other || other === owner.role || !world.actors.some((a) => a.role === other)) continue;
+    return { other, kind: l.kind, incoming: mineTo, done: l.done !== null };
+  }
+  return null;
+}
+
+/** La cara de una persona (de frente, parada) en un recuadro de la pantalla: `x, y, w, h` en partes de la pantalla. */
+function meetFace(ctx: Ctx, light: LightArt, look: Look, x: number, y: number, w: number, h: number, bob: number) {
+  const sheet = personSheet(light, look);
+  const [cw, ch] = light.atlas.personas.celda;
+  const k = light.atlas.escala;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  // La cabeza y los hombros del primer cuadro (parada, de frente)
+  if (sheet) ctx.drawImage(sheet, cw * k * 0.27, ch * k * 0.3, cw * k * 0.46, ch * k * 0.36, x + w * 0.12, y + h * (0.1 + bob), w * 0.76, h * 0.98);
+  ctx.restore();
+}
+
+/**
+ * Una videollamada en el monitor (un cuadro de 1 × 1): el otro agente en grande, uno mismo en un recuadro chico, la
+ * barra de botones abajo y el borde del color de lo que es (celeste una consulta, naranja una devolución, verde cuando
+ * se resolvió). Quien habla (el que hizo la consulta o la devolución) tiene su recuadro resaltado y las barritas de la
+ * voz moviéndose.
+ */
+function drawMeet(ctx: Ctx, light: LightArt, world: OfficeWorld, owner: Actor, call: NonNullable<ReturnType<typeof lightCall>>, t: number, seed: number) {
+  const tint = call.done ? "94, 242, 160" : call.kind === "question" ? "62, 190, 255" : "255, 159, 67";
+  ctx.fillStyle = "#171b26";
+  ctx.fillRect(0, 0, 1, 1);
+  // El otro, en grande
+  const otherTalks = call.incoming && !call.done;
+  const g = ctx.createLinearGradient(0, 0, 0, 0.8);
+  g.addColorStop(0, `rgba(${tint}, 0.5)`);
+  g.addColorStop(1, `rgba(${tint}, 0.16)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0.04, 0.06, 0.92, 0.72);
+  meetFace(ctx, light, lookFor(world, call.other), 0.2, 0.06, 0.6, 0.72, otherTalks ? Math.sin(t / 240 + seed) * 0.012 : 0);
+  ctx.lineWidth = 0.025;
+  ctx.strokeStyle = `rgba(${tint}, ${otherTalks ? 1 : 0.45})`;
+  ctx.strokeRect(0.04, 0.06, 0.92, 0.72);
+  // Uno mismo, en el recuadro de abajo a la derecha
+  ctx.fillStyle = "#2a3142";
+  ctx.fillRect(0.7, 0.5, 0.24, 0.26);
+  meetFace(ctx, light, lookFor(world, owner.role), 0.72, 0.5, 0.2, 0.26, 0);
+  ctx.lineWidth = 0.018;
+  ctx.strokeStyle = !otherTalks && !call.done ? `rgba(${tint}, 1)` : "rgba(255, 255, 255, 0.5)";
+  ctx.strokeRect(0.7, 0.5, 0.24, 0.26);
+  // Las barritas de la voz de quien habla
+  for (let k = 0; k < 4; k++) {
+    const v = call.done ? 0.2 : 0.25 + 0.75 * Math.abs(Math.sin(t / (150 + k * 37) + seed + k * 2.1));
+    ctx.fillStyle = `rgba(${tint}, 0.95)`;
+    ctx.fillRect((otherTalks ? 0.07 : 0.73) + k * 0.035, 0.72 - 0.1 * v, 0.022, 0.1 * v);
+  }
+  // La barra de botones: micrófono, cámara y cortar
+  const dots = ["#5b6478", "#5b6478", call.done ? "#5ef2a0" : "#ff5a5a"];
+  dots.forEach((c, k) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(0.38 + k * 0.12, 0.89, 0.04, 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // «En vivo»
+  if (call.done || Math.floor(t / 500) % 2) {
+    ctx.fillStyle = call.done ? "#5ef2a0" : "#ff5a5a";
+    ctx.fillRect(0.07, 0.1, 0.04, 0.06);
+  }
 }
 
 // ── La cocina (la oficina clara) ─────────────────────────────────────────────────────────────────────────────────
@@ -603,7 +697,7 @@ export function drawOffice(
     const owner = world.actors.find((a) => a.desk === i && !a.away) ?? world.actors.find((a) => a.desk === i) ?? null;
     if (light) {
       // El escritorio va con lo de atrás; la silla, justo después de quien está sentado en ella
-      items.push({ depth: d.x + d.y + 2.6, draw: () => drawLightDesk(ctx, light, d, owner, paused ? 1000 : t, false) });
+      items.push({ depth: d.x + d.y + 2.6, draw: () => drawLightDesk(ctx, light, d, owner, paused ? 1000 : t, false, world) });
       items.push({ depth: d.seat.x + d.seat.y + 0.02, draw: () => drawLightDesk(ctx, light, d, owner, t, true) });
     } else items.push({ depth: d.x + d.y + 2, draw: () => drawDesk(ctx, art, world, d, owner, paused ? 1000 : t) });
     // La alarma de consumo gira sobre el puesto (F19)
