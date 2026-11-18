@@ -283,6 +283,14 @@ export type Actor = {
   state: ActorState;
   tool: string | null;
   model: string | null;
+  /**
+   * Con qué herramienta **se ve** el robot: cambia cuando la persona le cambia la herramienta (sale del ascensor con
+   * otro modelo y otro color: `lookShift`). `lookBase`: la que tenía al principio (volver a ella lo deja como era);
+   * `lookNext`: la que va a mostrar cuando el ascensor lo traiga de vuelta. Opcionales: lo guardado antes no los tiene.
+   */
+  lookTool?: string | null;
+  lookBase?: string | null;
+  lookNext?: string | null;
   task: string | null;
   step: number | null;
   /** Lo último que hizo (para el panel de al lado). */
@@ -2132,10 +2140,18 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
     case "role_changed": {
       if (!role) break;
       for (const a of world.actors.filter((x) => x.role === role)) {
-        a.tool = str(ev.tool) ?? a.tool;
+        const next = str(ev.tool) ?? a.tool;
+        const changed = Boolean(next && a.tool && next !== a.tool);
+        a.lookBase ??= a.tool ?? next;
+        a.tool = next;
         a.model = str(ev.model);
-        // F11: la cambiaste vos: la plaquita gira con tu color
+        // F11: la cambiaste vos: la plaquita gira con tu color y, si cambió la herramienta, el robot va al ascensor, se
+        // va en el haz y **vuelve otro**: otro modelo y otro color (`lookShift`). Si no puede caminar ahora (está
+        // trabajando, dormido, se fue), cambia en su lugar
         if (!instant) a.toolFx = { kind: "vos", t: world.t };
+        if (!changed) continue;
+        if (!instant && beamSwap(world, a, next ?? "")) a.lookNext = next;
+        else a.lookTool = next;
       }
       log(world, ev, L`${role} ahora usa ${str(ev.tool) ?? L`otra herramienta`}${str(ev.model) ? ` (${str(ev.model)})` : ""}`, "info", role);
       break;
@@ -2924,9 +2940,23 @@ function coffeeSpot(world: OfficeWorld, a: Actor): Pt {
  * a aparecer con la herramienta nueva (la plaquita ya gira en su puesto); después vuelve a su lugar. Si está ocupado
  * caminando o esperando cupo, solo gira la plaquita.
  */
-function beamSwap(world: OfficeWorld, a: Actor, next: string) {
-  if (a.state === "sleep" || a.away || a.path.length || a.plan.length || a.state === "door") return;
+function beamSwap(world: OfficeWorld, a: Actor, next: string): boolean {
+  if (a.state === "sleep" || a.away || a.path.length || a.plan.length || a.state === "door") return false;
   go(a, { kind: "go", to: portalOf(world) }, { kind: "beam", ms: BEAM_MS }, { kind: "say", text: L`Volví con ${next}`, tone: "ok" }, { kind: "home" });
+  return true;
+}
+
+/**
+ * Cuánto se corre el aspecto de un rol (su modelo de robot y su color) por la herramienta que le puso la persona: 0 con
+ * la que tenía al principio, y un número fijo para cada otra. Lo usan `looksOf` y `robotOf` (draw.ts).
+ */
+export function lookShift(world: OfficeWorld, role: string): number {
+  const a = world.actors.find((x) => x.role === role);
+  const tool = a?.lookTool;
+  if (!a || !tool || tool === a.lookBase) return 0;
+  let h = 0;
+  for (const c of tool) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return 1 + (h % 4);
 }
 
 /**
@@ -2994,6 +3024,11 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       else if (p.kind === "beam") {
         a.beam = world.t;
         a.wait = p.ms;
+        // En el haz se va uno y vuelve el otro: el aspecto nuevo (toda copia del rol, para que sigan iguales)
+        if (a.lookNext) {
+          for (const x of world.actors) if (x.role === a.role) x.lookTool = a.lookNext;
+          a.lookNext = null;
+        }
       } else if (p.kind === "cup") a.cup = world.t + CUP_MS;
       else if (p.kind === "vanish") {
         // Solo si sigue sin nada que hacer (mientras esperaba pudo tocarle otra tarea)

@@ -646,15 +646,59 @@ const BUILDERS = {
  * Contenedores (hostAccess: el equipo usa Docker/Podman/Kubernetes, ver engine → needsHostAccess): tampoco con sandbox,
  * que no deja llegar al daemon de Docker. Así se puede elegir Codex para esos roles (ej. para no gastar el plan de
  * Claude) sin que se trabe.
+ *
+ * Escribir, además, en las **carpetas de descargas de las herramientas de armado** (`buildCaches`): el sandbox solo deja
+ * escribir en la carpeta de trabajo, y Maven, Gradle, npm o pip guardan lo que bajan en la carpeta de la persona. Sin
+ * eso, la primera dependencia nueva fallaba («AccessDeniedException: C:\Users\…\.m2\repository\…»), el agente no
+ * podía compilar ni probar y dejaba la tarea trabada. (Solo en Linux y macOS: ver abajo.)
  * @param {{ access: "read-only"|"write", delivery?: boolean, hostAccess?: boolean }} step
  * @param {boolean} [win]
+ * @param {string[]} [caches]
  */
-export function codexSandboxArgs(step, win = isWin) {
+export function codexSandboxArgs(step, win = isWin, caches = buildCaches()) {
   if (step.access === "write" && (step.delivery || step.hostAccess)) return ["--sandbox", "danger-full-access", "-c", 'approval_policy="never"'];
   const args = ["--sandbox", step.access === "write" ? "workspace-write" : "read-only", "-c", 'approval_policy="never"'];
   if (win) args.push("-c", 'windows.sandbox="unelevated"');
-  if (step.access === "write") args.push("-c", "sandbox_workspace_write.network_access=true");
+  if (step.access === "write") {
+    args.push("-c", "sandbox_workspace_write.network_access=true");
+    // En Windows no: su sandbox prepara cada carpeta que se le suma, y con las de descargas (miles de archivos) los
+    // comandos del agente quedaban sin responder. Ahí, si el sandbox frena una descarga, el paso se repite sin sandbox
+    // (ver `SANDBOX_BLOCK_TEXT` en engine.mjs)
+    if (!win) for (const dir of caches) args.push("--add-dir", dir);
+  }
   return args;
+}
+
+/**
+ * Las carpetas donde las herramientas de armado guardan lo que bajan (dependencias, envoltorios, cachés), de las que
+ * existen en esta PC. No son del proyecto ni de un lenguaje en particular: es la lista de las conocidas.
+ * @param {string} [home]
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {string[]}
+ */
+export function buildCaches(home = homedir(), env = process.env) {
+  const local = env.LOCALAPPDATA || null;
+  const dirs = [
+    [home, ".m2"],
+    [home, ".gradle"],
+    [home, ".ivy2"],
+    [home, ".sbt"],
+    [home, ".npm"],
+    [home, ".pnpm-store"],
+    [home, ".yarn"],
+    [home, ".cache"],
+    [home, ".cargo"],
+    [home, ".rustup"],
+    [home, ".nuget", "packages"],
+    [home, ".dotnet"],
+    [home, "go", "pkg"],
+    [home, ".pub-cache"],
+    [home, ".composer"],
+    [home, ".gem"],
+    [home, ".bundle"],
+    ...(local ? [[local, "npm-cache"], [local, "pnpm"], [local, "Yarn"], [local, "pip"], [local, "NuGet"], [local, "go-build"]] : []),
+  ].map((parts) => join(...parts));
+  return dirs.filter((d) => existsSync(d)).map((d) => longPath(d));
 }
 
 /** `codex exec resume <id> <mensaje>` con la misma configuración (-c) y modelo que el paso. */

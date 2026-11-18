@@ -379,7 +379,7 @@ working (`tool_rescue`), it was escalated to a more capable one (`escalated`) or
 | Console windows | The screens fill with little windows, a lightning bolt cuts them, the plate spins |
 | Rescue | The **drone** comes down with the new tool and "plugs" it into the workstation |
 | Escalate to a more capable one | The plate spins with a **golden glow** ("upgrade"): "Lo resuelve Claude Code" (Claude Code solves it) |
-| You changed it | The plate spins with your color (the door's gold) |
+| You changed it (from the session screen or from **the agent's card**: "Cambiar herramienta", `CambiarHerramienta` in `AgentCard.tsx`) | The plate spins with your color (the door's gold) and the robot goes to the **lift**, leaves in the beam and **comes back as another one**: another robot model and another color (`lookShift`; with the tool it started with, it is the old one again). If it cannot walk now (working, asleep), it changes in place |
 | Waiting for quota on all of them | The robot goes to its **charging base** and stays "asleep" with a clock counting down to the renewal time (`until`) |
 | ✅ Added later: continues with a fallback one | Besides spinning the plate, the robot **goes to the teleporter, fades out in a beam of light and comes back with the new one** (section 7) |
 

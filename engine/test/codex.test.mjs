@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compileTeam } from "../src/team/adapters.mjs";
 import { parseTeamYaml } from "../src/team/spec.mjs";
-import { codexActivity, codexSandboxArgs, codexServer, parseCodex, toToml } from "../src/run/runners.mjs";
+import { buildCaches, codexActivity, codexSandboxArgs, codexServer, parseCodex, toToml } from "../src/run/runners.mjs";
+import { mkdirSync as mkdirSync2, mkdtempSync as mkdtempSync2, rmSync as rmSync2 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
+import { basename as basename2, join as join2 } from "node:path";
 import { parseCodexModels } from "../src/lib/tool-models.mjs";
 import { detectUsageLimit } from "../src/run/limits.mjs";
 
@@ -81,9 +84,23 @@ test("Codex: la entrega (publicar, PR) corre sin sandbox; el resto sigue con el 
   // Corrida real: el pr-publisher en Codex no podía hacer fetch ni push ("FETCH_HEAD: Permission denied") con el
   // proyecto en una subcarpeta del repositorio, y en Windows el sandbox tampoco deja a git abrir sus canales.
   assert.deepEqual(codexSandboxArgs({ access: "write", delivery: true }, true), ["--sandbox", "danger-full-access", "-c", 'approval_policy="never"']);
-  assert.deepEqual(codexSandboxArgs({ access: "write" }, true), [
+  assert.deepEqual(codexSandboxArgs({ access: "write" }, true, []), [
     "--sandbox", "workspace-write", "-c", 'approval_policy="never"', "-c", 'windows.sandbox="unelevated"', "-c", "sandbox_workspace_write.network_access=true",
   ]);
+  // Corrida real: Maven no pudo bajar una dependencia nueva («AccessDeniedException: …\.m2\repository») y la tarea
+  // quedó trabada. Quien escribe puede escribir también en las carpetas de descargas de las herramientas de armado
+  assert.deepEqual(codexSandboxArgs({ access: "write" }, false, ["/home/ana/.m2", "/home/ana/.npm"]).slice(-4), ["--add-dir", "/home/ana/.m2", "--add-dir", "/home/ana/.npm"]);
+  assert.equal(codexSandboxArgs({ access: "read-only" }, false, ["/home/ana/.m2"]).includes("--add-dir"), false, "solo lectura no gana carpetas");
+  assert.equal(codexSandboxArgs({ access: "write", delivery: true }, false, ["/home/ana/.m2"]).includes("--add-dir"), false, "sin sandbox no hace falta");
+  assert.equal(codexSandboxArgs({ access: "write" }, true, ["C:\Users\ana\.m2"]).includes("--add-dir"), false, "en Windows no: su sandbox se cuelga preparando carpetas grandes");
+  const home = mkdtempSync2(join2(tmpdir2(), "osm-caches-"));
+  try {
+    mkdirSync2(join2(home, ".m2"));
+    mkdirSync2(join2(home, "local", "npm-cache"), { recursive: true });
+    assert.deepEqual(buildCaches(home, { LOCALAPPDATA: join2(home, "local") }).map((d) => basename2(d)), [".m2", "npm-cache"], "solo las que existen");
+  } finally {
+    rmSync2(home, { recursive: true, force: true });
+  }
   assert.deepEqual(codexSandboxArgs({ access: "read-only", delivery: true }, false), ["--sandbox", "read-only", "-c", 'approval_policy="never"'], "una entrega de solo lectura no gana permisos");
   // Contenedores: el sandbox no deja llegar a Docker
   assert.deepEqual(codexSandboxArgs({ access: "write", hostAccess: true }, true), ["--sandbox", "danger-full-access", "-c", 'approval_policy="never"']);

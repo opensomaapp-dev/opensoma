@@ -3,7 +3,7 @@
 // paralelo. Correr con: node --test "panel/src/lib/office/test/*.test.mjs"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, createWorld, linkActor, pendingLinks, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
+import { applyEvent, createWorld, linkActor, lookShift, pendingLinks, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
 
 const world = () =>
   createWorld({
@@ -324,4 +324,29 @@ test("copias en paralelo: la consulta sale del puesto de la copia que tiene la t
   ev(w, { type: "step_finished", step: 3, role: "dev", task: "TASK-2", ok: true });
   ev(w, { type: "handoff", from: "revisor", to: "dev", task: "TASK-2", text: "falta un caso" });
   assert.equal(pendingLinks(w).find((l) => l.kind === "return").toKey, "dev·2");
+});
+
+test("le cambiás la herramienta a un agente: va al ascensor y vuelve con otro aspecto; con la del principio, vuelve a ser el de antes", () => {
+  const w = world();
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex" });
+  ev(w, { type: "step_finished", step: 1, role: "dev", ok: true });
+  settleAll(w);
+  const dev = actor(w, "dev");
+  assert.equal(lookShift(w, "dev"), 0);
+  ev(w, { type: "role_changed", role: "dev", tool: "claude-code", model: null });
+  assert.equal(dev.tool, "claude-code");
+  assert.ok(dev.plan.some((p) => p.kind === "beam") || dev.path.length, "sale hacia el ascensor");
+  assert.equal(lookShift(w, "dev"), 0, "hasta que no entra al ascensor sigue siendo el mismo");
+  settleAll(w);
+  assert.ok(lookShift(w, "dev") > 0, "volvió otro: otro modelo y otro color");
+  assert.equal(lookShift(w, "lider"), 0, "los demás no cambian");
+  // Volver a la del principio lo deja como era
+  ev(w, { type: "role_changed", role: "dev", tool: "codex", model: null });
+  settleAll(w);
+  assert.equal(lookShift(w, "dev"), 0);
+  // Al armar lo que ya pasó (sin animar) el cambio queda hecho de una
+  const w2 = world();
+  applyEvent(w2, { at: at(), type: "step_started", step: 1, role: "dev", tool: "codex" }, { instant: true });
+  applyEvent(w2, { at: at(), type: "role_changed", role: "dev", tool: "cursor", model: null }, { instant: true });
+  assert.ok(lookShift(w2, "dev") > 0);
 });

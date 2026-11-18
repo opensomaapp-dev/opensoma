@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, tl, linkActor, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { drawWorkstation, type DeskCall } from "./desk";
@@ -55,7 +55,8 @@ function hash(s: string) {
 export function looksOf(world: OfficeWorld, role: string) {
   const h = hash(role);
   const roles = [...new Set(world.actors.map((a) => a.role))];
-  const i = Math.max(0, roles.indexOf(role));
+  // (la persona le cambió la herramienta: otro color, ver `lookShift`)
+  const i = Math.max(0, roles.indexOf(role)) + lookShift(world, role) * 3;
   return { body: ROLE_COLORS[i % ROLE_COLORS.length], skin: SKIN[(h >> 3) % SKIN.length], hair: HAIR[(h >> 6) % HAIR.length] };
 }
 
@@ -1683,7 +1684,8 @@ export function robotOf(world: OfficeWorld, art: Art | null, role: string): { na
   const models = art?.robots.length ?? 0;
   if (!art || !models) return null;
   const order = Math.max(0, [...new Set(world.actors.map((x) => x.role))].indexOf(role));
-  return { name: art.robots[order % models], variant: Math.floor(order / models) };
+  // (la persona le cambió la herramienta: otro modelo de robot, ver `lookShift`)
+  return { name: art.robots[(order + lookShift(world, role)) % models], variant: Math.floor(order / models) };
 }
 
 /**

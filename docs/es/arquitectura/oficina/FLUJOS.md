@@ -359,7 +359,7 @@ se duerme.
 | Ventanas de consola | Las pantallas se llenan de ventanitas, un rayo las corta, la plaquita gira |
 | Rescate | El **dron** baja con la herramienta nueva y la "enchufa" en el puesto |
 | Escalar a una más capaz | La plaquita gira con un **brillo dorado** ("upgrade"): "Lo resuelve Claude Code" |
-| La cambiaste vos | La plaquita gira con tu color (dorado de la puerta) |
+| La cambiaste vos (desde la pantalla de la sesión o desde **la ficha del agente**: «Cambiar herramienta», `CambiarHerramienta` en `AgentCard.tsx`) | La plaquita gira con tu color (dorado de la puerta) y el robot va al **ascensor**, se va en el haz y **vuelve otro**: otro modelo de robot y otro color (`lookShift`; con la herramienta del principio vuelve a ser el de antes). Si no puede caminar ahora (está trabajando, dormido), cambia en su lugar |
 | Esperando cupo de todas | El robot va a su **base de carga** y se queda "dormido" con un reloj que cuenta hasta la hora de renovación (`until`) |
 | ✅ Sumado después: sigue con una de respaldo | Además de girar la plaquita, el robot **va al teletransportador, se desvanece en un haz de luz y vuelve con la nueva** (sección 7) |
 

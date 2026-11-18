@@ -270,7 +270,7 @@ const CONTAINER_TEXT = /\b(docker|podman|kubectl|minikube|helm|nerdctl)\b/i;
 const SANDBOXED_TOOLS = ["codex"];
 /** Lo que dice un agente cuando el sandbox le bloqueó algo (ej. "Permission denied al crear .git/index.lock"). */
 const SANDBOX_BLOCK_TEXT =
-  /sandbox|index\.lock|cannot connect to the docker daemon|docker daemon|dockerDesktopLinuxEngine|docker_engine|npipe|permission denied|access (is )?denied|operation not permitted|\bEPERM\b|\bEACCES\b|signal pipe|solo lectura de \.git|no (tengo|tiene) acceso a docker/i;
+  /sandbox|index\.lock|cannot connect to the docker daemon|docker daemon|dockerDesktopLinuxEngine|docker_engine|npipe|permission denied|access (is )?denied|operation not permitted|\bEPERM\b|\bEACCES\b|signal pipe|solo lectura de \.git|no (tengo|tiene) acceso a docker|AccessDeniedException|fall[óo] al descargar|no (pude|pudo|se pudo) descargar|could not (download|resolve|transfer)|writing outside of the project/i;
 
 /**
  * El agente terminó "bien", pero contando que el sandbox no le dejó llegar a Docker. Pasó con el equipo de QA de
@@ -661,6 +661,8 @@ export function createEngine(projectRootIn, deps = {}) {
     let lastHung = null;
     // Herramientas que fallaron con un error que no se arregla reintentando (ej. su modelo no acepta herramientas)
     const broken = new Set();
+    // Herramientas que se dieron por bloqueadas en este paso: a la primera, lo intenta otra (ver más abajo)
+    const blockedOn = new Set();
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -735,14 +737,43 @@ export function createEngine(projectRootIn, deps = {}) {
       // Red de seguridad: el agente se frenó porque el sandbox de su herramienta no le dejó hacer algo (Docker, .git,
       // la red). No es un bloqueo del trabajo: otra herramienta del rol, sin ese sandbox, puede seguir.
       const sandboxed = res.ok && res.result === RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && SANDBOX_BLOCK_TEXT.test(res.text ?? "");
+      // Si el rol escribe y todavía corría encerrado: se repite el paso con la misma herramienta **sin sandbox** (como
+      // los roles que usan contenedores). Pasó con Maven: el sandbox de Codex no lo dejó guardar una dependencia nueva
+      // en la carpeta de descargas de la persona, y la tarea quedaba trabada sin que el trabajo tuviera nada malo.
+      if (sandboxed && role.access === "write" && !state.hostAccess?.[role.id] && !needsHostAccess(team, role)) {
+        state.hostAccess = { ...(state.hostAccess ?? {}), [role.id]: true };
+        save(state);
+        const line = String(res.text).split(/\r?\n/).find((l) => SANDBOX_BLOCK_TEXT.test(l))?.trim().slice(0, 240) ?? "";
+        emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `su sandbox no le dejó seguir (se repite sin sandbox): ${line}`, next: tool });
+        log(`⚠ ${tool}: su sandbox no le dejó seguir → ${role.id} sigue sin sandbox y se repite el paso`);
+        continue;
+      }
       if (sandboxed) {
         broken.add(tool);
+        blockedOn.add(tool);
         state.slowTools = { ...(state.slowTools ?? {}), [role.id]: [...new Set([...(state.slowTools?.[role.id] ?? []), tool])] };
         const next = usable.find((t) => t !== tool && !broken.has(t) && !SANDBOXED_TOOLS.includes(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool}: su sandbox no le dejó seguir`);
         const line = String(res.text).split(/\r?\n/).find((l) => SANDBOX_BLOCK_TEXT.test(l))?.trim().slice(0, 240) ?? "";
         emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `su sandbox no le dejó seguir: ${line}`, next });
         log(`⚠ ${tool}: su sandbox no le dejó seguir${next ? ` → sigue ${next}` : ""}`);
         if (next) continue;
+        return res;
+      }
+      // **Un «bloqueado» no se acepta de una sola herramienta.** Muchas veces lo que frena es el entorno de esa
+      // herramienta (su sandbox, un permiso, algo que no le dejaron bajar) y no el trabajo: antes de dejar la tarea
+      // trabada, lo intenta otra herramienta del rol (o una que venga andando en la sesión). Si esa también se da por
+      // bloqueada, ahí sí queda trabada: es algo que tiene que resolver la persona (ej. Docker apagado).
+      if (res.ok && res.result === RESULT_BLOCKED && blockedOn.size < 1) {
+        blockedOn.add(tool);
+        broken.add(tool);
+        const next = usable.find((t) => t !== tool && !broken.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} se dio por bloqueado`);
+        if (next) {
+          // Lo último que contó antes de la línea de resultado: suele ser el porqué
+          const line = (cleanText(res.text).split(/\r?\n/).filter((l) => l.trim()).pop() ?? "").trim().slice(0, 240);
+          emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `se dio por bloqueado; lo intenta otra herramienta: ${line}`, next });
+          log(`⚠ ${tool} se dio por bloqueado → lo intenta ${next}`);
+          continue;
+        }
         return res;
       }
       if (res.idle || res.timedOut) {

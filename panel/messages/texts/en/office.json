@@ -373,5 +373,6 @@
   "Lanzando {id}: va a buscar el cubo y lo sube a su piso…": "Launching {id}: going to fetch the cube and take it up to its floor…",
   "Con qué equipo se lanza": "Which team it is launched with",
   "Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar": "Open «Nueva sesión» (New session) to refine the order or add a specification before launching",
-  "Con más detalle…": "With more detail…"
+  "Con más detalle…": "With more detail…",
+  "Cambiar herramienta": "Change tool"
 }
