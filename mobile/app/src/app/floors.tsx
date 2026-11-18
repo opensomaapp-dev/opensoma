@@ -108,6 +108,17 @@ export default function Pisos() {
       }),
     [inBuilding, link?.pc],
   );
+  // Los pedidos entre oficinas que se respondieron: en el edificio, la persona de la oficina que respondió cruza a
+  // entregarlo (cada oficina por su nombre en el tablero; la PC que se mira, por el suyo)
+  const answered = JSON.stringify((board.data?.requests ?? []).filter((r) => r.status === 'answered' && r.answer).map((r) => [r.id, r.answer?.by.floor, r.from.floor, r.answer?.at ?? null]));
+  const handovers = useMemo(() => {
+    const myFloor = board.data?.floor ?? null;
+    const indexOf = (floor: string | null) => (floor ? offices.findIndex((o) => o.name === floor || (o.mine && floor === myFloor)) : -1);
+    return (JSON.parse(answered) as [string, string | null, string | null, string | null][])
+      .map(([key, by, from, at]) => ({ key, from: indexOf(by), to: indexOf(from), at }))
+      .filter((h) => h.from >= 0 && h.to >= 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answered, offices]);
   const boardTasks = board.data?.shared ? board.data.tasks : null;
   const fronts = useMemo<BuildingFront[]>(() => {
     const rank = { ready: 0, doing: 1, blocked: 2, done: 3 } as const;
@@ -160,6 +171,7 @@ export default function Pisos() {
             <Edificio
               offices={offices}
               fronts={fronts}
+              handovers={handovers}
               onOpen={async (i) => {
                 const l = inBuilding[i];
                 if (!l) return;

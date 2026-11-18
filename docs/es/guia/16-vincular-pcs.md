@@ -248,7 +248,10 @@ oficina de otra PC, **Pedirle algo a esta oficina**. En el edificio, cuando un p
 oficina cruza de piso por el ascensor con el cubo, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
 tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
 los pedidos que le llegan, sin esperar a una persona; lo que no sabe queda para vos, y la respuesta avisa que no la
-revisó nadie. Desde el **celular**, en Pisos, ves los pedidos y podés pedir, responder, dejar en espera y retirar.
+revisó nadie. Desde el **celular** hacés lo mismo sin volver a la PC: te llega el aviso cuando un agente pregunta, cuando otra
+oficina te pide algo y cuando llega lo que pediste; en la consulta del agente tocás **Pedírselo a otra oficina**; y en
+Pisos ves los pedidos y podés pedir, responder, dejar en espera, retirar y prender o apagar «contesta sola». Para que
+los avisos lleguen, opensoma tiene que estar abierto con ese proyecto en la PC.
 
 **El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
 llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto

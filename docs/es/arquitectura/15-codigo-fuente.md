@@ -224,6 +224,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `lib/project-panels.cjs` | Paneles en segundo plano para que el celular vea cualquier proyecto |
 | `lib/projects.cjs`, `lib/new-project.cjs` | Proyectos recientes; proyectos nuevos pedidos desde el celular |
 | `lib/run-watch.cjs` | Vigila las sesiones y decide qué avisar en el escritorio |
+| `lib/board-watch.cjs` | Los avisos de los **pedidos entre oficinas** que no van por una sesión: otra oficina le pide algo a esta PC, o respondieron (o dejaron en espera) un pedido suelto. Recibe el tablero que `main.cjs` le pide al panel cada minuto (`watchBoard`) |
 | `lib/terminals.cjs` | Terminales (node-pty) para tomar el control de un paso |
 | `lib/dictation.cjs` | Dictado por voz |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | El idioma de opensoma por fuera del panel: el traductor `tr("texto en castellano")` (menú, avisos, inicio y cargando) y el diccionario inglés |

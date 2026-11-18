@@ -264,8 +264,11 @@ PC's office, **Pedirle algo a esta oficina**. In the building, when a request is
 crosses floors through the lift with the cube, hands it over and comes back. With **Esta oficina contesta sola lo que
 ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
 what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; what it
-does not know is left for you, and the answer says nobody reviewed it. From the **phone**, in Pisos, you see the
-requests and can ask, answer, put on hold and withdraw.
+does not know is left for you, and the answer says nobody reviewed it. From the **phone** you do the same without
+going back to the PC: you get a notification when an agent asks, when another office asks you for something and when
+what you asked for arrives; on the agent's question you press **Pedírselo a otra oficina**; and in Pisos you see the
+requests and can ask, answer, put on hold, withdraw and turn "answers by itself" on or off. For the notifications to
+arrive, opensoma has to be open with that project on the PC.
 
 **The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
 is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it

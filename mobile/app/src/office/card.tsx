@@ -8,12 +8,13 @@ import { COLUMN_COLOR, HOLO, HoloBox, HoloLabel, HoloModal, RobotImg, TONE_COLOR
 import { hour } from './board';
 import type { Avatars, OfficeSnap } from './types';
 import { Mazo, type Deck } from './cards';
+import { CambiarHerramienta } from './change-tool';
 
 /*
  * La ficha de un agente, como un holograma (la misma del panel): se abre al tocar un robot o su puesto. Su robot
  * grande flotando, qué está haciendo, con qué herramienta y modelo, en qué tarea, sus tareas (al tocar una se abre en
  * el pizarrón), su mazo de cartas (`cards.tsx`: clase, arma, poderes, objetos y logros), su historial y el botón Chat.
- * Solo muestra: el chat es lo único que le habla al agente.
+ * El chat le habla al agente; lo único que cambia de la sesión es su herramienta (`change-tool.tsx`).
  */
 
 const STATE: Record<ActorState, { label: string; color: string }> = {
@@ -44,9 +45,12 @@ export function Ficha({
   onLocate = null,
   decks = null,
   decksLoading = false,
+  runId = null,
 }: {
   snap: OfficeSnap;
   avatars: Avatars;
+  /** La sesión de verdad (`null`: la demo): con ella se le puede cambiar la herramienta al agente. */
+  runId?: string | null;
   /** El mazo de cada rol (`null`: todavía no llegó, o no se pudo leer). */
   decks?: Record<string, Deck> | null;
   decksLoading?: boolean;
@@ -64,7 +68,7 @@ export function Ficha({
   const actor = snap.actors.find((a) => a.key === actorKey) ?? null;
   return (
     <HoloModal visible={Boolean(actor)} onClose={onClose} icon="hardware-chip" title={actor?.key ?? ''} subtitle={actor && actor.key !== actor.role ? `Rol ${actor.role} · trabaja en paralelo` : 'Integrante del equipo'}>
-      {actor ? <Body snap={snap} avatars={avatars} actor={actor} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} deck={decks?.[actor.role] ?? null} decksLoading={decksLoading} /> : null}
+      {actor ? <Body snap={snap} avatars={avatars} actor={actor} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} deck={decks?.[actor.role] ?? null} decksLoading={decksLoading} runId={runId} onChanged={onClose} /> : null}
     </HoloModal>
   );
 }
@@ -79,10 +83,15 @@ function Body({
   onLocate,
   deck,
   decksLoading,
+  runId,
+  onChanged,
 }: {
   snap: OfficeSnap;
   avatars: Avatars;
   actor: Actor;
+  runId: string | null;
+  /** Le cambiaste la herramienta: se cierra la ficha para ver al robot ir al ascensor. */
+  onChanged: () => void;
   deck: Deck | null;
   decksLoading: boolean;
   onOpenTask: (id: string) => void;
@@ -147,6 +156,7 @@ function Body({
               <Ionicons name="hardware-chip" size={13} color={model ? HOLO.text : HOLO.muted} />
               <T style={{ color: model ? HOLO.text : HOLO.muted, fontSize: 13, flexShrink: 1 }}>{model ?? 'la herramienta no informa el modelo'}</T>
             </View>
+            {runId ? <CambiarHerramienta key={`${actor.role}:${tool ?? ''}`} runId={runId} role={actor.role} tool={tool} model={model} onChanged={onChanged} /> : null}
           </Stat>
           <Stat label="Tarea ahora">
             {actor.task ? (

@@ -427,6 +427,7 @@ export default function Oficina() {
           <Ficha
             snap={snap}
             avatars={avatars}
+            runId={realRun}
             actorKey={hit?.kind === 'actor' ? hit.key : null}
             decks={decks}
             decksLoading={Boolean(realRun) && cards.loading}

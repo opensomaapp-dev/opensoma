@@ -56,7 +56,7 @@ export type OfficeRequest = {
   status: 'open' | 'waiting' | 'answered';
   waitingFor: string | null;
   hold: { text: string | null; by: { floor: string | null } } | null;
-  answer: { text: string; files: string[]; by: { floor: string | null }; front: string | null; auto: boolean } | null;
+  answer: { text: string; files: string[]; by: { floor: string | null }; at?: string | null; front: string | null; auto: boolean } | null;
 };
 export type Board = {
   shared: boolean;
@@ -67,6 +67,8 @@ export type Board = {
   /** El nombre de la PC que se está mirando en el tablero, y los pedidos entre oficinas (un opensoma anterior no los manda) */
   floor?: string;
   requests?: OfficeRequest[];
+  /** ¿Esa PC contesta sola los pedidos que ya puede resolver? */
+  autoAnswer?: boolean;
 };
 
 /** Una duración, corta: «45 min», «3 h», «2 d 4 h». */

@@ -317,5 +317,12 @@
   "Abrir en la Oficina": "Open in the Office",
   "Minimizar": "Minimize",
   "Cerrar para esta sesión": "Close for this session",
-  "Oficina": "Office"
+  "Oficina": "Office",
+  "{pc} todavía no lo tiene: {role} sigue esperando": "{pc} does not have it yet: {role} keeps waiting",
+  "{pc} entregó lo que necesitaba {role}": "{pc} delivered what {role} needed",
+  "Otra oficina": "Another office",
+  "el equipo": "the team",
+  "{pc} le pide algo a esta oficina": "{pc} is asking this office for something",
+  "Tu pedido {id} espera a {front}": "Your request {id} is waiting for {front}",
+  "{pc} respondió tu pedido {id}": "{pc} answered your request {id}"
 }

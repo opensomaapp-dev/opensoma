@@ -501,8 +501,16 @@ permiso no puede.
 >   - **La entrega en el edificio** (`Delivery`, `deliveryPose` en `building.ts`): al responderse un pedido, la persona
 >     de la oficina que respondió sale con el cubo, cruza por el hueco de su ascensor al piso de la otra, se lo entrega
 >     y vuelve. Es un recorrido que sale del tiempo: no usa las cabinas ni puede trabar un ascensor.
->   - **Desde el celular** (`office-requests.tsx`): ver los pedidos, pedir, responder, dejar en espera y retirar. Es
->     lo único del tablero que el celular puede cambiar (`REQUEST_OPS` en la lista cerrada `allowed()`, con su prueba).
+>   - **Desde el celular, sin volver a la PC**: en Pisos (`office-requests.tsx`) se ven los pedidos y se pide, se
+>     responde, se deja en espera, se retira y se prende o apaga «contesta sola»; y en la **consulta del agente**
+>     (`question-card.tsx`) hay un botón «Pedírselo a otra oficina» que arma el pedido atado a esa consulta. Es lo
+>     único del tablero que el celular puede cambiar (`REQUEST_OPS` en la lista cerrada `allowed()`, con su prueba).
+>     El edificio del celular muestra la entrega cruzando de piso, igual que la PC.
+>   - **Los avisos, aunque nadie mire la pantalla** (`desktop/lib/board-watch.cjs`, `watchBoard` en `main.cjs`):
+>     cada minuto opensoma le pide el tablero al panel del proyecto abierto. Con eso el panel entrega las respuestas
+>     que llegaron y contesta solo lo que puede, y lo nuevo se avisa en la PC y en el celular: otra oficina le pide
+>     algo a esta, o respondieron (o dejaron en espera) un pedido suelto. Los pedidos atados a una sesión avisan por
+>     ella (`office_waiting` y `office_answer` en `run-watch.cjs`).
 > - **Cierre del proyecto** (`summary`, de `summaryOf`; en Pisos, `Closing.tsx`): en una hoja, cuánto duró (de
 >   cuando se tomó el primer frente a cuando terminó el último, o hasta ahora), el tiempo trabajado (la suma de lo
 >   que cada frente estuvo tomado) y frenado, cuántas sesiones corrieron, los tokens y lo que se fue en repetir; y

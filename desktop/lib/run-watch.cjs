@@ -34,6 +34,11 @@ function noticesFor(runId, events) {
   for (const e of events) {
     if (e.type === "person_question")
       out.push({ key: `${runId}:consulta:${e.id}`, title: tr("{from} te hace una consulta", { from: e.from }), body: String(e.text || "").slice(0, 240), question: e.id });
+    // Un pedido a otra oficina atado a una consulta de esta sesión: que quedó en espera de un frente, y que llegó
+    else if (e.type === "office_waiting")
+      out.push({ key: `${runId}:espera:${e.request}:${e.front ?? ""}`, title: tr("{pc} todavía no lo tiene: {role} sigue esperando", { pc: e.from || tr("Otra oficina"), role: e.role || tr("el equipo") }), body: String(e.text || "").slice(0, 240) });
+    else if (e.type === "office_answer")
+      out.push({ key: `${runId}:entrega:${e.request}`, title: tr("{pc} entregó lo que necesitaba {role}", { pc: e.from || tr("Otra oficina"), role: e.role || tr("el equipo") }), body: String(e.text || "").slice(0, 240) });
     else if (e.type === "gate") out.push({ key: `${runId}:gate:${e.key}`, title: tr("Aprobación pendiente"), body: e.message || tr("El equipo espera tu aprobación para seguir.") });
     else if (e.type === "run_status" && RUN_END[e.status]) out.push({ key: `${runId}:end:${e.status}:${e.at}`, title: RUN_END[e.status](), body: e.reason || "" });
     else if (e.type === "tool_no_session")

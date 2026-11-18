@@ -73,6 +73,7 @@ function sendPanelTokens(ses) {
 }
 const { createTerminals } = require("./lib/terminals.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
+const { createBoardWatch } = require("./lib/board-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
 const { loadIdentity } = require("./lib/mobile-identity.cjs");
 const { newKeys: newE2eKeys } = require("./lib/e2e.cjs");
@@ -296,6 +297,7 @@ async function openProject(dir, route = null) {
     const p = await startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() });
     panel = { ...p, projectRoot };
     watchRuns(projectRoot);
+    watchBoard(projectRoot);
     mobile.projectChanged();
     win.setTitle(`${path.basename(projectRoot)} — opensoma`);
     // Inicio: el tablero del proyecto (la primera vez muestra cómo prepararlo)
@@ -350,6 +352,7 @@ async function reloadWithNewBuild() {
     const p = await startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() });
     panel = { ...p, projectRoot };
     watchRuns(projectRoot);
+    watchBoard(projectRoot);
     mobile.projectChanged();
     await win.loadURL(`${p.url}${route}`);
   } catch (err) {
@@ -428,9 +431,44 @@ function watchPhoneRuns() {
   }, 3000);
 }
 
+/**
+ * Los **pedidos entre oficinas** del proyecto abierto, sin que nadie esté mirando la pantalla: cada tanto se le pide
+ * el tablero al panel (él habla con el repositorio, en un proceso aparte: acá es solo un pedido local). Con eso el
+ * panel entrega a las sesiones las respuestas que llegaron y, si está prendido, contesta solo lo que esta oficina ya
+ * tiene; y lo nuevo (te piden algo, te respondieron) se avisa en la PC y en el celular (`lib/board-watch.cjs`).
+ * Así el trabajo entre oficinas sigue aunque la persona no esté en la PC.
+ */
+const BOARD_EVERY_MS = 60_000;
+let boardTimer = null;
+function watchBoard(projectRoot) {
+  clearInterval(boardTimer);
+  const watch = createBoardWatch({ floor: require("node:os").hostname() });
+  let busy = false;
+  boardTimer = setInterval(async () => {
+    const p = panel;
+    if (busy || !p || !sameDir(p.projectRoot, projectRoot)) return;
+    busy = true;
+    try {
+      const res = await fetch(`${p.url}/api/shared-board`, { headers: { ...(p.token ? { [TOKEN_HEADER]: p.token } : {}), ...personHeaders() }, signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) return;
+      for (const n of watch.tick(await res.json())) {
+        fs.appendFileSync(logFile(), `[${new Date().toISOString()}] aviso: ${n.title} — ${n.body}\n`);
+        mobile.notify({ ...n, kind: String(n.key).split(":")[1] ?? null, project: projectId(projectRoot), projectName: path.basename(projectRoot) });
+        if (Notification.isSupported()) new Notification({ title: n.title, body: n.body }).show();
+      }
+    } catch {
+      /* sin panel o sin red: se intenta en la próxima vuelta */
+    } finally {
+      busy = false;
+    }
+  }, BOARD_EVERY_MS);
+}
+
 function stopPanel() {
   clearInterval(watchTimer);
   watchTimer = null;
+  clearInterval(boardTimer);
+  boardTimer = null;
   terminals.closeAll();
   if (panel) panel.stop();
   panel = null;

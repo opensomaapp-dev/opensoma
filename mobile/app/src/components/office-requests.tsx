@@ -64,6 +64,14 @@ export function OfficeRequests({ board, questions, onChanged }: { board: Board; 
     <Card>
       <View style={{ gap: Space.md }}>
         <T kind="faint">Lo que una oficina necesita de otra para seguir. Si todavía no está, espera al frente que lo entrega y llega solo.</T>
+        <Touch onPress={() => void send({ op: 'auto', on: board.autoAnswer === false }, () => {})} disabled={busy} accessibilityLabel="Que esta oficina conteste sola lo que ya tiene">
+          <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
+            <Badge label={board.autoAnswer === false ? 'Apagado' : 'Prendido'} tone={board.autoAnswer === false ? 'neutral' : 'ok'} />
+            <T kind="muted" style={{ flex: 1 }}>
+              Esta oficina contesta sola lo que ya tiene (su IA mira lo que el equipo hizo; una vez por pedido)
+            </T>
+          </Row>
+        </Touch>
 
         {shown.map((r) => {
           const toMe = forMe.includes(r);

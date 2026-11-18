@@ -11,7 +11,7 @@ const { format, normalize, translator, ATTRS } = require("../ui/i18n.js");
  */
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
-const CODE = ["main.cjs", "lib/run-watch.cjs", "ui/home.html", "ui/loading.html"];
+const CODE = ["main.cjs", "lib/run-watch.cjs", "lib/board-watch.cjs", "ui/home.html", "ui/loading.html"];
 const PAGES = ["ui/home.html", "ui/loading.html"];
 const EN = JSON.parse(read("ui/locales/en.json"));
 

@@ -32,7 +32,8 @@ const e2e = require("./e2e.cjs");
 const RUN_ACTIONS = new Set(["approve", "reject", "resume", "stop", "guide", "skip", "role"]);
 const ARCHITECT_ACTIONS = new Set(["changes", "retry", "install"]);
 // Del tablero del proyecto, lo único que cambia el celular: los pedidos entre oficinas
-const REQUEST_OPS = new Set(["ask", "hold", "answer", "cancel"]);
+// («auto»: prender o apagar que esa PC conteste sola los pedidos que ya puede resolver)
+const REQUEST_OPS = new Set(["ask", "hold", "answer", "cancel", "auto"]);
 const RUN_ID = "[A-Za-z0-9][A-Za-z0-9-]{2,80}";
 const CHAT_ID = "[a-z0-9]{10}";
 /** Chat con un agente de una sesión (el de la Oficina y la pantalla de la sesión): `chat.mjs` le da 8 caracteres. */

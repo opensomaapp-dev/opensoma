@@ -519,8 +519,16 @@ without permission cannot.
 >   - **The delivery in the building** (`Delivery`, `deliveryPose` in `building.ts`): when a request is answered, the
 >     person of the office that answered leaves with the cube, crosses through its lift shaft to the other's floor,
 >     hands it over and comes back. It is a path derived from time: it does not use the cabins and cannot jam a lift.
->   - **From the phone** (`office-requests.tsx`): see the requests, ask, answer, put on hold and withdraw. It is the
->     only thing on the board the phone can change (`REQUEST_OPS` in the `allowed()` closed list, with its test).
+>   - **From the phone, without going back to the PC**: in Pisos (`office-requests.tsx`) you see the requests and
+>     ask, answer, put on hold, withdraw and turn "answers by itself" on or off; and on the **agent's question**
+>     (`question-card.tsx`) there is a "Pedírselo a otra oficina" button that creates the request tied to that
+>     question. It is the only thing on the board the phone can change (`REQUEST_OPS` in the `allowed()` closed
+>     list, with its test). The phone's building shows the delivery crossing floors, like the PC.
+>   - **Notifications, even when nobody is watching the screen** (`desktop/lib/board-watch.cjs`, `watchBoard` in
+>     `main.cjs`): every minute opensoma asks the open project's panel for the board. With that the panel delivers
+>     the answers that arrived and answers by itself what it can, and what is new is notified on the PC and on the
+>     phone: another office asks this one for something, or a standalone request was answered (or put on hold).
+>     Requests tied to a session notify through it (`office_waiting` and `office_answer` in `run-watch.cjs`).
 > - **Project wrap-up** (`summary`, from `summaryOf`; in Pisos, `Closing.tsx`): on one sheet, how long it took (from
 >   when the first front was taken to when the last one finished, or until now), the time worked (the sum of what
 >   each front was taken) and paused, how many sessions ran, the tokens and what went into repeating; and the same
