@@ -69,7 +69,11 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   DESKTOP-… · Aprobación pendiente") and carry it in `datos.equipo`. And when one PC asks another for something, it
   sends its team **inside the encrypted request** (only a valid team name is accepted, and it is only displayed): it is
   recorded as "desde otra PC (DESKTOP-… · equipo backend)" in the activity and the audit. An earlier opensoma or bridge
-  does not send it: only the name shows.
+  does not send it: only the name shows. The team's name is shown **readable** (`backend-java` → "Backend Java":
+  `teamTitle`, the same in the panel, the phone and opensoma). **On the PC** the same happens across Pisos and the
+  Office (`panel/src/lib/floor-names.ts`): the project board, the requests between offices, costs, progress, closing,
+  audit, the account's other PCs and the floor picker say "Backend Java (DESKTOP-…)"; for a PC that does not have this
+  project, the team of its open project is used (the bridge reports it).
 - Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
 - **The PC's identity** (`lib/mobile-identity.cjs`): its id and its secret, in `movil.json`, with the secret

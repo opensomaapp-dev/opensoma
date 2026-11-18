@@ -70,7 +70,11 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   con el equipo («backend · DESKTOP-… · Aprobación pendiente») y lo llevan en `datos.equipo`. Y cuando una PC le pide
   algo a otra, manda su equipo **dentro del pedido cifrado** (solo se acepta un nombre de equipo válido, y solo se
   muestra): queda anotado como «desde otra PC (DESKTOP-… · equipo backend)» en la actividad y la auditoría. Un opensoma
-  o un puente anterior no lo mandan: se ve solo el nombre.
+  o un puente anterior no lo mandan: se ve solo el nombre. El nombre del equipo se muestra **para leer**
+  (`backend-java` → «Backend Java»: `teamTitle`, igual en el panel, el celular y opensoma). **En la PC** pasa lo mismo
+  en todo Pisos y en la Oficina (`panel/src/lib/floor-names.ts`): el tablero del proyecto, los pedidos entre oficinas,
+  los costos, la marcha, el cierre, la auditoría, las otras PCs de la cuenta y el selector de piso dicen «Backend Java
+  (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente).
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado

@@ -150,6 +150,13 @@ function memoryTrust() {
 }
 /** El nombre de un equipo (el mismo formato que usa el motor): lo único que se acepta de otra PC como su equipo. */
 const TEAM_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+/** El nombre de un equipo, para leer: `backend-java` → «Backend Java» (lo mismo que `teamTitle` del panel y del celular). */
+const teamTitle = (team) =>
+  String(team)
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
 
 /** Cuánto puede atrasar o adelantar el reloj de quien pide, y cuánto se recuerda un pedido para no aceptarlo dos veces. */
 const CLOCK_SKEW_MS = 5 * 60_000;
@@ -335,7 +342,7 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
           "Content-Type": "application/json",
           // Desde otra PC: de qué PC viene y de quién es (un miembro de la organización, o la misma cuenta)
           ...(msg.visor
-            ? { "x-opensoma-otra-pc": encodeURIComponent(`${String(msg.visorNombre ?? "otra PC")}${wire.cifrado && msg.equipo ? ` · equipo ${msg.equipo}` : ""}`.slice(0, 80)), ...(msg.miembro || account ? { "x-opensoma-cuenta": encodeURIComponent(String(msg.miembro ?? account)) } : {}) }
+            ? { "x-opensoma-otra-pc": encodeURIComponent(`${String(msg.visorNombre ?? "otra PC")}${wire.cifrado && msg.equipo ? ` · equipo ${teamTitle(msg.equipo)}` : ""}`.slice(0, 80)), ...(msg.miembro || account ? { "x-opensoma-cuenta": encodeURIComponent(String(msg.miembro ?? account)) } : {}) }
             : {
                 "X-Opensoma-Celular": String(msg.celular ?? ""),
                 "x-opensoma-celular-nombre": encodeURIComponent(String(phones.find((p) => p.id === msg.celular)?.nombre ?? "")),
@@ -539,7 +546,7 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
       if (!sesion) return [];
       const r = await accountCall("/cuenta/pcs", null, sesion, "GET");
       const me = getConfig().pcId;
-      const row = (p) => ({ id: String(p.id), nombre: p.nombre ?? "PC", proyecto: p.proyecto ?? null, enLinea: Boolean(p.enLinea), ...(p.de ? { de: String(p.de) } : {}) });
+      const row = (p) => ({ id: String(p.id), nombre: p.nombre ?? "PC", proyecto: p.proyecto ?? null, equipo: TEAM_NAME.test(String(p.equipo ?? "")) ? p.equipo : null, enLinea: Boolean(p.enLinea), ...(p.de ? { de: String(p.de) } : {}) });
       // Las de la cuenta y, si hay organización, las de los otros miembros (`de`: de quién es)
       return [...(r.pcs ?? []).filter((p) => p.id !== me).map(row), ...(r.deLaOrganizacion ?? []).map(row)];
     },
@@ -609,9 +616,9 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
      */
     notify(n) {
       const pc = os.hostname();
-      // (adelante, el equipo por defecto del proyecto abierto: «backend · DESKTOP-… · Aprobación»)
+      // (adelante, el equipo por defecto del proyecto abierto: «Backend Java · DESKTOP-… · Aprobación»)
       const team = getTeam();
-      send({ tipo: "aviso", titulo: `${team ? `${team} · ` : ""}${pc} · ${n.title}`, texto: n.body, datos: { equipo: team, corrida: n.runId ?? null, tipo: n.kind ?? null, consulta: n.question ?? null, proyecto: n.project ?? null, proyectoNombre: n.projectName ?? null, pc: getConfig().pcId, pcNombre: pc } });
+      send({ tipo: "aviso", titulo: `${team ? `${teamTitle(team)} · ` : ""}${pc} · ${n.title}`, texto: n.body, datos: { equipo: team, corrida: n.runId ?? null, tipo: n.kind ?? null, consulta: n.question ?? null, proyecto: n.project ?? null, proyectoNombre: n.projectName ?? null, pc: getConfig().pcId, pcNombre: pc } });
     },
   };
 }

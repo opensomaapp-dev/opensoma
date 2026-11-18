@@ -20,6 +20,7 @@ import { Costs } from "./Costs";
 import { Requests } from "./Requests";
 import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
+import { floorLabel, rememberFloorTeams, teamTitle } from "@/lib/floor-names";
 import { quotaOf, type FloorQuota } from "@/lib/floors-quota";
 import { readOtherFloors as readOthers } from "@/lib/hooks/use-project-building";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
@@ -117,6 +118,9 @@ export function ProjectFloorsPage() {
     { pc: null, name: tr("Esta PC"), online: true, openProject: null, items: local.data ? [local.data] : null, error: local.error ? String((local.error as Error).message) : null },
     ...(others.data?.floors ?? []),
   ]);
+  // El equipo por defecto de cada PC, para nombrarlas en todas las secciones (`floorLabel`). Esta PC figura en el
+  // tablero con su nombre de red
+  rememberFloorTeams([...summary.withProject, ...summary.others].map((r) => ({ name: r.pc === null ? (board.data?.floor ?? null) : r.name, team: r.team })));
   const t = summary.totals;
   const otherCount = others.data?.floors.length ?? 0;
   const tasks = board.data?.shared ? board.data.tasks : [];
@@ -218,7 +222,7 @@ export function ProjectFloorsPage() {
               {summary.others.map((r) => (
                 <li key={r.pc ?? r.name} className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0">
                   <OnlineDot online={r.online} />
-                  <span className="text-ui font-medium text-ink">{r.name}</span>
+                  <span className="text-ui font-medium text-ink">{floorLabel(r.name)}</span>
                   <span className="min-w-0 flex-1 truncate text-meta text-ink-muted">
                     {r.error
                       ? r.error
@@ -304,7 +308,7 @@ function FloorCard({ row, tools, version, myVersion, quota }: { row: FloorRow; /
     <article className={cn(card)}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <span className="text-ink-muted">{mine ? <Building2 size={16} aria-hidden /> : <MonitorSmartphone size={16} aria-hidden />}</span>
-        <h2 className="text-[15px] font-semibold text-ink">{row.team ? tr("Equipo {team}", { team: row.team }) : row.name}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{row.team ? tr("Equipo {team}", { team: teamTitle(row.team) }) : row.name}</h2>
         {row.team ? <span className="text-meta text-ink-muted">{row.name}</span> : null}
         <OnlineDot online={row.online} />
         {row.owner ? <span className="text-meta text-ink-muted">{tr("de {who}", { who: row.owner })}</span> : null}

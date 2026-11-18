@@ -29,6 +29,7 @@ import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
 import type { BuildingFront, BuildingOffice } from "@/lib/office/building";
 import { useProjectBuilding } from "@/lib/hooks/use-project-building";
+import { floorLabel, rememberFloorTeams } from "@/lib/floor-names";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { startRun } from "@/lib/api/runs";
 import { projectTaskOrder } from "@/lib/project-task-order";
@@ -128,6 +129,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   // El edificio de verdad: si este proyecto está en dos o más PCs, la Oficina arranca en el edificio (un ala por PC)
   // y desde ahí se entra a cada oficina. Con un enlace a una sesión o a otra PC, se va derecho a esa oficina.
   const project = useProjectBuilding();
+  // El equipo por defecto de cada PC, para nombrarlas (`floorLabel`): en el selector de piso y en los pedidos
+  rememberFloorTeams([...project.summary.withProject, ...project.summary.others].map((r) => ({ name: r.pc === null ? project.myFloor : r.name, team: r.team })));
   const [inBuilding, setInBuilding] = useState(!initialRun && !initialPiso);
   const [frontOpen, setFrontOpen] = useState<string | null>(null);
   const realLevels = useMemo(() => {
@@ -444,7 +447,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <option value="">{tr("Piso: esta PC")}</option>
             {pisos.map((p) => (
               <option key={p.id} value={p.id}>
-                {tr("Piso:")} {p.nombre}
+                {tr("Piso:")} {floorLabel(p.nombre)}
                 {p.enLinea ? "" : " " + tr("(sin conexión)")}
               </option>
             ))}

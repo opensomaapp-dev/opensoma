@@ -202,7 +202,7 @@ test("opensoma se conecta al puente, vincula un celular con el código y le cont
     await until(() => pushes.length > 0);
     // Con varias PCs en el celular, el aviso dice de cuál es (adelante su equipo por defecto, que dice qué hace esa
     // PC mejor que su nombre de red) y a cuál pasar al tocarlo
-    assert.equal(pushes[0][0].title, `backend · ${os.hostname()} · Aprobación pendiente`);
+    assert.equal(pushes[0][0].title, `Backend · ${os.hostname()} · Aprobación pendiente`);
     assert.deepEqual(pushes[0][0].data, { equipo: "backend", corrida: "20261010-0faa", tipo: "gate", consulta: null, proyecto: null, proyectoNombre: null, pc: config.pcId, pcNombre: os.hostname() });
 
     const phoneId = link.status().celulares[0].id;
@@ -661,7 +661,7 @@ test("cifrado entre PCs: una PC mira y dirige a otra de la cuenta con todo cifra
     return { link, config, keys };
   };
   const here = make(true);
-  const there = make(false, "backend");
+  const there = make(false, "backend-java");
   try {
     await until(() => here.link.status().estado === "conectado" && there.link.status().estado === "conectado");
     await here.link.signIn(email, (await here.link.requestCode(email)).codigo);
@@ -681,7 +681,7 @@ test("cifrado entre PCs: una PC mira y dirige a otra de la cuenta con todo cifra
     assert.equal(approved.status, 200);
     assert.deepEqual(JSON.parse(panelHits.slice(before).find((h) => h.method === "POST").body), { action: "approve" });
     // Y queda anotado de qué PC vino con su equipo por defecto (viaja dentro del pedido cifrado): por él se la reconoce
-    assert.equal(decodeURIComponent(panelHits.slice(before).find((h) => h.method === "POST").headers["x-opensoma-otra-pc"]), `${os.hostname()} · equipo backend`);
+    assert.equal(decodeURIComponent(panelHits.slice(before).find((h) => h.method === "POST").headers["x-opensoma-otra-pc"]), `${os.hostname()} · equipo Backend Java`);
     // Con ese token ya no se puede pedir sin cifrar
     const raw = await fetch(`${BRIDGE}/celular/pedido?pc=${here.config.pcId}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${JSON.parse(tokens.get(here.config.pcId)).t}` }, body: JSON.stringify({ metodo: "GET", ruta: "/api/runs" }) });
     assert.equal(raw.status, 426);

@@ -16,6 +16,7 @@ import { Loading } from "@/components/feedback/Loading";
 import type { PlanProposal, SharedBoard as Board, SharedOp, SharedTask } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
 import { announceFloorNews, useFloorNews } from "@/lib/floor-news";
+import { floorLabel } from "@/lib/floor-names";
 import { dateLocale, intlLocale, tr } from "@/i18n/text";
 import { isOut, stalledTools, type FloorQuota } from "@/lib/floors-quota";
 
@@ -45,7 +46,7 @@ const ago = (iso: string | null) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? null : formatDistanceToNow(d, { addSuffix: true, locale: dateLocale() });
 };
-const who = (p: { account: string | null; floor: string | null } | null) => p?.floor ?? p?.account ?? tr("otra PC");
+const who = (p: { account: string | null; floor: string | null } | null) => (p?.floor ? floorLabel(p.floor) : (p?.account ?? tr("otra PC")));
 export const usd = (n: number) => new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 /** Una cantidad de tokens, corta: «1,5 M», «320 mil». */
 export const tok = (n: number) => new Intl.NumberFormat(intlLocale(), { notation: "compact", maximumFractionDigits: n >= 1e6 ? 1 : 0 }).format(n);
@@ -189,7 +190,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
                 <option value="">{tr("A cualquiera (la que la tome primero)")}</option>
                 {pcs.map((p) => (
                   <option key={p} value={p}>
-                    {p === data.floor ? tr("{pc} (esta PC)", { pc: p }) : p}
+                    {p === data.floor ? tr("{pc} (esta PC)", { pc: floorLabel(p) }) : floorLabel(p)}
                   </option>
                 ))}
               </select>
@@ -542,7 +543,7 @@ function MoveTo({ pcs, out = [], mine, disabled, onMove }: { pcs: string[]; /** 
       <option value="">{tr("Pasar a otra PC…")}</option>
       {pcs.map((p) => (
         <option key={p} value={p}>
-          {p === mine ? tr("{pc} (esta PC)", { pc: p }) : p}
+          {p === mine ? tr("{pc} (esta PC)", { pc: floorLabel(p) }) : floorLabel(p)}
           {out.includes(p) ? ` · ${tr("también sin cupo")}` : ""}
         </option>
       ))}

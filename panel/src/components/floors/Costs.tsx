@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Pager, usePaged } from "@/components/ui/pager";
 import type { BoardCosts } from "@/lib/fs/shared-board-fs";
 import { announceFloorNews } from "@/lib/floor-news";
+import { floorLabel } from "@/lib/floor-names";
 import { toolInfo } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 import { intlLocale, tr } from "@/i18n/text";
@@ -117,7 +118,7 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
           <ul className="flex flex-col gap-1.5">
             {offices.map((o) => (
               <li key={o.floor} className="flex flex-wrap items-center gap-2 text-ui">
-                <span className="min-w-0 flex-1 truncate text-ink">{o.floor === data.floor ? tr("{pc} (esta PC)", { pc: o.floor }) : o.floor}</span>
+                <span className="min-w-0 flex-1 truncate text-ink">{o.floor === data.floor ? tr("{pc} (esta PC)", { pc: floorLabel(o.floor) }) : floorLabel(o.floor)}</span>
                 {editing?.floor === o.floor ? (
                   <form
                     className="flex items-center gap-1.5"
@@ -133,7 +134,7 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
                       value={editing.value}
                       onChange={(e) => setEditing({ floor: o.floor, value: e.target.value.replace(/[^0-9.,]/g, "") })}
                       placeholder={tr("Sin tope")}
-                      aria-label={tr("Tope de consumo de {pc} (millones de tokens)", { pc: o.floor })}
+                      aria-label={tr("Tope de consumo de {pc} (millones de tokens)", { pc: floorLabel(o.floor) })}
                     />
                     <span className="text-meta text-ink-muted">{tr("millones de tokens")}</span>
                     <Button type="submit" variant="secondary" disabled={busy}>
@@ -151,8 +152,8 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
                         type="button"
                         variant="ghost"
                         size="icon"
-                        title={tr("Tope de consumo de {pc} (millones de tokens)", { pc: o.floor })}
-                        aria-label={tr("Tope de consumo de {pc} (millones de tokens)", { pc: o.floor })}
+                        title={tr("Tope de consumo de {pc} (millones de tokens)", { pc: floorLabel(o.floor) })}
+                        aria-label={tr("Tope de consumo de {pc} (millones de tokens)", { pc: floorLabel(o.floor) })}
                         onClick={() => setEditing({ floor: o.floor, value: capToText(o.budgetTokens) })}
                       >
                         <Pencil size={14} aria-hidden />

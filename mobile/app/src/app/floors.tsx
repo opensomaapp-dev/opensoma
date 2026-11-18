@@ -6,7 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
-import { pcStatus, request } from '@/lib/api';
+import { pcStatus, request, teamTitle } from '@/lib/api';
 import type { ProjectOverview } from '@/lib/dashboard';
 import { boardSummary, buildLevels, pickProject, pulseSummary, quotaText, spentText, tokensText, versionsOf, type Board, type FloorSource, type Level } from '@/lib/floors';
 import Edificio from '@/office/building';
@@ -391,7 +391,7 @@ function Floor({ level, active, onPress }: { level: Level; active: boolean; onPr
           {/* Por lo que hace (su equipo por defecto) y, más chico, su nombre de red */}
           <View style={{ flexShrink: 1 }}>
             <T style={{ fontWeight: '800' }} numberOfLines={1}>
-              {level.team ? `Equipo ${level.team}` : level.name}
+              {level.team ? `Equipo ${teamTitle(level.team)}` : level.name}
             </T>
             {level.team ? (
               <T kind="faint" numberOfLines={1}>

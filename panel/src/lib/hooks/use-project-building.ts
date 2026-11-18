@@ -34,7 +34,7 @@ export async function readOtherFloors(): Promise<OtherFloors> {
   const lista = await api.lista();
   const floors = await Promise.all(
     (lista.pisos ?? []).map(async (p: Piso): Promise<FloorInput> => {
-      const base = { pc: p.id, name: p.nombre, online: p.enLinea, openProject: p.proyecto, owner: p.de ?? null };
+      const base = { pc: p.id, name: p.nombre, online: p.enLinea, openProject: p.proyecto, openTeam: p.equipo ?? null, owner: p.de ?? null };
       if (!p.enLinea) return { ...base, items: null };
       try {
         const res = await api.pedir(p.id, "/api/mobile/summary");

@@ -10,6 +10,7 @@ import { Pager, usePaged } from "@/components/ui/pager";
 import type { BoardEvent, BoardInsight, FrontHealth } from "@/lib/fs/shared-board-fs";
 import { stalledTools, whoCanTake, type FloorQuota } from "@/lib/floors-quota";
 import { announceFloorNews } from "@/lib/floor-news";
+import { floorLabel } from "@/lib/floor-names";
 import { cn } from "@/lib/utils";
 import { intlLocale, tr } from "@/i18n/text";
 import { call } from "./SharedBoard";
@@ -82,7 +83,7 @@ function attentionText(f: FrontHealth): string {
 }
 /** Un evento de la línea de tiempo, en una frase. */
 function eventText(e: BoardEvent): string {
-  const pc = e.floor ?? e.account ?? tr("Alguien");
+  const pc = e.floor ? floorLabel(e.floor) : (e.account ?? tr("Alguien"));
   const front = e.id ? (e.title ? `${e.id} «${e.title}»` : e.id) : "";
   switch (e.kind) {
     case "created":
@@ -263,7 +264,7 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
                 <TriangleAlert size={13} className={cn("mt-1 shrink-0", f.state === "cap" || f.state === "quota" ? "text-danger" : "text-warn")} aria-hidden />
                 <span className="min-w-0">
                   <span className="font-mono text-[11px] text-ink-faint">{f.id}</span> <span className="text-ink">{f.title}</span>
-                  {f.floor ? <span className="text-meta text-ink-muted"> · {f.floor}</span> : null}
+                  {f.floor ? <span className="text-meta text-ink-muted"> · {floorLabel(f.floor)}</span> : null}
                   <span className="block text-meta text-ink-muted">
                     {attentionText(f)}
                     {f.detail ? ` · ${f.detail}` : ""}
@@ -345,7 +346,7 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
                       <tr key={f.id} className="border-b border-line last:border-b-0">
                         <td className="max-w-56 px-4 py-1.5">
                           <span className="font-mono text-[11px] text-ink-faint">{f.id}</span> <span className="text-ink">{f.title}</span>
-                          {f.floor ? <span className="block text-ink-faint">{f.floor}</span> : null}
+                          {f.floor ? <span className="block text-ink-faint">{floorLabel(f.floor)}</span> : null}
                         </td>
                         <td className={cn("px-2 py-1.5", f.attention ? "font-medium text-warn" : f.state === "done" ? "text-ok" : "text-ink-muted")}>
                           {stateText(f)}

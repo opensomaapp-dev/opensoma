@@ -12,6 +12,8 @@ export type FloorInput = {
   online: boolean;
   /** El proyecto que tiene abierto (su nombre), si lo informa. */
   openProject: string | null;
+  /** El equipo por defecto de ese proyecto abierto, si lo informa (vale para la PC que no tiene este proyecto) */
+  openTeam?: string | null;
   /** El resumen de sus proyectos recientes; null si no se pudo leer (sin conexión, o falló). */
   items: ProjectOverview[] | null;
   error?: string | null;
@@ -58,7 +60,7 @@ export function floorsOfProject(sharedId: string | null, floors: FloorInput[]): 
     return {
       pc: f.pc,
       name: f.name,
-      team: project?.defaultTeam ?? null,
+      team: project?.defaultTeam ?? f.openTeam ?? null,
       online: f.online,
       openProject: f.openProject,
       error: f.error ?? null,

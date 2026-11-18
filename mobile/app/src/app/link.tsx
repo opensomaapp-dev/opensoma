@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Badge, Btn, Card, Field, Row, Screen, T, Touch, tap } from '@/components/ui';
 import { pair, parsePairing } from '@/lib/link';
+import { teamTitle } from '@/lib/api';
 import { DEFAULT_PUENTE, linkPc, listPcs, loadAccount, requestCode, saveAccount, signIn, signOutAccount, type Account, type AccountPc } from '@/lib/account';
 import { useSession } from '@/lib/session';
 
@@ -218,7 +219,7 @@ function AccountFlow() {
                 <Row>
                   <Ionicons name="desktop" size={18} color={pc.enLinea ? C.ok : C.faint} />
                   <T style={{ fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
-                    {pc.equipo ? `Equipo ${pc.equipo}` : pc.nombre}
+                    {pc.equipo ? `Equipo ${teamTitle(pc.equipo)}` : pc.nombre}
                   </T>
                 </Row>
                 <Badge label={links.some((l) => l.pc === pc.id) ? 'Ya vinculada' : pc.enLinea ? 'Conectada' : 'opensoma cerrado'} tone={pc.enLinea ? 'ok' : 'neutral'} />

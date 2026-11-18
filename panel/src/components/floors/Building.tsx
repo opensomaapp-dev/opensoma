@@ -8,6 +8,7 @@ import { RunStatusBadge } from "@/components/runs/run-parts";
 import { createWorld } from "@/lib/office/engine";
 import type { BuildingLevel } from "@/lib/floors-building";
 import { cn } from "@/lib/utils";
+import { teamTitle } from "@/lib/floor-names";
 import type { RunStatus } from "@/types/run";
 import { tr } from "@/i18n/text";
 
@@ -116,8 +117,8 @@ function Floor({ level: l }: { level: BuildingLevel }) {
         </span>
         {/* Por lo que hace (su equipo por defecto) y, debajo, su nombre de red */}
         {l.team ? (
-          <span className="truncate text-[11px] font-semibold" title={l.team}>
-            {l.team}
+          <span className="truncate text-[11px] font-semibold" title={teamTitle(l.team)}>
+            {teamTitle(l.team)}
           </span>
         ) : null}
         <span className={cn("truncate text-[11px]", l.team ? "" : "font-medium")} style={l.team ? { color: C.muted } : undefined} title={l.name}>

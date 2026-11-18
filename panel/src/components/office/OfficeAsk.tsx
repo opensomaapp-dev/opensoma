@@ -8,6 +8,7 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { call } from "@/components/floors/SharedBoard";
 import { listQuestions } from "@/lib/api/runs";
 import { announceFloorNews } from "@/lib/floor-news";
+import { floorLabel } from "@/lib/floor-names";
 import { intlLocale, tr } from "@/i18n/text";
 import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 
@@ -89,7 +90,7 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
                     <div className="rounded-md p-2.5" style={HOLO_BOX}>
                       <p className="flex flex-wrap items-center gap-2 text-meta" style={{ color: HOLO.muted }}>
                         <span className="font-mono text-[11px]">{r.id}</span>
-                        <span className="min-w-0 flex-1">{mine ? tr("Lo pediste a {to}", { to: r.to ?? tr("cualquier oficina") }) : tr("{from} le pide a {to}", { from: r.from.floor ?? tr("Alguien"), to: r.to === me ? tr("esta PC") : (r.to ?? tr("cualquier oficina")) })}</span>
+                        <span className="min-w-0 flex-1">{mine ? tr("Lo pediste a {to}", { to: r.to ? floorLabel(r.to) : tr("cualquier oficina") }) : tr("{from} le pide a {to}", { from: r.from.floor ? floorLabel(r.from.floor) : tr("Alguien"), to: r.to === me ? tr("esta PC") : r.to ? floorLabel(r.to) : tr("cualquier oficina") })}</span>
                         <span className="inline-flex items-center gap-1" style={{ color }}>
                           <Icon size={11} aria-hidden /> {label}
                         </span>
@@ -97,7 +98,7 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
                       <p className="mt-1 whitespace-pre-wrap break-words text-ui">{r.text}</p>
                       {r.status === "waiting" && r.hold ? (
                         <p className="mt-1 text-meta" style={{ color: "#f6c945" }}>
-                          {tr("{pc} todavía no lo tiene: lo entrega {front}.", { pc: r.hold.by.floor ?? tr("La otra oficina"), front: r.waitingFor ?? "" })}
+                          {tr("{pc} todavía no lo tiene: lo entrega {front}.", { pc: r.hold.by.floor ? floorLabel(r.hold.by.floor) : tr("La otra oficina"), front: r.waitingFor ?? "" })}
                           {r.hold.text ? ` ${r.hold.text}` : ""}
                         </p>
                       ) : null}
@@ -105,10 +106,10 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
                         <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "rgba(62, 230, 240, 0.25)" }}>
                           <p className="text-meta" style={{ color: "#4ade80" }}>
                             {r.answer.auto && r.answer.front
-                              ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: r.answer.by.floor ?? "" })
+                              ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: floorLabel(r.answer.by.floor) })
                               : r.answer.auto
-                                ? tr("Respondió sola {pc}, mirando lo que su equipo ya hizo (no la revisó una persona)", { pc: r.answer.by.floor ?? tr("otra oficina") })
-                                : tr("Respondió {pc}", { pc: r.answer.by.floor ?? tr("otra oficina") })}
+                                ? tr("Respondió sola {pc}, mirando lo que su equipo ya hizo (no la revisó una persona)", { pc: r.answer.by.floor ? floorLabel(r.answer.by.floor) : tr("otra oficina") })
+                                : tr("Respondió {pc}", { pc: r.answer.by.floor ? floorLabel(r.answer.by.floor) : tr("otra oficina") })}
                             {r.answer.at ? ` · ${moment(r.answer.at)}` : ""}
                           </p>
                           <p className="whitespace-pre-wrap break-words text-ui">{r.answer.text}</p>
@@ -141,7 +142,7 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
                       <option value="">{tr("A cualquiera que lo tenga")}</option>
                       {known.map((f) => (
                         <option key={f} value={f}>
-                          {f}
+                          {floorLabel(f)}
                         </option>
                       ))}
                     </select>

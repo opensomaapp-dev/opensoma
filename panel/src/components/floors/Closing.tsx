@@ -9,6 +9,7 @@ import { Pager, usePaged } from "@/components/ui/pager";
 import type { BoardSummary } from "@/lib/fs/shared-board-fs";
 import { toolInfo } from "@/lib/tools";
 import { cn } from "@/lib/utils";
+import { floorLabel } from "@/lib/floor-names";
 import { intlLocale, tr } from "@/i18n/text";
 import { dur } from "./Pulse";
 import { call, tok, usd } from "./SharedBoard";
@@ -55,11 +56,11 @@ function asText(s: BoardSummary, tools: { tool: string; tokens?: number }[], red
     `${tr("Se fue en repetir trabajo")}: ${pct(redoShare)}`,
     "",
     tr("Por PC"),
-    ...s.offices.map((o) => `- ${o.floor}: ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: o.sessions })} · ${tr("{n} tokens", { n: count(o.tokens) })} · ${dur(o.workedMs)} · ${tr("{done} de {total} frentes", { done: o.done, total: o.fronts })}`),
+    ...s.offices.map((o) => `- ${floorLabel(o.floor)}: ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: o.sessions })} · ${tr("{n} tokens", { n: count(o.tokens) })} · ${dur(o.workedMs)} · ${tr("{done} de {total} frentes", { done: o.done, total: o.fronts })}`),
     ...(tools.length ? ["", tr("Por herramienta"), ...tools.map((t) => `- ${toolInfo(t.tool)?.name ?? t.tool}: ${t.tokens ? tr("{n} tokens", { n: count(t.tokens) }) : tr("no informa tokens")}`)] : []),
     "",
     tr("Por frente"),
-    ...s.rows.map((r) => `- ${r.id} ${r.title}${r.floor ? ` (${r.floor})` : ""}: ${dur(r.workedMs)} · ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: r.sessions })} · ${tr("{n} tokens", { n: count(r.tokens) })}`),
+    ...s.rows.map((r) => `- ${r.id} ${r.title}${r.floor ? ` (${floorLabel(r.floor)})` : ""}: ${dur(r.workedMs)} · ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: r.sessions })} · ${tr("{n} tokens", { n: count(r.tokens) })}`),
   ];
   return lines.join("\n").replace(/\n{3,}/g, "\n\n");
 }
@@ -143,7 +144,7 @@ export function Closing() {
               <tbody>
                 {officesPaged.rows.map((o) => (
                   <tr key={o.floor} className="border-b border-line last:border-b-0">
-                    <td className="py-1.5 pr-2 text-ink">{o.floor === data.floor ? tr("{pc} (esta PC)", { pc: o.floor }) : o.floor}</td>
+                    <td className="py-1.5 pr-2 text-ink">{o.floor === data.floor ? tr("{pc} (esta PC)", { pc: floorLabel(o.floor) }) : floorLabel(o.floor)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted">{tr("{done} de {total}", { done: o.done, total: o.fronts })}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted">{o.workedMs ? dur(o.workedMs) : "—"}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted">{count(o.sessions)}</td>
@@ -189,7 +190,7 @@ export function Closing() {
                       <span className="mr-1.5 font-mono text-[11px] text-ink-faint">{r.id}</span>
                       {r.title}
                     </td>
-                    <td className="px-2 py-1.5 text-ink-muted">{r.floor ?? "—"}</td>
+                    <td className="px-2 py-1.5 text-ink-muted">{r.floor ? floorLabel(r.floor) : "—"}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums text-ink-muted" title={r.haltedMs ? tr("{time} frenado (sin cupo o esperando a una persona)", { time: dur(r.haltedMs) }) : undefined}>
                       {r.workedMs ? dur(r.workedMs) : "—"}
                     </td>

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Badge, Row, T, Touch, tap } from '@/components/ui';
-import { pcStatus } from '@/lib/api';
+import { pcStatus, teamTitle } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 type Status = { enLinea: boolean; pc: string | null; proyecto: string | null; equipo?: string | null } | 'error';
@@ -72,7 +72,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
                   <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
                     <Row style={{ flexWrap: 'nowrap' }}>
                       <T style={{ fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
-                        {equipo ? `Equipo ${equipo}` : nombre}
+                        {equipo ? `Equipo ${teamTitle(equipo)}` : nombre}
                       </T>
                       {s === undefined ? (
                         <ActivityIndicator size="small" color={C.faint} />

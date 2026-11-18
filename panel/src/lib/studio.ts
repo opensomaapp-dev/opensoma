@@ -73,7 +73,8 @@ export type StudioMobile = {
 };
 /** Otra PC de la misma cuenta de opensoma: un «piso» de la Oficina. */
 /** `de`: de quién es, si es de otro miembro de la organización (sin `de`: de esta cuenta) */
-export type Piso = { id: string; nombre: string; proyecto: string | null; enLinea: boolean; de?: string };
+/** `equipo`: el equipo por defecto del proyecto que tiene abierto (un puente o un opensoma anterior no lo mandan). */
+export type Piso = { id: string; nombre: string; proyecto: string | null; equipo?: string | null; enLinea: boolean; de?: string };
 /**
  * Las otras PCs (de la cuenta y de la organización): la lista, leer algo de una, pedirle que haga algo sobre una de
  * sus sesiones (`operar`: lo de la lista cerrada de otra PC, según el permiso de quien pide) y los avisos de cambios.

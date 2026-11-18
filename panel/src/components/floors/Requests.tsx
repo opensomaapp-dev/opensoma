@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { listQuestions } from "@/lib/api/runs";
 import type { OfficeRequest } from "@/lib/fs/shared-board-fs";
 import { announceFloorNews } from "@/lib/floor-news";
+import { floorLabel } from "@/lib/floor-names";
 import { cn } from "@/lib/utils";
 import { intlLocale, tr } from "@/i18n/text";
 import { call } from "./SharedBoard";
@@ -132,7 +133,7 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
               <option value="">{tr("A cualquiera que lo tenga")}</option>
               {known.map((f) => (
                 <option key={f} value={f}>
-                  {f}
+                  {floorLabel(f)}
                 </option>
               ))}
             </select>
@@ -180,7 +181,7 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[11px] text-ink-faint">{r.id}</span>
                     <span className="min-w-0 flex-1 text-meta text-ink-muted">
-                      {r.from.floor === me ? tr("Lo pediste a {to}", { to: r.to ?? tr("cualquier oficina") }) : tr("{from} le pide a {to}", { from: r.from.floor ?? tr("Alguien"), to: r.to ? (r.to === me ? tr("esta PC") : r.to) : tr("cualquier oficina") })}
+                      {r.from.floor === me ? tr("Lo pediste a {to}", { to: r.to ? floorLabel(r.to) : tr("cualquier oficina") }) : tr("{from} le pide a {to}", { from: r.from.floor ? floorLabel(r.from.floor) : tr("Alguien"), to: r.to ? (r.to === me ? tr("esta PC") : floorLabel(r.to)) : tr("cualquier oficina") })}
                       {r.createdAt ? ` · ${moment(r.createdAt)}` : ""}
                     </span>
                     <Status r={r} />
@@ -189,7 +190,7 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
                   {r.role ? <p className="mt-0.5 text-meta text-ink-faint">{tr("Lo necesita {role}{task}", { role: r.role, task: r.task ? ` (${r.task})` : "" })}</p> : null}
                   {r.status === "waiting" && r.hold ? (
                     <p className="mt-1 text-meta text-warn">
-                      {tr("{pc} todavía no lo tiene: lo entrega {front}.", { pc: r.hold.by.floor ?? tr("La otra oficina"), front: r.waitingFor ?? "" })}
+                      {tr("{pc} todavía no lo tiene: lo entrega {front}.", { pc: r.hold.by.floor ? floorLabel(r.hold.by.floor) : tr("La otra oficina"), front: r.waitingFor ?? "" })}
                       {r.hold.text ? ` ${r.hold.text}` : ""}
                     </p>
                   ) : null}
@@ -197,10 +198,10 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
                     <div className="mt-1.5 rounded bg-surface-sunk px-2 py-1.5">
                       <p className="text-meta text-ink-muted">
                         {r.answer.auto && r.answer.front
-                          ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: r.answer.by.floor ?? "" })
+                          ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: floorLabel(r.answer.by.floor) })
                           : r.answer.auto
-                            ? tr("Respondió sola {pc}, mirando lo que su equipo ya hizo (no la revisó una persona)", { pc: r.answer.by.floor ?? tr("otra oficina") })
-                            : tr("Respondió {pc}", { pc: r.answer.by.floor ?? tr("otra oficina") })}
+                            ? tr("Respondió sola {pc}, mirando lo que su equipo ya hizo (no la revisó una persona)", { pc: r.answer.by.floor ? floorLabel(r.answer.by.floor) : tr("otra oficina") })
+                            : tr("Respondió {pc}", { pc: r.answer.by.floor ? floorLabel(r.answer.by.floor) : tr("otra oficina") })}
                         {r.answer.at ? ` · ${moment(r.answer.at)}` : ""}
                       </p>
                       <p className="whitespace-pre-wrap break-words text-ui text-ink">{r.answer.text}</p>

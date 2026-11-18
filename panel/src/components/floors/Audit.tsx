@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, ScrollText } from "lucide-react";
 import { Pager, usePaged } from "@/components/ui/pager";
 import type { AuditRow } from "@/app/api/audit/route";
+import { floorLabel } from "@/lib/floor-names";
 import { cn } from "@/lib/utils";
 import { intlLocale, tr } from "@/i18n/text";
 
@@ -92,7 +93,7 @@ export function Audit() {
                     <tr key={`${r.at}-${r.ref}-${i}`} className="border-b border-line last:border-b-0">
                       <td className="whitespace-nowrap px-4 py-1.5 tabular-nums text-ink-muted">{when(r.at)}</td>
                       <td className="px-2 py-1.5 text-ink">{r.who || "—"}</td>
-                      <td className="px-2 py-1.5 text-ink-muted">{[r.floor, r.via].filter(Boolean).join(" · ") || label(r.source)}</td>
+                      <td className="px-2 py-1.5 text-ink-muted">{[r.floor ? floorLabel(r.floor) : null, r.via].filter(Boolean).join(" · ") || label(r.source)}</td>
                       <td className="px-2 py-1.5 text-ink">
                         {r.what}
                         {r.detail ? <span className="text-ink-faint"> · {r.detail}</span> : null}
