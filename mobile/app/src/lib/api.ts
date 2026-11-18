@@ -67,8 +67,11 @@ export async function request<T>(link: Link, metodo: 'GET' | 'POST' | 'DELETE', 
   return data as T;
 }
 
-/** ¿La PC está conectada al puente? (opensoma abierto). */
-export async function pcStatus(link: Link): Promise<{ enLinea: boolean; pc: string | null; proyecto: string | null }> {
+/** Cómo se nombra una PC: por su equipo por defecto («Equipo backend · DESKTOP-…») si lo informa; si no, por su nombre. */
+export const pcLabel = (name: string, team?: string | null) => (team ? `Equipo ${team} · ${name}` : name);
+
+/** ¿La PC está conectada al puente? (opensoma abierto). `equipo`: el equipo por defecto de su proyecto abierto. */
+export async function pcStatus(link: Link): Promise<{ enLinea: boolean; pc: string | null; proyecto: string | null; equipo?: string | null }> {
   const res = await fetch(`${link.puente}/celular/estado?pc=${encodeURIComponent(link.pc)}`, {
     headers: { Authorization: `Bearer ${link.token}` },
   });

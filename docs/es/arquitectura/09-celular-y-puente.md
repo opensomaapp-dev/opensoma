@@ -65,7 +65,12 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   (el equipo por defecto del proyecto abierto; `getTeam` en `mobile.cjs`, que `main.cjs` vuelve a leer cada minuto y
   avisa si cambió), y el puente lo devuelve con cada PC de la cuenta; y el resumen de cada proyecto
   (`projects-overview.mjs`) trae `defaultTeam`, con lo que Pisos lo muestra por proyecto. El celular pone «Equipo
-  backend» adelante y el nombre de la PC más chico. Un opensoma o un puente anterior no lo mandan: se ve solo el nombre.
+  backend» adelante y el nombre de la PC más chico (Pisos, la lista de PCs, el selector de PC y los encabezados de
+  Inicio y Sesiones: `pcLabel` en `lib/api.ts`), y Pisos de la PC hace lo mismo en cada piso. Los **avisos** empiezan
+  con el equipo («backend · DESKTOP-… · Aprobación pendiente») y lo llevan en `datos.equipo`. Y cuando una PC le pide
+  algo a otra, manda su equipo **dentro del pedido cifrado** (solo se acepta un nombre de equipo válido, y solo se
+  muestra): queda anotado como «desde otra PC (DESKTOP-… · equipo backend)» en la actividad y la auditoría. Un opensoma
+  o un puente anterior no lo mandan: se ve solo el nombre.
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado

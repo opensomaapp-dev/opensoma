@@ -15,6 +15,8 @@ export type BuildingLevel = {
   /** El id del proyecto dentro de esa PC (para abrir su Oficina). */
   project: string | null;
   name: string;
+  /** Su equipo por defecto en este proyecto (null: no tiene, o un opensoma anterior) */
+  team: string | null;
   mine: boolean;
   /** 1 = el de más abajo (esta PC). */
   number: number;
@@ -82,6 +84,7 @@ export function buildingLevels(rows: FloorRow[], tasks: BoardTask[] = [], myFloo
         pc: r.pc,
         project: p.id ?? null,
         name: r.name,
+        team: r.team ?? null,
         mine,
         number: i + 1,
         state,

@@ -148,6 +148,9 @@ function memoryTrust() {
   const m = new Map();
   return { get: (id) => m.get(id) ?? null, set: (id, v) => (v ? m.set(id, v) : m.delete(id)) };
 }
+/** El nombre de un equipo (el mismo formato que usa el motor): lo único que se acepta de otra PC como su equipo. */
+const TEAM_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
 /** Cuánto puede atrasar o adelantar el reloj de quien pide, y cuánto se recuerda un pedido para no aceptarlo dos veces. */
 const CLOCK_SKEW_MS = 5 * 60_000;
 
@@ -236,7 +239,7 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
     const panel = getPanel();
     // (`equipo`: el equipo por defecto del proyecto abierto; en el celular una PC se reconoce por lo que hace, no
     // por su nombre de red)
-    send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null, equipo: panel ? getTeam() : null, clave: getKeys()?.pub ?? null });
+    send({ tipo: "hola", nombre: os.hostname(), proyecto: panel ? path.basename(panel.projectRoot) : null, equipo: getTeam(), clave: getKeys()?.pub ?? null });
   }
 
   // La organización de esta cuenta (quién tiene qué permiso), recordada un minuto para no preguntarle al puente por
@@ -279,7 +282,8 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
       if (typeof plain.t !== "number" || Math.abs(now - plain.t) > CLOCK_SKEW_MS) return plainReply(400, { error: "El pedido llegó con una hora que no sirve: revisá la fecha y la hora del dispositivo" });
       if (seen.has(wire.cifrado.n)) return plainReply(409, { error: "Ese pedido ya se atendió" });
       seen.set(wire.cifrado.n, now);
-      msg = { ...wire, metodo: plain.metodo, ruta: plain.ruta, cuerpo: plain.cuerpo ?? null };
+      // (`equipo`: el equipo por defecto de la PC que pide; solo viene dentro del pedido cifrado, y solo se muestra)
+      msg = { ...wire, metodo: plain.metodo, ruta: plain.ruta, cuerpo: plain.cuerpo ?? null, equipo: TEAM_NAME.test(String(plain.equipo ?? "")) ? plain.equipo : null };
       // La respuesta nombra el pedido que contesta (`re`): no se puede cruzar con la de otro
       reply = (status, cuerpo) => send({ tipo: "respuesta", id: wire.id, status: 200, cifrado: e2e.seal({ status, cuerpo, re: wire.cifrado.n }, device.clave, keys.sec) });
     } else if (device.clave) {
@@ -331,7 +335,7 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
           "Content-Type": "application/json",
           // Desde otra PC: de qué PC viene y de quién es (un miembro de la organización, o la misma cuenta)
           ...(msg.visor
-            ? { "x-opensoma-otra-pc": encodeURIComponent(String(msg.visorNombre ?? "otra PC")), ...(msg.miembro || account ? { "x-opensoma-cuenta": encodeURIComponent(String(msg.miembro ?? account)) } : {}) }
+            ? { "x-opensoma-otra-pc": encodeURIComponent(`${String(msg.visorNombre ?? "otra PC")}${wire.cifrado && msg.equipo ? ` · equipo ${msg.equipo}` : ""}`.slice(0, 80)), ...(msg.miembro || account ? { "x-opensoma-cuenta": encodeURIComponent(String(msg.miembro ?? account)) } : {}) }
             : {
                 "X-Opensoma-Celular": String(msg.celular ?? ""),
                 "x-opensoma-celular-nombre": encodeURIComponent(String(phones.find((p) => p.id === msg.celular)?.nombre ?? "")),
@@ -582,7 +586,9 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
           saveToken(pc, saved.k ? JSON.stringify(saved) : saved.t);
         }
         const request = { metodo: method, ruta, ...(method === "GET" ? {} : { cuerpo }) };
-        const sealed = saved.k && keys ? e2e.seal({ t: Date.now(), ...request }, saved.k, keys.sec) : null;
+        // Con el equipo por defecto de esta PC: la otra lo anota junto a su nombre («desde otra PC (… · equipo backend)»)
+        const team = getTeam();
+        const sealed = saved.k && keys ? e2e.seal({ t: Date.now(), ...request, ...(team ? { equipo: team } : {}) }, saved.k, keys.sec) : null;
         const r = await bridgeCall(`/celular/pedido?pc=${encodeURIComponent(pc)}`, { body: sealed ? { cifrado: sealed } : request, token: saved.t });
         if (r.status === 401 && attempt === 0) {
           saveToken(pc, null);
@@ -603,7 +609,9 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
      */
     notify(n) {
       const pc = os.hostname();
-      send({ tipo: "aviso", titulo: `${pc} · ${n.title}`, texto: n.body, datos: { corrida: n.runId ?? null, tipo: n.kind ?? null, consulta: n.question ?? null, proyecto: n.project ?? null, proyectoNombre: n.projectName ?? null, pc: getConfig().pcId, pcNombre: pc } });
+      // (adelante, el equipo por defecto del proyecto abierto: «backend · DESKTOP-… · Aprobación»)
+      const team = getTeam();
+      send({ tipo: "aviso", titulo: `${team ? `${team} · ` : ""}${pc} · ${n.title}`, texto: n.body, datos: { equipo: team, corrida: n.runId ?? null, tipo: n.kind ?? null, consulta: n.question ?? null, proyecto: n.project ?? null, proyectoNombre: n.projectName ?? null, pc: getConfig().pcId, pcNombre: pc } });
     },
   };
 }

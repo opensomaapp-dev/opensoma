@@ -304,7 +304,8 @@ function FloorCard({ row, tools, version, myVersion, quota }: { row: FloorRow; /
     <article className={cn(card)}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <span className="text-ink-muted">{mine ? <Building2 size={16} aria-hidden /> : <MonitorSmartphone size={16} aria-hidden />}</span>
-        <h2 className="text-[15px] font-semibold text-ink">{row.name}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{row.team ? tr("Equipo {team}", { team: row.team }) : row.name}</h2>
+        {row.team ? <span className="text-meta text-ink-muted">{row.name}</span> : null}
         <OnlineDot online={row.online} />
         {row.owner ? <span className="text-meta text-ink-muted">{tr("de {who}", { who: row.owner })}</span> : null}
         <span className="flex-1 text-meta text-ink-muted">{p.current.length ? tr("{n, plural, one {# sesión en curso} other {# sesiones en curso}}", { n: p.current.length }) : tr("Sin sesiones en curso")}</span>

@@ -26,6 +26,8 @@ export type FloorHealth = { version?: string | null; sistema?: string | null; si
 export type FloorRow = {
   pc: string | null;
   name: string;
+  /** El equipo por defecto de este proyecto en esa PC: dice qué hace («backend») mejor que su nombre de red */
+  team: string | null;
   online: boolean;
   openProject: string | null;
   error: string | null;
@@ -56,6 +58,7 @@ export function floorsOfProject(sharedId: string | null, floors: FloorInput[]): 
     return {
       pc: f.pc,
       name: f.name,
+      team: project?.defaultTeam ?? null,
       online: f.online,
       openProject: f.openProject,
       error: f.error ?? null,

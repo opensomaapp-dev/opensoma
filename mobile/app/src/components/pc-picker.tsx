@@ -9,7 +9,7 @@ import { Badge, Row, T, Touch, tap } from '@/components/ui';
 import { pcStatus } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-type Status = { enLinea: boolean; pc: string | null; proyecto: string | null } | 'error';
+type Status = { enLinea: boolean; pc: string | null; proyecto: string | null; equipo?: string | null } | 'error';
 
 /**
  * Hoja para elegir qué PC mirar. El celular puede tener varias PCs vinculadas a la vez (cada una con su token): todas
@@ -61,9 +61,10 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
           {links.map((l) => {
             const s = status[l.pc];
             const nombre = (s && s !== 'error' ? s.pc : null) ?? l.pcNombre ?? 'PC';
+            const equipo = s && s !== 'error' ? (s.equipo ?? null) : null;
             const selected = l.pc === link?.pc;
             return (
-              <Touch key={l.pc} onPress={() => pick(l.pc)} accessibilityLabel={`Ver ${nombre}`}>
+              <Touch key={l.pc} onPress={() => pick(l.pc)} accessibilityLabel={`Ver ${equipo ? `equipo ${equipo}, ` : ''}${nombre}`}>
                 <View style={[styles.option, selected && { borderColor: 'rgba(124,108,255,0.6)', backgroundColor: 'rgba(124,108,255,0.12)' }]}>
                   <LinearGradient colors={selected ? G.aurora : ['#3a3f55', '#22263a']} style={styles.icon}>
                     <Ionicons name="desktop" size={18} color="#fff" />
@@ -71,7 +72,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
                   <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
                     <Row style={{ flexWrap: 'nowrap' }}>
                       <T style={{ fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
-                        {nombre}
+                        {equipo ? `Equipo ${equipo}` : nombre}
                       </T>
                       {s === undefined ? (
                         <ActivityIndicator size="small" color={C.faint} />

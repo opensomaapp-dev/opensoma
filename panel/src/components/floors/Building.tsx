@@ -114,7 +114,13 @@ function Floor({ level: l }: { level: BuildingLevel }) {
         <span className="text-[26px] font-semibold leading-7 tabular-nums" style={{ color: lit ? C.text : C.muted, textShadow: lit ? "0 0 12px rgba(62,230,240,.6)" : undefined }}>
           {l.number}
         </span>
-        <span className="truncate text-[11px] font-medium" title={l.name}>
+        {/* Por lo que hace (su equipo por defecto) y, debajo, su nombre de red */}
+        {l.team ? (
+          <span className="truncate text-[11px] font-semibold" title={l.team}>
+            {l.team}
+          </span>
+        ) : null}
+        <span className={cn("truncate text-[11px]", l.team ? "" : "font-medium")} style={l.team ? { color: C.muted } : undefined} title={l.name}>
           {l.name}
         </span>
         <span className="inline-flex items-center gap-1 text-[10px]" style={{ color: C.muted }}>

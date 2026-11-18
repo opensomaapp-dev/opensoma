@@ -318,6 +318,7 @@
   "Cambios pedidos en {pc}": "Changes requested on {pc}",
   "Sesión detenida en {pc}": "Session stopped on {pc}",
   "Sesión retomada en {pc}": "Session resumed on {pc}",
+  "Equipo {team}": "Team {team}",
   "de {who}": "of {who}",
   "Esta PC tiene opensoma {v}: conviene que todas tengan la misma versión": "This PC has opensoma {v}: all PCs should have the same version",
   "opensoma anterior: no informa su versión": "older opensoma: it does not report its version",

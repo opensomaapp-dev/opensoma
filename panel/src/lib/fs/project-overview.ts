@@ -13,6 +13,8 @@ export type ProjectOverview = {
   name: string;
   /** La identidad compartida: igual en todas las PCs con el mismo repositorio. null: no se comparte. */
   shared?: { id: string; repo: string } | null;
+  /** Su equipo por defecto en esa PC (un opensoma anterior no lo manda) */
+  defaultTeam?: string | null;
   consumption: { tokens: number; calls: number; failed: number; byTool: { tool: string; tokens: number; calls: number }[] };
   sessions: { total: number; active: number; done: number; withProblems: number; teams: string[]; last?: { roles?: { id: string; tool: string | null }[] } | null };
   tasks: { done: number; total: number };

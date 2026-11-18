@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Btn, Card, Empty, ErrorBox, LiveDot, Progress, Row, Screen, SectionTitle, Skeleton, Stat, StatusBadge, T, Touch, ago, plain, statusTone, toneColor } from '@/components/ui';
-import { pcStatus } from '@/lib/api';
+import { pcLabel, pcStatus } from '@/lib/api';
 import { ProjectPicker } from '@/components/project-picker';
 import { PcChip, PcPicker } from '@/components/pc-picker';
 import { useSession } from '@/lib/session';
@@ -64,7 +64,7 @@ export default function Sesiones() {
             <T kind="muted" numberOfLines={1} style={{ flex: 1 }}>
               {offline
                 ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma`
-                : `${pc.data?.pc ?? link?.pcNombre ?? 'Tu PC'} · ${project ? 'proyecto elegido' : 'el abierto en opensoma'}`}
+                : `${pcLabel(pc.data?.pc ?? link?.pcNombre ?? 'Tu PC', pc.data?.equipo)} · ${project ? 'proyecto elegido' : 'el abierto en opensoma'}`}
             </T>
             <PcChip count={links.length} onPress={() => setPickingPc(true)} />
           </Row>

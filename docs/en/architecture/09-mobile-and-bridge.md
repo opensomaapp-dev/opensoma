@@ -64,7 +64,12 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   team of the open project; `getTeam` in `mobile.cjs`, which `main.cjs` reads again every minute and reports if it
   changed), and the bridge returns it with each PC of the account; and each project's summary
   (`projects-overview.mjs`) brings `defaultTeam`, so Pisos shows it per project. The phone puts "Equipo backend" first
-  and the PC's name smaller. An earlier opensoma or bridge does not send it: only the name shows.
+  and the PC's name smaller (Pisos, the list of PCs, the PC picker and the headers of Inicio and Sesiones: `pcLabel` in
+  `lib/api.ts`), and the PC's Pisos does the same on each floor. **Notifications** start with the team ("backend ·
+  DESKTOP-… · Aprobación pendiente") and carry it in `datos.equipo`. And when one PC asks another for something, it
+  sends its team **inside the encrypted request** (only a valid team name is accepted, and it is only displayed): it is
+  recorded as "desde otra PC (DESKTOP-… · equipo backend)" in the activity and the audit. An earlier opensoma or bridge
+  does not send it: only the name shows.
 - Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
 - **The PC's identity** (`lib/mobile-identity.cjs`): its id and its secret, in `movil.json`, with the secret
