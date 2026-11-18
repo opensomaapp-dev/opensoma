@@ -228,7 +228,19 @@ which one stays.
   `art/blender/oficina_clara.py` (the furniture, one unit per tile, with the floor point it is placed by and the
   corners of the monitors' screens). `art/light.mjs` builds `art/atlas-clara.ts` from that, kept apart from the usual
   atlas: it is only downloaded if someone opens the bright office.
-- **In the building** each wing is drawn in the chosen style; **You** is one more person, in a jacket (in their
+- **The kitchen**: in the bright office nobody charges; the team rests in a **kitchen** added at the front of the room
+  (`setKitchen` in `engine.ts`, which the screen turns on with the bright style: the floor grows `KITCHEN_DEPTH` tiles;
+  the usual office keeps its charging bases). `layoutKitchen` builds its furniture and its **spots**: against the left
+  wall the fridge, the counter (coffee machine, sink, microwave, cupboards) and the water dispenser; then, across the
+  width and repeating while it fits, a breakfast bar with stools, tables with chairs, a sofa with its coffee table and
+  a place to chat standing. Whoever is left without work picks a free spot (`chargerOf` returns theirs) and every 14 to
+  30 seconds moves to another (`kitchenTick`; with the session stopped they stay where they are). The drawing shows
+  what is done at each spot (`kitchenFrame`, with the people's rows 10 to 14): they use the coffee machine, the fridge,
+  the microwave or the dispenser from behind and then turn around drinking or eating; they sit facing you with their
+  mug; they chat. While someone uses them, the fridge opens, the coffee machine steams and the microwave lights up; and
+  two who end up side by side (`mate`) talk in turns, with a little bubble. The breakfast bar is drawn in slices, so
+  whoever sits behind it or walks in front looks right.
+- **In the building** each wing is drawn in the chosen style (without the kitchen: there each one rests at their spot); **You** is one more person, in a jacket (in their
   office's colour if the project has several).
 
 ## The art

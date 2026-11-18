@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { OfficeWorld } from "@/lib/office/engine";
 import { lookFor, looksOf, robotOf } from "@/lib/office/draw";
-import { loadLightPack, lookKey, personSheet } from "@/lib/office/people";
+import { ensureLook, loadLightPack, lookKey, personSheet } from "@/lib/office/people";
 import { useOfficeLight, useOfficeLooks } from "@/lib/hooks/office-style";
 import { frameSource, loadArt, pieceFit, type Art } from "@/lib/office/sprites";
 import { tr } from "@/i18n/text";
@@ -77,7 +77,9 @@ export function RobotAvatar({ world, role, size = 28, active = false }: { world:
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([loadArt(), light ? loadLightPack() : null]).then(([art, pack]) => {
+    void Promise.all([loadArt(), light ? loadLightPack() : null]).then(async ([art, pack]) => {
+      // (las imágenes de cada persona se cargan cuando hacen falta: se esperan antes de dibujar el retrato)
+      if (pack) await ensureLook(pack, lookFor(world, role, looks, pack));
       const canvas = ref.current;
       const ctx = canvas?.getContext("2d");
       if (!alive || !canvas || !ctx) return;

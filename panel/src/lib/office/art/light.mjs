@@ -7,7 +7,8 @@
  *   de las pantallas de sus monitores (desde ese mismo origen).
  * - Las **personas**: una hoja por cada cuerpo vestido (`<cuerpo>-<arriba>-<abajo>`) y una por cada peinado, todas con
  *   las mismas celdas y las mismas filas. Salen con colores **marcadores** (piel, pelo, ropa de arriba, de abajo y
- *   calzado) que el juego cambia por los elegidos (`people.ts`); por eso no se les achica la paleta.
+ *   calzado) que el juego cambia por los elegidos (`people.ts`). Cada hoja es una imagen aparte: se cargan solo las
+ *   que hacen falta (en un celular, todas juntas son demasiada memoria).
  *
  * Va aparte del atlas de la Oficina (`atlas.ts`): la oficina clara solo se baja si alguien la abre.
  *
@@ -85,10 +86,13 @@ async function personas() {
       if (!existsSync(tira)) throw new Error(`Falta ${tira}`);
       filas.push({ input: await sharp(tira).resize(cw * 4, ch, { kernel: "lanczos3", fit: "fill" }).png().toBuffer(), left: 0, top: filas.length * ch });
     }
+    // Cada hoja va como su propia imagen (el juego carga solo las de las personas que hay en el equipo). Son pocos
+    // colores planos: con paleta pesa mucho menos y los marcadores siguen reconociéndose por su tono
     const buf = await sharp({ create: { width: cw * 4, height: ch * datos.filas.length, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite(filas)
       .png()
-      .toBuffer();
+      .toBuffer()
+      .then((b) => sharp(b).png({ palette: true, colours: 160, compressionLevel: 9 }).toBuffer());
     hojas.push({ nombre: clave, buf, w: cw * 4, h: ch * datos.filas.length });
   }
   return { datos, hojas };
@@ -119,7 +123,7 @@ async function main() {
   for (const p of piezas) {
     atlas.piezas[p.nombre] = { ...lugar(p), ox: p.ox, oy: p.oy, ...(p.pantallas ? { pantallas: p.pantallas } : {}) };
   }
-  for (const h of gente.hojas) atlas.personas.hojas[h.nombre] = lugar(h);
+  for (const h of gente.hojas) atlas.personas.hojas[h.nombre] = { src: `data:image/png;base64,${h.buf.toString("base64")}`, w: h.w, h: h.h };
   const png = await sharp({ create: { width: ANCHO, height: y + alto, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(capas)
     .png({ compressionLevel: 9 })
@@ -129,7 +133,8 @@ async function main() {
     OUT,
     `// Generado por art/light.mjs a partir de art/blender/raw-clara/ y art/blender/raw-personas/ (no editar a mano).\nimport type { LightAtlas } from "../people";\n\nexport const CLARA: LightAtlas = ${JSON.stringify(atlas, null, 1)};\n`,
   );
-  console.log(`oficina clara: ${ANCHO} × ${y + alto} px, ${(png.length / 1024).toFixed(0)} KB → ${OUT}`);
+  const kb = gente.hojas.reduce((n, h) => n + h.buf.length, 0) / 1024;
+  console.log(`oficina clara: muebles ${ANCHO} × ${y + alto} px, ${(png.length / 1024).toFixed(0)} KB · ${gente.hojas.length} hojas de personas, ${kb.toFixed(0)} KB → ${OUT}`);
 }
 
 main().catch((err) => {

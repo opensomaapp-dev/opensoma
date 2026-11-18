@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Crosshair, Minus, Plus } from "lucide-react";
-import { tick, type Hit, type OfficeWorld } from "@/lib/office/engine";
+import { setKitchen, tick, type Hit, type OfficeWorld } from "@/lib/office/engine";
 import { ASPECT, drawOffice, hitOffice } from "@/lib/office/draw";
 import type { VosLook } from "@/lib/office/building";
 import type { Look } from "@/lib/office/people";
@@ -108,6 +108,8 @@ export function OfficeCanvas({
     const frame = (now: number) => {
       const { world: w, selected: sel, compact: c, stats: st, vos: look, looks: dressed } = live.current;
       const dt = now - last;
+      // La cocina es de la oficina clara: el equipo descansa ahí (en la de siempre, en sus bases de carga)
+      setKitchen(w, light);
       tick(w, dt);
       last = now;
       const k = camRef.current;

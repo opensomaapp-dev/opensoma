@@ -1,6 +1,8 @@
 """
 Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): el escritorio con sus dos monitores,
-la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Blancos y grises claros con
+la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
+abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
+mesas con sus sillas, el sillón con su mesita y el dispenser de agua. Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
 
 Medidas: **una unidad es una baldosa del piso**, y el «y» del juego (hacia abajo a la izquierda) es −Y de Blender. El
@@ -285,6 +287,139 @@ def ascensor(raiz):
     cilindro("tapa", 0.60, 0.10, (0, 0, 2.48), GRIS, raiz, lados=48)
 
 
+# ── La cocina (donde descansa el equipo) ───────────────────────────────────────────────────────────────────────────────
+# Lo que va contra la pared izquierda (x = 0 en el juego) mira hacia +X: quien lo usa se para de ese lado.
+ACERO = (0.78, 0.82, 0.88)
+NEGRO = (0.16, 0.18, 0.24)
+
+
+def heladera(raiz, abierta=False):
+    # Dos puertas (el freezer arriba), de acero, con sus manijas; abierta, se ve la luz y los estantes
+    caja("cuerpo", (0.78, 0.86, 2.0), (0, 0, 1.0), ACERO, raiz, bisel=0.04)
+    if abierta:
+        caja("interior", (0.03, 0.74, 1.22), (0.385, 0, 0.70), (1.0, 0.98, 0.86), raiz, luz=1.0)
+        for z in (0.42, 0.78, 1.10):
+            caja("estante", (0.05, 0.72, 0.03), (0.39, 0, z), GRIS, raiz)
+        for y, z, c in ((-0.2, 0.52, NARANJA), (0.12, 0.52, VERDE), (-0.05, 0.88, AZUL), (0.22, 0.88, LIMA), (-0.22, 1.19, BLANCO)):
+            caja("cosa", (0.06, 0.14, 0.17), (0.41, y, z), c, raiz, bisel=0.02)
+        # La puerta de abajo, abierta hacia afuera (sobre su bisagra)
+        puerta = R.vacio("bisagra", (0.39, 0.43, 0.70), raiz)
+        puerta.rotation_euler = (0, 0, g(-78))
+        caja("puerta", (0.05, 0.84, 1.30), (0.025, -0.42, 0), ACERO, puerta, bisel=0.02)
+    else:
+        caja("puerta", (0.05, 0.84, 1.30), (0.415, 0, 0.70), ACERO, raiz, bisel=0.02)
+        caja("manija", (0.03, 0.03, 0.60), (0.455, -0.32, 0.80), GRIS_OSCURO, raiz)
+    caja("freezer", (0.05, 0.84, 0.58), (0.415, 0, 1.68), ACERO, raiz, bisel=0.02)
+    caja("manija_f", (0.03, 0.03, 0.30), (0.455, -0.32, 1.62), GRIS_OSCURO, raiz)
+
+
+def mesada(raiz):
+    # Corre a lo largo de Y contra la pared: bajo mesada blanco, tapa de madera, la pileta, la cafetera y el microondas;
+    # arriba, las alacenas
+    largo = 3.2
+    caja("mueble", (0.62, largo, 0.86), (0, 0, 0.43), BLANCO, raiz, bisel=0.02)
+    caja("tapa", (0.68, largo + 0.04, 0.05), (0.02, 0, 0.885), MADERA, raiz, bisel=0.012)
+    for i in range(5):
+        y = -largo / 2 + 0.32 + i * 0.64
+        caja("puerta", (0.02, 0.58, 0.70), (0.32, y, 0.42), GRIS, raiz, bisel=0.01)
+        caja("tirador", (0.02, 0.16, 0.025), (0.34, y, 0.70), GRIS_MEDIO, raiz)
+    caja("zocalo", (0.60, largo, 0.08), (-0.01, 0, 0.04), GRIS_OSCURO, raiz)
+    # La cafetera (en la punta de atrás: −Y de Blender es «adelante» en el juego)
+    caja("cafetera", (0.34, 0.36, 0.44), (-0.04, 1.05, 1.13), NEGRO, raiz, bisel=0.04)
+    caja("cafetera_frente", (0.02, 0.26, 0.12), (0.135, 1.05, 1.24), AZUL, raiz, luz=1.0)
+    caja("cafetera_pico", (0.10, 0.10, 0.05), (0.16, 1.05, 1.10), GRIS_MEDIO, raiz)
+    caja("bandeja", (0.14, 0.24, 0.02), (0.20, 1.05, 0.92), GRIS_MEDIO, raiz)
+    for y, c in ((0.62, BLANCO), (0.50, NARANJA)):
+        cilindro("taza", 0.045, 0.09, (0.10, y, 0.955), c, raiz)
+    # La pileta, con su canilla
+    caja("pileta", (0.40, 0.56, 0.02), (0.04, 0, 0.915), ACERO, raiz, bisel=0.01)
+    caja("pileta_fondo", (0.30, 0.44, 0.012), (0.04, 0, 0.922), GRIS_MEDIO, raiz)
+    cilindro("canilla", 0.022, 0.26, (-0.20, 0, 1.04), ACERO, raiz, lados=12)
+    caja("canilla_pico", (0.16, 0.035, 0.035), (-0.12, 0, 1.17), ACERO, raiz)
+    # El microondas
+    caja("micro", (0.40, 0.56, 0.32), (-0.04, -1.05, 1.07), BLANCO, raiz, bisel=0.03)
+    caja("micro_vidrio", (0.02, 0.36, 0.22), (0.165, -1.12, 1.07), NEGRO, raiz)
+    caja("micro_botones", (0.02, 0.10, 0.22), (0.165, -0.84, 1.07), GRIS_MEDIO, raiz)
+    # Las alacenas, colgadas
+    caja("alacena", (0.36, largo, 0.56), (-0.14, 0, 1.92), BLANCO, raiz, bisel=0.02)
+    for i in range(5):
+        y = -largo / 2 + 0.32 + i * 0.64
+        caja("alacena_puerta", (0.02, 0.58, 0.48), (0.05, y, 1.92), AZUL_SUAVE if i % 2 else GRIS, raiz, bisel=0.01)
+
+
+def desayunador(raiz):
+    # Una barra alta de madera clara, larga hacia X, sobre un frente blanco (los que se sientan quedan detrás, de frente)
+    largo = 4.0
+    caja("tapa", (largo, 0.62, 0.06), (0, 0, 1.03), MADERA, raiz, bisel=0.02)
+    caja("frente", (largo - 0.2, 0.10, 1.0), (0, -0.20, 0.50), BLANCO, raiz, bisel=0.02)
+    for x in (-largo / 2 + 0.12, largo / 2 - 0.12):
+        caja("costado", (0.10, 0.50, 1.0), (x, 0, 0.50), BLANCO, raiz, bisel=0.02)
+    caja("franja", (largo - 0.4, 0.02, 0.10), (0, -0.255, 0.80), LIMA, raiz)
+    # Lo que quedó arriba: un frutero y un par de tazas
+    cilindro("frutero", 0.16, 0.05, (-1.2, 0.02, 1.085), BLANCO, raiz, radio2=0.20)
+    for dx, dy, c in ((-0.06, 0.0, NARANJA), (0.07, 0.04, (0.86, 0.22, 0.22)), (0.0, -0.07, LIMA)):
+        esfera("fruta", (0.10, 0.10, 0.10), (-1.2 + dx, 0.02 + dy, 1.15), c, raiz)
+    cilindro("taza", 0.045, 0.09, (0.9, 0.05, 1.105), BLANCO, raiz)
+
+
+def banqueta(raiz):
+    cilindro("pie", 0.20, 0.03, (0, 0, 0.015), GRIS_OSCURO, raiz, lados=24)
+    cilindro("poste", 0.03, 0.66, (0, 0, 0.36), GRIS_MEDIO, raiz)
+    cilindro("aro", 0.14, 0.02, (0, 0, 0.30), GRIS_MEDIO, raiz, lados=24)
+    cilindro("asiento", 0.19, 0.07, (0, 0, 0.72), AZUL, raiz, lados=24)
+
+
+def mesa_cocina(raiz):
+    # Una mesa redonda chica, blanca, de un pie; con un platito
+    cilindro("tapa", 0.52, 0.04, (0, 0, 0.74), BLANCO, raiz, lados=40)
+    cilindro("pie", 0.05, 0.70, (0, 0, 0.37), GRIS_MEDIO, raiz)
+    cilindro("base", 0.26, 0.03, (0, 0, 0.015), GRIS_OSCURO, raiz, lados=24)
+    cilindro("plato", 0.11, 0.015, (0.14, 0.10, 0.768), LIMA, raiz, lados=20)
+    cilindro("vaso", 0.04, 0.10, (-0.16, -0.08, 0.81), AZUL_SUAVE, raiz)
+
+
+def silla_cocina(raiz):
+    # Quien se sienta mira hacia −Y (de frente): el respaldo queda atrás (+Y)
+    for x, y in ((-0.17, -0.17), (0.17, -0.17), (-0.17, 0.17), (0.17, 0.17)):
+        cilindro("pata", 0.022, 0.44, (x, y, 0.22), GRIS_MEDIO, raiz, lados=10)
+    caja("asiento", (0.44, 0.44, 0.06), (0, 0, 0.46), LIMA, raiz, bisel=0.03)
+    caja("respaldo", (0.44, 0.05, 0.44), (0, 0.21, 0.78), LIMA, raiz, bisel=0.03)
+
+
+def sillon_cocina(raiz):
+    # Un sillón de dos cuerpos que mira hacia −Y (de frente), bajo y mullido
+    tela = (0.96, 0.72, 0.38)
+    almohadon = (0.99, 0.82, 0.52)
+    caja("base", (1.90, 0.86, 0.26), (0, 0, 0.19), tela, raiz, bisel=0.07)
+    caja("respaldo", (1.90, 0.24, 0.70), (0, 0.40, 0.42), tela, raiz, bisel=0.10)
+    for x in (-0.95, 0.95):
+        caja("brazo", (0.22, 0.86, 0.46), (x, 0, 0.30), tela, raiz, bisel=0.09)
+    for x in (-0.42, 0.42):
+        caja("asiento", (0.80, 0.62, 0.12), (x, -0.06, 0.37), almohadon, raiz, bisel=0.05)
+        caja("espalda", (0.80, 0.18, 0.40), (x, 0.24, 0.62), almohadon, raiz, bisel=0.07)
+    for x, y in ((-0.85, -0.34), (0.85, -0.34), (-0.85, 0.34), (0.85, 0.34)):
+        cilindro("pata", 0.03, 0.07, (x, y, 0.035), GRIS_OSCURO, raiz)
+
+
+def mesita(raiz):
+    # La mesa baja de delante del sillón, con unas revistas
+    caja("tapa", (0.90, 0.50, 0.04), (0, 0, 0.36), MADERA, raiz, bisel=0.015)
+    for x, y in ((-0.38, -0.19), (0.38, -0.19), (-0.38, 0.19), (0.38, 0.19)):
+        cilindro("pata", 0.022, 0.34, (x, y, 0.17), GRIS_MEDIO, raiz, lados=10)
+    caja("revista", (0.26, 0.19, 0.012), (-0.18, 0.02, 0.386), AZUL, raiz, giro=14)
+    caja("revista_2", (0.24, 0.18, 0.012), (0.20, -0.04, 0.386), NARANJA, raiz, giro=-10)
+
+
+def dispenser(raiz):
+    # El dispenser de agua: el bidón arriba, con sus dos canillas
+    caja("cuerpo", (0.36, 0.36, 1.0), (0, 0, 0.50), BLANCO, raiz, bisel=0.03)
+    cilindro("bidon", 0.15, 0.40, (0, 0, 1.22), AZUL_SUAVE, raiz, lados=24)
+    cilindro("tapa", 0.06, 0.05, (0, 0, 1.44), AZUL, raiz, lados=16)
+    for y, c in ((-0.07, AZUL), (0.07, (0.86, 0.22, 0.22))):
+        caja("canilla", (0.04, 0.05, 0.05), (0.19, y, 0.78), c, raiz)
+    caja("bandeja", (0.10, 0.24, 0.02), (0.20, 0, 0.60), GRIS_MEDIO, raiz)
+
+
 PIEZAS = {
     # nombre: (constructor, ancho y alto del cuadro en unidades de pantalla, a qué altura mira la cámara)
     "escritorio": (escritorio, 2.6, 2.2, 0.55),
@@ -296,6 +431,17 @@ PIEZAS = {
     "archivero": (archivero, 2.6, 2.6, 0.80),
     "cafetera": (cafetera, 2.0, 2.0, 0.65),
     "ascensor": (ascensor, 2.4, 3.4, 1.25),
+    # La cocina
+    "heladera": (heladera, 2.0, 3.0, 1.0),
+    "heladera-abierta": (lambda raiz: heladera(raiz, True), 2.6, 3.0, 1.0),
+    "mesada": (mesada, 4.0, 4.2, 1.1),
+    "desayunador": (desayunador, 4.4, 3.2, 0.5),
+    "banqueta": (banqueta, 1.0, 1.4, 0.4),
+    "mesa-cocina": (mesa_cocina, 1.8, 1.6, 0.4),
+    "silla-cocina": (silla_cocina, 1.2, 1.5, 0.5),
+    "sillon-cocina": (sillon_cocina, 3.0, 2.4, 0.35),
+    "mesita": (mesita, 1.6, 1.2, 0.2),
+    "dispenser": (dispenser, 1.2, 2.2, 0.75),
 }
 
 

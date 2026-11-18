@@ -17,6 +17,10 @@ más alto que ancho (una persona parada) y el piso cae cerca del borde de abajo.
 Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/persona.py
   (`-- --solo a-camisa-pantalon,pelo-corto` para algunas; `-- --filas 1,3` para algunas animaciones)
 
+Filas 10 a 14, las de la **cocina** (donde descansan): 10 toma café parada · 11 come algo parada · 12 sentada de
+frente (en una banqueta, una silla o un sillón: toma, charla) · 13 charla parada · 14 usa algo de espaldas (la cafetera,
+la heladera, el microondas). La taza y lo que come van con colores sin tinte (el juego no los cambia).
+
 Filas: 1 parada · 2 trabajando sentada, de espaldas y de tres cuartos (tecleando) · 3 y 4 caminando de frente y de
 espaldas · 5 llevando algo con las dos manos adelante · 6 consulta (levanta la mano) · 7 festeja · 8 descansa (cuadros
 1 y 2: cabecea; 3 y 4: se estira) · 9 error (las manos en la cabeza).
@@ -49,6 +53,9 @@ ABAJO = (0.25, 0.35, 0.90)
 CALZADO = (0.85, 0.80, 0.20)
 # Lo que no cambia
 BLANCO = (0.96, 0.97, 1.0)
+# Lo que come: tonos casi sin color (un color fuerte lo tomaría el juego por un marcador)
+PAN = (0.93, 0.89, 0.82)
+RELLENO = (0.50, 0.44, 0.40)
 OJO = (0.10, 0.10, 0.14)
 BOCA = (0.30, 0.24, 0.24)
 
@@ -140,6 +147,13 @@ class Persona:
             b = Miembro("brazo_" + nombre, (lado * (ancho / 2 + 0.05), 0, 0.66), (0.34, 0.32), m["brazo"] + (0.02 if arriba in ("saco", "buzo") else 0), manga, c)
             R.esfera("mano_" + nombre, (0.14, 0.14, 0.16), (0, 0, -0.03), PIEL, b.punta, contorno=0)
             self.brazos[nombre] = (b, lado)
+        # Lo que tiene en la mano derecha en la cocina: la taza o algo para comer (se muestra uno por vez)
+        punta = self.brazos["der"][0].punta
+        self.taza = [R.cono("taza", 0.055, 0.065, 0.12, (0, -0.06, -0.04), BLANCO, punta), R.cono("cafe", 0.05, 0.05, 0.01, (0, -0.06, 0.022), RELLENO, punta)]
+        self.comida = [
+            R.caja("pan", (0.17, 0.07, 0.13), (0, -0.07, -0.03), PAN, punta, bisel=0.02, contorno=0),
+            R.caja("relleno", (0.175, 0.02, 0.135), (0, -0.07, -0.03), RELLENO, punta, contorno=0),
+        ]
         pierna = (ABAJO if abajo != "pollera" else PIEL, ABAJO if abajo == "pantalon" else PIEL)
         self.piernas = {}
         for nombre, lado in (("izq", 1), ("der", -1)):
@@ -196,9 +210,13 @@ class Persona:
             adelante, doblar = p.get("pierna_" + nombre, (0, 0))
             pi.pose(adelante, 0, doblar, lado, atras=True)
             pi.arriba.location = (lado * 0.125, 0, self.CADERA_Z + agacha)
+        for o in self.taza:
+            o.hide_render = p.get("mano") != "taza"
+        for o in self.comida:
+            o.hide_render = p.get("mano") != "comida"
         if self.pollera:
             # Sentada, la pollera acompaña a las piernas
-            self.pollera.rotation_euler = (-g(70) if p.get("sentada") else 0, 0, 0)
+            self.pollera.rotation_euler = (g(70) if p.get("sentada") else 0, 0, 0)
             self.pollera.location = (0, -0.16, -0.02) if p.get("sentada") else (0, 0, -0.14)
 
     def partes(self):
@@ -255,6 +273,45 @@ def filas():
     ]
     # 9 · Error: las manos en la cabeza y niega
     f[9] = [dict(brazo_izq=(20, 112, 138), brazo_der=(20, 112, 138), ladea=l, cabeza_ladea=-l, cabeza_baja=6) for l in [-4, 4, -3, 3]]
+    # ── La cocina ──
+    EN_LA_BOCA = (64, 8, 124)
+    A_MEDIA = (34, 4, 92)
+    # 10 · Toma café parada: la taza delante, la sube, toma un sorbo y la baja
+    f[10] = [
+        dict(mano="taza", brazo_der=A_MEDIA),
+        dict(mano="taza", brazo_der=(50, 6, 110), sube=0.006),
+        dict(mano="taza", brazo_der=EN_LA_BOCA, cara="dormida", cabeza_baja=-6),
+        dict(mano="taza", brazo_der=(46, 5, 104), cara="feliz"),
+    ]
+    # 11 · Come algo parada: lo mira, muerde, mastica
+    f[11] = [
+        dict(mano="comida", brazo_der=A_MEDIA, cabeza_baja=6),
+        dict(mano="comida", brazo_der=EN_LA_BOCA),
+        dict(mano="comida", brazo_der=(52, 6, 112), cara="feliz", cabeza_ladea=4),
+        dict(mano="comida", brazo_der=(44, 5, 100), cara="feliz", cabeza_ladea=-4),
+    ]
+    # 12 · Sentada de frente (banqueta, silla o sillón): con la taza, toma un sorbo y charla moviendo la otra mano
+    sentada_frente = dict(agacha=-0.42, sentada=True, pierna_izq=(84, 86), pierna_der=(84, 86), inclina=-4)
+    f[12] = [
+        dict(mano="taza", brazo_der=A_MEDIA, brazo_izq=(24, 4, 50), **sentada_frente),
+        dict(mano="taza", brazo_der=EN_LA_BOCA, brazo_izq=(24, 4, 50), cara="dormida", **sentada_frente),
+        dict(mano="taza", brazo_der=A_MEDIA, brazo_izq=(40, 30, 80), cara="feliz", cabeza_ladea=5, **sentada_frente),
+        dict(mano="taza", brazo_der=A_MEDIA, brazo_izq=(46, 14, 96), cara="feliz", cabeza_ladea=-4, **sentada_frente),
+    ]
+    # 13 · Charla parada: mueve las manos mientras habla
+    f[13] = [
+        dict(brazo_der=(40, 20, 84), cara="feliz"),
+        dict(brazo_der=(52, 30, 70), brazo_izq=(30, 16, 70), cara="feliz", cabeza_ladea=5),
+        dict(brazo_izq=(44, 24, 84), cabeza_ladea=-4),
+        dict(brazo_der=(34, 10, 96), brazo_izq=(34, 10, 96), cara="feliz", sube=0.008),
+    ]
+    # 14 · Usa algo de espaldas (la cafetera, la heladera, el microondas): estira una mano, la otra, espera
+    f[14] = [
+        dict(giro=180, brazo_der=(62, 4, 40), cabeza_baja=6),
+        dict(giro=180, brazo_der=(70, 4, 26), cabeza_baja=6),
+        dict(giro=180, brazo_izq=(56, 4, 50), brazo_der=(40, 4, 70), cabeza_baja=8),
+        dict(giro=180, brazo_izq=(30, 4, 60), cabeza_baja=2, cabeza_ladea=5),
+    ]
     return f
 
 

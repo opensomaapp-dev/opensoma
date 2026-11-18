@@ -221,7 +221,19 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
   (los muebles, a una unidad por baldosa, con el punto del piso por el que se ubican y las esquinas de las pantallas
   de los monitores). `art/light.mjs` arma con eso `art/atlas-clara.ts`, que va aparte del atlas de siempre: solo se
   baja si alguien abre la oficina clara.
-- **En el edificio** cada ala se dibuja con el estilo elegido; **Vos** es una persona más, de saco (del color de su
+- **La cocina**: en la oficina clara nadie se carga; el equipo descansa en una **cocina** que se suma adelante de la
+  sala (`setKitchen` en `engine.ts`, que la pantalla enciende con el estilo claro: el piso crece `KITCHEN_DEPTH`
+  baldosas; en la de siempre siguen las bases de carga). `layoutKitchen` arma sus muebles y sus **lugares**: contra la
+  pared izquierda la heladera, la mesada (cafetera, pileta, microondas, alacenas) y el dispenser; después, a lo ancho y
+  repitiéndose mientras entre, un desayunador con banquetas, mesas con sillas, un sillón con su mesita y un lugar para
+  charlar parados. Quien queda sin trabajo elige un lugar libre (`chargerOf` devuelve el suyo) y cada 14 a 30 segundos
+  cambia a otro (`kitchenTick`; con la sesión detenida se quedan donde están). El dibujo pone lo que se hace en cada
+  lugar (`kitchenFrame`, con las filas 10 a 14 de las personas): usa la cafetera, la heladera, el microondas o el
+  dispenser de espaldas y después se da vuelta tomando o comiendo; se sienta de frente con su taza; charla. Mientras
+  alguien los usa, la heladera se abre, la cafetera larga vapor y el microondas se enciende; y dos que quedan al lado
+  (`mate`) hablan de a uno, con su globito. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
+  por delante quede bien.
+- **En el edificio** cada ala se dibuja con el estilo elegido (sin la cocina: ahí cada uno descansa en su lugar); **Vos** es una persona más, de saco (del color de su
   oficina si el proyecto tiene varias).
 
 ## El arte

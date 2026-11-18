@@ -448,6 +448,8 @@ export type OfficeWorld = {
   desks: Desk[];
   /** La sala: crece cuando se suma un puesto. */
   room: Room;
+  /** La cocina de la oficina clara (`setKitchen`): donde descansa el equipo. Sin ella, cada uno en su base de carga. */
+  kitchen?: Kitchen | null;
   /**
    * La disposición con la que arrancó (`layoutRoom`): no cambia aunque después se sumen puestos. `null` mientras se
    * arma el equipo al crear el mundo; lo guardado antes no la tiene y se fija con la sala que tenga al sumar un puesto.
@@ -827,6 +829,194 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
   return { room, desks, cols };
 }
 
+// ── La cocina ────────────────────────────────────────────────────────────────────────────────────────────────────
+// En la oficina clara el equipo no se carga: descansa en la **cocina**, una franja que se suma adelante de la sala.
+// Contra la pared izquierda, la heladera, la mesada (con la cafetera, la pileta y el microondas) y el dispenser; después,
+// a lo ancho, un desayunador con banquetas, mesas con sillas, un sillón y un lugar para charlar parados (y se repite
+// mientras entre). Cada **lugar** dice qué se hace ahí; quien descansa elige uno libre y cada tanto cambia a otro: se
+// hace un café, saca algo de la heladera y lo come, se sienta, charla con quien tenga al lado. El dibujo (`draw.ts`)
+// pone la animación de cada lugar y abre la heladera o enciende la cafetera cuando alguien las usa.
+
+/** Cuántas baldosas suma la cocina adelante de la sala. */
+export const KITCHEN_DEPTH = 7;
+
+export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "barra" | "mesa" | "sillon" | "charla";
+/**
+ * Un lugar de la cocina. `face`: hacia dónde mira quien está ahí — `front` hacia la cámara por la izquierda (+y),
+ * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x). `mate`: el lugar de
+ * quien le queda al lado para charlar (su índice).
+ */
+export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left"; mate?: number };
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta";
+/** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
+export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
+export type Kitchen = {
+  /** Dónde empieza (la `gy` de la sala sin la cocina). */
+  y0: number;
+  items: KitchenItem[];
+  spots: KitchenSpot[];
+  /** El lugar de cada uno (por su clave), desde cuándo está ahí y cuándo cambia a otro. */
+  at: Record<string, number>;
+  since: Record<string, number>;
+  next: Record<string, number>;
+};
+
+/** Arma la cocina para una sala de `gx` de ancho que termina en `y0`. */
+export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "spots"> {
+  const items: KitchenItem[] = [];
+  const spots: KitchenSpot[] = [];
+  const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
+  // Contra la pared izquierda: heladera, mesada (cafetera atrás, microondas adelante) y dispenser
+  items.push({ kind: "heladera", x: 0.5, y: y0 + 0.75, solid: true, box: box(0.05, y0 + 0.3, 0.9, 0.9) });
+  spots.push({ x: 1.45, y: y0 + 0.75, kind: "heladera", face: "left" });
+  items.push({ kind: "mesada", x: 0.42, y: y0 + 3.0, solid: true, box: box(0.05, y0 + 1.4, 0.8, 3.2) });
+  spots.push({ x: 1.35, y: y0 + 1.95, kind: "cafe", face: "left" });
+  spots.push({ x: 1.35, y: y0 + 4.05, kind: "micro", face: "left" });
+  items.push({ kind: "dispenser", x: 0.4, y: y0 + 5.2, solid: true, box: box(0.1, y0 + 4.95, 0.6, 0.5) });
+  spots.push({ x: 1.2, y: y0 + 5.2, kind: "agua", face: "left" });
+  const mate = (a: number, b: number) => {
+    spots[a].mate = b;
+    spots[b].mate = a;
+  };
+  // Una mesa redonda: una silla atrás (de frente) y otra a la izquierda (mirando a la derecha)
+  const table = (cx: number, cy: number) => {
+    items.push({ kind: "mesa", x: cx, y: cy, solid: true, box: box(cx - 0.4, cy - 0.4, 0.8, 0.8) });
+    items.push({ kind: "silla", x: cx, y: cy - 0.95, box: box(cx - 0.2, cy - 1.15, 0.4, 0.4) });
+    items.push({ kind: "silla", x: cx - 0.95, y: cy, flip: true, box: box(cx - 1.15, cy - 0.2, 0.4, 0.4) });
+    spots.push({ x: cx, y: cy - 0.95, kind: "mesa", face: "front" });
+    spots.push({ x: cx - 0.95, y: cy, kind: "mesa", face: "right" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // El sillón de dos cuerpos (de frente), con su mesita adelante
+  const sofa = (sx: number, sy: number) => {
+    items.push({ kind: "sillon", x: sx, y: sy, box: box(sx - 0.95, sy - 0.45, 1.9, 0.3) });
+    items.push({ kind: "mesita", x: sx, y: sy + 1.1, solid: true, box: box(sx - 0.45, sy + 0.85, 0.9, 0.5) });
+    spots.push({ x: sx - 0.42, y: sy, kind: "sillon", face: "front" });
+    spots.push({ x: sx + 0.42, y: sy, kind: "sillon", face: "front" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // Dos charlando parados
+  const chat = (cx: number, cy: number) => {
+    spots.push({ x: cx - 0.5, y: cy, kind: "charla", face: "right" });
+    spots.push({ x: cx + 0.45, y: cy, kind: "charla", face: "front" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // A lo ancho, módulos de 9 baldosas: el desayunador con cuatro banquetas (los que se sientan quedan del lado de
+  // atrás, de frente), dos mesas, el sillón y una pareja charlando
+  let x0 = 3;
+  for (; x0 + 8.5 <= gx; x0 += 9.5) {
+    items.push({ kind: "desayunador", x: x0 + 2, y: y0 + 1.95, solid: true, box: box(x0, y0 + 1.65, 4, 0.6) });
+    const first = spots.length;
+    for (let i = 0; i < 4; i++) {
+      items.push({ kind: "banqueta", x: x0 + 0.5 + i, y: y0 + 1.2, box: box(x0 + 0.3 + i, y0 + 1.0, 0.4, 0.4) });
+      spots.push({ x: x0 + 0.5 + i, y: y0 + 1.2, kind: "barra", face: "front" });
+    }
+    mate(first, first + 1);
+    mate(first + 2, first + 3);
+    table(x0 + 1.2, y0 + 4.6);
+    table(x0 + 3.6, y0 + 4.6);
+    sofa(x0 + 6.6, y0 + 1.5);
+    chat(x0 + 6.6, y0 + 4.7);
+    items.push({ kind: "planta", x: x0 + 8.4, y: y0 + 0.7, solid: true, box: box(x0 + 8.1, y0 + 0.4, 0.6, 0.6) });
+  }
+  // Lo que sobra de ancho no queda vacío: de a 3,4 baldosas, un sillón atrás con una mesa adelante, o una mesa atrás
+  // con dos charlando adelante
+  for (let i = 0; x0 + 3 <= gx - 0.4; x0 += 3.4, i++) {
+    if (i % 2 === 0) {
+      sofa(x0 + 1.5, y0 + 1.5);
+      table(x0 + 1.9, y0 + 4.9);
+    } else {
+      table(x0 + 1.9, y0 + 2.2);
+      chat(x0 + 1.5, y0 + 4.8);
+    }
+  }
+  return { items, spots };
+}
+
+/**
+ * Suma (o saca) la cocina de la sala: el piso crece `KITCHEN_DEPTH` baldosas hacia adelante y quien descansa lo hace
+ * ahí. Lo llama la pantalla según el estilo con que se dibuja (la oficina clara la tiene; la de siempre, no).
+ */
+export function setKitchen(world: OfficeWorld, on: boolean) {
+  if (on === Boolean(world.kitchen)) return;
+  const room = world.room;
+  if (on) {
+    const y0 = room.gy;
+    world.kitchen = { y0, ...layoutKitchen(room.gx, y0), at: {}, since: {}, next: {} };
+    room.gy = y0 + KITCHEN_DEPTH;
+  } else {
+    const k = world.kitchen!;
+    room.gy = k.y0;
+    world.kitchen = null;
+    // Los que estaban en la cocina, que ya no está: a su base de carga
+    for (const a of world.actors) if (a.y > k.y0 - 0.2 && !a.away) {
+      Object.assign(a, chargerOf(world, a));
+      a.path = [];
+    }
+  }
+  grids.delete(room);
+  world.version++;
+}
+
+/** El lugar de la cocina de un agente: el que ya tiene o, si no, uno libre (siempre el mismo orden para el mismo agente). */
+function kitchenSpotOf(world: OfficeWorld, a: Actor): Pt {
+  const k = world.kitchen!;
+  let i = k.at[a.key];
+  if (i === undefined || !k.spots[i]) {
+    i = freeKitchenSpot(world, a, seed(a.key));
+    k.at[a.key] = i;
+  }
+  return { x: k.spots[i].x, y: k.spots[i].y };
+}
+
+function freeKitchenSpot(world: OfficeWorld, a: Actor, from: number): number {
+  const k = world.kitchen!;
+  const n = k.spots.length;
+  const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
+  for (let j = 0; j < n; j++) {
+    // (de a 7: así no van todos al vecino, se reparten por la cocina)
+    const i = (from + j * 7) % n;
+    if (!taken.has(i) && i !== k.at[a.key]) return i;
+  }
+  return from % n;
+}
+
+/** ¿Está descansando en su lugar de la cocina? (Y el lugar.) */
+export function kitchenAt(world: OfficeWorld, a: Actor): { spot: KitchenSpot; index: number; since: number } | null {
+  const k = world.kitchen;
+  if (!k || a.away || a.path.length || a.state !== "idle") return null;
+  const i = k.at[a.key];
+  const spot = i === undefined ? null : k.spots[i];
+  if (!spot || Math.hypot(a.x - spot.x, a.y - spot.y) > 0.05) return null;
+  return { spot, index: i, since: k.since[a.key] ?? world.t };
+}
+
+/** Cada cuánto cambia de lugar quien descansa en la cocina (entre uno y otro, según el agente). */
+const KITCHEN_STAY_MS = [14_000, 30_000];
+
+/** Quien descansa en la cocina: anota cuándo llegó a su lugar y, pasado un rato, va a otro libre. `true` si lo movió. */
+function kitchenTick(world: OfficeWorld, a: Actor): boolean {
+  const k = world.kitchen;
+  if (!k) return false;
+  const here = kitchenAt(world, a);
+  if (!here) {
+    delete k.since[a.key];
+    return false;
+  }
+  if (k.since[a.key] === undefined) {
+    k.since[a.key] = world.t;
+    k.next[a.key] = world.t + KITCHEN_STAY_MS[0] + ((seed(a.key) + here.index * 977) % (KITCHEN_STAY_MS[1] - KITCHEN_STAY_MS[0]));
+  }
+  if (world.t < (k.next[a.key] ?? 0) || world.status !== "running") return false;
+  const i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
+  if (i === here.index) return false;
+  k.at[a.key] = i;
+  delete k.since[a.key];
+  go(a, { kind: "go", to: { x: k.spots[i].x, y: k.spots[i].y } });
+  a.idleSince = Number.POSITIVE_INFINITY;
+  return true;
+}
+
 // ── Caminos ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // Una grilla de medias baldosas con lo que no se puede atravesar (puestos y muebles), y el camino más corto con pocas
 // vueltas (cada vuelta cuesta un poco más, así no zigzaguea). Las salas son chicas: alcanza con esto.
@@ -841,7 +1031,7 @@ function gridOf(world: OfficeWorld) {
   const cols = Math.ceil(room.gx / CELL);
   const rows = Math.ceil(room.gy / CELL);
   const blocked = new Uint8Array(cols * rows);
-  const boxes = [...room.furniture.map((f) => f.box), ...world.desks.map((d) => ({ x: d.x, y: d.y, w: 2, h: 2 }))];
+  const boxes = [...room.furniture.map((f) => f.box), ...world.desks.map((d) => ({ x: d.x, y: d.y, w: 2, h: 2 })), ...(world.kitchen?.items ?? []).filter((it) => it.solid).map((it) => it.box)];
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const x = (c + 0.5) * CELL;
@@ -1067,6 +1257,11 @@ function addDesk(world: OfficeWorld, owner: string): number {
   // Mientras se arma el equipo (`createWorld`), la sala toma la forma que le corresponde: se anota para fijarla al terminar
   if (world.layout === null) forming = { zoned: Boolean(room.zones), cols, gx: room.gx };
   world.room = room;
+  // (la sala es otra: si tenía la cocina, se le vuelve a sumar adelante)
+  if (world.kitchen) {
+    world.kitchen = null;
+    setKitchen(world, true);
+  }
   world.desks.forEach((d, i) => Object.assign(d, desks[i]));
   // Los que estaban sentados siguen en su silla (el escritorio pudo moverse al sumarse otro)
   for (const a of world.actors) if (!a.path.length && !a.plan.length && homeOf(world, a) === "seat") Object.assign(a, world.desks[a.desk].seat);
@@ -1518,6 +1713,8 @@ function homePoint(world: OfficeWorld, a: Actor): Pt {
 
 /** La base de carga de cada robot (donde descansa sin trabajo). */
 function chargerOf(world: OfficeWorld, a: Actor): Pt {
+  // En la oficina clara descansan en la cocina: cada uno en el lugar que eligió
+  if (world.kitchen) return kitchenSpotOf(world, a);
   // La de su puesto (con zonas, en el pasillo de su zona)
   const chargers = world.room.chargers;
   return chargers[a.desk] ?? chargers[a.desk % chargers.length];
@@ -3132,6 +3329,7 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
           continue;
         }
       }
+      if (kitchenTick(world, a)) continue;
       const seat = world.desks[a.desk].seat;
       const seated = a.x === seat.x && a.y === seat.y;
       a.facing = a.state === "work" && seated ? "back" : "front";

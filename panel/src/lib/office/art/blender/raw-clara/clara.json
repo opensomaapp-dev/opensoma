@@ -85,6 +85,66 @@
     217.0,
     503.31
    ]
+  },
+  "heladera": {
+   "origen": [
+    181.0,
+    428.25
+   ]
+  },
+  "heladera-abierta": {
+   "origen": [
+    235.5,
+    428.25
+   ]
+  },
+  "mesada": {
+   "origen": [
+    362.0,
+    552.38
+   ]
+  },
+  "desayunador": {
+   "origen": [
+    398.0,
+    367.84
+   ]
+  },
+  "banqueta": {
+   "origen": [
+    90.5,
+    189.1
+   ]
+  },
+  "mesa-cocina": {
+   "origen": [
+    163.0,
+    207.74
+   ]
+  },
+  "silla-cocina": {
+   "origen": [
+    108.5,
+    214.52
+   ]
+  },
+  "sillon-cocina": {
+   "origen": [
+    271.5,
+    271.86
+   ]
+  },
+  "mesita": {
+   "origen": [
+    145.0,
+    139.89
+   ]
+  },
+  "dispenser": {
+   "origen": [
+    108.5,
+    316.5
+   ]
   }
  },
  "px_por_unidad": 181.01933598375615

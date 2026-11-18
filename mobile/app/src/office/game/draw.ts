@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, resolveLook, type LightArt, type Look } from "./people";
@@ -156,6 +156,134 @@ function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; sea
     }
     ctx.restore();
   });
+}
+
+// ── La cocina (la oficina clara) ─────────────────────────────────────────────────────────────────────────────────
+// Donde descansa el equipo (`setKitchen` en engine.ts): acá va su piso, sus muebles y qué hace cada uno en su lugar.
+
+/** Cuánto dura lo primero que hace quien llega a un lugar de la cocina (usar la cafetera, la heladera…) antes de tomar o comer. */
+const KITCHEN_USE_MS: Partial<Record<KitchenSpot["kind"], number>> = { cafe: 3600, heladera: 3000, micro: 4600, agua: 2400 };
+
+/**
+ * Qué cuadro va para quien descansa en un lugar de la cocina: usando lo que hay ahí (de espaldas), tomando café,
+ * comiendo, sentado de frente o charlando. `lift`: cuánto más alto va (sentado en una banqueta).
+ */
+function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolean): { row: number; col: number; flip: boolean; lift: number } {
+  const age = t - since;
+  const col = (ms: number) => Math.floor(age / ms) % 4;
+  const use = KITCHEN_USE_MS[spot.kind];
+  // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
+  if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" ? 10 : 11, col: col(520), flip: true, lift: 0 };
+  const flip = spot.face === "right";
+  if (spot.kind === "charla") return { row: alone ? 10 : 13, col: col(alone ? 520 : 380), flip, lift: 0 };
+  return { row: 12, col: col(640), flip, lift: spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0 };
+}
+
+/** El globito de quien habla en la cocina: tres puntitos que van apareciendo. */
+function chatDots(ctx: Ctx, x: number, y: number, t: number) {
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.strokeStyle = "rgba(90, 110, 150, 0.55)";
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.roundRect(x - 7, y - 5, 14, 8, 3.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y + 3);
+  ctx.lineTo(x - 4, y + 6);
+  ctx.lineTo(x + 1, y + 3);
+  ctx.fill();
+  const n = 1 + (Math.floor(t / 300) % 3);
+  ctx.fillStyle = "#4a5a78";
+  for (let i = 0; i < n; i++) ctx.fillRect(x - 4 + i * 3.2, y - 1.6, 1.6, 1.6);
+  ctx.restore();
+}
+
+/** El piso de la cocina: tablas de madera clara, con su borde donde empieza. */
+function drawKitchenFloor(ctx: Ctx, gx: number, y0: number, gy: number) {
+  const a = iso(0, y0);
+  const b = iso(gx, y0);
+  const c = iso(gx, gy);
+  const d = iso(0, gy);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  ctx.fillStyle = "#ead9bf";
+  ctx.fill();
+  ctx.clip();
+  // Las tablas, a lo largo
+  ctx.lineWidth = 0.5;
+  ctx.strokeStyle = "rgba(150, 118, 80, 0.28)";
+  for (let y = y0 + 0.5; y < gy; y += 0.5) {
+    const p = iso(0, y);
+    const q = iso(gx, y);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(150, 118, 80, 0.16)";
+  for (let y = y0, r = 0; y < gy; y += 0.5, r++)
+    for (let x = (r % 3) * 1.1; x < gx; x += 3.3) {
+      const p = iso(x, y);
+      const q = iso(x, y + 0.5);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+    }
+  ctx.restore();
+  // El umbral
+  ctx.strokeStyle = "#c7b08e";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
+
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
+
+/** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
+function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
+  const o = iso(it.x, it.y);
+  const open = it.kind === "heladera" && using.heladera !== undefined;
+  if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
+  lightPiece(ctx, light, open ? "heladera-abierta" : KITCHEN_PIECE[it.kind], o.x, o.y, Boolean(it.flip), clip);
+  if (it.kind !== "mesada") return;
+  // Un punto de la mesada (a `dy` baldosas del centro, a `z` de alto, sobre su frente) en la pantalla
+  const at = (dx: number, dy: number, z: number) => ({ x: o.x + (dx - dy) * 16, y: o.y + (dx + dy) * 8 - z * 19.6 });
+  if (using.cafe !== undefined) {
+    // La cafetera trabajando: su luz y el vapor
+    const m = at(0.1, -1.05, 1.36);
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 2; i++) {
+      const k = (t / 1300 + i * 0.5) % 1;
+      ctx.globalAlpha = 0.9 * (1 - k);
+      ctx.beginPath();
+      ctx.moveTo(m.x - 1 + i * 3, m.y - k * 9);
+      ctx.quadraticCurveTo(m.x + 2 + i * 3, m.y - 3 - k * 9, m.x - 1 + i * 3, m.y - 6 - k * 9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (using.micro !== undefined) {
+    // El microondas andando: la luz adentro, que late
+    const m = at(0.2, 1.12, 1.07);
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 196, 86, ${0.55 + 0.3 * Math.sin(t / 160)})`;
+    ctx.beginPath();
+    ctx.ellipse(m.x, m.y, 2.6, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 // ── Proyección y cámara ──────────────────────────────────────────────────────────────────────────────────────────
@@ -305,6 +433,17 @@ export function drawOffice(
     return p.x >= vis.minX && p.x <= vis.maxX && p.y >= vis.minY && p.y <= vis.maxY + 60;
   };
 
+  // La oficina clara va sobre un fondo de día (pintado acá: así se ve igual en cualquier pantalla que la muestre)
+  if (light && !opts.bare) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, ch);
+    sky.addColorStop(0, "#edf2fa");
+    sky.addColorStop(1, "#d6dfec");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
   ctx.save();
   ctx.setTransform(view.s, 0, 0, view.s, view.ox, view.oy);
   // La oficina de siempre es de píxeles duros; la clara, de bordes suaves
@@ -312,6 +451,8 @@ export function drawOffice(
   if (light) ctx.imageSmoothingQuality = "high";
 
   drawFloor(ctx, gx, gy);
+  const kitchen = light ? (world.kitchen ?? null) : null;
+  if (kitchen) drawKitchenFloor(ctx, gx, kitchen.y0, gy);
   drawZones(ctx, world, t);
   drawWalls(ctx, art, gx, gy);
   for (const it of world.room.wall) drawWallItem(ctx, art, world, it, t, opts.compact, opts.stats ?? null);
@@ -320,7 +461,8 @@ export function drawOffice(
   world.room.chargers.forEach((c, i) => {
     if (i >= world.actors.length) return;
     const p = iso(c.x, c.y);
-    // En la oficina clara nadie se carga: donde descansa cada uno hay una alfombrita redonda
+    // En la oficina clara nadie se carga: descansan en la cocina (y si no la tiene, cada uno en su alfombrita)
+    if (kitchen) return;
     if (light) {
       ctx.fillStyle = "rgba(47, 111, 237, 0.10)";
       ctx.beginPath();
@@ -361,6 +503,29 @@ export function drawOffice(
     items.push({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => drawFurniture(ctx, art, world, f.kind, b, t) });
     // Sobre la mesa: los cubos de la orden y el informe final (F1, F18)
     if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.05, draw: () => drawTable(ctx, world, b, t) });
+  }
+  // La cocina: sus muebles (los largos, por tramos: quien pasa por delante o se sienta detrás queda bien)
+  if (kitchen && light) {
+    // Lo que alguien está usando ahora (recién llegó a ese lugar): abre la heladera, enciende la cafetera…
+    const using: Partial<Record<KitchenSpot["kind"], number>> = {};
+    for (const a of world.actors) {
+      const r = kitchenAt(world, a);
+      const ms = r ? KITCHEN_USE_MS[r.spot.kind] : undefined;
+      if (r && ms !== undefined && t - r.since < ms) using[r.spot.kind] = r.since;
+    }
+    for (const it of kitchen.items) {
+      if (it.kind === "desayunador") {
+        for (let x = it.box.x; x < it.box.x + it.box.w; x += 1) {
+          const p0 = iso(x - (x === it.box.x ? 0.4 : 0), it.y).x;
+          const p1 = iso(x + 1 + (x + 1 >= it.box.x + it.box.w ? 0.4 : 0), it.y).x;
+          items.push({ depth: x + 0.5 + it.box.y + it.box.h + 0.25, draw: () => drawKitchenItem(ctx, light, it, t, using, [p0, p1]) });
+        }
+        continue;
+      }
+      // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
+      const depth = it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
+    }
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
   if (bossVisible(world)) {
@@ -2705,8 +2870,13 @@ function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, 
       ctx.ellipse(p.x, p.y, 11, 5.5, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    const f = frameOf(a, t, seated, LIGHT.atlas.personas.filas);
-    if (f) person(ctx, LIGHT, lookFor(world, a.role), f, p.x, p.y);
+    // Descansando en la cocina: lo que se hace en ese lugar (y si tiene a alguien al lado, charlan de a uno)
+    const rest = kitchenAt(world, a);
+    const mate = rest && rest.spot.mate !== undefined ? world.actors.some((x) => x !== a && kitchenAt(world, x)?.index === rest.spot.mate) : false;
+    const kf = rest && LIGHT.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
+    const f = kf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);
+    if (f) person(ctx, LIGHT, lookFor(world, a.role), f, p.x, p.y - (kf?.lift ?? 0));
+    if (rest && mate && (Math.floor(t / 2600) + (rest.index < rest.spot.mate! ? 0 : 1)) % 2 === 0) chatDots(ctx, p.x + (kf?.flip ? -7 : 7), p.y - 50 - (kf?.lift ?? 0), t);
     if (a.carrying && f?.row === 5) heldCube(ctx, p.x + (f.flip ? -HOLD.persona.x : HOLD.persona.x), p.y - HOLD.persona.y, a.carryKind, t);
     else if (a.carrying && seated) drawCube(ctx, p.x + 14, p.y - 1, a.carryKind, t);
     else if (a.carrying) drawCube(ctx, p.x + 10, p.y - 20, a.carryKind, t);

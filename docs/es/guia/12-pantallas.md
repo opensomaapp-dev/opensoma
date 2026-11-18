@@ -300,6 +300,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   **Vestir al equipo**: elegís el género, la ropa de arriba y de abajo, el peinado y los colores de la piel, el pelo,
   la ropa y el calzado de cada agente, y lo ves caminando mientras probás. Queda guardado en el proyecto (lo ves igual
   en todas las sesiones y en el celular); **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
+  En la clara el equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
+  algo de la heladera y lo come, calienta algo en el microondas, se sienta en el desayunador, en una mesa o en el
+  sillón, y charla con quien tenga al lado; cada tanto cambian de lugar.
 - **Con el proyecto en dos o más PCs**, la Oficina arranca en ese edificio con las oficinas de verdad, una por PC,
   y los frentes del proyecto en la vereda para lanzarlos desde ahí. Cada oficina tiene **su color**: su Vos lleva el
   traje de ese color y un cartel con su equipo («Backend Java»), en el edificio y dentro de su oficina, así sabés de

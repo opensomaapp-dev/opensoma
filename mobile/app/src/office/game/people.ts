@@ -32,8 +32,8 @@ export type LightAtlas = {
     pelos: string[];
     /** El color marcador de cada zona, como se ve en pantalla (de 0 a 1). */
     marcadores: Record<Zone, number[]>;
-    /** Dónde está cada hoja: `<cuerpo>-<arriba>-<abajo>` y `pelo-<peinado>`. */
-    hojas: Record<string, Rect>;
+    /** Cada hoja (`<cuerpo>-<arriba>-<abajo>` y `pelo-<peinado>`): su imagen, que se carga cuando hace falta, y su medida. */
+    hojas: Record<string, { src: string; w: number; h: number }>;
   };
 };
 
@@ -187,27 +187,77 @@ export function loadLightPack(): Promise<LightArt | null> {
 }
 
 const sheets = new WeakMap<LightArt, Map<string, HTMLCanvasElement | null>>();
+/** Las imágenes de las hojas que ya se pidieron: cargada, cargándose (la promesa) o rota (null). */
+const images = new WeakMap<LightArt, Map<string, HTMLImageElement | Promise<void> | null>>();
 
-/** La hoja de un aspecto: el cuerpo vestido con el pelo encima, ya con sus colores. `null` si no se pudo armar. */
+/** La imagen de una hoja si ya está; si no, la pide (se usa cuando llega) y devuelve null. */
+function sheetImage(pack: LightArt, name: string): HTMLImageElement | null {
+  let cache = images.get(pack);
+  if (!cache) images.set(pack, (cache = new Map()));
+  const got = cache.get(name);
+  if (got instanceof HTMLImageElement) return got;
+  if (got !== undefined) return null;
+  const store = cache;
+  const src = pack.atlas.personas.hojas[name]?.src;
+  if (!src) {
+    store.set(name, null);
+    return null;
+  }
+  store.set(
+    name,
+    new Promise<void>((done) => {
+      const img = new Image();
+      img.onload = () => {
+        store.set(name, img);
+        done();
+      };
+      img.onerror = () => {
+        store.set(name, null);
+        done();
+      };
+      img.src = src;
+    }),
+  );
+  return null;
+}
+
+const bodyOf = (pack: LightArt, look: Look) => (pack.atlas.personas.hojas[`${look.body}-${look.top}-${look.bottom}`] ? `${look.body}-${look.top}-${look.bottom}` : Object.keys(pack.atlas.personas.hojas)[0]);
+
+/** Espera a que estén las imágenes de un aspecto (para quien dibuja una sola vez, como un retrato). */
+export async function ensureLook(pack: LightArt, look: Look): Promise<void> {
+  const names = [bodyOf(pack, look), ...(look.hair ? [`pelo-${look.hair}`] : [])];
+  for (const n of names) sheetImage(pack, n);
+  await Promise.all(names.map((n) => images.get(pack)?.get(n)).filter((x): x is Promise<void> => x instanceof Promise));
+}
+
+/**
+ * La hoja de un aspecto: el cuerpo vestido con el pelo encima, ya con sus colores. `null` si no se pudo armar o si sus
+ * imágenes todavía están cargando (se piden acá: en unos cuadros aparece).
+ */
 export function personSheet(pack: LightArt, look: Look): HTMLCanvasElement | null {
   let cache = sheets.get(pack);
   if (!cache) sheets.set(pack, (cache = new Map()));
   const key = lookKey(look);
   if (cache.has(key)) return cache.get(key) ?? null;
   const p = pack.atlas.personas;
-  const body = p.hojas[`${look.body}-${look.top}-${look.bottom}`] ?? Object.values(p.hojas)[0];
-  const hair = look.hair ? p.hojas[`pelo-${look.hair}`] : null;
+  const bodyName = bodyOf(pack, look);
+  const hairName = look.hair && p.hojas[`pelo-${look.hair}`] ? `pelo-${look.hair}` : null;
+  const body = sheetImage(pack, bodyName);
+  const hair = hairName ? sheetImage(pack, hairName) : null;
+  // Todavía cargando (si alguna se rompió, se arma con lo que haya)
+  const pending = (n: string | null) => n !== null && images.get(pack)?.get(n) instanceof Promise;
+  if (pending(bodyName) || pending(hairName)) return null;
   let canvas: HTMLCanvasElement | null = null;
   try {
-    canvas = document.createElement("canvas");
-    canvas.width = body.w;
-    canvas.height = body.h;
-    const g = canvas.getContext("2d", { willReadFrequently: true });
-    if (!g) canvas = null;
+    canvas = body ? document.createElement("canvas") : null;
+    const g = canvas?.getContext("2d", { willReadFrequently: true });
+    if (!canvas || !body || !g) canvas = null;
     else {
-      g.drawImage(pack.img, body.x, body.y, body.w, body.h, 0, 0, body.w, body.h);
-      if (hair) g.drawImage(pack.img, hair.x, hair.y, hair.w, hair.h, 0, 0, hair.w, hair.h);
-      const im = g.getImageData(0, 0, body.w, body.h);
+      canvas.width = body.width;
+      canvas.height = body.height;
+      g.drawImage(body, 0, 0);
+      if (hair) g.drawImage(hair, 0, 0);
+      const im = g.getImageData(0, 0, body.width, body.height);
       recolor(im.data, p.marcadores, { piel: look.skin, pelo: look.hairColor, arriba: look.topColor, abajo: look.bottomColor, calzado: look.shoes });
       g.putImageData(im, 0, 0);
     }
@@ -245,11 +295,30 @@ export function person(ctx: Ctx, pack: LightArt, look: Look, f: { row: number; c
   return true;
 }
 
-/** Dibuja un mueble con su origen (el punto del piso por el que se ubica) en (x, y). */
-export function lightPiece(ctx: Ctx, pack: LightArt | null | undefined, name: string, x: number, y: number): boolean {
+/**
+ * Dibuja un mueble con su origen (el punto del piso por el que se ubica) en (x, y). `flip`: espejado (mira hacia el
+ * otro lado). `clip`: solo la franja entre esas dos X de la pantalla (un mueble largo se dibuja por tramos, cada uno a
+ * su turno, para que quien pasa por delante o por detrás quede bien).
+ */
+export function lightPiece(ctx: Ctx, pack: LightArt | null | undefined, name: string, x: number, y: number, flip = false, clip?: [number, number]): boolean {
   const r = pack?.atlas.piezas[name];
   if (!pack || !r) return false;
   const k = pack.atlas.escala;
-  ctx.drawImage(pack.img, r.x, r.y, r.w, r.h, Math.round(x - r.ox), Math.round(y - r.oy), r.w / k, r.h / k);
+  if (!flip && !clip) {
+    ctx.drawImage(pack.img, r.x, r.y, r.w, r.h, Math.round(x - r.ox), Math.round(y - r.oy), r.w / k, r.h / k);
+    return true;
+  }
+  ctx.save();
+  if (clip) {
+    ctx.beginPath();
+    ctx.rect(clip[0], y - r.oy - 2, clip[1] - clip[0], r.h / k + 4);
+    ctx.clip();
+  }
+  if (flip) {
+    ctx.translate(Math.round(x), 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(pack.img, r.x, r.y, r.w, r.h, -r.ox, Math.round(y - r.oy), r.w / k, r.h / k);
+  } else ctx.drawImage(pack.img, r.x, r.y, r.w, r.h, Math.round(x - r.ox), Math.round(y - r.oy), r.w / k, r.h / k);
+  ctx.restore();
   return true;
 }
