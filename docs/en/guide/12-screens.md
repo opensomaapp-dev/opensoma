@@ -311,7 +311,8 @@ and delivery):
   estaba** (As it was) goes back to the one it had. In the bright one the team rests in the **kitchen**, at the front
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
   microwave, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so
-  often they move to another spot. The bright office starts fully in view and you can zoom with the wheel, move it by
+  often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
+  platform game. The bright office starts fully in view and you can zoom with the wheel, move it by
   dragging and use the minimap and the **+** and **−** buttons at the top right.
 - **With the project on two or more PCs**, the Office starts in that building with the real offices, one per PC, and
   the project's fronts on the pavement to launch them from there. Each office has **its colour**: its You wears a

@@ -26,8 +26,8 @@ test("tiene de todo y cada lugar queda en el piso, sin pisar un mueble ni otro l
   for (const gx of [20, 34, 60]) {
     const { items, spots } = layoutKitchen(gx, 17);
     const kinds = new Set(items.map((i) => i.kind));
-    for (const k of ["heladera", "mesada", "dispenser", "desayunador", "banqueta", "mesa", "silla", "sillon", "mesita"]) assert.ok(kinds.has(k), `con ${gx} de ancho hay ${k}`);
-    for (const k of ["cafe", "heladera", "micro", "agua", "barra", "mesa", "sillon", "charla"]) assert.ok(spots.some((s) => s.kind === k), `un lugar para ${k}`);
+    for (const k of ["heladera", "mesada", "dispenser", "desayunador", "banqueta", "mesa", "silla", "sillon", "mesita", "tv", "sillon-juegos"]) assert.ok(kinds.has(k), `con ${gx} de ancho hay ${k}`);
+    for (const k of ["cafe", "heladera", "micro", "agua", "barra", "mesa", "sillon", "charla", "juego"]) assert.ok(spots.some((s) => s.kind === k), `un lugar para ${k}`);
     assert.equal(new Set(spots.map((s) => `${s.x},${s.y}`)).size, spots.length);
     for (const s of spots) {
       assert.ok(s.x > 0.5 && s.x < gx - 0.5 && s.y > 17 && s.y < 17 + KITCHEN_DEPTH - 0.5, `dentro de la cocina (${s.kind} en ${s.x}, ${s.y})`);

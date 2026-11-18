@@ -238,7 +238,10 @@ which one stays.
   what is done at each spot (`kitchenFrame`, with the people's rows 10 to 14): they use the coffee machine, the fridge,
   the microwave or the dispenser from behind and then turn around drinking or eating; they sit facing you with their
   mug; they chat. While someone uses them, the fridge opens, the coffee machine steams and the microwave lights up; and
-  two who end up side by side (`mate`) talk in turns, with a little bubble. The breakfast bar is drawn in slices, so
+  two who end up side by side (`mate`) talk in turns, with a little bubble. There is also a **games corner**: the TV
+  with the console and, facing it, a sofa seen from behind; the two who sit there play (backs to you, controller in
+  hand) and while someone is there the TV shows an original platform game, drawn with code (`drawTvGame`); with nobody,
+  it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
 - **The camera**: the bright office can always be zoomed and moved, not only with a large team (`cam.free` in
   `camera.ts`, which the screen turns on with the bright style). It starts showing the whole room, with the kitchen up

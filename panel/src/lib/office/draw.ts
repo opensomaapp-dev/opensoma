@@ -173,6 +173,8 @@ function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolea
   const use = KITCHEN_USE_MS[spot.kind];
   // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
   if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" ? 10 : 11, col: col(520), flip: true, lift: 0 };
+  // Jugando: sentado de espaldas, mirando la tele, con el mando en las manos
+  if (spot.kind === "juego") return { row: 2, col: col(170), flip: false, lift: -1 };
   const flip = spot.face === "right";
   if (spot.kind === "charla") return { row: alone ? 10 : 13, col: col(alone ? 520 : 380), flip, lift: 0 };
   return { row: 12, col: col(640), flip, lift: spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0 };
@@ -246,7 +248,103 @@ function drawKitchenFloor(ctx: Ctx, gx: number, y0: number, gy: number) {
   ctx.stroke();
 }
 
-const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
+/**
+ * El juego de la tele del rincón de juegos: un juego de plataformas **propio** (un personaje que corre y salta
+ * obstáculos, junta monedas y pasa por bloques, con sus nubes y sus cerros). Se dibuja en un cuadro de 1 × 1 (la
+ * pantalla ya está inclinada como la tele); `t` lo anima. Con la tele apagada, el vidrio oscuro y su lucecita.
+ */
+function drawTvGame(ctx: Ctx, t: number, on: boolean) {
+  if (!on) {
+    ctx.fillStyle = "#101826";
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = "#3b4a66";
+    ctx.fillRect(0.94, 0.9, 0.025, 0.05);
+    return;
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 1, 1);
+  ctx.clip();
+  // El cielo
+  ctx.fillStyle = "#7cc8ff";
+  ctx.fillRect(0, 0, 1, 1);
+  const scroll = t / 4200;
+  const wrap = (x: number) => ((x % 1) + 1) % 1;
+  // Nubes y cerros, que pasan más despacio
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 3; i++) {
+    const x = wrap(i * 0.37 - scroll * 0.3) * 1.3 - 0.15;
+    const y = 0.12 + (i % 2) * 0.1;
+    ctx.fillRect(x, y, 0.14, 0.05);
+    ctx.fillRect(x + 0.03, y - 0.035, 0.08, 0.05);
+  }
+  ctx.fillStyle = "#58b368";
+  for (let i = 0; i < 2; i++) {
+    const x = wrap(i * 0.55 - scroll * 0.5) * 1.4 - 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x, 0.78);
+    ctx.lineTo(x + 0.16, 0.5);
+    ctx.lineTo(x + 0.32, 0.78);
+    ctx.fill();
+  }
+  // El piso: pasto y tierra, con sus bloques
+  ctx.fillStyle = "#4caf50";
+  ctx.fillRect(0, 0.78, 1, 0.05);
+  ctx.fillStyle = "#b5733c";
+  ctx.fillRect(0, 0.83, 1, 0.17);
+  ctx.fillStyle = "#94592a";
+  for (let i = 0; i < 9; i++) ctx.fillRect(wrap(i / 8 - scroll) * 1.125 - 0.06, 0.83, 0.008, 0.17);
+  // Lo que viene: un obstáculo, una plataforma de bloques y monedas (se repite cada vuelta)
+  const lap = wrap(scroll);
+  const ox = 1.1 - lap * 1.4;
+  ctx.fillStyle = "#2e7d32";
+  ctx.fillRect(ox, 0.62, 0.07, 0.16);
+  ctx.fillRect(ox - 0.012, 0.6, 0.094, 0.045);
+  const bx = wrap(0.55 - scroll) * 1.4 - 0.2;
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i === 1 ? "#ffd54a" : "#d9843b";
+    ctx.fillRect(bx + i * 0.075, 0.36, 0.07, 0.09);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.fillRect(bx + i * 0.075, 0.43, 0.07, 0.02);
+  }
+  ctx.fillStyle = "#ffd54a";
+  for (let i = 0; i < 3; i++) {
+    const cx = wrap(0.2 + i * 0.09 - scroll) * 1.4 - 0.2;
+    const spin = Math.abs(Math.sin(t / 180 + i));
+    ctx.fillRect(cx + 0.02 * (1 - spin), 0.58, 0.04 * spin + 0.008, 0.07);
+  }
+  // El personaje: un bichito naranja con antena que corre en su lugar y salta cuando llega el obstáculo
+  const near = Math.abs(ox - 0.2);
+  const jump = near < 0.2 ? Math.sin(((0.2 - near) / 0.2) * (Math.PI / 2)) : 0;
+  const py = 0.78 - 0.13 - jump * 0.24;
+  const step = Math.floor(t / 110) % 2;
+  ctx.fillStyle = "#ff7a3d";
+  ctx.fillRect(0.16, py, 0.09, 0.1);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0.215, py + 0.02, 0.025, 0.03);
+  ctx.fillStyle = "#1c2233";
+  ctx.fillRect(0.228, py + 0.03, 0.012, 0.02);
+  ctx.fillRect(0.2, py - 0.035, 0.01, 0.035);
+  ctx.fillStyle = "#ffd54a";
+  ctx.fillRect(0.193, py - 0.055, 0.025, 0.025);
+  ctx.fillStyle = "#7a3a1a";
+  if (jump > 0.05) ctx.fillRect(0.165, py + 0.1, 0.08, 0.025);
+  else {
+    ctx.fillRect(0.165 + step * 0.02, py + 0.1, 0.03, 0.03);
+    ctx.fillRect(0.21 - step * 0.02, py + 0.1, 0.03, 0.03);
+  }
+  // El marcador: las monedas juntadas y las vidas
+  ctx.fillStyle = "#ffd54a";
+  ctx.fillRect(0.04, 0.05, 0.03, 0.05);
+  ctx.fillStyle = "#ffffff";
+  const score = Math.floor(t / 1400) % 100;
+  for (let i = 0; i < 2; i++) ctx.fillRect(0.085 + i * 0.035, 0.05, 0.025, (((score >> i) & 1) ? 0.05 : 0.03));
+  ctx.fillStyle = "#ff5a5a";
+  for (let i = 0; i < 3; i++) ctx.fillRect(0.86 + i * 0.04, 0.05, 0.028, 0.045);
+  ctx.restore();
+}
+
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
 
 /** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
 function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
@@ -254,6 +352,18 @@ function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, 
   const open = it.kind === "heladera" && using.heladera !== undefined;
   if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
   lightPiece(ctx, light, open ? "heladera-abierta" : KITCHEN_PIECE[it.kind], o.x, o.y, Boolean(it.flip), clip);
+  if (it.kind === "tv") {
+    // La tele: con alguien jugando, el juego; si no, apagada
+    const q = light.atlas.piezas["tv-juegos"]?.pantallas?.[0];
+    if (q) {
+      const [p0, p1, , p3] = q;
+      ctx.save();
+      ctx.transform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], o.x + p0[0], o.y + p0[1]);
+      drawTvGame(ctx, t, using.juego !== undefined);
+      ctx.restore();
+    }
+    return;
+  }
   if (it.kind !== "mesada") return;
   // Un punto de la mesada (a `dy` baldosas del centro, a `z` de alto, sobre su frente) en la pantalla
   const at = (dx: number, dy: number, z: number) => ({ x: o.x + (dx - dy) * 16, y: o.y + (dx + dy) * 8 - z * 19.6 });
@@ -513,6 +623,8 @@ export function drawOffice(
       const r = kitchenAt(world, a);
       const ms = r ? KITCHEN_USE_MS[r.spot.kind] : undefined;
       if (r && ms !== undefined && t - r.since < ms) using[r.spot.kind] = r.since;
+      // (la tele está prendida mientras haya alguien sentado a jugar)
+      if (r?.spot.kind === "juego") using.juego = r.since;
     }
     for (const it of kitchen.items) {
       if (it.kind === "desayunador") {
@@ -524,7 +636,8 @@ export function drawOffice(
         continue;
       }
       // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
-      const depth = it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
+      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.6 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
       items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
     }
   }

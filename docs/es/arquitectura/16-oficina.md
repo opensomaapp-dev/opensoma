@@ -231,7 +231,9 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
   lugar (`kitchenFrame`, con las filas 10 a 14 de las personas): usa la cafetera, la heladera, el microondas o el
   dispenser de espaldas y después se da vuelta tomando o comiendo; se sienta de frente con su taza; charla. Mientras
   alguien los usa, la heladera se abre, la cafetera larga vapor y el microondas se enciende; y dos que quedan al lado
-  (`mate`) hablan de a uno, con su globito. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
+  (`mate`) hablan de a uno, con su globito. Hay además un **rincón de juegos**: la tele con la consola y, enfrente,
+  un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
+  tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
 - **La cámara**: la oficina clara se puede acercar, alejar y mover siempre, no solo con un equipo grande (`cam.free`
   en `camera.ts`, que la pantalla enciende con el estilo claro). Arranca mostrando la sala entera, con la cocina hasta

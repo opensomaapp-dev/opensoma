@@ -840,14 +840,14 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
 /** Cuántas baldosas suma la cocina adelante de la sala. */
 export const KITCHEN_DEPTH = 7;
 
-export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "barra" | "mesa" | "sillon" | "charla";
+export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "barra" | "mesa" | "sillon" | "charla" | "juego";
 /**
  * Un lugar de la cocina. `face`: hacia dónde mira quien está ahí — `front` hacia la cámara por la izquierda (+y),
- * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x). `mate`: el lugar de
- * quien le queda al lado para charlar (su índice).
+ * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x), `back` de espaldas
+ * hacia el fondo (−y: los que juegan, mirando la tele). `mate`: el lugar de quien le queda al lado para charlar (su índice).
  */
-export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left"; mate?: number };
-export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta";
+export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number };
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos";
 /** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
 export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
 export type Kitchen = {
@@ -901,6 +901,18 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
     spots.push({ x: cx + 0.45, y: cy, kind: "charla", face: "front" });
     mate(spots.length - 2, spots.length - 1);
   };
+  // El rincón de juegos: la tele con la consola y, enfrente, un sillón donde se sientan dos a jugar (de espaldas)
+  const games = (cx: number, cy: number) => {
+    items.push({ kind: "tv", x: cx, y: cy, solid: true, box: box(cx - 0.85, cy - 0.25, 1.7, 0.5) });
+    items.push({ kind: "sillon-juegos", x: cx, y: cy + 2.0, box: box(cx - 0.95, cy + 2.15, 1.9, 0.3) });
+    spots.push({ x: cx - 0.42, y: cy + 2.0, kind: "juego", face: "back" });
+    spots.push({ x: cx + 0.42, y: cy + 2.0, kind: "juego", face: "back" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // (va en lo que sobra de ancho después de los módulos; si no sobra, en el primer módulo, en vez de los que charlan)
+  let end = 3;
+  while (end + 8.5 <= gx) end += 9.5;
+  const spare = end + 3 <= gx - 0.4;
   // A lo ancho, módulos de 9 baldosas: el desayunador con cuatro banquetas (los que se sientan quedan del lado de
   // atrás, de frente), dos mesas, el sillón y una pareja charlando
   let x0 = 3;
@@ -916,13 +928,15 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
     table(x0 + 1.2, y0 + 4.6);
     table(x0 + 3.6, y0 + 4.6);
     sofa(x0 + 6.6, y0 + 1.5);
-    chat(x0 + 6.6, y0 + 4.7);
+    if (!spare && x0 === 3) games(x0 + 6.6, y0 + 3.6);
+    else chat(x0 + 6.6, y0 + 4.7);
     items.push({ kind: "planta", x: x0 + 8.4, y: y0 + 0.7, solid: true, box: box(x0 + 8.1, y0 + 0.4, 0.6, 0.6) });
   }
   // Lo que sobra de ancho no queda vacío: de a 3,4 baldosas, un sillón atrás con una mesa adelante, o una mesa atrás
   // con dos charlando adelante
   for (let i = 0; x0 + 3 <= gx - 0.4; x0 += 3.4, i++) {
-    if (i % 2 === 0) {
+    if (i === 0) games(x0 + 1.5, y0 + 2.6);
+    else if (i % 2 === 0) {
       sofa(x0 + 1.5, y0 + 1.5);
       table(x0 + 1.9, y0 + 4.9);
     } else {

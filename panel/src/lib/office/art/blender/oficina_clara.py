@@ -2,7 +2,8 @@
 Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): el escritorio con sus dos monitores,
 la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
-mesas con sus sillas, el sillón con su mesita y el dispenser de agua. Blancos y grises claros con
+mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
+sillón, visto de atrás). Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
 
 Medidas: **una unidad es una baldosa del piso**, y el «y» del juego (hacia abajo a la izquierda) es −Y de Blender. El
@@ -179,7 +180,7 @@ def escritorio(raiz):
         caja("cuello", (0.05, 0.04, 0.16), (0, 0.02, 0.09), GRIS_MEDIO, eje)
         caja("marco", (0.66, 0.035, 0.40), (0, 0, 0.36), GRIS_OSCURO, eje, bisel=0.012)
         vidrio = caja("vidrio", (0.61, 0.01, 0.35), (0, -0.02, 0.36), PANTALLA, eje, luz=1.0)
-        pantallas.append(vidrio)
+        pantallas.append((vidrio, 0.305, 0.175))
     caja("teclado", (0.44, 0.15, 0.02), (-0.06, -0.20, 0.77), GRIS, raiz, bisel=0.008)
     esfera("mouse", (0.07, 0.10, 0.035), (0.27, -0.20, 0.775), GRIS, raiz)
     cilindro("taza", 0.04, 0.08, (-0.66, -0.16, 0.80), NARANJA, raiz)
@@ -420,6 +421,42 @@ def dispenser(raiz):
     caja("bandeja", (0.10, 0.24, 0.02), (0.20, 0, 0.60), GRIS_MEDIO, raiz)
 
 
+def tv_juegos(raiz):
+    # El rincón de juegos: un mueble bajo con la tele grande (mira hacia −Y: los que juegan se sientan de ese lado, de
+    # espaldas a la cámara), la consola y un mando apoyado
+    caja("mueble", (1.70, 0.44, 0.40), (0, 0, 0.24), BLANCO, raiz, bisel=0.02)
+    caja("tapa", (1.76, 0.48, 0.04), (0, 0, 0.46), MADERA, raiz, bisel=0.012)
+    for x in (-0.55, 0.0, 0.55):
+        caja("puerta", (0.50, 0.02, 0.30), (x, -0.225, 0.24), GRIS, raiz, bisel=0.01)
+    for x in (-0.75, 0.75):
+        cilindro("pata", 0.03, 0.06, (x, 0, 0.03), GRIS_OSCURO, raiz)
+    caja("pie", (0.50, 0.20, 0.03), (0, 0.04, 0.495), NEGRO, raiz, bisel=0.01)
+    caja("cuello", (0.10, 0.05, 0.14), (0, 0.06, 0.57), NEGRO, raiz)
+    caja("marco", (1.44, 0.05, 0.84), (0, 0.06, 1.06), NEGRO, raiz, bisel=0.015)
+    vidrio = caja("vidrio", (1.36, 0.01, 0.76), (0, 0.03, 1.06), PANTALLA, raiz, luz=1.0)
+    # La consola, con su luz, y un mando
+    caja("consola", (0.34, 0.24, 0.07), (-0.58, -0.08, 0.515), BLANCO, raiz, bisel=0.02)
+    caja("consola_luz", (0.10, 0.01, 0.015), (-0.58, -0.202, 0.515), AZUL, raiz, luz=1.0)
+    caja("mando", (0.16, 0.10, 0.035), (0.50, -0.10, 0.50), GRIS_OSCURO, raiz, bisel=0.015, giro=18)
+    return [(vidrio, 0.68, 0.38)]
+
+
+def sillon_juegos(raiz):
+    # El sillón del rincón de juegos: como el de la cocina pero mirando hacia +Y (a la tele): se lo ve de atrás
+    eje = R.vacio("girado", (0, 0, 0), raiz)
+    eje.rotation_euler = (0, 0, g(180))
+    tela = (0.36, 0.44, 0.78)
+    almohadon = (0.50, 0.58, 0.90)
+    caja("base", (1.90, 0.86, 0.26), (0, 0, 0.19), tela, eje, bisel=0.07)
+    caja("respaldo", (1.90, 0.24, 0.70), (0, 0.40, 0.42), tela, eje, bisel=0.10)
+    for x in (-0.95, 0.95):
+        caja("brazo", (0.22, 0.86, 0.46), (x, 0, 0.30), tela, eje, bisel=0.09)
+    for x in (-0.42, 0.42):
+        caja("asiento", (0.80, 0.62, 0.12), (x, -0.06, 0.37), almohadon, eje, bisel=0.05)
+    for x, y in ((-0.85, -0.34), (0.85, -0.34), (-0.85, 0.34), (0.85, 0.34)):
+        cilindro("pata", 0.03, 0.07, (x, y, 0.035), GRIS_OSCURO, eje)
+
+
 PIEZAS = {
     # nombre: (constructor, ancho y alto del cuadro en unidades de pantalla, a qué altura mira la cámara)
     "escritorio": (escritorio, 2.6, 2.2, 0.55),
@@ -442,6 +479,8 @@ PIEZAS = {
     "sillon-cocina": (sillon_cocina, 3.0, 2.4, 0.35),
     "mesita": (mesita, 1.6, 1.2, 0.2),
     "dispenser": (dispenser, 1.2, 2.2, 0.75),
+    "tv-juegos": (tv_juegos, 2.8, 2.6, 0.7),
+    "sillon-juegos": (sillon_juegos, 3.0, 2.4, 0.35),
 }
 
 
@@ -459,13 +498,13 @@ def main():
         raiz = R.vacio(nombre)
         extra = hacer(raiz)
         info = {"origen": en_pixeles(s, (0, 0, 0))}
-        if nombre == "escritorio":
+        if extra:
             # Las cuatro esquinas de cada pantalla (arriba izquierda, arriba derecha, abajo derecha, abajo izquierda)
             info["pantallas"] = []
             bpy.context.view_layer.update()
-            for v in extra:
+            for v, mx, mz in extra:
                 w = v.matrix_world
-                esquinas = [w @ Vector((x, -0.006, z)) for x, z in ((-0.305, 0.175), (0.305, 0.175), (0.305, -0.175), (-0.305, -0.175))]
+                esquinas = [w @ Vector((x, -0.006, z)) for x, z in ((-mx, mz), (mx, mz), (mx, -mz), (-mx, -mz))]
                 info["pantallas"].append([en_pixeles(s, p) for p in esquinas])
         s.render.filepath = os.path.join(SALIDA, f"{nombre}.png")
         bpy.ops.render.render(write_still=True)
