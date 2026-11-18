@@ -187,14 +187,16 @@ async function smoke(panelOut) {
  */
 function dropOldInstallers() {
   const dist = path.join(__dirname, "..", "dist");
-  const mine = process.platform === "win32" ? /^opensoma-Setup-.*\.exe(\.blockmap)?$/ : /^opensoma[-_].*(\.deb|\.AppImage)$/;
+  // También los del nombre anterior («opensoma Studio»): ya no se arman, y si quedan en `dist` se copian junto al
+  // nuevo con fecha de hoy y parecen recién hechos
+  const mine = process.platform === "win32" ? /^opensoma-(Studio-)?Setup-.*\.exe(\.blockmap)?$/i : /^opensoma[-_].*(\.deb|\.AppImage)$/i;
   let names = [];
   try {
     names = fs.readdirSync(dist);
   } catch {
     return; // todavía no se armó ninguno
   }
-  for (const name of names) if (mine.test(name) && !/studio/i.test(name)) fs.rmSync(path.join(dist, name), { force: true });
+  for (const name of names) if (mine.test(name)) fs.rmSync(path.join(dist, name), { force: true });
 }
 
 async function main() {
