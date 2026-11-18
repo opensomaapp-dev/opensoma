@@ -157,7 +157,10 @@ escena, y tocar lo que corresponde abre lo mismo:
 | **Una integración no responde** (Notion…) | El rol que la usa con el "!" | Cómo reconectarla · **Reanudar** |
 
 **Cómo se ve al destrabarla:** apenas elegís algo, la ventana se cierra y el juego se ve borroso con la pantalla de
-carga («Aplicando tu decisión») hasta que llega lo que pasó; después:
+carga («Aplicando tu decisión») hasta que **cambia lo que la sesión espera** (arrancó, pasó a otra aprobación; no
+alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca segundos después. A los
+40 s se saca igual). Mientras tanto no se puede tocar nada: el botón Retomar queda apagado y el servidor rechaza un
+segundo «retomar» de la misma sesión en esos segundos (`launchCli` en `runs-fs.ts`). Después:
 - **Reanudar:** las luces vuelven a subir, cada uno sigue donde estaba (F18, «La retomaste»).
 - **Aprobar / Pedir cambios:** las animaciones de F16 (Vos con pulgar arriba o con el lápiz).
 - **Responder una consulta:** Vos lleva la respuesta al robot y él baja la mano (F10).

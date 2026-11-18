@@ -147,6 +147,7 @@
   "aprobar esta": "approve this one",
   "rechazar esta": "reject this one",
   "Contá qué hay que cambiar": "Say what has to change",
+  "Esta sesión ya se está retomando: esperá unos segundos.": "This session is already resuming: wait a few seconds.",
   "retomar esta": "resume this one",
   "volver a correr esta": "run this one again",
   "Id de tarea inválido": "Invalid task id",

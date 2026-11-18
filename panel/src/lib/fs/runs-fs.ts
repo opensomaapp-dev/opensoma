@@ -372,7 +372,18 @@ const ORPHAN_LAUNCHER =
   `spawn(process.execPath,["-e",${JSON.stringify(SITTER)},...process.argv.slice(1)],{env:process.env,detached:true,stdio:"ignore",windowsHide:true}).unref();`;
 
 /** Lanza el CLI en segundo plano en el proyecto; la salida queda en .opensoma/runs/<id>/cli.log */
+/** Cuándo se mandó a retomar cada sesión (ver `launchCli`). */
+const resuming = new Map<string, number>();
+/** Lo que tarda una sesión retomada en figurar trabajando: en ese rato no se la retoma otra vez. */
+const RESUMING_MS = 20_000;
+
 function launchCli(id: string, args: string[], env: Record<string, string> = {}) {
+  // Retomar dos veces seguidas (dos toques, la PC y el celular a la vez): el estado sigue «detenida» hasta que el
+  // ejecutor arranca, así que el segundo pedido pasaba el control y lanzaba otro ejecutor sobre la misma sesión
+  if (args[0] === "run" && args[1] === "resume") {
+    if (Date.now() - (resuming.get(id) ?? 0) < RESUMING_MS) throw new ApiError(tr("Esta sesión ya se está retomando: esperá unos segundos."), 409);
+    resuming.set(id, Date.now());
+  }
   const dir = runDir(id);
   fs.mkdirSync(dir, { recursive: true });
   launchDetached(path.join(dir, "cli.log"), args, env);

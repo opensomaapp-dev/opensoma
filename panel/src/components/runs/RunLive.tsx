@@ -1465,14 +1465,16 @@ export function ResumeButton({ id, onDone }: { id: string; onDone: () => void })
           await runAction(id, { action: "resume" });
           toast.success(tr("Retomando la sesión"));
           setTimeout(onDone, 800);
+          // Sigue apagado hasta que la sesión arranca (ahí el botón se va solo): el equipo tarda unos segundos, y
+          // si se podía tocar de nuevo se retomaba dos veces. Si no arrancó, vuelve a los 40 s
+          setTimeout(() => setBusy(false), 40_000);
         } catch (err) {
           toast.error(err instanceof Error ? err.message : String(err));
-        } finally {
           setBusy(false);
         }
       }}
     >
-      <RotateCcw aria-hidden /> {tr("Retomar")}
+      <RotateCcw aria-hidden className={busy ? "animate-spin" : undefined} /> {busy ? tr("Retomando la sesión") : tr("Retomar")}
     </Button>
   );
 }

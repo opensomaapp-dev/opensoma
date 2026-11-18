@@ -47,9 +47,12 @@ function Panel({ r, state, roles, onDone }: { r: Recovery; state: RunState; role
       setGuide(null);
       setText("");
       setTimeout(onDone, 800);
+      // Retomar: los botones siguen apagados hasta que la sesión arranca (ahí este panel se va solo); si no, en los
+      // segundos que tarda el equipo se podía retomar dos veces. Si no arrancó, vuelven a los 40 s
+      if (body.action === "resume") setTimeout(() => setBusy(false), 40_000);
+      else setBusy(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
       setBusy(false);
     }
   }

@@ -337,8 +337,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const need = world && realRun ? (needsYou(world)?.text ?? "") : "";
   const [lastNeed, setLastNeed] = useState(need);
   // Elegiste algo en «Cómo seguir» (aprobar, pedir cambios, retomar, saltear…): la ventana se cierra y el juego se ve
-  // borroso con la pantalla de carga hasta que la oficina se entera: llega algo nuevo de la sesión (lo que elegiste
-  // escribe su evento) o cambia lo que espera
+  // borroso con la pantalla de carga hasta que **cambia lo que la sesión espera** (arrancó, pasó a otra aprobación…).
+  // No alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca unos segundos
+  // después; en ese rato volvía la barra «La sesión está detenida» y se podía retomar dos veces
   const [applying, setApplying] = useState<{ need: string; version: number } | null>(null);
   if (need !== lastNeed) {
     setLastNeed(need);
@@ -346,11 +347,11 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   }
   // (`world.version` sube solo con cada evento de la sesión; `office.version`, con cada lectura aunque no traiga nada)
   const events = world?.version ?? 0;
-  if (applying && (need !== applying.need || events !== applying.version)) setApplying(null);
-  // Por las dudas (la sesión tarda en escribir): a los 15 s se saca igual
+  if (applying && need !== applying.need) setApplying(null);
+  // Por las dudas (no arrancó, o quedó esperando lo mismo): a los 40 s se saca igual
   useEffect(() => {
     if (applying === null) return;
-    const id = setTimeout(() => setApplying(null), 15_000);
+    const id = setTimeout(() => setApplying(null), 40_000);
     return () => clearTimeout(id);
   }, [applying]);
   // La pantalla de fin de nivel: aparece sola cuando la sesión que estás mirando termina bien (en vivo, al repetirla o
