@@ -9,35 +9,34 @@ import { tr } from "@/i18n/text";
 
 /** Lo que va diciendo la pantalla de carga, como en un juego, mientras se arma la oficina. */
 const TIPS = [
-  tr("Encendiendo los robots…"),
-  tr("Calibrando los hologramas…"),
+  tr("Prendiendo las luces…"),
+  tr("Subiendo las persianas…"),
+  tr("Haciendo el café…"),
+  tr("Ordenando el archivador…"),
   tr("Acomodando el pizarrón…"),
-  tr("Cargando las baterías…"),
-  tr("Despertando al dron…"),
-  tr("Limpiando la mesa holográfica…"),
+  tr("Regando las plantas…"),
 ];
 
 const CSS = `
-@keyframes oficina-load-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-@keyframes oficina-load-cell { 0%, 100% { opacity: .15; } 30%, 60% { opacity: 1; } }
-@keyframes oficina-load-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-.oficina-load-bob { animation: oficina-load-bob 1.4s ease-in-out infinite; }
-.oficina-load-cell { animation: oficina-load-cell 1.6s steps(1) infinite; }
-.oficina-load-blink { animation: oficina-load-blink 1s steps(1) infinite; }
-@media (prefers-reduced-motion: reduce) { .oficina-load-bob, .oficina-load-cell, .oficina-load-blink { animation: none; } }
+@keyframes oficina-load-walk { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes oficina-load-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes oficina-load-dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.oficina-load-walk { animation: oficina-load-walk .9s ease-in-out infinite; }
+.oficina-load-bar { animation: oficina-load-bar 1.6s cubic-bezier(.4, 0, .2, 1) infinite; }
+.oficina-load-dot { animation: oficina-load-dot 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .oficina-load-walk, .oficina-load-bar, .oficina-load-dot { animation: none; } }
 `;
 
-const CELLS = 16;
-
 /**
- * La pantalla de carga de la Oficina: los robots flotando sobre un piso holográfico, una barra de bloques que se va
- * llenando y un mensaje que cambia. `waiting`: la sesión recién se lanzó y todavía no escribió su estado.
+ * La pantalla de carga de la Oficina, de día como la escena: el equipo (las mismas personas, vestidas como en la
+ * sala) parado sobre un piso de baldosas claras, una barra que avanza y un mensaje que cambia. `waiting`: la sesión
+ * recién se lanzó y todavía no escribió su estado.
  *
  * `glass`: va encima del juego (que se ve borroso detrás), con fondo translúcido; por ejemplo mientras se aplica lo que
  * elegiste en «Cómo seguir». `tips`: otros mensajes en vez de los de abrir la oficina.
  */
 export function Cargando({ label, waiting = false, glass = false, tips = TIPS }: { label?: string; waiting?: boolean; glass?: boolean; tips?: string[] }) {
-  // Un equipo de muestra (el de la demo) solo para dibujar sus robots
+  // Un equipo de muestra (el de la demo) solo para dibujar a sus personas
   const world = useMemo(() => createWorld(demoRun().run), []);
   const roles = useMemo(() => [...new Set(world.actors.map((a) => a.role))].slice(0, 5), [world]);
   const [tip, setTip] = useState(0);
@@ -51,48 +50,53 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
     <div
       role="status"
       aria-live="polite"
-      className="relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden"
+      className="oficina-dia relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden"
       style={{
-        background: glass
-          ? "radial-gradient(ellipse at 50% 60%, rgba(13,34,48,0.55) 0%, rgba(255, 255, 255,0.7) 60%, rgba(2,4,7,0.8) 100%)"
-          : "radial-gradient(ellipse at 50% 60%, #0d2230 0%, #05090f 60%, #020407 100%)",
-        backdropFilter: glass ? "blur(6px)" : undefined,
+        background: glass ? "rgba(236, 242, 251, 0.72)" : "radial-gradient(ellipse at 50% 38%, #ffffff 0%, #eef3fa 45%, #dde6f2 100%)",
+        backdropFilter: glass ? "blur(8px)" : undefined,
         color: HOLO.text,
       }}
     >
       <style>{CSS}</style>
-      {/* Líneas de barrido, como los hologramas */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "repeating-linear-gradient(0deg, rgba(47, 111, 237,0.04) 0 1px, transparent 1px 3px)" }} />
-
-      <div className="font-mono text-3xl font-bold tracking-[0.35em]" style={{ textShadow: "0 0 10px rgba(47, 111, 237,.8), 0 0 24px rgba(47, 111, 237,.35)" }}>
-        OFICINA
+      <div className="flex flex-col items-center gap-1">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.4em]" style={{ color: HOLO.muted }}>
+          opensoma
+        </span>
+        <span className="text-[30px] font-semibold tracking-[0.18em]" style={{ color: "#1c2540" }}>
+          {tr("OFICINA")}
+        </span>
       </div>
 
-      {/* Los robots flotando sobre el piso holográfico */}
-      <div className="relative flex items-end gap-5 px-6 pb-3">
-        {roles.map((r, i) => (
-          <div key={r} className="oficina-load-bob" style={{ animationDelay: `${i * 0.18}s` }}>
-            <AgentAvatar world={world} role={r} size={64} />
-          </div>
-        ))}
+      {/* El equipo, parado sobre un piso de baldosas claras */}
+      <div className="relative flex items-end gap-4 px-8 pb-4">
         <div
           aria-hidden
-          className="absolute inset-x-0 bottom-0 h-3 rounded-[50%]"
-          style={{ background: "radial-gradient(ellipse, rgba(47, 111, 237,.45), transparent 70%)", filter: "blur(2px)" }}
+          className="absolute inset-x-0 bottom-0 h-9 rounded-[50%]"
+          style={{
+            background: "repeating-linear-gradient(90deg, rgba(120,140,172,.18) 0 1px, transparent 1px 22px), linear-gradient(180deg, #f6f8fc, #e3e9f2)",
+            boxShadow: "inset 0 -2px 0 #ccd5e2, 0 8px 20px rgba(30, 50, 100, .12)",
+          }}
         />
-      </div>
-
-      {/* La barra de bloques, como la de un juego */}
-      <div className="flex gap-1 rounded p-1.5" style={{ border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(47, 111, 237,.25)" }}>
-        {Array.from({ length: CELLS }, (_, i) => (
-          <span key={i} className="oficina-load-cell block h-4 w-3" style={{ background: "#2f6fed", animationDelay: `${(i / CELLS) * 1.6}s`, boxShadow: "0 0 6px #2f6fed" }} />
+        {roles.map((r, i) => (
+          <div key={r} className="oficina-load-walk relative" style={{ animationDelay: `${i * 0.18}s` }}>
+            <AgentAvatar world={world} role={r} size={68} />
+          </div>
         ))}
       </div>
 
-      <div className="flex flex-col items-center gap-1 font-mono">
-        <div className="text-sm font-bold uppercase tracking-widest">
+      {/* La barra: una pista clara con un tramo azul que la recorre */}
+      <div className="relative h-2 w-64 overflow-hidden rounded-full" style={{ background: "#d6e0ee", boxShadow: "inset 0 1px 2px rgba(30,50,100,.12)" }} aria-hidden>
+        <span className="oficina-load-bar absolute inset-y-0 left-0 block w-2/5 rounded-full" style={{ background: "linear-gradient(90deg, #2f6fed, #5aa2ff)" }} />
+      </div>
+
+      <div className="flex flex-col items-center gap-1">
+        <div className="flex items-center gap-1 text-sm font-semibold" style={{ color: "#1c2540" }}>
           {title}
-          <span className="oficina-load-blink">_</span>
+          {[0, 1, 2].map((k) => (
+            <span key={k} className="oficina-load-dot" style={{ animationDelay: `${k * 0.2}s` }} aria-hidden>
+              .
+            </span>
+          ))}
         </div>
         <div className="text-xs" style={{ color: HOLO.muted }}>
           {tips[tip % tips.length]}

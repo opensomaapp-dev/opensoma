@@ -8,7 +8,7 @@ export function VerEnLaOficina({ runId }: { runId: string }) {
     <Link
       href={`/office?run=${encodeURIComponent(runId)}`}
       className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover"
-      title={tr("El equipo de esta sesión trabajando como robots")}
+      title={tr("El equipo de esta sesión trabajando en una oficina")}
     >
       <Building2 size={16} aria-hidden /> {tr("Ver en la Oficina")}
     </Link>

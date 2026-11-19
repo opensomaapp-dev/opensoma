@@ -450,7 +450,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     <div className="flex h-full min-h-0 flex-col">
       {/* Una sola barra arriba: el resto de la pantalla es la oficina */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
-        <h1 className="flex items-center gap-1.5 text-ui font-semibold text-ink" title={tr("Tu equipo de agentes trabajando como en una oficina. Tocá un robot (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.")}>
+        <h1 className="flex items-center gap-1.5 text-ui font-semibold text-ink" title={tr("Tu equipo de agentes trabajando como en una oficina. Tocá un agente (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.")}>
           <Building2 size={16} className="text-accent" aria-hidden /> {tr("Oficina")}
         </h1>
         {/* Con el proyecto en varias PCs: volver al edificio (todas las oficinas a la vez) */}

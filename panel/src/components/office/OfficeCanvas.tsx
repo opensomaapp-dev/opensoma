@@ -326,7 +326,7 @@ export function OfficeCanvas({
               color: x.tone === "bad" ? "#ffd9d9" : "#8a5a0b",
               boxShadow: `0 0 14px ${x.tone === "bad" ? "rgba(255,107,107,.4)" : "rgba(183, 121, 31,.4)"}`,
             }}
-            title={tr("Ir a ese robot")}
+            title={tr("Ir a ese agente")}
           >
             {x.text}
             <ArrowRight size={14} aria-hidden style={{ transform: "rotate(var(--ang, 0rad))" }} />

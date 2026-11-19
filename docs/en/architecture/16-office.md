@@ -63,7 +63,7 @@ even `@/…`): it is copied as is to the phone.
 |---------|----------|
 | `OfficePage.tsx` | The **Oficina** (Office) screen: the game full screen with a bar at the top (session; live, replay or demo); what you touch, the session and the diary open in windows on top |
 | `OfficeCanvas.tsx` | The animated canvas |
-| `Loading.tsx` | The loading screen, like a game's; if the session was just launched, it says it is starting |
+| `Loading.tsx` | The loading screen, like a game's and daytime like the scene: the team (the same people) on a light floor, a moving bar and office messages («Making the coffee…»); if the session was just launched, it says it is starting. The phone's is `mobile/app/src/office/loading.tsx`, with simple figures |
 | `NewSession.tsx` | The «Nueva sesión» (New session) screen (on its own if the project has no sessions; otherwise, with ＋ Nueva sesión): Sessions' form (`NewRunForm`), with the team resting behind |
 | `NextSteps.tsx` | The «Cómo seguir» bar and window and the final report: the same components as the session's screen |
 | `Console.tsx` | The Office's console: the live activity, the questions between agents and the send-backs (`ActivityFeed`, `ExchangesList`); it minimizes to a pill |

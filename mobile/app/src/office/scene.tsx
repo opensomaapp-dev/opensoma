@@ -370,7 +370,7 @@ export default function Escena({
               border: '1px solid rgba(110,160,255,0.55)',
               background: ui.mode === 'accion' ? 'rgba(110,160,255,0.2)' : 'rgba(4,10,16,0.8)',
             }}>
-            {ui.mode === 'accion' ? `◎ Siguiendo la acción${ui.who ? ` · ${ui.who}` : ''}` : ui.mode === 'robot' ? `◎ Siguiendo a ${ui.who ?? 'un robot'}` : '◎ Seguir la acción'}
+            {ui.mode === 'accion' ? `◎ Siguiendo la acción${ui.who ? ` · ${ui.who}` : ''}` : ui.mode === 'robot' ? `◎ Siguiendo a ${ui.who ?? 'un agente'}` : '◎ Seguir la acción'}
           </button>
         </div>
       ) : null}

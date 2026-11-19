@@ -61,7 +61,7 @@ Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina)
 |---------|----------|
 | `OfficePage.tsx` | La pantalla **Oficina**: el juego a pantalla completa con una barra arriba (sesión; en vivo, repetir o demo); lo que tocás, la sesión y el diario se abren en ventanas encima |
 | `OfficeCanvas.tsx` | El lienzo animado |
-| `Loading.tsx` | La pantalla de carga, como la de un juego; si la sesión recién se lanzó, dice que está arrancando |
+| `Loading.tsx` | La pantalla de carga, como la de un juego y de día como la escena: el equipo (las mismas personas) sobre un piso claro, una barra que avanza y mensajes de oficina («Haciendo el café…»); si la sesión recién se lanzó, dice que está arrancando. La del celular es `mobile/app/src/office/loading.tsx`, con figuritas simples |
 | `NewSession.tsx` | La pantalla de «Nueva sesión» (sola si el proyecto no tiene sesiones; si no, con ＋ Nueva sesión): el formulario de Sesiones (`NewRunForm`), con el equipo descansando atrás |
 | `NextSteps.tsx` | La barra y la ventana de «Cómo seguir» y el informe final: los mismos componentes de la pantalla de la sesión |
 | `Console.tsx` | La consola de la Oficina: la actividad en vivo, las consultas entre agentes y las devoluciones (`ActivityFeed`, `ExchangesList`); se minimiza a una pastilla |
