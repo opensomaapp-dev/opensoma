@@ -12,8 +12,8 @@ aparte ([guía 15](../guia/15-instalar-en-linux.md), paso 4).
 Es la misma configuración que el [instalador de Windows](instalador-windows.md) (`desktop/package.json`, sección
 `build`), con los destinos de Linux.
 
-> **Estado:** la configuración está lista, pero el primer armado en Linux todavía no se probó. La primera vez,
-> seguí también la sección 6 (probarlo) y anotá lo que falle.
+> **Estado:** el `.deb` ya se armó, se instaló en Ubuntu y abre proyectos. Si algo falla, anotalo en la sección 7
+> (problemas frecuentes).
 
 ## 1. Se arma en Linux
 
@@ -122,14 +122,14 @@ Qué hace `npm run dist:linux`: sección 5, punto 2.
 ### Paso 6 — Llevar los instaladores a Windows
 
 ```bash
-mkdir -p /mnt/d/Workspaces/instaladores-linux
+mkdir -p /mnt/d/instaladores-linux
 ```
 
 ```bash
-cp ~/opensoma/desktop/dist/*.deb ~/opensoma/desktop/dist/*.AppImage /mnt/d/Workspaces/instaladores-linux/
+cp ~/opensoma/desktop/dist/*.deb ~/opensoma/desktop/dist/*.AppImage /mnt/d/instaladores-linux/
 ```
 
-Quedan en `D:\Workspaces\instaladores-linux`, listos para copiar a la PC con Ubuntu. Van **fuera** de
+Quedan en `D:\instaladores-linux`, listos para copiar a la PC con Ubuntu. Van **fuera** de
 `D:\Workspaces\opensoma` a propósito: el armado del instalador de Windows vuelve a crear `desktop\dist`.
 
 ### Paso 7 — Una prueba rápida sin otra PC (opcional)
@@ -275,7 +275,6 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
 
 ## 8. Pendiente
 
-- **El primer armado y la prueba en Ubuntu** (sección 6).
 - **Firma y repositorio de paquetes:** hoy el `.deb` se reparte como archivo; no hay un repositorio `apt`.
 - **ARM (arm64):** solo x64 por ahora.
 - **Actualizaciones automáticas:** todavía no; se instala la versión nueva encima.
