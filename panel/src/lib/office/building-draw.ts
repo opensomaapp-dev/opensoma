@@ -39,14 +39,8 @@ const CYAN = "47, 111, 237";
 const AMBER = "246, 201, 69";
 
 // ── El paisaje ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-// El edificio está en un parque, visto desde arriba: el césped hasta donde alcanza la vista, la calle del frente con
-// sus autos, la del costado, senderos, y árboles alrededor. Todo dibujado con código, en el piso de la vereda.
-
-/** Un número fijo entre 0 y 1 para cada `n` (así los árboles caen siempre en el mismo lugar). */
-const fixed = (n: number) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
+// El edificio está en su manzana, visto desde arriba: el asfalto alrededor, la vereda de esquinas redondeadas, las
+// sendas peatonales y unos canteros de césped con árboles. Todo dibujado con código, en el piso de la vereda.
 
 function quad(ctx: Ctx, a: BuildingAtlas, x0: number, y0: number, x1: number, y1: number, z: number, color: string) {
   path(ctx, [project(a, { x: x0, y: y0, z }), project(a, { x: x1, y: y0, z }), project(a, { x: x1, y: y1, z }), project(a, { x: x0, y: y1, z })]);
@@ -80,7 +74,7 @@ function tree(ctx: Ctx, a: BuildingAtlas, x: number, y: number, z: number, size:
     ["#4f9d5a", "#69b56c", "#8acb82"],
     ["#3f8f58", "#58a868", "#7cc07c"],
     ["#5aa552", "#78bd62", "#9bd17c"],
-  ][tone % 3];
+  ][((Math.round(tone) % 3) + 3) % 3];
   for (const [dx, dy, r, c] of [
     [0, -13, 8.5, 0],
     [-4, -17, 6.5, 1],
@@ -94,77 +88,115 @@ function tree(ctx: Ctx, a: BuildingAtlas, x: number, y: number, z: number, size:
   }
 }
 
-/** El parque y las calles alrededor del edificio (va antes que el edificio: lo que queda detrás, lo tapa). */
+/** Un pino: tres copas en punta, una sobre otra. */
+function pine(ctx: Ctx, a: BuildingAtlas, x: number, y: number, z: number, size: number) {
+  const p = project(a, { x, y, z });
+  ctx.fillStyle = "rgba(40, 70, 50, 0.18)";
+  ctx.beginPath();
+  ctx.ellipse(p.x + 1.5 * size, p.y + 1, 7 * size, 3.5 * size, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7a5a40";
+  ctx.fillRect(p.x - size, p.y - 5 * size, 2 * size, 5 * size);
+  [
+    [7.5, 4, 13, "#3f8a3a"],
+    [6, 9, 18, "#4a9a42"],
+    [4.5, 14, 23, "#5aa94e"],
+  ].forEach(([half, base, tip, color]) => {
+    ctx.fillStyle = color as string;
+    ctx.beginPath();
+    ctx.moveTo(p.x - (half as number) * size, p.y - (base as number) * size);
+    ctx.lineTo(p.x + (half as number) * size, p.y - (base as number) * size);
+    ctx.lineTo(p.x, p.y - (tip as number) * size);
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
+/** Un rectángulo del piso con las esquinas redondeadas (en el modelo), ya proyectado. */
+function roundedBlock(a: BuildingAtlas, x0: number, y0: number, x1: number, y1: number, r: number, z: number): Point[] {
+  const pts: Point[] = [];
+  const corner = (cx: number, cy: number, from: number) => {
+    for (let k = 0; k <= 8; k++) {
+      const ang = from + (k / 8) * (Math.PI / 2);
+      pts.push(project(a, { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r, z }));
+    }
+  };
+  corner(x1 - r, y1 - r, 0);
+  corner(x0 + r, y1 - r, Math.PI / 2);
+  corner(x0 + r, y0 + r, Math.PI);
+  corner(x1 - r, y0 + r, Math.PI * 1.5);
+  return pts;
+}
+
+/**
+ * La manzana del edificio (va antes que el edificio: lo que queda detrás, lo tapa): el asfalto alrededor, la vereda con
+ * las esquinas redondeadas y su cordón, las sendas peatonales, unos canteros de césped con árboles en las esquinas y
+ * una isla verde con pinos adelante. Chico a propósito: el edificio es lo que se mira.
+ */
 function drawLandscape(ctx: Ctx, a: BuildingAtlas, t: number) {
   const m = a.medidas;
   const z = groundZ(a);
   const F = 400;
-  // El césped, con franjas apenas marcadas (como recién cortado)
-  quad(ctx, a, -F, -F, F, F, z, "#cfe6bd");
-  for (let k = -24; k < 24; k += 2) quad(ctx, a, -F, k * 9, F, k * 9 + 9, z, "rgba(255, 255, 255, 0.07)");
-  // La calle del frente y la del costado derecho: el asfalto, sus cordones y la línea del medio
-  const front = -m.fondo / 2 - 15.5;
-  const side = m.ancho / 2 + 6;
-  const [W, K] = [5.2, 0.5];
-  quad(ctx, a, -F, front - W - K, F, front + K, z, "#e3e7ee");
-  quad(ctx, a, side - K, -F, side + W + K, F, z, "#e3e7ee");
-  quad(ctx, a, -F, front - W, F, front, z, "#aeb6c4");
-  quad(ctx, a, side, -F, side + W, F, z, "#aeb6c4");
-  for (let x = -F; x < F; x += 4) if (x < side - 1 || x > side + W + 1) quad(ctx, a, x, front - W / 2 - 0.08, x + 2, front - W / 2 + 0.08, z, "rgba(255, 255, 255, 0.9)");
-  for (let y = -F; y < F; y += 4) if (y > front + 1 || y < front - W - 1) quad(ctx, a, side + W / 2 - 0.08, y, side + W / 2 + 0.08, y + 2, z, "rgba(255, 255, 255, 0.9)");
-  // La senda peatonal frente a la entrada, y el sendero que va de la vereda a la calle
-  const ex = m.hall / 2 + (m.ancho - m.hall) / 4;
-  quad(ctx, a, ex - 1.2, front, ex + 1.2, -m.fondo / 2 - 10.5, z, "#e9dcc6");
-  for (let k = 0; k < 6; k++) quad(ctx, a, ex - 1.4, front - 0.5 - k * 0.8, ex + 1.4, front - 0.9 - k * 0.8, z, "rgba(255, 255, 255, 0.92)");
-  // Un sendero que rodea el edificio por atrás y un estanque
-  quad(ctx, a, -m.ancho / 2 - 7, m.fondo / 2 + 4, m.ancho / 2 + 3, m.fondo / 2 + 5.2, z, "#e9dcc6");
-  quad(ctx, a, -m.ancho / 2 - 8.2, -m.fondo / 2 - 9, -m.ancho / 2 - 7, m.fondo / 2 + 5.2, z, "#e9dcc6");
-  const pond = project(a, { x: -m.ancho / 2 - 14, y: 1, z });
-  ctx.fillStyle = "#bfd8ee";
-  ctx.beginPath();
-  ctx.ellipse(pond.x, pond.y, 46, 20, -0.12, 0, Math.PI * 2);
+  // El asfalto, hasta donde alcanza la vista
+  quad(ctx, a, -F, -F, F, F, z, "#9b9895");
+  // La manzana: el cordón y la vereda
+  const [x0, x1] = [-m.ancho / 2 - 7, m.ancho / 2 + 7];
+  const [y0, y1] = [-m.fondo / 2 - 14.5, m.fondo / 2 + 6];
+  path(ctx, roundedBlock(a, x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5, 5, z));
+  ctx.fillStyle = "#ece9e1";
   ctx.fill();
-  ctx.fillStyle = "#a9cdf0";
-  ctx.beginPath();
-  ctx.ellipse(pond.x + 2, pond.y + 1, 40, 16, -0.12, 0, Math.PI * 2);
+  path(ctx, roundedBlock(a, x0, y0, x1, y1, 4.5, z));
+  ctx.fillStyle = "#d3d0c7";
   ctx.fill();
-  ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + 0.3 * Math.sin(t / 900)})`;
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.ellipse(pond.x - 6, pond.y - 2, 12 + 2 * Math.sin(t / 1300), 4, -0.12, 0, Math.PI * 2);
-  ctx.stroke();
-  // Los autos de la calle del frente (dos manos) y uno por la del costado
-  const cars: [number, string, string, string][] = [
-    [0, "#f4f6fb", "#d5dbe6", "#c2cad8"],
-    [0.37, "#2f6fed", "#2459c4", "#1d4aa6"],
-    [0.71, "#f2b233", "#d39a22", "#b8841a"],
+  // Las sendas peatonales: una en cada calle, cerca de las esquinas
+  const stripes = (cx: number, cy: number, alongX: boolean) => {
+    for (let k = -3; k <= 3; k++) {
+      if (alongX) quad(ctx, a, cx + k * 1.3 - 0.4, cy - 2.6, cx + k * 1.3 + 0.4, cy + 2.6, z, "#f1efea");
+      else quad(ctx, a, cx - 2.6, cy + k * 1.3 - 0.4, cx + 2.6, cy + k * 1.3 + 0.4, z, "#f1efea");
+    }
+  };
+  stripes(x1 - 8, y0 - 4.2, true);
+  stripes(x0 + 8, y1 + 4.2, true);
+  stripes(x0 - 4.2, y0 + 8, false);
+  stripes(x1 + 4.2, y1 - 8, false);
+  // Un auto que pasa por la calle del frente, cada tanto
+  const u = ((t / 14000) % 1) * 2 - 1;
+  const cx = u * 75;
+  box(ctx, a, cx, y0 - 5.2, z, 2.3, 1.15, 0.5, "#f4f6fb", "#d5dbe6", "#c2cad8");
+  box(ctx, a, cx + 0.45, y0 - 5.08, z + 0.5, 1.2, 0.9, 0.4, "#e8eefa", "#9fc0ee", "#86abdf");
+  // Los canteros de césped (con su borde), en las esquinas de la manzana y a los costados de la entrada
+  const lawn = (lx0: number, ly0: number, lx1: number, ly1: number) => {
+    quad(ctx, a, lx0 - 0.25, ly0 - 0.25, lx1 + 0.25, ly1 + 0.25, z, "#e6e3da");
+    quad(ctx, a, lx0, ly0, lx1, ly1, z, "#5aa63c");
+    quad(ctx, a, lx0, ly0, lx1, (ly0 + ly1) / 2, z, "rgba(255, 255, 255, 0.06)");
+  };
+  const lawns: [number, number, number, number][] = [
+    [x0 + 1.2, y1 - 4.6, x0 + 6.2, y1 - 1.2],
+    [x1 - 6.2, y1 - 4.6, x1 - 1.2, y1 - 1.2],
+    [x0 + 1.2, m.fondo / 2 - 6, x0 + 4.4, m.fondo / 2 - 1],
+    [x1 - 5.4, -m.fondo / 2 - 12.8, x1 - 1.2, -m.fondo / 2 - 8.6],
   ];
-  cars.forEach(([phase, top, fr, sd], i) => {
-    const dir = i % 2 ? -1 : 1;
-    const u = (((t / 16000) * (0.8 + i * 0.15) + phase) % 1) * 2 - 1;
-    const x = dir * u * 70;
-    const y = front - (dir > 0 ? 1.6 : 3.9);
-    box(ctx, a, x, y, z, 2.3, 1.15, 0.5, top, fr, sd);
-    box(ctx, a, x + 0.45, y + 0.12, z + 0.5, 1.2, 0.9, 0.4, "#e8eefa", "#9fc0ee", "#86abdf");
-  });
-  // Los árboles: una hilera a lo largo de las calles y unos bosquecitos en el parque (los de atrás, primero)
-  const trees: [number, number, number, number][] = [];
-  for (let k = 0; k < 26; k++) {
-    trees.push([-62 + k * 5.2, front + 2.2, 0.85 + fixed(k) * 0.3, k]);
-    trees.push([-60 + k * 5.2, front - W - 2.4, 0.9 + fixed(k + 40) * 0.35, k + 1]);
-    trees.push([side + W + 2.4, -58 + k * 5.2, 0.9 + fixed(k + 80) * 0.3, k + 2]);
+  // (los de atrás primero: el edificio tapa lo que le queda detrás)
+  for (const l of lawns) lawn(...l);
+  for (const [lx0, ly0, lx1, ly1] of [...lawns].sort((p, q) => q[3] - q[2] - (p[3] - p[2]))) {
+    tree(ctx, a, lx0 + (lx1 - lx0) * 0.3, ly0 + (ly1 - ly0) * 0.62, z, 1.05, Math.round(lx0 + ly0));
+    tree(ctx, a, lx0 + (lx1 - lx0) * 0.72, ly0 + (ly1 - ly0) * 0.38, z, 0.95, Math.round(lx1 + ly1));
   }
-  for (let k = 0; k < 46; k++) {
-    const x = -70 + fixed(k * 3 + 1) * 150;
-    const y = -64 + fixed(k * 3 + 2) * 130;
-    // (ni sobre el edificio y su vereda, ni sobre las calles o el estanque)
-    const onLot = x > -m.ancho / 2 - 9 && x < m.ancho / 2 + 5 && y > -m.fondo / 2 - 12 && y < m.fondo / 2 + 6;
-    const onRoad = (y < front + 2 && y > front - W - 2) || (x > side - 2 && x < side + W + 2);
-    const onPond = Math.hypot(x - (-m.ancho / 2 - 14), (y - 1) * 1.6) < 9;
-    if (!onLot && !onRoad && !onPond) trees.push([x, y, 0.9 + fixed(k + 7) * 0.5, k]);
-  }
-  trees.sort((p, q) => q[1] - q[0] - (p[1] - p[0]));
-  for (const [x, y, size, tone] of trees) tree(ctx, a, x, y, z, size, tone);
+  // La isla verde de adelante, del otro lado de la calle, con sus pinos
+  const iy = y0 - 11.5;
+  path(ctx, roundedBlock(a, -9, iy - 5, 9, iy + 1.6, 3, z));
+  ctx.fillStyle = "#e6e3da";
+  ctx.fill();
+  path(ctx, roundedBlock(a, -8.6, iy - 4.6, 8.6, iy + 1.2, 2.7, z));
+  ctx.fillStyle = "#5aa63c";
+  ctx.fill();
+  for (const [px, py, size] of [
+    [-5.5, iy - 0.6, 1.7],
+    [-2.6, iy - 2.6, 1.5],
+    [3.2, iy - 0.4, 1.6],
+    [5.6, iy - 2.8, 1.8],
+  ])
+    pine(ctx, a, px, py, z, size);
 }
 
 /** La sala de una oficina ya dibujada: su lienzo, dónde quedó la baldosa (0, 0) y con cuántos píxeles por píxel del juego. */

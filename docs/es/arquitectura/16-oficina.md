@@ -182,10 +182,10 @@ node src/lib/office/art/building.mjs
 vigilantes), la torre de comunicaciones, el radar con su pantalla, el radomo, el plato y las balizas, con todo lo que
 los animaba. La **terraza** (`terraza_verde` en `edificio.py`) es la de un edificio moderno: en un ala, un jardín
 (césped, canteros con árboles, un deck de madera con bancos y una sombrilla); en la otra, paneles solares; sobre el
-hall, dos lucernarios; y al fondo, los equipos de aire. Alrededor va el **paisaje** (`drawLandscape` en
-`building-draw.ts`, dibujado con código antes que el edificio): césped hasta donde alcanza la vista, la calle del
-frente con autos que pasan y la del costado, una senda peatonal frente a la entrada, senderos, un estanque y árboles
-(los mismos cada vez: salen de una cuenta fija, no del azar). Lo que sigue describe cosas de la terraza de antes
+hall, dos lucernarios; y al fondo, los equipos de aire. Alrededor va su **manzana** (`drawLandscape` en
+`building-draw.ts`, dibujada con código antes que el edificio), chica a propósito: el asfalto, la vereda de esquinas
+redondeadas con su cordón, las sendas peatonales, unos canteros de césped con árboles en las esquinas, una isla verde
+con pinos del otro lado de la calle y un auto que pasa cada tanto. Lo que sigue describe cosas de la terraza de antes
 (drones, radar) que ya no están.
 
 **El edificio es de día**, como la oficina: el modelo se armó primero de noche y sus colores se pasan a los de día en
