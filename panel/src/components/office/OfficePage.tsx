@@ -705,7 +705,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                     </button>
                   </span>
                 ) : (
-                  <span className="oficina-holo-glow">{tr("Lanzando {id}: va a buscar el cubo y lo sube a su piso…", { id: errand!.front })}</span>
+                  <span className="oficina-holo-glow">{tr("Lanzando {id}: va a buscar la carpeta y la sube a su piso…", { id: errand!.front })}</span>
                 )}
               </div>
             </HoloFrame>

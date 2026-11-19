@@ -153,7 +153,7 @@ Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo apa
 reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
 
 **El edificio.** Arriba de **Pisos** el proyecto se ve como un edificio: cada PC es un piso (esta es el 1). En cada
-piso están los robots de su equipo: los que trabajan flotan frente a su pantalla, los demás descansan. Si un piso late
+piso están los agentes de su equipo: los que trabajan flotan frente a su pantalla, los demás descansan. Si un piso late
 en ámbar, está esperando a una persona; si está apagado, esa PC no está conectada. Al costado ves su sesión, cuánto
 avanzó y qué tarea del proyecto tiene tomada. Tocá un piso para entrar a su sesión. La planta baja es el tablero del
 proyecto.
@@ -245,7 +245,7 @@ En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y d
 
 También se pide **desde el juego**: en la Oficina, el botón **Pedidos entre oficinas**; y si entraste a mirar la
 oficina de otra PC, **Pedirle algo a esta oficina**. En el edificio, cuando un pedido se responde, la persona de esa
-oficina cruza de piso por el ascensor con el cubo, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
+oficina cruza de piso por el ascensor con la carpeta, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
 tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
 los pedidos que le llegan, sin esperar a una persona; lo que no sabe queda para vos, y la respuesta avisa que no la
 revisó nadie. Desde el **celular** hacés lo mismo sin volver a la PC: te llega el aviso cuando un agente pregunta, cuando otra
@@ -301,9 +301,9 @@ en ámbar y las que no están conectadas quedan a oscuras.
 
 - **Pasá el puntero por una oficina** para ver de quién es, cuántos trabajan y qué frente tiene.
 - **Tocá una oficina** para entrar: la tuya es tu Oficina de siempre; la de otra PC se puede mirar.
-- **En la planta baja están los frentes del proyecto**, un cubo por cada uno (si son muchos se apilan, con los que se pueden empezar arriba). Los encendidos se pueden empezar: tocá
+- **En la planta baja están los frentes del proyecto**, una carpeta por cada uno (si son muchos se apilan, con los que se pueden empezar arriba). Los encendidos se pueden empezar: tocá
   uno y apretá **Lanzar sesión** (si tenés más de un equipo, elegí con cuál). Vas a ver a la persona de tu PC bajar
-  por el ascensor, levantar el cubo y subirlo a su piso; cuando llega, entrás sola a tu oficina con la sesión ya
+  por el ascensor, levantar la carpeta y subirlo a su piso; cuando llega, entrás sola a tu oficina con la sesión ya
   trabajando. Los apagados esperan a otro frente. Con **Con más detalle…** escribís la orden antes de lanzar.
 - **Edificio** (arriba) vuelve al edificio desde cualquier oficina.
 
@@ -317,7 +317,7 @@ se toman y se lanzan desde la PC.
 
 Si el proyecto está en dos o más PCs, arriba de todo aparece **el edificio del juego**, el mismo de la Oficina de la
 PC: cada PC es una oficina con su equipo adentro y su nombre encima, y en la vereda están los frentes del proyecto
-como cubos. Tocá una oficina para pasar a esa PC (si es la que ya estás mirando, abre su Oficina) y tocá un cubo para
+como carpetas. Tocá una oficina para pasar a esa PC (si es la que ya estás mirando, abre su Oficina) y tocá una carpeta para
 ver ese frente. Con un dedo lo movés y con dos lo acercás.
 
 ### El cifrado
@@ -342,7 +342,7 @@ transporta sin poder leerlo. No hay que hacer nada: se activa solo.
 1. Antes: opensoma abierto y con la cuenta iniciada en todas las PCs (parte 2), y en cada una un proyecto.
 2. En la **PC 2**: lanzá una sesión (Sesiones → Nueva sesión) con una orden corta.
 3. En la **PC 1**: mostrá **Inicio → Otros pisos**: la PC 2 aparece con «1 trabajando» y el avance de la sesión.
-4. Tocá la sesión: se abre la **Oficina** de la PC 2 con **Solo mirar**. Se ven los robots trabajando, el pizarrón, las
+4. Tocá la sesión: se abre la **Oficina** de la PC 2 con **Solo mirar**. Se ven los agentes trabajando, el pizarrón, las
    pantallas y, al terminar, el fin de nivel.
 5. En la Oficina de otro piso se mira: no aparecen «Cómo seguir», la consola de acciones, el chat ni «Nueva sesión».
    Para aprobar la sesión de la PC 2 desde la PC 1: **Pisos → Aprobar** en esa sesión. También se aprueba en la PC 2

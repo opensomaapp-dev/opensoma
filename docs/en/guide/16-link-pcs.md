@@ -160,7 +160,7 @@ If the project has no remote repository (on GitHub, for example), only this PC s
 recognise it on another. And if a PC says it has an earlier opensoma version, update it.
 
 **The building.** At the top of **Pisos** the project is shown as a building: each PC is a floor (this one is 1). Each
-floor has its team's robots: the ones working float in front of their screen, the rest are resting. If a floor pulses
+floor has its team's agents: the ones working float in front of their screen, the rest are resting. If a floor pulses
 in amber, it is waiting for a person; if it is dark, that PC is not connected. On the side you see its session, how far
 it got and which project task it has taken. Click a floor to enter its session. The ground floor is the project board.
 
@@ -261,7 +261,7 @@ is waiting for and where the answer came from.
 
 You can also ask **from the game**: in the Office, the **Pedidos entre oficinas** button; and if you entered another
 PC's office, **Pedirle algo a esta oficina**. In the building, when a request is answered, that office's person
-crosses floors through the lift with the cube, hands it over and comes back. With **Esta oficina contesta sola lo que
+crosses floors through the lift with the folder, hands it over and comes back. With **Esta oficina contesta sola lo que
 ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
 what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; what it
 does not know is left for you, and the answer says nobody reviewed it. From the **phone** you do the same without
@@ -319,9 +319,9 @@ not connected stay dark.
 
 - **Hover an office** to see whose it is, how many are working and which front it has.
 - **Click an office** to go in: yours is your usual Office; another PC's can be watched.
-- **The project's fronts are on the ground floor**, one cube each (if there are many they are stacked, with the ones that can start on top). The lit ones can start: click one and press
+- **The project's fronts are on the ground floor**, one folder each (if there are many they are stacked, with the ones that can start on top). The lit ones can start: click one and press
   **Lanzar sesión** (Launch session; if you have more than one team, choose which). You will see your PC's person come
-  down in the elevator, pick up the cube and take it up to its floor; when it arrives, you enter your office on your
+  down in the elevator, pick up the folder and take it up to its floor; when it arrives, you enter your office on your
   own with the session already working. The dark ones wait for another front. With **Con más detalle…** (With more
   detail…) you write the order before launching.
 - **Edificio** (Building, at the top) goes back to the building from any office.
@@ -336,8 +336,8 @@ tasks are taken and launched from the PC.
 
 If the project is on two or more PCs, **the game's building** appears at the very top, the same one as in the PC's
 Office: each PC is an office with its team inside and its name on top, and the project's fronts are on the pavement
-as cubes. Tap an office to switch to that PC (if it is the one you are already watching, it opens its Office) and tap
-a cube to see that front. One finger moves it and two zoom.
+as folders. Tap an office to switch to that PC (if it is the one you are already watching, it opens its Office) and tap
+a folder to see that front. One finger moves it and two zoom.
 
 ### Encryption
 
@@ -362,7 +362,7 @@ without being able to read it. There is nothing to do: it turns on by itself.
 1. Before: opensoma open and with the account signed in on all the PCs (part 2), and a project on each one.
 2. On **PC 2**: launch a session (Sesiones → Nueva sesión, Sessions → New session) with a short order.
 3. On **PC 1**: show **Inicio → Otros pisos**: PC 2 appears with «1 trabajando» and the session's progress.
-4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the robots working, the whiteboard, the
+4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the agents working, the whiteboard, the
    screens and, at the end, the end of level.
 5. In another floor's Office you watch: «Cómo seguir» (How to continue), the actions, the chat and «Nueva sesión» do
    not appear. To approve PC 2's session from PC 1: **Pisos → Aprobar** on that session. It can also be approved on

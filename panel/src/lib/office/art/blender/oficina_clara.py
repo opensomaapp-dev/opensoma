@@ -209,40 +209,6 @@ def silla(raiz, giro=0.0):
     caja("respaldo", (0.44, 0.07, 0.46), (0, -0.25, 0.86), AZUL, raiz, bisel=0.03)
 
 
-def mesa_reunion(raiz):
-    # Una mesa ovalada de madera clara sobre un pie blanco, con cuatro sillas alrededor
-    tapa = cilindro("tapa", 0.5, 0.05, (0, 0, 0.72), MADERA, raiz, lados=48)
-    tapa.scale = (1.9, 1.15, 1)
-    pie = cilindro("pie", 0.16, 0.68, (0, 0, 0.35), BLANCO, raiz)
-    pie.scale = (1.6, 1, 1)
-    cilindro("base", 0.34, 0.03, (0, 0, 0.02), GRIS, raiz).scale = (1.6, 1, 1)
-    for x, y, giro in ((-0.45, -0.86, 0), (0.45, -0.86, 0), (-0.45, 0.86, 180), (0.45, 0.86, 180)):
-        s = R.vacio("silla", (x, y, 0), raiz)
-        s.rotation_euler = (0, 0, g(giro))
-        silla(s)
-    # Lo que quedó de la reunión: una notebook y unos papeles
-    caja("notebook", (0.30, 0.20, 0.015), (-0.30, -0.10, 0.755), GRIS_MEDIO, raiz, giro=12)
-    caja("hoja", (0.20, 0.27, 0.006), (0.34, 0.08, 0.752), BLANCO, raiz, giro=-18)
-
-
-def sillon(raiz):
-    # Mira hacia −Y, con el respaldo atrás y el diván en la punta izquierda (como el de siempre)
-    tela = AZUL_SUAVE
-    almohadon = (0.72, 0.83, 0.98)
-    caja("base", (2.30, 0.98, 0.28), (0, 0, 0.20), tela, raiz, bisel=0.07)
-    caja("divan", (0.98, 0.96, 0.28), (-0.66, -0.92, 0.20), tela, raiz, bisel=0.07)
-    caja("respaldo", (2.30, 0.26, 0.74), (0, 0.44, 0.44), tela, raiz, bisel=0.10)
-    caja("brazo_der", (0.24, 0.98, 0.50), (1.15, 0, 0.32), tela, raiz, bisel=0.09)
-    caja("brazo_izq", (0.24, 1.94, 0.50), (-1.15, -0.47, 0.32), tela, raiz, bisel=0.09)
-    for x in (-0.50, 0.52):
-        caja("asiento", (0.98, 0.70, 0.14), (x, -0.08, 0.40), almohadon, raiz, bisel=0.06)
-        caja("espalda", (0.98, 0.20, 0.44), (x, 0.26, 0.66), almohadon, raiz, bisel=0.08)
-    caja("asiento_divan", (0.76, 0.84, 0.14), (-0.60, -0.90, 0.40), almohadon, raiz, bisel=0.06)
-    caja("almohadon", (0.34, 0.12, 0.30), (0.86, 0.10, 0.62), LIMA, raiz, bisel=0.06, giro=-14)
-    for x, y in ((-1.0, -1.3), (1.05, -0.4), (-1.0, 0.4), (1.05, 0.4)):
-        cilindro("pata", 0.035, 0.07, (x, y, 0.035), GRIS_OSCURO, raiz)
-
-
 def planta(raiz):
     cilindro("maceta", 0.20, 0.36, (0, 0, 0.18), BLANCO, raiz, radio2=0.26)
     cilindro("tierra", 0.24, 0.02, (0, 0, 0.355), (0.42, 0.32, 0.24), raiz)
@@ -269,32 +235,6 @@ def archivero(raiz):
             i += 1
     cilindro("maceta", 0.10, 0.16, (0.62, 0, 1.58), LIMA, raiz, radio2=0.13)
     esfera("mata", (0.34, 0.34, 0.30), (0.62, 0, 1.80), VERDE, raiz)
-
-
-def cafetera(raiz):
-    # La barra del café: un mueble bajo blanco con la máquina y unas tazas
-    caja("mueble", (1.10, 0.56, 0.86), (0, 0, 0.43), BLANCO, raiz, bisel=0.02)
-    caja("mesada", (1.16, 0.60, 0.04), (0, 0, 0.88), MADERA, raiz, bisel=0.012)
-    for x in (-0.27, 0.27):
-        caja("puerta", (0.48, 0.02, 0.70), (x, -0.285, 0.42), GRIS, raiz, bisel=0.01)
-    caja("maquina", (0.34, 0.30, 0.42), (-0.24, 0.04, 1.11), GRIS_OSCURO, raiz, bisel=0.04)
-    caja("frente", (0.26, 0.02, 0.14), (-0.24, -0.115, 1.20), AZUL, raiz, luz=1.0)
-    caja("bandeja", (0.26, 0.12, 0.02), (-0.24, -0.20, 0.91), GRIS_MEDIO, raiz)
-    for x, c in ((0.16, BLANCO), (0.30, NARANJA), (0.42, BLANCO)):
-        cilindro("taza", 0.045, 0.09, (x, -0.06, 0.945), c, raiz)
-
-
-def ascensor(raiz):
-    # Por donde llegan y se van los agentes: una plataforma blanca con tres columnas atrás y un aro arriba, con su luz
-    # (abierto adelante: quien sube se ve). Mismas medidas que el de siempre: `LIFT` en draw.ts
-    cilindro("base", 0.92, 0.10, (0, 0, 0.05), BLANCO, raiz, lados=48)
-    cilindro("piso", 0.78, 0.02, (0, 0, 0.11), AZUL_SUAVE, raiz, lados=48)
-    for ang in (60, 105, 150, 195):
-        x, y = 0.80 * math.cos(g(ang)), 0.80 * math.sin(g(ang))
-        cilindro("columna", 0.05, 2.20, (x, y, 1.20), GRIS, raiz, lados=12)
-    cilindro("aro", 0.92, 0.16, (0, 0, 2.36), BLANCO, raiz, lados=48)
-    cilindro("luz", 0.93, 0.04, (0, 0, 2.30), AZUL, raiz, luz=1.0, lados=48)
-    cilindro("tapa", 0.60, 0.10, (0, 0, 2.48), GRIS, raiz, lados=48)
 
 
 # ── La cocina (donde descansa el equipo) ───────────────────────────────────────────────────────────────────────────────
@@ -678,12 +618,8 @@ PIEZAS = {
     "escritorio": (escritorio, 3.0, 2.5, 0.65),
     # (girada como se sienta la persona que trabaja: `giro=160` en la fila 2 de persona.py)
     "silla": (lambda raiz: silla(raiz, -20), 1.2, 1.5, 0.50),
-    "mesa-reunion": (mesa_reunion, 3.6, 2.8, 0.45),
-    "sofa": (sillon, 3.6, 2.8, 0.35),
     "planta": (planta, 1.4, 1.9, 0.60),
     "archivero": (archivero, 2.6, 2.6, 0.80),
-    "cafetera": (cafetera, 2.0, 2.0, 0.65),
-    "ascensor": (ascensor, 2.4, 3.4, 1.25),
     # La cocina
     "heladera": (heladera, 2.0, 3.0, 1.0),
     "heladera-abierta": (lambda raiz: heladera(raiz, True), 2.6, 3.0, 1.0),
