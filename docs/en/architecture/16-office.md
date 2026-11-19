@@ -266,6 +266,9 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
   `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
   `mobile/app/src/office/holo.tsx`).
+- **The sitting corner** (the sofa, the coffee machine and the table with its chairs and the order's cubes) goes to
+  the left of the workstations, against the wall, next to the bookshelf: the workstations start at the seventh tile
+  (`X0` in `engine.ts`) and to their right only the aisle to your door remains. The room is the same size as before.
 - **Your door** (where You comes in) is a modern office door, drawn with code in `drawWallItem`: glass, sliding, with
   a slim dark-aluminium frame, a fixed pane beside it, the bar to open it and a card reader on the wall (green with
   the door open, pulsing amber if someone is waiting for your approval). It is sized to a person (it does not take the

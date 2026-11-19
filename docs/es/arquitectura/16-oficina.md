@@ -258,6 +258,9 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
   `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
   `mobile/app/src/office/holo.tsx`).
+- **El rincón de estar** (el sillón, la máquina de café y la mesa con sus sillas y los cubos de la orden) va a la
+  izquierda de los puestos, contra la pared, al lado de la biblioteca: los puestos arrancan en la séptima baldosa (`X0`
+  en `engine.ts`) y a su derecha queda solo el pasillo hasta tu puerta. La sala mide lo mismo que antes.
 - **Tu puerta** (por donde entra Vos) es una puerta de oficina moderna, dibujada con código en `drawWallItem`: de
   vidrio, corrediza, con marco fino de aluminio oscuro, un paño fijo al lado, la barra para abrirla y un lector de
   tarjetas en la pared (verde con la puerta abierta, ámbar latiendo si alguien espera tu aprobación). Va a la medida
