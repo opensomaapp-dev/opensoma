@@ -1081,8 +1081,9 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       for (const f of officeFaces(a, k)) {
         path(ctx, f);
         // Sin oficina o sin conexión, a oscuras; la de otra PC, apagada (se aclara al pasar por ella); la de esta, con su luz
-        // (en vez de oscurecer se vela: un vidrio esmerilado sobre la que no tiene oficina, no contesta o es de otra PC)
-        ctx.fillStyle = !office ? "rgba(214, 224, 238, 0.45)" : off ? "rgba(196, 206, 222, 0.86)" : dim ? `rgba(226, 233, 244, ${hover ? 0.1 : 0.4})` : `rgba(${CYAN}, ${hover ? 0.1 : office?.mine ? 0.03 : 0.02})`;
+        // Sin oficina o sin conexión, un vidrio esmerilado. La de otra PC, en penumbra (un velo azulado que le baja la
+        // luz; se aclara al pasar por ella). La de esta PC, con la luz prendida: un tono cálido
+        ctx.fillStyle = !office ? "rgba(214, 224, 238, 0.45)" : off ? "rgba(196, 206, 222, 0.86)" : dim ? `rgba(52, 70, 110, ${hover ? 0.06 : 0.24})` : office?.mine ? `rgba(255, 226, 150, ${hover ? 0.2 : 0.16})` : `rgba(${CYAN}, ${hover ? 0.1 : 0.02})`;
         ctx.fill();
         if (off || !office) continue;
         if (waiting) {
@@ -1090,10 +1091,11 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
           ctx.lineWidth = 1.2;
           ctx.stroke();
         } else if (office.mine) {
-          ctx.strokeStyle = `rgba(${CYAN}, ${hover ? 1 : 0.75})`;
-          ctx.lineWidth = 1.4;
-          ctx.shadowColor = `rgba(${CYAN}, 0.9)`;
-          ctx.shadowBlur = 5;
+          // (el marco, del mismo tono de luz, con su resplandor)
+          ctx.strokeStyle = `rgba(245, 176, 50, ${hover ? 1 : 0.9})`;
+          ctx.lineWidth = 1.6;
+          ctx.shadowColor = "rgba(255, 200, 90, 0.95)";
+          ctx.shadowBlur = 9;
           ctx.stroke();
           ctx.shadowBlur = 0;
         } else if (hover) {

@@ -191,7 +191,7 @@ de la hoja de Vos de antes). La pantalla le enciende la cocina a cada sala (`set
 los agentes quedan quietos, repartidos al azar por su sala (`scatterTeam`, con un azar que se puede repetir), y cada
 sala se redibuja de a una y pocas veces por segundo: alcanza para que se muevan las pantallas de los puestos y los
 cuadros de la pared. En cada cuadro solo se anima lo liviano: los ascensores con sus personas. **La oficina de esta PC
-va iluminada** (`mine`) y las demás, más oscuras; al pasar por una se aclara. En la demo, dónde cae cada oficina
+va con la luz prendida** (`mine`: un tono cálido y su marco dorado con resplandor) y las demás, en penumbra (un velo azulado); al pasar por una se aclara. En la demo, dónde cae cada oficina
 cambia cada vez.
 
 Cada cabina tiene su **puerta** (`door`): dos hojas que se corren, como la puerta de la Oficina, en la cara que da al

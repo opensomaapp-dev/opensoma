@@ -197,8 +197,8 @@ the sky behind.
 **Light on purpose.** Drawing and advancing several whole offices on every frame was very slow. In the building the
 agents stay still, scattered at random around their room (`scatterTeam`, with a repeatable random), and each room is
 redrawn one at a time and a few times per second: enough for the workstation screens and the wall panels to move. On
-every frame only the light part is animated: the lifts with their people. **This PC's office is lit** (`mine`) and
-the others are darker; hovering one brightens it. In the demo, where each office lands changes every time.
+every frame only the light part is animated: the lifts with their people. **This PC's office has its light on** (`mine`: a warm tone and its golden frame with a glow) and
+the others are in half-light (a bluish veil); hovering one brightens it. In the demo, where each office lands changes every time.
 
 Each cabin has its **door** (`door`): two leaves that slide apart, like the Office door, on the side facing the
 building (seen through the glass, with the floor's light behind). It opens when stopping at a floor and the cabin does
