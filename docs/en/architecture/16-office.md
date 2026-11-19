@@ -271,9 +271,10 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   why the room of a team of seven is now 27 wide and the building widened the same). What needs the person is settled
   there:
   - **An agent's question** (`person_question`): instead of leaving it at your door and going back to its desk, it
-    goes to sit in the room (`sitInMeeting`: `a.meeting` is its seat) and You comes in and stands by the screen
-    (`bossHome` returns that spot while `meetingOn`). With your answer (`person_answer`), You hands it over and the
-    agent gets up and goes back to work (`leaveMeeting`). If there is no seat or it cannot walk, it all works as before.
+    goes to sit in the room (`sitInMeeting`: `a.room` is its seat, and it is its place until this is settled, whatever happens to its work) and You comes in and stands by the screen
+    (`bossHome` returns that spot while `meetingOn`). With your answer (`person_answer`), You goes by the screen, they talk for
+    a moment, You hands it over and only then the agent gets up (`release` → `leaveMeeting`): even if you answer right
+    away, the whole meeting shows. If there is no seat or it cannot walk, it all works as before.
   - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
     while there is an unanswered request from another office to this one (`project.board.requests`), their You —in a
     jacket of their office's colour, with their name— comes in through your door and sits down; You sets up the

@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, kitchenAt, meetingOn, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
@@ -2385,7 +2385,7 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
     else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
     else if (b.carrying) f = { row: 5, col: 0, flip: false };
     // En la sala de reuniones, junto a la pantalla: habla moviendo las manos
-    else if (meetingOn(world) && LIGHT.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: false };
+    else if (LIGHT.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: false };
     person(ctx, LIGHT, vosLook(suit), f, p.x, p.y);
     if (b.carrying) heldCube(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.persona.x : HOLD.persona.x) : 9), p.y - (f.row === 5 ? HOLD.persona.y : 22), b.carrying, t);
     return;

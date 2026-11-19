@@ -79,7 +79,9 @@ type PlanStep =
   /** Vos se sienta en el sillón (su rato de café). */
   | { kind: "sit" }
   /** Vos agarra su taza en la máquina de café. */
-  | { kind: "bossCup" };
+  | { kind: "bossCup" }
+  /** Terminó la reunión con ese agente en la sala: se levanta y vuelve a lo suyo. */
+  | { kind: "release"; key: string };
 
 /**
  * Qué cubo lleva un robot: el de una tarea que toma o pasa (`task`, cian), una devolución (`back`, naranja), una
@@ -312,6 +314,11 @@ export type Actor = {
   spawn: number | null;
   /** Dónde trabaja ahora si no es su puesto: la mesa (planificación, reuniones) o el rack (verificación, integración). */
   meeting: Pt | null;
+  /**
+   * Su asiento en la sala de reuniones, mientras está ahí por algo que necesita a la persona (te hizo una consulta, o
+   * vino otra oficina): es su lugar hasta que eso se resuelve, pase lo que pase con su trabajo mientras tanto.
+   */
+  room?: Pt | null;
   /** Lo último que le pasó a su herramienta (F11) y cuándo, para animarlo en el puesto. */
   toolFx: { kind: ToolFx; t: number } | null;
   /** La carta que acaba de usar (un poder o un objeto) y cuándo, para mostrarla un momento sobre su robot. */
@@ -1686,16 +1693,15 @@ const sameSpot = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - 
 
 /** El asiento de la sala de reuniones donde está sentado este agente ahora (ya llegó y no camina), o null. */
 export function meetingSeatAt(world: OfficeWorld, a: Actor): MeetingSeat | null {
-  if (a.away || a.path.length || !a.meeting) return null;
-  return meetingRoomOf(world).seats.find((s) => sameSpot(s, a) && sameSpot(s, a.meeting!)) ?? null;
+  if (a.away || a.path.length || !a.room) return null;
+  return meetingRoomOf(world).seats.find((s) => sameSpot(s, a) && sameSpot(s, a.room!)) ?? null;
 }
 
 /** ¿Hay una reunión en la sala? (alguien fue a sentarse a esperarte por su consulta, o vino otra oficina) */
 export function meetingOn(world: OfficeWorld): boolean {
   if (world.visit && world.visit.stage !== "leaving") return true;
   if (world.questions <= 0) return false;
-  const seats = meetingRoomOf(world).seats;
-  return world.actors.some((a) => !a.away && a.asking > 0 && a.meeting && seats.some((s) => sameSpot(s, a.meeting!)));
+  return world.actors.some((a) => !a.away && a.asking > 0 && a.room);
 }
 
 /** Un asiento libre de la sala (ni un agente va a él ni lo tiene la visita), del `from` en adelante; null si no queda. */
@@ -1704,7 +1710,7 @@ function freeMeetingSeat(world: OfficeWorld, from = 0): MeetingSeat | null {
   for (let i = from; i < seats.length; i++) {
     const s = seats[i];
     if (world.visit && sameSpot(s, world.visit.seat)) continue;
-    if (world.actors.some((a) => !a.away && a.meeting && sameSpot(s, a.meeting))) continue;
+    if (world.actors.some((a) => !a.away && a.room && sameSpot(s, a.room))) continue;
     return s;
   }
   return null;
@@ -1712,19 +1718,18 @@ function freeMeetingSeat(world: OfficeWorld, from = 0): MeetingSeat | null {
 
 /** Manda a un agente a sentarse en la sala de reuniones (si puede ir y hay lugar). */
 function sitInMeeting(world: OfficeWorld, a: Actor): boolean {
-  if (a.away || a.meeting || a.state === "door" || a.state === "sleep") return false;
+  if (a.away || a.room || a.state === "door" || a.state === "sleep") return false;
   const s = freeMeetingSeat(world, 1);
   if (!s) return false;
-  a.meeting = { x: s.x, y: s.y };
+  a.room = { x: s.x, y: s.y };
   go(a, { kind: "home" });
   return true;
 }
 
 /** Los que estaban en la sala por esto vuelven a lo suyo. */
 function leaveMeeting(world: OfficeWorld, a: Actor, waitMs = 1500) {
-  const seats = meetingRoomOf(world).seats;
-  if (!a.meeting || !seats.some((s) => sameSpot(s, a.meeting!))) return;
-  a.meeting = null;
+  if (!a.room) return;
+  a.room = null;
   go(a, { kind: "wait", ms: waitMs }, { kind: "home" });
 }
 
@@ -1887,6 +1892,8 @@ function homePoint(world: OfficeWorld, a: Actor): Pt {
   const h = homeOf(world, a);
   if (h === "door") return world.room.door;
   if (h === "party") return partySpot(world, a);
+  // En la sala de reuniones (te espera por una consulta, o está con la visita de otra oficina)
+  if (a.room) return a.room;
   // Trabajando en la mesa (planificación, una reunión) o en el rack (verificación, integración)
   if (a.meeting) return a.meeting;
   const seat = world.desks[a.desk].seat;
@@ -2355,7 +2362,8 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         say(world, a, L`Tengo una consulta para vos`, "warn", 6000);
         // Va a la sala de reuniones a esperarte sentado (Vos entra y se para junto a la pantalla: `bossHome`); si no
         // puede ir o no hay lugar, deja la consulta en tu puerta y vuelve a su puesto, como antes
-        if (!(canWalk(a, a.task) && sitInMeeting(world, a)) && canWalk(a, a.task)) go(a, { kind: "go", to: { x: world.room.door.x - 1, y: world.room.door.y + 0.6 } }, { kind: "wait", ms: 900 }, { kind: "home" });
+        // (aunque venga caminando de otra cosa: deja eso y va a la sala)
+        if (!sitInMeeting(world, a) && canWalk(a, a.task)) go(a, { kind: "go", to: { x: world.room.door.x - 1, y: world.room.door.y + 0.6 } }, { kind: "wait", ms: 900 }, { kind: "home" });
       }
       log(world, ev, L`${from} te hizo una consulta: ${short(str(ev.text) ?? "", 90)}`, "warn", from);
       break;
@@ -2366,18 +2374,20 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       const a = to ? world.actors.find((x) => x.role === to && x.asking > 0) ?? world.actors.find((x) => x.role === to) : null;
       if (a && a.asking > 0) a.asking--;
       world.questions = Math.max(0, world.questions - 1);
-      // Ya no tiene más consultas: cuando Vos le da la respuesta, se levanta de la sala y vuelve a lo suyo
-      if (a && a.asking === 0 && !(world.visit?.with.includes(a.key) && world.visit.stage !== "leaving")) {
-        if (instant) a.meeting = a.meeting && meetingRoomOf(world).seats.some((s) => sameSpot(s, a.meeting!)) ? null : a.meeting;
-        else leaveMeeting(world, a, 4500);
-      }
+      // Te esperaba en la sala de reuniones: Vos va junto a la pantalla, lo conversan un momento, le da la respuesta
+      // y recién ahí el agente se levanta y vuelve a lo suyo (aunque la respuesta llegue enseguida, la reunión se ve)
+      const inRoom = Boolean(a?.room);
+      const stays = Boolean(a && (a.asking > 0 || (world.visit?.with.includes(a.key) && world.visit.stage !== "leaving")));
+      if (a && inRoom && instant && !stays) a.room = null;
       if (a && !instant)
         bossDo(world, [
+          ...(inRoom ? [{ kind: "go", to: meetingRoomOf(world).host } as PlanStep, { kind: "wait", ms: 3200 } as PlanStep] : []),
           { kind: "pick", task: "", carry: "answer" },
           { kind: "go", to: besides(world, a) },
           { kind: "anim", row: 4, ms: 1200 },
           { kind: "drop" },
           { kind: "sayTo", key: a.key, text: L`¡Gracias!`, tone: "ok" },
+          ...(inRoom && !stays ? [{ kind: "release", key: a.key } as PlanStep] : []),
         ]);
       log(world, ev, L`Respondiste la consulta${to ? L` de ${to}` : ""}${str(ev.text) ? `: ${short(str(ev.text)!, 80)}` : ""}`, "ok", to);
       break;
@@ -3008,6 +3018,7 @@ export function setStatus(world: OfficeWorld, status: string, instant = false) {
       a.asking = 0;
       a.carrying = null;
       a.meeting = null;
+      a.room = null;
       a.aside = false;
       if (instant) Object.assign(a, homePoint(world, a));
       else go(a, { kind: "home" });
@@ -3079,6 +3090,9 @@ function runShared(world: OfficeWorld, p: PlanStep, who: string) {
     if (!world.table.cubes.includes(p.cube)) world.table.cubes.push(p.cube);
     if (p.cube === "order") world.table.titleUntil = world.t + 9000;
     if (who === "vos") world.boss.carrying = null;
+  } else if (p.kind === "release") {
+    const b = world.actors.find((x) => x.key === p.key);
+    if (b && b.asking === 0) leaveMeeting(world, b, 1200);
   } else if (p.kind === "aside") {
     const b = world.actors.find((x) => x.key === p.key);
     if (b) {

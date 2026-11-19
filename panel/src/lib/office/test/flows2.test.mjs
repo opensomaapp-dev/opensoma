@@ -580,8 +580,8 @@ test("máquina de café: si espera mucho tu respuesta va por un café y vuelve; 
   const m = coffeeOf(w);
   until(w, () => Math.hypot(dev.x - m.x, dev.y - m.y) < 1.5, COFFEE_AFTER_MS + 20000);
   // (espera tu respuesta sentado en la sala de reuniones: vuelve ahí con el café)
-  assert.ok(dev.meeting, "te espera en la sala de reuniones");
-  until(w, () => near(dev, dev.meeting) && !dev.plan.length);
+  assert.ok(dev.room, "te espera en la sala de reuniones");
+  until(w, () => near(dev, dev.room) && !dev.plan.length);
   assert.ok(dev.cup > w.t, "vuelve con el café en la mano");
   // Detenida: todos quietos
   const w2 = world();

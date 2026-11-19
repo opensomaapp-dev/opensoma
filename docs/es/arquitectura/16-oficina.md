@@ -263,9 +263,10 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   sala del equipo de siete pasó a 27 de ancho y el edificio se ensanchó igual). Ahí se resuelve lo que necesita a la
   persona:
   - **Una consulta de un agente** (`person_question`): en vez de dejarla en tu puerta y volver a su puesto, va a
-    sentarse a la sala (`sitInMeeting`: `a.meeting` es su asiento) y Vos entra y se para junto a la pantalla
-    (`bossHome` devuelve ese lugar mientras `meetingOn`). Con tu respuesta (`person_answer`), Vos se la da y el agente
-    se levanta y vuelve a lo suyo (`leaveMeeting`). Si no hay lugar o no puede caminar, todo sigue como antes.
+    sentarse a la sala (`sitInMeeting`: `a.room` es su asiento, y es su lugar hasta que se resuelve, pase lo que pase con su trabajo) y Vos entra y se para junto a la pantalla
+    (`bossHome` devuelve ese lugar mientras `meetingOn`). Con tu respuesta (`person_answer`), Vos va junto a la pantalla, lo conversan un
+    momento, se la da y recién ahí el agente se levanta (`release` → `leaveMeeting`): aunque respondas enseguida, la
+    reunión se ve entera. Si no hay lugar o no puede caminar, todo sigue como antes.
   - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
     `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
     —de saco del color de su oficina, con su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
