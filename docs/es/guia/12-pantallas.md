@@ -297,6 +297,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   oficina y el minimapa; con **Varias oficinas**, un edificio con dos oficinas por piso (en cada una se ve su equipo) y
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
+- **Carpetas**: lo que los agentes y Vos llevan de un lado a otro (una tarea, una devolución, la orden, tu respuesta)
+  es una carpeta del color de lo que es; en esta guía, donde dice «cubo» por algo que alguien lleva, hoy es una carpeta.
+  La mesa ya no proyecta el mapa del código.
 - **La sala de reuniones** (a la derecha de los puestos): cuando un agente te hace una consulta, va a sentarse ahí y
   Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su
   Vos entra por tu puerta, se sienta, y el tuyo arma la reunión con quien lidera tu equipo hasta que le respondés.

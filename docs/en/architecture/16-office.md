@@ -266,6 +266,13 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
   `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
   `mobile/app/src/office/holo.tsx`).
+- **Folders instead of cubes.** What is carried from one place to another (a task, a return, the order, your answer,
+  the delivery package) is a **folder** in the colour of what it is, with its tab, a sheet peeking out and its label
+  (`drawCube` and `heldCube` in `draw.ts`, which keep the name from when they were light cubes; in the engine they are
+  still `carrying` and `CARRY_COLOR`). On the table, the order's folders stand in a row; the **code map** (the cube
+  hologram that floated above) is no longer drawn in the office. In the building, whoever goes down for a front or
+  crosses to deliver something also carries a folder (`carriedCube`); the fronts on the sidewalk are still cubes.
+  Wherever this document or the guide says «cube» for something someone carries, today it is a folder.
 - **The meeting room** goes to the right of the workstations (`meetingRoomOf` in `engine.ts`: its rug, the long
   table, six chairs, the presentation screen and where You stands; the strip is `MEETING_STRIP` tiles wide, which is
   why the room of a team of seven is now 27 wide and the building widened the same). What needs the person is settled

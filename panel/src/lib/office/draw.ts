@@ -2477,13 +2477,23 @@ export function robotOf(world: OfficeWorld, art: Art | null, role: string): { na
 function drawTable(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: number; h: number }, t: number) {
   const { cx, bottom } = anchor(b.x, b.y, b.w, b.h);
   const top = bottom - 30;
-  // El mapa del código flota arriba de los cubos de la orden; el informe, si está, más arriba del mapa
-  drawCodeMap(ctx, world, cx, top, t);
-  world.table.cubes.forEach((c, i) => {
-    const n = world.table.cubes.length;
-    const x = cx + (i - (n - 1) / 2) * 9;
-    drawCube(ctx, x, top - 4 + Math.sin(t / 500 + i) * 1.5, c, t);
-  });
+  if (LIGHT) {
+    // En la oficina, sobre la mesa van las carpetas de la orden (la orden, su especificación, lo de la sesión anterior,
+    // las revisiones): paradas en fila, una al lado de la otra. (El mapa del código, que era un holograma de cubos, no
+    // se dibuja acá)
+    world.table.cubes.forEach((c, i) => {
+      const n = world.table.cubes.length;
+      drawCube(ctx, cx + (i - (n - 1) / 2) * 8.5, bottom - 19 - (i % 2) * 1.5, c, t);
+    });
+  } else {
+    // El mapa del código flota arriba de los cubos de la orden; el informe, si está, más arriba del mapa
+    drawCodeMap(ctx, world, cx, top, t);
+    world.table.cubes.forEach((c, i) => {
+      const n = world.table.cubes.length;
+      const x = cx + (i - (n - 1) / 2) * 9;
+      drawCube(ctx, x, top - 4 + Math.sin(t / 500 + i) * 1.5, c, t);
+    });
+  }
   if (world.table.report) {
     // El informe: una hoja de luz con renglones
     const y = bottom - tableStack(world) - 10 + Math.sin(t / 700) * 2;
@@ -3909,45 +3919,59 @@ function drawCoffee(ctx: Ctx, art: Art | null, at: Pt, t: number) {
 }
 
 /**
- * Un cubo holográfico de color, con el centro de su base en (x, y): el de una tarea (cian), una devolución (naranja),
- * una tarea hecha (verde) o una rama (violeta). Se dibuja con código para poder darle cualquier color.
+ * Lo que se lleva de un lado a otro es una **carpeta** (antes era un cubo de luz, y las funciones conservan ese
+ * nombre): del color de lo que es —una tarea (celeste), una devolución (naranja), una tarea hecha (verde), una rama
+ * (violeta), la orden (dorado), tu respuesta (blanca)—, con su pestaña, una hoja que asoma y su etiqueta. El paquete de
+ * la entrega es una caja de archivo, más grande; una nota o una herramienta, una carpetita. (x, y): el centro de su base.
  */
-/** El lado de un cubo según lo que es (el paquete de la entrega es más grande; una nota o una herramienta, más chicas). */
-const cubeSize = (kind: CarryKind) => (kind === "package" ? 6 : kind === "note" || kind === "chip" ? 3 : 4);
+/** Cuánto mide una carpeta según lo que es (1 = la de una tarea). */
+const cubeSize = (kind: CarryKind) => (kind === "package" ? 1.5 : kind === "note" || kind === "chip" ? 0.72 : 1);
 
-/** Un cubo agarrado: (x, y) es su centro (`drawCube` lo pide por la base). */
+/** Una carpeta agarrada: (x, y) es su centro (`drawCube` la pide por la base). */
 function heldCube(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
-  drawCube(ctx, x, y + cubeSize(kind), kind, t);
+  drawCube(ctx, x, y + 3.6 * cubeSize(kind), kind, t);
 }
 
 function drawCube(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
+  void t;
   const c = CARRY_COLOR[kind];
-  const s = cubeSize(kind) + Math.sin(t / 260) * 0.3;
+  const k = cubeSize(kind);
+  const w = 9.5 * k;
+  const h = 6.8 * k;
+  const edge = "rgba(28, 40, 72, 0.5)";
   ctx.save();
-  ctx.globalAlpha *= 0.95;
-  // Brillo de fondo
+  ctx.translate(x, y);
+  ctx.lineWidth = 0.45;
+  // La tapa de atrás, con su pestaña (un poco más oscura que la de adelante)
   ctx.fillStyle = c;
-  ctx.globalAlpha *= 0.25;
   ctx.beginPath();
-  ctx.arc(x, y - s, s * 2, 0, Math.PI * 2);
+  ctx.moveTo(-w / 2, 0);
+  ctx.lineTo(-w / 2, -h - 1.6 * k);
+  ctx.lineTo(-w / 2 + w * 0.4, -h - 1.6 * k);
+  ctx.lineTo(-w / 2 + w * 0.5, -h - 0.2 * k);
+  ctx.lineTo(w / 2, -h - 0.2 * k);
+  ctx.lineTo(w / 2, 0);
+  ctx.closePath();
   ctx.fill();
-  ctx.globalAlpha /= 0.25;
-  // Las tres caras (arriba, izquierda, derecha), con sus bordes
-  const face = (pts: [number, number][], alpha: number) => {
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)));
-    ctx.closePath();
-    ctx.globalAlpha *= alpha;
-    ctx.fillStyle = c;
-    ctx.fill();
-    ctx.globalAlpha /= alpha;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 0.4;
-    ctx.stroke();
-  };
-  face([[0, -2 * s], [s, -1.5 * s], [0, -s], [-s, -1.5 * s]], 0.9);
-  face([[-s, -1.5 * s], [0, -s], [0, 0], [-s, -0.5 * s]], 0.6);
-  face([[s, -1.5 * s], [0, -s], [0, 0], [s, -0.5 * s]], 0.4);
+  ctx.fillStyle = "rgba(20, 30, 60, 0.22)";
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  // La hoja que asoma
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-w / 2 + 1.1 * k, -h + 0.5 * k, w - 2.2 * k, h - 1.4 * k);
+  // La tapa de adelante
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.rect(-w / 2, -h + 1.9 * k, w, h - 1.9 * k);
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  // La etiqueta
+  ctx.fillStyle = kind === "answer" ? "rgba(47, 111, 237, 0.75)" : "rgba(255, 255, 255, 0.9)";
+  ctx.fillRect(-w / 2 + 1.3 * k, -h + 3.3 * k, w * 0.46, 1.1 * k);
+  // (el paquete de la entrega: una caja de archivo, con su segunda etiqueta)
+  if (kind === "package") ctx.fillRect(-w / 2 + 1.3 * k, -h + 5.2 * k, w * 0.3, 1 * k);
   ctx.restore();
 }
 

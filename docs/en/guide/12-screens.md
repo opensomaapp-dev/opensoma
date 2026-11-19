@@ -302,6 +302,9 @@ and delivery):
   to see how the camera moves through the office and the minimap; with **Varias oficinas**, Several offices, a
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
+- **Folders**: what the agents and You carry from one place to another (a task, a return, the order, your answer) is
+  a folder in the colour of what it is; in this guide, where it says «cube» for something someone carries, today it is
+  a folder. The table no longer projects the code map.
 - **The meeting room** (to the right of the workstations): when an agent asks you something, it goes to sit there
   and You comes in and stands by the screen until you answer; and when another office of the project asks you for
   something, their You comes in through your door, sits down, and yours sets up the meeting with your team lead until

@@ -956,27 +956,34 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
   if (fronts.length > shown) tag(ctx, `+${fronts.length - shown}`, project(a, { ...frontSpot(a, frontCapacity(a) - 1), z: groundZ(a) + FRONT_SIZE * 3 + 1.2 }), `rgba(${CYAN}, 0.8)`);
 }
 
-/** El cubo de un frente, chico, que alguien lleva en alto: su base está en `p` (en pantalla). */
+/** Lo que alguien lleva en alto (el frente que fue a buscar, lo que le entrega a otra oficina): una carpeta ámbar; su base está en `p` (en pantalla). */
 function carriedCube(ctx: Ctx, a: BuildingAtlas, p: Point, t: number) {
-  const h = 0.17;
-  const bob = Math.sin(t / 180) * 0.6;
-  const q = (dx: number, dy: number, dz: number) => {
-    const d = project(a, { x: dx, y: dy, z: dz });
-    return { x: p.x + d.x, y: p.y + d.y + bob };
-  };
-  const [top, left, right, glow] = FRONT_COLORS.doing;
-  ctx.shadowColor = `rgba(${glow}, 0.95)`;
-  ctx.shadowBlur = 6;
-  path(ctx, [q(-h, -h, 0), q(h, -h, 0), q(h, -h, 2 * h), q(-h, -h, 2 * h)]);
-  ctx.fillStyle = left;
+  void a;
+  const bob = Math.sin(t / 180) * 0.5;
+  const [w, h] = [6.4, 4.6];
+  ctx.save();
+  ctx.translate(p.x, p.y + bob);
+  ctx.lineWidth = 0.35;
+  ctx.strokeStyle = "rgba(28, 40, 72, 0.5)";
+  ctx.fillStyle = "#c98f1c";
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, 0);
+  ctx.lineTo(-w / 2, -h - 1.1);
+  ctx.lineTo(-w / 2 + w * 0.4, -h - 1.1);
+  ctx.lineTo(-w / 2 + w * 0.5, -h - 0.1);
+  ctx.lineTo(w / 2, -h - 0.1);
+  ctx.lineTo(w / 2, 0);
+  ctx.closePath();
   ctx.fill();
-  ctx.shadowBlur = 0;
-  path(ctx, [q(h, -h, 0), q(h, h, 0), q(h, h, 2 * h), q(h, -h, 2 * h)]);
-  ctx.fillStyle = right;
-  ctx.fill();
-  path(ctx, [q(-h, -h, 2 * h), q(h, -h, 2 * h), q(h, h, 2 * h), q(-h, h, 2 * h)]);
-  ctx.fillStyle = top;
-  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-w / 2 + 0.8, -h + 0.3, w - 1.6, h - 1);
+  ctx.fillStyle = "#f2b53a";
+  ctx.fillRect(-w / 2, -h + 1.3, w, h - 1.3);
+  ctx.strokeRect(-w / 2, -h + 1.3, w, h - 1.3);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.fillRect(-w / 2 + 0.9, -h + 2.3, w * 0.45, 0.8);
+  ctx.restore();
 }
 
 export type BuildingView = {

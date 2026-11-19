@@ -258,6 +258,13 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
   `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
   `mobile/app/src/office/holo.tsx`).
+- **Carpetas en vez de cubos.** Lo que se lleva de un lado a otro (una tarea, una devolución, la orden, tu respuesta,
+  el paquete de la entrega) es una **carpeta** del color de lo que es, con su pestaña, una hoja que asoma y su etiqueta
+  (`drawCube` y `heldCube` en `draw.ts`, que conservan el nombre de cuando eran cubos de luz; en el motor siguen siendo
+  `carrying` y `CARRY_COLOR`). Sobre la mesa, las carpetas de la orden van paradas en fila; el **mapa del código** (el
+  holograma de cubos que flotaba arriba) ya no se dibuja en la oficina. En el edificio, quien baja a buscar un frente o
+  cruza a entregar algo también lleva una carpeta (`carriedCube`); los frentes de la vereda siguen siendo cubos. Donde
+  este documento o la guía dicen «cubo» por algo que alguien lleva, hoy es una carpeta.
 - **La sala de reuniones** va a la derecha de los puestos (`meetingRoomOf` en `engine.ts`: su alfombra, la mesa larga,
   seis sillas, la pantalla de la presentación y dónde se para Vos; la franja mide `MEETING_STRIP` baldosas, por eso la
   sala del equipo de siete pasó a 27 de ancho y el edificio se ensanchó igual). Ahí se resuelve lo que necesita a la
