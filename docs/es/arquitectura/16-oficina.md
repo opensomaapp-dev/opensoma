@@ -178,6 +178,16 @@ blender --background --python src/lib/office/art/blender/edificio.py
 node src/lib/office/art/building.mjs
 ```
 
+**Un edificio inteligente, en un parque.** Ya no tiene nada robótico: se sacaron los drones (los de la terraza y los
+vigilantes), la torre de comunicaciones, el radar con su pantalla, el radomo, el plato y las balizas, con todo lo que
+los animaba. La **terraza** (`terraza_verde` en `edificio.py`) es la de un edificio moderno: en un ala, un jardín
+(césped, canteros con árboles, un deck de madera con bancos y una sombrilla); en la otra, paneles solares; sobre el
+hall, dos lucernarios; y al fondo, los equipos de aire. Alrededor va el **paisaje** (`drawLandscape` en
+`building-draw.ts`, dibujado con código antes que el edificio): césped hasta donde alcanza la vista, la calle del
+frente con autos que pasan y la del costado, una senda peatonal frente a la entrada, senderos, un estanque y árboles
+(los mismos cada vez: salen de una cuenta fija, no del azar). Lo que sigue describe cosas de la terraza de antes
+(drones, radar) que ya no están.
+
 **El edificio es de día**, como la oficina: el modelo se armó primero de noche y sus colores se pasan a los de día en
 un solo lugar (`CLAROS` en `edificio.py`: blanco, vidrio celeste, sin contornos, la luz pareja de `oficina_clara.py`).
 Es **hondo** (cada sala trae su cocina adelante: `SALA` mide 25,5 baldosas de fondo) y **alto** (si no, la losa de

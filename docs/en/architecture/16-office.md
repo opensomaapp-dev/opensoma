@@ -184,6 +184,15 @@ blender --background --python src/lib/office/art/blender/edificio.py
 node src/lib/office/art/building.mjs
 ```
 
+**A smart building, in a park.** Nothing robotic is left: the drones (rooftop and patrol), the communications tower,
+the radar with its screen, the radome, the dish and the beacons were removed, with everything that animated them. The
+**rooftop** (`terraza_verde` in `edificio.py`) is that of a modern building: on one wing, a garden (lawn, planters
+with trees, a wooden deck with benches and a parasol); on the other, solar panels; over the hall, two skylights; and
+at the back, the air units. Around it goes the **landscape** (`drawLandscape` in `building-draw.ts`, drawn with code
+before the building): lawn as far as the eye can see, the front street with passing cars and the side one, a
+crosswalk in front of the entrance, paths, a pond and trees (the same every time: they come from a fixed sum, not
+from chance). What follows describes things from the earlier rooftop (drones, radar) that are no longer there.
+
 **The building is daytime**, like the office: the model was first built at night and its colours are turned into the
 daytime ones in a single place (`CLAROS` in `edificio.py`: white, light-blue glass, no outlines, the even light of
 `oficina_clara.py`). It is **deep** (each room brings its kitchen at the front: `SALA` is 25.5 tiles deep) and **tall**

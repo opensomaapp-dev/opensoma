@@ -438,6 +438,71 @@ def equipos(raiz):
             barra("mastil_tensor", (x + sx * 0.45, y + 0.3, z0 + 0.02), (x, y, z0 + h * 0.5), 0.006, METAL, raiz, contorno=0)
 
 
+def terraza_verde(raiz):
+    """
+    La terraza de un edificio inteligente: en el ala izquierda, un **jardín** (césped, canteros con árboles, un deck de
+    madera con bancos y una sombrilla); en la derecha, los **paneles solares**; sobre el hall, dos lucernarios; y al
+    fondo, los equipos de aire, chicos y blancos. Nada de antenas, radares ni drones.
+    """
+    z0 = LOSA_ALTO
+    pasto = (0.52, 0.78, 0.42)
+    pasto2 = (0.44, 0.70, 0.36)
+    madera = (0.80, 0.66, 0.48)
+    copa = (0.30, 0.62, 0.34)
+    tronco = (0.52, 0.38, 0.26)
+    blanco = (0.97, 0.98, 1.0)
+    xi0, xi1 = -ANCHO / 2 + 0.6, -HALL / 2 - 0.5
+    xd0, xd1 = HALL / 2 + 0.5, ANCHO / 2 - 0.6
+    y0, y1 = -FONDO / 2 + 0.6, FONDO / 2 - 0.6
+    # El jardín: el césped, un sendero de madera en diagonal y el deck
+    R.caja("cesped", (xi1 - xi0, y1 - y0, 0.07), ((xi0 + xi1) / 2, (y0 + y1) / 2, z0 + 0.035), pasto, raiz, bisel=0.05, contorno=0)
+    for k in range(5):
+        R.caja("franja", (xi1 - xi0 - 0.6, 0.5, 0.012), ((xi0 + xi1) / 2, y0 + 1.2 + k * 2.3, z0 + 0.075), pasto2, raiz, contorno=0)
+    R.caja("deck", (4.2, 3.4, 0.10), (xi1 - 2.5, y0 + 2.2, z0 + 0.06), madera, raiz, bisel=0.03, contorno=0)
+    for k in range(7):
+        R.caja("tabla", (0.03, 3.3, 0.012), (xi1 - 4.4 + k * 0.63, y0 + 2.2, z0 + 0.115), (0.68, 0.54, 0.38), raiz, contorno=0)
+    R.caja("sendero", (0.9, y1 - y0 - 4.2, 0.09), (xi1 - 2.5, y0 + 3.9 + (y1 - y0 - 4.2) / 2, z0 + 0.05), madera, raiz, bisel=0.02, contorno=0)
+    # Los bancos y la mesa con su sombrilla
+    for dx in (-1.2, 1.2):
+        R.caja("banco", (0.5, 1.5, 0.22), (xi1 - 2.5 + dx, y0 + 2.2, z0 + 0.23), blanco, raiz, bisel=0.05, contorno=0)
+    cilindro("mesa", 0.42, 0.05, (xi1 - 2.5, y0 + 2.2, z0 + 0.42), blanco, raiz, contorno=0, lados=24)
+    cilindro("mastil", 0.03, 1.3, (xi1 - 2.5, y0 + 2.2, z0 + 0.75), METAL, raiz, contorno=0, lados=8)
+    R.cono("sombrilla", 1.15, 0.05, 0.36, (xi1 - 2.5, y0 + 2.2, z0 + 1.48), (0.98, 0.62, 0.22), raiz, contorno=0)
+    # Los canteros con sus árboles, y unos arbustos
+    for x, y, alto in ((xi0 + 1.2, y1 - 1.3, 1.5), (xi0 + 4.4, y1 - 1.5, 1.2), (xi0 + 7.8, y1 - 1.2, 1.6), (xi0 + 1.3, y0 + 4.6, 1.3), (xi0 + 1.2, y0 + 1.3, 1.1), (xi0 + 5.2, y0 + 5.6, 1.0)):
+        R.caja("cantero", (0.95, 0.95, 0.30), (x, y, z0 + 0.15), blanco, raiz, bisel=0.05, contorno=0)
+        cilindro("tronco", 0.07, alto * 0.55, (x, y, z0 + 0.30 + alto * 0.275), tronco, raiz, contorno=0, lados=8)
+        R.esfera("copa", (alto * 0.95, alto * 0.95, alto * 0.85), (x, y, z0 + 0.30 + alto * 0.80), copa, raiz, contorno=0)
+        R.esfera("copa2", (alto * 0.6, alto * 0.6, alto * 0.55), (x + alto * 0.25, y - alto * 0.2, z0 + 0.30 + alto * 1.05), (0.38, 0.70, 0.40), raiz, contorno=0)
+    for x, y in ((xi0 + 3.0, y0 + 0.9), (xi0 + 3.8, y0 + 0.9), (xi0 + 8.6, y0 + 6.6), (xi0 + 9.3, y0 + 6.9)):
+        R.esfera("arbusto", (0.7, 0.7, 0.5), (x, y, z0 + 0.28), copa, raiz, contorno=0)
+    # Los paneles solares: cuatro filas inclinadas hacia el frente
+    panel = (0.12, 0.24, 0.52)
+    for fila in range(4):
+        y = y0 + 1.5 + fila * 2.35
+        for col in range(5):
+            x = xd0 + 1.3 + col * 2.05
+            if fila == 3 and col > 2:
+                continue
+            p = R.caja("panel", (1.85, 1.25, 0.05), (x, y, z0 + 0.42), panel, raiz, bisel=0.01, contorno=0)
+            p.rotation_euler = (g(22), 0, 0)
+            m = R.caja("marco", (1.92, 0.05, 0.06), (x, y - 0.56, z0 + 0.20), blanco, raiz, contorno=0)
+            m.rotation_euler = (g(22), 0, 0)
+            for dx in (-0.31, 0.31):
+                r = R.caja("celda", (0.02, 1.2, 0.055), (x + dx, y, z0 + 0.425), (0.30, 0.46, 0.80), raiz, contorno=0)
+                r.rotation_euler = (g(22), 0, 0)
+            for dx in (-0.8, 0.8):
+                R.caja("pata", (0.05, 0.05, 0.62), (x + dx, y + 0.5, z0 + 0.31), METAL, raiz, contorno=0)
+    # Los equipos de aire (chicos, blancos), al fondo del ala derecha
+    for x in (xd1 - 1.0, xd1 - 2.6):
+        R.caja("aire", (1.2, 0.9, 0.55), (x, y1 - 0.9, z0 + 0.275), blanco, raiz, bisel=0.05, contorno=0)
+        R.caja("rejilla", (0.9, 0.02, 0.32), (x, y1 - 1.36, z0 + 0.30), METAL, raiz, contorno=0)
+    # Los lucernarios del hall
+    for y in (-0.6, 2.9):
+        R.caja("lucernario_marco", (HALL - 1.2, 2.4, 0.16), (0, y, z0 + 0.08), blanco, raiz, bisel=0.03, contorno=0)
+        R.caja("lucernario", (HALL - 1.6, 2.0, 0.05), (0, y, z0 + 0.17), (0.66, 0.84, 0.98), raiz, contorno=0, luz=1.0)
+
+
 def techo(destino):
     s = escena()
     raiz = R.vacio("techo")
@@ -450,25 +515,13 @@ def techo(destino):
         ((0.10, FONDO, 0.22), (-ANCHO / 2 + 0.05, 0, LOSA_ALTO + 0.11)),
     ):
         R.caja("parapeto", medida, pos, METAL, raiz, contorno=0.03)
-    # Los equipos de aire de cada ala, con su ventilador
-    for x, y in ((-9.0, 2.2), (-7.2, 2.2), (6.4, 2.2), (8.2, 2.2)):
-        R.caja("aire", (1.25, 1.25, 0.46), (x, y, LOSA_ALTO + 0.23), (0.22, 0.25, 0.40), raiz, bisel=0.05)
-        cilindro("boca", 0.46, 0.06, (x, y, LOSA_ALTO + 0.49), OSCURO, raiz, contorno=0.03, lados=28)
-        cilindro("aspas", 0.36, 0.02, (x, y, LOSA_ALTO + 0.53), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0, lados=28)
-        for a in (0, 60, 120):
-            pala = R.caja("pala", (0.66, 0.07, 0.02), (x, y, LOSA_ALTO + 0.55), (0.55, 0.95, 1.0), raiz, contorno=0, luz=1.0)
-            pala.rotation_euler = (0, 0, g(a + 15))
-    # La casilla de los ascensores, sobre sus rieles, y la antena
+    # La casilla de los ascensores, sobre sus rieles
     R.caja("casilla", (HALL + 0.4, 1.3, 0.62), (0, -FONDO / 2 + 0.72, LOSA_ALTO + 0.31), (0.20, 0.23, 0.36), raiz, bisel=0.04)
     R.caja("casilla_luz", (HALL, 0.02, 0.08), (0, -FONDO / 2 + 0.06, LOSA_ALTO + 0.46), AMBAR, raiz, contorno=0, luz=1.0)
     for cx, _ in CABINAS:
         R.caja("cabezal", (CABINA[0] + 0.40, 0.50, 0.30), (cx, -FONDO / 2 - 0.26, 0.02), METAL, raiz, bisel=0.03, contorno=0.03)
         R.caja("cabezal_luz", (CABINA[0] + 0.10, 0.02, 0.06), (cx, -FONDO / 2 - 0.52, 0.02), CIAN, raiz, contorno=0, luz=1.0)
-    equipos(raiz)
-    # Un helipuerto en cada ala: un aro de luz en el piso de la terraza
-    for x in (-HALL / 2 - ALA / 2, HALL / 2 + ALA / 2):
-        bpy.ops.mesh.primitive_torus_add(major_radius=1.1, minor_radius=0.04, major_segments=64, location=(x, -1.2, LOSA_ALTO + 0.02))
-        R.terminar(bpy.context.object, CIAN, raiz, luz=1.0)
+    terraza_verde(raiz)
     foto(destino, s)
 
 
