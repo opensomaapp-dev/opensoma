@@ -59,7 +59,7 @@ The phone app has the same home (see [9](09-mobile-app.md)).
 | **Memoria** (Memory) | The brain opensoma gives the agents, in five views. In all the drawings: the mouse wheel zooms in and out (or the **+** and **−** buttons in the corner), dragging the background moves you, dragging a node or a block moves it, **Encuadrar** (Fit) puts everything back as it was and **Pantalla completa** (Full screen) shows only that chart on the whole monitor (Esc to exit). The charts take the window's whole width and height. **Cerebro** (Brain): the project as neurons; each area glows according to how much the agents read it, connects to the ones read in the same step and shows how many notes it has; clicking it opens it inside, with its indexed files and what the team noted about it. **Arquitectura** (Architecture): the areas as blocks on a plane (in 3D or seen from above), with the height according to how much content they have; choose one to see whom it uses and who uses it, and open its files. **Explorar** (Explore): the file tree; the chosen file with what it defines (click a definition to go to its line), how many use it, how far a change reaches and how many tests are on the way, and on the side its small galaxy. **Galaxia** (Galaxy): a function, class or table in the center, who uses it and what it uses, from 1 to 3 layers; click another to center on it or open its file. **Notas** (Notes): what they learned and noted for the rest (how it builds, environment traps, decisions); you can search and delete what is no longer valid. The relations come from the text (who names what), so they also work for documents: they are a guide, not a compiler's analysis |
 | **Código** (Code) | The project's editor with terminals and comments for the team |
 | **Chat** | Talk directly with a tool (Claude Code, Codex…) without building a session |
-| **Oficina** (Office) | Your team of agents working as agents in a futuristic office, in isometric pixel art. See [The Office](#the-office) below |
+| **Oficina** (Office) | Your team of agents working as people in a daytime office, in isometric view. See [The Office](#the-office) below |
 | **Pisos** (Floors) | This project on all your PCs: what each one is doing, the board they share (**El trabajo del proyecto**, The project's work), the **Marcha del proyecto** (Project progress), the **Consumo del proyecto** (Project usage), the **Integración** (Integration) of the fronts, the organization and the **Auditoría** (Audit). From here you also approve, request changes, stop or resume a session of another PC. See [16](16-link-pcs.md) |
 | **Observabilidad** (Observability) | AI usage: tokens and credits (no money), per day, tool, session, team, role and model (each table with its pager); **Rendimiento** (Performance): what a finished task costs (tokens, time and steps), in which stage usage goes, how much is **rework**, the most expensive tasks and the errors, the time per step and the fallbacks of each tool and each role; **¿Funcionan los ahorros?** (Do the savings work?): per week (per day while all the sessions are from the same week), tokens per finished task, rework, re-reads and giant outputs; each number at the top says how much it changed against the previous period of the same length (in green or red when going up is good or bad); **Uso de los planes** (Plan usage), with at what time each plan runs out at the current pace; the list of calls (25 per page), **Lecturas de archivos** (File reads: how much the agents re-read) and **Salidas gigantes** (Giant outputs: commands that returned too much text to them); see [14](14-token-saving.md) |
 | **Equipos** (Teams) | The installed teams (choose the default, edit, remove) and the ready-made teams from the packs to add |
@@ -96,55 +96,46 @@ different thing and doesn't change with this.
 > screens. What belongs to your session (the request, the tasks, what the agents write) stays in the language it was
 > written in; the demo is a sample session in Spanish.
 
-Your team of agents working as agents in a futuristic office, in isometric pixel art. The office takes the whole screen,
+Your team of agents working as people in a daytime office, in isometric view. The office takes the whole screen,
 with the controls in a bar at the top.
 
 ### Each role's workstation
 
-- Each role at its **workstation**: a holographic booth (an arc-shaped console on the floor, with its projector, and three panels that wrap around the agent; the narrowest one shows its vital signs) that shows what it is doing
-  (a code editor if it programs, a console if it runs commands or tests, documentation if it reads; standby if it is
-  free, red if it got stuck, off if it ran out of quota).
-- Each workstation belongs to **its role's trade**: while waiting, its panels show its own thing (a small board for
-  whoever plans, the test list for whoever tests, a diff for whoever reviews, the package for whoever delivers).
+- Each role at its **workstation**: a desk with three monitors and its chair. The monitors show what it is doing
+  (lines scrolling while it types, dimmer if it waits, a red alarm if it got stuck, off if it is not there).
 - When an agent **asks another one something or returns work to it**, they look like they are on a video call: the
-  other agent shows up on each workstation's middle panel, with a cyan frame for a question or an orange one for a
-  return, and the voice bars moving on the listener's. It lasts while it is pending; once resolved it turns green
-  for a moment and the usual content comes back.
-- The workstations where an agent is **working** charge with energy: the floor ring glows more, waves and a column of
-  light with sparks come out, and the screens shine.
+  other agent shows up large on each workstation's middle monitor, with the border in the colour of what it is (a
+  question or a return) and the voice bars of whoever is speaking. It lasts while it is pending; once resolved it
+  turns green for a moment and the usual content comes back.
 - A **small plate with the tool** appears over the workstation only when it changes or has a problem, and it spins with
   a different effect if it ran out of quota, failed, had no session, hung, opened consoles, was rescued by the drone,
-  was escalated to a more capable one or you changed it (if all of them run out of quota, the agent sleeps on its base
-  with a clock until the renewal).
+  was escalated to a more capable one or you changed it (if all of them run out of quota, the agent falls asleep at its
+  workstation with a clock until the renewal).
 - Each agent's words appear in a **dialogue bubble**, like in a game: a pixelated box with the color of what is going on
   (cyan, green if it went well, yellow if it is a warning, red if it failed), the text that is typed letter by letter and
   a little arrow that blinks at the end.
-- If there are more agents than agent models, the models repeat with other colors (also, each one hovers over a
-  **thruster** of its color: a light on the floor that pulses —fast when working, almost off when asleep— with a
-  spinning ring, and that leaves a trail when it walks; the one you pick is marked with four golden corners. Its name
-  is on its card).
-- The **charging bases**: a free one pulses with a ring that opens, waiting for its agent; an occupied one shows an
-  arc in its agent's color that fills up.
+- Each agent is a **person** with their own clothes, hairstyle and colours (you can change them with **Vestir al
+  equipo**, Dress the team, below). Its name is on its card.
 
 ### Each task's cycle
 
-- Whoever starts a task goes to the **whiteboard**, touches its card (only then it moves to «En curso», In progress) and
-  goes back to its workstation with the task's **folder**. When another role follows (from whoever does it to whoever tests
+- Whoever starts a task takes the task's **folder** out of the filing cabinet, goes to the **whiteboard**, touches its
+  card (only then it moves to «En curso», In progress) and goes back to its workstation with the folder. When another role follows (from whoever does it to whoever tests
   or reviews it), it takes the folder to it.
 - A **send-back** is an **orange** folder with the reason in the bubble and the sign «Vuelta N» (Round N) over the
   workstation of whoever fixes it (if the verification sends it back, the drone brings it from the rack).
 - When it finishes, the last one that had it takes the **green** folder to the whiteboard and the card moves to «Hechas»
   (Done). A stuck task stays red with the reason, and a skipped one gray. The cards show ↺ with how many times they were
   sent back and ✓ if the verification passed.
+- When a task reaches «Hechas», bits of paper stay on the floor in front of its workstation and a **robot vacuum**
+  comes out of its base (against the right wall, further forward than the meeting room, where it sleeps), sweeps them
+  (each one flies like a spark to the whiteboard's «Hechas» column), jumps happily and goes back to sleep.
 - Those bits of paper are **data fragments**: small colored plates that fall spinning, stay glowing on the floor
   and, when the vacuum sweeps them, spiral toward it before leaving as a spark to the whiteboard.
-- When a task reaches «Hechas», bits of paper stay on the floor in front of its workstation and a **vacuum**
-  comes out of its base (to the right of the holographic table, where it sleeps), sweeps them (each one flies like a
-  spark to the whiteboard's «Hechas» column), jumps happily and goes back to sleep.
 - When a card reaches «Hechas» or «Trabadas» (Stuck), **Vos** (You) comes in, goes to the whiteboard, reads it for a
   moment (a bubble with lines that load, as if reading) and leaves.
 - If a role works on two tasks at once, a copy of it appears, arriving through the **elevator** (the elevator door
-  in the wall, next to the racks: it opens while the copy arrives) and fading out when done (its workstation goes
+  in the back wall, next to the rack: it opens while the copy arrives) and fading out when done (its workstation goes
   dark). An agent that carries on with a fallback tool, or whose tool you changed, walks to the elevator: the door
   opens, it goes in, the door closes, the indicator above shows the elevator going down and coming back up, the door
   opens again and it comes out with the new tool.
@@ -153,9 +144,9 @@ with the controls in a bar at the top.
   question, orange with «↺» if it is a send-back; if the verification sent it back, it comes out of the rack).
 - An icon pulses over the agent: «?» over whoever asked and waits, «↺» with the round number over whoever fixes.
 - When it is solved, the thread turns green and fades out. At the moment it arrives, a wave of light comes out of the
-  floor of the receiving workstation and its screens blink in that color.
+  floor of the receiving workstation.
 - In a **question between roles**, whoever asks stays at its workstation until it is answered: the question travels
-  through the ceiling tube and the two see each other on their screens.
+  through the ceiling tube and the two see each other on the video call of their monitors.
 - Hand-offs and questions between agents also travel through the ceiling's **light tubes**: a bright capsule leaves the
   sender's workstation, crosses in an arc above and lands on the receiver's (cyan with «?» if it is a question, the
   folder's color if it is a task or a send-back). It goes through the tube when the sender is busy with something else
@@ -166,16 +157,16 @@ with the controls in a bar at the top.
 - The **raised hand** when someone has a question for you; whoever **waits at your door** for your approval (and you
   appear next to it, animated: with the tablet if your approval is missing, thinking if there are questions, typing
   while you chat with an agent).
-- **Vos** (You) comes in through your door to leave the order on the **holographic table** (with the specification and
-  what came from the previous session), to take your answers, to leave your hints, to take control of a step and to
-  celebrate at the end. The table is only yours: each agent works at its computer, also the ones that plan, and while
-  the tasks are created they **appear on their own on the whiteboard**.
+- **Vos** (You) comes in through your door (a sliding glass door) to leave the order's folders in the **filing
+  cabinet** (with the specification and what came from the previous session), to take your answers, to leave your
+  hints, to take control of a step and to celebrate at the end. Each agent works at its desk, also the ones that plan,
+  and while the tasks are created they **appear on their own on the whiteboard**.
 - Whoever asks you goes to your door and leaves the «?» bubble; whoever waits for your approval waits there with the
   package. Your door, with nothing to approve, shows its detail.
-- If an agent waits a long time (no quota or your answer) it goes to the **coffee machine** (to the right of the sofa)
-  and comes back with the cup.
-- Every now and then, while the team works and nobody needs you, **You have a coffee on the sofa** watching the agents
-  work. If they deliver a task, You get up from there to read it on the whiteboard and then sit down again.
+- If an agent waits a long time (no quota or your answer) it goes to the **kitchen's coffee maker** and comes back with
+  the cup.
+- Every now and then, while the team works and nobody needs you, **You go to the kitchen**: You make a coffee and then
+  stay somewhere (a sofa, a table, the fridge, the vending machines), like the agents who are resting.
 
 ### The walls, the rack and the rest of the room
 
@@ -188,21 +179,18 @@ with the controls in a bar at the top.
     spins for a few seconds (the tools do not say how much quota is left, only when it ran out);
   - **tareas** (tasks): the progress and what each one consumed;
   - **calidad** (quality): tests that passed and failed, steps with errors and rework.
-- The **rack** (two server cabinets with blinking LEDs: green at rest, amber and cyan with a light sweeping them while
-  the verification runs, all green if it passed and red if it failed) and the drone while the verification runs. The
-  **verification and the integration** are done in the rack (the final one, with a round of the drone).
-- The **bases** where agents without work charge.
+- The **rack** (two white server cabinets with a dark glass door and blinking LEDs: green at rest, amber and cyan with a
+  light sweeping them while the verification runs, all green if it passed and red if it failed) and the four-rotor
+  **drone**, which circles above the room and hovers over the rack while the verification runs. The **verification and
+  the integration** are done in the rack (the final one, with a round of the drone).
+- The **kitchen**, at the front, where agents without work rest (see «The office and its team», below).
 - Through the **window** you see the city at your PC's time: sunrise, day (with sun and clouds), sunset and night
   (with moon and stars); the buildings' little windows light up as the sun goes down.
 - The **closing** goes through the workstations collecting the work; the **delivery** goes out through the window (and
   if it comes back with changes, it comes in through there).
 - A request of yours shows its route over the whiteboard.
-- The **final report** stays on the table (click the table, the floating sheet or its «Informe final · tocá para leer» label to read it).
-- The table also projects the **code map**, a hologram like a tiny city: a building per file the agents touched in the
-  session (the ones of the same folder, together in a district of the same tone), which grows and lights up with its
-  name while someone touches it (cyan if it reads it, the agent's color if it changes it). If two agents change the
-  same file, its building turns **red** and its name appears: you see the conflict
-  coming before the work is joined.
+- The **final report** stays floating over the filing cabinet (click the cabinet, the floating sheet or its «Informe final · tocá para leer» label to read it).
+- The **code map** (which files each agent touched in the session and whether two changed the same one, in red and first) is in the **La sesión** (The session) window: you see the conflict coming before the work is joined.
 
 ### Ambient light
 
@@ -256,9 +244,9 @@ With a large team, also, the office is laid out **by zones**, from back to front
 per group of roles that works (for example **Dev backend**, **Tester**, **Revisor**) and **Cierre y entrega** (Closing
 and delivery):
 
-- Each zone has the checkered floor of its color, an aisle with its members' charging bases and, on the left wall, at
+- Each zone has the checkered floor of its color, an aisle behind its workstations and, on the left wall, at
   the zone's height, **the zone's board**: a screen framed in its color (on the wall it covers neither workstations nor
-  agents). On it, a little folder per task that zone has, in the same four columns as the whiteboard (the ones already
+  agents). On it, a little square per task that zone has, in the same four columns as the whiteboard (the ones already
   passed to another zone count as done; if one is stuck, the frame blinks red). **Clicking the zone's board** opens that
   zone's board, with its tasks in the four columns, and clicking a task you see its detail, as on the whiteboard.
 - The three observability screens move to the right wall, next to the whiteboard. In what is left free on that wall
@@ -288,7 +276,7 @@ and delivery):
 - While it opens (or while a just-launched session starts) a loading screen with the agents appears, and the office
   enters on its own when the team starts (if the session started less than a minute ago, you see it from the
   beginning: You coming in with the order).
-- At the top left, a transparent **holographic console** shows the same as the session: the live **activity** (each
+- At the top left, a transparent **console** shows the same as the session: the live **activity** (each
   step of each agent and what it does), the **questions** between agents (question and answer) and the **send-backs**;
   with **–** it minimizes to a pill (on the phone it starts minimized).
 - If you have opensoma on several PCs with the same account, the **Piso** (Floor) selector (at the top, on the left)
@@ -306,8 +294,7 @@ and delivery):
   its folder out before going to the board; when it finishes, it files it there. You also leaves the order's folders
   there at the start, and the final report stays there (touch the cabinet to read it).
 - **Folders**: what the agents and You carry from one place to another (a task, a return, the order, your answer) is
-  a folder in the colour of what it is; in this guide, where it says «cube» for something someone carries, today it is
-  a folder. The code map (which files each agent touches and whether two clash) is in the
+  a folder in the colour of what it is. The code map (which files each agent touches and whether two clash) is in the
   **La sesión** window.
 - **The meeting room** (on the mezzanine at the back right, reached by the staircase): when an agent asks you something, it goes to sit there
   and You comes in and stands by the screen until you answer; and when another office of the project asks you for
@@ -321,19 +308,19 @@ and delivery):
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
   microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so
   often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
-  platform game. The bright office starts fully in view and you can zoom with the wheel, move it by
+  platform game. The office starts fully in view and you can zoom with the wheel, move it by
   dragging and use the minimap and the **+** and **−** buttons at the top right.
 - **With the project on two or more PCs**, the Office starts in that building with the real offices, one per PC, and
   the project's fronts on the pavement to launch them from there. Each office has **its colour**: its You wears a
-  suit of that colour and a sign with its team ("Backend Java"), in the building and inside its office, so you know
+  jacket of that colour and a sign with its team ("Backend Java"), in the building and inside its office, so you know
   whose is the one crossing to deliver a request; the same colour marks its floor in Pisos and looks the same on the
   phone. It is explained in
   [16 · Link your PCs](16-link-pcs.md).
 
 ### Windows
 
-- Click **an agent** and its **card** opens (see below). Click **its workstation** (its panels, its "PC") and its
-  **holographic terminal** (its console) unfolds next to it, in the air: what it is doing
+- Click **an agent** and its **card** opens (see below). Click **its workstation** (its desk, its monitors) and its
+  **terminal** (its console) unfolds next to it: what it is doing
   live, line by line (each file it reads or edits, each command, what it writes, and when each step starts and ends,
   with the time), joined to its workstation by a cone of light (the workstation projects it: data dots travel inside, faster while it works). It stays by the workstation even if the agent walks away, and opens on the side
   where there is room; you can have up to three open (one per agent) and it closes with **✕** or by clicking the
@@ -345,19 +332,19 @@ and delivery):
   and size. A terminal you move stays where you put it (the beam of light keeps pointing
   at its workstation); with a double click it goes back to its place. If you scroll up to read something earlier, it stops scrolling down on
   its own until you go back to the end.
-- Clicking the agent (or from the terminal, with the card's button) opens its **card**, also holographic: its big agent floating, what it is doing,
+- Clicking the agent (or from the terminal, with the card's button) opens its **card**: its big portrait, what it is doing,
   with which tool and model, the task it is on, how many it worked on, whether it has questions for you, the last thing
   it did, its tasks (click one and it opens on the whiteboard) and its history.
-- Click a wall screen and its detail opens, also holographic, with tabs **Consumo** (Usage: per agent and per tool),
+- Click a wall screen and its detail opens, with tabs **Consumo** (Usage: per agent and per tool),
   **Tareas** (Tasks: click one and it opens on the whiteboard) and **Calidad** (Quality: errors, rework and commands
   with giant outputs): it is the Observability screen's data for that session (in the demo, invented).
-- Click the **rack** and the **verification** opens, also holographic: the one running (of which task, which agent took
+- Click the **rack** and the **verification** opens: the one running (of which task, which agent took
   it, with which command and how long ago), how many passed and failed in the session, and the paged history; open one
   from the history to see the end of what it returned (the last one that failed appears open).
-- The **whiteboard** opens the **task whiteboard**, like a hologram: each task in its column (Por hacer, En curso,
-  Hechas, Trabadas: To do, In progress, Done, Stuck), with scrolling to see them all, and the agents of the agents that
-  work or worked on it (the one working now, pulsing); in the detail, each step of «Lo que hizo el equipo» (What the team
-  did) carries its agent's agent. Click one to see its full detail in the same hologram, the same as on the session's
+- The **whiteboard** opens the **task whiteboard**: each task in its column (Por hacer, En curso,
+  Hechas, Trabadas: To do, In progress, Done, Stuck), with scrolling to see them all, and the portraits of the agents
+  that work or worked on it (the one working now, pulsing); in the detail, each step of «Lo que hizo el equipo» (What
+  the team did) carries its agent's portrait. Click one to see its full detail in the same window, the same as on the session's
   screen (description, criteria, plan, notes, what the team did); with **Volver al pizarrón** (Back to the whiteboard)
   you return to the columns. At the top, **La sesión** (The session) shows the summary and **Diario** (Diary) the
   **office diary**, paged; **Ir a la sesión** (Go to the session) takes you to answer or approve.
@@ -367,7 +354,7 @@ and delivery):
 
 ### Chatting with an agent
 
-Each agent's card has a **Chat** button: it opens next to the scene a holographic chat with that agent to give it hints
+Each agent's card has a **Chat** button: it opens next to the scene a chat with that agent to give it hints
 or ask it something, with attached files (the clip, paste a screenshot with Ctrl+V or drag); it is the same chat as the
 session's screen (the conversation is saved there).
 

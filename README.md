@@ -13,7 +13,7 @@ lo que contás de tu empresa y del proceso.
 
 | App | Para qué |
 |-----|----------|
-| **opensoma** (Windows y Linux) | Todo: abrir proyectos, armar equipos, lanzar sesiones, seguirlas en vivo (o como robots en la **Oficina**), aprobar, responder, revisar el código, ver el consumo de IA |
+| **opensoma** (Windows y Linux) | Todo: abrir proyectos, armar equipos, lanzar sesiones, seguirlas en vivo (o como personas en la **Oficina**), aprobar, responder, revisar el código, ver el consumo de IA |
 | **La app del celular** (Android) | Seguir las sesiones desde cualquier lado, aprobar, responder consultas, chatear con un agente y dar órdenes nuevas. Se conecta a tus PCs por el puente de opensoma |
 
 Desde opensoma también se ven las sesiones de tus **otras PCs** (los «pisos» de la Oficina), si entraron con la misma

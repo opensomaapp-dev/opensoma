@@ -129,8 +129,8 @@ src/app/run/           a session's detail, questions, approve / ask for changes 
 src/app/consumption/   AI usage of the project or of a session (sesion and titulo parameters)
 src/app/tools.tsx      supported and installed tools, with logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
-src/app/office.tsx     the Office (the team as robots), landscape and full screen: see below
-src/office/            its scene (DOM component), holographic windows, chat and game/ (copied from the panel)
+src/app/office.tsx     the Office (the team as people in an office), landscape and full screen: see below
+src/office/            its scene (DOM component), windows, chat and game/ (copied from the panel)
 src/components/task-detail.tsx  a task's detail (task/ and the Office's whiteboard use it)
 src/components/charts.tsx  charts made with Views (no SVG library)
 src/lib/api.ts         requests to the bridge (always /celular/pedido with the panel's route)
@@ -159,15 +159,15 @@ its own WebView and draws with the same Canvas 2D, so it looks the same as on th
 page. It has no network of its own: the screen passes it `read` (reads the session through the bridge, every 4 s live),
 the usage (`/api/observability`, first page) and whom you are chatting with; the scene returns to it, always in JSON, a
 snapshot of the world for the windows (`OfficeSnap`, in `src/office/types.ts`, at most twice per second), what was
-touched and the robots as small PNGs (it draws them with its art, with each role's model and color). With a large team
+touched and each agent's and You's portrait as a PNG (`avatarsOf`: the person, dressed as in that office). With a large team
 it uses the same camera as the panel (`game/camera.ts`, with the `LEGIBLE_MOVIL` threshold: the size with which a team
 of 12 is seen on the phone in landscape): one finger drags (`panBy`), two pinch (`zoomAt` around the midpoint), and the
 minimap, «Seguir la acción» (Follow the action) and the edge notices are HTML inside the DOM component, placed with
 `pad` (what the bar and the phone's edges cover). The card's «Ver en la oficina» (See in the office) sends `locate` and
 the scene calls `focusOn`. The snapshot (`OfficeSnap.zones`) carries each zone's tasks (`zoneTasks`): touching a zone's
 board (on the wall) gives `{ kind: 'board', zone }` and the whiteboard opens with only those. The windows (whiteboard,
-agent card, observability, door, rack, the session and the diary) and the chat are native, with the holographic style
-of `src/office/holo.tsx` (the game's colors, not `theme.ts`'s). The screen goes in landscape (`orientation:
+agent card, observability, door, rack, the session and the diary) and the chat are native, with the style
+of `src/office/holo.tsx` (light panels, with the game's colors, not `theme.ts`'s). The screen goes in landscape (`orientation:
 'landscape'` in its `Stack.Screen`; the rest of the app stays portrait with `orientation: 'portrait'`, and `app.json`
 allows both) and the `Modal`s on top declare `supportedOrientations` (otherwise, iOS rotates the screen when opening
 them). The chat is the session's (`/api/runs/<id>/chat`): opensoma lets it read, start, send and retry, nothing more. On
@@ -177,14 +177,14 @@ continue) bar and window (`src/office/next-steps.tsx`: approve or ask for change
 resume, stop and the `?view=recovery` diagnosis with hint, skip and another tool: opensoma allows `guide`, `skip` and
 `role` from the phone). The console (`src/office/console.tsx`) reads the session's events gradually (`?since=N`, every
 4 s) and shows them with `describe`, like the session's screen, plus the questions between agents and the send-backs.
-Touching a robot opens its **terminal** (`src/office/terminal.tsx`): a glass panel on the side, opposite the robot (the
+Touching an agent opens its **terminal** (`src/office/terminal.tsx`): a glass panel on the side, opposite the agent (the
 scene sends with what was touched where it was, `onHit(hit, x)`), with the last lines of `Actor.term` that travel in the
-snapshot (`actors[].term`, up to 40); from it the card opens. On the PC there can be three and they follow the robot; on
+snapshot (`actors[].term`, up to 40); from it the card opens. On the PC there can be three and they follow the agent; on
 the phone, one and fixed (the snapshot arrives twice per second, not enough to follow it). When the session finishes
 well, the snapshot brings `level` (`levelResult`, computed in the scene) and the **end-of-level screen**
 (`src/office/level-complete.tsx`) appears if you watched it finish; afterwards, with «Resultado» (Result). What is drawn
-in the scene (ambient lights, code map, usage panel, light tubes, cleaning robot, teleporter, coffee machine) arrives on
-its own with `game/`.
+in the scene (ambient lights, usage panel, light tubes, the vacuum, the elevator, the kitchen, the meeting room) arrives
+on its own with `game/`, with the room's art (`game/people.ts`, `game/art/atlas-clara.ts`).
 
 **The project's building on the phone** (the **Pisos** screen, `src/app/floors.tsx`): with the project on two or more
 of the linked PCs, the game's building goes on top (`src/office/building.tsx`, another DOM component). Its logic, its
@@ -198,10 +198,10 @@ of cards** on its card and the **achievements** at the end (`src/office/cards.ts
 from `GET /api/runs/<id>/cards` and the achievements come from the world snapshot, `OfficeSnap.achievements`), and the
 **chat as part of the game** (`src/office/chat.tsx`): while the agent answers you see what it is doing and for how long
 (the activity after your message, with `tidyActivity`), there are **quick requests** above the text box, and the screen
-hands the scene (`chatSay`) what it is doing and what it answered, so its robot says it (`chatDoing`, `setChatting(…,
+hands the scene (`chatSay`) what it is doing and what it answered, so its agent says it (`chatDoing`, `setChatting(…,
 answer)`). With the chat minimized, the answer shows up in a bubble **over its pill** with «Ver completo» (in the panel
-the bubble goes over the robot: on the phone the scene is a separate component and the pill is native). The
-workstations (the booth, each role's trade, the video call between agents) and all the art come with the copied game.
+the bubble goes over the agent: on the phone the scene is a separate component and the pill is native). The
+workstations (the desk with its monitors, the video call between agents) and all the art come with the copied game.
 
 **Build the APK (EAS):** EAS uploads the repo from the git root and only reads the root's `.easignore`: that file lets
 only `mobile/app` through (without `node_modules`, `.expo`, `android`, `ios`) and includes `google-services.json` (~1 MB

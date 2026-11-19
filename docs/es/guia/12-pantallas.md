@@ -54,7 +54,7 @@ La app del celular tiene el mismo inicio (ver [9](09-celular-app.md)).
 | **Memoria** | El cerebro que opensoma les da a los agentes, en cinco vistas. En todos los dibujos: la rueda del mouse acerca y aleja (o los botones **+** y **−** de la esquina), arrastrar el fondo te mueve, arrastrar un nodo o un bloque lo cambia de lugar, **Encuadrar** vuelve todo a como estaba y **Pantalla completa** muestra solo ese gráfico en todo el monitor (Esc para salir). Los gráficos ocupan todo el ancho y el alto de la ventana. **Cerebro**: el proyecto como neuronas; cada área brilla según cuánto la leyeron los agentes, se une con las que se leyeron en el mismo paso y muestra cuántas notas tiene; al tocarla se abre por dentro con sus archivos indexados y lo que el equipo anotó sobre ella. **Arquitectura**: las áreas como bloques sobre un plano (en 3D o visto desde arriba), con la altura según cuánto contenido tienen; elegí una para ver a quién usa y quién la usa, y abrí sus archivos. **Explorar**: el árbol de archivos; el archivo elegido con lo que define (tocá una definición para ir a su línea), cuántos lo usan, hasta dónde llega un cambio y cuántas pruebas hay en el camino, y al costado su galaxia chica. **Galaxia**: una función, clase o tabla en el centro, quién la usa y qué usa, de 1 a 3 capas; tocá otra para centrarte en ella o abrir su archivo. **Notas**: lo que aprendieron y anotaron para el resto (cómo se compila, trampas del entorno, decisiones); podés buscar y borrar lo que ya no vale. Las relaciones salen del texto (quién nombra qué), así que sirven también para documentos: son una guía, no un análisis del compilador |
 | **Código** | Editor del proyecto con terminales y comentarios para el equipo |
 | **Chat** | Hablar directo con una herramienta (Claude Code, Codex…) sin armar una sesión |
-| **Oficina** | Tu equipo de agentes trabajando como agentes en una oficina futurista, en pixel art isométrico. Ver [La Oficina](#la-oficina), más abajo |
+| **Oficina** | Tu equipo de agentes trabajando como personas en una oficina de día, en vista isométrica. Ver [La Oficina](#la-oficina), más abajo |
 | **Pisos** | Este proyecto en todas tus PCs: qué está haciendo cada una, el tablero que comparten (**El trabajo del proyecto**), la **Marcha del proyecto**, el **Consumo del proyecto**, la **Integración** de los frentes, la organización y la **Auditoría**. Desde acá también aprobás, pedís cambios, detenés o retomás una sesión de otra PC. Ver [16](16-vincular-pcs.md) |
 | **Observabilidad** | Consumo de IA: tokens y créditos (sin dinero), por día, herramienta, sesión, equipo, rol y modelo (cada tabla con su paginador); **Rendimiento**: lo que cuesta una tarea terminada (tokens, tiempo y pasos), en qué etapa se va el consumo, cuánto es **retrabajo**, las tareas más caras y los errores, el tiempo por paso y los respaldos de cada herramienta y cada rol; **¿Funcionan los ahorros?**: por semana (por día mientras todas las sesiones sean de una misma semana), tokens por tarea terminada, retrabajo, relecturas y salidas gigantes; cada número de arriba dice cuánto cambió frente al período anterior del mismo largo (en verde o rojo cuando subir es bueno o malo); **Uso de los planes**, con a qué hora se termina cada plan al ritmo actual; la lista de llamadas (de a 25 por página), **Lecturas de archivos** (cuánto releen los agentes) y **Salidas gigantes** (comandos que les devolvieron demasiado texto); ver [14](14-ahorro-de-tokens.md) |
 | **Equipos** | Los equipos instalados (elegir el predeterminado, editar, quitar) y los equipos listos de los packs para agregar |
@@ -91,54 +91,45 @@ equipo es otra cosa y no cambia con esto.
 > pantallas de la pared. Lo que es de tu sesión (el pedido, las tareas, lo que escriben los agentes) queda en el
 > idioma en que se escribió; la demo es una sesión de ejemplo en castellano.
 
-Tu equipo de agentes trabajando como agentes en una oficina futurista, en pixel art isométrico. La oficina ocupa toda la
+Tu equipo de agentes trabajando como personas en una oficina de día, en vista isométrica. La oficina ocupa toda la
 pantalla, con los controles en una barra arriba.
 
 ### El puesto de cada rol
 
-- Cada rol en su **puesto**: una cabina holográfica (una consola en arco en el piso, con su proyector, y tres paneles que envuelven al agente; el más angosto son sus signos vitales) que muestra lo que está haciendo
-  (un editor de código si programa, una consola si corre comandos o pruebas, documentación si lee; en espera si está
-  libre, en rojo si se trabó, apagadas si se quedó sin cupo).
-- Cada puesto es **del oficio de su rol**: mientras espera, sus paneles muestran lo suyo (un tablerito quien
-  planifica, la lista de pruebas quien prueba, un diff quien revisa, el paquete quien entrega).
-- Cuando un agente le **consulta o le devuelve un trabajo** a otro, se ven como en una videollamada: en el panel del
-  medio de cada puesto aparece el otro agente, con el marco cian si es una consulta o naranja si es una devolución, y
-  las barras de la voz moviéndose en el de quien escucha. Dura mientras sigue pendiente; al resolverse queda verde un
+- Cada rol en su **puesto**: un escritorio con tres monitores y su silla. Los monitores muestran lo que está haciendo
+  (renglones que corren mientras escribe, más tenues si espera, una alarma roja si se trabó, apagados si no está).
+- Cuando un agente le **consulta o le devuelve un trabajo** a otro, se ven como en una videollamada: en el monitor del
+  medio de cada puesto aparece el otro agente en grande, con el borde del color de lo que es (una consulta o una
+  devolución) y las barritas de la voz de quien habla. Dura mientras sigue pendiente; al resolverse queda verde un
   momento y vuelve lo de siempre.
-- Los puestos donde un agente está **trabajando** se cargan de energía: el aro del piso brilla más, salen ondas y una
-  columna de luz con chispas, y las pantallas resplandecen.
 - Sobre el puesto aparece una **plaquita con la herramienta** solo cuando cambia o tiene un problema, y gira con un
   efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató el dron, se escaló
-  a una más capaz o la cambiaste vos (si todas se quedan sin cupo, el agente duerme en su base con un reloj hasta la
-  renovación).
+  a una más capaz o la cambiaste vos (si todas se quedan sin cupo, el agente se duerme en su puesto con un reloj hasta
+  la renovación).
 - Lo que dice cada agente aparece en un **globito de diálogo**, como en un juego: un cuadro pixelado con el color de lo
   que pasa (cian, verde si salió bien, amarillo si es un aviso, rojo si falló), el texto que se escribe letra por letra
   y una flechita que titila al terminar.
-- Si hay más agentes que modelos de agente, los modelos se repiten con otros colores (además, cada uno flota sobre un
-  **propulsor** de su color: una luz en el piso que late —rápido si trabaja, casi apagada si duerme— con un anillo
-  que gira, y que deja una estela cuando camina; el que elegís queda marcado con cuatro esquinas doradas. Su nombre
-  está en su ficha).
-- Las **bases de carga**: la que está libre late con un anillo que se abre, esperando a su agente; la ocupada muestra
-  un arco del color de su agente que se va llenando.
+- Cada agente es una **persona** con su ropa, su peinado y sus colores (los podés cambiar con **Vestir al equipo**, más
+  abajo). Su nombre está en su ficha.
 
 ### El ciclo de cada tarea
 
-- Quien la empieza va al **pizarrón**, toca su tarjeta (recién ahí pasa a «En curso») y vuelve a su puesto con el
-  **carpeta** de la tarea; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la carpeta.
+- Quien la empieza saca la **carpeta** de la tarea del archivador, va al **pizarrón**, toca su tarjeta (recién ahí
+  pasa a «En curso») y vuelve a su puesto con la carpeta; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la carpeta.
 - Una **devolución** es una carpeta **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
   la corrige (si la devuelve la verificación, la trae el dron desde el rack).
 - Al terminar, el último que la tuvo lleva la carpeta **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
   trabada queda en rojo con el motivo, y una salteada en gris. Las tarjetas muestran ↺ con las veces que se devolvieron
   y ✓ si la verificación pasó.
+- Cuando una tarea llega a «Hechas» quedan papelitos en el piso delante de su puesto y una **aspiradora robot** sale
+  de su base (contra la pared derecha, más adelante que la sala de reuniones, donde duerme), los barre (cada uno vuela como una chispa a la columna
+  «Hechas» del pizarrón), salta contenta y vuelve a dormir.
 - Esos papelitos son **fragmentos de datos**: plaquitas de colores que caen girando, quedan brillando en el piso y,
-  cuando la aspiradora las barre, dan una vuelta en espiral hacia él antes de salir como chispa al pizarrón.
-- Cuando una tarea llega a «Hechas» quedan papelitos en el piso delante de su puesto y un **aspiradora** sale de
-  su base (a la derecha de la mesa holográfica, donde duerme), los barre (cada uno vuela como una chispa a la columna
-  «Hechas» del pizarrón), salta contento y vuelve a dormir.
+  cuando la aspiradora las barre, dan una vuelta en espiral hacia ella antes de salir como chispa al pizarrón.
 - Cuando una tarjeta llega a «Hechas» o «Trabadas», **Vos** entra, va al pizarrón, la lee un ratito (un globito con
   renglones que se cargan, como si leyera) y se va.
 - Si un rol trabaja en dos tareas a la vez, aparece una copia suya, que llega por el **ascensor** (la puerta de
-  ascensor en la pared, al lado de los racks: se abre mientras llega) y se desvanece al terminar (su puesto queda
+  ascensor en la pared del fondo, al lado del rack: se abre mientras llega) y se desvanece al terminar (su puesto queda
   apagado). Un agente que sigue con una herramienta de respaldo, o al que le cambiaste la herramienta, va hasta el
   ascensor: la puerta se abre, entra, se cierra, el indicador de arriba muestra que el ascensor baja y vuelve a subir,
   se abre otra vez y sale con la herramienta nueva.
@@ -150,9 +141,9 @@ pantalla, con los controles en una barra arriba.
   una consulta, naranja con «↺» si es una devolución; si devolvió la verificación, sale del rack).
 - Sobre el agente late un ícono: «?» sobre quien preguntó y espera, «↺» con el número de vuelta sobre quien corrige.
 - Cuando se resuelve, el hilo se pone verde y se desvanece. En el momento en que llega, del piso del puesto que la
-  recibe sale una onda de luz y sus pantallas parpadean en ese color.
+  recibe sale una onda de luz.
 - En una **pregunta entre roles**, quien pregunta se queda en su puesto hasta que le contestan: la pregunta viaja por
-  el tubo del techo y los dos se ven en sus pantallas.
+  el tubo del techo y los dos se ven en la videollamada de sus monitores.
 - Los pases y las consultas entre agentes también viajan por los **tubos de luz** del techo: una cápsula brillante sale
   del puesto de quien la manda, cruza en arco por arriba y baja en el de quien la recibe (cian con «?» si es una
   consulta, del color de la carpeta si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en
@@ -163,16 +154,15 @@ pantalla, con los controles en una barra arriba.
 - La **mano levantada** cuando alguien tiene una consulta para vos; quien **espera en tu puerta** tu aprobación (y vos
   aparecés al lado, animado: con la tablet si falta tu aprobación, pensando si hay consultas, escribiendo mientras
   chateás con un agente).
-- **Vos** entra por tu puerta a dejar la orden en la **mesa holográfica** (con la especificación y lo de la sesión
-  anterior), a llevar tus respuestas, a dejar tus indicaciones, a tomar el control de un paso y a festejar al final. La
-  mesa es solo tuya: cada agente trabaja en su computadora, también los que planifican, y mientras se crean las tareas
-  **aparecen solas en el pizarrón**.
+- **Vos** entra por tu puerta (una puerta de vidrio corrediza) a dejar las carpetas de la orden en el **archivador**
+  (con la especificación y lo de la sesión anterior), a llevar tus respuestas, a dejar tus indicaciones, a tomar el
+  control de un paso y a festejar al final. Cada agente trabaja en su escritorio, también los que planifican, y
+  mientras se crean las tareas **aparecen solas en el pizarrón**.
 - Quien te consulta va a tu puerta y deja la burbuja «?»; quien espera tu aprobación espera ahí con el paquete. Tu
   puerta, sin nada que aprobar, muestra su detalle.
-- Si un agente espera mucho (sin cupo o tu respuesta) va a la **máquina de café** (a la derecha del sofá) y vuelve con
-  la taza.
-- De tanto en tanto, mientras el equipo trabaja y nadie te necesita, **Vos se toma un café en el sillón** mirando
-  trabajar a los agentes. Si entregan una tarea, se levanta desde ahí a leerla al pizarrón y después vuelve a sentarse.
+- Si un agente espera mucho (sin cupo o tu respuesta) va a la **cafetera de la cocina** y vuelve con la taza.
+- De tanto en tanto, mientras el equipo trabaja y nadie te necesita, **Vos va a la cocina**: se hace un café y después
+  se queda en algún lugar (un sillón, una mesa, la heladera, las máquinas), como los agentes que descansan.
 
 ### Las paredes, el rack y el resto de la sala
 
@@ -185,21 +175,18 @@ pantalla, con los controles en una barra arriba.
     gira una alarma suave unos segundos (las herramientas no dicen cuánto cupo les queda, solo cuándo se acabó);
   - **tareas**: el avance y lo que consumió cada una;
   - **calidad**: pruebas que pasaron y fallaron, pasos con error y retrabajo.
-- El **rack** (dos gabinetes de servidores con leds que titilan: verdes en reposo, ámbar y cian con una luz que los
-  barre mientras corre la verificación, todos verdes si pasó y rojos si falló) y el dron mientras corre la verificación.
-  La **verificación y la integración** se hacen en el rack (la final, con una vuelta del dron).
-- Las **bases** donde se cargan los agentes sin trabajo.
+- El **rack** (dos gabinetes blancos de servidores con la puerta de vidrio oscuro y leds que titilan: verdes en reposo, ámbar y cian con una luz que los
+  barre mientras corre la verificación, todos verdes si pasó y rojos si falló) y el **dron** de cuatro hélices, que da vueltas por arriba
+  de la sala y se queda sobre el rack mientras corre la verificación. La **verificación y la integración** se hacen en
+  el rack (la final, con una vuelta del dron).
+- La **cocina**, adelante, donde descansan los agentes sin trabajo (ver «La oficina y su equipo», más abajo).
 - Por la **ventana** se ve la ciudad a la hora de tu PC: amanece, es de día (con sol y nubes), atardece y anochece
   (con luna y estrellas); las ventanitas de los edificios se van prendiendo al caer el sol.
 - El **cierre** recorre los puestos juntando el trabajo; la **entrega** sale por la ventana (y si vuelve con cambios,
   entra por ahí).
 - Un pedido tuyo muestra su ruta sobre el pizarrón.
-- El **informe final** queda sobre la mesa (tocá la mesa, la hoja que flota o su cartel «Informe final · tocá para leer» para leerlo).
-- La mesa proyecta además el **mapa del código**, un holograma como una ciudad chiquita: un edificio por archivo que
-  tocaron los agentes en la sesión (los de una misma carpeta, juntos en un barrio del mismo tono), que crece y se
-  ilumina con su nombre mientras alguien lo toca (cian si lo lee, del color del agente si lo cambia). Si dos agentes
-  cambian el mismo archivo, su edificio se pone **rojo** y aparece su nombre: ves venir el
-  conflicto antes de juntar el trabajo.
+- El **informe final** queda flotando sobre el archivador (tocá el archivador, la hoja que flota o su cartel «Informe final · tocá para leer» para leerlo).
+- El **mapa del código** (qué archivos tocó cada agente en la sesión y si dos cambiaron el mismo, en rojo y primero) está en la ventana **La sesión**: ves venir el conflicto antes de juntar el trabajo.
 
 ### Luz de ambiente
 
@@ -251,9 +238,9 @@ tamaño legible y se mueve como en un juego de rol:
 Con un equipo grande, además, la oficina se arma **por zonas**, de atrás hacia adelante: **Planificación**, una zona por
 cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revisor**) y **Cierre y entrega**:
 
-- Cada zona tiene el piso cuadriculado de su color, un pasillo con las bases de carga de los suyos y, en la pared de la
+- Cada zona tiene el piso cuadriculado de su color, un pasillo detrás de sus puestos y, en la pared de la
   izquierda, a la altura de la zona, **el tablero de la zona**: una pantalla con el marco de su color (en la pared no
-  tapa ni puestos ni agentes). En ella, un cubito por cada tarea que tiene esa zona, en las mismas cuatro columnas del
+  tapa ni puestos ni agentes). En ella, un cuadradito por cada tarea que tiene esa zona, en las mismas cuatro columnas del
   pizarrón (las que ya pasó a otra zona cuentan como hechas; si hay una trabada, el marco titila en rojo). **Tocando el
   tablero de la zona** se abre el tablero de esa zona, con sus tareas en las cuatro columnas, y tocando una tarea ves
   su detalle, como en el pizarrón.
@@ -284,7 +271,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
 - Mientras se abre (o mientras una sesión recién lanzada arranca) aparece una pantalla de carga con los agentes, y la
   oficina entra sola cuando el equipo empieza (si la sesión arrancó hace menos de un minuto, ves desde el principio: Vos
   entrando con la orden).
-- Arriba a la izquierda, una **consola holográfica** transparente muestra lo mismo que la sesión: la **actividad** en
+- Arriba a la izquierda, una **consola** transparente muestra lo mismo que la sesión: la **actividad** en
   vivo (cada paso de cada agente y lo que hace), las **consultas** entre agentes (pregunta y respuesta) y las
   **devoluciones**; con **–** se minimiza a una pastilla (en el celular arranca minimizada).
 - Si tenés opensoma en varias PCs con la misma cuenta, el selector **Piso** (arriba, a la izquierda) cambia a la
@@ -301,8 +288,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   su carpeta antes de ir al pizarrón; cuando la termina, la guarda ahí. Vos también deja ahí las
   carpetas de la orden al empezar, y ahí queda el informe final (tocá el archivador para leerlo).
 - **Carpetas**: lo que los agentes y Vos llevan de un lado a otro (una tarea, una devolución, la orden, tu respuesta)
-  es una carpeta del color de lo que es; en esta guía, donde dice «cubo» por algo que alguien lleva, hoy es una carpeta.
-  El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
+  es una carpeta del color de lo que es. El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
   **La sesión**.
 - **La sala de reuniones** (en el entrepiso del fondo a la derecha, al que se sube por la escalera): cuando un agente te hace una consulta, va a sentarse ahí y
   Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su
@@ -314,18 +300,18 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   El equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
   algo de la heladera y lo come, calienta algo en el microondas, compra una gaseosa o un snack en las máquinas, se sienta en el desayunador, en una mesa o en el
   sillón, y charla con quien tenga al lado; cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se
-  sientan frente a la tele, se prende con un juego de plataformas. La oficina clara arranca viéndose entera y la
+  sientan frente a la tele, se prende con un juego de plataformas. La oficina arranca viéndose entera y la
   podés acercar con la rueda, moverla arrastrando y usar el minimapa y los botones **+** y **−** de arriba a la derecha.
 - **Con el proyecto en dos o más PCs**, la Oficina arranca en ese edificio con las oficinas de verdad, una por PC,
   y los frentes del proyecto en la vereda para lanzarlos desde ahí. Cada oficina tiene **su color**: su Vos lleva el
-  traje de ese color y un cartel con su equipo («Backend Java»), en el edificio y dentro de su oficina, así sabés de
+  saco de ese color y un cartel con su equipo («Backend Java»), en el edificio y dentro de su oficina, así sabés de
   quién es el que cruza a entregar un pedido; el mismo color marca su piso en Pisos y se ve igual en el celular. Está explicado en
   [16 · Vincular tus PCs](16-vincular-pcs.md).
 
 ### Ventanas
 
-- Tocá **un agente** y se abre su **ficha** (más abajo). Tocá **su puesto** (sus paneles, su «PC») y se despliega al
-  lado, en el aire, su **terminal holográfica** (su consola): lo que está haciendo
+- Tocá **un agente** y se abre su **ficha** (más abajo). Tocá **su puesto** (su escritorio, sus monitores) y se
+  despliega al lado su **terminal** (su consola): lo que está haciendo
   en vivo, línea por línea (cada archivo que lee o edita, cada comando, lo que escribe, y cuándo empieza y termina cada
   paso, con la hora), unida a su puesto por un cono de luz (lo proyecta el puesto: por dentro viajan puntitos de datos, más rápido si está trabajando). Queda junto al puesto aunque el agente camine, y se abre del lado donde
   hay lugar; podés tener hasta tres abiertas (una por agente) y se cierra con **✕** o tocando de nuevo el puesto.
@@ -335,19 +321,19 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   derecha; quedan así la próxima vez, y con **doble clic arriba** vuelven a su lugar y su tamaño de siempre. Una
   terminal que movés se queda donde la pusiste (el haz de luz sigue apuntando a su puesto); con doble
   clic vuelve a su lugar. Si subís a leer algo anterior, deja de bajar sola hasta que vuelvas al final.
-- Tocando al agente (o desde la terminal, con el botón de la tarjeta) se abre su **ficha**, también holográfica: su agente grande flotando, qué está
+- Tocando al agente (o desde la terminal, con el botón de la tarjeta) se abre su **ficha**: su retrato grande, qué está
   haciendo, con qué herramienta y modelo, la tarea en la que está, en cuántas trabajó, si tiene consultas para vos, lo
   último que hizo, sus tareas (tocá una y se abre en el pizarrón) y su historial.
-- Tocá una pantalla de la pared y se abre su detalle, también holográfico, con pestañas **Consumo** (por agente y por
+- Tocá una pantalla de la pared y se abre su detalle, con pestañas **Consumo** (por agente y por
   herramienta), **Tareas** (tocá una y se abre en el pizarrón) y **Calidad** (errores, retrabajo y comandos con salidas
   gigantes): son los datos de la pantalla Observabilidad para esa sesión (en la demo, inventados).
-- Tocá el **rack** y se abre la **verificación**, también holográfica: la que está corriendo (de qué tarea, qué agente
+- Tocá el **rack** y se abre la **verificación**: la que está corriendo (de qué tarea, qué agente
   la llevó, con qué comando y hace cuánto), cuántas pasaron y fallaron en la sesión, y el historial paginado; abrí una
   del historial para ver el final de lo que devolvió (la última que falló aparece abierta).
-- El **pizarrón** abre el **pizarrón de tareas**, como un holograma: cada tarea en su columna (Por hacer, En curso,
-  Hechas, Trabadas), con desplazamiento para ver todas, y los agentes de los agentes que trabajan o trabajaron en ella
-  (el que trabaja ahora, latiendo); en el detalle, cada paso de «Lo que hizo el equipo» lleva el agente de su agente.
-  Tocá una para ver su detalle completo en el mismo holograma, igual que en la pantalla de la sesión (descripción,
+- El **pizarrón** abre el **pizarrón de tareas**: cada tarea en su columna (Por hacer, En curso,
+  Hechas, Trabadas), con desplazamiento para ver todas, y los retratos de los agentes que trabajan o trabajaron en ella
+  (el que trabaja ahora, latiendo); en el detalle, cada paso de «Lo que hizo el equipo» lleva el retrato de su agente.
+  Tocá una para ver su detalle completo en la misma ventana, igual que en la pantalla de la sesión (descripción,
   criterios, plan, notas, lo que hizo el equipo); con **Volver al pizarrón** regresás a las columnas. Arriba, **La
   sesión** muestra el resumen y **Diario** el **diario de la oficina**, paginado; **Ir a la sesión** lleva a responder o
   aprobar.
@@ -356,7 +342,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
 
 ### Chatear con un agente
 
-La ficha de cada agente tiene un botón **Chat**: abre al costado de la escena un chat holográfico con ese agente para
+La ficha de cada agente tiene un botón **Chat**: abre al costado de la escena un chat con ese agente para
 darle indicaciones o preguntarle algo, con archivos adjuntos (el clip, pegar una captura con Ctrl+V o arrastrar); es el
 mismo chat de la pantalla de la sesión (la conversación queda guardada ahí).
 

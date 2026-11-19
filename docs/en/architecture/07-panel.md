@@ -58,7 +58,7 @@ app/
   (app)/chat                        direct chat with a tool
   (app)/observability               AI usage: KPIs, charts, calls (paged 25 at a time on the server) and file reads
                                     (how much the agents reread)
-  (app)/office                      the Office: a session's team as a pixel-art office (see «The Office» and doc 16)
+  (app)/office                      the Office: a session's team as an isometric office (see «The Office» and doc 16)
   (app)/floors                      Floors: this project on all the account's PCs (components/floors/: the building,
                                     the shared board, costs, the pulse, organization, audit; see doc 18)
   (app)/tools                       old address: redirects to /integrations (Settings → Integrations)
@@ -85,19 +85,20 @@ It is part of the panel: the game in `src/lib/office/` (without React, it is cop
 `src/components/office/` and its hooks in `src/lib/hooks/` (`use-office.ts`, `office-preferences.ts`). What is in each
 file and how it is integrated: [16 · The Office](16-office.md). Here, how it works inside.
 
-**Office**: a session's team drawn as a futuristic office with robots, in isometric view. It has its own game engine
-(`engine.ts`, without React), which turns the events of `events.jsonl` into robots: `step_started` → it works at its
-workstation (`desk.ts`: without a desk or seat, because the robot brings its keyboard; the console on the floor (an arc-shaped rail with the projector, the Blender piece `puesto`), the emitter ring and three holographic panels in an arc that wrap around the robot: two animated according to what it does: IDE, console, documentation or test results, chosen by its
-last activity; without partitions between workstations: the room stays open), `handoff` → it carries the data cube
-along the aisles to the other's workstation, `person_question` → it raises its hand, `gate` → it waits at the person's
-door (and the person appears next to it), `tool_limit` / `tool_failed` → shift change, `waiting_limit` → it runs out of
-battery, `handoff`, `question` and `answer` → also, what is pending: `world.links` with `addLink` and `resolveLinks`,
-drawn by `drawLinks` (arc thread and icon over the robot) and `drawRipples` (the receiving workstation's wave; its
-screens blink in `desk.ts`), see [`office/FLOWS.md`](office/FLOWS.md) F9; `verify_*` → the rack (`drawRack`: two cabinets
+**Office**: a session's team drawn as a daytime office, in isometric view, where each agent is a person. It has its
+own game engine (`engine.ts`, without React), which turns the events of `events.jsonl` into agents: `step_started` → it
+works at its workstation (`drawLightDesk` in `draw.ts`: a desk with three monitors, which show whether it is typing,
+stuck or waiting, and its chair; without partitions between workstations: the room stays open), `handoff` → it carries
+the folder along the aisles to the other's workstation, `person_question` → it raises its hand, `gate` → it waits at
+the person's door (and the person appears next to it), `tool_limit` / `tool_failed` → shift change, `waiting_limit` →
+it falls asleep at its workstation, `handoff`, `question` and `answer` → also, what is pending: `world.links` with
+`addLink` and `resolveLinks`, drawn by `drawLinks` (arc thread and icon over the agent), `drawRipples` (the receiving
+workstation's wave) and the video call on the middle monitor of both workstations (`drawMeet`), see
+[`office/FLOWS.md`](office/FLOWS.md) F9; `verify_*` → the rack (`drawRack`: two cabinets
 drawn with code, one per tile of the furniture's width, with LEDs that follow `world.rack.state`) and the drone, and the
 tests screen counts the ones that passed and failed, `consumption_alert` → the usage screen turns red,
-`run_status: done` → they celebrate in front of the whiteboard. Without work for a while, each robot goes to charge at
-its base. It reads the events defensively (a new or incomplete event is ignored) and **only reads** (`GET /api/runs`,
+`run_status: done` → they celebrate in front of the whiteboard. Without work for a while, each agent goes to rest in
+the kitchen. It reads the events defensively (a new or incomplete event is ignored) and **only reads** (`GET /api/runs`,
 `GET /api/runs/<id>?since=N`, `GET /api/observability`), except the **chat with an agent** (`AgentChat.tsx`, opened from
 the card): it uses the same API as the session screen's chat (`/api/runs/<id>/chat`) and its attachments
 (`components/chat/attachments.tsx`), so the conversation stays in the session. There can be one chat per agent: the
@@ -106,25 +107,25 @@ container (minimizing does not restart them) and all keep reading, also with the
 answer from the agent arrives with the chat minimized, the pill notifies until you open it.
 
 **The session's flows** (design in [`office/FLOWS.md`](office/FLOWS.md), built in parts). Each animation comes from a
-real event. A task's cycle (part 1): with `task` → `running` the robot goes to the whiteboard and the card stays in its
-previous column (`world.held`) until it touches it (the `card` step of its plan); `holder` (in `TaskInfo`) says who has
-the cube, and when another role starts on the same task (`step_started`) the one that had it takes it over (the engine
-does not send its own event for that hand-off). `handoff` is always a send-back: orange cube (`carryKind: "back"`),
-`returns` +1, the «Vuelta N» sign (`world.deskNote`) and, if whoever sends it back is not a role (the verification, the
-integration), the drone brings it from the rack (`world.drone`); before, that created a «verification» robot. `task` →
+real event. A task's cycle (part 1): with `task` → `running` the agent stops by the filing cabinet to take out the folder, goes to the whiteboard and the
+card stays in its previous column (`world.held`) until it touches it (the `card` step of its plan); `holder` (in
+`TaskInfo`) says who has the folder, and when another role starts on the same task (`step_started`) the one that had it
+takes it over (the engine does not send its own event for that hand-off). `handoff` is always a send-back: orange
+folder (`carryKind: "back"`), `returns` +1, the «Vuelta N» sign (`world.deskNote`) and, if whoever sends it back is not
+a role (the verification, the integration), the drone brings it from the rack (`world.drone`). `task` →
 `done` the last one takes it to the whiteboard (green); `blocked`, the card in red and the reason; finished with a
 reason = skipped. The parallel copies (`role·2`) appear with a flash (`spawn`) and fade out when they finish (`fade` →
-`away`, without deleting their workstation: they are reused). No animation cuts another one off for a robot
+`away`, without deleting their workstation: they are reused). No animation cuts another one off for an agent
 (`canWalk`): if it cannot walk, it is shown without walking. Applied at once (`instant`), nothing walks. Tests:
 `test/flows.test.mjs`.
 
 Parts 2 to 5 (all of [`office/FLOWS.md`](office/FLOWS.md)): **Vos** (You) is a character (`world.boss`) with its own plan
 (`bossDo`: comes in, does its steps —`anim` with a row of its sheet, `pick`/`drop`, `table`, `sayTo`, `aside`— and leaves
-with `hide`); the table belongs only to You: the robots work at their workstation (also the ones that plan; a question
+with `hide`); the engine's `mesa` (table) is the filing cabinet, where You leaves the order: the agents work at their workstation (also the ones that plan; a question
 between roles is going to the other's workstation and coming back) and `actor.meeting` only takes them to the rack,
 which `homePoint` takes as their place; who plans, closes and delivers comes from `OfficeRunInput.stages` (from the
 `teamSnapshot`); new cards appear on their own with a glow (`postCard`); the tool plate appears only during an
-`actor.toolFx` effect; the drone can travel without a cube (scan), do the big lap (`world.lap`) or bring things from the
+`actor.toolFx` effect; the drone can travel without a folder (scan), do the big lap (`world.lap`) or bring things from the
 window (`flyTo`); the delivery flies with `world.flight`; the report stays in `world.table.report`. Tests:
 `test/flows2.test.mjs`. **Live**, `source.ts` applies the session's state after the same batch's events (a `sync` item
 at the end of the queue). If the first read brings no state (the just-launched session did not write `state.json` yet,
@@ -134,9 +135,9 @@ or it was read just while it was being written), it waits and reads again report
 (`state.closeTaskInfo`), like the Sessions board. When leaving the screen, `source.ts` saves that session's world (in
 memory and in `localStorage`, `opensoma.oficina.<id>`, every 3 s and on leaving; it expires after 6 h) with the last
 animated event; on coming back it resumes it and reads only what is new (if the order read does not match, it is built
-from zero). With the session stopped or halted, the robots without work do not go to their bases, and the step that was
+from zero). With the session stopped or halted, the agents without work do not go off to rest, and the step that was
 running is considered cut (`cutSteps`: opensoma does not write its `step_finished` and redoes it on resuming, sometimes
-with the same number and another role), so its robot does not stay working forever. On opening live, the history is
+with the same number and another role), so its agent does not stay working forever. On opening live, the history is
 applied at once except what happened in the last minute (`RECENT_MS`), which is animated: with the session just launched
 you see You coming in with the order. The console (`Console.tsx`) uses `ActivityFeed` (exported from `RunLive.tsx`,
 with `bare`) and `ExchangesList` (from `ExchangesDialog.tsx`), and reads with `useRunStream`, like the session. The
@@ -150,47 +151,49 @@ until `world.version` goes up with the event of what you chose or what the sessi
 on the phone, the same, with the scene blurred by `blur`), and `Informe` (Report) shows the `ENTREGA.md`
 (`DeliveryReport`). The session's screen has «Ver en la Oficina» (See in the Office; `VerEnLaOficina`, in
 `components/office/ViewInOffice.tsx`). While you write to it and the agent answers, the screen tells the engine
-(`setChatting`): the robot goes to its workstation and works; when the chat ends, if it was the chat that put it to
-work, it is free again (a session step that arrives meanwhile is taken by that same robot, without creating another).
-The holographic windows (`holo.tsx`) are black glass with a cyan glow. The card shows each agent's tool and model: what
+(`setChatting`): the agent goes to its workstation and works; when the chat ends, if it was the chat that put it to
+work, it is free again (a session step that arrives meanwhile is taken by that same agent, without creating another).
+The windows (`holo.tsx`) are light panels, the same daytime as the scene ([16](16-office.md)). The card shows each agent's tool and model: what
 the event says or, otherwise, the last thing its tool reported (`agents` from `stats.ts`, from observability's calls).
 
-**The room grows with the team.** The floor is a grid of tiles (`layoutRoom(n)`): a 2 × 2 workstation per robot in rows
-with aisles, a charging base for each one in front (without zones, in a single row: the room widens so they all fit,
-because in a second row the robots in front cover the ones behind; if with zones an aisle needs more than one row, they
-go staggered), the whiteboard and the door on the right wall, the window and the ceiling's **light tubes** (`byTube` in
+**The room grows with the team.** The floor is a grid of tiles (`layoutRoom(n)`): a 2 × 2 workstation per agent in rows
+with aisles, a resting spot for each one in front (`room.chargers`: only used if the room has no kitchen; the screen
+always gives it one, `setKitchen`, and the team rests there; without zones they go in a single row, and if with zones
+an aisle needs more than one row, staggered), the whiteboard and the door on the right wall, the window and the
+ceiling's **light tubes** (`byTube` in
 `engine.ts` decides whether a hand-off or a question goes through the tube: always if the sender cannot walk and,
 otherwise, alternating with walking according to `world.tubeTurn`; `sendTube` adds the capsule to `world.tubes`, the
 `tick` reports when it arrives and removes it after `TUBE_FADE_MS`; `drawTubes` draws the tube only while it travels),
-the **cleaning robot** (`cardSettled` calls `litter` when a card reaches «Hechas»: it leaves bits of paper in
+the **vacuum** (`cardSettled` calls `litter` when a card reaches «Hechas»: it leaves bits of paper in
 `world.scraps` in front of the workstation; `tickCleaner` takes it out of its base, `dockOf`, takes it to the nearest bit
 of paper, sweeps one at a time and each one goes to `world.sparks`, a spark (it leaves the cleaner after `SUCK_MS`: meanwhile the fragment spirals toward it, `drawSucked`, above everything so the cleaner does not cover it; the bits of paper are drawn as data fragments with `drawShard` and fall spinning from `Scrap.born`, which is not set when rebuilding what already happened) that `drawSparks` flies to the «Hechas»
-column; then it celebrates and goes back; `settle` leaves the floor clean. Its `limpieza` sheet is smaller than a
-robot's: it brings its `celda` in the atlas, which `sprites.ts`'s `robot()` respects), the **elevator** (formerly the teleporter; next to the racks. The `ascensor` art goes behind the robot, `drawPortal`, and the glass, the rings, the beam and the cap in front, `drawLiftFront`; `liftRise` says how far whoever travels has risen and `LIFT` keeps the model's measures. `portalOf`:
-the parallel copies arrive there with `arriveByPortal`, except when building what already happened; a switch to a
-fallback tool does `beamSwap`: go, the `beam` step that fades it out and shows it again in `BEAM_MS`, and come back;
-`drawPortal` and `drawPortalBeam`) and the **coffee machine** (`coffeeOf`; `coffeeBreak` in the `tick` sends for coffee
-whoever waits without quota or with a question for you for more than `COFFEE_AFTER_MS`, at most once per minute and only
-with the session running; it comes back with `Actor.cup`; `drawCoffee`, `drawCup`. The robot's new fields are
-optional, like the world's), the **code map** over the table (`codeMap` in `engine.ts`: the files the tools' actions
-name, `fileOfActivity`, with who touched them and when; it joins the same file's full and relative path and marks a
-conflict if two robots change it with less than 90 s between one and the other; `drawCodeMap` draws it as a hologram the table projects: a
-tiny city with one building per file and one district per folder; `tableStack` says how tall it is, for the report
-sheet, the signs and the tap), each robot's **thruster** (`drawThruster` in `draw.ts`: shadow, a halo in the role color added to the floor with `lighter` that pulses with the state and the hover height, a ring with three spinning arcs, the trail of where it came from —kept in a `WeakMap` of the drawing, not in the world— and four golden marks on the tile of the selected one), the **achievements** (`achievements` in `stats.ts`: the cards each role earns, with their rarity —`Rarity`— and the number behind them; they come from the tasks, the usage and `world.deeds`, where `applyEvent` counts per role the returns it made, the questions it answered or asked, the switches to a backup tool, the deliveries and the cards it used, also when rebuilding what already happened. The function only gives ids: `Cards.tsx` supplies names and texts in the chosen language. In the demo, `demoCards` in `demo.ts` makes up the decks and `cardAct` makes every step use a card), the **used card** (`cardOfActivity` in `engine.ts` recognizes in an agent's activity a skill —it opens its `SKILL.md` or asks for it with «Skill x»— or an integration —`mcp__server__action`, or `server.action` / `server_action` if the role has it—; it stays in `Actor.cardFx` for `CARD_FX_MS` and `drawCardFx` draws it next to the head, with its name in `drawLabels`. `setCards` hands the world each role's deck, which the page reads from `/api/runs/<id>/cards`; without it only what is named unambiguously counts. opensoma's board does not count), the **window sky** (`drawSky` in `draw.ts`, over the glass of the art —`GLASS`—: color bands by the PC's time, `hourNow`, or `world.hour` in tests; stars, sun, moon, clouds and the city `buildCity`, with little windows that light up at dusk), the **charging base lights** (`drawChargerFx`: free, a ring that opens; occupied, an arc in the robot's color that fills up and flashes; it is decoration, the engine keeps no real charge), three observability screens (usage, tasks, quality) on the left (the usage one, `drawPowerPanel`, is a
+column; then it celebrates and goes back; `settle` leaves the floor clean. Its drawings are pieces of the room's art:
+`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz` and `dock-limpieza`; `drawCleaner`, `drawDock`), the **elevator**
+(an elevator door in the back wall, at `portalOf`, drawn with code: `drawLiftCabin` behind whoever travels and
+`drawLiftDoor` in front; `liftTrip` says at each moment how open the door is and which way it goes. The parallel
+copies arrive there with `arriveByPortal`, except when building what already happened; a switch to a fallback tool
+does `beamSwap`: go, the `beam` step —they walk in, go down, come back up and walk out in `BEAM_MS`— and come back),
+the **coffee** (`coffeeOf`: the kitchen's coffee maker; `coffeeBreak` in the `tick` sends for coffee whoever waits
+without quota or with a question for you for more than `COFFEE_AFTER_MS`, at most once per minute and only with the
+session running; it comes back with `Actor.cup`, which `drawCup` draws. The agent's new fields are optional, like the
+world's), the **code map** (`codeMap` in `engine.ts`: the files the tools' actions name, `fileOfActivity`, with who
+touched them and when; it joins the same file's full and relative path and marks a conflict if two agents change it
+with less than 90 s between one and the other. It is not drawn in the room: the «La sesión» window shows it as a list,
+`CodeFiles` in `OfficePage.tsx`; `tableStack` says how high the report floats over the filing cabinet), the **achievements** (`achievements` in `stats.ts`: the cards each role earns, with their rarity —`Rarity`— and the number behind them; they come from the tasks, the usage and `world.deeds`, where `applyEvent` counts per role the returns it made, the questions it answered or asked, the switches to a backup tool, the deliveries and the cards it used, also when rebuilding what already happened. The function only gives ids: `Cards.tsx` supplies names and texts in the chosen language. In the demo, `demoCards` in `demo.ts` makes up the decks and `cardAct` makes every step use a card), the **used card** (`cardOfActivity` in `engine.ts` recognizes in an agent's activity a skill —it opens its `SKILL.md` or asks for it with «Skill x»— or an integration —`mcp__server__action`, or `server.action` / `server_action` if the role has it—; it stays in `Actor.cardFx` for `CARD_FX_MS` and `drawCardFx` draws it next to the head, with its name in `drawLabels`. `setCards` hands the world each role's deck, which the page reads from `/api/runs/<id>/cards`; without it only what is named unambiguously counts. opensoma's board does not count), the **window sky** (`drawSky` in `draw.ts`, over the glass of the window, which is drawn with code: color bands by the PC's time, `hourNow`, or `world.hour` in tests; stars, sun, moon, clouds and the city `buildCity`, with little windows that light up at dusk), three observability screens (usage, tasks, quality) on the left (the usage one, `drawPowerPanel`, is a
 spaceship dashboard: bars per tool that rise gradually and each one's reserve, empty while `world.limits` has it
 without quota, from `tool_limit`/`waiting_limit` until it works again on a step): they draw what the page reads every
 15 s from `GET /api/observability?sesiones=<id>` (the same as the Observability screen, read-only), summarized by
-`stats.ts` (in the demo, numbers invented from the office); touching them opens `ObservabilityPanel.tsx`, holographic,
-with charts and tables per agent, tool and task. The robots walk along the aisles with a path of few turns that avoids
+`stats.ts` (in the demo, numbers invented from the office); touching them opens `ObservabilityPanel.tsx`,
+with charts and tables per agent, tool and task. The agents walk along the aisles with a path of few turns that avoids
 workstations and furniture (`route`). `draw.ts` projects everything isometrically, sorts back to front, tilts what is on
-the walls and frames the camera so what is in the room (walls, workstations, bases and furniture) fills the canvas at
+the walls and frames the camera so what is in the room (walls, workstations and furniture) fills the canvas at
 full width, even if the front tip of the floor ends up outside; it also tints the scene with the session state's
 **ambient light** (`ambientOf` in `engine.ts` chooses the color, from most to least urgent; `drawAmbient` draws it from
 the edges and the ceiling with a fade between colors), knows what is at each point of the screen (`hitOffice`) and
-where each robot's head is (`actorScreen`). When the session being watched turns `done`, `OficinaPage` opens the
+where each agent's head is (`actorScreen`). When the session being watched turns `done`, `OficinaPage` opens the
 **end-of-level screen** (`LevelComplete.tsx`; not one that was already finished when opened, but the «Resultado»
 button remains), with what `levelResult` (`stats.ts`, without React) computes from the office and its observability.
-Touching a robot opens its **holographic terminal** (`Terminal.tsx`): HTML over the canvas that follows the robot on
+Touching an agent opens its **terminal** (`Terminal.tsx`): HTML over the canvas that follows the agent on
 each frame (it moves its position with `requestAnimationFrame`, without redrawing React), with a beam of light (an SVG cone with a gradient that opens up to the edge of the terminal, with data packets travelling inside, moved in the same frame) from its
 head; it shows the lines the engine keeps in `Actor.term` (actions, what it writes, start and end of each step; the
 last `TERM_MAX`, also the ones from before opening the Office). Up to three can be open. Touching the rack opens the
@@ -207,17 +210,17 @@ world (`attachCam`, a `WeakMap`: it is not saved and the engine does not see it)
 drawing, in `hitOffice` and in `actorScreen` (the terminals); without a camera (small team, the small window, the
 phone) it is `viewOf`, which fits the whole room. On each frame, `stepCam` decides who is in charge and travels smoothly
 towards what it looks at: «follow the action» (`interest`: your approval, a question, something stuck, You, a hand-off
-or the rack, whoever just spoke; it stays `DWELL_MS` unless something more important appears), the touched robot or
-nothing if you moved it by hand (drag, arrows; the wheel zooms in or out with limits). With a camera, the workstations
-and robots out of frame are not drawn (`visibleRect`). Careful with `shadowBlur`: it is expensive for the graphics card
-and applies to every primitive drawn while it is set; the workstation screens (`desk.ts`) use it only on the
-background, and with the camera on (large team) they do not use it (with 50 agents, setting it on each little line
-dropped the drawing to 7 frames per second, and even only on the background, with 24 workstations working, to 20). The
+or the rack, whoever just spoke; it stays `DWELL_MS` unless something more important appears), the touched agent or
+nothing if you moved it by hand (drag, arrows; the wheel zooms in or out with limits); the mode that follows an agent
+is called `"robot"`, the name from when the agents were robots. With a camera, the workstations
+and agents out of frame are not drawn (`visibleRect`). Careful with `shadowBlur`: it is expensive for the graphics card
+and applies to every primitive drawn while it is set; what repeats at each workstation does not use it (with 50
+agents, setting it on each little line of the workstation screens dropped the drawing to 7 frames per second). The
 minimap (`minimap.ts`) is drawn in the same frame. From `ZONED_FROM` workstations, `layoutRoom` lays out the room **by
 zones** (step 2): each workstation's zone comes from `zoneKeyOf` (the team's stages, `world.stages`: planning; closing
 and delivery; and the ones that work, grouped by role without the final number), from back to front, each one a
-rectangle with its workstations and an aisle behind with its members' charging bases (`room.chargers` goes per
-workstation, not per robot). Small zones share a band (`packZones`, with `ZONE_GAP` free columns between them and
+rectangle with its workstations and an aisle behind with its members' resting spots (`room.chargers` goes per
+workstation, not per agent). Small zones share a band (`packZones`, with `ZONE_GAP` free columns between them and
 `BAND_GAP` tiles of free floor between one band and the next, so it does not look crowded) and the width is chosen so
 the room is as square as possible (a long strip forces going through it end to end). `room.zones` keeps each zone (with
 `yc`, where its aisle starts); `drawZones` draws its floor with code (tint and grid of its color with little lights at
@@ -232,7 +235,7 @@ zone with what is done, in progress and stuck) and the **news ticker** (`ticker`
 higher above the progress: `drawTickerWall`, the latest of `world.feed` running); both have a fixed height (`fixed` in
 `WALL_ART`) and open the whiteboard. The tip of the aisle stays free (`zone.sign`: `basesPerRow` leaves that last spot
 without a base) and the path ends there. The zone's board (`zoneBoards` in the engine, only for display: the zone of the
-robot working on it counts it as in progress; if nobody, its owner's if it is stuck, or the cube's, or its role's, in
+agent working on it counts it as in progress; if nobody, its owner's if it is stuck, or the folder's, or its role's, in
 its column; the zones that already did their part, as done, except the ones that come after if the task went back;
 `zoneTasks` gives each zone's list, and touching its board (`hitOffice`: `{ kind: "board", zone }`) opens
 `TableroTareas` with only those tasks, with each one's real status like the full whiteboard) and the wall whiteboard
@@ -240,30 +243,29 @@ its column; the zones that already did their part, as done, except the ones that
 pulses and blinks red if there is a stuck one; it has no sign with the name (without `shadowBlur`). The minimap paints
 the zones. A hand-off to another zone, or to more than 10 tiles, always goes through the tube (`byTube`). **Edge
 notices** (step 3): `edgeAlerts` gives, for whoever waits for your approval, asks you or got stuck and is out of frame,
-the point on the edge in the direction of its robot; the canvas shows them as buttons (the list with React, the
-position on each frame with refs) and touching them calls `focusOn`, which sets the camera to follow that robot.
-`focusOn` is also used by the card's «Ver en la oficina» shortcuts and by a task's robots on the whiteboard (`locate` in
+the point on the edge in the direction of its agent; the canvas shows them as buttons (the list with React, the
+position on each frame with refs) and touching them calls `focusOn`, which sets the camera to follow that agent.
+`focusOn` is also used by the card's «Ver en la oficina» shortcuts and by a task's portraits on the whiteboard (`locate` in
 `OficinaPage`, which also opens its terminal). To see it without a project: Demo → **Equipo grande** (Large team;
 `demo.ts`'s `demoBigRun`, the `demo` source with `big`): about 50 agents generated with code, where each task is a dev →
 tester → reviewer chain and whoever tests or reviews does not overlap (without parallel copies). The scene's windows
-(the console, the chat, the terminals and the holographic `HoloDialog` ones) are **moved and enlarged** with
+(the console, the chat, the terminals and the `HoloDialog` ones) are **moved and enlarged** with
 `window.tsx`: they are dragged from the top strip (outside buttons and fields, `onGrip`), enlarged from the bottom-right
 corner (`Esquina`) and go back to the usual with a double click at the top. What is chosen is saved per window in
 `localStorage` (`opensoma.oficina.ventana.<id>`) and applied with `clamp`/`min` in CSS, so it fits even if the screen
-shrinks. The terminal moves on every frame: moved (or enlarged) it stops following the robot and stays there (the beam
+shrinks. The terminal moves on every frame: moved (or enlarged) it stops following the agent and stays there (the beam
 keeps pointing at it); its size is remembered for all, the place is not. The whiteboard's cards slide to their new
-column when a task changes; touching it opens `TaskBoard.tsx`, a hologram (the style is `holo.tsx`, the same as each
-agent's card, `AgentCard.tsx`, which opens from a robot's terminal; always dark: it carries the `dark` class) with the
-tasks per column (with scrolling) and, when touching one, the same detail as the session's screen inside the hologram,
+column when a task changes; touching it opens `TaskBoard.tsx`, a window (the style is `holo.tsx`, the same as each
+agent's card, `AgentCard.tsx`, which opens from an agent's terminal) with the
+tasks per column (with scrolling) and, when touching one, the same detail as the session's screen inside the window,
 with «Volver al pizarrón» (`TaskDetailView` from `components/runs/TaskDetailDialog.tsx`, which only reads; the session's
-dialog uses that same view). Each task shows the robots of whoever worked on it (`taskInfo.workers`, in order of
-arrival) with `RobotAvatar.tsx`, which draws the same model and color as in the office (`draw.ts`'s `robotOf`). In «Lo
-que hizo el equipo» of the detail, each step carries its agent's robot (or both, in send-backs and questions):
-`TaskDetailView` accepts `renderAgent(role)` and the Office passes `RobotAvatar`; the session's screen does not pass it
+dialog uses that same view). Each task shows the portraits of whoever worked on it (`taskInfo.workers`, in order of
+arrival) with `AgentAvatar.tsx`, which draws the same person, dressed as in the office (`draw.ts`'s `lookFor`). In «Lo
+que hizo el equipo» of the detail, each step carries its agent's portrait (or both, in send-backs and questions):
+`TaskDetailView` accepts `renderAgent(role)` and the Office passes `AgentAvatar`; the session's screen does not pass it
 and it looks as always (the panel does not depend on the module). In the demo there is no session to read: the detail
 comes from what the engine keeps of each task (`taskInfo`: title, owner, verification and history). The floor goes with
-code (dark glass with a fine neon grid), not with the tile art: the pixelated texture looked busy and dulled what was
-on top.
+code: light tiles with a soft line.
 
 | Piece | Where it hooks in |
 |-------|-------------------|
@@ -271,29 +273,20 @@ on top.
 | Menu item | `/office` in `Sidebar.tsx` |
 | Bar title and the small window that appears on its own when a session works (it reads the list every 15 s only if it is on) | `TITLES` and `<OficinaFlotante />` (`components/office/OfficeFloating.tsx`) in `AppShell.tsx` |
 
-**The art** is opensoma's own: an isometric futuristic office with robots, generated with Qwen according to
-[the art requests](office/ART-REQUESTS.md). What Qwen returns goes to `art/raw/`; `art/clean.mjs` (with `sharp`) removes the magenta background,
-shrinks it to the game's size (a floor tile measures 32 × 16) saved at double resolution (`ESCALA = 2`, which the atlas
-passes to the game: that way on screen it is almost 1 to 1 and does not look so pixelated), keeps the edges hard and
-builds a single image with everything in `art/atlas.ts` (a PNG `data:` with each piece's place). A robot that only has
-its base image (`robot-N-base.png`, still without animations) comes in still and the game makes it float. Since Qwen
-makes each animation row with another zoom and with things around (fire, arms, keyboard), each row is scaled so the
-robot takes the same as in its base image (by the number of opaque pixels), in 48 × 56 cells so the wide poses fit; and
-each frame is cleaned separately (Qwen sometimes separates them with a thin line that encloses the background). The
-background color is the most repeated one along the whole edge of the image, not the corners': a trail or some sparks
-may fall right on a corner. Each role takes a model in order; with more roles than models, `sprites.ts` repeats them
-with **another color**: it rotates the hue of what has color (`shiftHue`; white, gray and black stay the same) and keeps
-the recolored sheet so as not to redo it on every frame. A new model (`robot-7-base.png`…) comes in on its own, without
-touching code. You (the person) also have an animated sheet: `vos-fila-1..9.png` build `vos-hoja` (with `vos.png` as the
-reference size; `vos.png` is still the still piece for the avatars), which `loadArt` does not count as a robot model;
-`bossRow` chooses the row (typing if you chat, thinking if there are questions, still if your approval is missing) and,
-without the sheet, the still piece is drawn. `sprites.ts` loads it in its own chunk of code (it does not weigh on the
-rest of the panel), finds what is drawn in each piece (so tiles and walls touch without gaps and what goes on top falls
-right on the whiteboard and the screens) and chooses each robot's frame: 9 animations of 4 frames (floating, working,
-going forward or back, with the cube, raising its hand, celebrating, without battery and charging, error); if one is
-missing, it uses the most similar one. `draw.ts` uses each piece that exists and draws with shapes the one that is
-missing, so with `atlas.ts` in `null` the Office still looks complete. What changes with the session (the board's cards,
-charts, the monitor's code, lights) always goes with code on top.
+**The art** is opensoma's own and is made in Blender with code, without opening its window: `art/blender/oficina_clara.py`
+(the furniture, one unit per tile, with the floor point each piece is placed by and, for the desk, the corners of its
+monitors' screens) and `art/blender/persona.py` (the people: a mannequin in parts, one strip per dressed body and one per
+hairstyle, in marker colours), both on top of the base parts in `art/blender/robot.py`. `art/light.mjs` (with `sharp`)
+crops them and shrinks them to the game's size (a floor tile measures 32 × 16), saved at double resolution
+(`ESCALA = 2`, which the atlas passes to the game: that way on screen it is almost 1 to 1), and builds
+`art/atlas-clara.ts`. `sprites.ts` loads it in its own chunk of code (it does not weigh on the rest of the panel) with
+`loadLightArt()`, and `frameOf` chooses each person's frame: 9 animations of 4 frames (standing, working seated, going
+forward or back, with a folder, raising a hand, celebrating, asleep and resting, error; if one is missing, it uses the
+most similar one); those of the kitchen, the meeting room and the filing cabinet are chosen by `draw.ts`. `bossRow`
+says what You is doing (typing if you chat, thinking if there are questions, still if your approval is missing).
+`people.ts` builds each look's sheet and swaps the marker colours for the chosen ones (`recolor`). While the art loads,
+or if it could not load, the Office shows the empty room (the floor and the walls). What changes with the session (the
+board's cards, charts, what the monitors show, lights, folders) always goes with code on top.
 
 The game has its tests in `src/lib/office/test/` (`npm test` in `panel`, Node 22.6 or newer: it loads the `.ts` without
 compiling).

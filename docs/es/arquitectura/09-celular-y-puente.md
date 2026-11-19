@@ -130,8 +130,8 @@ src/app/run/           detalle de una sesión, preguntas, aprobar / pedir cambio
 src/app/consumption/   consumo de IA del proyecto o de una sesión (parámetros sesion y titulo)
 src/app/tools.tsx      herramientas soportadas e instaladas, con logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
-src/app/office.tsx     la Oficina (el equipo como robots), apaisada y a pantalla completa: ver abajo
-src/office/           su escena (componente DOM), ventanas holográficas, chat y game/ (copiado del panel)
+src/app/office.tsx     la Oficina (el equipo como personas en una oficina), apaisada y a pantalla completa: ver abajo
+src/office/           su escena (componente DOM), ventanas, chat y game/ (copiado del panel)
 src/components/task-detail.tsx  el detalle de una tarea (lo usan task/ y el pizarrón de la Oficina)
 src/components/charts.tsx  gráficos hechos con Views (sin librería de SVG)
 src/lib/api.ts         pedidos al puente (siempre /celular/pedido con la ruta del panel)
@@ -158,15 +158,15 @@ arte y la lectura de la sesión (`source.ts`) se **copian** a `src/office/game/`
 mismo Canvas 2D, así se ve igual que en la PC; en la web de Expo se muestra en la página. No tiene red propia: la
 pantalla le pasa `read` (lee la sesión por el puente, cada 4 s en vivo), el consumo (`/api/observability`, primera
 página) y con quién chateás; la escena le devuelve, siempre en JSON, una foto del mundo para las ventanas
-(`OfficeSnap`, en `src/office/types.ts`, a lo sumo dos veces por segundo), lo que se tocó y los robots como PNG chicos
-(los dibuja con su arte, con el modelo y el color de cada rol). Con un equipo grande usa la misma cámara del panel
+(`OfficeSnap`, en `src/office/types.ts`, a lo sumo dos veces por segundo), lo que se tocó y el retrato de cada agente
+y de Vos como PNG (`avatarsOf`: la persona, vestida como en esa oficina). Con un equipo grande usa la misma cámara del panel
 (`game/camera.ts`, con el umbral `LEGIBLE_MOVIL`: el tamaño con el que se ve un equipo de 12 en el teléfono
 apaisado): un dedo arrastra (`panBy`), dos pellizcan (`zoomAt` alrededor del punto medio), y el minimapa, «Seguir la
 acción» y los avisos al borde son HTML dentro del componente DOM, ubicados con `pad` (lo que tapan la barra y los
 bordes del teléfono). «Ver en la oficina» de la ficha manda `locate` y la escena llama a `focusOn`. La foto (`OfficeSnap.zones`) lleva las
 tareas de cada zona (`zoneTasks`): tocar el tablero de una zona (en la pared) da `{ kind: 'board', zone }` y el pizarrón se abre con solo esas. Las ventanas (pizarrón, ficha del agente,
-observabilidad, puerta, rack, la sesión y el diario) y el chat son nativas, con el estilo holográfico de
-`src/office/holo.tsx` (los colores del juego, no los de `theme.ts`). La pantalla va apaisada (`orientation:
+observabilidad, puerta, rack, la sesión y el diario) y el chat son nativas, con el estilo de
+`src/office/holo.tsx` (paneles claros, con los colores del juego, no los de `theme.ts`). La pantalla va apaisada (`orientation:
 'landscape'` en su `Stack.Screen`; el resto de la app queda vertical con `orientation: 'portrait'`, y `app.json` deja
 las dos) y los `Modal` de encima declaran `supportedOrientations` (si no, iOS gira la pantalla al abrirlos). El chat es
 el de la sesión (`/api/runs/<id>/chat`): opensoma lo deja leer, empezar, mandar y reintentar, nada más. Al entrar se
@@ -175,14 +175,14 @@ pestaña Nueva, `components/new-run-form.tsx`) y, frenada o esperándote, la bar
 (`src/office/next-steps.tsx`: aprobar o pedir cambios, consultas con `QuestionCard`, retomar, detener y el
 diagnóstico de `?view=recovery` con indicación, saltear y otra herramienta: opensoma permite `guide`, `skip` y `role`
 desde el celular). La consola (`src/office/console.tsx`) lee los eventos de la sesión de a poco (`?since=N`, cada 4 s) y los muestra con `describe`, como la pantalla de la sesión, más las consultas entre agentes y las devoluciones.
-Tocar un robot abre su **terminal** (`src/office/terminal.tsx`): un panel de vidrio al costado, del lado contrario al
-robot (la escena manda con lo tocado dónde fue, `onHit(hit, x)`), con las últimas líneas de `Actor.term` que viajan en
-la foto (`actors[].term`, hasta 40); desde ella se abre la ficha. En la PC pueden ser tres y siguen al robot; en el
+Tocar un agente abre su **terminal** (`src/office/terminal.tsx`): un panel de vidrio al costado, del lado contrario al
+agente (la escena manda con lo tocado dónde fue, `onHit(hit, x)`), con las últimas líneas de `Actor.term` que viajan en
+la foto (`actors[].term`, hasta 40); desde ella se abre la ficha. En la PC pueden ser tres y siguen al agente; en el
 celular, una y fija (la foto llega dos veces por segundo, no alcanza para seguirlo). Cuando la sesión termina bien, la
 foto trae `level` (`levelResult`, calculado en la escena) y aparece la **pantalla de fin de nivel**
 (`src/office/level-complete.tsx`) si la viste terminar; después, con «Resultado». Lo que se dibuja en la escena (luces de
-ambiente, mapa del código, panel de consumo, tubos de luz, robot de limpieza, teletransportador, máquina de café)
-llega solo con `game/`.
+ambiente, panel de consumo, tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones) llega solo con
+`game/`, con el arte de la sala (`game/people.ts`, `game/art/atlas-clara.ts`).
 
 **El edificio del proyecto en el celular** (pantalla **Pisos**, `src/app/floors.tsx`): con el proyecto en dos o más
 de las PCs vinculadas, arriba va el edificio del juego (`src/office/building.tsx`, otro componente DOM). Su lógica,
@@ -196,10 +196,10 @@ cartas** de cada agente en su ficha y los **logros** al terminar (`src/office/ca
 `GET /api/runs/<id>/cards` y los logros salen de la foto del mundo, `OfficeSnap.achievements`), y el **chat como parte
 del juego** (`src/office/chat.tsx`): mientras el agente responde se ve lo que va haciendo y cuánto lleva (la actividad
 posterior a tu mensaje, con `tidyActivity`), hay **pedidos rápidos** arriba de donde escribís, y la pantalla le pasa a la
-escena (`chatSay`) lo que va haciendo y lo que respondió, para que su robot lo diga (`chatDoing`, `setChatting(…,
+escena (`chatSay`) lo que va haciendo y lo que respondió, para que su agente lo diga (`chatDoing`, `setChatting(…,
 answer)`). Con el chat minimizado, la respuesta aparece en un globo **sobre su pastilla** con «Ver completo» (en el
-panel el globo va sobre el robot: en el celular la escena es un componente aparte y la pastilla es nativa). Los puestos
-(la cabina, el oficio de cada rol, la videollamada entre agentes) y todo el arte vienen con el juego copiado.
+panel el globo va sobre el agente: en el celular la escena es un componente aparte y la pastilla es nativa). Los puestos
+(el escritorio con sus monitores, la videollamada entre agentes) y todo el arte vienen con el juego copiado.
 
 **Armar el APK (EAS):** EAS sube el repo desde la raíz de git y solo lee el `.easignore` de la raíz: ese archivo
 deja pasar solo `mobile/app` (sin `node_modules`, `.expo`, `android`, `ios`) e incluye `google-services.json` (~1 MB

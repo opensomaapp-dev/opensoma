@@ -53,8 +53,9 @@ Docs: https://docs.expo.dev/eas/index.md
   `assets/tools/generate.mjs` de esta carpeta (`node assets/tools/generate.mjs`, desde `mobile/app`), e
   `integration-icons.ts` con `assets/integrations/generate.mjs` de la raíz del repositorio: no se editan a mano.
 - **Oficina** (`src/office/`): `game/` se copia del panel con `node scripts/copy-office.mjs` (no se edita acá: el
-  cambio va en `panel/src/lib/office/` y se vuelve a copiar). Ahí va también el **edificio** del proyecto (`building.ts`,
-  `building-draw.ts`, `art/building-atlas.ts`), que dibuja `src/office/building.tsx` en la pantalla Pisos. La escena es un componente DOM (`'use dom'`):
+  cambio va en `panel/src/lib/office/` y se vuelve a copiar): el juego, las personas y el arte de la sala (`people.ts`,
+  `art/atlas-clara.ts`). Ahí va también el **edificio** del proyecto (`building.ts`,
+  `building-draw.ts`, `art/building-atlas-clara.ts`), que dibuja `src/office/building.tsx` en la pantalla Pisos. La escena es un componente DOM (`'use dom'`):
   todo lo que cruza entre ella y la pantalla es JSON y las funciones son asíncronas. Sus ventanas usan los colores del
   juego (`HOLO` de `src/office/holo.tsx`), no los de `theme.ts`. Todo `Modal` que se pueda abrir desde la Oficina
   lleva `supportedOrientations` con las apaisadas (si no, iOS gira la pantalla).
