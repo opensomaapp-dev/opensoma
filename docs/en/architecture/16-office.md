@@ -284,6 +284,19 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   hologram that floated above) is no longer drawn in the office. In the building, whoever goes down for a front or
   crosses to deliver something also carries a folder (`carriedCube`); the fronts on the sidewalk are still cubes.
   Wherever this document or the guide says «cube» for something someone carries, today it is a folder.
+- **The mezzanine.** The meeting room sits on a **mezzanine**: a slab raised `MEZZ_H` pixels at the back right, on
+  columns, with a glass railing, reached by a **staircase** at the front; underneath there is a filing corner with
+  plants (decoration: nobody walks there). How it is made:
+  - **The height** comes from `elevationAt(world, x, y)` (`engine.ts`): 0 on the ground floor, `MEZZ_H` on the slab
+    and whatever applies on each step. The drawing uses it inside `iso()`: since everything is placed by its tile (a
+    person, a chair, a bubble, a tap), it **rises by itself** when going up; `isoG` is the same, always on the ground.
+  - **The paths** keep the same algorithm: the edges of the slab and of the staircase are boxes that cannot be
+    crossed (`mezzanineEdges`, `borde` furniture), so the slab is only reached by the staircase.
+  - **The drawing order**: whatever is on the slab or the staircase is drawn after everything on the ground floor
+    (`UP` in `drawOffice`): first the slab with the staircase and the back railing (`drawMezzDeck`), then the rug, the
+    furniture and the people upstairs, and finally the front railing (`drawMezzFront`). The shadow on the floor
+    (`drawMezzShadow`) and what is underneath (`mezzUnder`: columns, shelves, plants) go with the ground floor.
+  - It is taller than a person, so whoever walks in front is not covered by the slab.
 - **The meeting room** goes to the right of the workstations (`meetingRoomOf` in `engine.ts`: its rug, the long
   table, six chairs, the presentation screen and where You stands; the strip is `MEETING_STRIP` tiles wide, which is
   why the room of a team of seven is 24 wide, and the building measures the same). What needs the person is settled

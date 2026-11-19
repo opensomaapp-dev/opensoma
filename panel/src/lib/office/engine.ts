@@ -577,7 +577,7 @@ export type Box = { x: number; y: number; w: number; h: number };
  */
 export type WallItem = { kind: "board" | "door" | "window" | "screen" | "zoneboard" | "progress" | "ticker"; wall: "L" | "R"; from: number; len: number; index: number; zone?: string };
 
-export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "mesa-sala" | "pizarra-sala"; box: Box };
+export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "mesa-sala" | "pizarra-sala" | "borde"; box: Box };
 
 export type Room = {
   /** Tamaño del piso en baldosas. */
@@ -843,6 +843,8 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
       { kind: "mesa", box: { x: 0.25, y: 10.6, w: 0.62, h: 1.92 } },
       // La sala de reuniones, a la derecha de los puestos: su mesa larga y la pantalla de la presentación
       { kind: "mesa-sala", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
+      // El entrepiso de la sala de reuniones: sus bordes (no se cruzan: se sube solo por la escalera, que queda libre)
+      ...mezzanineEdges(gx).map((box) => ({ kind: "borde", box }) as Furniture),
       { kind: "pizarra-sala", box: { x: gx - 3.1 - 2.95, y: Y0 + 3.2 - 0.8, w: 0.4, h: 1.6 } },
     ],
     wall,
@@ -1687,14 +1689,50 @@ export function bossHome(world: OfficeWorld): Pt {
 
 /** Un lugar en la mesa: del lado del fondo (se sienta de frente) o del lado de adelante (de espaldas). */
 export type MeetingSeat = Pt & { side: "far" | "near" };
-export type MeetingRoom = { box: Box; table: Box; board: Pt; host: Pt; seats: MeetingSeat[] };
+export type MeetingRoom = { box: Box; table: Box; board: Pt; host: Pt; seats: MeetingSeat[]; /** El entrepiso (su losa) y la escalera por la que se sube. */ deck: Box; stairs: Box };
+
+/**
+ * La sala de reuniones está en un **entrepiso**: una losa elevada al fondo a la derecha, con baranda de vidrio, a la
+ * que se sube por una escalera de frente. Cuánto se eleva (en píxeles del juego: lo usa el dibujo), y dónde están la
+ * losa y la escalera en una sala de `gx` baldosas de ancho.
+ */
+export const MEZZ_H = 48;
+const mezzDeck = (gx: number): Box => ({ x: gx - 6.5, y: Y0 + 1, w: 6, h: 5 });
+const mezzStairs = (gx: number): Box => ({ x: gx - 6.5, y: Y0 + 6, w: 1.5, h: 3.5 });
+
+/** Los bordes del entrepiso y de su escalera, como cajas que no se cruzan (van justo por fuera, a la medida de la cuadrícula de los caminos). */
+function mezzanineEdges(gx: number): Box[] {
+  const d = mezzDeck(gx);
+  const s = mezzStairs(gx);
+  return [
+    { x: d.x - 0.5, y: d.y - 0.5, w: d.w + 1, h: 0.5 },
+    { x: d.x - 0.5, y: d.y, w: 0.5, h: d.h },
+    { x: d.x + d.w, y: d.y, w: 0.5, h: d.h },
+    // (el frente, salvo donde llega la escalera)
+    { x: s.x + s.w, y: d.y + d.h, w: d.w - s.w + 0.5, h: 0.5 },
+    { x: s.x - 0.5, y: s.y, w: 0.5, h: s.h },
+    { x: s.x + s.w, y: s.y + 0.5, w: 0.5, h: s.h - 0.5 },
+  ];
+}
+
+/** A qué altura (píxeles del juego) está el piso en ese punto de la sala: 0 en la planta, `MEZZ_H` en el entrepiso y lo que corresponda en cada escalón. */
+export function elevationAt(world: OfficeWorld, x: number, y: number): number {
+  const d = mezzDeck(world.room.gx);
+  if (x >= d.x - 0.01 && x <= d.x + d.w + 0.01 && y >= d.y - 0.01 && y <= d.y + d.h + 0.01) return MEZZ_H;
+  const s = mezzStairs(world.room.gx);
+  if (x >= s.x - 0.01 && x <= s.x + s.w + 0.01 && y > s.y && y <= s.y + s.h) return MEZZ_H * (1 - (y - s.y) / s.h);
+  return 0;
+}
 
 /** La sala de reuniones: su alfombra, la mesa, la pantalla, dónde se para Vos y los asientos (primero el del medio del fondo: el de la visita). */
 export function meetingRoomOf(world: OfficeWorld): MeetingRoom {
   const c = { x: world.room.gx - 3.1, y: Y0 + 3.2 };
   const seat = (dx: number, side: "far" | "near"): MeetingSeat => ({ x: c.x + dx, y: c.y + (side === "far" ? -1.15 : 1.15), side });
   return {
-    box: { x: c.x - 3.3, y: c.y - 2.2, w: 5.9, h: 4.5 },
+    // (la alfombra, sobre la losa del entrepiso)
+    box: { x: c.x - 3.05, y: c.y - 1.95, w: 5.3, h: 4.1 },
+    deck: mezzDeck(world.room.gx),
+    stairs: mezzStairs(world.room.gx),
     table: { x: c.x - 1.95, y: c.y - 0.7, w: 3.9, h: 1.4 },
     board: { x: c.x - 2.75, y: c.y },
     // (en la cabecera de la mesa, al lado de la pantalla: de frente a los que están sentados)

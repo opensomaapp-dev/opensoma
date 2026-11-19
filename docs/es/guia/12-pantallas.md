@@ -303,7 +303,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
 - **Carpetas**: lo que los agentes y Vos llevan de un lado a otro (una tarea, una devolución, la orden, tu respuesta)
   es una carpeta del color de lo que es; en esta guía, donde dice «cubo» por algo que alguien lleva, hoy es una carpeta.
   La mesa ya no proyecta el mapa del código.
-- **La sala de reuniones** (a la derecha de los puestos): cuando un agente te hace una consulta, va a sentarse ahí y
+- **La sala de reuniones** (en el entrepiso del fondo a la derecha, al que se sube por la escalera): cuando un agente te hace una consulta, va a sentarse ahí y
   Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su
   Vos entra por tu puerta, se sienta, y el tuyo arma la reunión con quien lidera tu equipo hasta que le respondés.
 - **La oficina y su equipo**: la Oficina es una oficina de día, con escritorios y **personas** (y el edificio de varias oficinas, igual: de día, y cada oficina con su cocina). Arriba está

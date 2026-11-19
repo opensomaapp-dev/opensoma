@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
@@ -297,6 +297,139 @@ function chatDots(ctx: Ctx, x: number, y: number, t: number) {
 }
 
 /** El piso de la cocina: tablas de madera clara, con su borde donde empieza. */
+// ── El entrepiso de la sala de reuniones ───────────────────────────────────────────────────────────────────────────────
+// Una losa elevada `MEZZ_H` píxeles sobre cuatro columnas, con baranda de vidrio, a la que se sube por una escalera de
+// frente. Se dibuja con código, en la planta (`isoG`) y subiendo a mano: la sombra en el piso, lo que queda debajo, la
+// losa con la escalera y la baranda del fondo (antes de quien está arriba) y la baranda de adelante (después).
+
+const fillQuad = (ctx: Ctx, pts: Pt[], color: string) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.closePath();
+  ctx.fill();
+};
+/** Un punto de la planta, subido `z` píxeles. */
+const lifted = (x: number, y: number, z: number): Pt => ({ x: isoG(x, y).x, y: isoG(x, y).y - z });
+
+function drawMezzShadow(ctx: Ctx, world: OfficeWorld) {
+  const { deck: d, stairs: s } = meetingRoomOf(world);
+  fillQuad(ctx, [isoG(d.x, d.y), isoG(d.x + d.w, d.y), isoG(d.x + d.w, d.y + d.h), isoG(d.x, d.y + d.h)], "rgba(40, 60, 100, 0.13)");
+  fillQuad(ctx, [isoG(s.x, s.y), isoG(s.x + s.w, s.y), isoG(s.x + s.w, s.y + s.h), isoG(s.x, s.y + s.h)], "rgba(40, 60, 100, 0.1)");
+}
+
+/** Lo de la planta que queda bajo el entrepiso: las columnas y un rincón de archivo con plantas (de adorno: ahí no se camina). */
+function mezzUnder(world: OfficeWorld): { depth: number; draw: (ctx: Ctx, light: LightArt) => void }[] {
+  const { deck: d } = meetingRoomOf(world);
+  const column = (x: number, y: number) => ({
+    depth: x + y,
+    draw: (ctx: Ctx) => {
+      const p = isoG(x, y);
+      ctx.fillStyle = "#b9c3d3";
+      ctx.fillRect(p.x - 1.6, p.y - MEZZ_H + 4, 3.2, MEZZ_H - 4);
+      ctx.fillStyle = "#96a2b6";
+      ctx.fillRect(p.x + 0.4, p.y - MEZZ_H + 4, 1.2, MEZZ_H - 4);
+      ctx.fillStyle = "#8894a9";
+      ctx.fillRect(p.x - 2.6, p.y - 1.5, 5.2, 1.5);
+    },
+  });
+  const piece = (name: string, x: number, y: number) => ({
+    depth: x + y,
+    draw: (ctx: Ctx, light: LightArt) => {
+      const p = isoG(x, y);
+      softShadow(ctx, p.x, p.y + 2, 12, 6, 0.1);
+      lightPiece(ctx, light, name, p.x, p.y);
+    },
+  });
+  return [
+    column(d.x + d.w - 0.25, d.y + 0.25),
+    column(d.x + 1.9, d.y + d.h - 0.25),
+    column(d.x + d.w - 0.25, d.y + d.h - 0.25),
+    piece("archivero", d.x + d.w - 2.3, d.y + d.h - 1.0),
+    piece("planta", d.x + 2.7, d.y + d.h - 0.8),
+    piece("planta", d.x + d.w - 0.7, d.y + d.h - 2.6),
+  ];
+}
+
+/** La losa (su cara de arriba y sus dos cantos), la escalera y la baranda del fondo y del costado izquierdo. */
+function drawMezzDeck(ctx: Ctx, world: OfficeWorld) {
+  const { deck: d, stairs: s } = meetingRoomOf(world);
+  const H = MEZZ_H;
+  const T = 5;
+  const [x0, y0, x1, y1] = [d.x, d.y, d.x + d.w, d.y + d.h];
+  // Los cantos: el de adelante (hacia la cocina) y el del costado derecho
+  fillQuad(ctx, [lifted(x0, y1, H), lifted(x1, y1, H), lifted(x1, y1, H - T), lifted(x0, y1, H - T)], "#c2ccdb");
+  fillQuad(ctx, [lifted(x1, y0, H), lifted(x1, y1, H), lifted(x1, y1, H - T), lifted(x1, y0, H - T)], "#aeb9cb");
+  // La cara de arriba: el piso claro, con su filo
+  fillQuad(ctx, [lifted(x0, y0, H), lifted(x1, y0, H), lifted(x1, y1, H), lifted(x0, y1, H)], "#f3f6fa");
+  ctx.strokeStyle = "rgba(120, 140, 172, 0.45)";
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  // La baranda de vidrio del fondo y del costado izquierdo (quedan detrás de quien está arriba)
+  mezzRail(ctx, x0, y0, x1, y0, H);
+  mezzRail(ctx, x0, y0, x0, y1, H);
+  // La escalera: de arriba (pegada a la losa) hacia abajo; cada escalón, su huella y su contrahuella
+  const n = 8;
+  const run = s.h / n;
+  for (let i = 0; i < n; i++) {
+    const ya = s.y + i * run;
+    const z = H - (i + 1) * (H / n) + H / n;
+    const zb = z - H / n;
+    fillQuad(ctx, [lifted(s.x, ya, z), lifted(s.x + s.w, ya, z), lifted(s.x + s.w, ya + run, z), lifted(s.x, ya + run, z)], i % 2 ? "#e7ecf4" : "#f1f4f9");
+    fillQuad(ctx, [lifted(s.x, ya + run, z), lifted(s.x + s.w, ya + run, z), lifted(s.x + s.w, ya + run, zb), lifted(s.x, ya + run, zb)], "#c5cfde");
+    // (el costado derecho de la escalera, hasta el piso)
+    fillQuad(ctx, [lifted(s.x + s.w, ya, z), lifted(s.x + s.w, ya + run, z), lifted(s.x + s.w, ya + run, 0), lifted(s.x + s.w, ya, 0)], "#b3bed0");
+  }
+}
+
+/** Un tramo de baranda de vidrio sobre la losa, de un punto a otro: el vidrio, el pasamanos y sus parantes. */
+function mezzRail(ctx: Ctx, xa: number, ya: number, xb: number, yb: number, z: number) {
+  const R = 12;
+  fillQuad(ctx, [lifted(xa, ya, z), lifted(xb, yb, z), lifted(xb, yb, z + R), lifted(xa, ya, z + R)], "rgba(170, 206, 244, 0.28)");
+  ctx.strokeStyle = "#8894a9";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(lifted(xa, ya, z + R).x, lifted(xa, ya, z + R).y);
+  ctx.lineTo(lifted(xb, yb, z + R).x, lifted(xb, yb, z + R).y);
+  ctx.stroke();
+  const len = Math.hypot(xb - xa, yb - ya);
+  const posts = Math.max(1, Math.round(len / 1.5));
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i <= posts; i++) {
+    const x = xa + ((xb - xa) * i) / posts;
+    const y = ya + ((yb - ya) * i) / posts;
+    ctx.beginPath();
+    ctx.moveTo(lifted(x, y, z).x, lifted(x, y, z).y);
+    ctx.lineTo(lifted(x, y, z + R).x, lifted(x, y, z + R).y);
+    ctx.stroke();
+  }
+}
+
+/** La baranda de adelante y la del costado derecho (por delante de quien está arriba), y el pasamanos de la escalera. */
+function drawMezzFront(ctx: Ctx, world: OfficeWorld) {
+  const { deck: d, stairs: s } = meetingRoomOf(world);
+  const [x1, y1] = [d.x + d.w, d.y + d.h];
+  mezzRail(ctx, x1, d.y, x1, y1, MEZZ_H);
+  // (adelante, desde donde termina la escalera)
+  mezzRail(ctx, s.x + s.w, y1, x1, y1, MEZZ_H);
+  // El pasamanos de la escalera, del lado derecho: baja con ella
+  ctx.strokeStyle = "#8894a9";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(lifted(s.x + s.w, s.y, MEZZ_H + 12).x, lifted(s.x + s.w, s.y, MEZZ_H + 12).y);
+  ctx.lineTo(lifted(s.x + s.w, s.y + s.h, 12).x, lifted(s.x + s.w, s.y + s.h, 12).y);
+  ctx.stroke();
+  ctx.lineWidth = 0.8;
+  for (const k of [0, 0.5, 1]) {
+    const y = s.y + s.h * k;
+    const z = MEZZ_H * (1 - k);
+    ctx.beginPath();
+    ctx.moveTo(lifted(s.x + s.w, y, z).x, lifted(s.x + s.w, y, z).y);
+    ctx.lineTo(lifted(s.x + s.w, y, z + 12).x, lifted(s.x + s.w, y, z + 12).y);
+    ctx.stroke();
+  }
+}
+
 /** La alfombra de la sala de reuniones: un paño azulado con su borde, que marca el lugar sobre el piso de la oficina. */
 function drawMeetingFloor(ctx: Ctx, world: OfficeWorld) {
   const b = meetingRoomOf(world).box;
@@ -552,7 +685,14 @@ function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, 
 // ── Proyección y cámara ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** Una baldosa del piso a píxeles de arte (la esquina de arriba de la baldosa `x, y`). */
-export const iso = (x: number, y: number): Pt => ({ x: (x - y) * 16, y: (x + y) * 8 });
+/**
+ * Dónde cae un punto del piso en el dibujo. Tiene en cuenta la **altura** del piso ahí (el entrepiso de la sala de
+ * reuniones y su escalera: `elevationAt`), así todo lo que se ubica por su baldosa —una persona, una silla, un globo,
+ * un toque— sube solo al subir al entrepiso. `isoG`: lo mismo, pero siempre a la altura de la planta.
+ */
+let ELEV: ((x: number, y: number) => number) | null = null;
+export const iso = (x: number, y: number): Pt => ({ x: (x - y) * 16, y: (x + y) * 8 - (ELEV ? ELEV(x, y) : 0) });
+const isoG = (x: number, y: number): Pt => ({ x: (x - y) * 16, y: (x + y) * 8 });
 
 /** Escala y corrimiento del lienzo. */
 export type View = { s: number; ox: number; oy: number };
@@ -684,6 +824,8 @@ export function drawOffice(
   const t = world.t;
   const art = opts.art ?? null;
   LIGHT = art?.clara ?? null;
+  // (el entrepiso es de la oficina con su arte: sin él, todo queda en la planta)
+  ELEV = LIGHT ? (x, y) => elevationAt(world, x, y) : null;
   LOOKS = opts.looks ?? null;
   const light = LIGHT;
   const vos = opts.vos === undefined ? myVos() : opts.vos;
@@ -718,7 +860,8 @@ export function drawOffice(
   drawFloor(ctx, gx, gy);
   const kitchen = light ? (world.kitchen ?? null) : null;
   if (kitchen) drawKitchenFloor(ctx, gx, kitchen.y0, gy);
-  if (light) drawMeetingFloor(ctx, world);
+  // La sombra del entrepiso sobre el piso de la planta
+  if (light) drawMezzShadow(ctx, world);
   drawZones(ctx, world, t);
   drawWalls(ctx, art, gx, gy);
   for (const it of world.room.wall) drawWallItem(ctx, art, world, it, t, opts.compact, opts.stats ?? null);
@@ -751,6 +894,9 @@ export function drawOffice(
   // Puestos, muebles y robots, de atrás hacia adelante
   type Item = { depth: number; draw: () => void };
   const items: Item[] = [];
+  // Lo que está en el entrepiso o en su escalera se dibuja después de todo lo de la planta (ver más abajo)
+  const UP = 1000;
+  const up = (x: number, y: number) => (ELEV && ELEV(x, y) > 0 ? UP : 0);
   // Con la sesión frenada, las pantallas de los puestos quedan en pausa (F18)
   const paused = ["stopped", "failed", "blocked"].includes(world.status);
   world.desks.forEach((d, i) => {
@@ -767,7 +913,7 @@ export function drawOffice(
   for (const f of world.room.furniture) {
     const b = f.box;
     // (la sala de reuniones se dibuja aparte, más abajo: su mesa va por tramos y sus sillas, una por asiento)
-    if (f.kind === "mesa-sala" || f.kind === "pizarra-sala") continue;
+    if (f.kind === "mesa-sala" || f.kind === "pizarra-sala" || f.kind === "borde") continue;
     if (light && f.kind === "mesa") {
       // El archivador (para el juego, «la mesa»): con un cajón abierto mientras alguien saca o guarda una carpeta; y
       // encima, el informe final cuando está (F18)
@@ -823,14 +969,20 @@ export function drawOffice(
   // una silla por asiento (la del fondo va antes de quien se sienta; la de adelante, que se ve de espaldas, después)
   if (light?.atlas.piezas["mesa-sala"]) {
     const room = meetingRoomOf(world);
+    // El entrepiso: lo de la planta que queda debajo (columnas y su rincón de archivo) va con el resto de la planta;
+    // la losa con su escalera y todo lo de arriba se dibuja después de la planta (`UP`), y la baranda de adelante, al final
+    const { deck } = room;
+    for (const it of mezzUnder(world)) items.push({ depth: it.depth, draw: () => it.draw(ctx, light) });
+    items.push({ depth: UP + deck.x + deck.y - 1, draw: () => (drawMezzDeck(ctx, world), drawMeetingFloor(ctx, world)) });
+    items.push({ depth: UP + deck.x + deck.w + deck.y + deck.h + 6, draw: () => drawMezzFront(ctx, world) });
     const bo = iso(room.board.x, room.board.y);
-    items.push({ depth: room.board.x + room.board.y - 0.3, draw: () => (softShadow(ctx, bo.x, bo.y + 3, 16, 7, 0.1), void lightPiece(ctx, light, "pizarra-sala", bo.x, bo.y)) });
+    items.push({ depth: UP + room.board.x + room.board.y - 0.3, draw: () => (softShadow(ctx, bo.x, bo.y + 3, 16, 7, 0.1), void lightPiece(ctx, light, "pizarra-sala", bo.x, bo.y)) });
     const c = { x: room.table.x + room.table.w / 2, y: room.table.y + room.table.h / 2 };
     const o = iso(c.x, c.y);
     const cuts = [-1e4, iso(c.x - 0.6, c.y).x, iso(c.x + 0.6, c.y).x, 1e4];
     [-1.2, 0, 1.2].forEach((dx, i) =>
       items.push({
-        depth: c.x + dx + c.y,
+        depth: UP + c.x + dx + c.y,
         draw: () => {
           if (i === 1) softShadow(ctx, o.x, o.y + 4, 44, 20, 0.1);
           lightPiece(ctx, light, "mesa-sala", o.x, o.y, false, [cuts[i], cuts[i + 1]]);
@@ -841,22 +993,22 @@ export function drawOffice(
     room.seats.forEach((s, i) => {
       const p = iso(s.x, s.y);
       const name = `silla-sala-${colors[i % 3]}${s.side === "near" ? "-atras" : ""}`;
-      items.push({ depth: s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
+      items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
     });
     // La visita de otra oficina: su Vos, de saco del color de su oficina
     const visit = world.visit;
-    if (visit) items.push({ depth: visit.x + visit.y, draw: () => drawVisit(ctx, light, world, t) });
+    if (visit) items.push({ depth: up(visit.x, visit.y) + visit.x + visit.y, draw: () => drawVisit(ctx, light, world, t) });
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
   if (bossVisible(world)) {
     const v = { x: world.boss.x, y: world.boss.y };
-    items.push({ depth: v.x + v.y, draw: () => drawBoss(ctx, art, world, v, t, vos?.hue ?? null) });
+    items.push({ depth: up(v.x, v.y) + v.x + v.y, draw: () => drawBoss(ctx, art, world, v, t, vos?.hue ?? null) });
   }
   for (const a of world.actors) {
     if (!seen(a.x, a.y)) continue;
     const d = world.desks[a.desk];
     const seated = !a.path.length && a.x === d.seat.x && a.y === d.seat.y;
-    items.push({ depth: a.x + a.y + 0.01, draw: () => drawRobot(ctx, art, world, a, t, seated, opts.selected === a.key) });
+    items.push({ depth: up(a.x, a.y) + a.x + a.y + 0.01, draw: () => drawRobot(ctx, art, world, a, t, seated, opts.selected === a.key) });
   }
   const cleaner = cleanerOf(world);
   items.push({ depth: cleaner.x + cleaner.y, draw: () => drawCleaner(ctx, art, world, t) });

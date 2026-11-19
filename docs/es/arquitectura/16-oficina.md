@@ -275,6 +275,19 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   holograma de cubos que flotaba arriba) ya no se dibuja en la oficina. En el edificio, quien baja a buscar un frente o
   cruza a entregar algo también lleva una carpeta (`carriedCube`); los frentes de la vereda siguen siendo cubos. Donde
   este documento o la guía dicen «cubo» por algo que alguien lleva, hoy es una carpeta.
+- **El entrepiso.** La sala de reuniones está en un **entrepiso**: una losa elevada `MEZZ_H` píxeles al fondo a la
+  derecha, sobre columnas, con baranda de vidrio, a la que se sube por una **escalera** de frente; debajo queda un
+  rincón de archivo con plantas (de adorno: ahí no se camina). Cómo está hecho:
+  - **La altura** la da `elevationAt(world, x, y)` (`engine.ts`): 0 en la planta, `MEZZ_H` sobre la losa y lo que
+    corresponda en cada escalón. El dibujo la usa dentro de `iso()`: como todo se ubica por su baldosa (una persona,
+    una silla, un globo, un toque), **sube solo** al subir al entrepiso; `isoG` es lo mismo, siempre en la planta.
+  - **Los caminos** no cambian de algoritmo: los bordes de la losa y de la escalera son cajas que no se cruzan
+    (`mezzanineEdges`, muebles `borde`), así que a la losa solo se llega por la escalera.
+  - **El orden del dibujo**: lo que está sobre la losa o la escalera se dibuja después de todo lo de la planta (`UP`
+    en `drawOffice`): primero la losa con la escalera y la baranda del fondo (`drawMezzDeck`), después la alfombra, los
+    muebles y la gente de arriba, y al final la baranda de adelante (`drawMezzFront`). La sombra en el piso
+    (`drawMezzShadow`) y lo de abajo (`mezzUnder`: columnas, estantes, plantas) van con la planta.
+  - Mide más que una persona de alto, así quien pasa por delante no queda tapado por la losa.
 - **La sala de reuniones** va a la derecha de los puestos (`meetingRoomOf` en `engine.ts`: su alfombra, la mesa larga,
   seis sillas, la pantalla de la presentación y dónde se para Vos; la franja mide `MEETING_STRIP` baldosas, por eso la
   sala del equipo de siete mide 24 de ancho, y el edificio mide lo mismo). Ahí se resuelve lo que necesita a la
