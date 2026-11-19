@@ -12,7 +12,7 @@
 import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
-import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
+import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look, VOS_KEY } from "./people";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { drawWorkstation, type DeskCall } from "./desk";
 import { camOf, camView, visibleRect } from "./camera";
@@ -84,9 +84,14 @@ export function lookFor(world: OfficeWorld, role: string, looks: Record<string, 
 }
 
 /** Vos en la oficina clara: de saco, con el color de su oficina si el proyecto tiene varias. */
-export function vosLook(suit: number | null): Look {
-  const hex = suit === null ? "#1f3a6b" : `#${hueRgb(suit).split(", ").map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
-  return { body: "a", top: "saco", bottom: "pantalon", hair: "corto", skin: "#eebd98", hairColor: "#1d1b22", topColor: hex, bottomColor: "#3a4150", shoes: "#2b2f3a" };
+export function vosLook(suit: number | null, looks: Record<string, Partial<Look> | null | undefined> | null = LOOKS, art: LightArt | null = LIGHT): Look {
+  const base: Look = { body: "a", top: "saco", bottom: "pantalon", hair: "corto", skin: "#eebd98", hairColor: "#1d1b22", topColor: "#1f3a6b", bottomColor: "#3a4150", shoes: "#2b2f3a" };
+  // Como lo vistió la persona (`VOS_KEY`), sobre el de siempre
+  const saved = looks?.[VOS_KEY];
+  const look = saved ? resolveLook({ ...base, ...saved }, VOS_KEY, 0, art?.atlas.personas ?? null) : base;
+  // Con el proyecto en varias oficinas, la prenda de arriba lleva el color de la suya (así se sabe de quién es)
+  if (suit !== null) look.topColor = `#${hueRgb(suit).split(", ").map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
+  return look;
 }
 
 /** Una sombra suave en el piso (la oficina clara no tiene resplandores: las cosas se apoyan con su sombra). */
@@ -1427,11 +1432,48 @@ function drawDoorOpening(ctx: Ctx, art: Art, area: Rect, p: number, t: number) {
   ctx.restore();
 }
 
+// ── El pizarrón y las pantallas, de día ────────────────────────────────────────────────────────────────────────────────
+// El pizarrón, las tres pantallas y los carteles de la pared están dibujados para un vidrio oscuro (letras y gráficos
+// claros sobre negro). En la oficina van **claros**: un pizarrón blanco y pantallas de fondo claro. No se redibujan con
+// otra paleta: cada uno se dibuja en un lienzo aparte, como siempre, y se pega **invertido y con los tonos girados**
+// (`invert` + `hue-rotate`): lo oscuro pasa a claro y lo claro a oscuro, y cada color conserva su tono (el verde sigue
+// verde, el rojo rojo). Si el navegador no sabe filtrar un lienzo, quedan oscuros como antes.
+
+const dayLayers = new WeakMap<WallItem, HTMLCanvasElement>();
+let dayOk: boolean | null = null;
+/** ¿Se puede pegar un lienzo filtrado? (lo sabe el contexto: los navegadores viejos no tienen `filter`) */
+function canDay(ctx: Ctx): boolean {
+  dayOk ??= typeof ctx.filter === "string" && typeof document !== "undefined";
+  return Boolean(LIGHT) && dayOk;
+}
+
+/** Dibuja `draw` (pensado para fondo oscuro) en `w × h`, de día: invertido, sobre lo que ya haya en el lienzo. */
+function dayLayer(ctx: Ctx, it: WallItem, w: number, h: number, draw: (g: Ctx) => void) {
+  const K = 4;
+  let c = dayLayers.get(it);
+  if (!c) dayLayers.set(it, (c = document.createElement("canvas")));
+  const [cw, ch] = [Math.max(1, Math.round(w * K)), Math.max(1, Math.round(h * K))];
+  if (c.width !== cw || c.height !== ch) {
+    c.width = cw;
+    c.height = ch;
+  }
+  const g = c.getContext("2d");
+  if (!g) return draw(ctx);
+  g.setTransform(K, 0, 0, K, 0, 0);
+  g.clearRect(0, 0, w, h);
+  draw(g);
+  ctx.save();
+  ctx.filter = "invert(1) hue-rotate(180deg) saturate(1.25)";
+  ctx.drawImage(c, 0, 0, w, h);
+  ctx.restore();
+}
+
 function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallItem, t: number, compact: boolean | undefined, stats: OfficeStats | null) {
   const spec = WALL_ART[it.kind];
   const box = itemBox(it);
   if (it.kind === "zoneboard" || it.kind === "progress" || it.kind === "ticker") {
-    onWall(ctx, box, (w, h) => (it.kind === "zoneboard" ? drawZoneWall(ctx, world, it, w, h, t) : it.kind === "progress" ? drawProgressWall(ctx, world, w, h, t) : drawTickerWall(ctx, world, w, h, t)));
+    const content = (g: Ctx, w: number, h: number) => (it.kind === "zoneboard" ? drawZoneWall(g, world, it, w, h, t) : it.kind === "progress" ? drawProgressWall(g, world, w, h, t) : drawTickerWall(g, world, w, h, t));
+    onWall(ctx, box, (w, h) => (canDay(ctx) ? dayLayer(ctx, it, w, h, (g) => content(g, w, h)) : content(ctx, w, h)));
     return;
   }
   // Abierta mientras Vos entra, está o sale (la cierra al irse), o mientras un robot espera tu aprobación
@@ -1524,10 +1566,11 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
         ctx.fillRect(0, 0, w, h);
         area = { x: 0, y: 0, w, h };
       } else {
-        // Una pantalla: vidrio oscuro con un marco fino gris
-        ctx.fillStyle = "#c2ccdb";
+        // Un pizarrón blanco o una pantalla de fondo claro, con un marco fino de aluminio (si no se puede invertir
+        // lo que va adentro, el vidrio oscuro de antes)
+        ctx.fillStyle = it.kind === "board" ? "#aeb9cb" : "#2b3344";
         roundRect(ctx, 0, 0, w, h, 2.5);
-        ctx.fillStyle = "#0d1528";
+        ctx.fillStyle = canDay(ctx) ? (it.kind === "board" ? "#fbfcfe" : "#f1f5fb") : "#0d1528";
         roundRect(ctx, 1.5, 1.5, w - 3, h - 3, 1.5);
         area = { x: 1.5, y: 1.5, w: w - 3, h: h - 3 };
       }
@@ -1554,8 +1597,13 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
     }
     ctx.save();
     ctx.translate(area.x, area.y);
-    if (it.kind === "board") drawBoard(ctx, world, area.w, area.h, compact);
-    else if (it.kind === "screen") drawScreen(ctx, world, stats, it.index, area.w, area.h, t, compact);
+    if (it.kind === "board") {
+      if (canDay(ctx)) dayLayer(ctx, it, area.w, area.h, (g) => drawBoard(g, world, area.w, area.h, compact));
+      else drawBoard(ctx, world, area.w, area.h, compact);
+    } else if (it.kind === "screen") {
+      if (canDay(ctx)) dayLayer(ctx, it, area.w, area.h, (g) => drawScreen(g, world, stats, it.index, area.w, area.h, t, compact));
+      else drawScreen(ctx, world, stats, it.index, area.w, area.h, t, compact);
+    }
     else if (blink && Math.floor(t / 400) % 2) {
       ctx.strokeStyle = "#f6c945";
       ctx.lineWidth = 1.5;

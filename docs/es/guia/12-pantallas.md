@@ -309,7 +309,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
 - **La oficina y su equipo**: la Oficina es una oficina de día, con escritorios y **personas** (y el edificio de varias oficinas, igual: de día, y cada oficina con su cocina). Arriba está
   **Vestir al equipo**: elegís el género, la ropa de arriba y de abajo, el peinado y los colores de la piel, el pelo,
   la ropa y el calzado de cada agente, y lo ves caminando mientras probás. Queda guardado en el proyecto (lo ves igual
-  en todas las sesiones y en el celular); **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
+  en todas las sesiones y en el celular); también podés vestir a **Vos**, que va primero en la lista; **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
   El equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
   algo de la heladera y lo come, calienta algo en el microondas, compra una gaseosa o un snack en las máquinas, se sienta en el desayunador, en una mesa o en el
   sillón, y charla con quien tenga al lado; cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se

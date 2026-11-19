@@ -7,6 +7,7 @@ import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingA
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, setKitchen, settle, type OfficeWorld } from "@/lib/office/engine";
 import { loadLightArt, type Art } from "@/lib/office/sprites";
+import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
 import { Cargando } from "./Loading";
@@ -117,6 +118,12 @@ export function BuildingScene({
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null | "error">(null);
+  // Cómo vistió la persona a su equipo: se ve en la sala de esta PC (de las otras oficinas no se sabe: van como les toca)
+  const { looks } = useOfficeLooks();
+  const looksRef = useRef(looks);
+  useEffect(() => {
+    looksRef.current = looks;
+  }, [looks]);
   const [hover, setHover] = useState<number | null>(null);
   // El frente (cubo de la planta baja) bajo el puntero
   const [hoverFront, setHoverFront] = useState<number | null>(null);
@@ -291,7 +298,7 @@ export function BuildingScene({
         if (w) {
           // Cada sala trae su cocina (el edificio es hondo por eso)
           setKitchen(w, true);
-          shots[i] = renderRoom(shots[i], w, arts.office, stale >= 0 ? px : (drawnAt[i] ?? px), { hue: live.current.offices[i]?.hue ?? null });
+          shots[i] = renderRoom(shots[i], w, arts.office, stale >= 0 ? px : (drawnAt[i] ?? px), { hue: live.current.offices[i]?.hue ?? null }, live.current.offices[i]?.mine ? looksRef.current : null);
           drawnAt[i] = stale >= 0 ? px : (drawnAt[i] ?? px);
           lastRoom = now;
         }

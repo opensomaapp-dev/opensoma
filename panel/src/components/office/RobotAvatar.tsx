@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { OfficeWorld } from "@/lib/office/engine";
 import { lookFor, looksOf, vosLook } from "@/lib/office/draw";
-import { ensureLook, loadLightPack, portrait } from "@/lib/office/people";
+import { ensureLook, loadLightPack, portrait, VOS_KEY } from "@/lib/office/people";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { tr } from "@/i18n/text";
 
@@ -57,10 +57,13 @@ export function RobotAvatar({ world, role, size = 28, active = false }: { world:
 /** Vos (la persona), como imagen chica: el mismo personaje de saco que aparece junto a tu puerta en la oficina. */
 export function VosAvatar({ size = 28 }: { size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // (vestido como lo dejó la persona)
+  const { looks } = useOfficeLooks();
+  const dressed = JSON.stringify(looks[VOS_KEY] ?? null);
   useEffect(() => {
     let alive = true;
     void loadLightPack().then(async (pack) => {
-      const look = vosLook(null);
+      const look = vosLook(null, looks, pack);
       if (pack) await ensureLook(pack, look);
       const canvas = ref.current;
       const ctx = canvas?.getContext("2d");
@@ -79,6 +82,7 @@ export function VosAvatar({ size = 28 }: { size?: number }) {
     return () => {
       alive = false;
     };
-  }, [size]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size, dressed]);
   return <canvas ref={ref} role="img" aria-label={tr("Vos")} title={tr("Vos")} style={{ width: size, height: size }} className="shrink-0" />;
 }

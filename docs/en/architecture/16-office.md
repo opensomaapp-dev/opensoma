@@ -284,6 +284,16 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   hologram that floated above) is no longer drawn in the office. In the building, whoever goes down for a front or
   crosses to deliver something also carries a folder (`carriedCube`); the fronts on the sidewalk are still cubes.
   Wherever this document or the guide says «cube» for something someone carries, today it is a folder.
+- **The board and the screens, by day.** The board, the three screens and the wall panels (each zone's board, the
+  progress, the news) are drawn for dark glass. In the office they are light —a white board and light-background
+  screens— without redrawing them in another palette: each is drawn on a separate canvas and pasted **inverted with
+  the hues rotated** (`dayLayer` in `draw.ts`: `invert` + `hue-rotate`), so dark becomes light and each colour keeps
+  its hue. If the browser cannot filter a canvas (`canDay`), they stay dark as before.
+- **You gets dressed too.** Their look is saved with the roles', under the key `VOS_KEY` (`.vos`), and `vosLook`
+  builds it: the usual one (in a jacket) plus what the person chose; with the project in several offices, the top
+  takes their office's colour. In «Vestir al equipo» it comes first in the list. In the **building**, this PC's room
+  shows its team dressed as the person left it (`renderRoom` takes `looks` for the `mine` office); other PCs' rooms use
+  the default looks, because theirs are not known from here.
 - **The mezzanine.** The meeting room sits on a **mezzanine**: a slab raised `MEZZ_H` pixels at the back right, on
   columns, with a glass railing, reached by a **staircase** at the front; underneath there is a filing corner with
   plants (decoration: nobody walks there). How it is made:

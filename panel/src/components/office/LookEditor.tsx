@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Dices, RotateCcw, Shirt } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CLOTH_COLORS, HAIR_COLORS, SHOE_COLORS, SKINS, loadLightPack, person, resolveLook, type LightArt, type Look } from "@/lib/office/people";
+import { CLOTH_COLORS, HAIR_COLORS, SHOE_COLORS, SKINS, loadLightPack, person, resolveLook, type LightArt, type Look, VOS_KEY } from "@/lib/office/people";
+import { vosLook } from "@/lib/office/draw";
 import type { OfficeLooks } from "@/lib/hooks/office-style";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
@@ -170,9 +171,11 @@ export function LookEditor({
       alive = false;
     };
   }, [open]);
-  const role = picked && roles.includes(picked) ? picked : (roles[0] ?? null);
+  // (Vos, la persona, va primero en la lista: también se viste)
+  const all = useMemo(() => [VOS_KEY, ...roles.filter((r) => r !== VOS_KEY)], [roles]);
+  const role = picked && all.includes(picked) ? picked : (all[1] ?? all[0] ?? null);
   const atlas = pack?.atlas.personas ?? null;
-  const lookOf = useMemo(() => (r: string) => resolveLook(draft[r] === undefined ? looks[r] : draft[r], r, Math.max(0, roles.indexOf(r)), atlas), [draft, looks, roles, atlas]);
+  const lookOf = useMemo(() => (r: string) => (r === VOS_KEY ? vosLook(null, { [VOS_KEY]: draft[r] === undefined ? looks[r] : draft[r] }, null) : resolveLook(draft[r] === undefined ? looks[r] : draft[r], r, Math.max(0, roles.indexOf(r)), atlas)), [draft, looks, roles, atlas]);
   if (!role) return null;
   const look = lookOf(role);
   const change = (patch: Partial<Look> | null) => {
@@ -206,7 +209,7 @@ export function LookEditor({
         <div className="grid gap-4 md:grid-cols-[200px_minmax(0,1fr)_minmax(0,1.1fr)]">
           {/* El equipo */}
           <ul className="flex max-h-[60vh] flex-row gap-1 overflow-auto md:flex-col" aria-label={tr("Agentes del equipo")}>
-            {roles.map((r) => (
+            {all.map((r) => (
               <li key={r}>
                 <button
                   type="button"
@@ -215,7 +218,7 @@ export function LookEditor({
                   className={cn("flex w-full items-center gap-2 rounded border px-2 py-1.5 text-left text-ui", r === role ? "border-accent bg-accent-tint text-accent-text" : "border-line bg-panel text-ink hover:bg-surface-hover")}
                 >
                   <span className="size-3 shrink-0 rounded-full border border-line" style={{ background: lookOf(r).topColor }} aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{r}</span>
+                  <span className="min-w-0 flex-1 truncate">{r === VOS_KEY ? tr("Vos") : r}</span>
                 </button>
               </li>
             ))}

@@ -315,7 +315,7 @@ and delivery):
 - **The office and its team**: the Office is a daytime office, with desks and **people** (and the building of several offices too: daytime, and each office with its kitchen). At the top is
   **Vestir al equipo** (Dress the team): you choose each agent's gender, top and bottom, hairstyle
   and the colours of skin, hair, clothes and shoes, and you watch them walk while you try things. It is saved in the
-  project (you see it the same in every session and on the phone); **Al azar** (Random) makes any one and **Como
+  project (you see it the same in every session and on the phone); you can also dress **Vos** (You), first in the list; **Al azar** (Random) makes any one and **Como
   estaba** (As it was) goes back to the one it had. The team rests in the **kitchen**, at the front
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
   microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so

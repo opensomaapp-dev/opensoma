@@ -457,7 +457,8 @@ async function avatarsOf(w: OfficeWorld, art: Art, looks: Record<string, Partial
     const url = await one(lookFor(w, role, looks, pack));
     if (url) out[role] = url;
   }
-  const vos = await one(vosLook(null));
+  // (Vos, vestido como lo dejó la persona en la PC)
+  const vos = await one(vosLook(null, looks, pack));
   if (vos) out.vos = vos;
   return out;
 }

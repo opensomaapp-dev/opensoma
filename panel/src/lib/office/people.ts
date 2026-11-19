@@ -111,6 +111,9 @@ export function resolveLook(saved: Partial<Look> | null | undefined, role: strin
   };
 }
 
+/** Con qué nombre se guarda el aspecto de **Vos** (la persona) junto a los de los roles: no puede ser el de un rol. */
+export const VOS_KEY = ".vos";
+
 export const lookKey = (l: Look) => [l.body, l.top, l.bottom, l.hair ?? "", l.skin, l.hairColor, l.topColor, l.bottomColor, l.shoes].join("|");
 
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];

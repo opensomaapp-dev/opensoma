@@ -6,6 +6,7 @@ import { createBuilding, deliveryMs, type Delivery, frontAt, officeAt, scatterTe
 import { drawBuilding, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from './game/building-draw';
 import { createWorld, setKitchen, settle, type OfficeWorld } from './game/engine';
 import { loadLightArt, type Art } from './game/sprites';
+import type { Look } from './game/people';
 
 /**
  * El **edificio** del proyecto en el celular: el mismo del panel (la lógica, el dibujo y el arte se copian en `game/`
@@ -43,8 +44,11 @@ export default function Edificio({
   handovers = [],
   onOpen,
   onFront,
+  looks = null,
 }: {
   offices: BuildingOffice[];
+  /** Cómo vistió la persona a su equipo (se lee de la PC): se ve en la sala de la oficina de esa PC. */
+  looks?: Record<string, Partial<Look>> | null;
   fronts: BuildingFront[];
   /**
    * Los pedidos entre oficinas que se respondieron: la persona de la oficina `from` cruza por el hueco de su ascensor
@@ -59,9 +63,9 @@ export default function Edificio({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null>(null);
-  const live = useRef({ offices, fronts, handovers, onOpen, onFront });
+  const live = useRef({ offices, fronts, handovers, onOpen, onFront, looks });
   useEffect(() => {
-    live.current = { offices, fronts, handovers, onOpen, onFront };
+    live.current = { offices, fronts, handovers, onOpen, onFront, looks };
   });
   // Las entregas que ya se mostraron (o eran viejas al abrir el edificio) y las que están en camino
   const shown = useRef(new Set<string>());
@@ -228,7 +232,7 @@ export default function Edificio({
           // Cada sala trae su cocina (el edificio es hondo por eso)
           setKitchen(w, true);
           if (stale >= 0) drawnAt[i] = px;
-          shots[i] = renderRoom(shots[i] ?? null, w, arts.office, drawnAt[i] ?? px, { hue: live.current.offices[i]?.hue ?? null });
+          shots[i] = renderRoom(shots[i] ?? null, w, arts.office, drawnAt[i] ?? px, { hue: live.current.offices[i]?.hue ?? null }, live.current.offices[i]?.mine ? live.current.looks : null);
           lastRoom = now;
         }
       }

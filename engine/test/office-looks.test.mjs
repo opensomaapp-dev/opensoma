@@ -21,6 +21,9 @@ test("el aspecto de un rol se guarda en el proyecto, se lee igual y se puede olv
     // Olvidarlo: vuelve al que le toca
     assert.deepEqual(Object.keys(writeOfficeLook(root, "tester", null)), ["dev-backend-1"]);
     assert.throws(() => writeOfficeLook(root, "../afuera", look), /Rol inválido/);
+    // Vos (la persona) también se viste: se guarda con su clave, que no puede ser el nombre de un rol
+    writeOfficeLook(root, ".vos", { top: "buzo", topColor: "#e0563f" });
+    assert.deepEqual(readOfficeLooks(root)[".vos"], { top: "buzo", topColor: "#e0563f" });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

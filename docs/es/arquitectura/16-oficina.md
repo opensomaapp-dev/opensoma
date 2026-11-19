@@ -275,6 +275,16 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   holograma de cubos que flotaba arriba) ya no se dibuja en la oficina. En el edificio, quien baja a buscar un frente o
   cruza a entregar algo también lleva una carpeta (`carriedCube`); los frentes de la vereda siguen siendo cubos. Donde
   este documento o la guía dicen «cubo» por algo que alguien lleva, hoy es una carpeta.
+- **El pizarrón y las pantallas, de día.** El pizarrón, las tres pantallas y los carteles de la pared (el tablero de
+  cada zona, el avance, las noticias) están dibujados para un vidrio oscuro. En la oficina van claros —un pizarrón
+  blanco y pantallas de fondo claro— sin redibujarlos con otra paleta: cada uno se dibuja en un lienzo aparte y se pega
+  **invertido y con los tonos girados** (`dayLayer` en `draw.ts`: `invert` + `hue-rotate`), así lo oscuro pasa a claro
+  y cada color conserva su tono. Si el navegador no sabe filtrar un lienzo (`canDay`), quedan oscuros como antes.
+- **Vos también se viste.** Su aspecto se guarda con los de los roles, con la clave `VOS_KEY` (`.vos`), y lo arma
+  `vosLook`: el de siempre (de saco) más lo que eligió la persona; con el proyecto en varias oficinas, la prenda de
+  arriba lleva el color de la suya. En «Vestir al equipo» va primero en la lista. En el **edificio**, la sala de esta
+  PC muestra a su equipo vestido como lo dejó la persona (`renderRoom` recibe `looks` para la oficina `mine`); las de
+  otras PCs van con el aspecto que les toca, porque el suyo no se conoce desde acá.
 - **El entrepiso.** La sala de reuniones está en un **entrepiso**: una losa elevada `MEZZ_H` píxeles al fondo a la
   derecha, sobre columnas, con baranda de vidrio, a la que se sube por una **escalera** de frente; debajo queda un
   rincón de archivo con plantas (de adorno: ahí no se camina). Cómo está hecho:

@@ -14,6 +14,7 @@ import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { OfficeRequests } from '@/components/office-requests';
 import type { PersonQuestion } from '@/lib/types';
 import { useSession } from '@/lib/session';
+import type { Look } from '@/office/game/people';
 import { usePoll } from '@/lib/use-poll';
 
 /**
@@ -44,6 +45,8 @@ export default function Pisos() {
   const floors = usePoll(() => loadFloorSources(links), 20_000);
   // El tablero del proyecto (lo comparten todas las PCs por el repositorio: alcanza con leerlo de una)
   const board = usePoll(() => api<Board>('GET', '/api/shared-board'), 30_000);
+  // Cómo vistió la persona a su equipo en esta PC (para su sala en el edificio)
+  const dressed = usePoll(() => api<{ roles?: Record<string, Partial<Look>> }>('GET', '/api/office/looks').catch(() => null), 60_000);
   // Las consultas sin responder de esa PC: un pedido a otra oficina puede ir atado a una
   const questions = usePoll(() => api<{ items: PersonQuestion[] }>('GET', '/api/questions'), 30_000);
 
@@ -155,6 +158,7 @@ export default function Pisos() {
         <Appear index={1}>
           <View style={{ height: 380, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.glassBorder, backgroundColor: '#dcebfa' }}>
             <Edificio
+              looks={dressed.data?.roles ?? null}
               offices={offices}
               fronts={fronts}
               handovers={handovers}
