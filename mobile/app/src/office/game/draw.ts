@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, kitchenAt, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, bossLounge, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
@@ -767,7 +767,11 @@ export function drawOffice(
   for (const f of world.room.furniture) {
     const b = f.box;
     // (la sala de reuniones se dibuja aparte, más abajo: su mesa va por tramos y sus sillas, una por asiento)
-    if (f.kind === "mesa-sala" || f.kind === "pizarra-sala") continue;
+    if (f.kind === "pizarra-sala" || (light && f.kind === "mesa")) {
+      // Sobre la mesa (la de la sala de reuniones): las carpetas de la orden y el informe final (F1, F18)
+      if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.08, draw: () => drawTable(ctx, world, b, t) });
+      continue;
+    }
     items.push({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => drawFurniture(ctx, art, world, f.kind, b, t) });
     // Sobre la mesa: los cubos de la orden y el informe final (F1, F18)
     if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.05, draw: () => drawTable(ctx, world, b, t) });
@@ -846,8 +850,9 @@ export function drawOffice(
   const cleaner = cleanerOf(world);
   items.push({ depth: cleaner.x + cleaner.y, draw: () => drawCleaner(ctx, art, world, t) });
   // La máquina de café, y el haz del teletransportador cuando alguien llega o se va (por delante del robot que está adentro)
+  // (en la oficina no hay máquina de café suelta: el café se hace en la cocina)
   const coffee = coffeeOf(world);
-  items.push({ depth: coffee.x + coffee.y + 0.3, draw: () => drawCoffee(ctx, art, coffee, t) });
+  if (!light) items.push({ depth: coffee.x + coffee.y + 0.3, draw: () => drawCoffee(ctx, art, coffee, t) });
   // El ascensor, en dos capas: la estructura detrás de quien está adentro, y el vidrio, las luces y la tapa por delante
   const portal = portalOf(world);
   items.push({ depth: portal.x + portal.y - 0.05, draw: () => drawPortal(ctx, art, world, t) });
@@ -2371,8 +2376,10 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
   const b = world.boss;
   if (LIGHT) {
     // En la oficina clara Vos es una persona más, de saco: las mismas animaciones que el equipo
-    const lounging = Boolean(b.lounge?.seated && !b.path.length);
-    const at = lounging ? sofaFront(world) : v;
+    // Su rato libre es en la cocina: hace lo que se hace en ese lugar (el café, sentarse, jugar, comer algo)
+    const rest = bossLounge(world);
+    const lounging = Boolean(rest?.seated);
+    const at = lounging ? rest!.spot : v;
     const p = iso(at.x, at.y);
     softShadow(ctx, p.x, p.y, 8, 4);
     if (suit !== null) {
@@ -2383,6 +2390,11 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
       ctx.stroke();
     }
     let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
+    if (lounging && LIGHT.atlas.personas.filas.includes(14)) {
+      const kf = kitchenFrame(rest!.spot, rest!.since, t, true);
+      person(ctx, LIGHT, vosLook(suit), kf, p.x, p.y - kf.lift);
+      return;
+    }
     if (b.path.length) {
       const sx = b.dir.x - b.dir.y;
       const back = b.dir.x + b.dir.y < 0;
@@ -2482,9 +2494,10 @@ function drawTable(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: n
     // En la oficina, sobre la mesa van las carpetas de la orden (la orden, su especificación, lo de la sesión anterior,
     // las revisiones): paradas en fila, una al lado de la otra. (El mapa del código, que era un holograma de cubos, no
     // se dibuja acá)
+    // (la mesa es la larga de la sala de reuniones: van hacia la punta de la pantalla, a lo largo de la mesa)
     world.table.cubes.forEach((c, i) => {
-      const n = world.table.cubes.length;
-      drawCube(ctx, cx + (i - (n - 1) / 2) * 8.5, bottom - 19 - (i % 2) * 1.5, c, t);
+      const q = iso(b.x + 0.55 + i * 0.5, b.y + b.h / 2);
+      drawCube(ctx, q.x, q.y - 14.5, c, t);
     });
   } else {
     // El mapa del código flota arriba de los cubos de la orden; el informe, si está, más arriba del mapa

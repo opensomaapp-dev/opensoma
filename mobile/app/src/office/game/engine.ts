@@ -147,7 +147,7 @@ export type Boss = {
    * Su rato de café en el sillón: hasta cuándo, y si está sentado ahora (se levanta para ir al pizarrón o a lo que
    * haga falta, y si le queda tiempo, vuelve a sentarse).
    */
-  lounge?: { until: number; seated: boolean } | null;
+  lounge?: { until: number; seated: boolean; /** En qué lugar de la cocina está (o va), desde cuándo, y si ya pasó del café a otra cosa. */ spot?: number; since?: number; moved?: boolean } | null;
   /** Lo que dice (en la reunión con la visita de otra oficina) y hasta cuándo se ve. */
   say?: { text: string; until: number; tone: Tone } | null;
   /** Tiene su taza de café en la mano. */
@@ -574,7 +574,7 @@ export type Box = { x: number; y: number; w: number; h: number };
  */
 export type WallItem = { kind: "board" | "door" | "window" | "screen" | "zoneboard" | "progress" | "ticker"; wall: "L" | "R"; from: number; len: number; index: number; zone?: string };
 
-export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "mesa-sala" | "pizarra-sala"; box: Box };
+export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "pizarra-sala"; box: Box };
 
 export type Room = {
   /** Tamaño del piso en baldosas. */
@@ -677,9 +677,8 @@ function zoneLabel(key: string): string {
 const PITCH = { x: 3, y: 4 };
 /** Desde dónde se puede colgar algo de la pared de atrás: antes están los racks y el ascensor, que la tapan. */
 const LIFT_WALL = 4.6;
-// (los puestos arrancan en la séptima baldosa: a su izquierda, contra la pared, va el rincón de estar —el sillón, la
-// máquina de café y la mesa con sus cubos—, al lado de la biblioteca)
-const X0 = 7;
+// (a la izquierda de los puestos queda un pasillo, con la biblioteca contra la pared)
+const X0 = 4;
 /** Lo que mide, a lo ancho, la franja de la derecha de los puestos: ahí va la sala de reuniones. */
 const MEETING_STRIP = 8;
 const Y0 = 5;
@@ -733,7 +732,7 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
   // Por zonas, al menos 29: las tres pantallas pasan a la pared derecha, antes del pizarrón (ver más abajo)
   // (20 y no 18, y 31 por zonas: el ascensor va en la pared de atrás, entre los racks y lo que cuelga de ella)
   // (con la disposición fija, el ancho de cuando arrancó: las bases de carga que no entren van en otra fila)
-  const gx = fixed?.gx ?? Math.max(27, X0 + cols * PITCH.x + MEETING_STRIP, zoned ? 38 : Math.ceil(3 + Math.min(count, ZONED_FROM - 1) * 1.5));
+  const gx = fixed?.gx ?? Math.max(24, X0 + cols * PITCH.x + MEETING_STRIP, zoned ? 35 : Math.ceil(3 + Math.min(count, ZONED_FROM - 1) * 1.5));
   const perRow = Math.floor((gx - 3) / 1.5);
   /** Una fila de puestos en `y`, centrada si no está llena. */
   const row = (y: number, inRow: number, c: number) => {
@@ -834,13 +833,10 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
       { kind: "rack", box: { x: 0.3, y: 0.3, w: 2, h: 1 } },
       { kind: "planta", box: { x: gx - 1.3, y: 0.3, w: 1, h: 1 } },
       { kind: "planta", box: { x: 0.3, y: gy - 1.3, w: 1, h: 1 } },
-      // El rincón de estar, a la izquierda de los puestos, cerca de la biblioteca: el sillón, separado de la máquina de
-      // café (que va contra la pared): su dibujo es más ancho que su lugar
-      { kind: "sofa", box: { x: 2.7, y: Y0, w: 2, h: 2 } },
-      // La mesa del holograma, lejos del sillón: su mapa del código necesita aire alrededor para leerse
-      { kind: "mesa", box: { x: 2.6, y: Y0 + 6.5, w: 2, h: 2 } },
-      // La sala de reuniones, a la derecha de los puestos: su mesa larga y la pantalla de la presentación
-      { kind: "mesa-sala", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
+      // La mesa (donde se planifica y donde quedan las carpetas de la orden y el informe) es la de la sala de
+      // reuniones, a la derecha de los puestos; al lado, la pantalla de la presentación. (El sillón, la máquina de café
+      // y la mesa redonda que había en la sala ya no están: se descansa y se toma café en la cocina)
+      { kind: "mesa", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
       { kind: "pizarra-sala", box: { x: gx - 3.1 - 2.95, y: Y0 + 3.2 - 0.8, w: 0.4, h: 1.6 } },
     ],
     wall,
@@ -1701,8 +1697,10 @@ const sameSpot = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - 
 
 /** El asiento de la sala de reuniones donde está sentado este agente ahora (ya llegó y no camina), o null. */
 export function meetingSeatAt(world: OfficeWorld, a: Actor): MeetingSeat | null {
-  if (a.away || a.path.length || !a.room) return null;
-  return meetingRoomOf(world).seats.find((s) => sameSpot(s, a) && sameSpot(s, a.room!)) ?? null;
+  // (su asiento: el de quien te espera o está con una visita, o el de quien planifica o se reúne en la mesa)
+  const mine = a.room ?? a.meeting;
+  if (a.away || a.path.length || !mine) return null;
+  return meetingRoomOf(world).seats.find((s) => sameSpot(s, a) && sameSpot(s, mine)) ?? null;
 }
 
 /** ¿Hay una reunión en la sala? (alguien fue a sentarse a esperarte por su consulta, o vino otra oficina) */
@@ -1889,22 +1887,35 @@ export function bossDoorway(world: OfficeWorld): Pt {
   return { x: world.room.door.x, y: 0.35 };
 }
 
-/** El sillón (su caja en el piso); si la sala no tiene, el rincón de descanso. */
-function sofaBox(world: OfficeWorld): Box {
-  return world.room.furniture.find((f) => f.kind === "sofa")?.box ?? { x: 2.7, y: Y0, w: 2, h: 2 };
+/**
+ * El rato libre de Vos es **en la cocina**, como el del equipo: entra, se hace un café y después va a otro lugar
+ * cualquiera (se sienta en un sillón o a una mesa, juega a la consola, saca algo de la heladera o de las máquinas).
+ * Dónde está (o adónde va) ahora: el lugar de la cocina que eligió; sin cocina, su lugar junto a la puerta.
+ */
+export function bossLounge(world: OfficeWorld): { spot: KitchenSpot; index: number; since: number; seated: boolean } | null {
+  const l = world.boss.lounge;
+  const k = world.kitchen;
+  const spot = l && k && l.spot !== undefined ? k.spots[l.spot] : null;
+  return l && spot ? { spot, index: l.spot!, since: l.since ?? world.t, seated: l.seated && !world.boss.path.length } : null;
 }
 
-/** Delante del sillón: hasta donde camina Vos antes de sentarse (y donde se para si no hay dibujo de sentado). */
+/** Un lugar de la cocina para Vos: el del café primero; después, uno libre cualquiera (que no sea el mismo). */
+function pickLounge(world: OfficeWorld, rand: () => number, coffee: boolean): number | undefined {
+  const k = world.kitchen;
+  if (!k?.spots.length) return undefined;
+  const taken = new Set(world.actors.filter((a) => !a.away).map((a) => k.at[a.key]));
+  const free = k.spots.map((_, i) => i).filter((i) => !taken.has(i) && i !== world.boss.lounge?.spot);
+  const cafe = free.filter((i) => k.spots[i].kind === "cafe");
+  const pool = coffee && cafe.length ? cafe : free.filter((i) => k.spots[i].kind !== "cafe");
+  return pool.length ? pool[Math.floor(rand() * pool.length) % pool.length] : free[0];
+}
+
+/** Dónde descansa Vos (su lugar de la cocina; si no hay, junto a su puerta). Se llaman así desde que descansaba en un sillón. */
 export function sofaFront(world: OfficeWorld): Pt {
-  const b = sofaBox(world);
-  return { x: b.x + b.w / 2, y: b.y + b.h + 0.35 };
+  const l = bossLounge(world);
+  return l ? { x: l.spot.x, y: l.spot.y } : { x: world.room.door.x - 2.2, y: 1 };
 }
-
-/** El asiento del sillón: donde queda Vos sentado. */
-export function sofaSeat(world: OfficeWorld): Pt {
-  const b = sofaBox(world);
-  return { x: b.x + b.w / 2, y: b.y + b.h * 0.62 };
-}
+export const sofaSeat = sofaFront;
 
 /** Lo que tarda la puerta en abrirse antes de que Vos cruce (y en cerrarse después). */
 const DOOR_MS = 350;
@@ -1917,24 +1928,11 @@ function bossStays(world: OfficeWorld): boolean {
   return Boolean(world.gate) || world.questions > 0 || world.actors.some((a) => a.chatting) || Boolean(world.visit && world.visit.stage !== "leaving");
 }
 
-/** La mesa holográfica (su caja en el piso); si la sala no tiene, una esquina libre. */
-function tableBox(world: OfficeWorld): Box {
-  return world.room.furniture.find((f) => f.kind === "mesa")?.box ?? { x: 2.6, y: Y0 + 6.5, w: 2, h: 2 };
-}
-
-/** Los lugares alrededor de la mesa (para reuniones y la planificación): uno por robot, sin encimarse. */
+/** Los lugares de la mesa (para la planificación y las reuniones entre roles): los asientos de la sala, del último al primero (los primeros son de quien te espera o de una visita). */
 function tableSpot(world: OfficeWorld, i: number): Pt {
-  const b = tableBox(world);
-  const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-  const spots: Pt[] = [
-    { x: c.x - 1.7, y: c.y },
-    { x: c.x, y: c.y + 1.7 },
-    { x: c.x - 1.3, y: c.y + 1.3 },
-    { x: c.x - 1.3, y: c.y - 1.3 },
-    { x: c.x + 1.3, y: c.y + 1.3 },
-    { x: c.x - 2.4, y: c.y + 0.9 },
-  ];
-  return spots[i % spots.length];
+  const seats = meetingRoomOf(world).seats;
+  const s = seats[seats.length - 1 - (i % seats.length)];
+  return { x: s.x, y: s.y };
 }
 
 /** Frente a la ventana (por donde sale la entrega) y del otro lado (afuera). */
@@ -2018,10 +2016,7 @@ function go(a: Actor, ...steps: PlanStep[]) {
 function bossDo(world: OfficeWorld, steps: PlanStep[], stay = false) {
   const b = world.boss;
   // Estaba tomando café en el sillón: se levanta y va desde ahí (si le queda tiempo de café, después vuelve)
-  if (b.lounge?.seated) {
-    b.lounge.seated = false;
-    Object.assign(b, sofaFront(world));
-  }
+  if (b.lounge?.seated) b.lounge.seated = false;
   if (!b.busy) {
     // Si estaba saliendo, se da vuelta donde esté; si está afuera, entra por su puerta
     b.path = [];
@@ -3219,7 +3214,8 @@ const LOUNGE_MS = 30000;
  */
 function wantsCoffee(world: OfficeWorld, step: number, rand: () => number): boolean {
   const b = world.boss;
-  if (world.status !== "running" || b.at || bossStays(world)) return false;
+  // (el rato libre es en la cocina: sin cocina, no hay)
+  if (!world.kitchen || world.status !== "running" || b.at || bossStays(world)) return false;
   if (world.t < (b.loungeNext ?? LOUNGE_FIRST_MS)) return false;
   return rand() < step / 8000;
 }
@@ -3233,11 +3229,19 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
     const stays = bossStays(world);
     // El rato de café: sentado, mira trabajar al equipo; si se levantó para algo y le queda tiempo, vuelve al sillón
     if (b.lounge && b.lounge.until > world.t) {
+      // Ya se tomó el café: pasa a otro lugar de la cocina (a sentarse, a jugar, a buscar algo)
+      if (b.lounge.seated && !b.lounge.moved && world.t - (b.lounge.since ?? world.t) > 9000) {
+        const next = pickLounge(world, rand, false);
+        if (next !== undefined) {
+          b.lounge.spot = next;
+          b.lounge.seated = false;
+        }
+        b.lounge.moved = true;
+      }
       if (!b.lounge.seated) b.plan.push({ kind: "go", to: sofaFront(world) }, { kind: "sit" });
       else return;
     } else if (b.lounge) {
-      // Se terminó el café: se levanta; si lo necesitan, espera en su lugar; si no, sale (abajo)
-      if (b.lounge.seated) Object.assign(b, sofaFront(world));
+      // Se terminó el rato libre: si lo necesitan, espera en su lugar; si no, sale (abajo)
       b.lounge = null;
       if (stays && b.inside) b.plan.push({ kind: "home" });
     }
@@ -3253,9 +3257,9 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
     // Afuera: de tanto en tanto entra a tomarse un café en el sillón; si no, espera (sin verse) del otro lado de su
     // puerta (la sala pudo crecer)
     else if (!b.inside && wantsCoffee(world, step, rand)) {
-      b.lounge = { until: world.t + LOUNGE_MS + rand() * 15000, seated: false };
+      b.lounge = { until: world.t + LOUNGE_MS + rand() * 15000, seated: false, spot: pickLounge(world, rand, true) };
       b.loungeNext = world.t + LOUNGE_EVERY_MS + rand() * 60000;
-      b.plan.push({ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "go", to: { x: coffeeOf(world).x + 0.2, y: coffeeOf(world).y + 1 } }, { kind: "wait", ms: 1600 }, { kind: "bossCup" }, { kind: "go", to: sofaFront(world) }, { kind: "sit" });
+      b.plan.push({ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "go", to: sofaFront(world) }, { kind: "sit" });
     } else if (!b.inside) {
       Object.assign(b, bossDoorway(world));
       return;
@@ -3301,6 +3305,9 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
     else if (p.kind === "sit") {
       if (b.lounge) {
         b.lounge.seated = true;
+        b.lounge.since = world.t;
+        // (se hizo un café: se lo lleva en la mano el resto del rato)
+        if (bossLounge(world)?.spot.kind === "cafe") b.cup = true;
         Object.assign(b, sofaSeat(world));
         b.dir = { x: 0, y: 1 };
       }
@@ -3481,17 +3488,18 @@ export function portalOf(world: OfficeWorld): Pt {
   return { x: 4, y: 1 };
 }
 
-/** La máquina de café: contra la pared izquierda, al lado del sillón, en el rincón de estar. */
+/** Dónde se hace el café: frente a la cafetera de la cocina (sin cocina, un rincón de la sala). */
 export function coffeeOf(world: OfficeWorld): Pt {
-  void world;
-  return { x: 0.8, y: Y0 + 0.6 };
+  const s = world.kitchen?.spots.find((x) => x.kind === "cafe");
+  return s ? { x: s.x, y: s.y } : { x: 0.8, y: Y0 + 0.6 };
 }
 
 /** Dónde se para el robot que va por café (si van dos, uno al lado del otro). */
 function coffeeSpot(world: OfficeWorld, a: Actor): Pt {
   const m = coffeeOf(world);
   const i = world.actors.filter((x) => x !== a && x.coffeeAt !== undefined && world.t - x.coffeeAt < 8000).length;
-  return { x: m.x + 0.2 + (i % 3) * 0.7, y: m.y + 1 };
+  // (en la cocina, frente a la cafetera; si ya hay alguien, al lado)
+  return world.kitchen ? { x: m.x + (i % 3) * 0.6, y: m.y + (i % 3 ? 0.5 : 0) } : { x: m.x + 0.2 + (i % 3) * 0.7, y: m.y + 1 };
 }
 
 /**

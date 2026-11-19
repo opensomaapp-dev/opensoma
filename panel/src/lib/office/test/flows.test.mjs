@@ -3,7 +3,7 @@
 // paralelo. Correr con: node --test "panel/src/lib/office/test/*.test.mjs"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, createWorld, linkActor, lookShift, pendingLinks, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
+import { applyEvent, createWorld, linkActor, lookShift, pendingLinks, setKitchen, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
 
 const world = () =>
   createWorld({
@@ -252,8 +252,10 @@ test("aplicado de una (al abrir una sesión con historia): nada camina y las cop
   assert.equal(w.taskInfo["TASK-1"].returns, 1, "las vueltas se cuentan igual");
 });
 
-test("Café: con la sesión trabajando, Vos entra de tanto en tanto, pasa por la cafetera y se sienta en el sillón; si entregan una tarea, va al pizarrón desde ahí y vuelve", () => {
+test("Café: con la sesión trabajando, Vos entra de tanto en tanto a la cocina y se hace un café; si entregan una tarea, va al pizarrón desde ahí y vuelve", () => {
   const w = world();
+  // (su rato libre es en la cocina)
+  setKitchen(w, true);
   const id = withTask(w);
   ev(w, { type: "task", task: id, status: "running" });
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: id });
@@ -267,10 +269,10 @@ test("Café: con la sesión trabajando, Vos entra de tanto en tanto, pasa por la
   };
   go(() => w.boss.inside);
   assert.ok(w.t >= 40000, "no entra apenas empieza la sesión");
-  go(() => w.boss.cup);
   go(() => w.boss.lounge?.seated);
+  assert.ok(w.boss.cup, "se hizo un café");
   const seat = sofaSeat(w);
-  assert.ok(Math.abs(w.boss.x - seat.x) < 0.01 && Math.abs(w.boss.y - seat.y) < 0.01, "sentado en el sillón");
+  assert.ok(Math.abs(w.boss.x - seat.x) < 0.01 && Math.abs(w.boss.y - seat.y) < 0.01, "en su lugar de la cocina");
 
   // Un agente entrega la tarea: Vos se levanta desde el sillón (no vuelve a entrar por la puerta) y la lee
   settleAll(w);
@@ -278,7 +280,7 @@ test("Café: con la sesión trabajando, Vos entra de tanto en tanto, pasa por la
   ev(w, { type: "task", task: id, status: "done" });
   go(() => w.boss.busy);
   const front = sofaFront(w);
-  assert.ok(Math.hypot(w.boss.x - front.x, w.boss.y - front.y) < 1.5, "sale desde el sillón");
+  assert.ok(Math.hypot(w.boss.x - front.x, w.boss.y - front.y) < 1.5, "sale desde la cocina");
   assert.ok(w.boss.inside, "no salió de la oficina");
   go(() => w.boss.reading?.task === id);
   assert.ok(w.boss.cup, "con el café en la mano");
