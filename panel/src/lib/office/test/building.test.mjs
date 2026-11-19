@@ -18,8 +18,8 @@ const frontOf = (k) => {
   return project(A, { x: (x0 + x1) / 2, y: -A.medidas.fondo / 2, z: floorZ(A, floor) + A.medidas.alto / 2 });
 };
 
-test("el arte del edificio trae sus cinco piezas y las medidas del modelo", () => {
-  for (const name of ["base", "piso", "techo", "cabina", "dron"]) assert.ok(A.piezas[name].w > 0 && A.piezas[name].h > 0, name);
+test("el arte del edificio trae sus cuatro piezas y las medidas del modelo", () => {
+  for (const name of ["base", "piso", "techo", "cabina"]) assert.ok(A.piezas[name].w > 0 && A.piezas[name].h > 0, name);
   assert.equal(A.medidas.cabinas.length, 3, "tres ascensores");
   // Los ascensores están delante del hall, que va en el medio
   for (const [x, y] of A.medidas.cabinas) assert.ok(Math.abs(x) < A.medidas.hall / 2 && y < -A.medidas.fondo / 2);

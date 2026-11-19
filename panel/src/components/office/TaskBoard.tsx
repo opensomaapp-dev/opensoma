@@ -8,7 +8,7 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { TaskDetailView } from "@/components/runs/TaskDetailDialog";
 import { cn } from "@/lib/utils";
 import { COLUMNS, columnOf, zoneTasks, type OfficeWorld } from "@/lib/office/engine";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO, HoloDialog } from "./holo";
 import { tr, intlLocale } from "@/i18n/text";
 
@@ -54,10 +54,10 @@ function Workers({ world, id, onLocate }: { world: OfficeWorld; id: string; onLo
               {/* Tocar el robot: la cámara va a él en la oficina (y se abre su terminal) */}
               {onLocate ? (
                 <button type="button" onClick={() => onLocate(r)} title={tr("Ver a {r} en la oficina", { r })} className="rounded-full hover:shadow-[0_0_14px_rgba(47, 111, 237,.5)]">
-                  <RobotAvatar world={world} role={r} size={44} active={now.has(r)} />
+                  <AgentAvatar world={world} role={r} size={44} active={now.has(r)} />
                 </button>
               ) : (
-                <RobotAvatar world={world} role={r} size={44} active={now.has(r)} />
+                <AgentAvatar world={world} role={r} size={44} active={now.has(r)} />
               )}
               <span className="flex flex-col">
                 <span className="text-ui font-medium" style={{ color: HOLO.text }}>
@@ -160,7 +160,7 @@ export function TableroTareas({
                     runId={runId}
                     taskId={picked}
                     embedded
-                    renderAgent={(role) => <RobotAvatar world={world} role={role} size={34} active={world.actors.some((a) => a.role === role && a.task === picked && a.state === "work")} />}
+                    renderAgent={(role) => <AgentAvatar world={world} role={role} size={34} active={world.actors.some((a) => a.role === role && a.task === picked && a.state === "work")} />}
                     onClose={() => setPicked(null)}
                     onShowCode={() => {
                       if (sessionHref) router.push(sessionHref);
@@ -227,7 +227,7 @@ function Column({ world, column, ids, onPick }: { world: OfficeWorld; column: (t
                 // Los robots que trabajan o trabajaron en la tarea
                 <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
                   {roles.map((r) => (
-                    <RobotAvatar key={r} world={world} role={r} size={26} active={now.has(r)} />
+                    <AgentAvatar key={r} world={world} role={r} size={26} active={now.has(r)} />
                   ))}
                   <span className="min-w-0 truncate text-[11px]" style={{ color: HOLO.muted }}>
                     {roles.join(", ")}
@@ -297,7 +297,7 @@ function DemoDetail({ world, id }: { world: OfficeWorld; id: string }) {
           <ol className="flex flex-col gap-1.5">
             {info.log.map((f, i) => (
               <li key={i} className="flex items-center gap-2 text-meta">
-                {f.role ? <RobotAvatar world={world} role={f.role} size={26} /> : <span className="inline-block w-[26px] shrink-0" aria-hidden />}
+                {f.role ? <AgentAvatar world={world} role={f.role} size={26} /> : <span className="inline-block w-[26px] shrink-0" aria-hidden />}
                 <span
                   className="inline-block size-1.5 shrink-0 rounded-full"
                   style={{ background: f.tone === "ok" ? "#16a34a" : f.tone === "bad" ? "#d64545" : f.tone === "warn" ? "#b7791f" : HOLO.muted }}

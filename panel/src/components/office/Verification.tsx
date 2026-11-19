@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronRight, Clock, LoaderCircle, Server, XCircle } from
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Pager, usePaged } from "@/components/ui/pager";
 import type { OfficeWorld, Verif } from "@/lib/office/engine";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO, HOLO_BOX } from "./holo";
 import { duration } from "@/lib/office/stats";
 import { tr, intlLocale } from "@/i18n/text";
@@ -88,7 +88,7 @@ function Ahora({ world, v }: { world: OfficeWorld; v: Verif }) {
   const title = v.task ? world.taskInfo[v.task]?.title : null;
   return (
     <div className="flex items-center gap-3 rounded-md p-3" style={{ ...HOLO_BOX, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(47, 111, 237,.18)" }}>
-      {v.by ? <RobotAvatar world={world} role={v.by} size={44} active /> : <LoaderCircle size={28} className="animate-spin" style={{ color: "#2f6fed" }} aria-hidden />}
+      {v.by ? <AgentAvatar world={world} role={v.by} size={44} active /> : <LoaderCircle size={28} className="animate-spin" style={{ color: "#2f6fed" }} aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-ui font-semibold">
           <LoaderCircle size={14} className="shrink-0 animate-spin" style={{ color: "#2f6fed" }} aria-hidden />

@@ -13,7 +13,7 @@ import type { Tool } from "@/types/run";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { COLUMNS, columnOf, type Actor, type OfficeWorld } from "@/lib/office/engine";
 import { looksOf } from "@/lib/office/draw";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { Mazo } from "./Cards";
 import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { achievements, type OfficeStats } from "@/lib/office/stats";
@@ -137,7 +137,7 @@ function Ficha({
         {/* La base de luz donde flota */}
         <div aria-hidden className="absolute bottom-3 h-5 w-28 rounded-[50%]" style={{ background: `radial-gradient(ellipse, ${color}88, transparent 70%)` }} />
         <div className="oficina-holo-float relative pb-4">
-          <RobotAvatar world={world} role={actor.role} size={150} />
+          <AgentAvatar world={world} role={actor.role} size={150} />
         </div>
       </div>
       <div>

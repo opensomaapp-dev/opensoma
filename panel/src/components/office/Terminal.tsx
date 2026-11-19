@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { IdCard, X } from "lucide-react";
 import type { OfficeWorld, TermLine } from "@/lib/office/engine";
 import { deskScreen } from "@/lib/office/draw";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { STATE } from "./AgentCard";
 import { HOLO, HoloFrame } from "./holo";
 import { Agarre, Esquina, loadRect, onGrip, rectOf, saveRect, track, type Rect } from "./window";
@@ -244,7 +244,7 @@ export function Terminal({
         <HoloFrame className="h-full" glass>
           <style>{CSS}</style>
           <div className="relative z-20 flex items-center gap-2 px-2.5 py-1.5" style={{ borderBottom: `1px solid ${HOLO.soft}` }}>
-            <RobotAvatar world={world} role={actor.role} size={24} active={working} />
+            <AgentAvatar world={world} role={actor.role} size={24} active={working} />
             <div className="min-w-0 flex-1 leading-tight">
               <div className="flex items-center gap-1.5 text-meta font-semibold">
                 <span className="truncate">{actor.key}</span>

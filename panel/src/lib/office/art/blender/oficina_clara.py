@@ -1,6 +1,7 @@
 """
-Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): el escritorio con sus tres monitores,
-la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
+Los muebles de la **Oficina** (la sala de día, con personas): el escritorio con sus tres monitores, la silla, la
+planta, el archivero y el **archivador** (cerrado y con un cajón abierto). La **sala de reuniones**: su mesa larga, la
+pizarra y las sillas de tres colores (de frente y de espaldas). Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
 sillón, visto de atrás), y las dos máquinas expendedoras (de gaseosas y de snacks). La **biblioteca** baja va de

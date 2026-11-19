@@ -21,7 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { actorScreen } from "@/lib/office/draw";
 import { busyWith, chatExcerpt, tidyActivity, type OfficeWorld } from "@/lib/office/engine";
-import { RobotAvatar, VosAvatar } from "./RobotAvatar";
+import { AgentAvatar, VosAvatar } from "./AgentAvatar";
 import { HOLO, HoloFrame } from "./holo";
 import { Agarre, Esquina, useVentana } from "./window";
 import { tr, intlLocale } from "@/i18n/text";
@@ -290,7 +290,7 @@ export function ChatAgente({
           <style>{`@keyframes oficina-chat-alerta { 0%,100% { box-shadow: 0 0 6px rgba(183, 121, 31,.4); } 50% { box-shadow: 0 0 22px rgba(183, 121, 31,.95); } }
 .oficina-chat-alerta { animation: oficina-chat-alerta 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .oficina-chat-alerta { animation: none; } }`}</style>
-          <RobotAvatar world={world} role={role} size={30} active={working} />
+          <AgentAvatar world={world} role={role} size={30} active={working} />
           <span className="max-w-[120px] truncate font-medium">{role}</span>
           {unread ? (
             <span
@@ -343,7 +343,7 @@ export function ChatAgente({
           style={{ borderBottom: `1px solid ${HOLO.soft}` }}
         >
           <span className="oficina-holo-float">
-            <RobotAvatar world={world} role={role} size={46} active={working} />
+            <AgentAvatar world={world} role={role} size={46} active={working} />
           </span>
           <div className="min-w-0 flex-1">
             <h2
@@ -420,7 +420,7 @@ export function ChatAgente({
                   )}
                 >
                   {/* El robot del agente a la izquierda; vos, a la derecha */}
-                  {m.from !== "persona" && <RobotAvatar world={world} role={role} size={36} />}
+                  {m.from !== "persona" && <AgentAvatar world={world} role={role} size={36} />}
                   <div
                     className="max-w-[80%] rounded-lg px-3 py-2 text-ui"
                     style={
@@ -471,7 +471,7 @@ export function ChatAgente({
                 // «Está respondiendo»: la burbuja del agente con tres puntitos que rebotan, cuánto lleva y lo que va
                 // haciendo su herramienta (lo último, más claro); hasta que informa algo, dos líneas que brillan
                 <li className="oficina-holo-item flex items-end gap-2">
-                  <RobotAvatar world={world} role={role} size={36} active />
+                  <AgentAvatar world={world} role={role} size={36} active />
                   <div
                     className="flex w-[62%] flex-col gap-2 rounded-lg px-3 py-2.5"
                     style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${HOLO.soft}` }}
@@ -564,7 +564,7 @@ export function ChatAgente({
                 style={{ background: "rgba(183, 121, 31,0.08)", border: "1px solid rgba(183, 121, 31,0.55)", color: "#8a5a0b" }}
               >
                 <span className="oficina-holo-float shrink-0">
-                  <RobotAvatar world={world} role={role} size={34} active />
+                  <AgentAvatar world={world} role={role} size={34} active />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12px] font-semibold">{tr("{role} está ocupado", { role })}</span>
@@ -732,7 +732,7 @@ function GloboRespuesta({
 .oficina-chat-globo { animation: oficina-chat-globo .22s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) { .oficina-chat-globo { animation: none; } }`}</style>
         <div className="mb-1 flex items-center gap-2">
-          <RobotAvatar world={world} role={role} size={22} />
+          <AgentAvatar world={world} role={role} size={22} />
           <span className="min-w-0 flex-1 truncate text-[11px] font-semibold" style={{ color: "#166534" }}>
             {tr("{role} te respondió", { role })}
           </span>

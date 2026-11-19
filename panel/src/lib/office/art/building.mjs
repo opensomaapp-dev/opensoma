@@ -1,10 +1,10 @@
 /**
  * Arma el arte del **edificio** (`art/building-atlas-clara.ts`) con lo que deja `art/blender/edificio.py` en
- * `art/blender/raw/`: las cinco piezas (`edificio-clara-base`, `-piso`, `-techo`, `-cabina`, `-dron`) recortadas, achicadas a la
+ * `art/blender/raw/`: las cuatro piezas (`edificio-clara-base`, `-piso`, `-techo`, `-cabina`) recortadas, achicadas a la
  * medida del juego y pegadas en una sola imagen, más lo que el juego necesita para apilarlas: dónde cae el origen del
  * modelo dentro de cada pieza y cuántos píxeles del juego mide una unidad del modelo hacia cada lado.
  *
- * Va aparte del atlas de la Oficina (`atlas.ts`) a propósito: el edificio solo se baja si el proyecto tiene varias
+ * Va aparte del atlas de la Oficina (`atlas-clara.ts`) a propósito: el edificio solo se baja si el proyecto tiene varias
  * oficinas, y rehacerlo no toca los colores del resto del arte.
  *
  * Uso (desde `panel/`):  node src/lib/office/art/building.mjs
@@ -22,7 +22,7 @@ const OUT = join(HERE, "building-atlas-clara.ts");
 const ESCALA = 2;
 /** Cuántos píxeles del juego mide, a lo ancho, una unidad del modelo hacia +X (la mitad de una baldosa de 32 × 16). */
 const UNIDAD = 16;
-const PIEZAS = ["base", "piso", "techo", "cabina", "dron"];
+const PIEZAS = ["base", "piso", "techo", "cabina"];
 
 async function main() {
   const datos = JSON.parse(readFileSync(join(RAW, `${PREFIJO}.json`), "utf8"));

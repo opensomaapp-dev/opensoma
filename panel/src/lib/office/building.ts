@@ -20,7 +20,7 @@ export type BuildingAtlas = {
   src: string;
   escala: number;
   ejes: { x: [number, number]; y: [number, number]; z: [number, number] };
-  piezas: Record<"base" | "piso" | "techo" | "cabina" | "dron", BuildingPiece>;
+  piezas: Record<"base" | "piso" | "techo" | "cabina", BuildingPiece>;
   medidas: {
     ancho: number;
     fondo: number;
@@ -34,16 +34,6 @@ export type BuildingAtlas = {
     cabina: number[];
     /** La sala de la Oficina que entra justa en un ala: baldosas a lo largo de X y de Y, y a qué escala va. */
     sala: number[];
-    /** La punta de la antena de la terraza (desde la losa de la terraza): ahí va la baliza. */
-    antena: number[];
-    /**
-     * Los equipos de la terraza (medidos desde su losa, como `antena`): la plataforma de la torre (a qué altura y
-     * cuánto mide), el plato giratorio del radar (x, y, z), el radomo (x, y, z del centro y su radio), el plato
-     * satelital (dónde está su receptor y hacia dónde mira) y la punta de cada mástil.
-     */
-    terraza: { torre: { plataforma: number; radio: number }; radar: number[]; radomo: number[]; plato: { foco: number[]; dir: number[] }; mastiles: number[][] };
-    /** El dron de la terraza: dónde van sus rotores (x, y), a qué altura giran, cuánto mide una hélice y a qué altura van sus luces. */
-    dron: { rotores: number[][]; rotorZ: number; helice: number; luzZ: number; balizaZ: number };
     /** La playa de los frentes, en la vereda: dónde va el primer cubo (x, y), cada cuánto van los demás, cuántos entran y el alto de la tarima. */
     frentes: { x: number; y: number; dx: number; dy: number; columnas: number; filas: number; alto: number };
   };

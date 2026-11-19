@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { ListTodo, WifiOff } from "lucide-react";
-import { RobotAvatar } from "@/components/office/RobotAvatar";
+import { AgentAvatar } from "@/components/office/AgentAvatar";
 import { RunStatusBadge } from "@/components/runs/run-parts";
 import { createWorld } from "@/lib/office/engine";
 import type { BuildingLevel } from "@/lib/floors-building";
@@ -158,7 +158,7 @@ function Floor({ level: l }: { level: BuildingLevel }) {
                   </span>
                 ) : null}
                 <span className={cn("relative", r.active && "edificio-flota")}>
-                  <RobotAvatar world={world} role={r.role} size={46} />
+                  <AgentAvatar world={world} role={r.role} size={46} />
                   {r.active ? <span aria-hidden className="edificio-pantalla absolute -right-1.5 bottom-2 h-4 w-3 rounded-[2px]" style={{ background: "#3ee6f0", boxShadow: "0 0 10px #3ee6f0" }} /> : null}
                 </span>
                 <span className="h-5 max-w-full truncate text-[10px] leading-5" style={{ color: r.active ? C.text : C.muted }}>

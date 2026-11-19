@@ -4,7 +4,7 @@
  * la de la PC. Se copia (no se importa de afuera) para que la app se arme sola, sin depender de otra carpeta.
  *
  * Uso (desde `mobile/app/`): node scripts/copy-office.mjs
- * Correrlo cada vez que cambie la Oficina del panel o su arte (`art/clean.mjs` regenera `art/atlas.ts`;
+ * Correrlo cada vez que cambie la Oficina del panel o su arte (`art/light.mjs` regenera `art/atlas-clara.ts`;
  * `art/building.mjs`, `art/building-atlas-clara.ts`).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,12 +22,10 @@ const FILES = [
   "camera.ts",
   "minimap.ts",
   "sprites.ts",
-  "desk.ts",
   "stats.ts",
   "demo.ts",
   "source.ts",
-  "art/atlas.ts",
-  // La oficina clara: las personas que se visten y su arte (muebles claros y personas)
+  // Las personas que se visten y el arte de la sala (los muebles y las personas)
   "people.ts",
   "art/atlas-clara.ts",
   // El edificio (el proyecto con varias oficinas): su lógica, su dibujo y su arte

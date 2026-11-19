@@ -240,20 +240,17 @@ function path(ctx: Ctx, pts: Point[]) {
 }
 
 /** Un dibujo de la hoja de Vos, achicado, con el centro de su base en `p`. */
-function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, p: Point, scale: number, suit: number | null = null) {
-  {
-    // Vos es una persona de saco (del color de su oficina), como en su sala
-    if (!art.clara) return false;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.scale(scale, scale);
-    // (las filas de la hoja de Vos no son las de las personas: ahí la 2 es sentada frente al escritorio, de espaldas.
-    // Caminar de frente es la 3, de espaldas la 4, y quien entrega algo lo lleva adelante: la 5)
-    const row = f.row === 2 ? 3 : f.row === 3 ? 4 : f.row === 4 ? 5 : 1;
-    const ok = person(ctx, art.clara, vosLook(suit), { ...f, row }, 0, 0);
-    ctx.restore();
-    return ok;
-  }
+function sprite(ctx: Ctx, art: Art, f: { row: number; col: number; flip: boolean }, p: Point, scale: number, suit: number | null = null) {
+  // Vos es una persona de saco (del color de su oficina), como en su sala
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(scale, scale);
+  // (acá se pide 1 quieto, 2 caminando de frente, 3 de espaldas y 4 llevando algo; en la hoja de una persona son la 1,
+  // la 3, la 4 y la 5: la 2 es sentada frente al escritorio)
+  const row = f.row === 2 ? 3 : f.row === 3 ? 4 : f.row === 4 ? 5 : 1;
+  const ok = person(ctx, art, vosLook(suit), { ...f, row }, 0, 0);
+  ctx.restore();
+  return ok;
 }
 
 function shadow(ctx: Ctx, p: Point, w: number) {
@@ -477,7 +474,7 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
 }
 
 /** Lo que alguien lleva en alto (el frente que fue a buscar, lo que le entrega a otra oficina): una carpeta ámbar; su base está en `p` (en pantalla). */
-function carriedCube(ctx: Ctx, a: BuildingAtlas, p: Point, t: number) {
+function carriedFolder(ctx: Ctx, a: BuildingAtlas, p: Point, t: number) {
   void a;
   const bob = Math.sin(t / 180) * 0.5;
   const [w, h] = [6.4, 4.6];
@@ -553,8 +550,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const col = p.walking ? Math.floor(t / 140) % 4 : Math.floor(t / 500) % 4;
     const flip = p.walking ? (p.back ? !p.flip : p.flip) : false;
     // (solo el traje, del color de su oficina: girar todos los tonos de una persona le deja la piel verde)
-    sprite(ctx, art, "vos-hoja", { row, col, flip }, at, small, suitOf(i));
-    if (job?.office === i && job.carrying && !job.done) carriedCube(ctx, a, { x: at.x, y: at.y - overHead }, t);
+    sprite(ctx, art, { row, col, flip }, at, small, suitOf(i));
+    if (job?.office === i && job.carrying && !job.done) carriedFolder(ctx, a, { x: at.x, y: at.y - overHead }, t);
   };
 
   // La vereda: los cubos de los frentes y, entre sus filas, quien salió a buscar uno
@@ -662,8 +659,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     if (c.rider !== null && art && seen > 0) {
       ctx.globalAlpha = seen;
       const feet = project(a, { ...base, z: c.z + 0.1 });
-      sprite(ctx, art, "vos-hoja", { row: 1, col: Math.floor(t / 500) % 4, flip: false }, feet, small, suitOf(c.rider));
-      if (job?.office === c.rider && job.carrying && !job.done) carriedCube(ctx, a, { x: feet.x, y: feet.y - overHead }, t);
+      sprite(ctx, art, { row: 1, col: Math.floor(t / 500) % 4, flip: false }, feet, small, suitOf(c.rider));
+      if (job?.office === c.rider && job.carrying && !job.done) carriedFolder(ctx, a, { x: feet.x, y: feet.y - overHead }, t);
       ctx.globalAlpha = 1;
     }
     const q = (dx: number, dy: number, dz: number) => project(a, { x: base.x + dx, y: base.y + dy, z: base.z + dz });
@@ -706,8 +703,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     } else shadow(ctx, at, 6 * small);
     const row = pose.walking ? (pose.back ? 3 : 2) : pose.giving ? 4 : 1;
     const col = pose.walking ? Math.floor(t / 110) % 4 : Math.floor(t / 400) % 4;
-    sprite(ctx, art, "vos-hoja", { row, col, flip: pose.walking ? (pose.back ? !pose.flip : pose.flip) : false }, at, small, suitOf(d.from));
-    if (pose.carrying) carriedCube(ctx, a, { x: at.x, y: at.y - overHead }, t);
+    sprite(ctx, art, { row, col, flip: pose.walking ? (pose.back ? !pose.flip : pose.flip) : false }, at, small, suitOf(d.from));
+    if (pose.carrying) carriedFolder(ctx, a, { x: at.x, y: at.y - overHead }, t);
     if (offices[d.from]) tag(ctx, offices[d.from].person, project(a, { ...pose.pos, z: pose.pos.z + 2.6 }), colorOf(d.from, 0.95));
     // Al entregar: un destello en el ala que lo recibe
     if (pose.giving) {

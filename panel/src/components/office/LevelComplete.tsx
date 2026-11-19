@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Clock, Cpu, ExternalLink, FileText, ListChecks, Plus, RotateCcw, ShieldCheck, Star } from "lucide-react";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { OfficeWorld } from "@/lib/office/engine";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { Logros } from "./Cards";
 import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { compact, duration, levelResult, type OfficeStats } from "@/lib/office/stats";
@@ -113,7 +113,7 @@ function Contenido({
         <div className="flex flex-wrap justify-center gap-1">
           {roles.map((role, i) => (
             <div key={role} className="oficina-fin-jump" style={{ animationDelay: `${i * 120}ms` }} title={role}>
-              <RobotAvatar world={world} role={role} size={40} active />
+              <AgentAvatar world={world} role={role} size={40} active />
             </div>
           ))}
         </div>
@@ -136,7 +136,7 @@ function Contenido({
           </Tile>
           {r.mvp && (
             <div className="flex items-center gap-3 rounded-md p-3" style={{ ...HOLO_BOX, border: `1px solid ${GOLD}66`, boxShadow: `0 0 14px ${GOLD}22` }}>
-              <RobotAvatar world={world} role={r.mvp.role} size={44} active />
+              <AgentAvatar world={world} role={r.mvp.role} size={44} active />
               <div className="min-w-0">
                 <dt className="text-meta" style={{ color: GOLD }}>
                   {tr("Quien más trabajó")}

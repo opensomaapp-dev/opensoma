@@ -75,7 +75,7 @@ test("cada texto del juego marcado con «L» tiene su inglés", () => {
   const known = new Set(gameTexts());
   const missing = [];
   let total = 0;
-  for (const f of ["engine.ts", "draw.ts", "camera.ts", "desk.ts"]) {
+  for (const f of ["engine.ts", "draw.ts", "camera.ts"]) {
     for (const k of keysOf(readFileSync(join(HERE, "..", f), "utf8"))) {
       total++;
       if (!known.has(k)) missing.push(`${f}: ${JSON.stringify(k)}`);

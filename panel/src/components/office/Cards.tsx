@@ -11,7 +11,7 @@ import type { RunCards } from "@/lib/fs/cards-fs";
 import type { Tool } from "@/types/run";
 import type { OfficeWorld } from "@/lib/office/engine";
 import { achievements, type Achievement, type AchievementId, type OfficeStats, type Rarity } from "@/lib/office/stats";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO } from "./holo";
 import { tr } from "@/i18n/text";
 
@@ -72,7 +72,7 @@ function cartaDeLogro(a: Achievement, world: OfficeWorld | null): Carta {
     sub: a.role ?? tr("Todo el equipo"),
     text: l.text(a.n),
     icon: <Icon size={34} aria-hidden />,
-    badge: world && a.role ? <RobotAvatar world={world} role={a.role} size={26} /> : undefined,
+    badge: world && a.role ? <AgentAvatar world={world} role={a.role} size={26} /> : undefined,
   };
 }
 

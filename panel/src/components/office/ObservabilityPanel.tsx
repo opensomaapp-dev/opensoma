@@ -7,7 +7,7 @@ import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { OfficeWorld } from "@/lib/office/engine";
 import { compact, duration, type OfficeStats } from "@/lib/office/stats";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { tr } from "@/i18n/text";
 
@@ -125,7 +125,7 @@ function Consumo({ world, stats }: { world: OfficeWorld; stats: OfficeStats }) {
             <tr key={r.role}>
               <td>
                 <span className="flex items-center gap-2">
-                  <RobotAvatar world={world} role={r.role} size={30} /> {r.role}
+                  <AgentAvatar world={world} role={r.role} size={30} /> {r.role}
                 </span>
               </td>
               <td>
@@ -232,7 +232,7 @@ function Calidad({ world, stats }: { world: OfficeWorld; stats: OfficeStats }) {
               <tr key={r.role}>
                 <td>
                   <span className="flex items-center gap-2">
-                    <RobotAvatar world={world} role={r.role} size={30} /> {r.role}
+                    <AgentAvatar world={world} role={r.role} size={30} /> {r.role}
                   </span>
                 </td>
                 <td className="tabular-nums">{r.steps}</td>

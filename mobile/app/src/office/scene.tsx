@@ -449,7 +449,7 @@ function zonesOf(w: OfficeWorld): OfficeSnap['zones'] {
 /** Cada agente (la persona, vestida como en esta oficina) y vos, quietos y enteros, como PNG grande (se ven nítidos). */
 async function avatarsOf(w: OfficeWorld, art: Art, looks: Record<string, Partial<Look>> | null): Promise<Avatars> {
   const out: Avatars = {};
-  const pack = art.clara;
+  const pack = art;
   const c = document.createElement('canvas');
   c.width = 112;
   c.height = 112;

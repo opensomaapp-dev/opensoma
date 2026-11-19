@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createWorld } from "@/lib/office/engine";
 import { demoRun } from "@/lib/office/demo";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO } from "./holo";
 import { tr } from "@/i18n/text";
 
@@ -72,7 +72,7 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
       <div className="relative flex items-end gap-5 px-6 pb-3">
         {roles.map((r, i) => (
           <div key={r} className="oficina-load-bob" style={{ animationDelay: `${i * 0.18}s` }}>
-            <RobotAvatar world={world} role={r} size={64} />
+            <AgentAvatar world={world} role={r} size={64} />
           </div>
         ))}
         <div

@@ -10,9 +10,8 @@ Se arma **por piezas que se apilan**, todas con la misma cámara, así encajan s
   hall y los ascensores entre las dos: así el edificio es ancho y no una torre. El juego lo repite y en cada ala
   dibuja la oficina de verdad de ese equipo (la misma sala de la Oficina, achicada): por eso cada ala mide lo que una
   sala (`SALA`).
-- `edificio-techo.png`: la terraza, con los equipos de aire y la antena.
+- `edificio-techo.png`: la terraza: un jardín con su deck, paneles solares, dos lucernarios y los equipos de aire.
 - `edificio-cabina.png`: la cabina de un ascensor (el juego la sube y la baja, con Vos adentro).
-- `edificio-dron.png`: un dron de los que vuelan sobre la terraza (el juego le pone las hélices girando y sus luces).
 
 La sala de cada piso, quien viaja en el ascensor, el vidrio y las luces que se mueven los pone el juego (`building.ts`). Además escribe
 `edificio.json`: dónde cae el origen del modelo en la imagen y cuántos píxeles mide una unidad hacia cada lado, que
@@ -20,7 +19,7 @@ es lo que usa el juego para ubicar cada cosa sin repetir la cuenta de la cámara
 también van ahí: si cambian acá, el juego las toma solo.
 
 Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/edificio.py
-Después:               node src/lib/office/art/building.mjs   (arma `art/building-atlas.ts`)
+Después:               node src/lib/office/art/building.mjs   (arma `art/building-atlas-clara.ts`)
 
 El edificio es **de día**, como la oficina (`edificio-clara-*.png` → `art/building-atlas-clara.ts`): el modelo se armó
 primero de noche y sus colores se pasan a los de día en un solo lugar (blanco,
@@ -53,8 +52,6 @@ METAL = (0.16, 0.18, 0.30)
 OSCURO = (0.09, 0.10, 0.19)
 LOSA = (0.20, 0.23, 0.36)
 PARED = (0.11, 0.13, 0.25)
-PISO = (0.07, 0.10, 0.22)
-VIOLETA = (0.62, 0.36, 1.0)
 
 # Medidas del modelo, en unidades de Blender (una unidad = una baldosa de la Oficina a escala 1). El juego las lee
 # de `edificio.json`.
@@ -76,23 +73,6 @@ BASE_ALTO = 2.2  # la planta baja
 CABINA = (1.15, 1.15, 1.9)
 CABINA_Y = -FONDO / 2 - 0.8
 CABINAS = [(-1.5, CABINA_Y), (0.0, CABINA_Y), (1.5, CABINA_Y)]
-# Los equipos de la terraza (x, y). La torre de comunicaciones va en la punta de adelante a la izquierda; al fondo, el
-# radar (su antena, que gira, la dibuja el juego), el radomo, el plato satelital y dos mástiles. El juego les pone
-# encima lo que se mueve (`roofGear`) con las medidas que salen en `terraza`.
-ANTENA = (-ANCHO / 2 + 1.25, -FONDO / 2 + 1.25)
-TORRE_ALTO = 3.5  # hasta la punta de la aguja
-TORRE_RETICULA = 2.8  # hasta donde llega el reticulado
-TORRE_PLATAFORMA = 1.75
-RADAR = (ANCHO / 2 - 1.5, FONDO / 2 - 1.35)
-RADAR_ALTO = 1.05  # hasta el plato giratorio
-RADOMO = (-3.6, 2.7)
-RADOMO_RADIO = 0.8
-RADOMO_Z = 0.95  # el centro de la esfera
-PLATO = (3.5, 2.8)
-PLATO_Z = 1.15  # donde se apoya el plato
-PLATO_DIR = (0.45, -0.45, 0.77)  # hacia dónde mira: arriba y hacia la cámara
-PLATO_FOCO = 0.78  # a cuánto del plato queda el receptor
-MASTILES = [(-ANCHO / 2 + 0.8, FONDO / 2 - 0.8, 1.6), (ANCHO / 2 - 0.8, -FONDO / 2 + 0.9, 1.25)]
 
 # La playa de los frentes, en la vereda delante del ala de la izquierda: una tarima con un lugar marcado para el cubo de
 # cada frente del proyecto. Dónde va el primero (x, y), cada cuánto van los demás y cuántos entran; el juego pone los
@@ -122,14 +102,7 @@ CLAROS = {
     (0.05, 0.22, 0.38): (0.55, 0.72, 0.95),
     (0.04, 0.07, 0.16): (0.86, 0.89, 0.94),
     (0.17, 0.20, 0.33): (0.93, 0.95, 0.98),  # la terraza
-    (0.22, 0.25, 0.40): (0.80, 0.84, 0.90),  # los equipos
-    (0.46, 0.53, 0.76): (0.56, 0.63, 0.75),  # los caños
-    (0.80, 0.86, 0.96): (0.97, 0.98, 1.0),
-    (0.55, 0.95, 1.0): (0.95, 0.97, 1.0),
     (0.05, 0.10, 0.24): (0.78, 0.86, 0.96),  # el fondo de la cabina
-    (0.20, 0.25, 0.46): (0.96, 0.97, 1.0),  # el dron: el casco, lo claro y la cúpula
-    (0.42, 0.50, 0.74): (0.62, 0.76, 0.95),
-    (0.30, 0.37, 0.62): (0.22, 0.47, 0.88),
 }
 
 if CLARA:
@@ -149,22 +122,6 @@ def cilindro(nombre, radio, alto, pos, color, padre, contorno=0.04, luz=0.0, lad
     ob = bpy.context.object
     ob.name = nombre
     return R.terminar(ob, color, padre, contorno, luz)
-
-
-def barra(nombre, p0, p1, radio, color, padre, contorno=0.015, luz=0.0, lados=6):
-    """Un caño de un punto a otro (para reticulados y soportes)."""
-    a, b = Vector(p0), Vector(p1)
-    d = b - a
-    bpy.ops.mesh.primitive_cylinder_add(vertices=lados, radius=radio, depth=d.length, location=(a + b) / 2)
-    ob = bpy.context.object
-    ob.name = nombre
-    ob.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
-    return R.terminar(ob, color, padre, contorno, luz)
-
-
-def aro(radio, grosor, pos, color, padre, luz=1.0):
-    bpy.ops.mesh.primitive_torus_add(major_radius=radio, minor_radius=grosor, major_segments=48, minor_segments=8, location=pos)
-    return R.terminar(bpy.context.object, color, padre, contorno=0, luz=luz)
 
 
 def escena():
@@ -340,104 +297,6 @@ def base(destino):
     foto(destino, s)
 
 
-CLARO = (0.80, 0.86, 0.96)
-EQUIPO = (0.22, 0.25, 0.40)
-TUBO = (0.46, 0.53, 0.76)
-
-
-def equipos(raiz):
-    """
-    Los equipos de comunicaciones de la terraza: la torre reticulada con sus paneles y sus enlaces, el pedestal del
-    radar, el radomo, el plato satelital y los mástiles. Todo quieto: lo que gira, titila o emite lo dibuja el juego.
-    """
-    z0 = LOSA_ALTO
-    # ── La torre: cuatro patas que se cierran hacia arriba, con sus anillos y sus diagonales ──
-    x, y = ANTENA
-    r0, r1, alto, niveles = 0.44, 0.11, TORRE_RETICULA, 7
-    radio = lambda h: r0 + (r1 - r0) * h / alto  # noqa: E731
-    esquinas = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
-    punto = lambda i, h: (x + esquinas[i % 4][0] * radio(h), y + esquinas[i % 4][1] * radio(h), z0 + h)  # noqa: E731
-    R.caja("torre_base", (1.15, 1.15, 0.10), (x, y, z0 + 0.05), OSCURO, raiz, bisel=0.02, contorno=0.03)
-    for i in range(4):
-        barra("torre_pata", punto(i, 0.08), punto(i, alto), 0.032, TUBO, raiz, contorno=0.018)
-    for n in range(niveles + 1):
-        h = 0.08 + (alto - 0.08) * n / niveles
-        for i in range(4):
-            barra("torre_anillo", punto(i, h), punto(i + 1, h), 0.016, TUBO, raiz, contorno=0.012)
-            if n < niveles:
-                h2 = 0.08 + (alto - 0.08) * (n + 1) / niveles
-                a, b = (i, i + 1) if n % 2 == 0 else (i + 1, i)
-                barra("torre_diagonal", punto(a, h), punto(b, h2), 0.012, METAL, raiz, contorno=0.01)
-    # La plataforma, con su baranda de luz
-    hp = TORRE_PLATAFORMA
-    R.caja("torre_plataforma", (0.92, 0.92, 0.05), (x, y, z0 + hp), METAL, raiz, bisel=0.01, contorno=0.025)
-    for dx, dy, medida in ((0, -0.47, (0.92, 0.015, 0.03)), (0.47, 0, (0.015, 0.92, 0.03))):
-        R.caja("torre_plataforma_luz", medida, (x + dx, y + dy, z0 + hp), CIAN, raiz, contorno=0, luz=1.0)
-    # Los paneles de celular (tres caras) y dos enlaces de microondas (los tambores)
-    for dx, dy, giro in ((0, -1, 0), (1, 0, 90), (0, 1, 0), (-1, 0, 90)):
-        panel = R.caja("torre_panel", (0.17, 0.06, 0.58), (x + dx * 0.33, y + dy * 0.33, z0 + 2.32), CLARO, raiz, bisel=0.015, contorno=0.02)
-        panel.rotation_euler = (0, 0, g(giro))
-    for dx, dy, h in ((0, -1, 1.25), (1, 0, 0.95)):
-        tambor = cilindro("torre_tambor", 0.21, 0.13, (x + dx * 0.52, y + dy * 0.52, z0 + h), CLARO, raiz, contorno=0.02, lados=20)
-        tambor.rotation_euler = (g(90), 0, 0) if dx == 0 else (0, g(90), 0)
-        frente = cilindro("torre_tambor_frente", 0.15, 0.02, (x + dx * 0.595, y + dy * 0.595, z0 + h), (0.06, 0.30, 0.50), raiz, contorno=0, luz=1.0, lados=20)
-        frente.rotation_euler = tambor.rotation_euler
-    # La aguja, con dos látigos
-    cilindro("torre_aguja", 0.022, TORRE_ALTO - alto, (x, y, z0 + (alto + TORRE_ALTO) / 2), CLARO, raiz, contorno=0.015, lados=8)
-    cilindro("torre_tope", 0.13, 0.05, (x, y, z0 + alto + 0.02), METAL, raiz, contorno=0.02, lados=12)
-    for dx, dy in ((-0.09, 0.09), (0.09, -0.09)):
-        cilindro("torre_latigo", 0.008, 0.42, (x + dx, y + dy, z0 + alto + 0.23), METAL, raiz, contorno=0.008, lados=6)
-    # El gabinete de los equipos, al pie, con sus luces
-    gx, gy = x + 1.45, y - 0.2
-    R.caja("gabinete", (0.95, 0.55, 0.78), (gx, gy, z0 + 0.39), EQUIPO, raiz, bisel=0.03, contorno=0.03)
-    for k, color in enumerate((CIAN, AMBAR, CIAN, (0.43, 0.91, 0.66))):
-        R.caja("gabinete_luz", (0.13, 0.02, 0.05), (gx - 0.30 + k * 0.20, gy - 0.28, z0 + 0.60), color, raiz, contorno=0, luz=1.0)
-    R.caja("gabinete_rejilla", (0.70, 0.02, 0.22), (gx, gy - 0.28, z0 + 0.30), OSCURO, raiz, contorno=0)
-    barra("cable", (gx - 0.47, gy, z0 + 0.04), (x + 0.5, y, z0 + 0.04), 0.03, OSCURO, raiz, contorno=0)
-
-    # ── El radar: el pedestal, la columna y el plato giratorio (la antena que gira va en el juego) ──
-    x, y = RADAR
-    R.caja("radar_base", (1.25, 1.25, 0.42), (x, y, z0 + 0.21), EQUIPO, raiz, bisel=0.05)
-    aro(0.50, 0.02, (x, y, z0 + 0.43), CIAN, raiz)
-    cilindro("radar_columna", 0.20, RADAR_ALTO - 0.50, (x, y, z0 + 0.42 + (RADAR_ALTO - 0.50) / 2), TUBO, raiz, contorno=0.025, lados=14)
-    cilindro("radar_giro", 0.33, 0.08, (x, y, z0 + RADAR_ALTO - 0.04), METAL, raiz, contorno=0.025, lados=20)
-    for k in range(3):
-        R.caja("radar_luz", (0.02, 0.16, 0.05), (x + 0.63, y - 0.3 + k * 0.3, z0 + 0.26), AMBAR if k == 1 else CIAN, raiz, contorno=0, luz=1.0)
-
-    # ── El radomo: una esfera facetada sobre su base ──
-    x, y = RADOMO
-    cilindro("radomo_base", 0.62, RADOMO_Z - RADOMO_RADIO * 0.72, (x, y, z0 + (RADOMO_Z - RADOMO_RADIO * 0.72) / 2), EQUIPO, raiz, contorno=0.03, lados=16)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=RADOMO_RADIO, location=(x, y, z0 + RADOMO_Z))
-    bola = R.terminar(bpy.context.object, CLARO, raiz, contorno=0.03)
-    for p in bola.data.polygons:  # facetada: cada cara con su tono
-        p.use_smooth = False
-    aro(0.66, 0.02, (x, y, z0 + RADOMO_Z - RADOMO_RADIO * 0.70), CIAN, raiz)
-
-    # ── El plato satelital: mira arriba y hacia adelante ──
-    x, y = PLATO
-    R.caja("plato_base", (0.85, 0.85, 0.30), (x, y, z0 + 0.15), EQUIPO, raiz, bisel=0.04)
-    cilindro("plato_columna", 0.10, PLATO_Z - 0.30, (x, y, z0 + 0.30 + (PLATO_Z - 0.30) / 2), TUBO, raiz, contorno=0.02, lados=10)
-    R.esfera("plato_rotula", (0.30, 0.30, 0.30), (x, y, z0 + PLATO_Z), METAL, raiz, contorno=0.025)
-    cabeza = R.vacio("plato", (x, y, z0 + PLATO_Z), raiz)
-    cabeza.rotation_euler = Vector(PLATO_DIR).to_track_quat("Z", "Y").to_euler()
-    R.cono("plato_cuenco", 0.14, 0.92, 0.30, (0, 0, 0.22), CLARO, cabeza, contorno=0.03)
-    cilindro("plato_fondo", 0.80, 0.012, (0, 0, 0.376), (0.60, 0.68, 0.86), cabeza, contorno=0, lados=32)
-    aro(0.52, 0.014, (0, 0, 0.385), CIAN, cabeza)
-    aro(0.24, 0.012, (0, 0, 0.385), CIAN, cabeza)
-    for a in (90, 210, 330):
-        barra("plato_soporte", (math.cos(g(a)) * 0.86, math.sin(g(a)) * 0.86, 0.37), (0, 0, PLATO_FOCO), 0.014, METAL, cabeza, contorno=0.01)
-    R.esfera("plato_receptor", (0.16, 0.16, 0.16), (0, 0, PLATO_FOCO), OSCURO, cabeza, contorno=0.02)
-
-    # ── Los mástiles: un caño fino con sus travesaños y un par de dipolos ──
-    for x, y, h in MASTILES:
-        cilindro("mastil_pie", 0.14, 0.10, (x, y, z0 + 0.05), OSCURO, raiz, contorno=0.03, lados=10)
-        cilindro("mastil", 0.03, h, (x, y, z0 + h / 2), TUBO, raiz, contorno=0.018, lados=8)
-        for f, largo in ((0.55, 0.50), (0.72, 0.38), (0.88, 0.26)):
-            R.caja("mastil_brazo", (largo, 0.025, 0.025), (x, y, z0 + h * f), CLARO, raiz, contorno=0.012)
-        for sx in (-1, 1):
-            barra("mastil_tensor", (x + sx * 0.45, y + 0.3, z0 + 0.02), (x, y, z0 + h * 0.5), 0.006, METAL, raiz, contorno=0)
-
-
 def terraza_verde(raiz):
     """
     La terraza de un edificio inteligente: en el ala izquierda, un **jardín** (césped, canteros con árboles, un deck de
@@ -542,63 +401,13 @@ def cabina(destino):
     foto(destino, s)
 
 
-# El dron de la terraza: dónde van sus cuatro rotores (x, y), a qué altura giran, cuánto mide cada hélice y a qué
-# altura quedan la luz de la panza y la baliza de arriba. El juego dibuja con esto lo que se mueve (`roofLife`).
-DRON_ROTORES = [(0.58, 0.58), (-0.58, 0.58), (-0.58, -0.58), (0.58, -0.58)]
-DRON_ROTOR_Z = 0.19
-DRON_HELICE = 0.27
-DRON_LUZ_Z = -0.27
-DRON_BALIZA_Z = 0.42
-
-
-def dron(destino):
-    """
-    Un dron de la terraza: un cuadricóptero con su cuerpo, la cúpula, los cuatro brazos con su motor y su aro
-    protector, los patines y la cámara que cuelga. Va **sin hélices y sin luces de color**: las hélices girando, la luz
-    de la panza y la baliza (cada dron de su color) las dibuja el juego encima.
-    """
-    s = escena()
-    raiz = R.vacio("dron")
-    casco = (0.20, 0.25, 0.46)
-    claro = (0.42, 0.50, 0.74)
-    # Los brazos (por debajo del cuerpo en la lista: el cuerpo los tapa en el medio)
-    for i, (x, y) in enumerate(DRON_ROTORES):
-        brazo = R.caja("brazo", (0.74, 0.085, 0.055), (x / 2, y / 2, 0.02), METAL, raiz, bisel=0.015, contorno=0.025)
-        brazo.rotation_euler = (0, 0, g(45 + 90 * i))
-        cilindro("motor", 0.085, 0.20, (x, y, 0.07), claro, raiz, contorno=0.025, lados=14)
-        cilindro("motor_tapa", 0.05, 0.03, (x, y, DRON_ROTOR_Z + 0.01), OSCURO, raiz, contorno=0, lados=12)
-        # El aro que protege la hélice
-        bpy.ops.mesh.primitive_torus_add(major_radius=DRON_HELICE + 0.035, minor_radius=0.022, major_segments=40, minor_segments=8, location=(x, y, DRON_ROTOR_Z - 0.03))
-        R.terminar(bpy.context.object, claro, raiz, contorno=0.02)
-        # (dos rayos que lo sostienen)
-        for a in (45 + 90 * i + 90, 45 + 90 * i):
-            rayo = R.caja("rayo", (2 * DRON_HELICE + 0.05, 0.025, 0.02), (x, y, DRON_ROTOR_Z - 0.06), METAL, raiz, contorno=0)
-            rayo.rotation_euler = (0, 0, g(a))
-    # El cuerpo: un casco chato, la cúpula de arriba y una franja clara que lo rodea
-    R.esfera("cuerpo", (0.70, 0.70, 0.34), (0, 0, 0), casco, raiz, contorno=0.03)
-    R.esfera("cupula", (0.40, 0.40, 0.26), (0, 0, 0.10), (0.30, 0.37, 0.62), raiz, contorno=0.025)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.345, minor_radius=0.018, major_segments=48, minor_segments=8, location=(0, 0, 0.0))
-    R.terminar(bpy.context.object, (0.78, 0.92, 1.0), raiz, contorno=0, luz=1.0)
-    # La antena
-    cilindro("antena", 0.012, 0.22, (-0.10, 0.10, 0.30), METAL, raiz, contorno=0.012, lados=6)
-    # Los patines, con sus cuatro patas
-    for x in (-0.20, 0.20):
-        R.caja("patin", (0.05, 0.78, 0.04), (x, 0, -0.34), claro, raiz, bisel=0.012, contorno=0.025)
-        for y in (-0.22, 0.22):
-            R.caja("pata", (0.035, 0.035, 0.22), (x, y, -0.24), METAL, raiz, contorno=0.02)
-    # La cámara que cuelga (su luz la pone el juego)
-    cilindro("cuello", 0.05, 0.08, (0, 0, -0.18), METAL, raiz, contorno=0.02, lados=10)
-    R.esfera("camara", (0.20, 0.20, 0.18), (0, 0, DRON_LUZ_Z), OSCURO, raiz, contorno=0.025)
-    foto(destino, s)
-
-
 def main():
     args = ARGS
     solo = set(args[args.index("--solo") + 1].split(",")) if "--solo" in args else None
     os.makedirs(R.SALIDA, exist_ok=True)
     s = None
     prefijo = "edificio-clara" if CLARA else "edificio"
-    for nombre, arma in (("piso", piso), ("base", base), ("techo", techo), ("cabina", cabina), ("dron", dron)):
+    for nombre, arma in (("piso", piso), ("base", base), ("techo", techo), ("cabina", cabina)):
         if not solo or nombre in solo:
             arma(os.path.join(R.SALIDA, f"{prefijo}-{nombre}.png"))
             s = bpy.context.scene
@@ -621,20 +430,7 @@ def main():
             "cabinas": [list(c) for c in CABINAS],
             "cabina": list(CABINA),
             "sala": list(SALA),
-            "antena": [ANTENA[0], ANTENA[1], LOSA_ALTO + TORRE_ALTO + 0.04],
-            # Los equipos de la terraza, medidos desde su losa (como `antena`)
-            "terraza": {
-                "torre": {"plataforma": LOSA_ALTO + TORRE_PLATAFORMA, "radio": 0.46},
-                "radar": [RADAR[0], RADAR[1], LOSA_ALTO + RADAR_ALTO],
-                "radomo": [RADOMO[0], RADOMO[1], LOSA_ALTO + RADOMO_Z, RADOMO_RADIO],
-                "plato": {
-                    "foco": [round(c, 4) for c in (Vector((PLATO[0], PLATO[1], LOSA_ALTO + PLATO_Z)) + Vector(PLATO_DIR).normalized() * PLATO_FOCO)],
-                    "dir": [round(c, 4) for c in Vector(PLATO_DIR).normalized()],
-                },
-                "mastiles": [[x, y, LOSA_ALTO + h] for x, y, h in MASTILES],
-            },
             "frentes": FRENTES,
-            "dron": {"rotores": [list(r) for r in DRON_ROTORES], "rotorZ": DRON_ROTOR_Z, "helice": DRON_HELICE, "luzZ": DRON_LUZ_Z, "balizaZ": DRON_BALIZA_Z},
         },
     }
     with open(os.path.join(R.SALIDA, f"{prefijo}.json"), "w", encoding="utf-8") as f:

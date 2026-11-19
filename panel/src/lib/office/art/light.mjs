@@ -10,7 +10,7 @@
  *   calzado) que el juego cambia por los elegidos (`people.ts`). Cada hoja es una imagen aparte: se cargan solo las
  *   que hacen falta (en un celular, todas juntas son demasiada memoria).
  *
- * Va aparte del atlas de la Oficina (`atlas.ts`): la oficina clara solo se baja si alguien la abre.
+ * Va en su propio archivo: el panel lo baja solo si alguien abre la Oficina.
  *
  * Uso (desde `panel/`):  node src/lib/office/art/light.mjs
  */

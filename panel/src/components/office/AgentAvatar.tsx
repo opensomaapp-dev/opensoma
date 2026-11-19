@@ -10,9 +10,9 @@ import { tr } from "@/i18n/text";
 /**
  * El agente de un rol como imagen chica (la misma persona, vestida como en la oficina), para las fichas: el pizarrón
  * de tareas y su detalle. Mientras carga, un círculo con el color del rol. `active`: está trabajando ahora (la imagen
- * late). (Se llama `RobotAvatar` porque los agentes antes eran robots.)
+ * late). (Se llama `AgentAvatar` porque los agentes antes eran robots.)
  */
-export function RobotAvatar({ world, role, size = 28, active = false }: { world: OfficeWorld; role: string; size?: number; active?: boolean }) {
+export function AgentAvatar({ world, role, size = 28, active = false }: { world: OfficeWorld; role: string; size?: number; active?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const color = looksOf(world, role).body;
   const { looks } = useOfficeLooks();
