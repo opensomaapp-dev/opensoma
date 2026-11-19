@@ -4068,6 +4068,11 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
     const said = world.visit.say;
     if (said && said.until > world.t && !compact) pill(ctx, said.text, q.x, q.y - fs * 1.7, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
   }
+  // Lo que dice Vos (en la reunión con la visita)
+  if (world.boss.say && world.boss.say.until > world.t && !compact && bossVisible(world)) {
+    const q = at(iso(world.boss.x, world.boss.y), -58);
+    pill(ctx, world.boss.say.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[world.boss.say.tone]);
+  }
   // Sin nombres en el piso: quién es cada uno se ve tocando su robot (la ficha)
   for (const a of world.actors) {
     const head = at(iso(a.x, a.y), -54);

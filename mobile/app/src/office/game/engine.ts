@@ -84,7 +84,9 @@ type PlanStep =
   /** Terminó la reunión con ese agente en la sala: se levanta y vuelve a lo suyo. */
   | { kind: "release"; key: string }
   /** Vos ya le dio la respuesta a la visita de otra oficina: se va. */
-  | { kind: "visitOut" };
+  | { kind: "visitOut" }
+  /** Vos dice algo (su globo). */
+  | { kind: "bossSay"; text: string; tone: Tone };
 
 /**
  * Qué cubo lleva un robot: el de una tarea que toma o pasa (`task`, cian), una devolución (`back`, naranja), una
@@ -146,6 +148,8 @@ export type Boss = {
    * haga falta, y si le queda tiempo, vuelve a sentarse).
    */
   lounge?: { until: number; seated: boolean } | null;
+  /** Lo que dice (en la reunión con la visita de otra oficina) y hasta cuándo se ve. */
+  say?: { text: string; until: number; tone: Tone } | null;
   /** Tiene su taza de café en la mano. */
   cup?: boolean;
   /** Desde cuándo puede volver a entrar a tomarse un café (así no entra a cada rato). */
@@ -1759,6 +1763,11 @@ export type Visit = {
   carrying?: boolean;
   /** Si Vos no llegó a dársela (está en otra cosa), hasta cuándo espera antes de irse igual. */
   until?: number;
+  /** Lo que pidió y lo que se le respondió (para la charla), desde cuándo está sentada y por qué parte de la charla va. */
+  asks?: string;
+  answer?: string;
+  seatedAt?: number;
+  talk?: number;
 };
 
 /**
@@ -1767,9 +1776,10 @@ export type Visit = {
  * Con `null`, la visita agradece, se levanta y se va por la puerta, y cada uno vuelve a lo suyo. Lo pone la pantalla
  * con los pedidos que esperan respuesta (como `setChatting`): no es un evento de la sesión.
  */
-export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null } | null) {
+export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null } | null, answer: string | null = null) {
   const now = world.visit ?? null;
   if (!v) {
+    if (now && answer) now.answer = short(firstLine(answer) ?? "", 46);
     // Se le respondió: Vos va hasta su asiento, le da la respuesta en la mano, y ahí la visita agradece y se va
     // (`visitOut`). Si Vos está en otra cosa y no llega, se va igual al rato
     if (!now || now.stage === "leaving" || now.stage === "answered") return;
@@ -1782,7 +1792,8 @@ export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue
       { kind: "wait", ms: 1800 },
       { kind: "pick", task: "", carry: "answer" },
       { kind: "go", to: { x: now.seat.x - 0.7, y: now.seat.y - 0.8 } },
-      { kind: "anim", row: 4, ms: 1200 },
+      { kind: "bossSay", text: now.answer ? L`Acá va: ${now.answer}` : L`Acá va la respuesta`, tone: "ok" },
+      { kind: "anim", row: 4, ms: 2200 },
       { kind: "drop" },
       { kind: "visitOut" },
     ]);
@@ -1797,12 +1808,17 @@ export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue
   visit.path = route(world, visit, visit.seat);
   // Lo que vino a pedir: lo dice al entrar
   const asks = v.text ? short(firstLine(v.text) ?? "", 46) : "";
-  visit.say = { text: asks ? `? ${asks}` : L`Vengo a pedirles algo`, until: world.t + 9000, tone: "warn" };
+  visit.asks = asks;
+  visit.say = { text: L`¡Hola! Vengo de ${v.from}`, until: world.t + 5000, tone: "info" };
   // Los que tienen que ver: los roles que se nombran o, si no se sabe, quien lidera el equipo (el primero)
-  const roles = v.roles?.length ? v.roles : world.actors.slice(0, 1).map((a) => a.role);
-  for (const role of roles) {
+  for (const role of v.roles ?? []) {
     const a = world.actors.find((x) => x.role === role && !x.away);
     if (a && sitInMeeting(world, a)) visit.with.push(a.key);
+  }
+  // (si no se sabe quién, o ninguno de esos puede ir: el primero del equipo que pueda, empezando por quien lidera)
+  if (!visit.with.length) {
+    const a = world.actors.find((x) => !x.away && x.key === x.role && sitInMeeting(world, x));
+    if (a) visit.with.push(a.key);
   }
   world.version++;
 }
@@ -1829,8 +1845,28 @@ function tickVisit(world: OfficeWorld, step: number) {
     v.walkPhase += step;
     return;
   }
-  if (v.stage === "coming") v.stage = "seated";
-  else if (v.stage === "leaving") world.visit = null;
+  if (v.stage === "coming") {
+    v.stage = "seated";
+    v.seatedAt = world.t;
+    v.talk = 0;
+  } else if (v.stage === "leaving") world.visit = null;
+  // La charla entre los dos Vos (y quien lidera), de a un globo por vez mientras dura la reunión
+  if (v.stage === "seated" && v.seatedAt !== undefined) {
+    const b = world.boss;
+    const lead = world.actors.find((a) => v.with.includes(a.key) && !a.away);
+    const lines: (() => void)[] = [
+      () => (v.say = { text: v.asks ? `? ${v.asks}` : L`Vengo a pedirles algo`, until: world.t + 5200, tone: "warn" }),
+      () => (b.say = { text: L`Buena pregunta. Lo vemos con el equipo`, until: world.t + 4600, tone: "info" }),
+      () => lead && say(world, lead, L`Lo reviso y te digo`, "info", 4200),
+      () => (v.say = { text: L`Lo necesitamos para seguir`, until: world.t + 4200, tone: "info" }),
+      () => (b.say = { text: L`Ya te lo preparamos`, until: world.t + 4200, tone: "info" }),
+    ];
+    const due = Math.floor((world.t - v.seatedAt) / 5200);
+    if ((v.talk ?? 0) <= due && (v.talk ?? 0) < lines.length) {
+      lines[v.talk ?? 0]();
+      v.talk = (v.talk ?? 0) + 1;
+    }
+  }
   else if (v.stage === "answered" && world.t > (v.until ?? 0)) visitOut(world);
 }
 
@@ -1841,6 +1877,7 @@ function visitOut(world: OfficeWorld) {
   v.stage = "leaving";
   v.carrying = true;
   v.say = { text: L`¡Gracias! Se lo llevo a mi equipo`, until: world.t + 5000, tone: "ok" };
+  world.boss.say = null;
   v.path = route(world, v, bossDoorway(world));
   for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
   world.version++;
@@ -2398,7 +2435,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         if (!instant) setVisit(world, { key: str(ev.id) ?? "visita", from, hue: typeof ev.hue === "number" ? ev.hue : 0, roles: Array.isArray(ev.roles) ? ev.roles.map(String) : undefined, text: str(ev.text) });
       } else {
         log(world, ev, L`Se le respondió a ${from}: ${short(str(ev.text) ?? "", 90)}`, "ok");
-        if (!instant) setVisit(world, null);
+        if (!instant) setVisit(world, null, str(ev.text));
       }
       break;
     }
@@ -3142,6 +3179,7 @@ function runShared(world: OfficeWorld, p: PlanStep, who: string) {
     if (p.cube === "order") world.table.titleUntil = world.t + 9000;
     if (who === "vos") world.boss.carrying = null;
   } else if (p.kind === "visitOut") visitOut(world);
+  else if (p.kind === "bossSay") world.boss.say = { text: p.text, until: world.t + 4500, tone: p.tone };
   else if (p.kind === "release") {
     const b = world.actors.find((x) => x.key === p.key);
     if (b && b.asking === 0) leaveMeeting(world, b, 1200);
@@ -3886,6 +3924,13 @@ const EN: Record<string, string> = {
   "Voy con tu pedido": "On your request",
   "Listo: va la respuesta para {}": "Done: the answer for {} is on its way",
   "Vengo a pedirles algo": "I came to ask you for something",
+  "¡Hola! Vengo de {}": "Hi! I'm from {}",
+  "Buena pregunta. Lo vemos con el equipo": "Good question. Let's look at it with the team",
+  "Lo reviso y te digo": "I'll check and tell you",
+  "Lo necesitamos para seguir": "We need it to keep going",
+  "Ya te lo preparamos": "We'll get it ready for you",
+  "Acá va: {}": "Here it is: {}",
+  "Acá va la respuesta": "Here is the answer",
   "¡Gracias! Se lo llevo a mi equipo": "Thanks! I'll take it to my team",
   "{} vino a pedir: {}": "{} came to ask: {}",
   "Se le respondió a {}: {}": "{} got its answer: {}",
