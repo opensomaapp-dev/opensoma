@@ -827,7 +827,15 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
       const tl = Math.min(tg.len, 14);
       wall.push({ kind: "ticker", wall: "R", from: tg.a + (tg.len - tl) / 2, len: tl, index: 0 });
     }
-  } else [6.5, 10, 13.5].forEach((from, index) => wall.push({ kind: "screen", wall: "L", from, len: 3, index }));
+  } else {
+    [6.5, 10, 13.5].forEach((from, index) => wall.push({ kind: "screen", wall: "L", from, len: 3, index }));
+    // Otra ventana al exterior, en el tramo de pared que queda libre entre el pizarrón y tu puerta (si entra)
+    const free = doorFrom - 0.5 - (boardFrom + 10.5);
+    if (free >= 3) {
+      const len = Math.min(4.5, free);
+      wall.push({ kind: "window", wall: "R", from: boardFrom + 10.5 + (free - len) / 2, len, index: 1 });
+    }
+  }
   const room: Room = {
     gx,
     gy,
