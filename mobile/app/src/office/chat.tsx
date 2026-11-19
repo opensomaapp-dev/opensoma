@@ -316,7 +316,7 @@ export function ChatAgente({
                   <View
                     style={[
                       { maxWidth: '80%', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1 },
-                      m.from === 'persona' ? { backgroundColor: 'rgba(62,230,240,0.14)', borderColor: 'rgba(62,230,240,0.45)' } : { backgroundColor: 'rgba(255,255,255,0.03)', borderColor: HOLO.soft },
+                      m.from === 'persona' ? { backgroundColor: 'rgba(110,160,255,0.14)', borderColor: 'rgba(110,160,255,0.45)' } : { backgroundColor: 'rgba(255,255,255,0.03)', borderColor: HOLO.soft },
                     ]}>
                     {m.text ? m.from === 'persona' ? <T style={{ color: HOLO.text }}>{m.text}</T> : <Prose text={m.text} /> : null}
                     <MessageAttachments api={api} adjuntos={m.adjuntos} />
@@ -342,7 +342,7 @@ export function ChatAgente({
                     </View>
                     {doing.length ? (
                       doing.map((line, i) => (
-                        <T key={`${i}-${line}`} style={{ color: i === doing.length - 1 ? '#b8f6ff' : 'rgba(190,240,250,0.4)', fontSize: 11 }} numberOfLines={1}>
+                        <T key={`${i}-${line}`} style={{ color: i === doing.length - 1 ? '#cfdcff' : 'rgba(178,192,226,0.4)', fontSize: 11 }} numberOfLines={1}>
                           {i === doing.length - 1 ? '› ' : '  '}
                           {line}
                         </T>
@@ -406,7 +406,7 @@ export function ChatAgente({
                   onPress={() => void send(r.text)}
                   accessibilityRole="button"
                   accessibilityLabel={r.label}
-                  style={({ pressed }) => ({ borderRadius: 99, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(62,230,240,0.2)' : 'rgba(62,230,240,0.05)', paddingHorizontal: 10, paddingVertical: 5 })}>
+                  style={({ pressed }) => ({ borderRadius: 99, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(110,160,255,0.2)' : 'rgba(110,160,255,0.05)', paddingHorizontal: 10, paddingVertical: 5 })}>
                   <T style={{ color: HOLO.text, fontSize: 11 }}>{r.label}</T>
                 </Pressable>
               ))}
@@ -416,7 +416,7 @@ export function ChatAgente({
           {error || att.uploading || att.failed ? (
             <T style={{ color: error || att.failed ? '#ff9a9a' : HOLO.muted, fontSize: 12 }}>{error ?? (att.uploading ? 'Subiendo archivos…' : 'Un archivo no se pudo subir: quitalo para enviar.')}</T>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, borderRadius: 12, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: 'rgba(62,230,240,0.04)', paddingLeft: 2, paddingRight: 4, paddingVertical: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, borderRadius: 12, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: 'rgba(110,160,255,0.04)', paddingLeft: 2, paddingRight: 4, paddingVertical: 2 }}>
             <AttachMenu state={att} disabled={working} />
             <TextInput
               value={text}
@@ -433,7 +433,7 @@ export function ChatAgente({
               disabled={!canSend}
               accessibilityRole="button"
               accessibilityLabel="Enviar"
-              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 2, backgroundColor: canSend ? 'rgba(62,230,240,0.3)' : 'transparent', borderWidth: 1, borderColor: canSend ? HOLO.line : HOLO.soft }}>
+              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 2, backgroundColor: canSend ? 'rgba(110,160,255,0.3)' : 'transparent', borderWidth: 1, borderColor: canSend ? HOLO.line : HOLO.soft }}>
               {sending ? <ActivityIndicator size="small" color={HOLO.text} /> : <Ionicons name="arrow-up" size={18} color={canSend ? HOLO.text : HOLO.muted} />}
             </Pressable>
           </View>
@@ -450,7 +450,7 @@ function Dot({ delay }: { delay: number }) {
     y.set(withDelay(delay, withRepeat(withSequence(withTiming(-4, { duration: 280 }), withTiming(0, { duration: 280 })), -1)));
   }, [delay, y]);
   const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return <Animated.View style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#7cf3ff', shadowColor: '#7cf3ff', shadowOpacity: 0.9, shadowRadius: 4 }, anim]} />;
+  return <Animated.View style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#a9c4ff', shadowColor: '#a9c4ff', shadowOpacity: 0.9, shadowRadius: 4 }, anim]} />;
 }
 
 /** Una línea de «esqueleto» que brilla (el agente está pensando la respuesta). */

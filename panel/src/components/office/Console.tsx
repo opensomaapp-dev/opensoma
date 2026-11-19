@@ -34,7 +34,7 @@ export function Consola({ runId, open, onOpenChange }: { runId: string; open: bo
         type="button"
         onClick={() => onOpenChange(true)}
         className="pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-meta font-semibold"
-        style={{ background: "rgba(4,10,16,0.75)", border: `1px solid ${HOLO.line}`, color: HOLO.text, boxShadow: "0 0 14px rgba(62,230,240,.25)" }}
+        style={{ background: "rgba(4,10,16,0.75)", border: `1px solid ${HOLO.line}`, color: HOLO.text, boxShadow: "0 0 14px rgba(110,160,255,.25)" }}
         aria-label={tr("Abrir la consola")}
       >
         <SquareTerminal size={14} aria-hidden /> {tr("Consola")}
@@ -60,14 +60,14 @@ export function Consola({ runId, open, onOpenChange }: { runId: string; open: bo
         color: HOLO.text,
         border: `1px solid ${HOLO.line}`,
         background: "linear-gradient(160deg, rgba(4,12,18,0.62), rgba(2,6,12,0.55))",
-        boxShadow: "0 0 24px rgba(62,230,240,.22), inset 0 0 40px rgba(62,230,240,.06)",
+        boxShadow: "0 0 24px rgba(110,160,255,.22), inset 0 0 40px rgba(110,160,255,.06)",
         backdropFilter: "blur(3px)",
       }}
     >
       {/* Líneas de barrido, como los demás hologramas */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 z-10" style={{ background: "repeating-linear-gradient(0deg, rgba(62,230,240,0.04) 0 1px, transparent 1px 3px)" }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-10" style={{ background: "repeating-linear-gradient(0deg, rgba(110,160,255,0.04) 0 1px, transparent 1px 3px)" }} />
       <div className="flex items-center gap-1 px-2 pt-2" style={{ borderBottom: `1px solid ${HOLO.soft}` }}>
-        <SquareTerminal size={14} className="mx-1 shrink-0" style={{ color: "#3ee6f0" }} aria-hidden />
+        <SquareTerminal size={14} className="mx-1 shrink-0" style={{ color: "#6ea0ff" }} aria-hidden />
         <div role="tablist" className="flex min-w-0 flex-1 gap-0.5">
           {tabs.map(({ id, label, Icon, n }) => (
             <button
@@ -77,10 +77,10 @@ export function Consola({ runId, open, onOpenChange }: { runId: string; open: bo
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cn("flex items-center gap-1.5 rounded-t px-2.5 py-1.5 text-meta", tab === id ? "font-semibold" : "opacity-70 hover:opacity-100")}
-              style={tab === id ? { background: "rgba(62,230,240,0.12)", color: HOLO.text, boxShadow: "inset 0 -2px 0 #3ee6f0" } : { color: HOLO.muted }}
+              style={tab === id ? { background: "rgba(110,160,255,0.12)", color: HOLO.text, boxShadow: "inset 0 -2px 0 #6ea0ff" } : { color: HOLO.muted }}
             >
               <Icon size={13} aria-hidden /> {label}
-              {n ? <span className="rounded-full px-1.5 tabular-nums" style={{ background: "rgba(62,230,240,0.18)" }}>{n}</span> : null}
+              {n ? <span className="rounded-full px-1.5 tabular-nums" style={{ background: "rgba(110,160,255,0.18)" }}>{n}</span> : null}
             </button>
           ))}
         </div>

@@ -39,7 +39,7 @@ function workersOf(world: OfficeWorld, id: string) {
 function Workers({ world, id, onLocate }: { world: OfficeWorld; id: string; onLocate: ((role: string) => void) | null }) {
   const { roles, now } = workersOf(world, id);
   return (
-    <section className="mx-6 mt-4 flex flex-col gap-2 rounded-md p-3" style={{ border: `1px solid ${HOLO.soft}`, background: "rgba(62,230,240,0.04)" }}>
+    <section className="mx-6 mt-4 flex flex-col gap-2 rounded-md p-3" style={{ border: `1px solid ${HOLO.soft}`, background: "rgba(110,160,255,0.04)" }}>
       <h4 className="text-meta font-semibold uppercase tracking-wider" style={{ color: HOLO.muted }}>
         {roles.length === 1 ? tr("Quién trabajó en esta tarea") : tr("Quiénes trabajaron en esta tarea")}
       </h4>
@@ -53,7 +53,7 @@ function Workers({ world, id, onLocate }: { world: OfficeWorld; id: string; onLo
             <li key={r} className="flex items-center gap-2 rounded-md py-1 pr-3 pl-1" style={{ border: `1px solid ${HOLO.soft}` }}>
               {/* Tocar el robot: la cámara va a él en la oficina (y se abre su terminal) */}
               {onLocate ? (
-                <button type="button" onClick={() => onLocate(r)} title={tr("Ver a {r} en la oficina", { r })} className="rounded-full hover:shadow-[0_0_14px_rgba(62,230,240,.5)]">
+                <button type="button" onClick={() => onLocate(r)} title={tr("Ver a {r} en la oficina", { r })} className="rounded-full hover:shadow-[0_0_14px_rgba(110,160,255,.5)]">
                   <RobotAvatar world={world} role={r} size={44} active={now.has(r)} />
                 </button>
               ) : (
@@ -148,14 +148,14 @@ export function TableroTareas({
               <button
                 type="button"
                 onClick={() => setPicked(null)}
-                className="mx-6 mt-4 inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-meta hover:bg-[rgba(62,230,240,0.12)]"
+                className="mx-6 mt-4 inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-meta hover:bg-[rgba(110,160,255,0.12)]"
                 style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}` }}
               >
                 <ArrowLeft size={13} aria-hidden /> {zoneLabel ? tr("Volver al tablero") : tr("Volver al pizarrón")}
               </button>
               <Workers world={world} id={picked} onLocate={onLocate ? (role) => onLocate(role, picked) : null} />
               {runId ? (
-                <div className="[&_section]:!bg-[rgba(62,230,240,0.04)] [&_section]:!border-[rgba(62,230,240,0.18)]">
+                <div className="[&_section]:!bg-[rgba(110,160,255,0.04)] [&_section]:!border-[rgba(110,160,255,0.18)]">
                   <TaskDetailView
                     runId={runId}
                     taskId={picked}
@@ -189,7 +189,7 @@ export function TableroTareas({
 function Column({ world, column, ids, onPick }: { world: OfficeWorld; column: (typeof COLUMNS)[number]; ids: string[]; onPick: (id: string) => void }) {
   const color = COLOR[column];
   return (
-    <section className="flex min-h-0 min-w-0 flex-col rounded-lg" style={{ background: "rgba(62,230,240,0.04)", border: `1px solid ${HOLO.soft}` }}>
+    <section className="flex min-h-0 min-w-0 flex-col rounded-lg" style={{ background: "rgba(110,160,255,0.04)", border: `1px solid ${HOLO.soft}` }}>
       <h3 className="flex items-center gap-2 px-3 py-2 text-meta font-semibold uppercase tracking-wider" style={{ color, borderBottom: `1px solid ${HOLO.soft}` }}>
         <span className="inline-block size-2 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} aria-hidden />
         {LABELS[column]}
@@ -213,7 +213,7 @@ function Column({ world, column, ids, onPick }: { world: OfficeWorld; column: (t
               key={id}
               type="button"
               onClick={() => onPick(id)}
-              className="oficina-holo-item flex flex-col gap-1 rounded-md px-3 py-2 text-left transition-colors hover:bg-[rgba(62,230,240,0.1)]"
+              className="oficina-holo-item flex flex-col gap-1 rounded-md px-3 py-2 text-left transition-colors hover:bg-[rgba(110,160,255,0.1)]"
               style={{ animationDelay: `${Math.min(i, 12) * 35}ms`, border: `1px solid ${color}44`, boxShadow: `inset 3px 0 0 ${color}` }}
             >
               <span className="flex items-center gap-1.5 font-mono text-[11px]" style={{ color }}>
@@ -249,7 +249,7 @@ function DemoDetail({ world, id }: { world: OfficeWorld; id: string }) {
   const column = columnOf(world.tasks[id] ?? "pending");
   const color = COLOR[column];
   const working = world.actors.filter((a) => a.task === id && a.state === "work");
-  const box = { border: `1px solid ${HOLO.soft}`, background: "rgba(62,230,240,0.04)" };
+  const box = { border: `1px solid ${HOLO.soft}`, background: "rgba(110,160,255,0.04)" };
   return (
     <div className="flex flex-col gap-4 px-6 py-4">
       <header className="flex flex-col gap-2">

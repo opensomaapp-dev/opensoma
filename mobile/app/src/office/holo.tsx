@@ -9,16 +9,16 @@ import type { Avatars } from './types';
 
 /**
  * El estilo de holograma de la Oficina (el mismo del panel, en `panel/src/components/office/holo.tsx`): vidrio
- * negro con borde y brillo cian. Lo usan todas las ventanas que se abren encima del juego.
+ * de medianoche (un azul muy oscuro) con borde y brillo azul; `cyan` es ese azul de acento (antes era cian). Lo usan todas las ventanas que se abren encima del juego.
  */
 export const HOLO = {
-  line: 'rgba(62,230,240,0.55)',
-  soft: 'rgba(62,230,240,0.18)',
-  tint: 'rgba(62,230,240,0.06)',
-  text: '#d8fbff',
-  muted: 'rgba(190,240,250,0.65)',
-  glass: 'rgba(3,8,14,0.95)',
-  cyan: '#3ee6f0',
+  line: 'rgba(110,160,255,0.55)',
+  soft: 'rgba(140,168,255,0.22)',
+  tint: 'rgba(110,160,255,0.06)',
+  text: '#f5f8ff',
+  muted: 'rgba(178,192,226,0.92)',
+  glass: 'rgba(11,16,36,0.97)',
+  cyan: '#6ea0ff',
 } as const;
 
 /** Colores de cada columna del pizarrón (los mismos del juego). */
@@ -62,7 +62,7 @@ export function HoloModal({
         <Pop>
           {/* Lo de adentro no cierra */}
           <Pressable onPress={() => {}} style={styles.panel}>
-            <LinearGradient colors={['rgba(62,230,240,0.10)', 'rgba(62,230,240,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
+            <LinearGradient colors={['rgba(110,160,255,0.10)', 'rgba(110,160,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
             <Sweep />
             <View style={styles.header}>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -100,7 +100,7 @@ export function HoloModal({
 /** Texto con brillo cian (los títulos del holograma). */
 export function HoloText({ children, style, numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   return (
-    <T style={[{ color: HOLO.text, textShadowColor: 'rgba(62,230,240,0.7)', textShadowRadius: 8 }, style]} numberOfLines={numberOfLines}>
+    <T style={[{ color: HOLO.text, textShadowColor: 'rgba(110,160,255,0.7)', textShadowRadius: 8 }, style]} numberOfLines={numberOfLines}>
       {children}
     </T>
   );
@@ -153,7 +153,7 @@ function Sweep() {
     y.set(withRepeat(withTiming(1, { duration: 4200, easing: Easing.linear }), -1));
   }, [y]);
   const anim = useAnimatedStyle(() => ({ top: `${y.value * 100}%` }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: 'rgba(62,230,240,0.10)' }, anim]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: 'rgba(110,160,255,0.10)' }, anim]} />;
 }
 
 const styles = StyleSheet.create({

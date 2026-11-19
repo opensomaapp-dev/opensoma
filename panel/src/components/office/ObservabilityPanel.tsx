@@ -73,7 +73,7 @@ export function PanelObservabilidad({
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cn("inline-flex h-7 items-center gap-1.5 rounded px-3 text-meta", tab === id ? "font-semibold" : "opacity-70 hover:opacity-100")}
-              style={tab === id ? { background: "rgba(62,230,240,0.16)", color: HOLO.text, boxShadow: "0 0 10px rgba(62,230,240,.25)" } : { color: HOLO.text }}
+              style={tab === id ? { background: "rgba(110,160,255,0.16)", color: HOLO.text, boxShadow: "0 0 10px rgba(110,160,255,.25)" } : { color: HOLO.text }}
             >
               <Icon size={13} aria-hidden /> {label}
             </button>
@@ -183,7 +183,7 @@ function Tareas({ world, stats, onOpenTask }: { world: OfficeWorld; stats: Offic
         ) : (
           <Table head={[tr("Tarea"), tr("Tokens"), tr("Tiempo"), tr("Pasos"), tr("Retrabajo"), tr("Errores"), tr("Estado")]}>
             {stats.tasks.map((t) => (
-              <tr key={t.task} className="cursor-pointer hover:bg-[rgba(62,230,240,0.08)]" onClick={() => onOpenTask(t.task)}>
+              <tr key={t.task} className="cursor-pointer hover:bg-[rgba(110,160,255,0.08)]" onClick={() => onOpenTask(t.task)}>
                 <td>
                   <span className="font-mono text-[11px]" style={{ color: "#7cc4ff" }}>
                     {t.task}
@@ -299,7 +299,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
     <div className="oficina-holo-scroll max-h-80 overflow-auto rounded-md" style={HOLO_BOX}>
-      <table className="w-full text-left text-ui [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-2 [&_tr]:border-t [&_tr]:border-[rgba(62,230,240,0.1)]">
+      <table className="w-full text-left text-ui [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-2 [&_tr]:border-t [&_tr]:border-[rgba(110,160,255,0.1)]">
         <thead className="sticky top-0" style={{ background: "rgba(8, 24, 46, 0.95)" }}>
           <tr className="!border-t-0">
             {head.map((h) => (
@@ -316,10 +316,10 @@ function Table({ head, children }: { head: string[]; children: React.ReactNode }
 }
 
 /** Barra horizontal con su número. */
-function Bar({ value, max, label, color = "#3ee6f0" }: { value: number; max: number; label: string; color?: string }) {
+function Bar({ value, max, label, color = "#6ea0ff" }: { value: number; max: number; label: string; color?: string }) {
   return (
     <span className="flex min-w-[140px] items-center gap-2">
-      <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(62,230,240,0.1)" }}>
+      <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(110,160,255,0.1)" }}>
         <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (value / max) * 100)}%`, background: color, boxShadow: `0 0 8px ${color}` }} />
       </span>
       <span className="w-14 text-right tabular-nums">{label}</span>
@@ -346,15 +346,15 @@ function AreaChart({ values }: { values: number[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label={`Tokens acumulados: ${compact(values.at(-1) ?? 0)}`}>
         <defs>
           <linearGradient id="oficina-area" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#3ee6f0" stopOpacity="0.45" />
-            <stop offset="1" stopColor="#3ee6f0" stopOpacity="0.02" />
+            <stop offset="0" stopColor="#6ea0ff" stopOpacity="0.45" />
+            <stop offset="1" stopColor="#6ea0ff" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75].map((f) => (
-          <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgba(62,230,240,0.12)" strokeWidth="1" />
+          <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="rgba(110,160,255,0.12)" strokeWidth="1" />
         ))}
         <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#oficina-area)" />
-        <path d={line} fill="none" stroke="#3ee6f0" strokeWidth="2" style={{ filter: "drop-shadow(0 0 4px rgba(62,230,240,.8))" }} />
+        <path d={line} fill="none" stroke="#6ea0ff" strokeWidth="2" style={{ filter: "drop-shadow(0 0 4px rgba(110,160,255,.8))" }} />
       </svg>
       <div className="mt-1 flex justify-between text-[11px]" style={{ color: HOLO.muted }}>
         <span>{tr("inicio de la sesión")}</span>

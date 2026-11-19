@@ -262,7 +262,7 @@ export function OfficeCanvas({
             ref={miniRef}
             aria-label={tr("Minimapa de la oficina: tocá un lugar para ir ahí")}
             className="block cursor-pointer rounded-lg"
-            style={{ width: MINI_W, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 14px rgba(62,230,240,.25)", background: "rgba(4,10,16,0.8)" }}
+            style={{ width: MINI_W, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 14px rgba(110,160,255,.25)", background: "rgba(4,10,16,0.8)" }}
             onClick={(e) => {
               const k = camRef.current;
               if (!k) return;
@@ -278,7 +278,7 @@ export function OfficeCanvas({
               title={tr("La cámara va sola adonde pasa algo (lo que te necesita, primero)")}
               className="flex max-w-[260px] items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-semibold"
               style={{
-                background: ui.mode === "accion" ? "rgba(62,230,240,0.2)" : "rgba(4,10,16,0.8)",
+                background: ui.mode === "accion" ? "rgba(110,160,255,0.2)" : "rgba(4,10,16,0.8)",
                 border: `1px solid ${HOLO.line}`,
                 color: HOLO.text,
               }}

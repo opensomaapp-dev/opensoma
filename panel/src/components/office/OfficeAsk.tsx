@@ -103,7 +103,7 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
                         </p>
                       ) : null}
                       {r.answer ? (
-                        <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "rgba(62, 230, 240, 0.25)" }}>
+                        <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "rgba(110, 160, 255, 0.25)" }}>
                           <p className="text-meta" style={{ color: "#4ade80" }}>
                             {r.answer.auto && r.answer.front
                               ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: floorLabel(r.answer.by.floor) })

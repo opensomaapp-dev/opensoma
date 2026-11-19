@@ -62,9 +62,9 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
     >
       <style>{CSS}</style>
       {/* Líneas de barrido, como los hologramas */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "repeating-linear-gradient(0deg, rgba(62,230,240,0.04) 0 1px, transparent 1px 3px)" }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "repeating-linear-gradient(0deg, rgba(110,160,255,0.04) 0 1px, transparent 1px 3px)" }} />
 
-      <div className="font-mono text-3xl font-bold tracking-[0.35em]" style={{ textShadow: "0 0 10px rgba(62,230,240,.8), 0 0 24px rgba(62,230,240,.35)" }}>
+      <div className="font-mono text-3xl font-bold tracking-[0.35em]" style={{ textShadow: "0 0 10px rgba(110,160,255,.8), 0 0 24px rgba(110,160,255,.35)" }}>
         OFICINA
       </div>
 
@@ -78,14 +78,14 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
         <div
           aria-hidden
           className="absolute inset-x-0 bottom-0 h-3 rounded-[50%]"
-          style={{ background: "radial-gradient(ellipse, rgba(62,230,240,.45), transparent 70%)", filter: "blur(2px)" }}
+          style={{ background: "radial-gradient(ellipse, rgba(110,160,255,.45), transparent 70%)", filter: "blur(2px)" }}
         />
       </div>
 
       {/* La barra de bloques, como la de un juego */}
-      <div className="flex gap-1 rounded p-1.5" style={{ border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(62,230,240,.25)" }}>
+      <div className="flex gap-1 rounded p-1.5" style={{ border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(110,160,255,.25)" }}>
         {Array.from({ length: CELLS }, (_, i) => (
-          <span key={i} className="oficina-load-cell block h-4 w-3" style={{ background: "#3ee6f0", animationDelay: `${(i / CELLS) * 1.6}s`, boxShadow: "0 0 6px #3ee6f0" }} />
+          <span key={i} className="oficina-load-cell block h-4 w-3" style={{ background: "#6ea0ff", animationDelay: `${(i / CELLS) * 1.6}s`, boxShadow: "0 0 6px #6ea0ff" }} />
         ))}
       </div>
 

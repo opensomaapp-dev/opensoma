@@ -328,7 +328,7 @@ export function BuildingScene({
   };
 
   if (arts === "error") return <p className="p-6 text-ui text-danger">{tr("No se pudo cargar el edificio")}</p>;
-  const btn = "inline-flex size-8 items-center justify-center rounded-md border border-[rgba(62,230,240,0.35)] bg-[rgba(2,6,12,0.72)] text-[#d8fbff] hover:border-[rgba(62,230,240,0.95)] hover:bg-[rgba(62,230,240,0.14)]";
+  const btn = "inline-flex size-8 items-center justify-center rounded-md border border-[rgba(110,160,255,0.35)] bg-[rgba(2,6,12,0.72)] text-[#f5f8ff] hover:border-[rgba(110,160,255,0.95)] hover:bg-[rgba(110,160,255,0.14)]";
   return (
     <div ref={boxRef} className="dark absolute inset-0 overflow-hidden" style={{ background: "linear-gradient(180deg, #bfdcf7 0%, #dcebfa 55%, #eef4fb 100%)" }}>
       {!arts ? (
@@ -436,12 +436,12 @@ export function BuildingScene({
                 const top = Math.max(8, Math.min(at.y - 110, fit.h - 130));
                 const dot = f.state === "ready" ? "#3ee6f0" : f.state === "doing" ? "#f6c945" : f.state === "done" ? "#3fd28a" : "#6b7696";
                 return (
-                  <div role="status" className="pointer-events-none absolute rounded-lg border border-[rgba(62,230,240,0.95)] bg-[rgba(4,14,24,0.95)] px-3 py-2" style={{ left, top, width: w, boxShadow: "0 0 24px rgba(62,230,240,0.25)" }}>
+                  <div role="status" className="pointer-events-none absolute rounded-lg border border-[rgba(110,160,255,0.95)] bg-[rgba(4,14,24,0.95)] px-3 py-2" style={{ left, top, width: w, boxShadow: "0 0 24px rgba(110,160,255,0.25)" }}>
                     <span className="flex items-baseline gap-2">
-                      <span className="font-mono text-[11px] text-[rgba(190,240,250,0.75)]">{f.id}</span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#d8fbff]">{f.title}</span>
+                      <span className="font-mono text-[11px] text-[rgba(178,192,226,0.75)]">{f.id}</span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#f5f8ff]">{f.title}</span>
                     </span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[rgba(190,240,250,0.8)]">
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[rgba(178,192,226,0.8)]">
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
                       <span className="truncate">
                         {FRONT_TEXT[f.state]()}
@@ -449,8 +449,8 @@ export function BuildingScene({
                         {f.office ? ` · ${f.office}` : ""}
                       </span>
                     </span>
-                    {f.deliverables ? <span className="mt-0.5 block truncate text-[11px] text-[rgba(190,240,250,0.55)]">{f.deliverables}</span> : null}
-                    <span className="mt-1 block text-[10.5px] text-[rgba(190,240,250,0.6)]">{f.state === "ready" ? tr("Tocalo para lanzar una sesión") : tr("Tocalo para ver el frente")}</span>
+                    {f.deliverables ? <span className="mt-0.5 block truncate text-[11px] text-[rgba(178,192,226,0.55)]">{f.deliverables}</span> : null}
+                    <span className="mt-1 block text-[10.5px] text-[rgba(178,192,226,0.6)]">{f.state === "ready" ? tr("Tocalo para lanzar una sesión") : tr("Tocalo para ver el frente")}</span>
                   </div>
                 );
               })()
@@ -469,21 +469,21 @@ export function BuildingScene({
                 return (
                   <div
                     role="status"
-                    className="pointer-events-none absolute flex items-center gap-2.5 rounded-lg border border-[rgba(62,230,240,0.95)] bg-[rgba(4,14,24,0.94)] px-3 py-2"
-                    style={{ left, top, width: w, boxShadow: "0 0 24px rgba(62,230,240,0.25)" }}
+                    className="pointer-events-none absolute flex items-center gap-2.5 rounded-lg border border-[rgba(110,160,255,0.95)] bg-[rgba(4,14,24,0.94)] px-3 py-2"
+                    style={{ left, top, width: w, boxShadow: "0 0 24px rgba(110,160,255,0.25)" }}
                   >
-                    <span className="text-[26px] font-semibold leading-7 tabular-nums text-[#d8fbff]" style={{ textShadow: "0 0 10px rgba(62,230,240,.6)" }}>
+                    <span className="text-[26px] font-semibold leading-7 tabular-nums text-[#f5f8ff]" style={{ textShadow: "0 0 10px rgba(110,160,255,.6)" }}>
                       {slotOf(hover).floor + 1}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium text-[#d8fbff]">{o.name}</span>
-                      <span className="flex items-center gap-1.5 text-[11px] text-[rgba(190,240,250,0.75)]">
+                      <span className="block truncate text-[13px] font-medium text-[#f5f8ff]">{o.name}</span>
+                      <span className="flex items-center gap-1.5 text-[11px] text-[rgba(178,192,226,0.75)]">
                         <span className="size-1.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
                         <span className="truncate">
                           {o.offline ? tr("sin conexión") : f?.waiting ? tr("te espera") : f?.status === "done" ? tr("terminó") : o.team && !o.team.title ? tr("en reposo") : f ? tr("{n} trabajando", { n: f.working }) : tr("en reposo")}
                         </span>
                       </span>
-                      {f?.title && !o.offline ? <span className="block truncate text-[11px] text-[rgba(190,240,250,0.55)]">{f.title}</span> : null}
+                      {f?.title && !o.offline ? <span className="block truncate text-[11px] text-[rgba(178,192,226,0.55)]">{f.title}</span> : null}
                       {o.team?.front && !o.offline ? (
                         <span className="block truncate text-[11px] text-[rgba(246,201,69,0.9)]">
                           {o.team.front.id}

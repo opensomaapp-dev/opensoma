@@ -250,12 +250,14 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
-- **La ficha de un agente** va en **vidrio de medianoche** (`HoloFrame` y `HoloDialog` con `tone="noche"`, en
-  `holo.tsx`): la misma ventana de siempre, en un azul muy oscuro, casi opaco, con las letras blancas, un resplandor
-  azul que cae desde arriba y el azul de la oficina como acento. Es oscura a propósito: sobre la oficina de día, un
-  vidrio claro (se probó uno lila translúcido) lavaba los textos y las cartas. Lo de adentro no cambia: los colores del
-  holograma salen de variables (`--holo-line`…, con el cian de siempre si nadie las pone) y este marco las pone
-  (`NIGHT`); las cartas del mazo toman su fondo de `--carta-fondo`, oscuro, así el color de cada una resalta.
+- **Las ventanas del juego** (la ficha de un agente, el pizarrón, el diario, la observabilidad, el chat, los pedidos,
+  el fin de nivel, la consola de cada agente) van en **vidrio de medianoche** (`HoloFrame` y `HoloDialog`, en
+  `holo.tsx`): un azul muy oscuro, casi opaco, con las letras blancas, un resplandor azul que cae desde arriba y el
+  azul de la oficina como acento (antes eran de vidrio negro con cian). Son oscuras a propósito: sobre la oficina de
+  día, un vidrio claro (se probó uno lila translúcido en la ficha) lavaba los textos y las cartas. Los colores salen
+  de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
+  `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
+  `mobile/app/src/office/holo.tsx`).
 - **El rack de la verificación** sigue siendo un rack, con sus leds y su barra de estado (`drawRack`), ahora en
   gabinetes blancos con la puerta de vidrio oscuro. La **biblioteca** queda de adorno: un mueble bajo contra la pared
   izquierda, debajo de las pantallas.

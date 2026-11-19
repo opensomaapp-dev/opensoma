@@ -104,7 +104,7 @@ function Column({ snap, avatars, column, ids, onPick }: { snap: OfficeSnap; avat
               onPress={() => onPick(id)}
               accessibilityRole="button"
               accessibilityLabel={`${id}: ${info?.title ?? 'Sin título'}`}
-              style={({ pressed }) => ({ gap: 4, borderRadius: 8, borderWidth: 1, borderColor: `${color}44`, borderLeftWidth: 3, borderLeftColor: color, padding: 8, backgroundColor: pressed ? 'rgba(62,230,240,0.10)' : 'transparent' })}>
+              style={({ pressed }) => ({ gap: 4, borderRadius: 8, borderWidth: 1, borderColor: `${color}44`, borderLeftWidth: 3, borderLeftColor: color, padding: 8, backgroundColor: pressed ? 'rgba(110,160,255,0.10)' : 'transparent' })}>
               <T style={{ color, fontSize: 11, fontFamily: 'monospace' }}>
                 {id}
                 {now.size ? ' ●' : ''}

@@ -541,7 +541,7 @@ export default function Oficina() {
             reset();
           }}
           accessibilityRole="button"
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(62,230,240,0.1)' : 'transparent' })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(110,160,255,0.1)' : 'transparent' })}>
           <Ionicons name="add-circle" size={16} color={HOLO.cyan} />
           <T style={{ color: HOLO.text, fontWeight: '800' }}>Nueva sesión</T>
         </Pressable>
@@ -555,7 +555,7 @@ export default function Oficina() {
               reset();
             }}
             accessibilityRole="button"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: r.id === runId ? HOLO.line : HOLO.soft, backgroundColor: pressed || r.id === runId ? 'rgba(62,230,240,0.1)' : 'transparent' })}>
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: r.id === runId ? HOLO.line : HOLO.soft, backgroundColor: pressed || r.id === runId ? 'rgba(110,160,255,0.1)' : 'transparent' })}>
             {r.working ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#4ade80' }} /> : null}
             <T style={{ color: HOLO.text, flex: 1 }} numberOfLines={1}>
               {title(r.order)}
@@ -626,7 +626,7 @@ function BarBtn({ icon, label, onPress, disabled, text, badge }: { icon: keyof t
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={4}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, minWidth: 32, justifyContent: 'center', paddingHorizontal: text ? 8 : 0, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(62,230,240,0.16)' : 'transparent', opacity: disabled ? 0.4 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, minWidth: 32, justifyContent: 'center', paddingHorizontal: text ? 8 : 0, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(110,160,255,0.16)' : 'transparent', opacity: disabled ? 0.4 : 1 })}>
       <Ionicons name={icon} size={16} color={HOLO.text} />
       {text ? <T style={{ color: HOLO.text, fontSize: 12 }}>{label}</T> : null}
       {badge ? (
@@ -651,6 +651,6 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, borderRadius: 12, backgroundColor: 'rgba(3,8,14,0.78)', borderWidth: 1, borderColor: HOLO.soft },
   group: { flexDirection: 'row', borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, padding: 2 },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 26, borderRadius: 6 },
-  segOn: { backgroundColor: 'rgba(62,230,240,0.18)' },
+  segOn: { backgroundColor: 'rgba(110,160,255,0.18)' },
   chats: { position: 'absolute', flexDirection: 'row-reverse', alignItems: 'flex-end', gap: 8 },
 });

@@ -19,14 +19,14 @@ import type { Avatars, OfficeSnap } from './types';
  */
 
 const MARK: Record<TermLine['kind'], { mark: string; color: string }> = {
-  tool: { mark: '$', color: '#3ee6f0' },
+  tool: { mark: '$', color: '#6ea0ff' },
   text: { mark: '›', color: HOLO.muted },
   start: { mark: '▶', color: '#7cc4ff' },
   ok: { mark: '✔', color: '#8be0a4' },
   fail: { mark: '✖', color: '#ff7a7a' },
 };
 
-const STATE_COLOR: Record<string, string> = { work: '#7cc4ff', idle: 'rgba(190,240,250,0.75)', blocked: '#ff7a7a', sleep: '#f6c945', door: '#f6c945', party: '#8be0a4' };
+const STATE_COLOR: Record<string, string> = { work: '#7cc4ff', idle: 'rgba(178,192,226,0.75)', blocked: '#ff7a7a', sleep: '#f6c945', door: '#f6c945', party: '#8be0a4' };
 
 export function Terminal({
   snap,
@@ -88,7 +88,7 @@ export function Terminal({
         shadowRadius: 14,
         shadowOffset: { width: 0, height: 0 },
       }}>
-      <LinearGradient colors={['rgba(62,230,240,0.10)', 'rgba(62,230,240,0)']} style={{ position: 'absolute', inset: 0 }} pointerEvents="none" />
+      <LinearGradient colors={['rgba(110,160,255,0.10)', 'rgba(110,160,255,0)']} style={{ position: 'absolute', inset: 0 }} pointerEvents="none" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: HOLO.soft }}>
         <RobotImg avatars={avatars} role={actor.role} size={26} active={working} />
         <View style={{ flex: 1, minWidth: 0 }}>

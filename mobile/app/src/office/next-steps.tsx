@@ -264,7 +264,7 @@ function Destrabar({ runId, r, reason, act, busy }: { runId: string; r: Recovery
 function Action({ icon, label, onPress, busy, disabled, tone }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; busy?: boolean; disabled?: boolean; tone?: 'ok' | 'bad' }) {
   const color = tone === 'ok' ? '#4ade80' : tone === 'bad' ? '#ff7a7a' : HOLO.text;
   return (
-    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: tone ? color : HOLO.line, backgroundColor: pressed ? 'rgba(62,230,240,0.2)' : 'rgba(62,230,240,0.08)', paddingHorizontal: 12, paddingVertical: 7, opacity: disabled ? 0.4 : 1 })}>
+    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: tone ? color : HOLO.line, backgroundColor: pressed ? 'rgba(110,160,255,0.2)' : 'rgba(110,160,255,0.08)', paddingHorizontal: 12, paddingVertical: 7, opacity: disabled ? 0.4 : 1 })}>
       {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={14} color={color} />}
       <T style={{ color, fontSize: 13, fontWeight: '700' }}>{label}</T>
     </Pressable>

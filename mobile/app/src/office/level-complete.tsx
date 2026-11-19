@@ -158,7 +158,7 @@ function Btn({ icon, label, onPress, gold, plain }: { icon?: keyof typeof Ionico
         borderRadius: 8,
         borderWidth: 1,
         borderColor: gold ? GOLD : HOLO.line,
-        backgroundColor: pressed ? 'rgba(62,230,240,0.28)' : plain ? 'transparent' : gold ? 'rgba(246,201,69,0.16)' : 'rgba(62,230,240,0.16)',
+        backgroundColor: pressed ? 'rgba(110,160,255,0.28)' : plain ? 'transparent' : gold ? 'rgba(246,201,69,0.16)' : 'rgba(110,160,255,0.16)',
         paddingHorizontal: 14,
         paddingVertical: 8,
       })}>
@@ -178,7 +178,7 @@ function StarIn({ index, on, size }: { index: number; on: boolean; size: number 
   const anim = useAnimatedStyle(() => ({ opacity: Math.min(1, s.value * 1.5), transform: [{ scale: s.value }, { rotate: `${(1 - s.value) * -40}deg` }] }));
   return (
     <Animated.View style={[anim, on ? { shadowColor: GOLD, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null]}>
-      <Ionicons name={on ? 'star' : 'star-outline'} size={size} color={on ? GOLD : 'rgba(190,240,250,0.25)'} />
+      <Ionicons name={on ? 'star' : 'star-outline'} size={size} color={on ? GOLD : 'rgba(178,192,226,0.25)'} />
     </Animated.View>
   );
 }

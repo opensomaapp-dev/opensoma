@@ -19,7 +19,7 @@ import { CambiarHerramienta } from './change-tool';
 
 const STATE: Record<ActorState, { label: string; color: string }> = {
   work: { label: 'Trabajando', color: '#7cc4ff' },
-  idle: { label: 'Libre', color: 'rgba(190,240,250,0.75)' },
+  idle: { label: 'Libre', color: 'rgba(178,192,226,0.75)' },
   blocked: { label: 'Trabado: no pudo con su último paso', color: '#ff7a7a' },
   sleep: { label: 'Sin cupo: espera que se renueve su plan', color: '#f6c945' },
   door: { label: 'En tu puerta: espera tu aprobación', color: '#f6c945' },
@@ -110,7 +110,7 @@ function Body({
     <View style={{ flexDirection: 'row', gap: 18 }}>
       <View style={{ width: 170, alignItems: 'center', gap: 10 }}>
         <View style={{ width: 160, height: 160, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <View style={{ position: 'absolute', bottom: 8, width: 110, height: 18, borderRadius: 60, backgroundColor: 'rgba(62,230,240,0.25)', shadowColor: HOLO.cyan, shadowOpacity: 0.9, shadowRadius: 14 }} />
+          <View style={{ position: 'absolute', bottom: 8, width: 110, height: 18, borderRadius: 60, backgroundColor: 'rgba(110,160,255,0.25)', shadowColor: HOLO.cyan, shadowOpacity: 0.9, shadowRadius: 14 }} />
           <Float>
             <RobotImg avatars={avatars} role={actor.role} size={140} />
           </Float>
@@ -121,7 +121,7 @@ function Body({
           disabled={!onChat}
           accessibilityRole="button"
           accessibilityLabel={onChat ? `Chatear con ${actor.role}` : 'En la demo no se puede chatear'}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(62,230,240,0.28)' : 'rgba(62,230,240,0.16)', paddingHorizontal: 18, paddingVertical: 9, opacity: onChat ? 1 : 0.4 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(110,160,255,0.28)' : 'rgba(110,160,255,0.16)', paddingHorizontal: 18, paddingVertical: 9, opacity: onChat ? 1 : 0.4 })}>
           <Ionicons name="chatbubbles" size={16} color={HOLO.text} />
           <T style={{ color: HOLO.text, fontWeight: '800' }}>Chat</T>
         </Pressable>
@@ -131,7 +131,7 @@ function Body({
           <Pressable
             onPress={() => onLocate(actor.key)}
             accessibilityRole="button"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(62,230,240,0.16)' : 'transparent', paddingHorizontal: 14, paddingVertical: 8 })}>
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(110,160,255,0.16)' : 'transparent', paddingHorizontal: 14, paddingVertical: 8 })}>
             <Ionicons name="locate" size={15} color={HOLO.text} />
             <T style={{ color: HOLO.text, fontWeight: '700' }}>Ver en la oficina</T>
           </Pressable>

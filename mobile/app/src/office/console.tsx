@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   box: { position: 'absolute', width: '40%', maxWidth: 380, borderRadius: 12, borderWidth: 1, borderColor: HOLO.line, backgroundColor: 'rgba(4,12,18,0.62)', overflow: 'hidden' },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 4, paddingTop: 4, borderBottomWidth: 1, borderBottomColor: HOLO.soft },
   tab: { paddingHorizontal: 8, paddingVertical: 5, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  tabOn: { backgroundColor: 'rgba(62,230,240,0.12)', borderBottomWidth: 2, borderBottomColor: HOLO.cyan },
+  tabOn: { backgroundColor: 'rgba(110,160,255,0.12)', borderBottomWidth: 2, borderBottomColor: HOLO.cyan },
   card: { gap: 3, padding: 7, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft },
   who: { color: HOLO.text, fontSize: 11, fontWeight: '700' },
 });

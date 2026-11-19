@@ -35,7 +35,7 @@ const MIN_H = 120;
 const GAP = 46;
 
 const MARK: Record<TermLine["kind"], { mark: string; color: string }> = {
-  tool: { mark: "$", color: "#3ee6f0" },
+  tool: { mark: "$", color: "#6ea0ff" },
   text: { mark: "›", color: HOLO.muted },
   start: { mark: "▶", color: "#7cc4ff" },
   ok: { mark: "✔", color: "#8be0a4" },
@@ -238,7 +238,7 @@ export function Terminal({
           />
         ))}
         <circle ref={glow} r="9" fill="#0c86ad" fillOpacity="0.32" />
-        <circle ref={glow2} r="3.5" fill="#e8fdff" fillOpacity="0.8" className="oficina-term-pulse" />
+        <circle ref={glow2} r="3.5" fill="#eef3ff" fillOpacity="0.8" className="oficina-term-pulse" />
       </svg>
       <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H, ...WHITE_TEXT }}>
         <HoloFrame className="h-full" glass>
@@ -297,7 +297,7 @@ export function Terminal({
                 </div>
               );
             })}
-            {working && <span className="oficina-term-cursor inline-block h-3 w-1.5 align-middle" style={{ background: "#3ee6f0" }} aria-hidden />}
+            {working && <span className="oficina-term-cursor inline-block h-3 w-1.5 align-middle" style={{ background: "#6ea0ff" }} aria-hidden />}
           </div>
         </HoloFrame>
         <Agarre />

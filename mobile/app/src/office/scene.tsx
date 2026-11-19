@@ -331,7 +331,7 @@ export default function Escena({
           <canvas
             ref={miniRef}
             aria-label="Minimapa de la oficina"
-            style={{ width: MINI, display: 'block', borderRadius: 8, border: '1px solid rgba(62,230,240,0.55)', background: 'rgba(4,10,16,0.8)', boxShadow: '0 0 12px rgba(62,230,240,.25)' }}
+            style={{ width: MINI, display: 'block', borderRadius: 8, border: '1px solid rgba(110,160,255,0.55)', background: 'rgba(4,10,16,0.8)', boxShadow: '0 0 12px rgba(110,160,255,.25)' }}
             onClick={(e) => {
               const w = state.current.world;
               const cam = camRef.current;
@@ -359,9 +359,9 @@ export default function Escena({
               fontSize: 12,
               fontWeight: 700,
               fontFamily: 'system-ui, sans-serif',
-              color: '#d8fbff',
-              border: '1px solid rgba(62,230,240,0.55)',
-              background: ui.mode === 'accion' ? 'rgba(62,230,240,0.2)' : 'rgba(4,10,16,0.8)',
+              color: '#f5f8ff',
+              border: '1px solid rgba(110,160,255,0.55)',
+              background: ui.mode === 'accion' ? 'rgba(110,160,255,0.2)' : 'rgba(4,10,16,0.8)',
             }}>
             {ui.mode === 'accion' ? `◎ Siguiendo la acción${ui.who ? ` · ${ui.who}` : ''}` : ui.mode === 'robot' ? `◎ Siguiendo a ${ui.who ?? 'un robot'}` : '◎ Seguir la acción'}
           </button>

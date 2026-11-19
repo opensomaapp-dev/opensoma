@@ -258,12 +258,14 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   hand) and while someone is there the TV shows an original platform game, drawn with code (`drawTvGame`); with nobody,
   it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
-- **An agent's card** is shown in **midnight glass** (`HoloFrame` and `HoloDialog` with `tone="noche"`, in
-  `holo.tsx`): the same window as always, in a very dark, almost opaque blue, with white text, a blue glow falling
-  from the top and the office's blue as the accent. It is dark on purpose: over the daytime office, a light glass (a
-  translucent lilac one was tried) washed out the texts and the cards. The content does not change: the hologram
-  colours come from variables (`--holo-line`…, with the usual cyan if nobody sets them) and this frame sets them
-  (`NIGHT`); the deck cards take their background from `--carta-fondo`, dark, so each card's colour stands out.
+- **The game's windows** (an agent's card, the board, the diary, observability, the chat, the requests, the level
+  end, each agent's console) are shown in **midnight glass** (`HoloFrame` and `HoloDialog`, in `holo.tsx`): a very
+  dark, almost opaque blue, with white text, a blue glow falling from the top and the office's blue as the accent
+  (they used to be black glass with cyan). They are dark on purpose: over the daytime office, a light glass (a
+  translucent lilac one was tried on the card) washed out the texts and the cards. The colours come from variables
+  (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
+  `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
+  `mobile/app/src/office/holo.tsx`).
 - **The verification rack** is still a rack, with its LEDs and its status bar (`drawRack`), now as white cabinets with
   a dark glass door. The **bookshelf** stays as decoration: a low unit against the left wall, under the screens.
 - **The vacuum and the drone** have their bright version too (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,

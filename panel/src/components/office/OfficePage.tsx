@@ -943,7 +943,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
               const waiting = frontTask.waitingFor ?? [];
               const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : waiting.length ? tr("Espera a otro frente") : tr("Se puede empezar");
               // (los mismos colores que los cubos de la vereda: hecho, en curso, esperando, listo para empezar)
-              const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#7cc4ff" : waiting.length ? "#ffc66b" : "#3ee6f0";
+              const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#7cc4ff" : waiting.length ? "#ffc66b" : "#6ea0ff";
               const who = frontTask.claim?.floor ?? frontTask.assignedTo ?? null;
               const canLaunch = frontTask.status === "todo" && !waiting.length && !project.boardOffline;
               const mineRun = frontTask.status === "doing" && frontTask.claim?.run && frontTask.claim.floor === project.myFloor ? frontTask.claim.run : null;
@@ -958,7 +958,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                 <div className="flex flex-col gap-4 p-5 pr-12">
                   <header className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="oficina-holo-glow rounded px-2 py-0.5 font-mono text-meta font-semibold tracking-widest" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(62,230,240,0.1)", color: "#3ee6f0" }}>
+                      <span className="oficina-holo-glow rounded px-2 py-0.5 font-mono text-meta font-semibold tracking-widest" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(110,160,255,0.1)", color: "#6ea0ff" }}>
                         {frontTask.id}
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta font-medium" style={{ border: `1px solid ${stateColor}66`, background: `${stateColor}14`, color: stateColor }}>
@@ -1022,22 +1022,22 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                         onClick={launchOpenFront}
                         title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
                         className="oficina-holo-glow inline-flex h-control items-center gap-1.5 rounded px-4 text-[13px] font-semibold tracking-wide transition-[filter,transform] hover:brightness-125 active:scale-[0.98]"
-                        style={{ border: "1px solid #3ee6f0", background: "linear-gradient(180deg, rgba(62,230,240,0.28), rgba(62,230,240,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(62,230,240,.45), inset 0 0 12px rgba(62,230,240,.2)" }}
+                        style={{ border: "1px solid #6ea0ff", background: "linear-gradient(180deg, rgba(110,160,255,0.28), rgba(110,160,255,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(110,160,255,.45), inset 0 0 12px rgba(110,160,255,.2)" }}
                       >
                         <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
                       </button>
                     ) : null}
                     {canLaunch ? (
-                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className={link} style={{ color: "#3ee6f0" }} title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
+                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className={link} style={{ color: "#6ea0ff" }} title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
                         {tr("Con más detalle…")}
                       </Link>
                     ) : null}
                     {mineRun ? (
-                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded px-3 text-[13px] font-medium hover:brightness-125" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(62,230,240,0.1)", color: HOLO.text }}>
+                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded px-3 text-[13px] font-medium hover:brightness-125" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(110,160,255,0.1)", color: HOLO.text }}>
                         {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
                       </Link>
                     ) : null}
-                    <Link href="/floors#trabajo-del-proyecto" className={link} style={{ color: "#3ee6f0" }}>
+                    <Link href="/floors#trabajo-del-proyecto" className={link} style={{ color: "#6ea0ff" }}>
                       {tr("Ver en el tablero del proyecto")}
                     </Link>
                   </div>
@@ -1071,7 +1071,7 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
     </DialogTitle>
   );
   const go = sessionHref ? (
-    <Link href={sessionHref} className="inline-flex items-center gap-1 text-meta hover:underline" style={{ color: "#3ee6f0" }}>
+    <Link href={sessionHref} className="inline-flex items-center gap-1 text-meta hover:underline" style={{ color: "#6ea0ff" }}>
       {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
     </Link>
   ) : null;
