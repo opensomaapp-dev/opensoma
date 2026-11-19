@@ -99,7 +99,7 @@ export function HoloFrame({
         color: HOLO.text,
         border: `1px solid ${HOLO.line}`,
         background: glass
-          ? "linear-gradient(160deg, rgba(6, 14, 20, 0.5), rgba(2, 5, 10, 0.55) 55%, rgba(10, 6, 18, 0.5))"
+          ? "linear-gradient(160deg, rgba(6, 14, 20, 0.62), rgba(2, 5, 10, 0.66) 55%, rgba(10, 6, 18, 0.62))"
           : "linear-gradient(160deg, rgba(6, 14, 20, 0.94), rgba(2, 5, 10, 0.96) 55%, rgba(10, 6, 18, 0.94))",
         boxShadow: "0 0 28px rgba(62,230,240,.3), 0 0 80px rgba(62,230,240,.1), inset 0 0 50px rgba(62,230,240,.07)",
         backdropFilter: glass ? "blur(2px)" : "blur(8px)",

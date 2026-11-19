@@ -240,7 +240,7 @@ export function Terminal({
         <circle ref={glow} r="9" fill="#0c86ad" fillOpacity="0.32" />
         <circle ref={glow2} r="3.5" fill="#e8fdff" fillOpacity="0.8" className="oficina-term-pulse" />
       </svg>
-      <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H }}>
+      <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H, ...WHITE_TEXT }}>
         <HoloFrame className="h-full" glass>
           <style>{CSS}</style>
           <div className="relative z-20 flex items-center gap-2 px-2.5 py-1.5" style={{ borderBottom: `1px solid ${HOLO.soft}` }}>
@@ -287,7 +287,7 @@ export function Terminal({
               const last = i === lines.length - 1;
               return (
                 <div key={`${i}-${l.text.length}`} className={last ? "oficina-holo-item flex gap-1.5" : "flex gap-1.5"}>
-                  <span className="shrink-0 tabular-nums opacity-45">{hour(l.at)}</span>
+                  <span className="shrink-0 tabular-nums opacity-75">{hour(l.at)}</span>
                   <span className="shrink-0" style={{ color: m.color }}>
                     {m.mark}
                   </span>
@@ -306,6 +306,10 @@ export function Terminal({
     </>
   );
 }
+
+// La consola es de vidrio y deja ver la oficina, que es blanca: las letras van blancas (con el cian apagado de las
+// otras ventanas quedaban opacas, sin contraste)
+const WHITE_TEXT = { "--holo-text": "#ffffff", "--holo-muted": "rgba(255, 255, 255, 0.94)" } as React.CSSProperties;
 
 const CSS = `
 @keyframes oficina-term-blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
