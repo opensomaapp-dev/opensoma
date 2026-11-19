@@ -60,7 +60,7 @@ export function Observabilidad({
               onPress={() => setTab(t.id)}
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === t.id }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: tab === t.id ? 'rgba(62,230,240,0.16)' : 'transparent' }}>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: tab === t.id ? 'rgba(47,111,237,0.16)' : 'transparent' }}>
               <Ionicons name={t.icon} size={13} color={HOLO.text} style={{ opacity: tab === t.id ? 1 : 0.7 }} />
               <T style={{ color: HOLO.text, fontSize: 12, fontWeight: tab === t.id ? '800' : '400', opacity: tab === t.id ? 1 : 0.7 }}>{t.label}</T>
             </Pressable>
@@ -86,7 +86,7 @@ function Consumo({ snap, stats, avatars }: { snap: OfficeSnap; stats: OfficeStat
   return (
     <>
       {snap.alert ? (
-        <View style={{ borderWidth: 1, borderColor: '#ff7a7a', backgroundColor: 'rgba(255,90,90,0.1)', borderRadius: 10, padding: 10 }}>
+        <View style={{ borderWidth: 1, borderColor: '#d64545', backgroundColor: 'rgba(255,90,90,0.1)', borderRadius: 10, padding: 10 }}>
           <T style={{ color: '#ffd0d0' }}>{snap.alert}</T>
         </View>
       ) : null}
@@ -109,11 +109,11 @@ function Consumo({ snap, stats, avatars }: { snap: OfficeSnap; stats: OfficeStat
               <Agent key="a" avatars={avatars} role={r.role} />,
               <Bar key="b" value={r.tokens} max={maxRole} label={compact(r.tokens)} />,
               <Num key="c">{r.steps}</Num>,
-              <Num key="d" color={r.failed ? '#ff7a7a' : undefined}>
+              <Num key="d" color={r.failed ? '#d64545' : undefined}>
                 {r.failed}
               </Num>,
               <Num key="e">{r.avgMs === null ? '—' : duration(r.avgMs)}</Num>,
-              <Num key="f" color={r.rework ? '#f6c945' : undefined}>
+              <Num key="f" color={r.rework ? '#b7791f' : undefined}>
                 {r.rework}
               </Num>,
             ],
@@ -158,7 +158,7 @@ function Tareas({ snap, stats, onOpenTask }: { snap: OfficeSnap; stats: OfficeSt
               onPress: () => onOpenTask(t.task),
               cells: [
                 <View key="a">
-                  <T style={{ color: '#7cc4ff', fontFamily: 'monospace', fontSize: 11 }}>{t.task}</T>
+                  <T style={{ color: '#1d74d6', fontFamily: 'monospace', fontSize: 11 }}>{t.task}</T>
                   <T style={{ color: HOLO.text, fontSize: 13 }} numberOfLines={1}>
                     {t.title ?? snap.taskInfo[t.task]?.title ?? ''}
                   </T>
@@ -166,13 +166,13 @@ function Tareas({ snap, stats, onOpenTask }: { snap: OfficeSnap; stats: OfficeSt
                 <Bar key="b" value={t.tokens} max={max} label={compact(t.tokens)} color={t.done ? '#3fb67a' : t.failed ? '#e0644f' : '#5fb3ff'} />,
                 <Num key="c">{duration(t.durationMs)}</Num>,
                 <Num key="d">{t.steps}</Num>,
-                <Num key="e" color={t.rework ? '#f6c945' : undefined}>
+                <Num key="e" color={t.rework ? '#b7791f' : undefined}>
                   {t.rework}
                 </Num>,
-                <Num key="f" color={t.failed ? '#ff7a7a' : undefined}>
+                <Num key="f" color={t.failed ? '#d64545' : undefined}>
                   {t.failed}
                 </Num>,
-                <Num key="g" color={t.done ? '#8be0a4' : HOLO.muted}>
+                <Num key="g" color={t.done ? '#1f9d57' : HOLO.muted}>
                   {t.done ? 'Hecha' : 'En camino'}
                 </Num>,
               ],
@@ -196,7 +196,7 @@ function Calidad({ snap, stats, avatars }: { snap: OfficeSnap; stats: OfficeStat
       </Cards>
       <Section title="Errores y retrabajo por agente">
         {roles.length === 0 ? (
-          <T style={{ color: '#8be0a4' }}>Ningún agente tuvo errores ni tuvo que rehacer pasos.</T>
+          <T style={{ color: '#1f9d57' }}>Ningún agente tuvo errores ni tuvo que rehacer pasos.</T>
         ) : (
           <Table
             head={['Agente', 'Pasos', 'Errores', 'Retrabajo']}
@@ -206,10 +206,10 @@ function Calidad({ snap, stats, avatars }: { snap: OfficeSnap; stats: OfficeStat
               cells: [
                 <Agent key="a" avatars={avatars} role={r.role} />,
                 <Num key="b">{r.steps}</Num>,
-                <Num key="c" color={r.failed ? '#ff7a7a' : undefined}>
+                <Num key="c" color={r.failed ? '#d64545' : undefined}>
                   {r.failed}
                 </Num>,
-                <Num key="d" color={r.rework ? '#f6c945' : undefined}>
+                <Num key="d" color={r.rework ? '#b7791f' : undefined}>
                   {r.rework}
                 </Num>,
               ],
@@ -305,7 +305,7 @@ function Table({ head, widths, rows }: { head: string[]; widths: number[]; rows:
             ))}
           </View>
           {rows.map((r) => (
-            <Pressable key={r.key} onPress={r.onPress} disabled={!r.onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(62,230,240,0.1)', backgroundColor: pressed ? 'rgba(62,230,240,0.08)' : 'transparent' })}>
+            <Pressable key={r.key} onPress={r.onPress} disabled={!r.onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(47,111,237,0.1)', backgroundColor: pressed ? 'rgba(47,111,237,0.08)' : 'transparent' })}>
               {r.cells.map((c, i) => (
                 <View key={i} style={{ width: widths[i], paddingHorizontal: 10, paddingVertical: 6 }}>
                   {c}
@@ -323,7 +323,7 @@ function Table({ head, widths, rows }: { head: string[]; widths: number[]; rows:
 function Bar({ value, max, label, color = HOLO.cyan }: { value: number; max: number; label: string; color?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(62,230,240,0.1)', overflow: 'hidden' }}>
+      <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(47,111,237,0.1)', overflow: 'hidden' }}>
         <View style={{ width: `${Math.max(2, (value / max) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: color }} />
       </View>
       <T style={{ color: HOLO.text, fontSize: 12, width: 48, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{label}</T>
@@ -339,7 +339,7 @@ function Growth({ values }: { values: number[] }) {
     <HoloBox>
       <View style={{ height: 120, flexDirection: 'row', alignItems: 'flex-end', gap: 3 }} accessibilityLabel={`Tokens acumulados: ${compact(values.at(-1) ?? 0)}`}>
         {values.map((v, i) => (
-          <LinearGradient key={i} colors={['#3ee6f0', 'rgba(62,230,240,0.15)']} style={{ flex: 1, height: `${Math.max(2, (v / max) * 100)}%`, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />
+          <LinearGradient key={i} colors={['#2f6fed', 'rgba(47,111,237,0.15)']} style={{ flex: 1, height: `${Math.max(2, (v / max) * 100)}%`, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} />
         ))}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

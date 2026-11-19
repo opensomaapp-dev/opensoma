@@ -17,7 +17,7 @@ import { tr } from "@/i18n/text";
  * Sesión frenada: qué pasó, dónde (rol o tareas) y cómo destrabarla sin perder lo hecho. Las acciones salen del
  * diagnóstico del motor (src/run/recovery.mjs), así valen igual para cualquier área de trabajo.
  */
-export function RecoveryPanel({ state, roles, onDone }: { state: RunState; roles: RoleLive[]; onDone: () => void }) {
+export function RecoveryPanel({ state, roles, onDone }: { state: RunState; roles: RoleLive[]; onDone: (wait?: boolean) => void }) {
   const q = useQuery({
     queryKey: ["run-recovery", state.id, state.status, state.updatedAt],
     queryFn: () => getRecovery(state.id),
@@ -30,7 +30,7 @@ export function RecoveryPanel({ state, roles, onDone }: { state: RunState; roles
   return <Panel r={r} state={state} roles={roles} onDone={onDone} />;
 }
 
-function Panel({ r, state, roles, onDone }: { r: Recovery; state: RunState; roles: RoleLive[]; onDone: () => void }) {
+function Panel({ r, state, roles, onDone }: { r: Recovery; state: RunState; roles: RoleLive[]; onDone: (wait?: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState<{ task: string | null } | null>(null);
   const [text, setText] = useState("");
@@ -46,10 +46,16 @@ function Panel({ r, state, roles, onDone }: { r: Recovery; state: RunState; role
       toast.success(ok);
       setGuide(null);
       setText("");
-      setTimeout(onDone, 800);
+      // ¿Lo que elegiste pone a la sesión a trabajar? Entonces la pantalla queda bloqueada hasta que arranca
+      // (`onDone(true)`): el equipo tarda unos segundos, y en ese rato se podía retomar dos veces. Los botones siguen
+      // apagados hasta ese momento, sin hueco para un segundo toque
+      const waits = body.action === "resume" || (body.action === "guide" && (body.resume || body.rerun));
+      setTimeout(() => {
+        onDone(waits);
+        setBusy(false);
+      }, 800);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
       setBusy(false);
     }
   }

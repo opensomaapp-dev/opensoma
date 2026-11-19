@@ -3,7 +3,7 @@
 // paralelo. Correr con: node --test "panel/src/lib/office/test/*.test.mjs"
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, createWorld, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
+import { applyEvent, createWorld, linkActor, lookShift, pendingLinks, setKitchen, shownStatus, sofaFront, sofaSeat, tick } from "../engine.ts";
 
 const world = () =>
   createWorld({
@@ -39,7 +39,7 @@ const withTask = (w, id = "TASK-1", role = "dev") => {
   return id;
 };
 
-test("F5: el robot va al pizarrón, la tarjeta pasa a «En curso» recién cuando la toca, y vuelve con el cubo", () => {
+test("F5: saca la carpeta de la tarea del archivador, va al pizarrón, la tarjeta pasa a «En curso» recién cuando la toca, y vuelve con la carpeta", () => {
   const w = world();
   const id = withTask(w);
   ev(w, { type: "task", task: id, status: "running" });
@@ -48,9 +48,12 @@ test("F5: el robot va al pizarrón, la tarjeta pasa a «En curso» recién cuand
   assert.equal(w.taskInfo[id].holder, "dev");
   // Mientras camina, la tarjeta se sigue viendo en «Por hacer»
   assert.equal(shownStatus(w, id), "pending");
+  // Primero saca la carpeta de la tarea del archivador; con ella va al pizarrón
   until(w, () => dev.carrying === id);
-  assert.equal(shownStatus(w, id), "running", "la tocó: ya está en curso");
+  assert.ok(w.cabinet && w.cabinet.by === "dev", "abrió un cajón del archivador");
+  assert.equal(shownStatus(w, id), "pending", "todavía no tocó la tarjeta");
   assert.equal(dev.carryKind, "task");
+  until(w, () => shownStatus(w, id) === "running");
   assert.ok(w.glow[id], "la tarjeta brilla al moverse");
   settleAll(w);
   assert.equal(dev.carrying, null, "dejó el cubo en su puesto");
@@ -252,8 +255,10 @@ test("aplicado de una (al abrir una sesión con historia): nada camina y las cop
   assert.equal(w.taskInfo["TASK-1"].returns, 1, "las vueltas se cuentan igual");
 });
 
-test("Café: con la sesión trabajando, Vos entra de tanto en tanto, pasa por la cafetera y se sienta en el sillón; si entregan una tarea, va al pizarrón desde ahí y vuelve", () => {
+test("Café: con la sesión trabajando, Vos entra de tanto en tanto a la cocina y se hace un café; si entregan una tarea, va al pizarrón desde ahí y vuelve", () => {
   const w = world();
+  // (su rato libre es en la cocina)
+  setKitchen(w, true);
   const id = withTask(w);
   ev(w, { type: "task", task: id, status: "running" });
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: id });
@@ -267,10 +272,10 @@ test("Café: con la sesión trabajando, Vos entra de tanto en tanto, pasa por la
   };
   go(() => w.boss.inside);
   assert.ok(w.t >= 40000, "no entra apenas empieza la sesión");
-  go(() => w.boss.cup);
   go(() => w.boss.lounge?.seated);
+  assert.ok(w.boss.cup, "se hizo un café");
   const seat = sofaSeat(w);
-  assert.ok(Math.abs(w.boss.x - seat.x) < 0.01 && Math.abs(w.boss.y - seat.y) < 0.01, "sentado en el sillón");
+  assert.ok(Math.abs(w.boss.x - seat.x) < 0.01 && Math.abs(w.boss.y - seat.y) < 0.01, "en su lugar de la cocina");
 
   // Un agente entrega la tarea: Vos se levanta desde el sillón (no vuelve a entrar por la puerta) y la lee
   settleAll(w);
@@ -278,7 +283,7 @@ test("Café: con la sesión trabajando, Vos entra de tanto en tanto, pasa por la
   ev(w, { type: "task", task: id, status: "done" });
   go(() => w.boss.busy);
   const front = sofaFront(w);
-  assert.ok(Math.hypot(w.boss.x - front.x, w.boss.y - front.y) < 1.5, "sale desde el sillón");
+  assert.ok(Math.hypot(w.boss.x - front.x, w.boss.y - front.y) < 1.5, "sale desde la cocina");
   assert.ok(w.boss.inside, "no salió de la oficina");
   go(() => w.boss.reading?.task === id);
   assert.ok(w.boss.cup, "con el café en la mano");
@@ -295,4 +300,140 @@ test("Café: si lo necesitan (una aprobación), entra a esperar, no a tomar caf�
   for (let t = 0; t < 120000; t += 50) tick(w, 50, () => 0);
   assert.ok(w.boss.inside, "entra porque lo necesitan");
   assert.equal(w.boss.lounge ?? null, null, "pero no a tomar café");
+});
+
+test("copias en paralelo: la consulta sale del puesto de la copia que tiene la tarea, y la tarea sigue con ella", () => {
+  const w = world();
+  withTask(w, "TASK-1");
+  withTask(w, "TASK-2");
+  ev(w, { type: "task", task: "TASK-1", status: "running" });
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" });
+  ev(w, { type: "task", task: "TASK-2", status: "running" });
+  ev(w, { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" });
+  const copy = actor(w, "dev·2");
+  settleAll(w);
+  // La copia (TASK-2) le consulta al líder: su paso termina y espera la respuesta en SU puesto
+  ev(w, { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true, outcome: "pregunta" });
+  ev(w, { type: "question", from: "dev", to: "lider", task: "TASK-2", text: "¿Qué nombre lleva?" });
+  const link = pendingLinks(w).find((l) => l.kind === "question");
+  assert.deepEqual([link.fromKey, link.toKey], ["dev·2", "lider"], "la consulta es de la copia, no del primer dev");
+  assert.equal(linkActor(w, link, "from").desk, copy.desk);
+  for (let t = 0; t < 6000; t += 50) tick(w, 50, () => 0.5);
+  assert.equal(copy.away, false, "espera la respuesta: no se desvanece");
+  // Le contestan y sigue con la tarea: la retoma la misma copia, en su puesto (antes la tomaba el primer dev libre)
+  ev(w, { type: "answer", from: "lider", to: "dev", task: "TASK-2", text: "clientes" });
+  ev(w, { type: "step_finished", step: 1, role: "dev", task: "TASK-1", ok: true });
+  ev(w, { type: "step_started", step: 3, role: "dev", tool: "codex", task: "TASK-2" });
+  assert.equal(w.actors.find((a) => a.step === 3).key, "dev·2");
+  // Una devolución de esa tarea también le llega a ella
+  ev(w, { type: "step_finished", step: 3, role: "dev", task: "TASK-2", ok: true });
+  ev(w, { type: "handoff", from: "revisor", to: "dev", task: "TASK-2", text: "falta un caso" });
+  assert.equal(pendingLinks(w).find((l) => l.kind === "return").toKey, "dev·2");
+});
+
+test("copias en paralelo: al abrir una sesión con historia, la devolución queda en el puesto del robot que corrige (pasó: el hilo iba a un puesto y el robot estaba en otro)", () => {
+  // Dos dev y dos tester en paralelo; el tester·2 devuelve TASK-2, que es de la copia dev·2
+  const history = [
+    { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" },
+    { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" },
+    { type: "step_finished", step: 1, role: "dev", task: "TASK-1", ok: true },
+    { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true },
+    { type: "step_started", step: 3, role: "tester", tool: "opencode", task: "TASK-1" },
+    { type: "step_started", step: 4, role: "tester", tool: "opencode", task: "TASK-2" },
+    { type: "step_finished", step: 4, role: "tester", task: "TASK-2", ok: true },
+    { type: "handoff", from: "tester", to: "dev", task: "TASK-2", text: "falla una prueba" },
+  ];
+  const w = world();
+  withTask(w, "TASK-1");
+  withTask(w, "TASK-2");
+  // Sin animar, como al abrir el juego con la sesión ya empezada: las copias se desvanecen al terminar su paso
+  for (const e of history) applyEvent(w, { at: at(), ...e }, { instant: true });
+  const link = pendingLinks(w).find((l) => l.kind === "return");
+  assert.deepEqual([link.fromKey, link.toKey], ["tester·2", "dev·2"], "es de las copias que trabajaron esa tarea, aunque ya no estén");
+  // Y si la corrige otro robot del rol (la copia quedó con otra tarea), el hilo se va con él
+  ev(w, { type: "step_started", step: 5, role: "dev", tool: "codex", task: "TASK-3" });
+  assert.equal(actor(w, "dev·2").step, null, "TASK-3 la toma el primero, que estaba libre");
+  actor(w, "dev·2").state = "work";
+  actor(w, "dev·2").task = "TASK-9";
+  w.taskInfo["TASK-2"].holder = null;
+  ev(w, { type: "step_started", step: 6, role: "dev", tool: "codex", task: "TASK-2" });
+  const fixer = w.actors.find((a) => a.step === 6);
+  assert.equal(link.toKey, fixer.key, "el hilo llega al puesto de quien corrige");
+  assert.equal(linkActor(w, link, "to").desk, fixer.desk);
+});
+
+test("le cambiás la herramienta a un agente: va al ascensor y vuelve con otro aspecto; con la del principio, vuelve a ser el de antes", () => {
+  const w = world();
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex" });
+  ev(w, { type: "step_finished", step: 1, role: "dev", ok: true });
+  settleAll(w);
+  const dev = actor(w, "dev");
+  assert.equal(lookShift(w, "dev"), 0);
+  ev(w, { type: "role_changed", role: "dev", tool: "claude-code", model: null });
+  assert.equal(dev.tool, "claude-code");
+  assert.ok(dev.plan.some((p) => p.kind === "beam") || dev.path.length, "sale hacia el ascensor");
+  assert.equal(lookShift(w, "dev"), 0, "hasta que no entra al ascensor sigue siendo el mismo");
+  settleAll(w);
+  assert.ok(lookShift(w, "dev") > 0, "volvió otro: otro modelo y otro color");
+  assert.equal(lookShift(w, "lider"), 0, "los demás no cambian");
+  // Volver a la del principio lo deja como era
+  ev(w, { type: "role_changed", role: "dev", tool: "codex", model: null });
+  settleAll(w);
+  assert.equal(lookShift(w, "dev"), 0);
+  // Al armar lo que ya pasó (sin animar) el cambio queda hecho de una
+  const w2 = world();
+  applyEvent(w2, { at: at(), type: "step_started", step: 1, role: "dev", tool: "codex" }, { instant: true });
+  applyEvent(w2, { at: at(), type: "role_changed", role: "dev", tool: "cursor", model: null }, { instant: true });
+  assert.ok(lookShift(w2, "dev") > 0);
+});
+
+test("F22: un pedido a otra oficina — Vos se lleva el pedido, el puesto dice que espera y de dónde llegó", () => {
+  const w = world();
+  withTask(w, "TASK-1");
+  ev(w, { type: "task", task: "TASK-1", status: "running" });
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" });
+  settleAll(w);
+  const dev = actor(w, "dev");
+  ev(w, { type: "office_request", request: "R-1", to: "PC-B", role: "dev", task: "TASK-1", text: "El catálogo de estados" });
+  assert.match(w.deskNote[dev.desk].text, /PC-B/);
+  assert.ok(w.boss.plan.some((p) => p.kind === "pick" && p.carry === "note"), "Vos va a buscar el pedido");
+  ev(w, { type: "office_waiting", request: "R-1", from: "PC-B", front: "P-3", role: "dev", task: "TASK-1" });
+  assert.match(w.deskNote[dev.desk].text, /P-3/);
+  assert.equal(w.deskNote[dev.desk].tone, "warn");
+  ev(w, { type: "office_answer", request: "R-1", from: "PC-B", front: "P-3", role: "dev", task: "TASK-1", text: "docs/estados.md" });
+  assert.equal(w.deskNote[dev.desk].tone, "ok");
+  assert.deepEqual(w.feed.slice(0, 3).map((f) => f.tone), ["ok", "warn", "info"], "queda en el diario");
+  // Al armar lo que ya pasó no camina nadie
+  const w2 = world();
+  applyEvent(w2, { at: at(), type: "office_request", request: "R-1", to: "PC-B", role: "dev", text: "algo" }, { instant: true });
+  assert.equal(w2.boss.plan.length, 0);
+});
+
+test("la sala no cambia de escena en medio de la sesión: con copias en paralelo sigue con la disposición con la que arrancó", () => {
+  // Un equipo de 11: una sala común. Con tres copias pasaría de 12 puestos, y antes ahí se rearmaba entera por zonas
+  const roles = ["lider", "arq", "d1", "d2", "d3", "d4", "d5", "d6", "tester", "revisor", "pub"].map((id) => ({ id, tool: "codex" }));
+  const w = createWorld({ id: "r1", order: "x", status: "running", roles, tasks: {}, stages: { plan: ["lider", "arq"], close: ["pub"], publish: [] } });
+  assert.equal(w.room.zones, undefined, "arranca sin zonas");
+  const before = { gx: w.room.gx, desks: w.desks.slice(0, 8).map((d) => [d.x, d.y]), board: w.room.board.x, door: w.room.door.x };
+  for (let i = 1; i <= 4; i++) {
+    ev(w, { type: "task", task: `TASK-${i}`, title: "t", status: "pending", role: "d1" });
+    ev(w, { type: "task", task: `TASK-${i}`, status: "running" });
+    ev(w, { type: "step_started", step: i, role: "d1", tool: "codex", task: `TASK-${i}` });
+  }
+  assert.ok(w.desks.length >= 14, `aparecieron copias (${w.desks.length} puestos)`);
+  assert.equal(w.room.zones, undefined, "sigue sin zonas");
+  assert.deepEqual({ gx: w.room.gx, desks: w.desks.slice(0, 8).map((d) => [d.x, d.y]), board: w.room.board.x, door: w.room.door.x }, before, "los puestos, el pizarrón y la puerta no se mueven");
+  assert.equal(w.room.chargers.length, w.desks.length, "cada puesto nuevo tiene su base de carga");
+  // Un equipo que ya arranca grande sigue yendo por zonas
+  const big = createWorld({ id: "r2", order: "x", status: "running", roles: Array.from({ length: 14 }, (_, i) => ({ id: `r${i}`, tool: "codex" })), tasks: {}, stages: { plan: ["r0"], close: ["r13"], publish: [] } });
+  assert.ok(big.room.zones?.length, "el equipo grande arranca por zonas");
+  // Un mundo guardado antes (sin la disposición): al sumar un puesto se queda con la sala que tenía
+  const old = createWorld({ id: "r3", order: "x", status: "running", roles, tasks: {} });
+  delete old.layout;
+  for (let i = 1; i <= 4; i++) {
+    ev(old, { type: "task", task: `TASK-${i}`, title: "t", status: "pending", role: "d1" });
+    ev(old, { type: "task", task: `TASK-${i}`, status: "running" });
+    ev(old, { type: "step_started", step: i, role: "d1", tool: "codex", task: `TASK-${i}` });
+  }
+  assert.equal(old.room.zones, undefined);
 });

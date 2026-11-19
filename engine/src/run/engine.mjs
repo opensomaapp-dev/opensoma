@@ -8,6 +8,7 @@ import { agentName } from "../team/render.mjs";
 import { assertCleanProject, chooseKind, createWorkspace } from "./workspace/index.mjs";
 import { listSpecs, setSpecStatus } from "../specs/store.mjs";
 import { runStep as defaultRunStep, usableTools } from "./runners.mjs";
+import { tokensOfLog } from "./observability.mjs";
 import { LOGIN_HINT, clearAuthFailure, detectAuthFailure, detectConfigFailure, detectUsageLimit, exhaustedTools, limitKey, markAuthFailure, markExhausted } from "./limits.mjs";
 import { FAILOVER_ORDER, TOOLS, isLocalModel, toolChain } from "../team/spec.mjs";
 import { BOARD_MCP, boardServer, createBoard as defaultCreateBoard, runLabel } from "./board.mjs";
@@ -269,7 +270,7 @@ const CONTAINER_TEXT = /\b(docker|podman|kubectl|minikube|helm|nerdctl)\b/i;
 const SANDBOXED_TOOLS = ["codex"];
 /** Lo que dice un agente cuando el sandbox le bloqueó algo (ej. "Permission denied al crear .git/index.lock"). */
 const SANDBOX_BLOCK_TEXT =
-  /sandbox|index\.lock|cannot connect to the docker daemon|docker daemon|dockerDesktopLinuxEngine|docker_engine|npipe|permission denied|access (is )?denied|operation not permitted|\bEPERM\b|\bEACCES\b|signal pipe|solo lectura de \.git|no (tengo|tiene) acceso a docker/i;
+  /sandbox|index\.lock|cannot connect to the docker daemon|docker daemon|dockerDesktopLinuxEngine|docker_engine|npipe|permission denied|access (is )?denied|operation not permitted|\bEPERM\b|\bEACCES\b|signal pipe|solo lectura de \.git|no (tengo|tiene) acceso a docker|AccessDeniedException|fall[óo] al descargar|no (pude|pudo|se pudo) descargar|could not (download|resolve|transfer)|writing outside of the project/i;
 
 /**
  * El agente terminó "bien", pero contando que el sandbox no le dejó llegar a Docker. Pasó con el equipo de QA de
@@ -343,7 +344,7 @@ export function createEngine(projectRootIn, deps = {}) {
     return p;
   };
 
-  function newRun(order, { id, spec, team: teamName = null, from = null } = {}) {
+  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null } = {}) {
     assertNoOtherActiveRun(projectRoot, null, "empezar otra");
     const team = loadTeam(projectRoot, teamName);
     const versioning = chooseKind(projectRoot, team.versioning ?? null);
@@ -362,19 +363,33 @@ export function createEngine(projectRootIn, deps = {}) {
       throw new Error(`El rol ${plan.taskRole} consume "tasks" pero ningún rol de planificación las produce`);
     }
     const runId = id ?? `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
-    const baseBranch = ws.currentRef();
-    // Sin elegir: si la carpeta quedó en la rama de otra sesión, esta continúa ese trabajo (se dice, no pasa a escondidas)
-    if (!prev && versioning === "git") {
-      const m = String(baseBranch ?? "").match(RUN_BRANCH);
-      if (m && existsSync(statePath(projectRoot, m[1]))) prev = loadRun(projectRoot, m[1]);
-    }
     // project (por defecto): el equipo escribe en la carpeta del proyecto.
     // worktrees (opcional, solo git): cada tarea en una copia aislada.
     const mode = team.workspace ?? "project";
-    if (mode === "worktrees" && !ws.supportsCopies) throw new Error('workspace: worktrees necesita git (versioning: git); sin git el equipo trabaja en la carpeta del proyecto.');
     // Con git, la corrida trabaja en su propia rama, en la misma carpeta (main queda intacta)
     const runBranch = versioning === "git" && mode === "project" && team.runBranch !== false ? `${RUN_BRANCH_PREFIX}${runId}` : null;
-    if (runBranch) ws.startBranch(runBranch);
+    // La sesión de un frente del proyecto (el tablero que comparten las PCs) arranca de lo último de la rama principal
+    // del repositorio: lo que ya entregaron las otras PCs. No de donde quedó parada esta carpeta (la rama de la sesión
+    // anterior): así nadie tiene que cambiar de rama ni traer nada a mano entre un frente y el siguiente.
+    let fresh = null;
+    if (projectTask && !prev && runBranch) {
+      try {
+        fresh = ws.freshBase();
+        if (fresh) ws.startBranchFrom(runBranch, fresh.ref);
+      } catch (err) {
+        fresh = null;
+        log(`! no se pudo partir de lo último de la rama principal del repositorio: se sigue desde donde está la carpeta (${String(err.message).split("\n").slice(-1)[0]})`);
+      }
+      if (fresh) log(`· parte de lo último de ${fresh.ref}`);
+    }
+    const baseBranch = fresh ? fresh.branch : ws.currentRef();
+    // Sin elegir: si la carpeta quedó en la rama de otra sesión, esta continúa ese trabajo (se dice, no pasa a escondidas)
+    if (!prev && !fresh && versioning === "git") {
+      const m = String(baseBranch ?? "").match(RUN_BRANCH);
+      if (m && existsSync(statePath(projectRoot, m[1]))) prev = loadRun(projectRoot, m[1]);
+    }
+    if (mode === "worktrees" && !ws.supportsCopies) throw new Error('workspace: worktrees necesita git (versioning: git); sin git el equipo trabaja en la carpeta del proyecto.');
+    if (runBranch && !fresh) ws.startBranch(runBranch);
     // Compilados y cachés de dependencias que creen los agentes no entran en los commits de la sesión
     if (versioning === "git") ensureRunExcludes(projectRoot);
     // Lo que había sin guardar en la carpeta es el punto de partida de la corrida: opensoma lo guarda solo (en la rama
@@ -423,6 +438,8 @@ export function createEngine(projectRootIn, deps = {}) {
       team: team.name,
       // La sesión anterior que esta continúa (su trabajo es el punto de partida)
       continuesFrom: prev ? previousRunInfo(projectRoot, prev) : null,
+      // La tarea del tablero del proyecto (el compartido entre PCs) que esta sesión trabaja: al terminar, la da por hecha
+      projectTask: cleanProjectTask(projectTask),
       teamSnapshot: {
         roles: team.roles.map((r) => ({
           id: r.id,
@@ -460,7 +477,7 @@ export function createEngine(projectRootIn, deps = {}) {
       }
     }
     save(state);
-    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}) });
+    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
     if (state.prReview) emit(state, { type: "pr_review_loaded", prs: state.prReview.prs, pending: state.prReview.pending, file: state.prReview.file, errors: state.prReview.errors });
     return state;
   }
@@ -483,6 +500,13 @@ export function createEngine(projectRootIn, deps = {}) {
       appendFileSync(p, `${JSON.stringify({ at: new Date().toISOString(), ...event })}\n`);
     } catch {
       /* el panel es informativo: nunca corta la corrida */
+    }
+    // Quien lanzó el motor puede enterarse de lo que pasa (el ejecutor avisa al tablero del proyecto que una sesión
+    // se quedó sin cupo: el motor no puede, porque el tablero compartido usa el relevo y el relevo usa el motor)
+    try {
+      deps.onEvent?.(state, event);
+    } catch {
+      /* informativo */
     }
   }
 
@@ -556,6 +580,31 @@ export function createEngine(projectRootIn, deps = {}) {
     // Sin tope en dólares: con planes (Claude Pro, ChatGPT Plus…) el "costo" que informan algunas herramientas es un
     // equivalente que no se paga, y frenaba sesiones por plata que nadie gasta. El freno es max_steps (pasos) y el
     // límite de cada plan. limits.max_cost_usd se sigue aceptando en el team.yaml, pero no se usa.
+    // El tope que sí frena es el que una persona le puso al frente del proyecto que trabaja esta sesión (o a su PC),
+    // en el tablero compartido: es explícito y de esa tarea, no un número del equipo.
+    const cap = state.projectTask?.budgetUsd;
+    if (cap && state.costUsd >= cap) {
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de gasto de ${state.projectTask.id} (USD ${cap.toFixed(2)}; la sesión lleva USD ${state.costUsd.toFixed(2)}): subí el tope en el tablero del proyecto y retomá, o dala por terminada`,
+        budget: true,
+      };
+    }
+    // El tope en tokens: es el que vale para todas las herramientas (casi ninguna informa cuánto costó en dólares,
+    // pero casi todas informan cuánto usaron)
+    const capTokens = state.projectTask?.budgetTokens;
+    if (capTokens && (state.tokens ?? 0) >= capTokens) {
+      const n = (v) => Math.round(v).toLocaleString("es-AR");
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de consumo de ${state.projectTask.id} (${n(capTokens)} tokens; la sesión lleva ${n(state.tokens ?? 0)}): subí el tope en el tablero del proyecto y retomá, o dala por terminada`,
+        budget: true,
+      };
+    }
     const maxSteps = team.limits.maxSteps ?? 150;
     if (state.steps.length >= maxSteps) {
       return {
@@ -612,6 +661,8 @@ export function createEngine(projectRootIn, deps = {}) {
     let lastHung = null;
     // Herramientas que fallaron con un error que no se arregla reintentando (ej. su modelo no acepta herramientas)
     const broken = new Set();
+    // Herramientas que se dieron por bloqueadas en este paso: a la primera, lo intenta otra (ver más abajo)
+    const blockedOn = new Set();
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -686,14 +737,43 @@ export function createEngine(projectRootIn, deps = {}) {
       // Red de seguridad: el agente se frenó porque el sandbox de su herramienta no le dejó hacer algo (Docker, .git,
       // la red). No es un bloqueo del trabajo: otra herramienta del rol, sin ese sandbox, puede seguir.
       const sandboxed = res.ok && res.result === RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && SANDBOX_BLOCK_TEXT.test(res.text ?? "");
+      // Si el rol escribe y todavía corría encerrado: se repite el paso con la misma herramienta **sin sandbox** (como
+      // los roles que usan contenedores). Pasó con Maven: el sandbox de Codex no lo dejó guardar una dependencia nueva
+      // en la carpeta de descargas de la persona, y la tarea quedaba trabada sin que el trabajo tuviera nada malo.
+      if (sandboxed && role.access === "write" && !state.hostAccess?.[role.id] && !needsHostAccess(team, role)) {
+        state.hostAccess = { ...(state.hostAccess ?? {}), [role.id]: true };
+        save(state);
+        const line = String(res.text).split(/\r?\n/).find((l) => SANDBOX_BLOCK_TEXT.test(l))?.trim().slice(0, 240) ?? "";
+        emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `su sandbox no le dejó seguir (se repite sin sandbox): ${line}`, next: tool });
+        log(`⚠ ${tool}: su sandbox no le dejó seguir → ${role.id} sigue sin sandbox y se repite el paso`);
+        continue;
+      }
       if (sandboxed) {
         broken.add(tool);
+        blockedOn.add(tool);
         state.slowTools = { ...(state.slowTools ?? {}), [role.id]: [...new Set([...(state.slowTools?.[role.id] ?? []), tool])] };
         const next = usable.find((t) => t !== tool && !broken.has(t) && !SANDBOXED_TOOLS.includes(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool}: su sandbox no le dejó seguir`);
         const line = String(res.text).split(/\r?\n/).find((l) => SANDBOX_BLOCK_TEXT.test(l))?.trim().slice(0, 240) ?? "";
         emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `su sandbox no le dejó seguir: ${line}`, next });
         log(`⚠ ${tool}: su sandbox no le dejó seguir${next ? ` → sigue ${next}` : ""}`);
         if (next) continue;
+        return res;
+      }
+      // **Un «bloqueado» no se acepta de una sola herramienta.** Muchas veces lo que frena es el entorno de esa
+      // herramienta (su sandbox, un permiso, algo que no le dejaron bajar) y no el trabajo: antes de dejar la tarea
+      // trabada, lo intenta otra herramienta del rol (o una que venga andando en la sesión). Si esa también se da por
+      // bloqueada, ahí sí queda trabada: es algo que tiene que resolver la persona (ej. Docker apagado).
+      if (res.ok && res.result === RESULT_BLOCKED && blockedOn.size < 1) {
+        blockedOn.add(tool);
+        broken.add(tool);
+        const next = usable.find((t) => t !== tool && !broken.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} se dio por bloqueado`);
+        if (next) {
+          // Lo último que contó antes de la línea de resultado: suele ser el porqué
+          const line = (cleanText(res.text).split(/\r?\n/).filter((l) => l.trim()).pop() ?? "").trim().slice(0, 240);
+          emit(state, { type: "tool_failed", tool, model: modelFor(tool), role: role.id, task: taskId ?? null, message: `se dio por bloqueado; lo intenta otra herramienta: ${line}`, next });
+          log(`⚠ ${tool} se dio por bloqueado → lo intenta ${next}`);
+          continue;
+        }
         return res;
       }
       if (res.idle || res.timedOut) {
@@ -833,10 +913,14 @@ export function createEngine(projectRootIn, deps = {}) {
       });
       const result = res.ok ? parseResult(res.text, outcomesFor(team, role.id)) ?? RESULT_OK : null;
       state.costUsd += res.costUsd ?? 0;
+      // Los tokens del paso, de su salida: la medida que sirve para todas las herramientas
+      const tokens = tokensOfLog(tool, join(stepDir, "output.log"));
+      state.tokens = (state.tokens ?? 0) + tokens;
       state.steps.push({
         n,
         role: role.id,
         tool,
+        tokens,
         // Con qué modelo: el rescate reusa el que anduvo bien en la sesión
         model: model ?? null,
         credits: res.credits ?? null,
@@ -979,7 +1063,10 @@ ${got.answer}` }];
       emit(state, { type: "person_question", id: q.id, from: role.id, task: taskId ?? null, text: q.question.slice(0, 2000) });
       log(`❓ ${role.id} le pregunta a la persona (${q.id}): ${firstLine(q.question)}`);
     }
-    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" });
+    // Mientras espera: si la persona se lo pidió a otra oficina, la respuesta llega por el tablero del proyecto
+    // (`board/requests.mjs`). Se carga recién acá: ese módulo importa este.
+    const { watchRequests } = await import("../board/requests.mjs");
+    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running", tick: watchRequests(projectRoot, state.id) });
     if (!got) return null;
     markUsed(projectRoot, state.id, q.id);
     emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
@@ -2554,6 +2641,100 @@ function appendEvent(state, event) {
   } catch {
     /* informativo */
   }
+}
+
+const PERSON_ACTIONS = ["start", "approve", "reject", "resume", "stop", "guide", "skip", "role", "changes", "answer", "takeover", "return", "delete", "publish", "bring"];
+// Un texto chico que viene de un encabezado: sin caracteres de control y con tope
+const shortText = (v, max) => {
+  const s = String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  return s || null;
+};
+
+/**
+ * Quién pide algo, tal como lo arma el panel desde el pedido (`panel/src/lib/who.ts`): por dónde llegó, desde qué
+ * celular, con qué cuenta de opensoma y en qué PC. Se guarda lo justo y saneado: viene de encabezados.
+ * @param {unknown} by
+ * @returns {{ via: "panel"|"celular"|"pc", device: string|null, deviceName: string|null, account: string|null, floor: string|null, fromFloor?: string }}
+ *   `via: "pc"`: lo pidió otra PC (de la cuenta o de la organización); `fromFloor`: cuál
+ */
+export function personBy(by) {
+  const b = by && typeof by === "object" ? by : {};
+  const fromFloor = b.via === "pc" ? shortText(b.fromFloor, 80) : null;
+  return {
+    via: b.via === "celular" ? "celular" : b.via === "pc" ? "pc" : "panel",
+    ...(fromFloor ? { fromFloor } : {}),
+    device: shortText(b.device, 80),
+    deviceName: shortText(b.deviceName, 80),
+    account: shortText(b.account, 200),
+    floor: shortText(b.floor, 80),
+  };
+}
+
+/**
+ * La tarea del tablero del proyecto que trabaja una sesión, tal como la manda el panel al lanzarla: su id, su título y
+ * quién la tomó (la PC y la cuenta: con ese nombre se la da por terminada). Saneada: llega por una variable de entorno.
+ * @param {unknown} v
+ * @returns {{ id: string, title: string|null, by: { account: string|null, floor: string|null }, doneAt: string|null, error: string|null }|null}
+ */
+export function cleanProjectTask(v) {
+  if (!v || typeof v !== "object" || !/^P-\d{1,6}$/.test(String(v.id))) return null;
+  // `budgetUsd` y `budgetTokens`: lo que le queda para gastar a esta sesión (el tope del frente o de su PC, menos lo
+  // ya gastado), en dólares y en tokens
+  const budget = Number(v.budgetUsd);
+  const tokens = Number(v.budgetTokens);
+  return {
+    id: String(v.id),
+    title: shortText(v.title, 200),
+    by: { account: shortText(v.by?.account, 200), floor: shortText(v.by?.floor, 80) },
+    budgetUsd: Number.isFinite(budget) && budget > 0 ? Math.round(budget * 100) / 100 : null,
+    budgetTokens: Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : null,
+    doneAt: null,
+    error: null,
+  };
+}
+
+/**
+ * Anota en la sesión cómo salió dar por terminada su tarea del proyecto (lo hace `run/project-task.mjs` al cerrar).
+ * @param {{ ok: boolean, error?: string|null }} result
+ */
+export function noteProjectTask(projectRoot, id, { ok, error = null }) {
+  const state = loadRun(projectRoot, id);
+  if (!state.projectTask) return;
+  state.projectTask.doneAt = ok ? new Date().toISOString() : null;
+  state.projectTask.error = ok ? null : shortText(error, 400);
+  save(state);
+  appendEvent(state, { type: "project_task", task: state.projectTask.id, title: state.projectTask.title, ok, ...(ok ? {} : { error: state.projectTask.error }) });
+}
+
+/**
+ * Deja en la sesión **quién** hizo algo (aprobó, rechazó, la detuvo, dio una indicación…). Las acciones de la persona
+ * llegan por caminos distintos (unas lanzan el ejecutor, otras escriben un archivo): en vez de pasar el autor por todos,
+ * el panel lo anota acá al recibir el pedido. Es el primer paso de «un proyecto, varias oficinas»: sin esto, con varias
+ * personas y PCs no se sabe quién decidió qué.
+ * @param {string} projectRoot
+ * @param {string} id  la sesión
+ * @param {string} action  una de PERSON_ACTIONS
+ * @param {unknown} by  ver `personBy`
+ * @param {Record<string, unknown>} [detail]  datos chicos de la acción (la tarea, el rol, la aprobación)
+ */
+export function recordPersonAction(projectRoot, id, action, by, detail = {}) {
+  if (!PERSON_ACTIONS.includes(action)) throw new Error(`Acción desconocida: ${action}`);
+  const extra = {};
+  for (const k of ["gate", "task", "role", "tool", "step"]) if (detail[k] !== undefined && detail[k] !== null) extra[k] = typeof detail[k] === "number" ? detail[k] : shortText(detail[k], 120);
+  appendEvent({ projectRoot, id }, { type: "person_action", action, by: personBy(by), ...extra });
+}
+
+/**
+ * Deja en una sesión un evento de un **pedido entre oficinas** (`board/requests.mjs`): que se pidió algo a otra
+ * oficina, que quedó en espera de un frente, o que llegó la respuesta. La Oficina lo muestra.
+ */
+export function recordOfficeEvent(projectRoot, id, event) {
+  if (!["office_request", "office_waiting", "office_answer"].includes(event?.type)) throw new Error(`Evento desconocido: ${event?.type}`);
+  const clean = { type: event.type };
+  for (const k of ["request", "from", "to", "front", "role", "task"]) if (event[k] !== undefined && event[k] !== null) clean[k] = shortText(event[k], 200);
+  if (event.text) clean.text = String(event.text).slice(0, 600);
+  if (event.auto !== undefined) clean.auto = Boolean(event.auto);
+  appendEvent({ projectRoot, id }, clean);
 }
 
 /** ¿Ese rol tiene un paso en curso? (por los eventos: arrancó y todavía no terminó) */

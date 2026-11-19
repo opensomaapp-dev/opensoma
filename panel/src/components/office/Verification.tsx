@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronRight, Clock, LoaderCircle, Server, XCircle } from
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Pager, usePaged } from "@/components/ui/pager";
 import type { OfficeWorld, Verif } from "@/lib/office/engine";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO, HOLO_BOX } from "./holo";
 import { duration } from "@/lib/office/stats";
 import { tr, intlLocale } from "@/i18n/text";
@@ -16,7 +16,7 @@ import { tr, intlLocale } from "@/i18n/text";
  * que devolvió cada una. Sale de `world.verifs` (lo arma el motor con `verify_started` y `verify`).
  */
 
-const OK = "#5ef2a0";
+const OK = "#16a34a";
 const BAD = "#ff6b7a";
 
 export function Verificacion({ world }: { world: OfficeWorld }) {
@@ -87,11 +87,11 @@ function Ahora({ world, v }: { world: OfficeWorld; v: Verif }) {
   }, []);
   const title = v.task ? world.taskInfo[v.task]?.title : null;
   return (
-    <div className="flex items-center gap-3 rounded-md p-3" style={{ ...HOLO_BOX, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(62,230,240,.18)" }}>
-      {v.by ? <RobotAvatar world={world} role={v.by} size={44} active /> : <LoaderCircle size={28} className="animate-spin" style={{ color: "#3ee6f0" }} aria-hidden />}
+    <div className="flex items-center gap-3 rounded-md p-3" style={{ ...HOLO_BOX, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(47, 111, 237,.18)" }}>
+      {v.by ? <AgentAvatar world={world} role={v.by} size={44} active /> : <LoaderCircle size={28} className="animate-spin" style={{ color: "#2f6fed" }} aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-ui font-semibold">
-          <LoaderCircle size={14} className="shrink-0 animate-spin" style={{ color: "#3ee6f0" }} aria-hidden />
+          <LoaderCircle size={14} className="shrink-0 animate-spin" style={{ color: "#2f6fed" }} aria-hidden />
           <span className="truncate">{v.task ? tr("Verificando {task}{v2}", { task: v.task, v2: title ? ` · ${title}` : "" }) : tr("Verificación final de la sesión")}</span>
         </p>
         <p className="mt-0.5 text-meta" style={{ color: HOLO.muted }}>
@@ -136,7 +136,7 @@ function Fila({ world, v, open }: { world: OfficeWorld; v: Verif; open: boolean 
 }
 
 function Estado({ ok, size }: { ok: boolean | null; size: number }) {
-  if (ok === null) return <LoaderCircle size={size} className="shrink-0 animate-spin" style={{ color: "#3ee6f0" }} aria-label={tr("Corriendo")} />;
+  if (ok === null) return <LoaderCircle size={size} className="shrink-0 animate-spin" style={{ color: "#2f6fed" }} aria-label={tr("Corriendo")} />;
   return ok ? <CheckCircle2 size={size} className="shrink-0" style={{ color: OK }} aria-label={tr("Pasó")} /> : <XCircle size={size} className="shrink-0" style={{ color: BAD }} aria-label={tr("Falló")} />;
 }
 

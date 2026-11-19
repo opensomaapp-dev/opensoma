@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { type Link, type Links, loadLinks, saveLinks, secure } from './link';
-import { request, unpair } from './api';
+import { type Link, type Links, loadLinks, saveLinks, secure, upgradeLink, withKeys } from './link';
+import { request, unpair, setLinkUpgrader } from './api';
 
 /** Proyecto que está mirando el celular. null = el que esté abierto en opensoma en ese momento. */
 export type Project = { id: string; nombre: string };
@@ -50,12 +50,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Record<string, Project>>({});
   const [adding, setAdding] = useState(false);
 
+  // Le pone claves a un vínculo (cifrado de punta a punta) y lo guarda. Primero se guardan las claves y después se
+  // sube la pública: si la app se cierra en el medio, el celular igual puede cifrar cuando la PC lo pida.
+  const upgrade = useCallback(async (old: Link): Promise<Link | null> => {
+    const keyed = withKeys(old);
+    const put = async (l: Link) => {
+      const cur = await loadLinks();
+      if (!cur.items.some((x) => x.pc === l.pc && x.token === l.token)) return false;
+      const next = { ...cur, items: cur.items.map((x) => (x.pc === l.pc && x.token === l.token ? l : x)) };
+      await saveLinks(next);
+      setLinksState(next);
+      return true;
+    };
+    if (keyed !== old && !(await put(keyed))) return null;
+    const done = await upgradeLink(keyed);
+    if (done !== keyed) await put(done);
+    return done;
+  }, []);
+
   useEffect(() => {
     (async () => {
       setProjects(await loadProjects());
-      setLinksState(await loadLinks());
+      const loaded = await loadLinks();
+      setLinksState(loaded);
+      // Los vínculos de antes del cifrado reciben sus claves por detrás (la app no espera por esto)
+      for (const l of loaded.items) if (!l.claves || !l.clavePc) void upgrade(l).catch(() => {});
     })();
-  }, []);
+  }, [upgrade]);
+
+  useEffect(() => {
+    setLinkUpgrader(upgrade);
+    return () => setLinkUpgrader(null);
+  }, [upgrade]);
 
   const link = links === undefined ? undefined : (links.items.find((l) => l.pc === links.activa) ?? links.items[0] ?? null);
   const project = link ? (projects[link.pc] ?? null) : null;

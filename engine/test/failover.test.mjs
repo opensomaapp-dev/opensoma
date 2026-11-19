@@ -422,7 +422,7 @@ test("Kiro sin cupo mensual con un texto que habla de 401: es plan agotado (un d
   assert.equal(LOGIN_HINT.codex, "codex login");
 });
 
-test("Codex se bloquea porque su sandbox no le deja usar Docker: el paso sigue con el respaldo, sin frenar la sesión", { skip: !hasBacklog && "backlog no instalado", timeout: 120000 }, async () => {
+test("Codex se bloquea porque su sandbox no le deja seguir: el paso se repite sin sandbox y, si sigue igual, pasa al respaldo", { skip: !hasBacklog && "backlog no instalado", timeout: 120000 }, async () => {
   const { root, cleanup } = setup();
   try {
     writeFileSync(join(root, "team.yaml"), TEAM.replace("  dev:\n    tool: claude-code", "  dev:\n    tool: codex\n    fallback: [claude-code]"));
@@ -443,12 +443,43 @@ test("Codex se bloquea porque su sandbox no le deja usar Docker: el paso sigue c
     const engine = createEngine(root, { runStep: fakeRunStep, availableTools: () => ({ "claude-code": "x", codex: "x" }) });
     const state = await engine.start("Levantar todo con Docker", { id: "s1" });
     assert.equal(state.status, "done", state.reason);
-    assert.deepEqual(used, ["tech-lead@claude-code", "dev@codex", "dev@claude-code"]);
+    // Primero la misma herramienta sin sandbox (el rol escribe); como sigue trabada, el respaldo
+    assert.deepEqual(used, ["tech-lead@claude-code", "dev@codex", "dev@codex", "dev@claude-code"]);
     const events = readFileSync(join(root, ".opensoma/runs/s1/events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    const ev = events.find((e) => e.type === "tool_failed");
+    const [again, ev] = events.filter((e) => e.type === "tool_failed");
+    assert.deepEqual([again.tool, again.next], ["codex", "codex"]);
+    assert.match(again.message, /se repite sin sandbox/);
     assert.equal(ev.tool, "codex");
     assert.equal(ev.next, "claude-code");
     assert.match(ev.message, /sandbox no le dejó seguir: .*Docker daemon/);
+  } finally {
+    cleanup();
+  }
+});
+
+// Sesión real (wa-banking-channel): Maven no pudo guardar una dependencia nueva en la carpeta de descargas de la persona
+// («AccessDeniedException» en `.m2/repository`): el dev contó que «falló al descargar Maven» y la tarea quedó trabada,
+// sin que el trabajo tuviera nada malo.
+test("Codex no puede bajar dependencias por su sandbox: el paso se repite sin sandbox y la tarea no queda trabada", { skip: !hasBacklog && "backlog no instalado", timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    writeFileSync(join(root, "team.yaml"), TEAM.replace("  dev:\n    tool: claude-code", "  dev:\n    tool: codex"));
+    const seen = [];
+    const fakeRunStep = async (step) => {
+      const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
+      if (step.roleId === "tech-lead") {
+        createBoard(root).createTask({ title: "Validadores", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      }
+      seen.push(Boolean(step.hostAccess));
+      if (!step.hostAccess) return { ok: true, text: "La verificación falló al descargar Maven, por lo que no pude verificar las pruebas.\nRESULTADO: bloqueado", costUsd: 0, durationMs: 1 };
+      writeFileSync(join(step.cwd, "Validador.java"), "class Validador {}\n");
+      return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+    };
+    const engine = createEngine(root, { runStep: fakeRunStep, availableTools: () => ({ "claude-code": "x", codex: "x" }) });
+    const state = await engine.start("Sumar los validadores", { id: "s1" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(seen, [false, true], "la segunda vez, sin sandbox");
   } finally {
     cleanup();
   }

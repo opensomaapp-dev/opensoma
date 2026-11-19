@@ -59,11 +59,12 @@ client is used (`OWN_CLIENTS`; id and secret in Keys).
 - Tokens in `<project>/.opensoma/oauth/<name>.json` (outside git); they are renewed on their own before each step.
 - **They are encrypted with the system store, like the keys** (`sealItems` / `unsealItems` in `secrets.mjs`): the
   access token, the refresh token, the client secret and the login verifier live in `sealed` (on Windows, your
-  user's DPAPI; on macOS and Linux, for now, the file with `600` permissions). What is not secret (which server it
+  user's DPAPI; on macOS and Linux, AES-256-GCM with the master key from the Keychain or the Secret Service, like the
+  keys; without a store, the file with `600` permissions). What is not secret (which server it
   is for, until when it is valid, whether it can be renewed) stays readable: knowing whether it is connected decrypts
   nothing. They used to be plain text, within reach of anyone opening the project folder, a copy or a zip. An older
   file is still read and gets encrypted the first time it is used (`readPrivate` reports `plain`).
-- **What it does not cover:** the encryption belongs to your Windows user, so a program running as you can decrypt
+- **What it does not cover:** the encryption belongs to your system user, so a program running as you can decrypt
   it, and the agent receives the current access token in its environment because it needs it to use the integration.
 - **Each agent gets only its own integrations' keys** (`lib/secret-scope.mjs`): the integrations' keys and logins
   reach the agent through its environment, and the engine used to load all of them on every step, so one role's agent
@@ -92,7 +93,9 @@ client is used (`OWN_CLIENTS`; id and secret in Keys).
 - `access: read-only` is translated to each tool's most restrictive option (see the table in [04](04-tool-adapters.md)).
 - Each step receives **only** the board + its role's MCP servers (`--strict-mcp-config` in Claude, the step's plugin in
   Cursor, `--additional-mcp-config` in Copilot…).
-- Budget: `limits.max_cost_usd` and `--max-budget-usd` in Claude; step cap `max_steps`.
+- Caps: the session's step cap (`limits.max_steps`) and, in a session launched from a front of the project's board,
+  the usage cap a person set on the front or on the PC (in tokens; in dollars the older ones). `limits.max_cost_usd`
+  is still accepted in the `team.yaml` but no longer stops anything.
 
 ## Processes on Windows
 
@@ -111,9 +114,20 @@ connects outward (without open ports). See [09](09-mobile-and-bridge.md).
 
 - **Each linked PC is a separate link:** the phone keeps one token per PC (encrypted in SecureStore). Unlinking a PC
   deletes only that token; linking the same PC again replaces the old token and deletes it in the bridge.
-- **Another PC of the account only watches:** it links as a viewer (its own token, encrypted in `movil.json`) and can
-  only ask for `GET` from the closed list. It is checked in three places: the watching opensoma, the bridge (PcHub) and
-  the answering opensoma. A PC does not link with itself or with a PC of another account.
+- **Another PC has its own closed list, shorter than the phone's** (`allowedRemote` in `desktop/lib/mobile.cjs`): it
+  links as a viewer (its own token, encrypted in `movil.json`), reads the same as the phone and, depending on the
+  **permission** of whoever asks (mirar, lanzar, aprobar, administrar: watch, launch, approve, manage), can approve,
+  ask for changes, answer questions, resume, stop, give a hint, skip a task and launch an order. The PC that receives
+  the request decides; the bridge only says who asks. Another PC of the same account can do everything on that list; a
+  member who is no longer in the organization, nothing. A PC does not link with itself, or with a PC that is not of
+  its account or its organization.
+- **End-to-end encryption** (`desktop/lib/e2e.cjs`, `mobile/app/src/lib/e2e.ts`): what the phone or another PC asks
+  for and what it is answered goes encrypted between the two ends; the bridge passes it without reading it and only
+  hands out public keys. Each device's key is pinned on the PC the first time; if the bridge later reports another
+  one, it is not answered. A device with a key cannot ask unencrypted, each request carries its time and is not
+  accepted twice. The notices (push) and the names of the PC and of the project are not encrypted.
 - **Which opensoma screen can ask for what (IPC):** Mobile's belongs to the project's panel (`fromPanel`). opensoma's home
-  (`ui/home.html`, `fromHome`) can only see the bridge's status and ask for the QR code: it does not unlink or change the
-  bridge or the account.
+  (`ui/home.html`, `fromHome`) can only see the bridge's status, ask for the QR code, list the other PCs and read
+  something from one (`studio:pisos`, `studio:piso-pedido`), choose the language and ask for the Office's little
+  window (`studio:oficina-mini`): it does not unlink, change the bridge or the account, operate another PC's sessions
+  or touch the organization.

@@ -259,9 +259,13 @@ const CATALOG_IDS = CATALOG.map((t) => t.id).filter((id) => !TOOL_IDS.includes(i
  *   color: string, mark: string, note: string|null, canRunSteps: boolean, account: string|null }[]}
  *   account: con qué cuenta está (correo, usuario o "clave de API"); null si la herramienta no lo dice.
  */
-export function toolsOverview() {
+/**
+ * @param {{ fresh?: boolean }} [opts]  fresh: no usar la cuenta recordada de las herramientas que tardan en decirla (la
+ *   persona acaba de iniciar sesión o de cambiar de cuenta y quiere verla ya)
+ */
+export function toolsOverview({ fresh = false } = {}) {
   const installed = detectTools();
-  return [...TOOL_IDS.map((id) => ({ ...catalogInfo(id), ...nativeOverview(id, installed) })), ...CATALOG_IDS.map((id) => catalogOverview(id, installed))];
+  return [...TOOL_IDS.map((id) => ({ ...catalogInfo(id), ...nativeOverview(id, installed) })), ...CATALOG_IDS.map((id) => catalogOverview(id, installed, fresh))];
 }
 
 function catalogInfo(id) {
@@ -270,7 +274,7 @@ function catalogInfo(id) {
 }
 
 /** Una del catálogo: instalada o no (la sesión la maneja cada herramienta; opensoma no la puede consultar). */
-function catalogOverview(id, installed) {
+function catalogOverview(id, installed, fresh = false) {
   const t = catalogTool(id);
   const path = installed[id] ?? null;
   // detectTools ya la buscó en el PATH y después en sus rutas conocidas: sin un where.exe por cada una
@@ -278,7 +282,7 @@ function catalogOverview(id, installed) {
   const base = { ...catalogInfo(id), id, name: t.name, path, inPath, install: t.install, docs: t.docs, login: t.login };
   if (!path) return { ...base, status: "no-instalada", detail: "No está instalada en esta PC", account: null };
   const kind = t.status === "consola" ? "solo desde Consolas" : t.status === "verificado" ? "probada en sesiones" : "experimental: todavía sin probar en sesiones";
-  const account = catalogAccount(t, path);
+  const account = catalogAccount(t, path, { fresh });
   noteAccount(id, account);
   return { ...base, status: "lista", detail: `Instalada (${kind})`, account };
 }
@@ -308,14 +312,14 @@ function writeAccountCache(doc) {
   }
 }
 
-export function catalogAccount(t, exe) {
+export function catalogAccount(t, exe, { fresh = false } = {}) {
   const a = t.account;
   if (!a) return null;
   if (a.secret && hasSecret(a.secret)) return "clave de API";
   if (a.args && a.pattern) {
     // Herramientas que tardan en decir la cuenta (Qoder: ~20 s en `status`): se espera más y se recuerda un rato,
     // para no demorar cada vez la pantalla de herramientas
-    const cached = a.cacheMinutes ? readAccountCache()[t.id] : null;
+    const cached = a.cacheMinutes && !fresh ? readAccountCache()[t.id] : null;
     if (cached && Date.now() - cached.at < a.cacheMinutes * 60_000) return cached.account;
     const r = spawnSafeSync(exe, a.args, { encoding: "utf8", windowsHide: true, timeout: a.timeoutMs ?? 15_000, env: { ...process.env, NO_COLOR: "1" } });
     const out = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "");

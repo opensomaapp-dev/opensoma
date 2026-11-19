@@ -158,7 +158,8 @@ qodercli login
 - `status` muestra el correo de la cuenta (tarda unos segundos).
 - `login` abre el navegador: entrá con la otra cuenta.
 - opensoma recuerda la cuenta de Qoder **10 minutos** (para no esperar cada vez): después de cambiarla, el correo
-  nuevo aparece en Herramientas a más tardar en ese tiempo, y ahí se borra lo anotado de la cuenta anterior.
+  nuevo aparece en Configuración → Herramientas de IA a más tardar en ese tiempo, y ahí se borra lo anotado de la
+  cuenta anterior.
 
 ## Gemini CLI
 
@@ -189,15 +190,16 @@ sobre la del llavero.
 opensoma recuerda qué herramientas se quedaron **sin uso** (y hasta qué hora), **sin sesión** y cuántos créditos
 gastaron en el mes. Esos datos son **de la cuenta** con la que pasaron: cuando opensoma ve que la herramienta tiene
 otra cuenta (al mostrar las herramientas o al arrancar una sesión), los borra solo y la cuenta nueva arranca limpia.
-Para que lo vea enseguida, abrí **Herramientas** o la pantalla de inicio de opensoma: ahí aparece el correo de la cuenta
-nueva.
+Para que lo vea enseguida, abrí **Configuración → Herramientas de IA** o la pantalla de inicio de opensoma: ahí aparece
+el correo de la cuenta nueva. El inicio vuelve a revisar las herramientas solo cuando volvés a la ventana de opensoma (tarda unos 20 segundos);
+si no cambió, tocá **Actualizar**, arriba de la lista de herramientas.
 
 Si igual sigue figurando sin uso o sin sesión (por ejemplo, una herramienta que no dice con qué cuenta está):
 
 | Lo que ves en opensoma | Qué hacer |
 |---|---|
 | Aviso amarillo **"<herramienta> sin uso hasta las HH:MM"** (en la sesión o en Armar equipo) | Tocá **Ya tengo uso** al lado de esa herramienta |
-| La herramienta figura **sin sesión** (Configuración → Bienvenida) | Tocá **Ya inicié sesión** |
+| La herramienta figura con **Falta iniciar sesión** (Configuración → Herramientas de IA) | Tocá **Ya inicié sesión** |
 | La sesión quedó detenida o bloqueada | **Retomar**: al retomar, opensoma vuelve a probar las herramientas que habían perdido la sesión |
 
 Para revisar todo de una vez: en opensoma, **Sesiones → Nueva sesión → Revisar que esté todo listo**. Te dice qué herramientas están instaladas, con sesión, y cuáles están sin uso.

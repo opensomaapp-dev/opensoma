@@ -2,8 +2,9 @@
 
 opensoma pone a trabajar un **equipo de agentes de IA** (planificador, desarrolladores, tester, revisor…) sobre un
 proyecto. Cada rol del equipo puede usar una herramienta distinta (Claude Code, Codex, Cursor, OpenCode, Kiro, GitHub
-Copilot o un modelo local por Ollama). opensoma no es un modelo ni llama a APIs de modelos: **orquesta las
-herramientas de IA** que la persona ya tiene instaladas y con sesión iniciada.
+Copilot, un modelo local por Ollama, o cualquiera de las del catálogo —Gemini, Qwen, Kilo Code, Goose…— que corre el
+adaptador genérico). opensoma no es un modelo ni llama a APIs de modelos: **orquesta las herramientas de IA** que la
+persona ya tiene instaladas y con sesión iniciada.
 
 La persona usa **dos apps**: **opensoma** (escritorio, con toda la interfaz) y **la app del celular**. No hay
 CLI para la persona ni versión web.
@@ -31,7 +32,8 @@ CLI para la persona ni versión web.
                        tablero MCP (opensoma.mjs mcp) ◀── los agentes leen y mueven tareas
 
    celular (Expo, mobile/app) ◀──HTTPS──▶ puente (Cloudflare Worker, mobile/bridge) ◀──WebSocket──▶ opensoma
-   otra PC de la cuenta (opensoma) ◀──HTTPS──▶ puente  (solo mirar: los «pisos» de la Oficina)
+   otra PC de la cuenta o de la organización (opensoma) ◀──HTTPS──▶ puente
+                         (los «pisos»: mirar y, según su permiso, lanzar, aprobar o administrar)
 ```
 
 | Pieza | Dónde | Tecnología | Qué hace |
@@ -73,7 +75,7 @@ engine/
   bin/opensoma.mjs        el ejecutor interno (mcp y flujos-mcp directo; lo demás → src/runner/)
   src/
     runner/               lo que lanza la app: run.mjs (sesiones y chats), propose.mjs (arquitecto), init.mjs
-    team/                 equipo: spec.mjs (formato), build.mjs (varios equipos, compilar), adapters.mjs, render.mjs, share.mjs
+    team/                 equipo: spec.mjs (formato), build.mjs (varios equipos, compilar), adapters.mjs, render.mjs, share.mjs, cards.mjs
     run/                  el motor y todo lo que usa una sesión
       engine.mjs          el motor (pasos, tareas, revisiones, compuertas, reporte)
       runners.mjs         cómo se lanza y se lee cada herramienta
@@ -81,10 +83,11 @@ engine/
       workspace/          dónde trabaja el equipo (git worktree o carpeta versionada)
       board.mjs, questions.mjs, handoff.mjs, limits.mjs, accounts.mjs, usage.mjs, verify.mjs, review.mjs, revision.mjs
       chat.mjs, tool-chat.mjs, tool-console.mjs, code-review.mjs, observability.mjs, reads.mjs, projects-overview.mjs …
-    board/                tablero (store.mjs) y el servidor MCP que usan los agentes (mcp-server.mjs)
+    board/                tablero (store.mjs), el servidor MCP que usan los agentes (mcp-server.mjs) y el tablero del
+                          proyecto entre PCs (shared.mjs, shared-ref.mjs, plan.mjs, insight.mjs)
     specs/                especificaciones (store.mjs) e importador de OpenSpec
     map/                  mapa del proyecto e impacto de un cambio (ahorro de tokens)
-    memory/               memoria del proyecto (lo que los agentes anotan con recordar)
+    memory/               memoria del proyecto (store.mjs: lo que los agentes anotan con recordar) y la compartida entre PCs (shared.mjs)
     flows/                flujos de n8n como herramientas MCP
     architect/            "Armar con IA": propone equipos, los ensaya y los guarda como pack
     tools/catalog.mjs     catálogo de herramientas de IA que soporta opensoma
@@ -94,7 +97,7 @@ engine/
 panel/                    la interfaz (Next.js)
 desktop/                  opensoma (Electron) y sus instaladores
 mobile/app, mobile/bridge la app del celular y el puente
-assets/                   generadores de íconos
+assets/                   generadores de íconos y la marca (assets/brand/)
 docs/es, docs/en          documentación (castellano e inglés)
 ```
 

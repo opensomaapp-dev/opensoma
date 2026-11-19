@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
+import { Shirt, ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
 import { studioPisos } from "@/lib/studio";
 import { leerPiso, type PisoElegido } from "@/lib/floors";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DialogTitle } from "@/components/ui/dialog";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { Cargando } from "./Loading";
 import { cn } from "@/lib/utils";
 import { OfficeCanvas } from "./OfficeCanvas";
+import { BuildingScene } from "./BuildingScene";
 import { TableroTareas } from "./TaskBoard";
 import { FichaAgente, toolOf } from "./AgentCard";
 import { ChatAgente } from "./AgentChat";
@@ -21,14 +22,24 @@ import { Consola } from "./Console";
 import { Terminal } from "./Terminal";
 import { FinNivel } from "./LevelComplete";
 import { Verificacion } from "./Verification";
-import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
+import { HOLO, HOLO_BOX, HoloDialog, HoloFrame } from "./holo";
+import { PedirAOficina } from "./OfficeAsk";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
+import type { BuildingFront, BuildingOffice } from "@/lib/office/building";
+import { useProjectBuilding } from "@/lib/hooks/use-project-building";
+import { floorHue, floorLabel, rememberFloorColors, rememberFloorTeams, teamTitle, vosOf } from "@/lib/floor-names";
+import { useOfficeLooks } from "@/lib/hooks/office-style";
+import { LookEditor } from "./LookEditor";
+import type { Look } from "@/lib/office/people";
+import { listInstalledTeams } from "@/lib/api/teams";
+import { startRun } from "@/lib/api/runs";
+import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
-import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone } from "@/lib/office/engine";
+import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
 import { focusOn } from "@/lib/office/camera";
 import { tr, intlLocale } from "@/i18n/text";
 
@@ -95,6 +106,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const [speed, setSpeed] = useState(1);
   // La demo con un equipo grande (unos 50 agentes): para ver la cámara que se mueve y el minimapa
   const [big, setBig] = useState(false);
+  // La demo de varias oficinas: el edificio (un piso por oficina) y, al tocar un piso, esa oficina
+  const [tower, setTower] = useState(false);
+  const [floorOpen, setFloorOpen] = useState<number | null>(null);
   const [round, setRound] = useState(0);
   const [hit, setHit] = useState<Hit | null>(null);
   const [autoOpen, setAutoOpen] = useAutoOpen();
@@ -112,7 +126,144 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const autoNew = noRuns && mode !== "demo" && !piso;
   const showNew = screen === "nueva" || (screen === "auto" && autoNew);
   const effective = noRuns && mode !== "demo" ? "vivo" : mode;
-  const source: OfficeSource | null = showNew
+  // En el edificio no hay una oficina abierta: no corre ninguna sesión de muestra por detrás
+  const inTower = effective === "demo" && tower && floorOpen === null && !showNew;
+
+  // El edificio de verdad: si este proyecto está en dos o más PCs, la Oficina arranca en el edificio (un ala por PC)
+  // y desde ahí se entra a cada oficina. Con un enlace a una sesión o a otra PC, se va derecho a esa oficina.
+  const project = useProjectBuilding();
+  // El equipo por defecto de cada PC, para nombrarlas (`floorLabel`): en el selector de piso y en los pedidos
+  rememberFloorTeams([...project.summary.withProject, ...project.summary.others].map((r) => ({ name: r.pc === null ? project.myFloor : r.name, team: r.team })));
+  // Y su color (el traje de su Vos, su cartel): entre las PCs que tienen este proyecto. Esta PC va con su nombre de red
+  const myFloor = project.myFloor;
+  rememberFloorColors(project.levels.map((l) => (l.mine ? (myFloor ?? l.name) : l.name)), myFloor);
+  const [inBuilding, setInBuilding] = useState(!initialRun && !initialPiso);
+  const [frontOpen, setFrontOpen] = useState<string | null>(null);
+  const realLevels = useMemo(() => {
+    const mine = project.levels.filter((l) => l.mine);
+    // Siempre en el mismo lugar: esta PC primero y las demás por nombre (no por quién trabaja ahora)
+    const rest = project.levels.filter((l) => !l.mine).sort((a, b) => a.name.localeCompare(b.name));
+    return [...mine, ...rest];
+  }, [project.levels]);
+  const multi = realLevels.length >= 2;
+  // (también si esta PC todavía no tiene sesiones: el edificio va antes que «Nueva sesión», salvo que la hayan pedido)
+  const inReal = multi && inBuilding && mode !== "demo" && screen !== "nueva";
+  const realOffices = useMemo<BuildingOffice[]>(
+    () =>
+      realLevels.map((l) => ({
+        key: l.key,
+        name: l.name,
+        // El cartel de su Vos: su equipo por defecto («Backend Java»), que dice qué hace; sin equipo, el nombre de su PC
+        person: l.team ? teamTitle(l.team) : l.name,
+        hue: floorHue(l.mine ? (myFloor ?? l.name) : l.name),
+        mine: l.mine,
+        offline: l.state === "offline",
+        team: {
+          roles: l.robots.map((r) => ({ id: r.role, tool: r.tool })),
+          working: l.robots.filter((r) => r.active).map((r) => r.role),
+          title: l.session?.title ?? null,
+          status: l.session?.status ?? null,
+          waiting: l.state === "waiting",
+          tasksDone: l.session?.tasksDone ?? 0,
+          tasksTotal: l.session?.tasksTotal ?? 0,
+          front: l.projectTask,
+        },
+      })),
+    [realLevels, myFloor],
+  );
+  // Los frentes del tablero del proyecto, para la planta baja: primero los que se pueden empezar
+  const fronts = useMemo<BuildingFront[]>(() => {
+    const rank = { ready: 0, doing: 1, blocked: 2, done: 3 } as const;
+    return project.tasks
+      .map((t) => {
+        const waitingFor = t.waitingFor ?? [];
+        const state: BuildingFront["state"] = t.status === "done" ? "done" : t.status === "doing" ? "doing" : waitingFor.length ? "blocked" : "ready";
+        return { id: t.id, title: t.title, state, office: t.claim?.floor ?? t.assignedTo ?? null, waitingFor, deliverables: t.deliverables ?? null, order: t.order ?? 0 };
+      })
+      .sort((a, b) => rank[a.state] - rank[b.state] || a.order - b.order)
+      .map((f): BuildingFront => ({ id: f.id, title: f.title, state: f.state, office: f.office, waitingFor: f.waitingFor, deliverables: f.deliverables }));
+  }, [project.tasks]);
+  const frontTask = frontOpen ? (project.tasks.find((t) => t.id === frontOpen) ?? null) : null;
+  // Los pedidos entre oficinas que se respondieron: en el edificio, la persona de la oficina que respondió cruza a
+  // entregarlo (cada oficina por su nombre en el tablero; la de esta PC, por el suyo)
+  const handovers = useMemo(() => {
+    const indexOf = (floor: string | null | undefined) => (floor ? realOffices.findIndex((o) => o.name === floor || (o.mine && floor === project.myFloor)) : -1);
+    return (project.board?.requests ?? [])
+      .filter((r) => r.status === "answered" && r.answer)
+      .map((r) => ({ key: r.id, from: indexOf(r.answer?.by.floor), to: indexOf(r.from.floor), at: r.answer?.at ?? null }))
+      .filter((h) => h.from >= 0 && h.to >= 0);
+  }, [project.board?.requests, project.myFloor, realOffices]);
+  // Lanzar una sesión desde un cubo: la persona de esta PC baja a buscarlo y lo sube a su piso (el «mandado» del
+  // edificio); la sesión se lanza en el momento, y cuando llegó con el cubo se entra a su oficina con esa sesión
+  const teamsQ = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, enabled: Boolean(frontOpen), staleTime: 10_000 });
+  const frontTeams = (teamsQ.data?.items ?? []).filter((t) => !t.error);
+  const [frontTeam, setFrontTeam] = useState(""); // "" = el por defecto
+  const [errand, setErrand] = useState<{ front: string; office: number } | null>(null);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  // Lo que falta para entrar: la sesión lanzada y que haya llegado con el cubo
+  const pending = useRef<{ run: string | null; arrived: boolean }>({ run: null, arrived: false });
+  const enterLaunched = () => {
+    const l = pending.current;
+    if (!l.run || !l.arrived) return;
+    const run = l.run;
+    pending.current.run = null;
+    pending.current.arrived = false;
+    setErrand(null);
+    setPiso(null);
+    setPicked(run);
+    setMode("vivo");
+    setScreen("juego");
+    setInBuilding(false);
+    setRound((r) => r + 1);
+    void runsQ.refetch();
+  };
+  const onErrandDone = () => {
+    pending.current.arrived = true;
+    enterLaunched();
+  };
+  const launchFront = (task: (typeof project.tasks)[number]) => {
+    const mineAt = realOffices.findIndex((o) => o.mine);
+    setFrontOpen(null);
+    setLaunchError(null);
+    // (sin la oficina de esta PC en el edificio no hay a quién mandar: se entra apenas arranca)
+    pending.current.run = null;
+    pending.current.arrived = mineAt < 0;
+    if (mineAt >= 0) setErrand({ front: task.id, office: mineAt });
+    startRun(projectTaskOrder(task, project.tasks), null, frontTeam || null, null, task.id)
+      .then(({ id }) => {
+        pending.current.run = id;
+        enterLaunched();
+      })
+      .catch((e: unknown) => {
+        pending.current.run = null;
+    pending.current.arrived = false;
+        setErrand(null);
+        setLaunchError(e instanceof Error ? e.message : String(e));
+      });
+  };
+  const launchOpenFront = () => {
+    if (frontTask) launchFront(frontTask);
+  };
+  // (en orden al azar: en qué piso cae cada oficina cambia cada vez; la de Ana hace de «esta PC», la iluminada)
+  const [demoOffices] = useState<BuildingOffice[]>(() => {
+    const list: BuildingOffice[] = [
+      { key: "a", name: tr("Oficina de Ana"), person: "Ana", mine: true },
+      { key: "b", name: tr("Oficina de Bruno"), person: "Bruno" },
+      { key: "c", name: tr("Oficina de Carla"), person: "Carla" },
+      { key: "d", name: tr("Oficina de Dana"), person: "Dana" },
+      { key: "e", name: tr("Oficina de Emilio"), person: "Emilio" },
+      { key: "f", name: tr("Oficina de Fede"), person: "Fede" },
+      { key: "g", name: tr("Oficina de Gina"), person: "Gina" },
+      { key: "h", name: tr("Oficina de Hugo"), person: "Hugo" },
+      { key: "i", name: tr("Oficina de Inés"), person: "Inés" },
+    ];
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  });
+  const source: OfficeSource | null = showNew || inTower || inReal
     ? null
     : effective === "demo"
       ? { kind: "demo", speed, big }
@@ -150,6 +301,30 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setCards(deckWorld, roles ? Object.fromEntries(Object.entries(roles).map(([id, r]) => [id, { skills: r.skills.map((s) => ({ id: s.id, name: s.name })), mcp: r.mcp.map((m) => ({ id: m.id, name: m.title })) }])) : null);
   }, [deckWorld, cardsQ.data, demoDecks]);
 
+  // La visita de otra oficina (`setVisit`): mientras haya un pedido de otra oficina para esta sin responder, su Vos
+  // está en la sala de reuniones con el tuyo y quien lidera el equipo; al responderlo, tu Vos le da la respuesta y se va
+  const visitFrom = effective === "demo" || piso ? null : ((project.board?.requests ?? []).find((r) => r.status !== "answered" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ?? null);
+  const visitKey = visitFrom?.id ?? "";
+  const visitFloor = visitFrom?.from.floor ?? "";
+  const visitText = visitFrom?.text ?? "";
+  // (el pedido que estaba de visita: al responderse, su respuesta es lo que dice tu Vos al dársela)
+  const visiting = useRef("");
+  const requests = project.board?.requests;
+  useEffect(() => {
+    if (!world) return;
+    // (en la demo, la visita viene en la demo misma: sus eventos `office_visit`)
+    if (effective === "demo" || piso) return;
+    if (visitKey) {
+      visiting.current = visitKey;
+      setVisit(world, { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor), text: visitText });
+    } else {
+      const answered = (requests ?? []).find((r) => r.id === visiting.current);
+      visiting.current = "";
+      setVisit(world, null, answered?.answer?.text ?? null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [world, effective, piso, visitKey, visitFloor]);
+
   // Observabilidad de la sesión para las pantallas de la pared (la misma lectura que la pantalla de la sesión, cada
   // 15 s); en la demo, números inventados a partir de lo que pasa en la oficina
   const obsQ = useQuery({
@@ -186,6 +361,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setDetail(true);
   };
   const [diary, setDiary] = useState(false);
+  // Pedirle algo a otra oficina (a la que estás mirando, o a la que elijas)
+  const [asking, setAsking] = useState(false);
   // FR · «Cómo seguir» (aprobar, responder, destrabar, retomar) y el informe final (la mesa)
   const [help, setHelp] = useState(false);
   const [consola, setConsola] = useState(true);
@@ -195,8 +372,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const need = world && realRun ? (needsYou(world)?.text ?? "") : "";
   const [lastNeed, setLastNeed] = useState(need);
   // Elegiste algo en «Cómo seguir» (aprobar, pedir cambios, retomar, saltear…): la ventana se cierra y el juego se ve
-  // borroso con la pantalla de carga hasta que la oficina se entera: llega algo nuevo de la sesión (lo que elegiste
-  // escribe su evento) o cambia lo que espera
+  // borroso con la pantalla de carga hasta que **cambia lo que la sesión espera** (arrancó, pasó a otra aprobación…).
+  // No alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca unos segundos
+  // después; en ese rato volvía la barra «La sesión está detenida» y se podía retomar dos veces
   const [applying, setApplying] = useState<{ need: string; version: number } | null>(null);
   if (need !== lastNeed) {
     setLastNeed(need);
@@ -204,11 +382,11 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   }
   // (`world.version` sube solo con cada evento de la sesión; `office.version`, con cada lectura aunque no traiga nada)
   const events = world?.version ?? 0;
-  if (applying && (need !== applying.need || events !== applying.version)) setApplying(null);
-  // Por las dudas (la sesión tarda en escribir): a los 15 s se saca igual
+  if (applying && need !== applying.need) setApplying(null);
+  // Por las dudas (no arrancó, o quedó esperando lo mismo): a los 40 s se saca igual
   useEffect(() => {
     if (applying === null) return;
-    const id = setTimeout(() => setApplying(null), 15_000);
+    const id = setTimeout(() => setApplying(null), 40_000);
     return () => clearTimeout(id);
   }, [applying]);
   // La pantalla de fin de nivel: aparece sola cuando la sesión que estás mirando termina bien (en vivo, al repetirla o
@@ -260,14 +438,36 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setLevel(false);
   };
   const tool = "inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-meta";
+  // El estilo de la oficina (la de siempre o la clara, con personas) y cómo vistió la persona a cada agente
+  const dressed = useOfficeLooks(effective !== "demo" && !piso);
+  const [dressing, setDressing] = useState(false);
+  // En la demo no hay proyecto donde guardar: lo que se elige queda para esta vista
+  const [demoLooks, setDemoLooks] = useState<Record<string, Partial<Look>>>({});
+  const looks = effective === "demo" ? demoLooks : dressed.looks;
+  const teamRoles = world ? [...new Set(world.actors.map((a) => a.role))] : [];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Una sola barra arriba: el resto de la pantalla es la oficina */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
-        <h1 className="flex items-center gap-1.5 text-ui font-semibold text-ink" title={tr("Tu equipo de agentes trabajando como en una oficina. Tocá un robot (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.")}>
+        <h1 className="flex items-center gap-1.5 text-ui font-semibold text-ink" title={tr("Tu equipo de agentes trabajando como en una oficina. Tocá un agente (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.")}>
           <Building2 size={16} className="text-accent" aria-hidden /> {tr("Oficina")}
         </h1>
+        {/* Con el proyecto en varias PCs: volver al edificio (todas las oficinas a la vez) */}
+        {multi && !inBuilding && mode !== "demo" && (
+          <button
+            type="button"
+            onClick={() => {
+              setInBuilding(true);
+              setScreen("juego");
+              close();
+            }}
+            title={tr("Ver todas las oficinas del proyecto")}
+            className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}
+          >
+            <Building2 size={13} aria-hidden /> {tr("Edificio")}
+          </button>
+        )}
         {/* Los pisos: esta PC y las otras de tu cuenta de opensoma (solo con opensoma y con la cuenta iniciada) */}
         {pisos.length > 0 && (
           <select
@@ -286,7 +486,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <option value="">{tr("Piso: esta PC")}</option>
             {pisos.map((p) => (
               <option key={p.id} value={p.id}>
-                {tr("Piso:")} {p.nombre}
+                {tr("Piso:")} {floorLabel(p.nombre)}
                 {p.enLinea ? "" : " " + tr("(sin conexión)")}
               </option>
             ))}
@@ -316,6 +516,16 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <Eye size={12} aria-hidden /> {tr("Solo mirar")}{pisoActual ? ` · ${pisoActual.nombre}` : ""}
           </span>
         )}
+        {mode !== "demo" ? (
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-2.5 text-meta text-ink-muted hover:text-ink"
+            title={tr("Lo que tu equipo necesita de otra oficina para seguir. Si todavía no está, espera al frente que lo entrega y llega solo.")}
+          >
+            <ArrowLeftRight size={12} aria-hidden /> {pisoActual ? tr("Pedirle algo a esta oficina") : tr("Pedidos entre oficinas")}
+          </button>
+        ) : null}
         {!noRuns && (
           <select
             value={showNew ? "__nueva" : (runId ?? "")}
@@ -400,15 +610,48 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                 title={b ? tr("Unos 50 agentes: la cámara se mueve por la oficina y hay un minimapa") : tr("7 agentes: la oficina entra entera")}
                 onClick={() => {
                   setBig(b);
+                  setTower(false);
+                  setFloorOpen(null);
                   setRound((r) => r + 1);
                   close();
                 }}
-                className={cn("h-7 rounded px-2.5 text-meta", big === b ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
+                className={cn("h-7 rounded px-2.5 text-meta", !tower && big === b ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
               >
                 {text}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={tower}
+              title={tr("Un proyecto que se trabaja en varias PCs: un edificio con todas sus oficinas")}
+              onClick={() => {
+                setTower(true);
+                setFloorOpen(null);
+                close();
+              }}
+              className={cn("inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-meta", tower ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
+            >
+              <Building2 size={13} aria-hidden /> {tr("Varias oficinas")}
+            </button>
           </div>
+        )}
+        {effective === "demo" && tower && floorOpen !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              setFloorOpen(null);
+              close();
+            }}
+            className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}
+          >
+            <Building2 size={13} aria-hidden /> {tr("Volver al edificio")}
+            <span className="text-ink-faint">· {demoOffices[floorOpen]?.name}</span>
+          </button>
+        )}
+        {world && !piso && (
+          <button type="button" onClick={() => setDressing(true)} title={tr("Elegí cómo se ve cada agente: piel, pelo, ropa y colores")} className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}>
+            <Shirt size={13} aria-hidden /> {tr("Vestir al equipo")}
+          </button>
         )}
         {effective !== "vivo" && office.finished && (
           <button type="button" onClick={() => setRound((r) => r + 1)} className={cn(tool, "border border-line bg-panel text-ink hover:bg-surface-hover")}>
@@ -449,7 +692,46 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       </div>
 
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden bg-panel">
-        {showNew ? (
+        {/* Lanzando desde un cubo: qué está pasando mientras baja a buscarlo, o por qué no se pudo */}
+        {inReal && (errand || launchError) ? (
+          <div role="status" className={cn("oficina-dia pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%]", launchError && "pointer-events-auto")}>
+            <HoloFrame className="rounded-lg">
+              <div className="relative z-20 px-4 py-2 text-[13px]">
+                {launchError ? (
+                  <span className="flex items-center gap-3" style={{ color: "#d64545" }}>
+                    {tr("No se pudo lanzar: {error}", { error: launchError })}
+                    <button type="button" onClick={() => setLaunchError(null)} className="hover:underline" style={{ color: HOLO.muted }}>
+                      {tr("Cerrar")}
+                    </button>
+                  </span>
+                ) : (
+                  <span className="oficina-holo-glow">{tr("Lanzando {id}: va a buscar la carpeta y la sube a su piso…", { id: errand!.front })}</span>
+                )}
+              </div>
+            </HoloFrame>
+          </div>
+        ) : null}
+        {inReal ? (
+          <BuildingScene
+            offices={realOffices}
+            fronts={fronts}
+            label={tr("El edificio del proyecto: sus oficinas")}
+            onFront={(i) => !errand && setFrontOpen(fronts[i]?.id ?? null)}
+            errand={errand}
+            onErrandDone={onErrandDone}
+            handovers={handovers}
+            onOpen={(i) => {
+              const l = realLevels[i];
+              if (!l) return;
+              // La de esta PC es la Oficina de siempre; la de otra se mira por el puente, en su sesión en curso
+              setPiso(l.mine || !l.pc ? null : { pc: l.pc, proyecto: l.project });
+              setPicked(l.mine ? null : (l.session?.id ?? null));
+              setMode("vivo");
+              setInBuilding(false);
+              setRound((r) => r + 1);
+            }}
+          />
+        ) : showNew ? (
           <NuevaSesion
             onStarted={(id) => {
               // Se entra al juego con la sesión nueva, en vivo (la puesta en escena la hacen sus eventos)
@@ -474,6 +756,17 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
               setRound((r) => r + 1);
             }}
           />
+        ) : inTower ? (
+          <BuildingScene
+            offices={demoOffices}
+            label={tr("El edificio del proyecto: sus oficinas")}
+            onOpen={(i) => {
+              // Cada ala abre su oficina de muestra (la última, con un equipo grande)
+              setFloorOpen(i);
+              setBig(i === demoOffices.length - 1);
+              setRound((r) => r + 1);
+            }}
+          />
         ) : office.error ? (
           <p className="p-6 text-ui text-danger">{office.error}</p>
         ) : piso && runsQ.isError ? (
@@ -487,6 +780,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             stats={stats}
             selected={selectedActor?.key ?? null}
             onPick={pick}
+            vos={effective === "demo" ? null : pisoActual ? vosOf(pisoActual.nombre) : undefined}
+            looks={looks}
             label={tr("Oficina de la sesión {title}", { title: world.title })} />
         ) : (
           <Cargando label={runsQ.isLoading ? tr("Buscando sesiones") : tr("Abriendo la oficina")} waiting={office.waiting} />
@@ -665,22 +960,130 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       >
         {world && <Detail world={world} hit={hit} sessionHref={sessionHref} />}
       </HoloDialog>
-      <Dialog open={Boolean(world) && diary} onOpenChange={setDiary}>
-        <DialogContent className="border border-line bg-popover shadow-float sm:max-w-lg">{world && <Feed world={world} />}</DialogContent>
-      </Dialog>
+      {/* La ficha de un frente del proyecto (un cubo de la planta baja del edificio) */}
+      <HoloDialog id="frente" open={Boolean(frontTask)} onOpenChange={(o) => !o && setFrontOpen(null)} width="w-[min(600px,calc(100vw-2rem))]">
+          {frontTask &&
+            (() => {
+              const waiting = frontTask.waitingFor ?? [];
+              const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : waiting.length ? tr("Espera a otro frente") : tr("Se puede empezar");
+              // (los mismos colores que los cubos de la vereda: hecho, en curso, esperando, listo para empezar)
+              const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#1d74d6" : waiting.length ? "#b7791f" : "#2f6fed";
+              const who = frontTask.claim?.floor ?? frontTask.assignedTo ?? null;
+              const canLaunch = frontTask.status === "todo" && !waiting.length && !project.boardOffline;
+              const mineRun = frontTask.status === "doing" && frontTask.claim?.run && frontTask.claim.floor === project.myFloor ? frontTask.claim.run : null;
+              const label = (text: string) => (
+                <dt className="font-mono text-[11px] tracking-[0.18em] uppercase" style={{ color: HOLO.muted }}>
+                  {text}
+                </dt>
+              );
+              const link = "inline-flex h-control items-center gap-1 rounded px-2 text-[13px] hover:underline";
+              return (
+                <div className="oficina-holo-scroll relative min-h-0 flex-1 overflow-y-auto">
+                <div className="flex flex-col gap-4 p-5 pr-12">
+                  <header className="flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="oficina-holo-glow rounded px-2 py-0.5 font-mono text-meta font-semibold tracking-widest" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(47, 111, 237,0.1)", color: "#2f6fed" }}>
+                        {frontTask.id}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta font-medium" style={{ border: `1px solid ${stateColor}66`, background: `${stateColor}14`, color: stateColor }}>
+                        <span className="size-1.5 rounded-full" style={{ background: stateColor, boxShadow: `0 0 8px ${stateColor}` }} aria-hidden />
+                        {state}
+                      </span>
+                    </div>
+                    <DialogTitle className="oficina-holo-glow text-[18px] leading-snug font-bold" style={{ color: HOLO.text }}>
+                      {frontTask.title}
+                    </DialogTitle>
+                  </header>
+                  {waiting.length || who ? (
+                    <dl className="oficina-holo-item grid grid-cols-2 gap-2 text-ui">
+                      {waiting.length ? (
+                        <div className="rounded-md p-2.5" style={HOLO_BOX}>
+                          {label(tr("Espera a"))}
+                          <dd className="mt-0.5 font-mono">{waiting.join(", ")}</dd>
+                        </div>
+                      ) : null}
+                      {who ? (
+                        <div className="rounded-md p-2.5" style={HOLO_BOX}>
+                          {label(frontTask.status === "todo" ? tr("Le toca a") : tr("Lo tiene"))}
+                          <dd className="mt-0.5">{who}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                  ) : null}
+                  {frontTask.deliverables ? (
+                    <dl className="oficina-holo-item rounded-md p-3" style={{ ...HOLO_BOX, borderLeft: `2px solid ${HOLO.line}`, animationDelay: "60ms" }}>
+                      {label(tr("Qué entrega"))}
+                      <dd className="mt-1 text-ui leading-relaxed break-words">{frontTask.deliverables}</dd>
+                    </dl>
+                  ) : null}
+                  {frontTask.description ? (
+                    <p className="oficina-holo-item oficina-holo-scroll max-h-44 overflow-auto rounded-md p-3 text-meta leading-relaxed break-words whitespace-pre-wrap" style={{ background: "rgba(0,0,0,0.4)", border: `1px solid ${HOLO.soft}`, color: HOLO.muted, animationDelay: "120ms" }}>
+                      {frontTask.description}
+                    </p>
+                  ) : null}
+                  {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta" style={{ color: "#b7791f" }}>{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
+                  <div className="flex flex-wrap items-center gap-2 pt-1" style={{ borderTop: `1px solid ${HOLO.soft}`, paddingTop: 14 }}>
+                    {canLaunch && frontTeams.length > 1 ? (
+                      <select
+                        aria-label={tr("Equipo")}
+                        title={tr("Con qué equipo se lanza")}
+                        className="h-control max-w-56 rounded px-2 text-[13px] outline-none"
+                        style={{ border: `1px solid ${HOLO.soft}`, background: "rgba(2,8,12,0.9)", color: HOLO.text }}
+                        value={frontTeam}
+                        onChange={(e) => setFrontTeam(e.target.value)}
+                      >
+                        {frontTeams.map((t) => (
+                          <option key={t.name} value={t.isDefault ? "" : t.name}>
+                            {t.name}
+                            {t.isDefault ? " " + tr("(por defecto)") : ""}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    {canLaunch ? (
+                      <button
+                        type="button"
+                        onClick={launchOpenFront}
+                        title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
+                        className="oficina-holo-glow inline-flex h-control items-center gap-1.5 rounded px-4 text-[13px] font-semibold tracking-wide transition-[filter,transform] hover:brightness-125 active:scale-[0.98]"
+                        style={{ border: "1px solid #2f6fed", background: "linear-gradient(180deg, rgba(47, 111, 237,0.28), rgba(47, 111, 237,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(47, 111, 237,.45), inset 0 0 12px rgba(47, 111, 237,.2)" }}
+                      >
+                        <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
+                      </button>
+                    ) : null}
+                    {canLaunch ? (
+                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className={link} style={{ color: "#2f6fed" }} title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
+                        {tr("Con más detalle…")}
+                      </Link>
+                    ) : null}
+                    {mineRun ? (
+                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded px-3 text-[13px] font-medium hover:brightness-125" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(47, 111, 237,0.1)", color: HOLO.text }}>
+                        {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
+                      </Link>
+                    ) : null}
+                    <Link href="/floors#trabajo-del-proyecto" className={link} style={{ color: "#2f6fed" }}>
+                      {tr("Ver en el tablero del proyecto")}
+                    </Link>
+                  </div>
+                </div>
+                </div>
+              );
+            })()}
+      </HoloDialog>
+      <PedirAOficina open={asking} onOpenChange={setAsking} office={pisoActual?.nombre ?? null} />
+      {/* Vestir al equipo (la oficina clara): se guarda en el proyecto; en la demo, solo para esta vista */}
+      <LookEditor
+        open={dressing && teamRoles.length > 0}
+        onOpenChange={setDressing}
+        roles={teamRoles}
+        looks={looks}
+        onSave={effective === "demo" ? async (role, look) => setDemoLooks((d) => ({ ...d, [role]: look ?? {} })) : dressed.save}
+        initialRole={selectedActor?.role ?? null}
+      />
+      <HoloDialog id="diario" open={Boolean(world) && diary} onOpenChange={setDiary} width="w-[min(560px,calc(100vw-2rem))]">
+        {world && <Feed world={world} />}
+      </HoloDialog>
     </div>
-  );
-}
-
-/** Lo de adentro de una ventana emergente: su título y su contenido. */
-function Card({ title, icon: Icon, children }: { title: string; icon: typeof Users; children: React.ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2 pr-6">
-      <DialogTitle className="flex items-center gap-1.5 text-meta font-medium text-ink-muted">
-        <Icon size={14} aria-hidden /> {title}
-      </DialogTitle>
-      {children}
-    </section>
   );
 }
 
@@ -692,7 +1095,7 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
     </DialogTitle>
   );
   const go = sessionHref ? (
-    <Link href={sessionHref} className="inline-flex items-center gap-1 text-meta hover:underline" style={{ color: "#3ee6f0" }}>
+    <Link href={sessionHref} className="inline-flex items-center gap-1 text-meta hover:underline" style={{ color: "#2f6fed" }}>
       {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
     </Link>
   ) : null;
@@ -729,7 +1132,46 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
         {cell(tr("Trabadas"), c.blocked)}
       </ul>
       {total === 0 && <p className="text-meta" style={{ color: HOLO.muted }}>{tr("Todavía no hay tareas en el pizarrón.")}</p>}
+      <CodeFiles world={world} />
       {go}
+    </div>
+  );
+}
+
+/**
+ * Los archivos en los que trabaja el equipo en esta sesión (el «mapa del código»): quién tocó cada uno, cuáles se
+ * están cambiando ahora y, sobre todo, los **choques** —dos agentes cambiando el mismo archivo—, que van primero.
+ */
+function CodeFiles({ world }: { world: OfficeWorld }) {
+  const files = codeMap(world);
+  const sorted = [...files].sort((p, q) => Number(q.clash) - Number(p.clash) || Number(q.lit) - Number(p.lit));
+  const { rows, pager } = usePaged(sorted, 6);
+  if (!files.length) return null;
+  const clashes = files.filter((f) => f.clash).length;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="flex items-baseline gap-2 text-meta font-semibold uppercase tracking-wider" style={{ color: HOLO.muted }}>
+        {tr("Archivos en los que trabaja el equipo")}
+        {clashes > 0 && (
+          <span className="normal-case tracking-normal" style={{ color: "#d64545" }}>
+            {tr("{n, plural, one {# choque} other {# choques}}", { n: clashes })}
+          </span>
+        )}
+      </h4>
+      <ul className="flex flex-col gap-1 text-meta">
+        {rows.map((f) => (
+          <li key={f.path} className="flex items-center gap-2 rounded-md px-2 py-1" style={f.clash ? { border: "1px solid rgba(214, 69, 69, 0.5)", background: "rgba(214, 69, 69, 0.07)" } : HOLO_BOX}>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ background: f.clash ? "#d64545" : f.lit ? "#2f6fed" : "rgba(72, 88, 120, 0.4)" }} aria-hidden />
+            <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
+              {f.path}
+            </span>
+            <span className="shrink-0" style={{ color: f.clash ? "#d64545" : HOLO.muted }}>
+              {f.clash ? tr("lo cambian dos a la vez") : f.who ? (f.write ? tr("lo cambia {who}", { who: f.who }) : tr("lo lee {who}", { who: f.who })) : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Pager {...pager} label={tr("Páginas de los archivos")} />
     </div>
   );
 }
@@ -737,21 +1179,32 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
 function Feed({ world }: { world: OfficeWorld }) {
   const { rows, pager } = usePaged(world.feed, 10);
   return (
-    <Card title={tr("Diario de la oficina")} icon={StickyNote}>
-      {world.feed.length === 0 ? (
-        <p className="text-meta text-ink-faint">{tr("Todavía no pasó nada.")}</p>
-      ) : (
-        <ol className="flex flex-col gap-1.5">
-          {rows.map((f, i) => (
-            <li key={`${pager.page}-${i}`} className="flex gap-2 text-meta">
-              <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", TONE_CLASS[f.tone])} aria-hidden />
-              <span className="min-w-0 flex-1 break-words text-ink">{f.text}</span>
-              {f.at && <span className="shrink-0 tabular-nums text-ink-faint">{new Date(f.at).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}</span>}
-            </li>
-          ))}
-        </ol>
-      )}
-      <Pager {...pager} label={tr("Páginas del diario")} />
-    </Card>
+    <div className="oficina-holo-scroll relative min-h-0 flex-1 overflow-y-auto">
+      <div className="flex flex-col gap-3 p-5 pr-12">
+        <DialogTitle className="oficina-holo-glow flex items-center gap-2 text-[18px] font-bold" style={{ color: HOLO.text }}>
+          <StickyNote size={18} aria-hidden /> {tr("Diario de la oficina")}
+        </DialogTitle>
+        {world.feed.length === 0 ? (
+          <p className="text-meta" style={{ color: HOLO.muted }}>
+            {tr("Todavía no pasó nada.")}
+          </p>
+        ) : (
+          <ol className="flex flex-col gap-1.5">
+            {rows.map((f, i) => (
+              <li key={`${pager.page}-${i}`} className="oficina-holo-item flex gap-2 rounded-md px-2.5 py-1.5 text-meta" style={{ ...HOLO_BOX, animationDelay: `${i * 30}ms` }}>
+                <span className={cn("mt-1.5 inline-block size-1.5 shrink-0 rounded-full", TONE_CLASS[f.tone])} aria-hidden />
+                <span className="min-w-0 flex-1 break-words">{f.text}</span>
+                {f.at && (
+                  <span className="shrink-0 font-mono tabular-nums" style={{ color: HOLO.muted }}>
+                    {new Date(f.at).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+        <Pager {...pager} label={tr("Páginas del diario")} />
+      </div>
+    </div>
   );
 }

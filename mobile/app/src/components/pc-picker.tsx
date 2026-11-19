@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
+import { safetyCode } from '@/lib/e2e';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Badge, Row, T, Touch, tap } from '@/components/ui';
-import { pcStatus } from '@/lib/api';
+import { pcStatus, teamTitle } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-type Status = { enLinea: boolean; pc: string | null; proyecto: string | null } | 'error';
+type Status = { enLinea: boolean; pc: string | null; proyecto: string | null; equipo?: string | null } | 'error';
 
 /**
  * Hoja para elegir qué PC mirar. El celular puede tener varias PCs vinculadas a la vez (cada una con su token): todas
@@ -60,9 +61,10 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
           {links.map((l) => {
             const s = status[l.pc];
             const nombre = (s && s !== 'error' ? s.pc : null) ?? l.pcNombre ?? 'PC';
+            const equipo = s && s !== 'error' ? (s.equipo ?? null) : null;
             const selected = l.pc === link?.pc;
             return (
-              <Touch key={l.pc} onPress={() => pick(l.pc)} accessibilityLabel={`Ver ${nombre}`}>
+              <Touch key={l.pc} onPress={() => pick(l.pc)} accessibilityLabel={`Ver ${equipo ? `equipo ${equipo}, ` : ''}${nombre}`}>
                 <View style={[styles.option, selected && { borderColor: 'rgba(124,108,255,0.6)', backgroundColor: 'rgba(124,108,255,0.12)' }]}>
                   <LinearGradient colors={selected ? G.aurora : ['#3a3f55', '#22263a']} style={styles.icon}>
                     <Ionicons name="desktop" size={18} color="#fff" />
@@ -70,7 +72,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
                   <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
                     <Row style={{ flexWrap: 'nowrap' }}>
                       <T style={{ fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
-                        {nombre}
+                        {equipo ? `Equipo ${teamTitle(equipo)}` : nombre}
                       </T>
                       {s === undefined ? (
                         <ActivityIndicator size="small" color={C.faint} />
@@ -80,6 +82,14 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
                     </Row>
                     <T kind="faint" numberOfLines={1}>
                       {(s && s !== 'error' ? s.proyecto : null) ?? l.proyecto ?? 'Sin proyecto abierto'}
+                    </T>
+                    {/* El cifrado de punta a punta de este vínculo: comprobado por QR, o su código para comparar con opensoma */}
+                    <T kind="faint" numberOfLines={1}>
+                      {l.claves && l.clavePc
+                        ? l.comprobado
+                          ? 'Cifrado de punta a punta · comprobado'
+                          : `Cifrado de punta a punta · código ${safetyCode(l.claves.pub, l.clavePc) ?? '—'}`
+                        : 'Sin cifrar todavía (esa PC tiene una versión anterior)'}
                     </T>
                   </View>
                   {selected ? <Ionicons name="checkmark-circle" size={22} color="#b9b0ff" /> : null}

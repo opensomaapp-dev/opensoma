@@ -245,8 +245,8 @@ The account is a test one: it lives in your PC's local bridge.
 2. A **new code** appears in the **"Bridge"** terminal: type it on the phone → **Entrar**.
 3. In **Elegí tu PC** (Choose your PC), tap your PC (the one that says **Conectada**, Connected).
 
-**Check:** the phone shows **Inicio** (Home) with your projects' dashboard, and in opensoma → Mobile → **Celulares
-vinculados** (Linked phones) your phone appears, with its brand and model.
+**Check:** the phone shows **Inicio** (Home) with your projects' dashboard, and in opensoma → Mobile → **Celulares y PCs
+vinculados** (Linked phones and PCs) your phone appears, with its brand and model.
 
 > The code expires after **10 minutes**, works **once**, and you can ask for **5 per hour** per email. Asking for a new
 > one cancels the previous: always use the **last** one.
@@ -277,8 +277,8 @@ The router may give the PC **another IP**, for example the next day or when you 
 1. Find out the new one (3.1).
 2. Turn everything off (section 8) and start it again with the new IP (section 4, or the script in section 10, which
    detects it on its own).
-3. On the phone, the linked PC keeps the old address: **Más → Desvincular** (More → Unlink) → **Salir de la cuenta**
-   (Sign out of the account) and sign in again.
+3. On the phone, the linked PC keeps the old address: **Más → Desvincular** (More → Unlink) → **Salir** (Sign out, in
+   **Elegí tu PC**) and sign in again.
 
 So that it does not change, you can reserve the PC's IP in the router ("static DHCP" or "address reservation"). Each
 router does it differently.
@@ -306,7 +306,7 @@ without turning anything off).
 - **Test accounts, PCs and phones:** with the bridge off,
   `Remove-Item -Recurse -Force D:\Workspaces\opensoma\mobile\bridge\.wrangler\state`, or the script with
   `-BorrarDatos`.
-- **What the app saved on the phone:** **Más → Desvincular** and **Salir de la cuenta**. Or on the phone: Settings →
+- **What the app saved on the phone:** **Más → Desvincular** and **Salir** (in **Elegí tu PC**). Or on the phone: Settings →
   Apps → Expo Go → Storage → **Clear data**.
 - **opensoma's phone configuration** (PC id, session): with opensoma closed, delete
   `%APPDATA%\opensoma\movil.json`.

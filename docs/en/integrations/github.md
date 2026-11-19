@@ -51,8 +51,8 @@ Recommended: **fine-grained token** (with just the permissions needed and only f
 
 ## 2. Connect in opensoma
 
-1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
-   **GitHub** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Desarrollo y documentación** (Development
+   and documentation) → **GitHub** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. In **Credenciales** (Credentials), `GITHUB_TOKEN`: paste the token → **Guardar**. It stays encrypted in Keys: it does
    not go to git or to the agents' configuration (`Bearer ${GITHUB_TOKEN}` goes there and is filled in when each agent

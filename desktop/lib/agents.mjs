@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 /**
  * Consultas de la pantalla de inicio que lanzan programas (el estado de cada herramienta, sus modelos). Corren en
  * un proceso aparte —no en el de opensoma— para que la ventana no se congele mientras las herramientas responden.
- * Uso: agents.mjs estado | planes | modelos <herramienta> | proyectos '<["ruta", …]>'  → JSON por la salida.
+ * Uso: agents.mjs estado [fresco] | planes | modelos <herramienta> | proyectos '<["ruta", …]>'  → JSON por la salida.
  */
 const root = process.env.OPENSOMA_ROOT;
 const engine = (rel) => import(pathToFileURL(join(root, "src", ...rel.split("/"))).href);
@@ -13,7 +13,8 @@ const [cmd, arg] = process.argv.slice(2);
 let out;
 if (cmd === "estado") {
   const [{ toolsOverview }, { readPreferences }] = await Promise.all([engine("run/doctor.mjs"), engine("lib/preferences.mjs")]);
-  const tools = toolsOverview();
+  // «fresco»: la persona acaba de iniciar sesión o de cambiar de cuenta: sin la cuenta recordada de las que tardan
+  const tools = toolsOverview({ fresh: arg === "fresco" });
   out = {
     estado: Object.fromEntries(tools.map((t) => [t.id, t.status])),
     detalle: Object.fromEntries(tools.map((t) => [t.id, t.detail])),

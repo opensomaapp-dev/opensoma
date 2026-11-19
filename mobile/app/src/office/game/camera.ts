@@ -46,6 +46,11 @@ export type Cam = {
   placed: boolean;
   /** El zoom legible de esta pantalla (`LEGIBLE` en la PC, `LEGIBLE_MOVIL` en el celular). */
   legible: number;
+  /**
+   * Cámara libre aunque la sala entre entera (la oficina clara, que con su cocina es más honda): arranca mostrándola
+   * toda y se puede acercar, alejar y mover como en un equipo grande.
+   */
+  free?: boolean;
 };
 
 const cams = new WeakMap<OfficeWorld, Cam>();
@@ -171,11 +176,14 @@ export function stepCam(cam: Cam, world: OfficeWorld, w: number, h: number, dt: 
   cam.w = w;
   cam.h = h;
   const fit = fitZoom(world, w, h);
-  const on = fit < cam.legible * 0.95;
+  const big = fit < cam.legible * 0.95;
+  const on = big || Boolean(cam.free);
   if (on !== cam.on) {
     cam.on = on;
     cam.placed = false;
-    cam.z = cam.legible;
+    // Una sala que entra entera (cámara libre) arranca viéndose toda, y la mueve quien la mira
+    cam.z = big ? cam.legible : fit;
+    if (!big) cam.mode = "mano";
   }
   if (!on) return;
   const [lo, hi] = zoomRange(world, cam);

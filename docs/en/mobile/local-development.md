@@ -280,8 +280,7 @@ The account is only for testing: it lives in the local bridge and has nothing to
    ```
 3. Type that code in opensoma → **Entrar** (Sign in).
 
-**Check:** it says *"Entraste como prueba@opensoma.test. En la app del celular entrá con el mismo email y vas a ver esta
-PC."* (You signed in as …; in the phone app sign in with the same email and you will see this PC.)
+**Check:** it says *"Entraste como prueba@opensoma.test"* (You signed in as …).
 
 ### 5.2 In the app (emulator)
 
@@ -293,8 +292,8 @@ PC."* (You signed in as …; in the phone app sign in with the same email and yo
 **Check:**
 
 - the app shows **Inicio** (Home) with the dashboard of the PC's projects;
-- in opensoma → Mobile, under **Celulares vinculados** (Linked phones) the emulator appears (for example "Google
-  sdk_gphone64").
+- in opensoma → Mobile, under **Celulares y PCs vinculados** (Linked phones and PCs) the emulator appears (for example
+  "Google sdk_gphone64").
 
 > The code expires after **10 minutes** and works **only once**. You can ask for **5 per hour** per email. If you go
 > over, use another email (`prueba2@opensoma.test`).
@@ -369,7 +368,7 @@ created again on its own, with another id.
 ### Delete what the app saved on the emulator
 
 On the emulator: **Settings → Apps → Expo Go → Storage → Clear data**. Or, in the app, **Más → Desvincular** and then
-**Salir de la cuenta** (Sign out of the account).
+**Salir** (Sign out, in **Elegí tu PC**).
 
 ---
 

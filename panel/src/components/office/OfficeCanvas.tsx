@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Crosshair, Minus, Plus } from "lucide-react";
-import { tick, type Hit, type OfficeWorld } from "@/lib/office/engine";
+import { setKitchen, tick, type Hit, type OfficeWorld } from "@/lib/office/engine";
 import { ASPECT, drawOffice, hitOffice } from "@/lib/office/draw";
+import type { VosLook } from "@/lib/office/building";
+import type { Look } from "@/lib/office/people";
+import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { attachCam, edgeAlerts, focusOn, newCam, panBy, stepCam, zoomAt, type Cam, type CamMode, type EdgeAlert } from "@/lib/office/camera";
 import { drawMinimap, minimapPoint, MINI_W } from "@/lib/office/minimap";
-import { loadArt, type Art } from "@/lib/office/sprites";
+import { loadLightArt, type Art } from "@/lib/office/sprites";
 import type { OfficeStats } from "@/lib/office/stats";
 import { HOLO } from "./holo";
 import { tr } from "@/i18n/text";
@@ -27,6 +30,8 @@ export function OfficeCanvas({
   fill = false,
   onPick,
   label,
+  vos,
+  looks: looksProp,
 }: {
   world: OfficeWorld;
   selected?: string | null;
@@ -37,10 +42,17 @@ export function OfficeCanvas({
   fill?: boolean;
   onPick?: (hit: Hit | null) => void;
   label: string;
+  /** El Vos de la oficina que se mira, si es la de otra PC (el color de su traje y su cartel); sin decirlo, el de esta PC. */
+  vos?: VosLook | null;
+  /** Cómo vistió la persona a cada rol. Sin decirlo, lo guardado en el proyecto. */
+  looks?: Record<string, Partial<Look> | null | undefined> | null;
 }) {
+  // La ropa del equipo, si quien la muestra no dice otra cosa (la ventanita, la nueva sesión)
+  const saved = useOfficeLooks(looksProp === undefined);
+  const looks = looksProp === undefined ? saved.looks : looksProp;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ world, selected, compact, stats });
+  const live = useRef({ world, selected, compact, stats, vos, looks });
   const fillRef = useRef(fill);
   // La cámara de los equipos grandes (solo en la pantalla Oficina; la ventanita muestra siempre la sala entera)
   const camRef = useRef<Cam | null>(null);
@@ -53,8 +65,8 @@ export function OfficeCanvas({
   const alertsKey = useRef("");
   const alertEls = useRef(new Map<string, HTMLButtonElement>());
   useEffect(() => {
-    live.current = { world, selected, compact, stats };
-  }, [world, selected, compact, stats]);
+    live.current = { world, selected, compact, stats, vos, looks };
+  }, [world, selected, compact, stats, vos, looks]);
   // La cámara se anota en el mundo que se mira (la usan el dibujo, los toques y las terminales)
   useEffect(() => {
     if (!camRef.current) return;
@@ -80,7 +92,7 @@ export function OfficeCanvas({
     // El arte propio, si está (si no, se dibuja con rectángulos; mientras carga, también)
     let art: Art | null = null;
     let alive = true;
-    void loadArt().then((a) => {
+    void loadLightArt().then((a) => {
       if (alive) art = a;
     });
     const ro = new ResizeObserver(fit);
@@ -89,12 +101,16 @@ export function OfficeCanvas({
     let raf = 0;
     let last = performance.now();
     const frame = (now: number) => {
-      const { world: w, selected: sel, compact: c, stats: st } = live.current;
+      const { world: w, selected: sel, compact: c, stats: st, vos: look, looks: dressed } = live.current;
       const dt = now - last;
+      // La cocina: el equipo descansa ahí
+      setKitchen(w, true);
       tick(w, dt);
       last = now;
       const k = camRef.current;
       if (k) {
+        // La oficina se puede acercar, alejar y mover siempre (no solo con un equipo grande)
+        k.free = true;
         stepCam(k, w, canvas.clientWidth || 1, canvas.clientHeight || 1, dt);
         const who = k.mode === "robot" ? (w.actors.find((a) => a.key === k.key)?.role ?? null) : k.mode === "accion" ? (k.focus?.why ?? null) : null;
         const sig = `${k.on}|${k.mode}|${who}`;
@@ -124,7 +140,7 @@ export function OfficeCanvas({
         }
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawOffice(ctx, w, canvas.width, canvas.height, { selected: sel, compact: c, art, stats: st });
+      drawOffice(ctx, w, canvas.width, canvas.height, { selected: sel, compact: c, art, stats: st, vos: look, looks: dressed });
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -143,6 +159,7 @@ export function OfficeCanvas({
       ro.disconnect();
       canvas.removeEventListener("wheel", wheel);
     };
+    // (al cambiar de estilo se vuelve a armar: es otro arte)
   }, []);
 
   /** Qué hay bajo el mouse (en píxeles del lienzo, que pueden ser más que los de la pantalla). */
@@ -175,7 +192,8 @@ export function OfficeCanvas({
         aria-label={label}
         tabIndex={fill ? 0 : undefined}
         className={fill ? "absolute inset-0 block h-full w-full select-none bg-panel outline-none" : "block aspect-[384/216] w-full select-none rounded-[inherit] bg-panel"}
-        style={ui.on ? { touchAction: "none" } : undefined}
+        // La oficina va sobre un fondo de día (es parte de la escena, no un color de la interfaz)
+        style={{ ...(ui.on ? { touchAction: "none" } : null), background: "linear-gradient(#e9eff8, #d6dfec)" }}
         onPointerDown={(e) => {
           if (!camOn() || e.button !== 0) return;
           drag.current = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
@@ -244,7 +262,7 @@ export function OfficeCanvas({
             ref={miniRef}
             aria-label={tr("Minimapa de la oficina: tocá un lugar para ir ahí")}
             className="block cursor-pointer rounded-lg"
-            style={{ width: MINI_W, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 14px rgba(62,230,240,.25)", background: "rgba(4,10,16,0.8)" }}
+            style={{ width: MINI_W, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 14px rgba(47, 111, 237,.25)", background: "rgba(255, 255, 255,0.8)" }}
             onClick={(e) => {
               const k = camRef.current;
               if (!k) return;
@@ -260,7 +278,7 @@ export function OfficeCanvas({
               title={tr("La cámara va sola adonde pasa algo (lo que te necesita, primero)")}
               className="flex max-w-[260px] items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-semibold"
               style={{
-                background: ui.mode === "accion" ? "rgba(62,230,240,0.2)" : "rgba(4,10,16,0.8)",
+                background: ui.mode === "accion" ? "rgba(47, 111, 237,0.2)" : "rgba(255, 255, 255,0.8)",
                 border: `1px solid ${HOLO.line}`,
                 color: HOLO.text,
               }}
@@ -281,7 +299,7 @@ export function OfficeCanvas({
                 title={t}
                 onClick={() => camRef.current && zoomAt(camRef.current, live.current.world, f)}
                 className="grid size-7 place-items-center rounded-full"
-                style={{ background: "rgba(4,10,16,0.8)", border: `1px solid ${HOLO.line}`, color: HOLO.text }}
+                style={{ background: "rgba(255, 255, 255,0.8)", border: `1px solid ${HOLO.line}`, color: HOLO.text }}
               >
                 <Icon size={13} aria-hidden />
               </button>
@@ -303,12 +321,12 @@ export function OfficeCanvas({
             onClick={() => focusOn(live.current.world, x.key)}
             className="pointer-events-auto absolute z-[6] flex animate-pulse items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-semibold whitespace-nowrap"
             style={{
-              background: "rgba(4,10,16,0.85)",
-              border: `1px solid ${x.tone === "bad" ? "#ff6b6b" : "#f6c945"}`,
-              color: x.tone === "bad" ? "#ffd9d9" : "#ffe9a8",
-              boxShadow: `0 0 14px ${x.tone === "bad" ? "rgba(255,107,107,.4)" : "rgba(246,201,69,.4)"}`,
+              background: "rgba(255, 255, 255,0.85)",
+              border: `1px solid ${x.tone === "bad" ? "#d64545" : "#b7791f"}`,
+              color: x.tone === "bad" ? "#ffd9d9" : "#8a5a0b",
+              boxShadow: `0 0 14px ${x.tone === "bad" ? "rgba(255,107,107,.4)" : "rgba(183, 121, 31,.4)"}`,
             }}
-            title={tr("Ir a ese robot")}
+            title={tr("Ir a ese agente")}
           >
             {x.text}
             <ArrowRight size={14} aria-hidden style={{ transform: "rotate(var(--ang, 0rad))" }} />

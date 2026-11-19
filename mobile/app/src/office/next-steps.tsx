@@ -41,7 +41,7 @@ export function needsYou(snap: OfficeSnap): { text: string; bad: boolean } | nul
 export function BarraComoSeguir({ snap, onOpen }: { snap: OfficeSnap; onOpen: () => void }) {
   const need = needsYou(snap);
   if (!need) return null;
-  const color = need.bad ? '#ff7a7a' : '#f6c945';
+  const color = need.bad ? '#d64545' : '#b7791f';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 99, borderWidth: 1, borderColor: color, backgroundColor: 'rgba(4,10,16,0.92)', paddingLeft: 12, paddingRight: 4, paddingVertical: 4, maxWidth: '100%' }}>
       <Ionicons name={snap.gate ? 'hand-left' : snap.questions > 0 ? 'help-circle' : 'warning'} size={15} color={color} />
@@ -96,7 +96,8 @@ function Contenido({ runId, onActed }: { runId: string; onActed?: () => void }) 
       setFeedback('');
       run.reload();
       recovery.reload();
-      onActed?.();
+      // Solo si cambia la marcha de la sesión (saltear una tarea o cambiar una herramienta no: falta retomar)
+      if (['approve', 'reject', 'resume', 'stop'].includes(action) || (action === 'guide' && (extra.resume || extra.rerun))) onActed?.();
     } catch (err) {
       Alert.alert('No se pudo', err instanceof Error ? err.message : String(err));
     } finally {
@@ -104,7 +105,7 @@ function Contenido({ runId, onActed }: { runId: string; onActed?: () => void }) 
     }
   }
 
-  if (!s) return run.error ? <T style={{ color: '#ff9a9a' }}>{run.error}</T> : <ActivityIndicator color={HOLO.muted} />;
+  if (!s) return run.error ? <T style={{ color: '#d64545' }}>{run.error}</T> : <ActivityIndicator color={HOLO.muted} />;
   const pending = (questions.data?.items ?? []).filter((q) => !q.answer);
   const working = s.status === 'running' && !run.data?.stale;
   return (
@@ -177,7 +178,7 @@ function Destrabar({ runId, r, reason, act, busy }: { runId: string; r: Recovery
   const ready = (tools.data ?? []).filter((t) => t.status === 'lista');
   const rerun = r.actions.includes('rerun');
   return (
-    <HoloBox style={{ borderColor: '#ff7a7a' }}>
+    <HoloBox style={{ borderColor: '#d64545' }}>
       <HoloLabel>{r.title}</HoloLabel>
       <T style={{ color: HOLO.text }}>{r.explanation}</T>
       <T style={{ color: HOLO.muted, fontSize: 12 }}>Lo hecho hasta ahora está guardado: nada se pierde.</T>
@@ -261,9 +262,9 @@ function Destrabar({ runId, r, reason, act, busy }: { runId: string; r: Recovery
 }
 
 function Action({ icon, label, onPress, busy, disabled, tone }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; busy?: boolean; disabled?: boolean; tone?: 'ok' | 'bad' }) {
-  const color = tone === 'ok' ? '#4ade80' : tone === 'bad' ? '#ff7a7a' : HOLO.text;
+  const color = tone === 'ok' ? '#16a34a' : tone === 'bad' ? '#d64545' : HOLO.text;
   return (
-    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: tone ? color : HOLO.line, backgroundColor: pressed ? 'rgba(62,230,240,0.2)' : 'rgba(62,230,240,0.08)', paddingHorizontal: 12, paddingVertical: 7, opacity: disabled ? 0.4 : 1 })}>
+    <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: tone ? color : HOLO.line, backgroundColor: pressed ? 'rgba(47,111,237,0.2)' : 'rgba(47,111,237,0.08)', paddingHorizontal: 12, paddingVertical: 7, opacity: disabled ? 0.4 : 1 })}>
       {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={14} color={color} />}
       <T style={{ color, fontSize: 13, fontWeight: '700' }}>{label}</T>
     </Pressable>

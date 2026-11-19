@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import { engineCall } from "@/lib/engine-worker";
 import { projectIdentityProblem } from "@opensoma/lib/project-identity.mjs";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -8,7 +9,8 @@ import { getProjectRoot } from "@/lib/fs/packs-fs";
 import { frameworkPackRoot } from "@/lib/fs/team-fs";
 import type { RunEvent, RunState, RunSummary } from "@/types/run";
 import { getTask as getBoardTask, listTasks as listBoardTasks, statusLabels } from "@opensoma/board/store.mjs";
-import { assertNoOtherActiveRun, deleteRun, isAlive, prepareRerunFrom, setRunRoleOverride, stopRun } from "@opensoma/run/engine.mjs";
+import { assertNoOtherActiveRun, deleteRun, isAlive, prepareRerunFrom, recordPersonAction, setRunRoleOverride, stopRun } from "@opensoma/run/engine.mjs";
+import type { Who } from "@/lib/who";
 import { commandLine, readHandoff, stepDirOf, writeControl } from "@opensoma/run/handoff.mjs";
 import { addGuidance, diagnoseRun, skipTask } from "@opensoma/run/recovery.mjs";
 import { requestChanges } from "@opensoma/run/review.mjs";
@@ -106,8 +108,10 @@ export function listRuns(): RunSummary[] {
         costUsd: s.costUsd,
         createdAt: s.createdAt,
         updatedAt: s.updatedAt ?? s.createdAt,
-        tasksDone: tasks.filter((t) => t.status === "done").length,
-        tasksTotal: tasks.length,
+        // Una sesión traída de otra PC no tiene sus tareas acá: se muestra lo que informó al publicarse
+        tasksDone: s.imported ? s.imported.tasks.done : tasks.filter((t) => t.status === "done").length,
+        tasksTotal: s.imported ? s.imported.tasks.total : tasks.length,
+        importedFrom: s.imported ? (s.imported.from.floor ?? s.imported.from.account ?? "otra PC") : null,
         pendingQuestions: listQuestions(getProjectRoot(), s.id).filter((q: { answer: string | null }) => q.answer === null).length,
         branch: s.branch ?? null,
         team: (s as { team?: string }).team ?? null,
@@ -368,7 +372,18 @@ const ORPHAN_LAUNCHER =
   `spawn(process.execPath,["-e",${JSON.stringify(SITTER)},...process.argv.slice(1)],{env:process.env,detached:true,stdio:"ignore",windowsHide:true}).unref();`;
 
 /** Lanza el CLI en segundo plano en el proyecto; la salida queda en .opensoma/runs/<id>/cli.log */
+/** Cuándo se mandó a retomar cada sesión (ver `launchCli`). */
+const resuming = new Map<string, number>();
+/** Lo que tarda una sesión retomada en figurar trabajando: en ese rato no se la retoma otra vez. */
+const RESUMING_MS = 20_000;
+
 function launchCli(id: string, args: string[], env: Record<string, string> = {}) {
+  // Retomar dos veces seguidas (dos toques, la PC y el celular a la vez): el estado sigue «detenida» hasta que el
+  // ejecutor arranca, así que el segundo pedido pasaba el control y lanzaba otro ejecutor sobre la misma sesión
+  if (args[0] === "run" && args[1] === "resume") {
+    if (Date.now() - (resuming.get(id) ?? 0) < RESUMING_MS) throw new ApiError(tr("Esta sesión ya se está retomando: esperá unos segundos."), 409);
+    resuming.set(id, Date.now());
+  }
   const dir = runDir(id);
   fs.mkdirSync(dir, { recursive: true });
   launchDetached(path.join(dir, "cli.log"), args, env);
@@ -449,9 +464,19 @@ function startingRun(): string | null {
 
 /**
  * Empieza una sesión. `from`: la sesión anterior cuyo trabajo es el punto de partida (ej. el equipo de front sobre lo
- * que construyó el de backend); sin elegir, parte de donde esté la carpeta del proyecto.
+ * que construyó el de backend); sin elegir, parte de donde esté la carpeta del proyecto. `opts.projectTask`: la tarea del
+ * tablero del proyecto que trabaja (ya tomada por esta PC): al terminar, la sesión la da por hecha.
  */
-export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null): string {
+/** El id de una sesión nueva (el panel lo elige para poder mostrarla apenas arranca). */
+export function newRunId(): string {
+  return `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
+}
+
+/** La tarea del tablero del proyecto que va a trabajar una sesión, con quién la tomó (ver `run/project-task.mjs`). */
+/** `budgetUsd` y `budgetTokens`: lo que le queda para gastar a la sesión (el tope del frente o de su PC), en dólares y en tokens; null: sin tope */
+export type RunProjectTask = { id: string; title: string | null; by: { account: string | null; floor: string | null }; budgetUsd?: number | null; budgetTokens?: number | null };
+
+export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null, opts: { id?: string; projectTask?: RunProjectTask | null } = {}): string {
   const text = order.trim();
   if (text.length < 10) throw new ApiError(tr("Escribí una orden un poco más detallada"), 400);
   if (text.length > 4000) throw new ApiError(tr("La orden es demasiado larga (máx. 4000 caracteres)"), 400);
@@ -486,11 +511,12 @@ export function startRun(order: string, spec: SpecInput = null, team: string | n
   // trabajan). Sin esto, dos pedidos casi juntos lanzaban dos: la segunda la frenaba el motor, pero su carpeta quedaba
   // como una sesión que «no pudo arrancar»
   if (startingRun()) throw new ApiError(tr("Ya se está arrancando una sesión: esperá un momento."), 409);
-  const id = `${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${randomBytes(2).toString("hex")}`;
+  const id = opts.id ?? newRunId();
   const env = {
     OPENSOMA_RUN_ID: id,
     ...(team ? { OPENSOMA_RUN_TEAM: team } : {}),
     ...(from ? { OPENSOMA_RUN_FROM: from } : {}),
+    ...(opts.projectTask ? { OPENSOMA_RUN_PROJECT_TASK: JSON.stringify(opts.projectTask) } : {}),
     ...(spec?.value.trim() ? { OPENSOMA_RUN_SPEC: JSON.stringify({ kind: spec.kind, value: spec.value.trim() }) } : {}),
   };
   // Cómo se lanzó: si el CLI falla antes de arrancar (ej. una integración sin acceso), se reintenta igual
@@ -569,7 +595,18 @@ export async function confirmLaunched(id: string, before: { status: string; pid?
 /** Estado y orquestador de una sesión antes de lanzar una acción (para saber después si arrancó). */
 export function runSnapshot(id: string) {
   const state = readJson<RunState>(path.join(runDir(id), "state.json"));
-  return { status: state?.status ?? "", pid: state?.pid ?? null };
+  return { status: state?.status ?? "", pid: state?.pid ?? null, gate: (state as { gate?: { key?: string } | null } | null)?.gate?.key ?? null };
+}
+
+/**
+ * Deja en la sesión quién hizo la acción (ver `lib/who.ts`). Es informativo: si no se puede anotar, la acción vale igual.
+ */
+export function notePerson(id: string, action: string, by: Who, detail: Record<string, string | number | null | undefined> = {}) {
+  try {
+    recordPersonAction(getProjectRoot(), id, action, by, detail);
+  } catch {
+    /* sin registro: no frena nada */
+  }
 }
 
 /** Pull request de la entrega: lo pide el usuario (publicar en GitHub es su decisión). */
@@ -901,4 +938,47 @@ export function resumeForChanges(id: string, alive: boolean) {
   const resumes = !alive && !otherWorking && state !== null && ["done", "failed", "stopped", "blocked", "running"].includes(state.status);
   if (resumes) launchCli(id, ["run", "resume", id]);
   return { resumed: resumes, waiting: state?.status === "waiting_approval", otherWorking };
+}
+
+// ─── Relevo entre PCs (run/relay.mjs del motor) ─────────────────────────────
+
+/** Una sesión publicada en el repositorio remoto del proyecto (por esta PC o por otra). */
+export type PublishedRun = {
+  id: string;
+  order: string;
+  team: string | null;
+  branch: string;
+  tasks: { done: number; total: number };
+  publishedAt: string | null;
+  publishedBy: { account: string | null; floor: string | null };
+  /** Ya está en esta PC */
+  here: boolean;
+  /** Es de esta PC (no una traída) */
+  own: boolean;
+};
+
+// Hablan con el repositorio remoto (suben o bajan): en un proceso aparte, con tiempo de sobra para una red lenta
+const RELAY_MS = 5 * 60_000;
+async function relay<T>(fn: string, args: unknown[]): Promise<T> {
+  try {
+    return await engineCall<T>("run/relay.mjs", fn, [getProjectRoot(), ...args], { timeoutMs: RELAY_MS });
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  }
+}
+
+/** Publica una sesión terminada (sube su rama y su relevo): lo pide la persona, es un push. */
+export function publishRunNow(id: string, by: Who) {
+  runDir(id);
+  return relay<{ id: string; branch: string; head: string; repo: string }>("publishRun", [id, { by: { account: by.account, floor: by.floor } }]);
+}
+
+export function publishedRuns() {
+  return relay<PublishedRun[]>("listPublished", []);
+}
+
+/** Trae una sesión publicada por otra PC: queda en la lista como terminada, lista para partir de ella. */
+export function bringRunNow(id: string) {
+  if (!RUN_ID.test(id)) throw new ApiError(tr("Id de corrida inválido"), 400);
+  return relay<{ id: string; branch: string; order: string; already: boolean }>("bringRun", [id]);
 }

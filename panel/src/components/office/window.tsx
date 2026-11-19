@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { tr } from "@/i18n/text";
 
 /** El cian de los hologramas (`HOLO.line` de `holo.tsx`; acá suelto para no importarse en círculo). */
-const LINE = "rgba(62, 230, 240, 0.55)";
+const LINE = "rgba(47, 111, 237, 0.55)";
 
 /*
  * Mover y agrandar las ventanas de la Oficina (la consola, los chats, las terminales de los robots y las ventanas

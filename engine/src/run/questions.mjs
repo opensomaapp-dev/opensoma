@@ -80,12 +80,20 @@ export function openQuestionFor(projectRoot, runId, { from, label }) {
   return listQuestions(projectRoot, runId).find((q) => q.from === from && q.label === label && !q.used) ?? null;
 }
 
-/** Espera la respuesta (revisa cada pocos segundos). `cancelled()` corta la espera (la corrida se detuvo). */
-export async function waitAnswer(projectRoot, runId, id, { cancelled = () => false, pollMs = POLL_MS } = {}) {
+/**
+ * Espera la respuesta (revisa cada pocos segundos). `cancelled()` corta la espera (la corrida se detuvo). `tick()` se
+ * llama en cada vuelta: para lo que puede traer la respuesta desde otro lado (un pedido a otra oficina).
+ */
+export async function waitAnswer(projectRoot, runId, id, { cancelled = () => false, pollMs = POLL_MS, tick = null } = {}) {
   for (;;) {
     const q = readQuestion(projectRoot, runId, id);
     if (q?.answer !== null && q?.answer !== undefined) return q;
     if (cancelled()) return null;
+    try {
+      tick?.();
+    } catch {
+      /* nunca corta la espera */
+    }
     await new Promise((r) => setTimeout(r, pollMs));
   }
 }

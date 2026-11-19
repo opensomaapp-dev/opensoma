@@ -1,5 +1,10 @@
 # How to generate the Office's art with Qwen — step by step
 
+> **This document is history.** It describes the art requests of the first Office (the one with the robots, made with
+> Qwen and cleaned with `art/clean.mjs`): that art and that cleaner are no longer in the repository. Today's art (the
+> furniture and the people) is made in Blender (`panel/src/lib/office/art/blender/oficina_clara.py`, `persona.py`,
+> `edificio.py`) and assembled with `art/light.mjs` and `art/building.mjs`: see [16 · The Office](../16-office.md).
+
 > The prompts (the requests) for all the Office's images. The images Qwen returns are saved in
 > `panel/src/lib/office/art/raw/` and processed by `panel/src/lib/office/art/clean.mjs` (see the end). How the art is used
 > in the game: [16 · The Office](../16-office.md) and [07 · Panel](../07-panel.md).

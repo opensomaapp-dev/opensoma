@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from '@/components/ui';
 import { useSession } from '@/lib/session';
+import type { Board } from '@/lib/floors';
+import { loadOfficeLooks, officeLook } from '@/lib/office-colors';
+import type { Look } from '@/office/game/people';
 import { usePoll } from '@/lib/use-poll';
 import Escena from '@/office/scene';
 import { HOLO, HoloBox, HoloModal, HoloText, TONE_COLOR } from '@/office/holo';
@@ -57,7 +60,34 @@ const title = (order: string) => order.split('\n')[0].slice(0, 90) || 'Sesión';
  */
 export default function Oficina() {
   const params = useLocalSearchParams<{ run?: string }>();
-  const { api } = useSession();
+  const { api, link, links, project } = useSession();
+  // El Vos de esta oficina (con el proyecto en varias PCs): el color de su traje y su cartel, los mismos que en el
+  // edificio. Si Pisos ya leyó las PCs, sale de ahí; si no, se leen una vez
+  // Cómo vistió la persona a cada agente: se lee de la PC (se los viste allá)
+  const dressed = usePoll(() => api<{ roles?: Record<string, Partial<Look>> }>('GET', '/api/office/looks').catch(() => null), 60_000);
+  // La visita de otra oficina: mientras haya un pedido de otra oficina para esta PC sin responder, su Vos está en la
+  // sala de reuniones (lo mismo que en la PC); al responderse, tu Vos le da la respuesta y se va
+  const shared = usePoll(() => api<Board>('GET', '/api/shared-board').catch(() => null), 30_000);
+  const me = shared.data?.floor ?? '';
+  const pendingVisit = (shared.data?.requests ?? []).find((r) => r.status !== 'answered' && r.from.floor !== me && (!r.to || r.to === me)) ?? null;
+  const lastVisit = useRef('');
+  if (pendingVisit) lastVisit.current = pendingVisit.id;
+  const visitAnswer = pendingVisit ? null : ((shared.data?.requests ?? []).find((r) => r.id === lastVisit.current)?.answer?.text ?? null);
+  const visit = useMemo(() => (pendingVisit ? { key: pendingVisit.id, from: pendingVisit.from.floor ?? 'Otra oficina', text: pendingVisit.text } : null), [pendingVisit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [, looksRead] = useState(0);
+  const vos = officeLook(link?.pc);
+  useEffect(() => {
+    const pc = link?.pc;
+    if (!pc || officeLook(pc) || links.length < 2) return;
+    let alive = true;
+    void loadOfficeLooks(links, pc, project?.id ?? null)
+      .then(() => alive && looksRead((n) => n + 1))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link?.pc, links.length, project?.id]);
   const insets = useSafeAreaInsets();
   const runs = usePoll(async () => {
     const d = await api<{ items?: RunItem[] }>('GET', '/api/runs');
@@ -153,10 +183,12 @@ export default function Oficina() {
   // oficina se entera (llega algo nuevo de la sesión, o cambia lo que espera); por las dudas, a los 15 s se saca igual
   const [applying, setApplying] = useState<{ need: string; version: number } | null>(null);
   const events = snap?.version ?? 0;
-  if (applying && (need !== applying.need || events !== applying.version)) setApplying(null);
+  // Hasta que cambia lo que la sesión espera (no alcanza con un evento: «retomó la sesión» se anota al instante y el
+  // equipo arranca segundos después; en ese rato volvía «Cómo seguir» y se podía retomar dos veces). A los 40 s, igual
+  if (applying && need !== applying.need) setApplying(null);
   useEffect(() => {
     if (!applying) return;
-    const id = setTimeout(() => setApplying(null), 15_000);
+    const id = setTimeout(() => setApplying(null), 40_000);
     return () => clearTimeout(id);
   }, [applying]);
 
@@ -202,6 +234,10 @@ export default function Oficina() {
       <View style={StyleSheet.absoluteFill}>
         <Escena
           source={source}
+          vos={vos}
+          looks={effective === 'demo' ? null : (dressed.data?.roles ?? null)}
+          visit={effective === 'demo' ? undefined : visit}
+          visitAnswer={visitAnswer}
           obs={obs.data ?? null}
           decks={deckNames}
           chatting={chatting}
@@ -254,7 +290,7 @@ export default function Oficina() {
       ) : null}
 
       {snap && applying ? (
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View pointerEvents="auto" style={StyleSheet.absoluteFill}>
           <Cargando glass label="Aplicando tu decisión" tips={APPLY_TIPS} />
         </View>
       ) : null}
@@ -262,7 +298,7 @@ export default function Oficina() {
       {!snap && !showNew ? (
         error ? (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#05090f' }]}>
-            <T style={{ color: '#ff9a9a', textAlign: 'center', paddingHorizontal: 40 }}>{error}</T>
+            <T style={{ color: '#d64545', textAlign: 'center', paddingHorizontal: 40 }}>{error}</T>
           </View>
         ) : (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -427,6 +463,7 @@ export default function Oficina() {
           <Ficha
             snap={snap}
             avatars={avatars}
+            runId={realRun}
             actorKey={hit?.kind === 'actor' ? hit.key : null}
             decks={decks}
             decksLoading={Boolean(realRun) && cards.loading}
@@ -516,7 +553,7 @@ export default function Oficina() {
             reset();
           }}
           accessibilityRole="button"
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(62,230,240,0.1)' : 'transparent' })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(47,111,237,0.1)' : 'transparent' })}>
           <Ionicons name="add-circle" size={16} color={HOLO.cyan} />
           <T style={{ color: HOLO.text, fontWeight: '800' }}>Nueva sesión</T>
         </Pressable>
@@ -530,8 +567,8 @@ export default function Oficina() {
               reset();
             }}
             accessibilityRole="button"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: r.id === runId ? HOLO.line : HOLO.soft, backgroundColor: pressed || r.id === runId ? 'rgba(62,230,240,0.1)' : 'transparent' })}>
-            {r.working ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#4ade80' }} /> : null}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 8, borderWidth: 1, borderColor: r.id === runId ? HOLO.line : HOLO.soft, backgroundColor: pressed || r.id === runId ? 'rgba(47,111,237,0.1)' : 'transparent' })}>
+            {r.working ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#16a34a' }} /> : null}
             <T style={{ color: HOLO.text, flex: 1 }} numberOfLines={1}>
               {title(r.order)}
             </T>
@@ -549,7 +586,7 @@ export default function Oficina() {
  */
 function NuevaSesion({ top, onStarted, onPrevious, onDemo }: { top: number; onStarted: (id: string) => void; onPrevious: (() => void) | null; onDemo: () => void }) {
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[StyleSheet.absoluteFill, { top, backgroundColor: 'rgba(2,6,12,0.9)' }]}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[StyleSheet.absoluteFill, { top, backgroundColor: 'rgba(255,255,255,0.9)' }]}>
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
         <View style={{ width: '100%', maxWidth: 720, gap: 12, borderRadius: 16, borderWidth: 1, borderColor: HOLO.line, backgroundColor: HOLO.glass, padding: 16 }}>
           <HoloText style={{ fontSize: 18, fontWeight: '800' }}>Nueva sesión</HoloText>
@@ -601,7 +638,7 @@ function BarBtn({ icon, label, onPress, disabled, text, badge }: { icon: keyof t
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={4}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, minWidth: 32, justifyContent: 'center', paddingHorizontal: text ? 8 : 0, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(62,230,240,0.16)' : 'transparent', opacity: disabled ? 0.4 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, height: 32, minWidth: 32, justifyContent: 'center', paddingHorizontal: text ? 8 : 0, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(47,111,237,0.16)' : 'transparent', opacity: disabled ? 0.4 : 1 })}>
       <Ionicons name={icon} size={16} color={HOLO.text} />
       {text ? <T style={{ color: HOLO.text, fontSize: 12 }}>{label}</T> : null}
       {badge ? (
@@ -623,9 +660,9 @@ function LinkBtn({ label, onPress }: { label: string; onPress: () => void }): Re
 }
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, borderRadius: 12, backgroundColor: 'rgba(3,8,14,0.78)', borderWidth: 1, borderColor: HOLO.soft },
+  bar: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: 1, borderColor: HOLO.soft },
   group: { flexDirection: 'row', borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, padding: 2 },
   seg: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 26, borderRadius: 6 },
-  segOn: { backgroundColor: 'rgba(62,230,240,0.18)' },
+  segOn: { backgroundColor: 'rgba(47,111,237,0.18)' },
   chats: { position: 'absolute', flexDirection: 'row-reverse', alignItems: 'flex-end', gap: 8 },
 });

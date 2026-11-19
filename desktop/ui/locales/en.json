@@ -120,6 +120,8 @@
   "sin equipo": "no team",
   "Quitar de la lista (no borra nada)": "Remove from the list (nothing is deleted)",
   "Quitar": "Remove",
+  "Actualizar": "Refresh",
+  "Vuelve a revisar qué herramientas están instaladas y con qué cuenta está cada una": "Checks again which tools are installed and which account each one is on",
   "Abrir": "Open",
   "Todavía no tiene opensoma: abrilo para prepararlo.": "It doesn't have opensoma yet: open it to set it up.",
   "No se pudo leer su actividad.": "Its activity could not be read.",
@@ -315,5 +317,12 @@
   "Abrir en la Oficina": "Open in the Office",
   "Minimizar": "Minimize",
   "Cerrar para esta sesión": "Close for this session",
-  "Oficina": "Office"
+  "Oficina": "Office",
+  "{pc} todavía no lo tiene: {role} sigue esperando": "{pc} does not have it yet: {role} keeps waiting",
+  "{pc} entregó lo que necesitaba {role}": "{pc} delivered what {role} needed",
+  "Otra oficina": "Another office",
+  "el equipo": "the team",
+  "{pc} le pide algo a esta oficina": "{pc} is asking this office for something",
+  "Tu pedido {id} espera a {front}": "Your request {id} is waiting for {front}",
+  "{pc} respondió tu pedido {id}": "{pc} answered your request {id}"
 }

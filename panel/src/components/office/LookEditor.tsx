@@ -1,0 +1,259 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Dices, RotateCcw, Shirt } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CLOTH_COLORS, HAIR_COLORS, SHOE_COLORS, SKINS, loadLightPack, person, resolveLook, type LightArt, type Look, VOS_KEY } from "@/lib/office/people";
+import { vosLook } from "@/lib/office/draw";
+import type { OfficeLooks } from "@/lib/hooks/office-style";
+import { cn } from "@/lib/utils";
+import { tr } from "@/i18n/text";
+
+/**
+ * **Vestir al equipo** (la oficina clara): cada agente es una persona y acá se elige cómo se ve — la silueta, la ropa
+ * de arriba y la de abajo, el peinado y los colores de la piel, el pelo, la ropa y el calzado. A la izquierda, el
+ * equipo; al medio, la persona elegida caminando y trabajando; a la derecha, las opciones. Cada cambio se ve al
+ * instante y se guarda solo en el proyecto.
+ */
+
+/** Cómo se llama cada opción del arte en la pantalla. */
+const NAMES: Record<string, () => string> = {
+  a: () => tr("Masculino"),
+  b: () => tr("Femenino"),
+  remera: () => tr("Remera"),
+  camisa: () => tr("Camisa"),
+  saco: () => tr("Saco"),
+  buzo: () => tr("Buzo"),
+  pantalon: () => tr("Pantalón"),
+  short: () => tr("Short"),
+  pollera: () => tr("Pollera"),
+  corto: () => tr("Corto"),
+  rapado: () => tr("Rapado"),
+  largo: () => tr("Largo"),
+  colita: () => tr("Colita"),
+  rodete: () => tr("Rodete"),
+  rulos: () => tr("Rulos"),
+  melena: () => tr("Melena"),
+};
+const nameOf = (id: string) => NAMES[id]?.() ?? id;
+
+/** La persona elegida, grande y parada, y al lado caminando de frente, de espaldas y festejando. */
+function Preview({ pack, look }: { pack: LightArt | null; look: Look }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const live = useRef(look);
+  useEffect(() => {
+    live.current = look;
+  }, [look]);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx || !pack) return;
+    const [cw, ch] = pack.atlas.personas.celda;
+    // En píxeles del juego: la grande (al doble) ocupa dos celdas de ancho; las chicas, una columna al lado
+    const W = cw * 3.4;
+    const H = ch * 2 + 8;
+    const k = 3;
+    canvas.width = Math.round(W * k);
+    canvas.height = Math.round(H * k);
+    let raf = 0;
+    const shadow = (x: number, y: number, r: number) => {
+      ctx.fillStyle = "rgba(40, 60, 100, 0.16)";
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const frame = (now: number) => {
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      // La grande: parada, respirando
+      ctx.save();
+      ctx.translate(cw, H - 6);
+      ctx.scale(2, 2);
+      shadow(0, 0, 9);
+      person(ctx, pack, live.current, { row: 1, col: Math.floor(now / 500) % 4, flip: false }, 0, 0);
+      ctx.restore();
+      // Las chicas: caminando de frente, de espaldas y festejando
+      [
+        { row: 3, ms: 140 },
+        { row: 4, ms: 140 },
+        { row: 7, ms: 200 },
+      ].forEach((s, i) => {
+        const x = cw * 2.2 + (i % 2) * cw * 0.72;
+        const y = i < 2 ? ch - 2 : H - 6;
+        shadow(x, y, 8);
+        person(ctx, pack, live.current, { row: s.row, col: Math.floor(now / s.ms) % 4, flip: false }, x, y);
+      });
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [pack]);
+  // (el fondo de día es parte de la escena, no un color de la interfaz)
+  return <canvas ref={ref} role="img" aria-label={tr("Cómo se ve este agente")} className="h-auto w-full max-w-[460px] rounded" style={{ background: "linear-gradient(#eef3fa, #d9e2ef)" }} />;
+}
+
+function Options({ label, value, options, onPick }: { label: string; value: string | null; options: (string | null)[]; onPick: (v: string | null) => void }) {
+  return (
+    <div>
+      <p className="mb-1 text-meta font-medium text-ink-muted">{label}</p>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button
+            key={o ?? "ninguno"}
+            type="button"
+            role="radio"
+            aria-checked={value === o}
+            onClick={() => onPick(o)}
+            className={cn("h-7 rounded border px-2.5 text-meta", value === o ? "border-accent bg-accent-tint font-medium text-accent-text" : "border-line bg-panel text-ink-muted hover:text-ink")}
+          >
+            {o === null ? tr("Sin pelo") : nameOf(o)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Swatches({ label, value, colors, onPick }: { label: string; value: string; colors: string[]; onPick: (v: string) => void }) {
+  return (
+    <div>
+      <p className="mb-1 text-meta font-medium text-ink-muted">{label}</p>
+      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={label}>
+        {colors.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={value === c}
+            aria-label={c}
+            title={c}
+            onClick={() => onPick(c)}
+            className={cn("size-6 rounded-full border", value === c ? "border-accent ring-2 ring-accent" : "border-line")}
+            // (el color es el dato: no es un color de la interfaz)
+            style={{ background: c }}
+          />
+        ))}
+        {/* Cualquier otro color */}
+        <input type="color" value={value} onChange={(e) => onPick(e.target.value.toLowerCase())} aria-label={tr("Otro color para {zone}", { zone: label })} title={tr("Otro color")} className="size-7 cursor-pointer rounded border border-line bg-panel p-0.5" />
+      </div>
+    </div>
+  );
+}
+
+export function LookEditor({
+  open,
+  onOpenChange,
+  roles,
+  looks,
+  onSave,
+  initialRole = null,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Los roles del equipo, en su orden (de ahí sale el aspecto por defecto de cada uno). */
+  roles: string[];
+  looks: OfficeLooks;
+  onSave: (role: string, look: Partial<Look> | null) => Promise<void>;
+  initialRole?: string | null;
+}) {
+  const [pack, setPack] = useState<LightArt | null>(null);
+  const [picked, setPicked] = useState<string | null>(initialRole);
+  // Lo que se va eligiendo antes de que el guardado vuelva (así la persona cambia al instante)
+  const [draft, setDraft] = useState<OfficeLooks>({});
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    void loadLightPack().then((p) => alive && setPack(p));
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+  // (Vos, la persona, va primero en la lista: también se viste)
+  const all = useMemo(() => [VOS_KEY, ...roles.filter((r) => r !== VOS_KEY)], [roles]);
+  const role = picked && all.includes(picked) ? picked : (all[1] ?? all[0] ?? null);
+  const atlas = pack?.atlas.personas ?? null;
+  const lookOf = useMemo(() => (r: string) => (r === VOS_KEY ? vosLook(null, { [VOS_KEY]: draft[r] === undefined ? looks[r] : draft[r] }, null) : resolveLook(draft[r] === undefined ? looks[r] : draft[r], r, Math.max(0, roles.indexOf(r)), atlas)), [draft, looks, roles, atlas]);
+  if (!role) return null;
+  const look = lookOf(role);
+  const change = (patch: Partial<Look> | null) => {
+    const next = patch === null ? null : { ...look, ...patch };
+    setDraft((d) => ({ ...d, [role]: next ?? {} }));
+    void onSave(role, next).catch((err) => toast.error(err instanceof Error ? err.message : tr("No se pudo guardar")));
+  };
+  const random = () => {
+    const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+    change({
+      body: pick(atlas?.cuerpos ?? ["a", "b"]),
+      top: pick(atlas?.arribas ?? ["camisa"]),
+      bottom: pick(atlas?.abajos ?? ["pantalon"]),
+      hair: pick([...(atlas?.pelos ?? ["corto"]), null]),
+      skin: pick(SKINS),
+      hairColor: pick(HAIR_COLORS),
+      topColor: pick(CLOTH_COLORS),
+      bottomColor: pick(CLOTH_COLORS),
+      shoes: pick(SHOE_COLORS),
+    });
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] w-[min(1080px,calc(100vw-2rem))] max-w-none overflow-auto sm:max-w-none">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Shirt size={16} className="text-accent" aria-hidden /> {tr("Vestir al equipo")}
+          </DialogTitle>
+          <DialogDescription>{tr("Elegí cómo se ve cada agente en la oficina. Se guarda en el proyecto: lo ves igual en todas las sesiones.")}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 md:grid-cols-[200px_minmax(0,1fr)_minmax(0,1.1fr)]">
+          {/* El equipo */}
+          <ul className="flex max-h-[60vh] flex-row gap-1 overflow-auto md:flex-col" aria-label={tr("Agentes del equipo")}>
+            {all.map((r) => (
+              <li key={r}>
+                <button
+                  type="button"
+                  aria-pressed={r === role}
+                  onClick={() => setPicked(r)}
+                  className={cn("flex w-full items-center gap-2 rounded border px-2 py-1.5 text-left text-ui", r === role ? "border-accent bg-accent-tint text-accent-text" : "border-line bg-panel text-ink hover:bg-surface-hover")}
+                >
+                  <span className="size-3 shrink-0 rounded-full border border-line" style={{ background: lookOf(r).topColor }} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{r === VOS_KEY ? tr("Vos") : r}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {/* Cómo se ve */}
+          <div className="flex flex-col items-center gap-3 rounded border border-line bg-surface p-3">
+            <Preview pack={pack} look={look} />
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={random} className="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-panel px-3 text-meta text-ink hover:bg-surface-hover">
+                <Dices size={13} aria-hidden /> {tr("Al azar")}
+              </button>
+              <button
+                type="button"
+                onClick={() => change(null)}
+                title={tr("Volver al aspecto que le toca por su nombre")}
+                className="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-panel px-3 text-meta text-ink hover:bg-surface-hover"
+              >
+                <RotateCcw size={13} aria-hidden /> {tr("Como estaba")}
+              </button>
+            </div>
+          </div>
+          {/* Las opciones */}
+          <div className="flex flex-col gap-3">
+            <Options label={tr("Género")} value={look.body} options={atlas?.cuerpos ?? ["a", "b"]} onPick={(v) => v && change({ body: v })} />
+            <Swatches label={tr("Piel")} value={look.skin} colors={SKINS} onPick={(v) => change({ skin: v })} />
+            <Options label={tr("Peinado")} value={look.hair} options={[...(atlas?.pelos ?? ["corto"]), null]} onPick={(v) => change({ hair: v })} />
+            <Swatches label={tr("Color del pelo")} value={look.hairColor} colors={HAIR_COLORS} onPick={(v) => change({ hairColor: v })} />
+            <Options label={tr("Ropa de arriba")} value={look.top} options={atlas?.arribas ?? ["camisa"]} onPick={(v) => v && change({ top: v })} />
+            <Swatches label={tr("Color de arriba")} value={look.topColor} colors={CLOTH_COLORS} onPick={(v) => change({ topColor: v })} />
+            <Options label={tr("Ropa de abajo")} value={look.bottom} options={atlas?.abajos ?? ["pantalon"]} onPick={(v) => v && change({ bottom: v })} />
+            <Swatches label={tr("Color de abajo")} value={look.bottomColor} colors={CLOTH_COLORS} onPick={(v) => change({ bottomColor: v })} />
+            <Swatches label={tr("Calzado")} value={look.shoes} colors={SHOE_COLORS} onPick={(v) => change({ shoes: v })} />
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

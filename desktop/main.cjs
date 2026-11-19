@@ -46,6 +46,17 @@ async function startPanel(opts) {
     },
   };
 }
+/** Quién usa esta PC, para los pedidos al panel: la cuenta de opensoma (si entró) y el nombre de la PC. */
+function personHeaders() {
+  const out = { "x-opensoma-piso": encodeURIComponent(require("node:os").hostname()) };
+  try {
+    const cuenta = mobile.status().cuenta;
+    if (cuenta) out["x-opensoma-cuenta"] = encodeURIComponent(String(cuenta));
+  } catch {
+    /* todavía sin el enlace con el puente: sin cuenta */
+  }
+  return out;
+}
 /** Agrega la credencial a los pedidos de la ventana (y de sus marcos) hacia un panel de opensoma. Nunca a otro lado. */
 function sendPanelTokens(ses) {
   ses.webRequest.onBeforeSendHeaders((details, done) => {
@@ -55,14 +66,20 @@ function sendPanelTokens(ses) {
     } catch {
       /* una dirección rara: sin credencial */
     }
-    done(token ? { requestHeaders: { ...details.requestHeaders, [TOKEN_HEADER]: token } } : {});
+    // Con la credencial va quién pide: la cuenta de opensoma de esta PC (si entró) y el nombre de la PC. El panel lo guarda
+    // con cada acción sobre una sesión (`panel/src/lib/who.ts`). Codificado: un encabezado no lleva acentos.
+    done(token ? { requestHeaders: { ...details.requestHeaders, [TOKEN_HEADER]: token, ...personHeaders() } } : {});
   });
 }
 const { createTerminals } = require("./lib/terminals.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
+const { createBoardWatch } = require("./lib/board-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
+const { loadIdentity } = require("./lib/mobile-identity.cjs");
+const { newKeys: newE2eKeys } = require("./lib/e2e.cjs");
 const { startDictation } = require("./lib/dictation.cjs");
-const { queryAgents, cachedQuery } = require("./lib/agents.cjs");
+const { queryAgents, cachedQuery, forgetQuery } = require("./lib/agents.cjs");
+const { loadShellPath } = require("./lib/shell-path.cjs");
 const { createProjectPanels, projectId } = require("./lib/project-panels.cjs");
 const { createProject, defaultProjectsRoot } = require("./lib/new-project.cjs");
 const i18n = require("./lib/i18n.cjs");
@@ -95,19 +112,28 @@ const mobileFile = () => path.join(app.getPath("userData"), "movil.json");
 const seal = (v) => (safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(v).toString("base64")}` : v);
 const unseal = (v) => (v && String(v).startsWith("enc:") ? safeStorage.decryptString(Buffer.from(String(v).slice(4), "base64")) : v);
 function mobileConfig() {
-  let c = {};
-  try {
-    c = JSON.parse(fs.readFileSync(mobileFile(), "utf8"));
-  } catch {
-    /* primera vez */
-  }
-  if (!c.pcId || !c.secret) {
-    const secret = randomBytes(32).toString("hex");
-    c = { ...c, pcId: randomBytes(12).toString("hex"), secret: seal(secret) };
-    saveMobileConfig(c);
-  }
+  // Si el secreto guardado no se puede descifrar (Linux: otro llavero), la PC arranca con una identidad nueva
+  const { file: c, secret, sesion, reset } = loadIdentity({ file: mobileFile(), seal, unseal });
+  if (reset) pcKeysCache = null;
   const url = c.url || DEFAULT_PUENTE;
-  return { url, oficial: Boolean(url) && url === DEFAULT_PUENTE, pcId: c.pcId, secret: unseal(c.secret), sesion: c.sesion ? unseal(c.sesion) : null };
+  return { url, oficial: Boolean(url) && url === DEFAULT_PUENTE, pcId: c.pcId, secret, sesion };
+}
+/**
+ * El par de claves de esta PC para el cifrado de punta a punta (se crea la primera vez). La privada queda cifrada con
+ * la protección del sistema, como el secreto de la PC; se recuerda en memoria para no descifrarla en cada pedido.
+ */
+let pcKeysCache = null;
+function pcKeys() {
+  if (pcKeysCache) return pcKeysCache;
+  try {
+    const f = readMobileFile();
+    if (f.claves?.pub && f.claves?.sec) return (pcKeysCache = { pub: f.claves.pub, sec: unseal(f.claves.sec) });
+    const k = newE2eKeys();
+    saveMobileConfig({ ...f, claves: { pub: k.pub, sec: seal(k.sec) } });
+    return (pcKeysCache = k);
+  } catch {
+    return null; // sin claves no se cifra: los vínculos siguen andando como antes
+  }
 }
 function readMobileFile() {
   try {
@@ -126,7 +152,7 @@ const recentProjects = () => listRecent(settingsFile()).filter((r) => r.initiali
 const projectPanels = createProjectPanels({
   start: (projectRoot) => startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() }),
   recent: recentProjects,
-  openPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot } : null),
+  openPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot, token: panel.token } : null),
   log: (l) => {
     try {
       fs.appendFileSync(logFile(), `[${new Date().toISOString()}] ${l}\n`);
@@ -159,13 +185,33 @@ async function createProjectFromPhone(nombre) {
   return { id: projectId(dir), nombre: name, ruta: dir, abierto: false, equipo: false };
 }
 const mobile = createMobileLink({
-  getPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot } : null),
+  getPanel: () => (panel ? { url: panel.url, projectRoot: panel.projectRoot, token: panel.token } : null),
+  getTeam: () => (panel && openTeam.root === panel.projectRoot ? openTeam.name : null),
   getConfig: mobileConfig,
   listProjects: () =>
     recentProjects().map((r) => ({ id: projectId(r.path), nombre: r.name, ruta: r.path, abierto: Boolean(panel && sameDir(panel.projectRoot, r.path)), equipo: r.hasTeam })),
   panelFor: (id) => projectPanels.panelFor(id),
   projectsRoot,
   createProject: createProjectFromPhone,
+  getSession: () => mobileConfig().sesion ?? null,
+  // Cifrado de punta a punta: el par de claves de esta PC y las claves fijas de los dispositivos vinculados
+  getKeys: pcKeys,
+  trust: {
+    get: (id) => readMobileFile().confianza?.[id] ?? null,
+    set: (id, v) => {
+      const f = readMobileFile();
+      const confianza = { ...(f.confianza ?? {}) };
+      if (v) confianza[id] = v;
+      else delete confianza[id];
+      saveMobileConfig({ ...f, confianza });
+    },
+  },
+  // El estado de esta PC, para la pantalla Pisos de las otras: su versión y qué herramientas tiene sin cupo ahora
+  health: () => ({ version: app.getVersion(), sistema: process.platform, sinCupo: require("./lib/quota.cjs").outOfQuota() }),
+  // Otra PC cambió algo (el tablero del proyecto): que el panel lo vuelva a leer
+  onNews: (n) => {
+    if (win && !win.isDestroyed()) win.webContents.send("studio:piso-novedad", n);
+  },
   // El mismo resumen del tablero de inicio (en un proceso hijo), con el id que usa el celular para elegir proyecto
   projectsSummary: async () => {
     const list = await queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]);
@@ -252,15 +298,22 @@ async function openProject(dir, route = null) {
     const p = await startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() });
     panel = { ...p, projectRoot };
     watchRuns(projectRoot);
+    watchBoard(projectRoot);
     mobile.projectChanged();
     win.setTitle(`${path.basename(projectRoot)} — opensoma`);
     // Inicio: el tablero del proyecto (la primera vez muestra cómo prepararlo)
     firstTime(settingsFile());
     await win.loadURL(`${p.url}${safeRoute(route) ?? startRoute(PANEL_ROOT)}`);
     if (process.env.STUDIO_CAPTURE) setTimeout(capture, 2500); // solo para probar la app sin mirarla
-    updatePanelInBackground();
   } catch (err) {
     showHome(tr("No se pudo abrir el proyecto: {error}", { error: err.message }));
+    return;
+  }
+  // Fuera del `try`: el proyecto ya abrió. Si rearmar el panel falla, no se vuelve al inicio por eso.
+  try {
+    updatePanelInBackground();
+  } catch {
+    /* sin versión nueva: se sigue con la que está */
   }
 }
 
@@ -271,7 +324,8 @@ let panelBuild = null;
  * usando la actual. Se pone en uso sola al volver a abrir opensoma (instantáneo), o antes desde Ver en el menú.
  */
 function updatePanelInBackground() {
-  if (panelBuild || !isPanelStale(PANEL_ROOT)) return;
+  // La app instalada trae su panel armado: solo se rearma corriendo desde el código
+  if (app.isPackaged || panelBuild || !isPanelStale(PANEL_ROOT)) return;
   // Sin cartel: la versión nueva se usa sola la próxima vez que se abra opensoma (o antes, desde Ver en el menú)
   panelBuild = buildPanel({ panelRoot: PANEL_ROOT, logFile: logFile() }).then((r) => {
     panelBuild = null;
@@ -299,6 +353,7 @@ async function reloadWithNewBuild() {
     const p = await startPanel({ panelRoot: PANEL_ROOT, projectRoot, logFile: logFile() });
     panel = { ...p, projectRoot };
     watchRuns(projectRoot);
+    watchBoard(projectRoot);
     mobile.projectChanged();
     await win.loadURL(`${p.url}${route}`);
   } catch (err) {
@@ -377,9 +432,64 @@ function watchPhoneRuns() {
   }, 3000);
 }
 
+/**
+ * Los **pedidos entre oficinas** del proyecto abierto, sin que nadie esté mirando la pantalla: cada tanto se le pide
+ * el tablero al panel (él habla con el repositorio, en un proceso aparte: acá es solo un pedido local). Con eso el
+ * panel entrega a las sesiones las respuestas que llegaron y, si está prendido, contesta solo lo que esta oficina ya
+ * tiene; y lo nuevo (te piden algo, te respondieron) se avisa en la PC y en el celular (`lib/board-watch.cjs`).
+ * Así el trabajo entre oficinas sigue aunque la persona no esté en la PC.
+ */
+const BOARD_EVERY_MS = 60_000;
+let boardTimer = null;
+/** El equipo por defecto del proyecto abierto (lo que el celular muestra junto al nombre de esta PC). */
+const openTeam = { root: null, name: null };
+
+/** Lo lee de nuevo y, si cambió (otro proyecto, o elegiste otro equipo por defecto), se lo avisa al puente. */
+async function refreshOpenTeam(projectRoot) {
+  let name = null;
+  try {
+    name = (await engineModule("team/build.mjs")).defaultTeamName(projectRoot);
+  } catch {
+    /* sin equipo todavía */
+  }
+  if (!panel || !sameDir(panel.projectRoot, projectRoot)) return;
+  if (openTeam.root === panel.projectRoot && openTeam.name === name) return;
+  openTeam.root = panel.projectRoot;
+  openTeam.name = name;
+  mobile.projectChanged();
+}
+
+function watchBoard(projectRoot) {
+  clearInterval(boardTimer);
+  void refreshOpenTeam(projectRoot);
+  const watch = createBoardWatch({ floor: require("node:os").hostname() });
+  let busy = false;
+  boardTimer = setInterval(async () => {
+    const p = panel;
+    if (busy || !p || !sameDir(p.projectRoot, projectRoot)) return;
+    busy = true;
+    void refreshOpenTeam(projectRoot);
+    try {
+      const res = await fetch(`${p.url}/api/shared-board`, { headers: { ...(p.token ? { [TOKEN_HEADER]: p.token } : {}), ...personHeaders() }, signal: AbortSignal.timeout(120_000) });
+      if (!res.ok) return;
+      for (const n of watch.tick(await res.json())) {
+        fs.appendFileSync(logFile(), `[${new Date().toISOString()}] aviso: ${n.title} — ${n.body}\n`);
+        mobile.notify({ ...n, kind: String(n.key).split(":")[1] ?? null, project: projectId(projectRoot), projectName: path.basename(projectRoot) });
+        if (Notification.isSupported()) new Notification({ title: n.title, body: n.body }).show();
+      }
+    } catch {
+      /* sin panel o sin red: se intenta en la próxima vuelta */
+    } finally {
+      busy = false;
+    }
+  }, BOARD_EVERY_MS);
+}
+
 function stopPanel() {
   clearInterval(watchTimer);
   watchTimer = null;
+  clearInterval(boardTimer);
+  boardTimer = null;
   terminals.closeAll();
   if (panel) panel.stop();
   panel = null;
@@ -543,9 +653,12 @@ ipcMain.handle("studio:herramientas", async () => {
 const engineModule = (rel) => import(require("node:url").pathToFileURL(path.join(OPENSOMA_ROOT, "src", ...rel.split("/"))).href);
 // Lo que lanza programas (estado de las herramientas, modelos) corre en otro proceso: la ventana no se congela
 // Revisar cada herramienta tarda ~20 s: se recuerda (también en disco) y se renueva por detrás cada 5 minutos, así el
-// inicio la muestra al instante. La herramienta y el modelo por defecto se leen siempre al momento (los elige la persona)
-ipcMain.handle("studio:agentes-estado", async () => {
-  const base = await cachedQuery("agentes-estado", () => queryAgents(OPENSOMA_ROOT, ["estado"]), { maxAgeMs: 5 * 60_000 });
+// inicio la muestra al instante. La herramienta y el modelo por defecto se leen siempre al momento (los elige la persona).
+// `fresh`: la persona pudo haber iniciado sesión o cambiado de cuenta en una herramienta (eso pasa por fuera de
+// opensoma): se revisa de nuevo y se espera el resultado, sin lo recordado.
+ipcMain.handle("studio:agentes-estado", async (_e, opts) => {
+  const fresh = opts?.fresh === true;
+  const base = await cachedQuery("agentes-estado", () => queryAgents(OPENSOMA_ROOT, fresh ? ["estado", "fresco"] : ["estado"]), { maxAgeMs: 5 * 60_000, fresh });
   try {
     const { readPreferences } = await engineModule("lib/preferences.mjs");
     return { ...base, ...readPreferences() };
@@ -702,7 +815,11 @@ ipcMain.handle("studio:movil-cuenta-salir", async (e) => {
 // Otras PCs de la cuenta (los «pisos» de la Oficina): solo mirar. Los tokens de visor, cifrados en movil.json
 const floorToken = (pc) => {
   const v = readMobileFile().visores?.[pc];
-  return v ? unseal(v) : null;
+  try {
+    return v ? unseal(v) : null;
+  } catch {
+    return null; // no se puede leer: se pide uno nuevo
+  }
 };
 const saveFloorToken = (pc, token) => {
   const f = readMobileFile();
@@ -728,6 +845,32 @@ ipcMain.handle("studio:piso-pedido", async (e, { pc, ruta }) => {
   } catch (err) {
     return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
   }
+});
+// Pedirle a otra PC que haga algo sobre una de sus sesiones (aprobar, pedir cambios, detener…): solo lo de la lista
+// cerrada de otra PC; si el permiso alcanza lo decide ella
+ipcMain.handle("studio:piso-operar", async (e, { pc, ruta, cuerpo }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  try {
+    return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: String(ruta ?? ""), metodo: "POST", cuerpo: cuerpo && typeof cuerpo === "object" ? cuerpo : {}, getToken: floorToken, saveToken: saveFloorToken });
+  } catch (err) {
+    return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
+  }
+});
+// Avisarles a las otras PCs que cambió algo (sin contenido: el tema)
+ipcMain.on("studio:piso-avisar", (e, { tema }) => {
+  if (fromPanel(e)) mobile.announce(String(tema ?? ""));
+});
+// La organización de la cuenta: verla, crearla, y sumar, cambiar o quitar miembros (lo controla el puente)
+ipcMain.handle("studio:organizacion", async (e) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  return { cuenta: mobile.status().cuenta, organizacion: await mobile.organization() };
+});
+ipcMain.handle("studio:organizacion-cambiar", async (e, { accion, datos }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  const d = datos && typeof datos === "object" ? datos : {};
+  // Solo los campos que cada acción usa
+  const body = accion === "crear" ? { nombre: String(d.nombre ?? "") } : accion === "miembro" ? { email: String(d.email ?? ""), permiso: String(d.permiso ?? ""), oficina: String(d.oficina ?? "") } : { email: String(d.email ?? "") };
+  return { organizacion: await mobile.organizationChange(String(accion ?? ""), body) };
 });
 // Carpeta de proyectos nuevos desde el celular
 ipcMain.handle("studio:movil-carpeta", (e) => {
@@ -769,6 +912,9 @@ if (!app.requestSingleInstanceLock()) {
   // Windows: sin esto los avisos de escritorio no salen con el nombre de la app
   app.setAppUserModelId(APP_ID);
   app.whenReady().then(() => {
+    // macOS y Linux: abierta desde el menú, la app no trae el PATH de la terminal (nvm, ~/.local/bin…). Se suma acá,
+    // sin frenar la ventana, y lo heredan el panel, las sesiones y las consultas de herramientas.
+    loadShellPath().then(() => forgetQuery("agentes-estado"));
     // Con «El de la PC» en Configuración, el idioma de opensoma es el del sistema
     i18n.setSystemLocale(app.getLocale());
     buildMenu();

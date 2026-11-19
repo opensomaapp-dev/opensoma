@@ -7,7 +7,7 @@
 | "no se reconoce como comando" justo después de instalar algo | Cerrá PowerShell y abrilo de nuevo. Si sigue, la carpeta del programa no está en el PATH (ver documento 1, paso 1.6). |
 | Un script de instalación no corre ("la ejecución de scripts está deshabilitada") | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` |
 | opensoma abre pero el proyecto no carga | Mirá el registro: **Proyecto → Registro del panel**. Si dice que falta algo, reinstalá opensoma con el instalador. |
-| "Abrir pull request" falla al publicar la rama | Revisá que el repo tenga remoto (`git remote -v`) y que puedas hacer `git push` con tu usuario. Para que el PR se cree solo: `winget install --id GitHub.cli -e` y `gh auth login`. |
+| El rol que publica (pr-publisher) no puede abrir el pull request | Revisá que el repo tenga remoto (`git remote -v`), que puedas hacer `git push` con tu usuario y que `gh auth login` esté hecho (`winget install --id GitHub.cli -e` si no tenés la CLI de GitHub). Después **Retomar**. |
 | "el proyecto tiene cambios sin commitear" al arrancar una corrida | El equipo necesita partir de un estado limpio: commiteá o descartá tus cambios (`git status` te dice cuáles). |
 
 ## Antes de arrancar (opensoma lo revisa solo)
@@ -28,8 +28,8 @@
 | "<herramienta> sin uso hasta las HH:MM → sigue <otra>" | Normal: se agotó un plan y el paso siguió con el respaldo. No se pierde nada. |
 | "<rol>: … → sigue con <herramienta> (el mismo modelo), que viene andando bien en esta sesión" | **Rescate**: ninguna herramienta del rol podía (falló, sin uso, sin sesión, colgada) y opensoma siguió con una que ya anduvo bien en la sesión. La sesión no se frena. Si preferís otra para ese rol, usá **Cambiar**. |
 | "<herramienta> no pudo con este paso" con "Model not found" o "modelo no existe" | El modelo elegido para ese rol ya no existe (pasa con los modelos gratis de OpenRouter, que se retiran). El paso siguió con otra herramienta; para las próximas sesiones, **Cambiar** → elegí otro modelo. |
-| "<herramienta> se colgó: N min sin ninguna actividad, se cortó" | La herramienta no daba señales: opensoma la cortó y el paso siguió con el respaldo (o se reintenta). El tiempo se cambia en **Equipo → Límites** (minutos sin actividad). |
-| "<herramienta> tardó más de N min sin terminar: se cortó" | Pasó el tope por paso. En el resto de la sesión ese rol prueba primero otra herramienta. El tope está en **Equipo → Límites** (minutos máximos por paso). |
+| "<herramienta> se colgó: N min sin ninguna actividad, se cortó" | La herramienta no daba señales: opensoma la cortó y el paso siguió con el respaldo (o se reintenta). El tiempo se cambia en **Equipos → Editar equipo → Calidad y límites** (Minutos sin actividad). |
+| "<herramienta> tardó más de N min sin terminar: se cortó" | Pasó el tope por paso. En el resto de la sesión ese rol prueba primero otra herramienta. El tope está en **Equipos → Editar equipo → Calidad y límites** (Minutos máximos por paso). |
 | "<herramienta> empezó a abrir ventanas de consola … se cortó" | Abría ventanas sin parar (suele ser un comando que la herramienta no sabe correr en Windows). Se cortó para que no se trabe la PC y el paso siguió con otra. Si se repite con el mismo rol, cambiale la herramienta. |
 | "Salida gigante" en la actividad | Un comando le devolvió más de 100 KB al agente (por ejemplo, una verificación con todos sus logs). Todo eso se paga en cada vuelta. Pedile al rol (o poné en su skill) que el comando muestre solo el resumen y los errores. Avisa una vez por comando en cada sesión |
 | "<tarea>: consumo muy por encima de lo normal" o "Sesión con consumo muy alto" | Ya consumió 3 veces lo que suele gastar una tarea (o una sesión) de ese equipo. No frena nada. Casi siempre es una corrección o una verificación que se repite: mirá **Observabilidad → Rendimiento → Tareas más caras** y la actividad de la tarea |
@@ -63,7 +63,7 @@
 | Cursor | Al probarlo desde **Git Bash**, sus herramientas quedan "bloqueadas por un hook" | Hooks globales de Cursor que instalan otras aplicaciones (por ejemplo Orca) fallan si Cursor los corre con bash. Desde opensoma o PowerShell no pasa. |
 | Kiro | `kiro-cli` no hace nada al ejecutarlo | Falta el Visual C++ Redistributable: `winget install --id Microsoft.VCRedist.2015+.x64 -e`. |
 | Kiro | Sin créditos | El plan gratis trae 50 por mes: analista y arquitecto pasan a Claude Code solos. |
-| Kiro (u otra) | Entraste con una cuenta nueva pero sigue "sin sesión" o sin créditos | Abrí **Herramientas** (o el inicio de opensoma): al ver la cuenta nueva, opensoma borra lo de la anterior. Ver [Cambiar de cuenta](10-cambiar-de-cuenta.md#después-de-cambiar). |
+| Kiro (u otra) | Entraste con una cuenta nueva pero sigue "sin sesión" o sin créditos | Abrí **Configuración → Herramientas de IA** (o el inicio de opensoma): al ver la cuenta nueva, opensoma borra lo de la anterior. Ver [Cambiar de cuenta](10-cambiar-de-cuenta.md#después-de-cambiar). |
 | Kilo Code | El analista no encuentra la especificación de Notion y busca archivos por el disco | Pasaba porque Kilo no recibía el acceso a Notion. Corregido: actualizá opensoma y retomá. |
 | OpenCode | "This API key has expired" | Venció la clave de OpenCode (sus modelos propios). Renovala en OpenCode Console, o elegí para ese rol un modelo de otro proveedor (por ejemplo de OpenRouter, con su clave en **Claves**). |
 | OpenCode | No encuentra el modelo `ollama/...` | **Equipos → Armar equipo → Guardar y generar agentes** (regenera `opencode.json` con los modelos locales). |

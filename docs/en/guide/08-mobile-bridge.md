@@ -1,8 +1,8 @@
 # 8. Deploy your own phone bridge (Cloudflare)
 
-> **Is it needed?** Usually **not**. opensoma already comes with the opensoma bridge: in opensoma → **Mobile** you sign in
-> with your email and a code, and in the phone app you sign in with the same email. This guide is for whoever prefers
-> **their own bridge**, for example a company that does not want anything to go through third-party servers.
+> **Is it needed?** Usually **not**. opensoma already comes with the opensoma bridge: in opensoma → **Configuración →
+> Mobile** (Settings → Mobile) you sign in with your email and a code, and in the phone app you sign in with the same
+> email. This guide is for whoever prefers **their own bridge**, for example a company that does not want anything to go through third-party servers.
 
 The **bridge** is what connects the phone app with opensoma on your PC. It is deployed **only once**, on your
 own Cloudflare account, on the **free** plan.
@@ -105,7 +105,7 @@ It has to show:
 ## 8.6 Connect opensoma to the bridge
 
 1. Open **opensoma** with your project.
-2. In the menu on the left: **Mobile**.
+2. In the menu on the left: **Configuración → Mobile**.
 3. Open **Otras formas → Usar mi propio puente** (Other ways → Use my own bridge), paste the address (without
    `/salud`) and click **Guardar** (Save).
 4. In a few seconds the status changes to **Conectado** (Connected, in green).
@@ -130,9 +130,9 @@ If you have opensoma on several PCs, each one can **watch** the sessions of the 
 2. On opensoma's **Inicio** (Home) **Otros pisos** (Other floors) appears, with the other PCs and their working sessions;
    in the **Oficina** (Office), the **Piso** (Floor) selector.
 
-From another PC you only watch: you do not approve, answer or chat (that is done on that PC or from the phone). On each
-PC's **Mobile** screen, the PCs that watch it appear as **otra PC · solo mira** (another PC · watch only), and they can
-be unlinked.
+From **Otros pisos** and another PC's **Oficina** you watch. From **Pisos** (Floors) you can also approve, request
+changes, stop or resume a session of another PC (not chat or change the team). On each PC's **Mobile** screen, the PCs
+that watch it appear as **otra PC · de tu cuenta** (another PC · from your account), and they can be unlinked.
 
 ## 8.7 Update the bridge
 
@@ -147,7 +147,7 @@ npm run deploy
 
 ## 8.8 Delete the bridge
 
-If you want to take it down: opensoma → **Mobile**, delete the address and click **Guardar**. Then run:
+If you want to take it down: opensoma → **Configuración → Mobile**, delete the address and click **Guardar**. Then run:
 
 ```powershell
 cd D:\Workspaces\opensoma\mobile\bridge

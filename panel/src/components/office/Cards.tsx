@@ -11,7 +11,7 @@ import type { RunCards } from "@/lib/fs/cards-fs";
 import type { Tool } from "@/types/run";
 import type { OfficeWorld } from "@/lib/office/engine";
 import { achievements, type Achievement, type AchievementId, type OfficeStats, type Rarity } from "@/lib/office/stats";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { HOLO } from "./holo";
 import { tr } from "@/i18n/text";
 
@@ -72,7 +72,7 @@ function cartaDeLogro(a: Achievement, world: OfficeWorld | null): Carta {
     sub: a.role ?? tr("Todo el equipo"),
     text: l.text(a.n),
     icon: <Icon size={34} aria-hidden />,
-    badge: world && a.role ? <RobotAvatar world={world} role={a.role} size={26} /> : undefined,
+    badge: world && a.role ? <AgentAvatar world={world} role={a.role} size={26} /> : undefined,
   };
 }
 
@@ -175,12 +175,12 @@ export function Mazo({
         </h4>
         {mine &&
           counts.map(({ k, n }) => (
-            <span key={k} className="text-meta tabular-nums" style={{ color: KIND[k].color }}>
+            <span key={k} className="text-meta font-medium tabular-nums" style={{ color: `color-mix(in srgb, ${KIND[k].color} 58%, #1c2540)` }}>
               {k === "poder" ? (n === 1 ? tr("1 poder") : tr("{n} poderes", { n })) : n === 1 ? tr("1 objeto") : tr("{n} objetos", { n })}
             </span>
           ))}
         {logros.length > 0 && (
-          <span className="text-meta tabular-nums" style={{ color: RARITY.legendaria.color }}>
+          <span className="text-meta font-medium tabular-nums" style={{ color: `color-mix(in srgb, ${RARITY.legendaria.color} 58%, #1c2540)` }}>
             {tr("{n, plural, one {# logro} other {# logros}}", { n: logros.length })}
           </span>
         )}
@@ -275,7 +275,7 @@ function CartaView({ carta, flipped, onFlip }: { carta: Carta; flipped: boolean;
             {carta.sub}
           </span>
           {carta.badge && (
-            <span aria-hidden className="absolute bottom-[26px] right-1 grid size-[30px] place-items-center rounded-full" style={{ background: "#060b16", border: `1px solid ${k.color}` }}>
+            <span aria-hidden className="absolute bottom-[26px] right-1 grid size-[30px] place-items-center rounded-full" style={{ background: "#ffffff", border: `1px solid ${k.color}` }}>
               {carta.badge}
             </span>
           )}
@@ -302,14 +302,18 @@ const CSS = `
 .oficina-carta:hover, .oficina-carta:focus-visible { transform: translateY(-8px) rotate(0deg) scale(1.04); z-index: 2; }
 .oficina-carta-in { transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .oficina-carta-in[data-vuelta] { transform: rotateY(180deg); }
-.oficina-carta-cara { backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 1px solid var(--color);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--color) 22%, #060b16) 0%, #060b16 46%, color-mix(in srgb, var(--color) 12%, #060b16) 100%);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 14px color-mix(in srgb, var(--color) 35%, transparent), inset 0 0 18px color-mix(in srgb, var(--color) 12%, transparent); }
+.oficina-carta-cara { --holo-text: #1c2540; --holo-muted: rgba(72, 88, 120, .92); --tinta: color-mix(in srgb, var(--color) 58%, #1c2540); color: #1c2540; text-shadow: none; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  /* Una carta clara, del mismo día que la ventana: blanca, con el color de su tipo en la franja de arriba, en un
+     velo que baja desde ahí y en su borde */
+  border: 1px solid color-mix(in srgb, var(--color) 55%, #d5ddea); border-top: 4px solid var(--color);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color) 24%, #ffffff) 0%, #ffffff 44%, #f4f7fb 100%);
+  box-shadow: 0 8px 18px rgba(30, 50, 100, .18), 0 1px 3px rgba(30, 50, 100, .12), inset 0 0 0 1px rgba(255, 255, 255, .7); }
+.oficina-carta-cara > span:first-child { color: var(--tinta) !important; }
 .oficina-carta:focus-visible .oficina-carta-cara { box-shadow: 0 0 0 2px var(--color), 0 0 20px var(--color); }
 .oficina-carta-dorso { transform: rotateY(180deg); }
-.oficina-carta-icono { background: radial-gradient(circle, color-mix(in srgb, var(--color) 30%, transparent) 0%, transparent 70%); border: 1px solid color-mix(in srgb, var(--color) 45%, transparent); }
-.oficina-carta-gema { width: 7px; height: 7px; transform: rotate(45deg); background: var(--color); box-shadow: 0 0 6px var(--color); animation: oficina-carta-gema 2.4s ease-in-out infinite; }
-.oficina-carta-brillo { background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); transform: translateX(-120%); transition: transform .6s ease; }
+.oficina-carta-icono { color: var(--tinta) !important; background: radial-gradient(circle, #ffffff 0%, color-mix(in srgb, var(--color) 20%, #ffffff) 100%); border: 1.5px solid color-mix(in srgb, var(--color) 60%, #ffffff); box-shadow: 0 2px 6px color-mix(in srgb, var(--color) 28%, transparent); }
+.oficina-carta-gema { width: 7px; height: 7px; transform: rotate(45deg); background: var(--tinta); box-shadow: 0 0 4px var(--color); animation: oficina-carta-gema 2.4s ease-in-out infinite; }
+.oficina-carta-brillo { background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .7) 50%, transparent 65%); transform: translateX(-120%); transition: transform .6s ease; }
 .oficina-carta:hover .oficina-carta-brillo { transform: translateX(120%); }
 @keyframes oficina-carta-revela { 0% { opacity: 0; transform: translateY(26px) rotateY(180deg) scale(.7); } 55% { opacity: 1; transform: translateY(-6px) rotateY(0deg) scale(1.08); } 100% { opacity: 1; transform: none; } }
 @keyframes oficina-carta-legendaria { 0%, 100% { filter: drop-shadow(0 0 6px rgba(246, 201, 69, .55)); } 50% { filter: drop-shadow(0 0 16px rgba(246, 201, 69, .95)); } }

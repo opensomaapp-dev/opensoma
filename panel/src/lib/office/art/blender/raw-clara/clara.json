@@ -1,0 +1,291 @@
+{
+ "piezas": {
+  "escritorio": {
+   "origen": [
+    271.5,
+    328.39
+   ],
+   "pantallas": [
+    [
+     [
+      135.85,
+      58.66
+     ],
+     [
+      245.38,
+      77.52
+     ],
+     [
+      245.38,
+      143.36
+     ],
+     [
+      135.85,
+      124.5
+     ]
+    ],
+    [
+     [
+      250.25,
+      65.23
+     ],
+     [
+      352.64,
+      116.43
+     ],
+     [
+      352.64,
+      194.8
+     ],
+     [
+      250.25,
+      143.61
+     ]
+    ],
+    [
+     [
+      353.14,
+      131.4
+     ],
+     [
+      390.86,
+      186.17
+     ],
+     [
+      390.86,
+      252.0
+     ],
+     [
+      353.14,
+      197.24
+     ]
+    ]
+   ]
+  },
+  "silla": {
+   "origen": [
+    108.5,
+    214.52
+   ]
+  },
+  "planta": {
+   "origen": [
+    126.5,
+    266.08
+   ]
+  },
+  "archivero": {
+   "origen": [
+    235.5,
+    361.01
+   ]
+  },
+  "heladera": {
+   "origen": [
+    181.0,
+    428.25
+   ]
+  },
+  "heladera-abierta": {
+   "origen": [
+    235.5,
+    428.25
+   ]
+  },
+  "mesada": {
+   "origen": [
+    362.0,
+    552.38
+   ]
+  },
+  "desayunador": {
+   "origen": [
+    398.0,
+    367.84
+   ]
+  },
+  "banqueta": {
+   "origen": [
+    90.5,
+    189.1
+   ]
+  },
+  "mesa-cocina": {
+   "origen": [
+    163.0,
+    207.74
+   ]
+  },
+  "silla-cocina": {
+   "origen": [
+    108.5,
+    214.52
+   ]
+  },
+  "sillon-cocina": {
+   "origen": [
+    271.5,
+    271.86
+   ]
+  },
+  "mesita": {
+   "origen": [
+    145.0,
+    139.89
+   ]
+  },
+  "dispenser": {
+   "origen": [
+    108.5,
+    316.5
+   ]
+  },
+  "tv-juegos": {
+   "origen": [
+    253.5,
+    345.27
+   ],
+   "pantallas": [
+    [
+     [
+      169.51,
+      74.39
+     ],
+     [
+      343.64,
+      161.45
+     ],
+     [
+      343.64,
+      280.63
+     ],
+     [
+      169.51,
+      193.57
+     ]
+    ]
+   ]
+  },
+  "sillon-juegos": {
+   "origen": [
+    271.5,
+    271.86
+   ]
+  },
+  "aspiradora": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "aspiradora-2": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "aspiradora-dormida": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "aspiradora-feliz": {
+   "origen": [
+    126.5,
+    103.02
+   ]
+  },
+  "dock-limpieza": {
+   "origen": [
+    163.0,
+    142.18
+   ]
+  },
+  "dron": {
+   "origen": [
+    163.0,
+    126.5
+   ]
+  },
+  "maquina-gaseosas": {
+   "origen": [
+    181.0,
+    420.41
+   ]
+  },
+  "maquina-snacks": {
+   "origen": [
+    181.0,
+    420.41
+   ]
+  },
+  "biblioteca": {
+   "origen": [
+    235.5,
+    295.44
+   ]
+  },
+  "mesa-sala": {
+   "origen": [
+    434.5,
+    360.05
+   ]
+  },
+  "pizarra-sala": {
+   "origen": [
+    235.5,
+    454.03
+   ]
+  },
+  "silla-sala-verde": {
+   "origen": [
+    126.5,
+    257.11
+   ]
+  },
+  "silla-sala-amarilla": {
+   "origen": [
+    126.5,
+    257.11
+   ]
+  },
+  "silla-sala-azul": {
+   "origen": [
+    126.5,
+    257.11
+   ]
+  },
+  "silla-sala-verde-atras": {
+   "origen": [
+    126.5,
+    257.11
+   ]
+  },
+  "silla-sala-amarilla-atras": {
+   "origen": [
+    126.5,
+    257.11
+   ]
+  },
+  "silla-sala-azul-atras": {
+   "origen": [
+    126.5,
+    257.11
+   ]
+  },
+  "archivador": {
+   "origen": [
+    253.5,
+    345.27
+   ]
+  },
+  "archivador-abierto": {
+   "origen": [
+    253.5,
+    345.27
+   ]
+  }
+ },
+ "px_por_unidad": 181.01933598375615
+}

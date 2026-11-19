@@ -19,8 +19,8 @@ type Tema = "sesiones" | "consumo" | "tablero" | "equipo" | "chats" | "integraci
 
 /** Qué consultas de React Query muestran cada tema (por el comienzo de su `queryKey`). */
 const CONSULTAS: Record<Tema, string[][]> = {
-  sesiones: [["runs"], ["inicio"], ["oficina", "runs"], ["run-recovery"], ["consultas"]],
-  consumo: [["inicio"], ["observabilidad"], ["consumo-sesion"]],
+  sesiones: [["runs"], ["inicio"], ["oficina", "runs"], ["run-recovery"], ["consultas"], ["pisos", "local"]],
+  consumo: [["inicio"], ["observabilidad"], ["consumo-sesion"], ["pisos", "local"]],
   tablero: [["board"], ["inicio"]],
   equipo: [["installed-teams"], ["team"], ["inicio"], ["onboarding"]],
   chats: [["agent-chats"], ["inicio"], ["oficina", "chat"], ["oficina", "chats"], ["chat"], ["chats"]],

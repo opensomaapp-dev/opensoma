@@ -93,8 +93,10 @@ do not put it in use, it is applied the next time you open opensoma.
 > ```
 >
 > ```powershell
-> Remove-Item -Recurse -Force .next-prueba
+> cmd /c "rd /s /q .next-prueba"
 > ```
+>
+> Use `rd`, not `Remove-Item`: the build has shortcuts to packages in `node_modules`.
 >
 > Do not touch `.next`, `.next-nuevo` or the `.next-viejo-*` ones.
 
@@ -307,10 +309,10 @@ They all have to pass before committing.
 
 | What | Command |
 |-----|---------|
-| Engine, opensoma and Office, all together | `npm test` (at the root) |
+| Engine, opensoma and panel (Office, languages and floors), all together | `npm test` (at the root) |
 | Only the engine | `cd engine && npm test` |
 | Only opensoma | `cd desktop && npm test` |
-| Only the Office (Node 22.6 or newer) | `cd panel && npm test` |
+| Only the panel's tests: Office, languages and floors (Node 22.6 or newer) | `cd panel && npm test` |
 | Panel lint | `cd panel && npm run lint` |
 | Panel types (ignore what comes from `.next*/`) | `cd panel && npx tsc --noEmit` |
 | The bridge (starts Cloudflare's simulator) | `cd mobile\bridge && npm test` |

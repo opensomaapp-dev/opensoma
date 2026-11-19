@@ -149,21 +149,21 @@ test("el informe final sobre la mesa se abre tocando la hoja o su cartel, aunque
 test("la llamada de un puesto: con una consulta o una devolución pendiente entre dos agentes, cada uno ve al otro", () => {
   const w = createWorld({ id: "r", roles: [{ id: "lider" }, { id: "dev" }, { id: "tester" }] });
   const of = (role) => w.actors.find((a) => a.role === role);
-  assert.equal(deskCall(w, null, of("dev")), null, "sin nada pendiente no hay llamada");
+  assert.equal(deskCall(w, of("dev")), null, "sin nada pendiente no hay llamada");
   applyEvent(w, { type: "question", from: "tester", to: "dev", task: "TASK-1", text: "¿Acepta pasaporte?" });
-  const recibe = deskCall(w, null, of("dev"));
-  assert.deepEqual({ kind: recibe.kind, incoming: recibe.incoming, done: recibe.done, face: recibe.face }, { kind: "question", incoming: true, done: false, face: null });
-  assert.equal(deskCall(w, null, of("tester")).incoming, false, "quien preguntó ve al que le pregunta");
-  assert.equal(deskCall(w, null, of("lider")), null, "los demás, nada");
+  const recibe = deskCall(w, of("dev"));
+  assert.deepEqual(recibe, { other: "tester", kind: "question", incoming: true, done: false });
+  assert.equal(deskCall(w, of("tester")).incoming, false, "quien preguntó ve al que le pregunta");
+  assert.equal(deskCall(w, of("lider")), null, "los demás, nada");
   // Una devolución, igual; y lo que no viene de un agente (la verificación, opensoma) no es una llamada
   applyEvent(w, { type: "handoff", task: "TASK-2", from: "tester", to: "lider", when: "changes_requested", attempt: 1, text: "Falta validar" });
-  assert.equal(deskCall(w, null, of("lider")).kind, "return");
+  assert.equal(deskCall(w, of("lider")).kind, "return");
   const solo = createWorld({ id: "r2", roles: [{ id: "dev" }] });
   applyEvent(solo, { type: "handoff", task: "TASK-1", from: "verificación", to: "dev", when: "tests_fallan", attempt: 1, text: "Fallan 2" });
-  assert.equal(deskCall(solo, null, solo.actors[0]), null);
+  assert.equal(deskCall(solo, solo.actors[0]), null);
   // Al responderse queda un momento como resuelta y después se va
   applyEvent(w, { type: "answer", from: "dev", to: "tester", task: "TASK-1", text: "Sí" });
-  assert.equal(deskCall(w, null, of("dev")).done, true);
+  assert.equal(deskCall(w, of("dev")).done, true);
 });
 
 test("tocar a un agente abre su ficha; tocar su puesto, su consola (unida al puesto, no al robot)", () => {
@@ -192,4 +192,36 @@ test("tocar a un agente abre su ficha; tocar su puesto, su consola (unida al pue
   assert.deepEqual(hitOffice(w, W, H, sentado.x, sentado.y), { kind: "actor", key: dev.key });
   dev.away = true;
   assert.equal(deskScreen(w, dev.key, W, H), null, "si no está en la oficina, no hay consola");
+});
+
+test("cámara libre (la oficina clara): con un equipo chico igual manda, arranca viendo la sala entera y se puede acercar y mover", async () => {
+  const { setKitchen } = await import("../engine.ts");
+  const w = team(5);
+  setKitchen(w, true);
+  const cam = newCam();
+  attachCam(w, cam);
+  stepCam(cam, w, 1200, 700, 16);
+  assert.equal(cam.on, false, "sin pedirla, una sala chica no la usa");
+  cam.free = true;
+  stepCam(cam, w, 1200, 700, 16);
+  assert.equal(cam.on, true);
+  assert.equal(cam.mode, "mano", "no se mueve sola: la lleva quien mira");
+  const fit = fitZoom(w, 1200, 700);
+  assert.ok(Math.abs(cam.z - fit) < 1e-9, "arranca con la sala entera");
+  // Entra hasta la punta de adelante del piso (donde está la cocina)
+  const b = roomBoundsOf(w);
+  assert.ok(b.maxY >= iso(w.room.gx, w.room.gy).y);
+  // Se acerca con la rueda y, ya acercada, se puede mover
+  zoomAt(cam, w, 2, 600, 350);
+  assert.ok(cam.z > fit * 1.9);
+  const cx = cam.cx;
+  panBy(cam, w, -200, 0);
+  assert.ok(cam.cx > cx);
+  // Y vuelve a alejarse hasta verla toda, no más
+  zoomAt(cam, w, 0.01);
+  assert.ok(cam.z <= fit + 1e-9 && cam.z > fit * 0.5);
+  // Al volver a la oficina de siempre, deja de mandar
+  cam.free = false;
+  stepCam(cam, w, 1200, 700, 16);
+  assert.equal(cam.on, false);
 });

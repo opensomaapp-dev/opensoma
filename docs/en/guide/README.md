@@ -39,16 +39,16 @@ Follow them in order. Each one ends with a **check**: do not move on to the next
 |---|---|---|---|
 | 1 | [Prepare Windows](01-prepare-windows.md) | NVIDIA driver, Node, Git, Java, Maven | 30 min |
 | 2 | [Install opensoma](02-install-opensoma.md) | The opensoma installer (engine and panel) and the packs | 10 min |
-| 3 | [Install the agents](03-agents.md) | Claude Code, Codex, Cursor, OpenCode, Kiro, Kilo Code, CodeBuddy, Qoder and GitHub Copilot: install and sign in | 30 min |
+| 3 | [Install the agents](03-agents.md) | Claude Code, Codex, Cursor, OpenCode, Kiro, Kilo Code, CodeBuddy, Qoder, GitHub Copilot, Antigravity CLI, Qwen Code, Mistral Vibe and MiMo Code: install and sign in | 30 min |
 | 4 | [Ollama and local models (optional)](04-ollama-local-models.md) | Free and private models on the graphics card | 30 min (plus the download) |
 | 5 | [The backend team (pack java-v8.4)](05-backend-team.md) | Which agent uses what, and why | 10 min of reading |
 | 6 | [Step-by-step test](06-first-test.md) | A real project, the first run and what to measure | 1 to 3 hours |
 | 7 | [Troubleshooting](07-troubleshooting.md) | If something does not work | — |
 | 8 | [Deploy the phone bridge](08-mobile-bridge.md) | Your own bridge on Cloudflare (free) to use opensoma from your phone | 10 min |
 | 9 | [Try the phone app](09-mobile-app.md) | Android emulator from VS Code, your phone with Expo Go, and the APK | 30 to 60 min |
-| 10 | [Switch accounts in each tool](10-switch-account.md) | Sign in with another email in Claude Code, Codex, Cursor, Kiro, Copilot and OpenCode to use its quota | 5 min |
+| 10 | [Switch accounts in each tool](10-switch-account.md) | Sign in with another email in each tool (Claude Code, Codex, Cursor, Kiro, Copilot, OpenCode, Kilo Code, CodeBuddy, Qoder, Gemini CLI, Antigravity, Qwen Code, Mistral Vibe and MiMo Code) to use its quota | 5 min |
 | 11 | [Full example: Meridian](11-meridian-example.md) | The 14 steps to build Meridian from scratch (UX, backend, web, mobile, Docker and QA): which team, which Notion specification, which Penpot design and which order in each one | A couple of days of sessions |
-| 12 | [The opensoma screens](12-screens.md) | What is on the opensoma home screen and on each panel screen (Progress, Memory, Observability, Office, Tools…) | 10 min of reading |
+| 12 | [The opensoma screens](12-screens.md) | What is on the opensoma home screen and on each panel screen (Progress, Memory, Observability, Office, Floors, Settings…) | 10 min of reading |
 | 13 | [Build teams with AI](13-build-teams-with-ai.md) | Let the architect read your source (Notion) and your project, propose one or more teams, rehearse them, and save them as a pack for another project | 20 min |
 | 14 | [Saving tokens](14-token-saving.md) | What opensoma does so the agents spend less (map, memory, specification index) and how to measure it | 10 min of reading |
 | 15 | [Install on Linux (Ubuntu)](15-install-on-linux.md) | The same as documents 1 to 3, on Ubuntu: requirements, the installer (`.deb` or `.AppImage`), the AI tools and a test project | 30 min |
@@ -64,8 +64,8 @@ Follow them in order. Each one ends with a **check**: do not move on to the next
 | Account | Plan | Cost | Used by |
 |---|---|---|---|
 | Claude (claude.ai) | Pro | USD 20/month | Claude Code: developers |
-| ChatGPT (chatgpt.com) | Plus | USD 20/month | Codex: tech lead and tester |
-| Kiro (kiro.dev) | Free | Free (50 credits/month) | Analyst and architect |
+| ChatGPT (chatgpt.com) | Plus | USD 20/month | Codex: tech lead, tester and DevOps |
+| Kiro (kiro.dev) | Free | Free (50 credits/month) | Only in the `backend-java-kiro` variant |
 | Cursor | Your company's | No cost to you | Reviewer |
 | Notion | The one with the specification | — | The analyst reads the specification |
 | GitHub | Yours | Free | Clone the test project |

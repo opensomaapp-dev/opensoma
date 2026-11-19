@@ -8,6 +8,7 @@ import {
   currentBranch,
   diffAgainst,
   ensureWorktree,
+  freshRemoteBase,
   git,
   headSha,
   mergeBranch,
@@ -80,6 +81,14 @@ function gitWorkspace(projectRoot) {
     currentRef: () => currentBranch(projectRoot),
     /** La corrida trabaja en su propia rama, en la misma carpeta. */
     startBranch: (name) => void git(projectRoot, ["checkout", "-q", "-b", name]),
+    /** Lo último de la rama principal del repositorio remoto (null si no hay remoto). */
+    freshBase: () => freshRemoteBase(projectRoot),
+    /**
+     * La rama de la corrida, partiendo de otra referencia (lo último del remoto). Lo que haya sin guardar en la carpeta
+     * viaja con el cambio de rama; si choca con lo que trae esa referencia, git no cambia nada y avisa.
+     * Sin seguimiento: que un `git push` de la sesión no apunte a la rama principal.
+     */
+    startBranchFrom: (name, ref) => void git(projectRoot, ["checkout", "-q", "--no-track", "-b", name, ref]),
     /** Antes de seguir una corrida: volver a su rama si el usuario se cambió. */
     ensureOn: (branch) => {
       if (currentBranch(projectRoot) === branch) return;
@@ -222,6 +231,8 @@ function folderWorkspace(projectRoot) {
     savePending: () => 0,
     currentRef: () => null,
     startBranch: () => {},
+    freshBase: () => null,
+    startBranchFrom: () => {},
     ensureOn: () => {},
     head: () => versions.head(projectRoot) ?? versions.save(projectRoot, "inicio").id,
     save: (_dir, message) => versions.save(projectRoot, message).changed,

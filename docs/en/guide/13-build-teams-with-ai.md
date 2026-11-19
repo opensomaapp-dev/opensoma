@@ -8,10 +8,13 @@ knowledge (skills and rules) of each role.
 
 Panel → **Armar con IA** (Build with AI) → tell it:
 
-- **The company**: what it does and for whom.
-- **The process** you want to automate, end to end. **Paste the source's link** if you have it (a Notion page or
-  database, a board): the architect reads it whole, with its subpages.
-- If you want, more context or example files.
+- **Tu empresa** (Your company): what it does and for whom.
+- **El proceso a automatizar** (The process to automate), end to end. **Paste the source's link** if you have it (a
+  Notion page or database, a board): the architect reads it whole, with its subpages.
+- **Contexto y material** (Context and material, optional): more context or example files.
+
+On the right, in **El arquitecto** (The architect), you choose which tool and model designs it (by default, your
+default agent). Then, **Diseñar el equipo** (Design the team).
 
 Example: *"Build the teams missing for this program: https://app.notion.com/p/… The Java services are already there;
 the AI part (Google ADK, PostgreSQL with pgvector and Redis), the integration, QA, security and review are missing."*

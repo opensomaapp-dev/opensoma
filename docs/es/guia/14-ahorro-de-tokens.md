@@ -9,7 +9,7 @@ les da a los agentes lo que necesitan para no hacerlo, sin herramientas de terce
 | Qué | Cómo ayuda |
 |-----|------------|
 | **Mapa del proyecto** | Los agentes tienen las herramientas `mapa`, `buscar`, `simbolos` y `donde_se_usa`: se ubican sin abrir carpetas ni archivos enteros |
-| **Memoria del proyecto** | Lo que un agente aprende (cómo se compila, una trampa del entorno, una decisión) lo anota con `recordar` y les llega a todos los pasos siguientes, también en otras sesiones. Lo ves en la pantalla **Memoria** |
+| **Memoria del proyecto** | Lo que un agente aprende (cómo se compila, una trampa del entorno, una decisión) lo anota con `recordar` y les llega a todos los pasos siguientes, también en otras sesiones. Lo ves en la pantalla **Memoria**. Si el proyecto se trabaja entre varias PCs, la memoria se comparte sola: lo que aprende una les llega a las otras, y cada nota dice de qué PC salió |
 | **Lo que ya se sabe** | Cada paso recibe `project.yaml` y la memoria: no hace falta salir a buscarlos |
 | **Índice de la especificación** | Si la tarea nombra un archivo de `specs/`, el agente recibe sus secciones con el rango de líneas y lee solo la que le toca |
 | **Qué toca este cambio** | Quien revisa o prueba recibe qué cambió, quién lo usa (archivo y línea) y qué pruebas lo cubren, en vez de buscarlo |
@@ -58,8 +58,8 @@ Como referencia, en un programa real con el equipo Java la planificación (anali
 
 - Si un rol trabaja con **Kilo Code** sin modelo elegido, Kilo sortea un modelo gratis en cada paso y algunos fallan o
   no usan caché (en H7, H8 y H9 del roadmap de ejemplo, uno de los tres roles de planificación falló o gastó 200–620k
-  por eso). En **Armar equipo**, en el rol, **Cambiar** → elegí un modelo fijo: `reflection/beam-free` anduvo en todos
-  sus pasos.
+  por eso). En **Equipos → Editar equipo**, en la tarjeta del rol, elegí un modelo fijo en **Modelo** (o, solo para una
+  sesión, **Cambiar** en el tablero de la sesión): `reflection/beam-free` anduvo en todos sus pasos.
 
 - Mantené la **Memoria** limpia: borrá lo que ya no vale (una decisión que cambió).
 - Escribí especificaciones con **títulos** (`##`): el índice usa esos títulos para que el agente lea solo la sección

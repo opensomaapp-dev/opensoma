@@ -12,8 +12,8 @@ installed separately ([guide 15](../guide/15-install-on-linux.md), step 4).
 It is the same configuration as the [Windows installer](windows-installer.md) (`desktop/package.json`, `build`
 section), with the Linux targets.
 
-> **Status:** the configuration is ready, but the first build on Linux has not been tested yet. The first time, also
-> follow section 6 (test it) and note what fails.
+> **Status:** the `.deb` has been built, installed on Ubuntu and opens projects. If something fails, note it in
+> section 7 (common problems).
 
 ## 1. It is built on Linux
 
@@ -110,14 +110,6 @@ The first time it takes several minutes. Repeat it after each step 3 in case the
 ### Step 5 — Build
 
 ```bash
-cd ~/opensoma
-```
-
-```bash
-npm run build:panel
-```
-
-```bash
 cd ~/opensoma/desktop
 ```
 
@@ -207,17 +199,7 @@ version, bump it there before building.
 
 ## 5. Build the installers
 
-1. Build the panel (on this PC there is no open opensoma using `.next`):
-
-   ```bash
-   cd ~/opensoma
-   ```
-
-   ```bash
-   npm run build:panel
-   ```
-
-2. Build:
+A single step (it builds the panel itself, in `panel/.next-instalador`):
 
    ```bash
    cd ~/opensoma/desktop
@@ -228,7 +210,8 @@ version, bump it there before building.
    ```
 
    `npm run dist:linux` does three things:
-   - `scripts/stage.cjs` prepares `desktop/build/opensoma` (with `engine/` and `panel/` inside, as in the repository):
+   - `scripts/stage.cjs` builds the panel in "standalone" mode (only the `node_modules` files it uses at run
+     time), starts that panel to check every screen answers, and prepares `desktop/build/opensoma` (with `engine/` and `panel/` inside, as in the repository):
      the engine and the built panel, each one only with its production dependencies (the Linux ones, because they are
      installed on this PC);
    - it recompiles `node-pty` for Electron (`-c.npmRebuild=true`);
@@ -287,11 +270,11 @@ It needs FUSE: on Ubuntu 22.04 `sudo apt install libfuse2`; on 24.04 `sudo apt i
 | The `.AppImage` does not open and talks about *sandbox* (Ubuntu 24.04) | Ubuntu limits the sandbox of apps that do not come installed: use the `.deb`, or open it with `--no-sandbox` to test |
 | You built from WSL over `/mnt/d/…` (or `/mnt/c/…`) and the Windows opensoma stopped opening terminals | `node-pty` was recompiled for Linux in the Windows folder: on Windows, `npm install` in `desktop` again, and build from the `~/opensoma` copy (section 1.1, step 3) |
 | `wsl --install` says virtualization is missing | It has to be turned on in the PC's BIOS (usually called *Intel VT-x* or *AMD-V / SVM*) and the command run again |
+| I installed the `.deb` and it is the previous version | The build stopped and you copied an old installer that was left in `desktop/dist`. The build now deletes the previous ones when it starts: if there is no new `.deb`, look at the error in the terminal. (The final check used to leave the build "Stopped", with no error; that is fixed) |
 | In WSL, `npm run dist:linux` takes very long or runs out of memory | WSL uses half of the PC's memory by default: close heavy Windows programs while it builds |
 
 ## 8. Pending
 
-- **The first build and the test on Ubuntu** (section 6).
 - **Signing and a package repository:** today the `.deb` is distributed as a file; there is no `apt` repository.
 - **ARM (arm64):** only x64 for now.
 - **Automatic updates:** not yet; the new version is installed over the old one.

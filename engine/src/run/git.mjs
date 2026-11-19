@@ -56,6 +56,25 @@ export function identityArgs(dir) {
   return name && email ? [] : ["-c", `user.name=${name || "equipo"}`, "-c", `user.email=${email || "equipo@localhost"}`];
 }
 
+/**
+ * Lo último de la rama principal en el repositorio remoto (lo trae antes de mirar). Es de donde arranca una sesión
+ * de un frente del proyecto: de lo que ya entregaron las otras PCs, no de donde haya quedado parada esta carpeta.
+ * @returns {{ branch: string, ref: string }|null}  ej. { branch: "main", ref: "origin/main" }; null si no hay remoto
+ *   o no se pudo saber cuál es su rama principal
+ */
+export function freshRemoteBase(root) {
+  const names = git(root, ["remote"], { allowFail: true }).out.split(/\r?\n/).filter(Boolean);
+  if (!names.length) return null;
+  const remote = names.includes("origin") ? "origin" : names.sort()[0];
+  // Sin terminal y con tope de tiempo: si el remoto pide una clave o no responde, se sigue con lo que ya se tenía
+  spawnSync("git", ["fetch", "--no-tags", remote], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+  const head = git(root, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${remote}/HEAD`], { allowFail: true });
+  for (const ref of [head.ok ? head.out : null, `${remote}/main`, `${remote}/master`].filter(Boolean)) {
+    if (git(root, ["rev-parse", "--verify", "--quiet", `refs/remotes/${ref}^{commit}`], { allowFail: true }).ok) return { branch: ref.slice(remote.length + 1), ref };
+  }
+  return null;
+}
+
 export function assertGitRepo(root) {
   const r = git(root, ["rev-parse", "--show-toplevel"], { allowFail: true });
   if (!r.ok) throw new Error(`${root} no es un repositorio git. Las sesiones trabajan con ramas y worktrees.`);

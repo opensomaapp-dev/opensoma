@@ -98,7 +98,7 @@ test("la PC se conecta, el celular se vincula con el código, hace un pedido que
   assert.equal((await phone("/celular/vincular", null, { codigo, nombre: "Otro" })).status, 410, "el código ya se usó");
 
   const estado = await (await phone("/celular/estado", token)).json();
-  assert.deepEqual(estado, { enLinea: true, pc: "PC de prueba", proyecto: "wa-users-service", celular: "Pixel de Marcelo" });
+  assert.deepEqual(estado, { enLinea: true, pc: "PC de prueba", proyecto: "wa-users-service", equipo: null, celular: "Pixel de Marcelo" });
 
   // Un pedido del celular: lo responde la PC
   const pending = phone("/celular/pedido", token, { metodo: "get", ruta: "/api/runs" });
@@ -144,7 +144,7 @@ test("cuentas: opensoma y el celular entran con el mismo email y código; el cel
   const post = (path, body, token) =>
     fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   const pc = await connectPc(sec, id);
-  pc.send({ tipo: "hola", nombre: "Notebook", proyecto: "prueba" });
+  pc.send({ tipo: "hola", nombre: "Notebook", proyecto: "prueba", equipo: "backend" });
   await pc.next("bienvenida");
 
   // opensoma: pide el código (en modo prueba vuelve en la respuesta; de verdad llega por email) y entra
@@ -166,7 +166,7 @@ test("cuentas: opensoma y el celular entran con el mismo email y código; el cel
   const c2 = await (await post("/cuenta/codigo", { email })).json();
   const phone = await (await post("/cuenta/entrar", { email, codigo: c2.codigo, tipo: "celular", nombre: "Pixel" })).json();
   assert.equal(phone.pcs.length, 1);
-  assert.deepEqual({ id: phone.pcs[0].id, enLinea: phone.pcs[0].enLinea, proyecto: phone.pcs[0].proyecto }, { id, enLinea: true, proyecto: "prueba" });
+  assert.deepEqual({ id: phone.pcs[0].id, enLinea: phone.pcs[0].enLinea, proyecto: phone.pcs[0].proyecto, equipo: phone.pcs[0].equipo }, { id, enLinea: true, proyecto: "prueba", equipo: "backend" }, "con el equipo por defecto del proyecto abierto");
   const link = await (await post("/cuenta/vincular", { pc: id }, phone.sesion)).json();
   assert.equal(link.proyecto, "prueba");
   assert.equal((await pc.next("vinculado")).celular.nombre, "Pixel");
@@ -193,5 +193,164 @@ test("cuentas: opensoma y el celular entran con el mismo email y código; el cel
   // Límite de códigos por hora
   for (let i = 0; i < 5; i++) await post("/cuenta/codigo", { email: `otro-${id}@ejemplo.com` });
   assert.equal((await post("/cuenta/codigo", { email: `otro-${id}@ejemplo.com` })).status, 429);
+  pc.ws.close();
+});
+
+// ─── Varias PCs y varias cuentas ────────────────────────────────────────────────────────────────────────────────
+
+const post = (path, body, token) =>
+  fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+const get = (path, token) => fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+
+/** Una PC conectada que entró con esa cuenta. */
+async function pcWithAccount(email, nombre) {
+  const id = randomBytes(10).toString("hex");
+  const sec = randomBytes(32).toString("hex");
+  const pc = await connectPc(sec, id);
+  pc.send({ tipo: "hola", nombre, proyecto: "turnos" });
+  await pc.next("bienvenida");
+  const { codigo } = await (await post("/cuenta/codigo", { email })).json();
+  const { sesion } = await (await post("/cuenta/entrar", { email, codigo, tipo: "pc", nombre, pc: id, secreto: sec })).json();
+  await pc.next("cuenta");
+  return { ...pc, id, sesion };
+}
+const quiet = (pc, tipo, ms = 1500) => Promise.race([pc.next(tipo), new Promise((r) => setTimeout(() => r(null), ms))]);
+
+test("novedades: una PC avisa que cambió el tablero y las otras PCs de la cuenta se enteran (ella no)", { timeout: 90_000 }, async () => {
+  const email = `equipo-${randomBytes(3).toString("hex")}@ejemplo.com`;
+  const a = await pcWithAccount(email, "PC-A");
+  const b = await pcWithAccount(email, "PC-B");
+  a.send({ tipo: "novedad", tema: "tablero", proyecto: "abc123" });
+  assert.deepEqual(await b.next("novedad"), { tipo: "novedad", tema: "tablero", proyecto: "abc123" });
+  assert.equal(await quiet(a, "novedad"), null, "la que avisa no recibe su propio aviso");
+  // Un tema con forma rara no pasa
+  a.send({ tipo: "novedad", tema: "<script>", proyecto: "x" });
+  assert.equal(await quiet(b, "novedad"), null);
+  // Una PC sin cuenta no tiene a quién avisar (y no rompe nada)
+  const solo = await connectPc(randomBytes(32).toString("hex"), randomBytes(10).toString("hex"));
+  solo.send({ tipo: "hola", nombre: "Sola", proyecto: "x" });
+  await solo.next("bienvenida");
+  solo.send({ tipo: "novedad", tema: "tablero" });
+  assert.equal(await quiet(b, "novedad"), null);
+  for (const p of [a, b, solo]) p.ws.close();
+});
+
+test("organización: varias cuentas, cada miembro con su permiso; sus PCs se ven, se vinculan como visor y la PC sabe quién pide", { timeout: 120_000 }, async () => {
+  const tag = randomBytes(3).toString("hex");
+  const ana = `ana-${tag}@ejemplo.com`;
+  const beto = `beto-${tag}@ejemplo.com`;
+  const a = await pcWithAccount(ana, "PC de Ana");
+  const b = await pcWithAccount(beto, "PC de Beto");
+  assert.deepEqual((await (await get("/cuenta/organizacion", a.sesion)).json()).organizacion, null);
+  // Sin organización, la PC de otra cuenta no se ve ni se puede vincular
+  assert.deepEqual((await (await get("/cuenta/pcs", b.sesion)).json()).deLaOrganizacion, []);
+  assert.equal((await post("/cuenta/vincular", { pc: a.id }, b.sesion)).status, 403);
+
+  // Ana crea la organización y suma a Beto para que pueda aprobar
+  const org = (await (await post("/cuenta/organizacion", { nombre: "Estudio Sur" }, a.sesion)).json()).organizacion;
+  assert.deepEqual([org.nombre, org.admin, org.yo.permiso], ["Estudio Sur", ana, "administrar"]);
+  assert.equal((await post("/cuenta/organizacion/miembro", { email: beto, permiso: "dueño" }, a.sesion)).status, 400);
+  const withBeto = (await (await post("/cuenta/organizacion/miembro", { email: beto.toUpperCase(), permiso: "aprobar", oficina: "Piso 2" }, a.sesion)).json()).organizacion;
+  assert.deepEqual(withBeto.miembros.find((m) => m.email === beto), { email: beto, permiso: "aprobar", oficina: "Piso 2" });
+  // Beto la ve con su permiso, y no puede sumar gente ni cambiarse el permiso
+  const seen = (await (await get("/cuenta/organizacion", b.sesion)).json()).organizacion;
+  assert.deepEqual([seen.nombre, seen.yo], ["Estudio Sur", { email: beto, permiso: "aprobar" }]);
+  assert.equal((await post("/cuenta/organizacion/miembro", { email: `otro-${tag}@ejemplo.com`, permiso: "mirar" }, b.sesion)).status, 403);
+  assert.equal((await post("/cuenta/organizacion/miembro", { email: beto, permiso: "administrar" }, b.sesion)).status, 403);
+  // Una cuenta que ya está en una organización no se suma a otra
+  const carla = await pcWithAccount(`carla-${tag}@ejemplo.com`, "PC de Carla");
+  await post("/cuenta/organizacion", { nombre: "Otra" }, carla.sesion);
+  assert.equal((await post("/cuenta/organizacion/miembro", { email: beto, permiso: "mirar" }, carla.sesion)).status, 409);
+
+  // Cada uno ve las PCs del otro, y de quién son
+  const pcsOfBeto = await (await get("/cuenta/pcs", b.sesion)).json();
+  assert.deepEqual(pcsOfBeto.pcs.map((p) => p.id), [b.id], "las propias, como siempre");
+  assert.deepEqual(pcsOfBeto.deLaOrganizacion.map((p) => [p.id, p.de, p.enLinea]), [[a.id, ana, true]]);
+  // La PC de Beto se vincula con la de Ana como visor; la de Ana sabe que es Beto
+  const link = await (await post("/cuenta/vincular", { pc: a.id }, b.sesion)).json();
+  assert.ok(link.token);
+  const linked = (await a.next("vinculado")).celular;
+  assert.deepEqual([linked.nombre, linked.visor, linked.miembro], ["PC de Beto", true, beto]);
+  // Sus pedidos llegan diciendo quién pide; también los que no son leer (qué se le permite lo decide la PC)
+  const ask = (metodo, ruta, cuerpo) => fetch(`${BASE}/celular/pedido?pc=${a.id}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${link.token}` }, body: JSON.stringify({ metodo, ruta, cuerpo }) });
+  const pending = ask("POST", "/api/runs/20261115-ab12", { action: "approve" });
+  const req = await a.next("pedido");
+  assert.deepEqual([req.metodo, req.ruta, req.cuerpo, req.visor, req.miembro, req.visorNombre], ["POST", "/api/runs/20261115-ab12", { action: "approve" }, true, beto, "PC de Beto"]);
+  a.send({ tipo: "respuesta", id: req.id, status: 200, cuerpo: { ok: true } });
+  assert.equal((await pending).status, 200);
+  // Las novedades cruzan a las PCs de los otros miembros
+  b.send({ tipo: "novedad", tema: "tablero", proyecto: "abc" });
+  assert.equal((await a.next("novedad")).tema, "tablero");
+
+  // Beto se va: deja de ver las PCs de Ana y ya no se puede vincular
+  assert.equal((await post("/cuenta/organizacion/quitar", { email: beto }, b.sesion)).status, 200);
+  assert.deepEqual((await (await get("/cuenta/organizacion", b.sesion)).json()).organizacion, null);
+  assert.deepEqual((await (await get("/cuenta/pcs", b.sesion)).json()).deLaOrganizacion, []);
+  assert.equal((await post("/cuenta/vincular", { pc: a.id }, b.sesion)).status, 403);
+  // Si se va la que la creó, la organización se disuelve
+  assert.equal((await post("/cuenta/organizacion/quitar", { email: ana }, a.sesion)).status, 200);
+  assert.deepEqual((await (await get("/cuenta/organizacion", a.sesion)).json()).organizacion, null);
+  for (const p of [a, b, carla]) p.ws.close();
+});
+
+test("otra PC de la misma cuenta se vincula como visor que puede operar (qué, lo decide la PC que recibe)", { timeout: 90_000 }, async () => {
+  const email = `sola-${randomBytes(3).toString("hex")}@ejemplo.com`;
+  const a = await pcWithAccount(email, "PC-A");
+  const b = await pcWithAccount(email, "PC-B");
+  const link = await (await post("/cuenta/vincular", { pc: a.id }, b.sesion)).json();
+  const linked = (await a.next("vinculado")).celular;
+  assert.deepEqual([linked.visor, linked.miembro ?? null], [true, null]);
+  const pending = fetch(`${BASE}/celular/pedido?pc=${a.id}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${link.token}` }, body: JSON.stringify({ metodo: "POST", ruta: "/api/questions", cuerpo: { id: "q1" } }) });
+  const req = await a.next("pedido");
+  assert.deepEqual([req.metodo, req.visor, req.miembro], ["POST", true, null]);
+  a.send({ tipo: "respuesta", id: req.id, status: 200, cuerpo: {} });
+  assert.equal((await pending).status, 200);
+  for (const p of [a, b]) p.ws.close();
+});
+
+test("cifrado de punta a punta: el puente reparte las claves públicas y pasa lo cifrado sin leerlo", { timeout: 90_000 }, async () => {
+  const id = randomBytes(10).toString("hex");
+  const pc = await connectPc(randomBytes(32).toString("hex"), id);
+  // Las claves son 32 bytes en base64; acá no importa que sean de verdad (el puente no las usa)
+  const key = () => randomBytes(32).toString("base64");
+  const pcKey = key();
+  pc.send({ tipo: "hola", nombre: "PC cifrada", proyecto: "x", clave: pcKey });
+  await pc.next("bienvenida");
+  const call = (path, token, body) =>
+    fetch(`${BASE}${path}?pc=${id}`, { method: body === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+  // Al vincularse, el celular deja su clave pública (y su firma del QR) y recibe la de la PC
+  pc.send({ tipo: "pedir-codigo" });
+  const { codigo } = await pc.next("codigo");
+  const phoneKey = key();
+  const firma = { n: randomBytes(24).toString("base64"), c: randomBytes(48).toString("base64") };
+  const paired = await (await call("/celular/vincular", null, { codigo, nombre: "Pixel", clave: phoneKey, firma })).json();
+  assert.equal(paired.clavePc, pcKey);
+  const linked = (await pc.next("vinculado")).celular;
+  assert.deepEqual([linked.clave, linked.firma], [phoneKey, firma], "la PC recibe la clave y la firma: ella la comprueba");
+  assert.equal((await (await call("/celular/estado", paired.token)).json()).clavePc, pcKey);
+
+  // Un pedido cifrado pasa tal cual, y la respuesta cifrada vuelve tal cual
+  const cifrado = { n: randomBytes(24).toString("base64"), c: randomBytes(200).toString("base64") };
+  const pending = call("/celular/pedido", paired.token, { cifrado });
+  const req = await pc.next("pedido");
+  assert.deepEqual([req.cifrado, req.metodo, req.ruta, req.cuerpo, req.celular], [cifrado, undefined, undefined, undefined, linked.id], "el puente no ve qué se pide");
+  const answer = { n: randomBytes(24).toString("base64"), c: randomBytes(300).toString("base64") };
+  pc.send({ tipo: "respuesta", id: req.id, status: 200, cifrado: answer });
+  const res = await pending;
+  assert.deepEqual([res.status, await res.json()], [200, { cifrado: answer }]);
+  // Algo con forma de cifrado pero roto no pasa como cifrado: es un pedido inválido
+  assert.equal((await call("/celular/pedido", paired.token, { cifrado: { n: "corto", c: "x" } })).status, 400);
+
+  // Un vínculo de antes sube su clave una vez; después no se puede cambiar
+  pc.send({ tipo: "pedir-codigo" });
+  const second = await (await call("/celular/vincular", null, { codigo: (await pc.next("codigo")).codigo, nombre: "Viejo" })).json();
+  assert.equal((await pc.next("vinculado")).celular.clave, undefined);
+  assert.equal((await call("/celular/clave", second.token, { clave: "no es una clave" })).status, 400);
+  const oldKey = key();
+  assert.deepEqual(await (await call("/celular/clave", second.token, { clave: oldKey })).json(), { ok: true, clavePc: pcKey });
+  assert.ok((await pc.next("celulares")).celulares.some((c) => c.nombre === "Viejo" && c.clave === oldKey));
+  assert.equal((await call("/celular/clave", second.token, { clave: oldKey })).status, 200, "la misma, de nuevo: no pasa nada");
+  assert.equal((await call("/celular/clave", second.token, { clave: key() })).status, 409);
   pc.ws.close();
 });

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
-import { approveRun, confirmLaunched, runSnapshot, changeRunRole, guideRun, retryStart, runRecovery, skipRunTask, deleteRunNow, openRunFolder, stopRunNow, readRun, rejectRun, resumeRun, runCode, runDiff, runTaskDetail, openStepTerminal, requestRunChanges, stepControl, stepHandoff } from "@/lib/fs/runs-fs";
+import { notePerson, publishRunNow, approveRun, confirmLaunched, runSnapshot, changeRunRole, guideRun, retryStart, runRecovery, skipRunTask, deleteRunNow, openRunFolder, stopRunNow, readRun, rejectRun, resumeRun, runCode, runDiff, runTaskDetail, openStepTerminal, requestRunChanges, stepControl, stepHandoff } from "@/lib/fs/runs-fs";
 import { tr } from "@/i18n/text";
+import { whoFrom } from "@/lib/who";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -60,6 +61,8 @@ const actionSchema = z.discriminatedUnion("action", [
     rerun: z.boolean().default(false),
   }),
   z.object({ action: z.literal("stop") }),
+  // Publicarla para que otra PC pueda partir de ella (sube su rama y su relevo al repositorio remoto)
+  z.object({ action: z.literal("publish") }),
   z.object({ action: z.literal("open"), task: z.string().nullable().optional() }),
   // Tomar el control de un paso / devolverlo / abrir la terminal del sistema con la sesión
   z.object({ action: z.enum(["takeover", "return", "terminal"]), step: z.number().int().positive() }),
@@ -88,18 +91,40 @@ export async function POST(req: Request, ctx: Ctx) {
     const body = actionSchema.parse(await req.json());
     // Aprobar, pedir cambios y retomar lanzan el CLI: se espera a que arranque, y si se frena se devuelve su error
     const before = runSnapshot(id);
+    const who = whoFrom(req);
     if (body.action === "approve") (approveRun(id), await confirmLaunched(id, before));
     else if (body.action === "reject") (rejectRun(id, body.feedback), await confirmLaunched(id, before));
     else if (body.action === "open") return NextResponse.json(openRunFolder(id, body.task ?? null));
-    else if (body.action === "stop") return NextResponse.json(await stopRunNow(id));
+    else if (body.action === "publish") {
+      const published = await publishRunNow(id, who);
+      notePerson(id, "publish", who);
+      return NextResponse.json(published);
+    }
+    else if (body.action === "stop") {
+      const stopped = await stopRunNow(id);
+      notePerson(id, "stop", who);
+      return NextResponse.json(stopped);
+    }
     else if (body.action === "terminal") return NextResponse.json(openStepTerminal(id, body.step));
-    else if (body.action === "changes") return NextResponse.json(requestRunChanges(id, body.task, body.comments), { status: 201 });
+    else if (body.action === "changes") {
+      const changes = requestRunChanges(id, body.task, body.comments);
+      notePerson(id, "changes", who, { task: body.task });
+      return NextResponse.json(changes, { status: 201 });
+    }
     else if (body.action === "takeover" || body.action === "return") stepControl(id, body.step, body.action);
     else if (body.action === "role") await changeRunRole(id, body.role, body.tool, body.model ?? null, body.rerun);
     else if (body.action === "guide") guideRun(id, body.text, { task: body.task ?? null, role: body.role ?? null, resume: body.resume, rerun: body.rerun });
     else if (body.action === "skip") skipRunTask(id, body.task, body.reason);
     else if (body.action === "retry_start") retryStart(id);
     else (resumeRun(id), await confirmLaunched(id, before));
+    // Quién lo hizo (solo si la acción pasó: las que fallan salen antes por el catch)
+    if (body.action === "approve") notePerson(id, "approve", who, { gate: before.gate });
+    else if (body.action === "reject") notePerson(id, "reject", who, { gate: before.gate });
+    else if (body.action === "takeover" || body.action === "return") notePerson(id, body.action, who, { step: body.step });
+    else if (body.action === "role") notePerson(id, "role", who, { role: body.role, tool: body.tool });
+    else if (body.action === "guide") notePerson(id, "guide", who, { task: body.task ?? null, role: body.role ?? null });
+    else if (body.action === "skip") notePerson(id, "skip", who, { task: body.task });
+    else notePerson(id, "resume", who);
     return NextResponse.json({ ok: true }, { status: 202 });
   } catch (err) {
     return errorResponse(err);

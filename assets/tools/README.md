@@ -9,7 +9,7 @@ node assets/tools/generate.mjs
 ```
 
 Escribe `mobile/app/assets/tools/<id>.png` (128 px, fondo transparente) y `mobile/app/src/constants/tool-icons.ts`
-(generado, no editar). El id es el de la herramienta en opensoma (`src/team/spec.mjs` → `TOOLS`). Una herramienta sin
+(generado, no editar). El id es el de la herramienta en opensoma (`engine/src/team/spec.mjs` → `TOOLS`). Una herramienta sin
 logo acá se muestra con su color y un ícono genérico.
 
 Para sumar una: dejá su logo en `panel/public/tools` (anotá el origen en su README), agregala en `TOOLS` dentro

@@ -189,8 +189,8 @@ npx eas-cli@latest build --profile preview --platform android
 ```
 
 - The first time it asks **"Generate a new Android Keystore?"** → **Y**. EAS creates and keeps the signature.
-- It uploads the project and builds it on Expo's servers in about **10 to 20 minutes**. The free plan has a limited
-  number of builds per month and sometimes there is a queue.
+- It uploads only `mobile/app` (a few MB, because of the root `.easignore`) and builds it on Expo's servers in about
+  **10 to 20 minutes**. The free plan has a limited number of builds per month and sometimes there is a queue.
 - At the end it shows a **QR** and a **link** like
   `https://expo.dev/accounts/opensoma-app/projects/opensoma/builds/<id>`.
 - It asks **"Install and run the Android build on an emulator?"** → **n** (it is installed on the phone).
@@ -274,10 +274,11 @@ With an order that makes the team ask and request approval (see the bakery examp
 | 2. Lock the phone | — | — |
 | 3. An agent asks | Notice **"<agent> te hace una consulta"** (<agent> is asking you a question) | Tapping it opens the run; answer in **Consultas** (Questions) or in the run |
 | 4. The team finishes and asks for OK | Notice **"Aprobación pendiente"** | Open → **Aprobar** (Approve) or **Pedir cambios** (Ask for changes) |
-| 5. It finishes | Notice **"Corrida terminada"** (Run finished) | — |
+| 5. It finishes | Notice **"Sesión terminada"** (Session finished) | — |
 
 Other notices that can arrive: a tool without a signed-in session, a hung tool, the team waiting for the tools' usage to
-renew, and **very high usage** (a task or the session already consumed 3 times what that team usually spends).
+renew, **very high usage** (a task or the session already consumed 3 times what that team usually spends) and
+**"<rol>: sin novedades hace N min"** (<role>: no news for N min; a step that may be stuck).
 
 ### 9.3 Example: build a team and run it from the phone
 
@@ -318,7 +319,7 @@ it. If it arrives with that tool, Expo and Firebase are fine.
 | It says **"No diste permiso"** (You did not give permission) | Phone settings → Apps → opensoma → Notifications → turn on |
 | It says **"falta el proyecto de EAS"** (the EAS project is missing) | The APK was built without `projectId` in `app.json`. Check section 5 and build again |
 | It says **"No se pudieron activar los avisos: …"** (The notices could not be turned on: …) | No internet, or a problem with the credentials. Check section 6 (FCM V1 loaded) and that the package is `com.opensoma.app` everywhere |
-| The test script runs but **nothing arrives** | 1) Is opensoma open and **Conectado** to the published bridge? 2) Does the phone appear in opensoma → Mobile → Linked phones? 3) Did you turn on the notices on that phone? 4) Is the project among opensoma's recent ones? 5) Does the phone have opensoma's notifications on and is it not in "Do not disturb"? |
+| The test script runs but **nothing arrives** | 1) Is opensoma open and **Conectado** to the published bridge? 2) Does the phone appear in opensoma → Mobile → Celulares y PCs vinculados (Linked phones and PCs)? 3) Did you turn on the notices on that phone? 4) Is the project among opensoma's recent ones? 5) Does the phone have opensoma's notifications on and is it not in "Do not disturb"? |
 | They arrive with the app open but not closed | Settings → Apps → opensoma → **Battery → Unrestricted** (some brands, like Xiaomi or Samsung, cut apps in the background) |
 | The build fails with *"Project config: owner…"* | `"owner": "opensoma-app"` is missing in `app.json` |
 | The build fails with something about `google-services.json` | The file is not in `mobile/app` or the repository root's `.easignore` excludes it. It has to be in the folder and not in `.easignore` |

@@ -27,7 +27,9 @@ usa sus packs (`packs:` en team.yaml). Ver [funcionalidades/packs-por-equipo.md]
 - `projectContext(projectRoot, framework, { packs })` en [`src/team/build.mjs`](../../../engine/src/team/build.mjs) es la puerta
   de acceso que usan los adaptadores, **por equipo**: busca en los packs del equipo, después en lo común y (agentes
   base) en el framework. `baseBody`, `skillContent`, `skillFiles`, `ruleContent`, `binding` (solo las asignaciones de
-  sus packs), `templates` (con su ruta), `skillId` y `packs`.
+  sus packs), `templates` (con su ruta), `skillId`, `packs`, `packAreas` (las especialidades de sus packs),
+  `globalRules` (las reglas del framework activas en el proyecto: llegan a todos los roles), `libraryRel` y
+  `opencodeInstructions`.
 - [`src/lib/pack-library.mjs`](../../../engine/src/lib/pack-library.mjs): `installPackLibrary` (instala un pack en su carpeta y
   borra de la raíz las copias idénticas), `migratePackLibraries` (proyectos de antes: toma cada pack de su copia
   intacta que guarda el panel en `.opensoma/packs/<pack>/`), `installedPacks`, `dedupeCommon`. Nunca toca archivos del
@@ -37,7 +39,18 @@ usa sus packs (`packs:` en team.yaml). Ver [funcionalidades/packs-por-equipo.md]
 - `pinTeamsToPacks`: al instalar un pack nuevo, los equipos sin `packs:` quedan con los que ya estaban.
 - `withPacks` / `listPackTeams`: los equipos listos de un pack se instalan con `packs: [pack]`.
 
+### Un pack no sabe nada del proyecto
+
+Un pack enseña un oficio (cómo se analiza, se construye, se revisa). **No trae datos de ningún proyecto**: ni nombres
+de componentes, ni carpetas, ni paquetes, ni el orden de un plan. Eso sale de la especificación de cada sesión, y lo
+que falte se pregunta antes de ejecutar (ver «Protocolo de respuesta» en [el motor de sesiones](02-motor-de-sesiones.md)).
+Los ejemplos de un pack tienen que ser genéricos y estar marcados como ejemplos. Un pack hecho a la medida de un
+proyecto no sirve para el siguiente, y con varias PCs obliga a cargar lo mismo en cada una.
+
 ### Datos del proyecto que pide un pack (`requirements/*.json`)
+
+Es para lo que **no puede** estar en una especificación y hace falta sí o sí antes de arrancar. Si el dato puede venir
+en la especificación, no va acá: el formulario se pide en cada PC y a cada persona.
 
 Un pack puede declarar datos que el proyecto tiene que tener en `project.yaml` antes de trabajar (ej. uno de backend,
 la identidad de sus paquetes; uno legal, la jurisdicción): `{ title, why, note, fields: [{ path, label, help, example,
@@ -54,6 +67,7 @@ skills del rol (team.yaml)
   + skills/reglas/plantillas del agente base  (base: tech-lead)
   + lo que los packs asignan a ese agente     (training-bindings.json, si inherit ≠ false, filtrado por area:)
   + plantillas de esas skills
+  + reglas del framework activas en el proyecto (globalRules)
 = lo que se escribe en el agente del rol y en la carpeta de skills de su herramienta
 ```
 
@@ -61,9 +75,11 @@ skills del rol (team.yaml)
 
 ## El pack del framework: `engine/pack/`
 
-Lo único que viaja dentro de opensoma: `PACK.json` (perfil `framework`) y `templates/` (`project.yaml`,
-`AGENTS.md`, `opencode.json` de ejemplo) que se copian al proyecto al prepararlo (`engine/src/runner/init.mjs`). Se puede reemplazar con la variable
-`OPENSOMA_PACK` (útil para probar). Agentes, skills, reglas y equipos llegan con los packs de entrenamiento.
+Lo único que viaja dentro de opensoma: `PACK.json` (perfil `framework`), `.opensoma/` (lo común de la biblioteca) y
+`templates/`. Al preparar el proyecto (`engine/src/runner/init.mjs`) se copian `project.yaml.example` → `project.yaml` y
+`AGENTS.template.md` → `AGENTS.md`; `opencode.example.json` y `agent-bindings.example.json` son solo ejemplos (el
+`opencode.json` del proyecto lo genera la compilación del equipo si algún rol usa OpenCode). Se puede reemplazar con la
+variable `OPENSOMA_PACK` (útil para probar). Agentes, skills, reglas y equipos llegan con los packs de entrenamiento.
 
 ## Packs de entrenamiento
 
@@ -95,12 +111,17 @@ esas asignaciones.
 Instalar un pack (`.zip` o `.rar`) — `installPackArchive` ([`engine/src/lib/pack-install.mjs`](../../../engine/src/lib/pack-install.mjs)); el panel tiene su importador con el mismo contrato (`packs-fs.ts`):
 
 1. Extrae a una carpeta temporal (`pack-zip.mjs`).
-2. Valida con `resolveTrainingPackPath` y que no choque con agentes del framework.
+2. Al extraer, `pack-zip.mjs` comprueba que el archivo traiga un pack (`PACK.json` + `.opensoma/`, o `.opencode/` en
+   los de antes); después se revisa que no redefina agentes del framework (`conflictingPackAgents`).
 3. Ata a los packs de antes los equipos que no decían los suyos (`pinTeamsToPacks`), instala agentes, skills,
    reglas, plantillas y equipos en `packs/<pack>/` (`installPackLibrary`), lo demás del pack a la raíz, y aplica
    `training-bindings` (`pack-merge.mjs`).
-4. Si el proyecto no tiene equipo y el pack trae uno, lo instala (`installPackTeamIfMissing`).
-5. Recompila el equipo (`rebuildTeamIfPresent`): los agentes generados llevan las skills adentro.
+4. Si el pack trae `templates/opencode.merge.json` y el proyecto tiene `opencode.json`, lo une
+   (`applyOpencodeMergePatch`), y anota el pack en `.opensoma/library/.opensoma-pack`.
+5. Si el proyecto no tiene equipo y el pack trae uno, lo instala (`installPackTeamIfMissing`).
+6. Recompila el equipo (`rebuildTeamIfPresent`): los agentes generados llevan las skills adentro.
+7. Suma a `project.yaml` las secciones que el pack pide completar (`addPackProjectSections`) y avisa lo que falta
+   (`projectIdentityProblem`).
 
 El panel (Proyecto → Packs) guarda una copia de cada pack importado en **`.opensoma/packs/<nombre>/`** del proyecto
 (`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` lo cambia), con lo demás de opensoma: ahí se ven y se editan skills, reglas,

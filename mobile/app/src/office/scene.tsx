@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { DOMProps } from 'expo/dom';
-import { chatDoing, setCards, setChatting, tick, zoneTasks, type Hit, type OfficeWorld } from './game/engine';
-import { drawOffice, hitOffice, robotOf } from './game/draw';
-import { frameSource, loadArt, pieceFit, type Art } from './game/sprites';
+import { chatDoing, setCards, setChatting, setKitchen, setVisit, tick, zoneTasks, type Hit, type OfficeWorld } from './game/engine';
+import { drawOffice, hitOffice, lookFor, vosLook } from './game/draw';
+import type { VosLook } from './game/building';
+import { loadLightArt, type Art } from './game/sprites';
+import { ensureLook, portrait, type Look } from './game/people';
 import { achievements, demoStats, levelResult, statsFromObservability, type OfficeStats } from './game/stats';
 import { startOffice, type OfficeSource, type RunRead } from './game/source';
 import { attachCam, edgeAlerts, focusOn, LEGIBLE_MOVIL, newCam, panBy, stepCam, zoomAt, type CamMode, type EdgeAlert } from './game/camera';
@@ -42,6 +44,10 @@ export default function Escena({
   pad = { top: 56, right: 8, bottom: 8, left: 8 },
   locate = null,
   decks = null,
+  vos = null,
+  looks = null,
+  visit,
+  visitAnswer = null,
 }: {
   /**
    * El mazo de cada rol (los ids y los nombres de sus skills y sus integraciones): con él, la carta que salta sobre un
@@ -49,6 +55,13 @@ export default function Escena({
    */
   decks?: Record<string, { skills: { id: string; name: string }[]; mcp: { id: string; name: string }[] }> | null;
   source: OfficeSource | null;
+  /** El Vos de esta oficina cuando el proyecto está en varias PCs: el color de su traje y su cartel (los mismos que en el edificio). */
+  vos?: VosLook | null;
+  /** La visita de otra oficina (un pedido para esta PC sin responder), o `null` si no hay; sin decirlo (la demo), no se toca. Y con qué se le respondió. */
+  visit?: { key: string; from: string; text?: string | null } | null;
+  visitAnswer?: string | null;
+  /** Cómo vistió la persona a cada rol. */
+  looks?: Record<string, Partial<Look>> | null;
   /** La respuesta de `/api/observability` para esta sesión (en la demo, nada: los números se inventan). */
   obs: unknown;
   /** Los roles con un chat respondiendo (van a su puesto a trabajar). */
@@ -75,9 +88,9 @@ export default function Escena({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Lo último que llegó del lado nativo (las funciones cambian en cada render de allá)
-  const live = useRef({ obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, demo: source?.kind === 'demo' });
+  const live = useRef({ obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, vos, looks, visit, visitAnswer, demo: source?.kind === 'demo' });
   useEffect(() => {
-    live.current = { obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, demo: source?.kind === 'demo' };
+    live.current = { obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, vos, looks, visit, visitAnswer, demo: source?.kind === 'demo' };
   });
   const state = useRef<{ world: OfficeWorld | null; finished: boolean; dirty: boolean }>({ world: null, finished: false, dirty: false });
   // La cámara de los equipos grandes (se anota en el mundo que se mira: la usan el dibujo y los toques)
@@ -136,7 +149,7 @@ export default function Escena({
     };
     let art: Art | null = null;
     let alive = true;
-    void loadArt().then((a) => {
+    void loadLightArt().then((a) => {
       if (alive) art = a;
     });
     const ro = new ResizeObserver(fit);
@@ -187,6 +200,8 @@ export default function Escena({
           attachCam(w, cam);
           attached = w;
         }
+        // La oficina se puede acercar, alejar y mover siempre
+        cam.free = true;
         stepCam(cam, w, canvas.clientWidth || 1, canvas.clientHeight || 1, now - last);
         const who = cam.mode === 'robot' ? (w.actors.find((a) => a.key === cam.key)?.role ?? null) : cam.mode === 'accion' ? (cam.focus?.why ?? null) : null;
         const sig = `${cam.on}|${cam.mode}|${who}`;
@@ -219,7 +234,10 @@ export default function Escena({
           state.current.dirty = true;
         }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        drawOffice(ctx, w, canvas.width, canvas.height, { selected: l.selected, compact: false, art, stats });
+        setKitchen(w, true);
+        // (la visita de otra oficina: la pone la pantalla, con los pedidos del tablero; en la demo viene en la demo)
+        if (l.visit !== undefined) setVisit(w, l.visit, l.visitAnswer ?? null);
+        drawOffice(ctx, w, canvas.width, canvas.height, { selected: l.selected, compact: false, art, stats, vos: l.demo ? null : l.vos, looks: l.looks });
         // La foto para las ventanas: si algo cambió, a lo sumo dos veces por segundo
         if ((w.version !== sentVersion || state.current.dirty) && now - sentAt > 500) {
           sentVersion = w.version;
@@ -227,11 +245,11 @@ export default function Escena({
           state.current.dirty = false;
           void l.onSnap(snapOf(w, stats, state.current.finished));
         }
-        // Los robots como imágenes, cuando hay arte y cada vez que cambia el equipo
-        const tk = [...new Set(w.actors.map((a) => a.role))].join('|');
+        // Los agentes como imágenes, cuando hay arte y cada vez que cambia el equipo o cómo está vestido
+        const tk = `${[...new Set(w.actors.map((a) => a.role))].join('|')}#${JSON.stringify(l.looks ?? null)}`;
         if (art && tk !== teamKey) {
           teamKey = tk;
-          void l.onAvatars(avatarsOf(w, art));
+          void avatarsOf(w, art, l.looks ?? null).then((a) => void (alive && l.onAvatars(a)));
         }
       } else {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -320,7 +338,7 @@ export default function Escena({
           <canvas
             ref={miniRef}
             aria-label="Minimapa de la oficina"
-            style={{ width: MINI, display: 'block', borderRadius: 8, border: '1px solid rgba(62,230,240,0.55)', background: 'rgba(4,10,16,0.8)', boxShadow: '0 0 12px rgba(62,230,240,.25)' }}
+            style={{ width: MINI, display: 'block', borderRadius: 8, border: '1px solid rgba(110,160,255,0.55)', background: 'rgba(4,10,16,0.8)', boxShadow: '0 0 12px rgba(110,160,255,.25)' }}
             onClick={(e) => {
               const w = state.current.world;
               const cam = camRef.current;
@@ -348,11 +366,11 @@ export default function Escena({
               fontSize: 12,
               fontWeight: 700,
               fontFamily: 'system-ui, sans-serif',
-              color: '#d8fbff',
-              border: '1px solid rgba(62,230,240,0.55)',
-              background: ui.mode === 'accion' ? 'rgba(62,230,240,0.2)' : 'rgba(4,10,16,0.8)',
+              color: '#f5f8ff',
+              border: '1px solid rgba(110,160,255,0.55)',
+              background: ui.mode === 'accion' ? 'rgba(110,160,255,0.2)' : 'rgba(4,10,16,0.8)',
             }}>
-            {ui.mode === 'accion' ? `◎ Siguiendo la acción${ui.who ? ` · ${ui.who}` : ''}` : ui.mode === 'robot' ? `◎ Siguiendo a ${ui.who ?? 'un robot'}` : '◎ Seguir la acción'}
+            {ui.mode === 'accion' ? `◎ Siguiendo la acción${ui.who ? ` · ${ui.who}` : ''}` : ui.mode === 'robot' ? `◎ Siguiendo a ${ui.who ?? 'un agente'}` : '◎ Seguir la acción'}
           </button>
         </div>
       ) : null}
@@ -428,62 +446,26 @@ function zonesOf(w: OfficeWorld): OfficeSnap['zones'] {
   return tasks ? (w.room.zones ?? []).map((z) => ({ key: z.key, label: z.label, tasks: tasks.get(z.key) ?? {} })) : null;
 }
 
-/**
- * Dibuja un cuadro de una hoja (un robot, o Vos) llenando el lienzo: recortado a lo que ocupa dentro de su celda,
- * centrado y apoyado abajo. El arte es un render (no pixel art): se achica suavizado, que si no queda dentado.
- */
-function cuadroEntero(g: CanvasRenderingContext2D, art: Art, name: string, variant: number, w: number, h: number): boolean {
-  const f = frameSource(art, name, { row: 1, col: 0 }, variant);
-  if (!f) return false;
-  let b = { x: 0, y: 0, w: f.w, h: f.h };
-  try {
-    const c = document.createElement('canvas');
-    c.width = f.w;
-    c.height = f.h;
-    const m = c.getContext('2d');
-    if (m) {
-      m.drawImage(f.src, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
-      const d = m.getImageData(0, 0, f.w, f.h).data;
-      let x0 = f.w;
-      let y0 = f.h;
-      let x1 = -1;
-      let y1 = -1;
-      for (let y = 0; y < f.h; y++)
-        for (let x = 0; x < f.w; x++)
-          if (d[(y * f.w + x) * 4 + 3] > 40) {
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
-            if (y < y0) y0 = y;
-            if (y > y1) y1 = y;
-          }
-      if (x1 >= x0) b = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-    }
-  } catch {
-    /* sin poder medir: la celda entera */
-  }
-  const s = Math.min(w / b.w, h / b.h);
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(f.src, f.x + b.x, f.y + b.y, b.w, b.h, (w - b.w * s) / 2, h - b.h * s, b.w * s, b.h * s);
-  return true;
-}
-
-/** Cada robot (con su modelo y color de esta oficina) y vos, quietos y enteros, como PNG grande (se ven nítidos). */
-function avatarsOf(w: OfficeWorld, art: Art): Avatars {
+/** Cada agente (la persona, vestida como en esta oficina) y vos, quietos y enteros, como PNG grande (se ven nítidos). */
+async function avatarsOf(w: OfficeWorld, art: Art, looks: Record<string, Partial<Look>> | null): Promise<Avatars> {
   const out: Avatars = {};
+  const pack = art;
   const c = document.createElement('canvas');
   c.width = 112;
   c.height = 112;
   const g = c.getContext('2d');
-  if (!g) return out;
-  for (const role of new Set(w.actors.map((a) => a.role))) {
-    const pick = robotOf(w, art, role);
-    if (!pick) continue;
+  if (!g || !pack) return out;
+  const one = async (look: Look) => {
+    await ensureLook(pack, look);
     g.clearRect(0, 0, c.width, c.height);
-    if (cuadroEntero(g, art, pick.name, pick.variant, c.width, c.height)) out[role] = c.toDataURL('image/png');
+    return portrait(g, pack, look, c.width, c.height) ? c.toDataURL('image/png') : null;
+  };
+  for (const role of new Set(w.actors.map((a) => a.role))) {
+    const url = await one(lookFor(w, role, looks, pack));
+    if (url) out[role] = url;
   }
-  g.clearRect(0, 0, c.width, c.height);
-  // El Vos de la oficina (su hoja animada, quieto con la tablet); si no está, la pieza suelta
-  if (cuadroEntero(g, art, 'vos-hoja', 0, c.width, c.height) || pieceFit(g, art, 'vos', c.width, c.height)) out.vos = c.toDataURL('image/png');
+  // (Vos, vestido como lo dejó la persona en la PC)
+  const vos = await one(vosLook(null, looks, pack));
+  if (vos) out.vos = vos;
   return out;
 }

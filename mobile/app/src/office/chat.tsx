@@ -238,18 +238,18 @@ export function ChatAgente({
           onPress={onRestore}
           accessibilityRole="button"
           accessibilityLabel={unread ? `${role} te respondió` : `Abrir el chat con ${role}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingLeft: 3, paddingRight: 12, backgroundColor: 'rgba(4,10,16,0.92)', borderWidth: 1, borderColor: unread ? '#f6c945' : failed ? '#ff7a7a' : HOLO.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingLeft: 3, paddingRight: 12, backgroundColor: 'rgba(4,10,16,0.92)', borderWidth: 1, borderColor: unread ? '#b7791f' : failed ? '#d64545' : HOLO.line }}>
           {unread ? <Glow /> : null}
           <RobotImg avatars={avatars} role={role} size={30} active={working} />
           <T style={{ color: HOLO.text, fontSize: 12, fontWeight: '700', maxWidth: 110 }} numberOfLines={1}>
             {role}
           </T>
           {unread ? (
-            <T style={{ backgroundColor: '#f6c945', color: '#1a1406', fontSize: 10, fontWeight: '800', borderRadius: 99, paddingHorizontal: 6, overflow: 'hidden' }}>{answers - seen === 1 ? 'respondió' : `${answers - seen} nuevas`}</T>
+            <T style={{ backgroundColor: '#b7791f', color: '#1a1406', fontSize: 10, fontWeight: '800', borderRadius: 99, paddingHorizontal: 6, overflow: 'hidden' }}>{answers - seen === 1 ? 'respondió' : `${answers - seen} nuevas`}</T>
           ) : working ? (
-            <ActivityIndicator size="small" color="#7cc4ff" />
+            <ActivityIndicator size="small" color="#1d74d6" />
           ) : failed ? (
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ff7a7a' }} />
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#d64545' }} />
           ) : null}
         </Pressable>
         {/* En el celular no hay «pasar el mouse»: la ✕ siempre está, chiquita en la esquina */}
@@ -316,7 +316,7 @@ export function ChatAgente({
                   <View
                     style={[
                       { maxWidth: '80%', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1 },
-                      m.from === 'persona' ? { backgroundColor: 'rgba(62,230,240,0.14)', borderColor: 'rgba(62,230,240,0.45)' } : { backgroundColor: 'rgba(255,255,255,0.03)', borderColor: HOLO.soft },
+                      m.from === 'persona' ? { backgroundColor: 'rgba(47,111,237,0.14)', borderColor: 'rgba(47,111,237,0.45)' } : { backgroundColor: 'rgba(255,255,255,0.03)', borderColor: HOLO.soft },
                     ]}>
                     {m.text ? m.from === 'persona' ? <T style={{ color: HOLO.text }}>{m.text}</T> : <Prose text={m.text} /> : null}
                     <MessageAttachments api={api} adjuntos={m.adjuntos} />
@@ -342,7 +342,7 @@ export function ChatAgente({
                     </View>
                     {doing.length ? (
                       doing.map((line, i) => (
-                        <T key={`${i}-${line}`} style={{ color: i === doing.length - 1 ? '#b8f6ff' : 'rgba(190,240,250,0.4)', fontSize: 11 }} numberOfLines={1}>
+                        <T key={`${i}-${line}`} style={{ color: i === doing.length - 1 ? '#33466e' : 'rgba(72,88,120,0.4)', fontSize: 11 }} numberOfLines={1}>
                           {i === doing.length - 1 ? '› ' : '  '}
                           {line}
                         </T>
@@ -357,7 +357,7 @@ export function ChatAgente({
                 </View>
               ) : null}
               {failed ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#ff7a7a', borderRadius: 8, padding: 8 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#d64545', borderRadius: 8, padding: 8 }}>
                   <T style={{ color: '#ffd0d0', flex: 1 }}>{chat.error ?? 'El agente se cortó antes de responder.'}</T>
                   <Pressable
                     onPress={async () => {
@@ -369,7 +369,7 @@ export function ChatAgente({
                       }
                     }}
                     accessibilityRole="button"
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#ff7a7a', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 }}>
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: '#d64545', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 }}>
                     <Ionicons name="refresh" size={12} color="#ffd0d0" />
                     <T style={{ color: '#ffd0d0', fontSize: 12 }}>Reintentar</T>
                   </Pressable>
@@ -383,10 +383,10 @@ export function ChatAgente({
           {occupied ? (
             <Animated.View
               accessibilityRole="alert"
-              style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(246,201,69,0.7)', backgroundColor: 'rgba(246,201,69,0.1)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6 }, pulseStyle]}>
+              style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: 'rgba(183,121,31,0.7)', backgroundColor: 'rgba(183,121,31,0.1)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 6 }, pulseStyle]}>
               <RobotImg avatars={avatars} role={role} size={30} active />
               <View style={{ flex: 1 }}>
-                <T style={{ color: '#ffe9a8', fontSize: 12, fontWeight: '600' }}>{role} está ocupado</T>
+                <T style={{ color: '#8a5a0b', fontSize: 12, fontWeight: '600' }}>{role} está ocupado</T>
                 <T style={{ color: 'rgba(255,233,168,0.85)', fontSize: 11 }}>
                   {occupied.task ? `Está trabajando en ${occupied.task}. Te atiende apenas termine.` : 'Está trabajando en la sesión. Te atiende apenas termine.'}
                 </T>
@@ -406,7 +406,7 @@ export function ChatAgente({
                   onPress={() => void send(r.text)}
                   accessibilityRole="button"
                   accessibilityLabel={r.label}
-                  style={({ pressed }) => ({ borderRadius: 99, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(62,230,240,0.2)' : 'rgba(62,230,240,0.05)', paddingHorizontal: 10, paddingVertical: 5 })}>
+                  style={({ pressed }) => ({ borderRadius: 99, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(47,111,237,0.2)' : 'rgba(47,111,237,0.05)', paddingHorizontal: 10, paddingVertical: 5 })}>
                   <T style={{ color: HOLO.text, fontSize: 11 }}>{r.label}</T>
                 </Pressable>
               ))}
@@ -414,9 +414,9 @@ export function ChatAgente({
           ) : null}
           <AttachTray state={att} />
           {error || att.uploading || att.failed ? (
-            <T style={{ color: error || att.failed ? '#ff9a9a' : HOLO.muted, fontSize: 12 }}>{error ?? (att.uploading ? 'Subiendo archivos…' : 'Un archivo no se pudo subir: quitalo para enviar.')}</T>
+            <T style={{ color: error || att.failed ? '#d64545' : HOLO.muted, fontSize: 12 }}>{error ?? (att.uploading ? 'Subiendo archivos…' : 'Un archivo no se pudo subir: quitalo para enviar.')}</T>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, borderRadius: 12, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: 'rgba(62,230,240,0.04)', paddingLeft: 2, paddingRight: 4, paddingVertical: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, borderRadius: 12, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: 'rgba(47,111,237,0.04)', paddingLeft: 2, paddingRight: 4, paddingVertical: 2 }}>
             <AttachMenu state={att} disabled={working} />
             <TextInput
               value={text}
@@ -433,7 +433,7 @@ export function ChatAgente({
               disabled={!canSend}
               accessibilityRole="button"
               accessibilityLabel="Enviar"
-              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 2, backgroundColor: canSend ? 'rgba(62,230,240,0.3)' : 'transparent', borderWidth: 1, borderColor: canSend ? HOLO.line : HOLO.soft }}>
+              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 2, backgroundColor: canSend ? 'rgba(47,111,237,0.3)' : 'transparent', borderWidth: 1, borderColor: canSend ? HOLO.line : HOLO.soft }}>
               {sending ? <ActivityIndicator size="small" color={HOLO.text} /> : <Ionicons name="arrow-up" size={18} color={canSend ? HOLO.text : HOLO.muted} />}
             </Pressable>
           </View>
@@ -450,7 +450,7 @@ function Dot({ delay }: { delay: number }) {
     y.set(withDelay(delay, withRepeat(withSequence(withTiming(-4, { duration: 280 }), withTiming(0, { duration: 280 })), -1)));
   }, [delay, y]);
   const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return <Animated.View style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#7cf3ff', shadowColor: '#7cf3ff', shadowOpacity: 0.9, shadowRadius: 4 }, anim]} />;
+  return <Animated.View style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#2f6fed', shadowColor: '#2f6fed', shadowOpacity: 0.9, shadowRadius: 4 }, anim]} />;
 }
 
 /** Una línea de «esqueleto» que brilla (el agente está pensando la respuesta). */
@@ -470,5 +470,5 @@ function Glow() {
     o.set(withRepeat(withSequence(withTiming(0.9, { duration: 600 }), withTiming(0.2, { duration: 600 })), -1));
   }, [o]);
   const anim = useAnimatedStyle(() => ({ opacity: o.value }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', inset: -4, borderRadius: 99, borderWidth: 2, borderColor: '#f6c945' }, anim]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', inset: -4, borderRadius: 99, borderWidth: 2, borderColor: '#b7791f' }, anim]} />;
 }

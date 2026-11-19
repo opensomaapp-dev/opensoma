@@ -67,3 +67,31 @@ another session.
 
 > It is best to continue a **finished** session. If you continue a stopped or blocked one, the new team starts with
 > that half-done work (and it is told so).
+
+## Start from a session of another PC
+
+The chain can also cross from one PC to another (for example, one office builds the backend and another tests it). The
+meeting point is the project's **remote repository**: both PCs must have the same one cloned.
+
+1. **On the PC that did the work**: open the finished session → **Publicar para otras PCs** (Publish for other PCs).
+   opensoma pushes the session's branch to the remote, together with its report. It is a `push`: that is why it is a
+   button you press.
+2. **On the other PC**: Sessions → **Sesiones de otras PCs** (Sessions from other PCs). opensoma queries the remote and
+   lists the published ones, with which PC published it, the team and its tasks. Choose **Traer y partir de esta**
+   (Bring and start from this one).
+3. The session stays in the list as **brought from** that PC (finished, with its report) and selected in **Parte de**
+   (Starts from). Launch the new session as usual: the team starts with that work already done and receives the summary.
+
+Keep in mind:
+
+- Only **finished** sessions that worked on their own branch (`feature/<id>`) are published.
+- A brought session **is not resumed** on this PC nor published again: it is someone else's result. What you do from it
+  is a new session, with its own branch.
+- If the other PC kept working on that branch and pushed it, **Bring** again fast-forwards it. If this PC has changes
+  of its own on that branch, opensoma does not overwrite it and says so.
+- The hand-off travels in a git reference of its own (`refs/opensoma/sesiones/<id>`): it does not show up as a branch
+  or in the project's history.
+- Publishing and bringing are done **on the PC**, not from the phone.
+
+How it is built: [`run/relay.mjs`](../../../engine/src/run/relay.mjs) and the
+[multi-office proposal, stage 2](../architecture/18-multi-office-proposal.md).

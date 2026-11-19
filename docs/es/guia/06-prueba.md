@@ -65,15 +65,19 @@ páginas de la especificación. El permiso queda guardado en `.opensoma/` (fuera
 
 ## 6.4 Revisar el equipo
 
-En opensoma, **Equipos**: tiene que listar los 8 agentes con su herramienta y modelo, por ejemplo:
+En opensoma, **Equipos**: tiene que listar los 10 agentes con su herramienta y modelo, por ejemplo:
 
 ```
-analista       kiro · auto
+analista       cursor · auto
+arquitecto     cursor · auto
 tech-lead      codex
 dev-backend    claude-code ×2
+tester         codex
 reviewer       cursor · auto
 devops         codex
-documentador   kiro · auto
+documentador   opencode · openrouter/… (gratis)
+pr-publisher   claude-code
+pr-reviewer    copilot · auto
 ```
 
 (Con la variante `backend-java-local`, devops y documentador aparecen con `opencode · ollama/… (local)`.)
@@ -133,7 +137,7 @@ En opensoma, **Sesiones → Nueva sesión** (o en la **Oficina**):
   tocá **Elegir archivos…**: se abre el explorador y podés elegir uno o varios de cualquier carpeta o disco (por
   ejemplo, el pedido y el material con el que se trabaja). Lo que está fuera del proyecto opensoma lo copia a
   `specs/fuentes/` para que el equipo lo pueda leer; el equipo los lee todos antes de planificar.
-- **Poner a trabajar.**
+- **Poner a trabajar al equipo.**
 
 Antes de arrancar, opensoma revisa todo: herramientas instaladas y con sesión, Ollama andando, los modelos
 bajados y la identidad del proyecto. Si falta algo, te dice exactamente qué y cómo resolverlo, sin gastar nada.
@@ -149,14 +153,16 @@ informa al trabajar).
 En la sesión (o en la Oficina), en vivo: qué agente trabaja, en qué herramienta (con su ícono), qué archivos toca, el
 tablero de tareas y el costo.
 
-1. **Analista (Kiro)** escribe los requisitos → **te pide aprobación**. En la sesión: **Ver cambios** para leer
+1. **Analista (Cursor)** escribe los requisitos → **te pide aprobación**. En la sesión: **Ver cambios** para leer
    lo que escribió, y **Aprobar y seguir** (o **Pedir cambios** con tu comentario). También desde el celular.
 
-2. **Arquitecto (Kiro)** y **tech lead (Codex)**: arquitectura y tareas en el tablero (2 a 5 tareas para esta orden).
+2. **Arquitecto (Cursor)** y **tech lead (Codex)**: arquitectura y tareas en el tablero (2 a 5 tareas para esta orden).
 3. **Por cada tarea:** dev (Claude Code) → tester (Codex) → reviewer (Cursor). Si el reviewer pide cambios,
    vuelve al dev. Después de cada tarea, `mvn -q -B test`.
-4. **Cierre:** DevOps y documentador (locales: tardan más por paso, pero no gastan nada).
-5. **Entrega:** el informe `ENTREGA.md` (en la sesión, o en `.opensoma\runs\<id>\ENTREGA.md`), y la corrida queda **Terminada**.
+4. **Cierre:** DevOps (Codex) y documentador (OpenCode). Con la variante local, los dos trabajan con modelos locales:
+   tardan más por paso, pero no gastan nada.
+5. **Entrega:** el pr-publisher (Claude Code) abre el pull request y el pr-reviewer (Copilot) lo revisa. Queda el
+   informe `ENTREGA.md` (en la sesión, o en `.opensoma\runs\<id>\ENTREGA.md`), y la corrida queda **Terminada**.
 
 ### Detener o retomar
 
@@ -183,13 +189,11 @@ mvn -q -B test
 
 ### Pull request
 
-Si te gusta el resultado, abrí el pull request: la sesión terminada tiene el botón **Abrir pull request**.
+El pull request lo abre el equipo: en la etapa **Entrega**, el pr-publisher publica la rama `feature/<id>` y abre el
+pull request contra la rama de la que partiste, y el pr-reviewer lo revisa. En la sesión terminada lo abrís con
+**Ver pull request**.
 
-Publica la rama `feature/<id>` en GitHub (`git push`) y abre el pull request contra la rama de la que partiste,
-con `ENTREGA.md` como descripción. Lo decidís vos: opensoma nunca publica solo, salvo que pongas
-`pull_request: auto` en `team.yaml`.
-
-Para que el pull request se cree solo hace falta la CLI de GitHub (una vez):
+Para que pueda publicarlo hace falta la CLI de GitHub con tu sesión (una vez):
 
 ```powershell
 winget install --id GitHub.cli -e
@@ -199,9 +203,7 @@ winget install --id GitHub.cli -e
 gh auth login
 ```
 
-Sin ella, opensoma igual publica la rama y te deja el link de GitHub para crear el pull request con un clic.
-
-O integrala a mano, como cualquier otra rama:
+Si tu equipo no tiene un rol de entrega, el trabajo queda en la rama y la integrás a mano, como cualquier otra:
 
 ```powershell
 git checkout main
@@ -227,20 +229,22 @@ Completá esta tabla: con eso decidimos qué agentes conviene dejar locales y co
 
 | Agente | Herramienta / modelo | Pasos | Tiempo por paso | ¿Hizo bien su parte? | Notas |
 |---|---|---|---|---|---|
-| analista | Kiro auto | | | | créditos usados: |
-| arquitecto | Kiro auto | | | | |
+| analista | Cursor auto | | | | |
+| arquitecto | Cursor auto | | | | |
 | tech-lead | Codex | | | | |
 | dev-backend | Claude Code | | | | ¿llegó al límite? |
 | tester | Codex | | | | |
 | reviewer | Cursor auto | | | | ¿cuántas devoluciones? |
 | devops | Codex (o el modelo local) | | | | ¿Dockerfile correcto? |
-| documentador | Kiro auto (o el modelo local) | | | | ¿README completo? ¿Swagger con ejemplos? ¿Postman/Bruno importan y corren? |
+| documentador | OpenCode (o el modelo local) | | | | ¿README completo? ¿Swagger con ejemplos? ¿Postman/Bruno importan y corren? |
+| pr-publisher | Claude Code | | | | ¿abrió el pull request? |
+| pr-reviewer | GitHub Copilot | | | | ¿pidió cambios? |
 
 Datos útiles:
 
 - **Tiempo y resultado de cada paso:** en la sesión, cada paso.
 - **Uso de la placa:** `ollama ps` y `nvidia-smi` mientras trabaja un agente local.
-- **Créditos de Kiro:** aparecen en el paso de cada agente de Kiro.
+- **Créditos de Kiro** (solo con la variante `backend-java-kiro`): aparecen en el paso de cada agente de Kiro.
 - **Registro completo:** `.opensoma\runs\<id>\` (el prompt y la salida de cada paso).
 
 ## 6.9 Segunda prueba (opcional: comparar con modelos locales)

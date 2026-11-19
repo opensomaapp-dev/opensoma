@@ -26,7 +26,8 @@ que conectar.
 
 ## 1. Conectar
 
-1. opensoma → **Integraciones** → **Desarrollo y documentación** → **Context7 (documentación)** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Desarrollo y documentación** → **Context7 (documentación)** →
+   **Agregar**.
 2. **¿Qué agentes la usan?**: revisá los roles tildados → **Guardar** (arriba).
 
 No hace falta nada más.

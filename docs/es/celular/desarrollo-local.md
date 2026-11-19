@@ -278,8 +278,7 @@ La cuenta es solo de prueba: vive en el puente local y no tiene nada que ver con
    ```
 3. Escribí ese código en opensoma → **Entrar**.
 
-**Verificación:** dice *"Entraste como prueba@opensoma.test. En la app del celular entrá con el mismo email y vas a
-ver esta PC."*
+**Verificación:** dice *"Entraste como prueba@opensoma.test"*.
 
 ### 5.2 En la app (emulador)
 
@@ -290,7 +289,7 @@ ver esta PC."*
 **Verificación:**
 
 - la app muestra el **Inicio** con el tablero de los proyectos de la PC;
-- en opensoma → Mobile, en **Celulares vinculados** aparece el emulador (por ejemplo "Google sdk_gphone64").
+- en opensoma → Mobile, en **Celulares y PCs vinculados** aparece el emulador (por ejemplo "Google sdk_gphone64").
 
 > El código vence a los **10 minutos** y sirve **una sola vez**. Se pueden pedir **5 por hora** por email. Si te
 > pasás, usá otro email (`prueba2@opensoma.test`).
@@ -366,7 +365,7 @@ Si querés que opensoma arranque como una PC nueva: con opensoma cerrado, borrá
 ### Borrar lo que guardó la app en el emulador
 
 En el emulador: **Ajustes → Apps → Expo Go → Almacenamiento → Borrar datos**. O, en la app, **Más → Desvincular** y
-después **Salir de la cuenta**.
+después **Salir** (en **Elegí tu PC**).
 
 ---
 

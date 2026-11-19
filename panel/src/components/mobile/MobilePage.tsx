@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { CheckCircle2, Cloud, FolderPlus, Loader2, LogOut, Mail, Monitor, QrCode, Smartphone, Trash2, TriangleAlert, UserRound } from "lucide-react";
+import { CheckCircle2, Cloud, FolderPlus, Loader2, LogOut, Mail, Monitor, QrCode, Smartphone, Trash2, TriangleAlert, UserRound, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,8 +63,10 @@ export function MobilePage() {
     api
       .codigo()
       .then(async (c) => {
-        // Lo que lee la app al escanear: a qué puente y a qué PC, con el código de un solo uso
-        const payload = JSON.stringify({ v: 1, u: c.puente, p: c.pcId, c: c.codigo });
+        // Lo que lee la app al escanear: a qué puente y a qué PC, con el código de un solo uso. Y para el cifrado de
+        // punta a punta: la clave pública de esta PC y un secreto que no pasa por el puente (con él el celular prueba
+        // que su clave es la suya)
+        const payload = JSON.stringify({ v: 1, u: c.puente, p: c.pcId, c: c.codigo, ...(c.clave && c.secreto ? { k: c.clave, s: c.secreto } : {}) });
         const qr = await QRCode.toDataURL(payload, { margin: 2, width: 720, errorCorrectionLevel: "M" });
         if (!alive) return;
         setPairing({ vence: c.vence, qr });
@@ -195,8 +197,24 @@ export function MobilePage() {
                   {c.visor ? <Monitor size={16} className="text-ink-faint" aria-hidden /> : <Smartphone size={16} className="text-ink-faint" aria-hidden />}
                   <span className="text-ui font-medium text-ink">{c.nombre}</span>
                   {c.visor && (
-                    <span className="rounded-full border border-line px-2 text-meta text-ink-muted" title={tr("Otra PC de tu cuenta que mira las sesiones de esta (en su Oficina, como otro piso); no puede cambiar nada")}>
-                      {tr("otra PC · solo mira")}
+                    <span className="rounded-full border border-line px-2 text-meta text-ink-muted" title={tr("Otra PC que ve las sesiones de esta como otro piso. Puede aprobar, pedir cambios, detener o retomar según el permiso de su dueño; nada más.")}>
+                      {c.miembro ? tr("otra PC · de {who}", { who: c.miembro }) : tr("otra PC · de tu cuenta")}
+                    </span>
+                  )}
+                  {c.cifrado ? (
+                    <span
+                      className={cn("inline-flex items-center gap-1 rounded-full border px-2 text-meta", c.comprobado ? "border-ok text-ok" : "border-line text-ink-muted")}
+                      title={
+                        c.comprobado
+                          ? tr("Cifrado de punta a punta, comprobado con el código QR: el puente no puede leer ni cambiar lo que se piden.")
+                          : tr("Cifrado de punta a punta. Para estar seguro de que nadie cambió las claves en el camino, compará este código con el que muestra ese dispositivo.")
+                      }
+                    >
+                      <Lock size={11} aria-hidden /> {c.comprobado ? tr("cifrado · comprobado") : tr("cifrado · código {code}", { code: c.codigoSeguridad ?? "—" })}
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-warn px-2 text-meta text-warn" title={tr("Este dispositivo tiene una versión anterior de la app: lo que pide pasa por el puente sin cifrar. Se cifra solo cuando la actualice.")}>
+                      {tr("sin cifrar")}
                     </span>
                   )}
                   <span className="text-meta text-ink-faint">{tr("desde")} {new Date(c.desde).toLocaleDateString(intlLocale())}</span>

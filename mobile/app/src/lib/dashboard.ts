@@ -11,6 +11,8 @@ export type ProjectOverview = {
   id: string;
   path: string;
   name: string;
+  /** Su equipo por defecto en esa PC (un opensoma anterior no lo manda) */
+  defaultTeam?: string | null;
   daily: DailyRow[];
   runs: ProjectRun[];
   consumption: { tokens: number; calls: number; byDay: number[] };
@@ -18,6 +20,10 @@ export type ProjectOverview = {
   tasks: { done: number; total: number };
   /** Las sesiones trabajando ahora: su avance y quién trabaja (pasos abiertos). */
   current?: CurrentRun[];
+  /** Lo que espera a una persona (aprobaciones, consultas, sesiones frenadas) */
+  attention?: { run: string; title: string; text: string }[];
+  /** La identidad compartida del proyecto (la de su repositorio remoto): con ella se reconoce el mismo proyecto en otra PC */
+  shared?: { id: string; repo: string } | null;
   lastAt: string | null;
 };
 export type CurrentRun = {
@@ -30,6 +36,9 @@ export type CurrentRun = {
   tasksRunning: number;
   tasksTotal: number;
   working: { role: string; tool: string; task: string | null; since: string }[];
+  /** El equipo de la sesión y la tarea del tablero del proyecto que trabaja (un opensoma anterior no los manda) */
+  roles?: { id: string; tool: string | null }[];
+  projectTask?: { id: string; title: string | null } | null;
 };
 
 export type Period = '7' | '30' | '90' | 'todo';

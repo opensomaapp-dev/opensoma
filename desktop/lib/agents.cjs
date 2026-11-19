@@ -32,13 +32,15 @@ function queryAgents(opensomaRoot, args, { execFileImpl = execFile, timeoutMs = 
  * Una consulta lenta recordada (patrón *stale-while-revalidate*): si hay un resultado guardado, se devuelve al
  * instante —aunque sea viejo— y, si pasó `maxAgeMs`, se renueva por detrás para la próxima vez. También se guarda en
  * disco (`~/.opensoma/cache/studio/`), así al abrir opensoma el inicio no espera los ~20 s de revisar las herramientas.
- * Dos pedidos a la vez comparten la misma consulta.
+ * Dos pedidos a la vez comparten la misma consulta. Con `fresh` no se devuelve lo guardado: se espera una consulta
+ * nueva (o la que ya está en curso) y queda recordada; es para cuando la persona acaba de cambiar algo por fuera de
+ * opensoma (iniciar sesión en una herramienta) y lo guardado ya no vale.
  * @param {string} key
  * @param {() => Promise<unknown>} run
- * @param {{ maxAgeMs?: number, dir?: string, now?: () => number }} [opts]
+ * @param {{ maxAgeMs?: number, dir?: string, now?: () => number, fresh?: boolean }} [opts]
  */
 const remembered = new Map();
-function cachedQuery(key, run, { maxAgeMs = 10 * 60_000, dir = cacheDir(), now = Date.now } = {}) {
+function cachedQuery(key, run, { maxAgeMs = 10 * 60_000, dir = cacheDir(), now = Date.now, fresh = false } = {}) {
   const file = path.join(dir, `${key.replace(/[^a-zA-Z0-9_-]+/g, "_")}.json`);
   let e = remembered.get(key);
   if (!e) {
@@ -66,6 +68,7 @@ function cachedQuery(key, run, { maxAgeMs = 10 * 60_000, dir = cacheDir(), now =
     remembered.set(key, { ...(remembered.get(key) ?? { at: 0 }), pending });
     return pending;
   };
+  if (fresh) return remembered.get(key)?.pending ?? refresh();
   if (e && e.value !== undefined) {
     if (now() - e.at > maxAgeMs && !e.pending) refresh().catch(() => {});
     return Promise.resolve(e.value);

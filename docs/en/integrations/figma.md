@@ -17,8 +17,8 @@ Figma only lets the programs on its list connect (Claude Code, Cursor, Codex, VS
 pudo registrar opensoma en el servidor (HTTP 403)"* (opensoma could not be registered on the server). That is why **each
 tool signs in on its own**, only once:
 
-1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
-   **Figma** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Desarrollo y documentación** (Development
+   and documentation) → **Figma** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the design and front roles (if they come from the `ux` and
    `front` packs, they come ticked) → **Guardar** (Save). Those roles have to use **Claude Code, Cursor or Codex**
    (Figma does not accept the others).
@@ -35,6 +35,10 @@ claude mcp add --scope local --transport http figma https://mcp.figma.com/mcp
 
 ```bash
 claude mcp login figma
+```
+
+```bash
+cursor-agent mcp enable figma
 ```
 
 ```bash

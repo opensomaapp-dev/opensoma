@@ -35,9 +35,9 @@ So the agents find their way without listing folders or opening whole files (wha
 on every step: observability measures it in **Lecturas de archivos**, File reads, `src/run/reads.mjs`).
 
 - Index in `.opensoma/mapa.json`: per file, size, lines, type (code, document, configuration) and what it defines with
-  its line — functions, classes and methods (TS/JS, Python, Java, Kotlin, C#, Go, Rust, PHP, Ruby, Swift, Dart, C/C++,
-  SQL, Terraform), Markdown headings (without what is inside code blocks), YAML keys. One expression per line, without a
-  parser: enough to find your way.
+  its line — functions, classes and methods (TS/JS, Vue, Svelte, Python, Java, Kotlin, Scala, C#, Go, Rust, PHP, Ruby,
+  Swift, Dart, C/C++, SQL, shell scripts, Terraform), Markdown headings (without what is inside code blocks), YAML keys
+  and TOML sections. One expression per line, without a parser: enough to find your way.
 - Files: those of `git ls-files -co --exclude-standard` (respects `.gitignore`); without git, walking the folder. Never
   dependencies, build outputs, caches or the AI tools' configuration. git is launched directly (it is an `.exe`):
   through `cmd.exe` Windows changes its arguments.
@@ -63,8 +63,8 @@ más»** (How to work without overspending): start with the changes and the impa
 `buscar`/`simbolos`/`donde_se_usa`/`mapa` without listing them.
 
 **The source is read once** (`prompts.mjs` → `specBlock(spec, role, run)` + `specsWrittenInRun`): if the session comes
-from Notion or a URL and there are already files in `specs/<area>/` (not `sources/`) written since it started
-(`run.createdAt`), the specification block names those files and asks to go back to the source only for a specific
+from Notion or a URL and there are already files in `specs/<area>/` (not in `specs/fuentes/`, where the raw sources
+go) written since it started (`run.createdAt`), the specification block names those files and asks to go back to the source only for a specific
 piece of data, without subpages. Before, each role received "read it whole (including the subpages)": in H5 of
 wa-banking-channel the tech lead and the devs' questions downloaded it whole again.
 
@@ -75,7 +75,8 @@ per session; the index of its two files (32 KB) weighs ~1.7 KB.
 
 With only the index, the agents kept opening the whole file (16 of 95 reads were by range). That is why, if the task
 **names a section** (by its heading, without "Requisito:", or as "sección <word>"), that section goes **whole** in the
-instruction ("Lo que nombra tu tarea", What your task names; up to 3 sections and 6,000 characters). The files' paths
+instruction ("Lo que nombra tu tarea", What your task names; up to 3 sections, 2,500 characters each and 6,000 in
+total; if it is cut, it says on which lines it continues). The files' paths
 do not count (`specs/usuarios/…` does not name the "Usuarios" section), nor level-1 headings (they are the whole
 document) nor those of fewer than 6 letters.
 
@@ -100,6 +101,10 @@ command) and queried with `memoria`.
 - `.opensoma/memoria.json`, the 200 most recent. The same thing said again is not duplicated (it adds to `veces`,
   times). One-sentence notes (up to 500 characters): what is long goes in a project file. It is written and renamed
   (several agents at once).
+- **Across several PCs** ([`src/memory/shared.mjs`](../../../engine/src/memory/shared.mjs)): the memory is joined with that
+  of the project's other PCs in `refs/opensoma/memoria` (`syncMemory`, `mergeMemory`). What is removed by hand from the
+  panel is noted in `forgotten` of `memoria.json` (`forget`, the last 300) so it does not come back from another PC; if
+  someone notes it again, it comes back. Detail in [18](18-multi-office-proposal.md).
 - **What is already known about the project** (`knownBlock` in `prompts.mjs`): the planning, task and closing steps
   receive `project.yaml` (if it is not huge) and the most recent memory (up to ~3,000 characters), so they do not go
   out looking for them. In Meridian, `project.yaml` had been read 187 times in 16 sessions.
@@ -154,7 +159,9 @@ Node and does not open another window. **All the steps** receive this server.
   `.opensoma/oauth` and is passed as `Authorization: Bearer ${OPENSOMA_OAUTH_<NAME>}` (`withOAuthHeader`).
 - `auth: tool` → the service does not accept opensoma's login (Figma only registers clients on its list and answers
   403): **each tool signs in on its own** with `<tool> mcp login <name>` (Claude Code, Cursor, Codex), in a console that
-  Integrations → Connect opens (`src/lib/mcp-tool-login.mjs`, `loginConsoleCommand`). The steps only receive the
+  Integrations → Connect opens (`loginConsoleCommand` in `src/run/tool-console.mjs`, which uses `loginCommand` and
+  `prepareLogin` from `src/lib/mcp-tool-login.mjs`; `loginStatus` says whether the tool already signed in). The steps
+  only receive the
   address; each tool stores the access. The known services (`mcp-login-hosts.mjs`) go this way even if the team.yaml
   says `oauth`. Traps: Claude Code requires a real terminal for the login and only knows configured servers (it is added
   in local scope with the same address the steps use); Cursor stores the access per folder and per server name, so
@@ -174,6 +181,7 @@ Node and does not open another window. **All the steps** receive this server.
 
 ## n8n flows (`opensoma flujos-mcp`)
 
-[`src/flows/`](../../../engine/src/flows): each flow configured in Tools (`.opensoma/flujos.json`) is exposed as an MCP
-action. In team.yaml: `mcp: { flujos: { command: opensoma, args: [flujos-mcp] } }` (`command: opensoma` is replaced by
-the real executable and the project's folder). See [`docs/en/integrations/n8n.md`](../integrations/n8n.md).
+[`src/flows/`](../../../engine/src/flows): each flow configured in Integrations → n8n (`.opensoma/flujos.json`) is
+exposed as an MCP action. In team.yaml: `mcp: { n8n: { command: opensoma, args: [flujos-mcp] } }` (Integrations → n8n
+adds it; `command: opensoma` is replaced by the real executable and the project's folder, `expandOpensomaServer` in
+`src/run/board.mjs`). See [`docs/en/integrations/n8n.md`](../integrations/n8n.md).

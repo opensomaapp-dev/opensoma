@@ -15,7 +15,7 @@ $adb = Join-Path $sdk "platform-tools\adb.exe"
 $puente = "http://127.0.0.1:8787"
 
 if (-not (Test-Path $emulator) -or -not (Test-Path $adb)) {
-  Write-Host "No encuentro el SDK de Android en $sdk. Instalá Android Studio (docs/guide/09-mobile-app.md)." -ForegroundColor Red
+  Write-Host "No encuentro el SDK de Android en $sdk. Instalá Android Studio (docs/es/guia/09-celular-app.md)." -ForegroundColor Red
   exit 1
 }
 
@@ -47,7 +47,7 @@ if (Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyCont
   Write-Host "2/5  El puente local ya está corriendo (puerto 8787)." -ForegroundColor Cyan
 } else {
   Write-Host "2/5  Levantando el puente local (ventana 'Puente')…" -ForegroundColor Cyan
-  Open-Window "Puente (acá aparecen los códigos)" (Join-Path $repo "mobile\puente") "npx wrangler dev --port 8787 --var MODO_PRUEBA:1"
+  Open-Window "Puente (acá aparecen los códigos)" (Join-Path $repo "mobile\bridge") "npx wrangler dev --port 8787 --var MODO_PRUEBA:1"
 }
 
 # 3. Esperar a que Android termine de arrancar y conectar el emulador con la PC
@@ -75,7 +75,7 @@ if ($ok) {
 
 # 4. opensoma con el puente local
 Write-Host "4/5  Abriendo opensoma (ventana 'opensoma')…" -ForegroundColor Cyan
-Open-Window "opensoma" (Join-Path $repo "studio") "`$env:OPENSOMA_PUENTE='$puente'; npm start"
+Open-Window "opensoma" (Join-Path $repo "desktop") "`$env:OPENSOMA_PUENTE='$puente'; npm start"
 
 # 5. La app en el emulador, sin nada guardado de antes (--clear)
 Write-Host "5/5  Arrancando la app (ventana 'App')…" -ForegroundColor Cyan
@@ -85,7 +85,7 @@ Open-Window "App (apretá a para abrir la app)" (Join-Path $repo "mobile\app") "
 Write-Host ""
 Write-Host "Listo. Ahora:" -ForegroundColor Green
 Write-Host "  · Cuando el emulador muestre la pantalla de inicio, en la ventana 'App' apretá  a  (abre la app en el emulador)."
-Write-Host "  · En opensoma: abrí un proyecto → Celular → tu email → Enviarme el código."
+Write-Host "  · En opensoma: abrí un proyecto → Mobile → tu email → Enviarme el código."
 Write-Host "  · El código aparece en la ventana 'Puente'. Escribilo en opensoma → Entrar."
 Write-Host "  · En la app (emulador): el mismo email → Enviarme el código → el código nuevo de la ventana 'Puente' → Entrar."
 Write-Host "  · Elegí la PC que dice 'Conectada'."

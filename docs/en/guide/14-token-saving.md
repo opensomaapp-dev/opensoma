@@ -9,7 +9,7 @@ gives the agents what they need to avoid it, without third-party tools.
 | What | How it helps |
 |-----|------------|
 | **Project map** | The agents have the tools `mapa` (map), `buscar` (search), `simbolos` (symbols) and `donde_se_usa` (where it is used): they find their way without opening whole folders or files |
-| **Project memory** | What an agent learns (how it builds, an environment trap, a decision) it notes with `recordar` (remember) and it reaches all the following steps, also in other sessions. You see it on the **Memoria** (Memory) screen |
+| **Project memory** | What an agent learns (how it builds, an environment trap, a decision) it notes with `recordar` (remember) and it reaches all the following steps, also in other sessions. You see it on the **Memoria** (Memory) screen. If the project is worked across several PCs, the memory is shared by itself: what one learns reaches the others, and each note says which PC it came from |
 | **What is already known** | Each step receives `project.yaml` and the memory: there is no need to go looking for them |
 | **Specification index** | If the task names a file in `specs/`, the agent receives its sections with the line range and reads only the one it needs |
 | **What this change touches** | Whoever reviews or tests receives what changed, who uses it (file and line) and which tests cover it, instead of looking for it |
@@ -58,7 +58,8 @@ As a reference, in a real program with the Java team, planning (analyst, archite
 
 - If a role works with **Kilo Code** without a chosen model, Kilo picks a free model at random on each step and some
   fail or do not use cache (in H7, H8 and H9 of the example roadmap, one of the three planning roles failed or spent
-  200–620k because of that). In **Armar equipo** (Build team), in the role, **Cambiar** (Change) → choose a fixed model:
+  200–620k because of that). In **Equipos → Editar equipo** (Teams → Edit team), on the role's card, choose a fixed
+  model in **Modelo** (Model), or, for one session only, **Cambiar** (Change) on the session's board:
   `reflection/beam-free` worked in all its steps.
 - Keep the **Memory** clean: delete what is no longer valid (a decision that changed).
 - Write specifications with **headings** (`##`): the index uses those headings so the agent reads only the section it

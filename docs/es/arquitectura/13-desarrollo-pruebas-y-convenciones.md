@@ -17,8 +17,8 @@ Paso a paso desde cero: [compilar y levantar](../desarrollo/compilar-y-levantar.
 | Lint del panel | `cd panel && npm run lint` |
 | Tipos del panel | `cd panel && npx tsc --noEmit` |
 | Pruebas de opensoma | `cd desktop && npm test` |
-| Pruebas de la Oficina | `cd panel && npm test` |
-| Instalador de Windows | `cd desktop && npm run dist` (con opensoma abierto: `SKILLFORGE_DIST=.next-dist`, ver [`docs/es/escritorio/instalador-windows.md`](../escritorio/instalador-windows.md)) |
+| Pruebas del panel (la Oficina, los diccionarios y las reglas sueltas de `src/lib/test/`: quién puede llamar a la API, Pisos) | `cd panel && npm test` |
+| Instalador de Windows | `cd desktop && npm run dist` (compila el panel solo, en `panel/.next-instalador`: se puede con opensoma abierto; ver [`docs/es/escritorio/instalador-windows.md`](../escritorio/instalador-windows.md)) |
 | Instalador de Linux (`.deb` y `.AppImage`) | En Linux: `cd desktop && npm run dist:linux` (ver [`docs/es/escritorio/instalador-linux.md`](../escritorio/instalador-linux.md)) |
 | Celular | ver [`docs/es/celular/desarrollo-local.md`](../celular/desarrollo-local.md) |
 | Tipos y lint de la app | `cd mobile/app && npx tsc --noEmit && npx expo lint` |

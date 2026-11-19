@@ -4,14 +4,16 @@
  * crece, la sala crece y la cámara se aleja, hasta que deja de leerse: ahí (en la pantalla Oficina) manda la cámara de
  * `camera.ts`, que se acerca y se mueve por la sala (`viewFor`). Los textos (nombres, globitos) van a la resolución real del lienzo.
  *
- * Usa el arte propio de opensoma (`sprites.ts`, generado con Qwen) para cada pieza que exista; la que falte (o todo,
- * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
- * de los puestos, papelitos) siempre va con código encima.
+ * La sala es de día: el piso, las paredes y lo que cuelga de ellas van con código; los muebles y las **personas** salen
+ * del arte hecho en Blender (`people.ts`, `art/atlas-clara.ts`). Lo que cambia con la sesión (tarjetas del pizarrón,
+ * pantallas, luces, lo que muestran los monitores, las carpetas) siempre va con código encima. Mientras el arte carga
+ * (o si no se pudo cargar) se ve la sala vacía: el piso y las paredes.
  */
-import { L, gameLocale, tl, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
-import { bossRow, frameOf, frameSource, hasPiece, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
+import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { bossRow, frameOf, myVos, type Art } from "./sprites";
+import { hueRgb, type VosLook } from "./building";
+import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
 import { compact as statCompact, type OfficeStats } from "./stats";
-import { drawWorkstation, type DeskCall } from "./desk";
 import { camOf, camView, visibleRect } from "./camera";
 
 /** Alto / ancho del lienzo. */
@@ -19,25 +21,9 @@ export const ASPECT = 216 / 384;
 const WALL_H = 80;
 
 // Paleta de lo que se dibuja con código (fija: es una escena, no parte de la interfaz)
-const C = {
-  wall: "#151b2b",
-  wallSide: "#10151f",
-  wallCap: "#3a4766",
-  neon: "rgba(62, 230, 240, 0.55)",
-  deskTop: "#2a3350",
-  deskLeft: "#1b2238",
-  deskRight: "#141a2c",
-  code: ["#5fb3ff", "#8be08b", "#f6c945", "#c38cff"],
-  board: "#0d1426",
-  boardFrame: "#3ee6f0",
-  screen: "#0b1020",
-  text: "#e8ecf4",
-  muted: "#8a93a8",
-};
+const C = { muted: "#8a93a8" };
 
 const ROLE_COLORS = ["#4f8ff7", "#e0644f", "#3fb67a", "#c27be8", "#e6a83a", "#2fb9c4", "#e2577f", "#8aa04a", "#7a7ff0", "#d0884e"];
-const SKIN = ["#f1c9a5", "#d9a37c", "#a8714d", "#7a4e33"];
-const HAIR = ["#2a1d15", "#5a3a22", "#c99c4a", "#1b1b1f", "#8f3b2a", "#d8d2c8"];
 const TONE_COLOR: Record<Tone, string> = { info: "#f4f6fb", ok: "#d9f7e2", warn: "#fff1c9", bad: "#ffd9d9" };
 const COLUMN_COLORS = ["#f6d365", "#7cc4ff", "#8be0a4", "#ff9a9a"];
 
@@ -48,22 +34,654 @@ function hash(s: string) {
 }
 
 /**
- * Colores del personaje: el del rol según su orden en el equipo (así no se repiten en la misma oficina; con el arte
- * es el anillo de abajo del robot) y la piel y el pelo según su nombre (para el dibujo sin arte).
+ * El color de un rol según su orden en el equipo (así no se repiten en la misma oficina): el de su punto en el
+ * minimapa, su ficha y el círculo que se ve mientras carga su retrato.
  */
 export function looksOf(world: OfficeWorld, role: string) {
-  const h = hash(role);
   const roles = [...new Set(world.actors.map((a) => a.role))];
-  const i = Math.max(0, roles.indexOf(role));
-  return { body: ROLE_COLORS[i % ROLE_COLORS.length], skin: SKIN[(h >> 3) % SKIN.length], hair: HAIR[(h >> 6) % HAIR.length] };
+  // (la persona le cambió la herramienta: otro color, ver `lookShift`)
+  const i = Math.max(0, roles.indexOf(role)) + lookShift(world, role) * 3;
+  return { body: ROLE_COLORS[i % ROLE_COLORS.length] };
 }
 
 type Ctx = CanvasRenderingContext2D;
 
+// ── El arte ──────────────────────────────────────────────────────────────────────────────────────────────────────
+// La sala de día: piso y paredes claros, escritorios con monitores y sillas, y personas (`people.ts`).
+
+/** El arte de lo que se está dibujando ahora (lo anota `drawOffice` al empezar; null: todavía carga, o no se pudo cargar). */
+let LIGHT: LightArt | null = null;
+/** Cómo vistió la persona a cada rol (lo que falte, lo que le toca por defecto). */
+let LOOKS: Record<string, Partial<Look> | null | undefined> | null = null;
+
+const L_FLOOR = { a: "#eef2f8", b: "#dfe6f0", line: "rgba(120, 140, 172, 0.16)", strong: "rgba(120, 140, 172, 0.30)" };
+const L_WALL = { right: "#f6f8fc", left: "#e6ebf3", cap: "#c3cddc", base: "#d3dbe8" };
+
+/** El aspecto de un rol en la oficina clara: el que le eligieron o el que le toca por su nombre y su lugar en el equipo. */
+export function lookFor(world: OfficeWorld, role: string, looks: Record<string, Partial<Look> | null | undefined> | null = LOOKS, art: LightArt | null = LIGHT): Look {
+  const order = Math.max(0, [...new Set(world.actors.map((x) => x.role))].indexOf(role));
+  return resolveLook(looks?.[role], role, order, art?.atlas.personas ?? null);
+}
+
+/** Vos en la oficina clara: de saco, con el color de su oficina si el proyecto tiene varias. */
+export function vosLook(suit: number | null, looks: Record<string, Partial<Look> | null | undefined> | null = LOOKS, art: LightArt | null = LIGHT): Look {
+  const base: Look = { body: "a", top: "saco", bottom: "pantalon", hair: "corto", skin: "#eebd98", hairColor: "#1d1b22", topColor: "#1f3a6b", bottomColor: "#3a4150", shoes: "#2b2f3a" };
+  // Como lo vistió la persona (`VOS_KEY`), sobre el de siempre
+  const saved = looks?.[VOS_KEY];
+  const look = saved ? resolveLook({ ...base, ...saved }, VOS_KEY, 0, art?.atlas.personas ?? null) : base;
+  // Con el proyecto en varias oficinas, la prenda de arriba lleva el color de la suya (así se sabe de quién es)
+  if (suit !== null) look.topColor = `#${hueRgb(suit).split(", ").map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
+  return look;
+}
+
+/** Una sombra suave en el piso (la oficina clara no tiene resplandores: las cosas se apoyan con su sombra). */
+function softShadow(ctx: Ctx, x: number, y: number, rx: number, ry: number, alpha = 0.16) {
+  ctx.save();
+  ctx.fillStyle = `rgba(40, 60, 100, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Los colores de las líneas de lo que se ve en un monitor. */
+const MONITOR_LINES = ["#7cc4ff", "#8be0a4", "#f6d365", "#c9a4ff"];
+
+/**
+ * El puesto en la oficina clara: el escritorio con sus tres monitores (lo que muestran depende de qué hace su agente:
+ * escribiendo, frenado, o en reposo; y, cuando habla con otro agente por una consulta o una devolución, el del medio
+ * muestra la videollamada: `drawMeet`) y la silla. `chair`: solo la silla (va después de quien está sentado, que mira a su
+ * escritorio: el respaldo lo tapa).
+ */
+function drawLightDesk(ctx: Ctx, light: LightArt, d: { x: number; y: number; seat: Pt }, owner: Actor | null, t: number, chair: boolean, world: OfficeWorld | null = null) {
+  if (chair) {
+    const s = iso(d.seat.x, d.seat.y);
+    softShadow(ctx, s.x, s.y + 1, 9, 4.5);
+    lightPiece(ctx, light, "silla", s.x, s.y);
+    return;
+  }
+  const o = iso(d.x + 1, d.y + 1.75);
+  // La sombra del escritorio: un rombo corrido apenas hacia adelante
+  ctx.save();
+  ctx.fillStyle = "rgba(40, 60, 100, 0.10)";
+  const sh = [iso(d.x + 0.1, d.y + 1.35), iso(d.x + 1.95, d.y + 1.35), iso(d.x + 1.95, d.y + 2.25), iso(d.x + 0.1, d.y + 2.25)];
+  ctx.beginPath();
+  sh.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y + 2) : ctx.moveTo(p.x, p.y + 2)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  lightPiece(ctx, light, "escritorio", o.x, o.y);
+  const here = owner && !owner.away ? owner : null;
+  const state = !here ? "off" : here.state === "blocked" ? "error" : here.state === "work" ? "work" : "idle";
+  const seed = hash(owner?.key ?? `${d.x},${d.y}`);
+  const screens = light.atlas.piezas.escritorio?.pantallas ?? [];
+  // La llamada con otro agente (una consulta o una devolución) va en el monitor del medio, el de la cámara
+  const call = world ? deskCall(world, owner) : null;
+  const callAt = call ? Math.min(1, screens.length - 1) : -1;
+  screens.forEach((q, i) => {
+    const [p0, p1, , p3] = q;
+    ctx.save();
+    // La pantalla como un cuadro de 1 × 1: de la esquina de arriba a la izquierda, hacia la derecha y hacia abajo
+    ctx.transform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], o.x + p0[0], o.y + p0[1]);
+    if (call && world && i === callAt) {
+      drawMeet(ctx, light, world, owner!, call, t, seed);
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle = state === "off" ? "#1a2233" : state === "error" ? "#3a1420" : "#10203c";
+    ctx.fillRect(0, 0, 1, 1);
+    if (state === "work" || state === "idle") {
+      // Renglones de colores (escribiendo, se van corriendo hacia arriba)
+      const shift = state === "work" ? Math.floor(t / 260) : 0;
+      for (let r = 0; r < 7; r++) {
+        const n = (seed + i * 7 + r + shift) % 97;
+        ctx.fillStyle = MONITOR_LINES[n % MONITOR_LINES.length];
+        ctx.globalAlpha = state === "work" ? 0.95 : 0.4;
+        ctx.fillRect(0.07 + (n % 3) * 0.06, 0.09 + r * 0.125, 0.25 + ((n * 13) % 50) / 100, 0.06);
+      }
+      if (state === "work" && i === 0 && Math.floor(t / 300) % 2) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0.82, 0.8, 0.06, 0.1);
+      }
+    } else if (state === "error") {
+      ctx.fillStyle = Math.floor(t / 400) % 2 ? "#ff6b6b" : "#b83a4a";
+      ctx.fillRect(0.42, 0.18, 0.16, 0.42);
+      ctx.fillRect(0.42, 0.7, 0.16, 0.14);
+    }
+    ctx.restore();
+  });
+  // La lucecita de la cámara, encendida durante la llamada
+  if (call && screens[callAt]) {
+    const [p0, p1] = screens[callAt];
+    ctx.fillStyle = call.done ? "#5ef2a0" : Math.floor(t / 450) % 2 ? "#ff5a5a" : "#7a2a2a";
+    ctx.fillRect(o.x + (p0[0] + p1[0]) / 2 - 0.6, o.y + (p0[1] + p1[1]) / 2 - 2.6, 1.2, 1.2);
+  }
+}
+
+/**
+ * La llamada del puesto de `owner` con otro agente del equipo (la consulta o la devolución pendiente, o recién resuelta,
+ * más nueva entre los dos; lo que viene del rack, de opensoma o de la persona no es una llamada): con quién, qué es y
+ * quién habla. La muestra el monitor del medio de cada uno (`drawMeet`).
+ */
+export function deskCall(world: OfficeWorld, owner: Actor | null): { other: string; kind: "question" | "return"; incoming: boolean; done: boolean } | null {
+  if (!owner || owner.away) return null;
+  const links = pendingLinks(world);
+  for (let i = links.length - 1; i >= 0; i--) {
+    const l = links[i];
+    const mineTo = l.toKey ? l.toKey === owner.key : l.to === owner.role;
+    const mineFrom = l.fromKey ? l.fromKey === owner.key : l.from === owner.role;
+    const other = mineTo ? l.from : mineFrom ? l.to : null;
+    if (!other || other === owner.role || !world.actors.some((a) => a.role === other)) continue;
+    return { other, kind: l.kind, incoming: mineTo, done: l.done !== null };
+  }
+  return null;
+}
+
+/** La cara de una persona (de frente, parada) en un recuadro de la pantalla: `x, y, w, h` en partes de la pantalla. */
+function meetFace(ctx: Ctx, light: LightArt, look: Look, x: number, y: number, w: number, h: number, bob: number) {
+  const sheet = personSheet(light, look);
+  const [cw, ch] = light.atlas.personas.celda;
+  const k = light.atlas.escala;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  // La cabeza y los hombros del primer cuadro (parada, de frente)
+  if (sheet) ctx.drawImage(sheet, cw * k * 0.27, ch * k * 0.3, cw * k * 0.46, ch * k * 0.36, x + w * 0.12, y + h * (0.1 + bob), w * 0.76, h * 0.98);
+  ctx.restore();
+}
+
+/**
+ * Una videollamada en el monitor (un cuadro de 1 × 1): el otro agente en grande, uno mismo en un recuadro chico, la
+ * barra de botones abajo y el borde del color de lo que es (celeste una consulta, naranja una devolución, verde cuando
+ * se resolvió). Quien habla (el que hizo la consulta o la devolución) tiene su recuadro resaltado y las barritas de la
+ * voz moviéndose.
+ */
+function drawMeet(ctx: Ctx, light: LightArt, world: OfficeWorld, owner: Actor, call: NonNullable<ReturnType<typeof deskCall>>, t: number, seed: number) {
+  const tint = call.done ? "94, 242, 160" : call.kind === "question" ? "62, 190, 255" : "255, 159, 67";
+  ctx.fillStyle = "#171b26";
+  ctx.fillRect(0, 0, 1, 1);
+  // El otro, en grande
+  const otherTalks = call.incoming && !call.done;
+  const g = ctx.createLinearGradient(0, 0, 0, 0.8);
+  g.addColorStop(0, `rgba(${tint}, 0.5)`);
+  g.addColorStop(1, `rgba(${tint}, 0.16)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0.04, 0.06, 0.92, 0.72);
+  meetFace(ctx, light, lookFor(world, call.other), 0.2, 0.06, 0.6, 0.72, otherTalks ? Math.sin(t / 240 + seed) * 0.012 : 0);
+  ctx.lineWidth = 0.025;
+  ctx.strokeStyle = `rgba(${tint}, ${otherTalks ? 1 : 0.45})`;
+  ctx.strokeRect(0.04, 0.06, 0.92, 0.72);
+  // Uno mismo, en el recuadro de abajo a la derecha
+  ctx.fillStyle = "#2a3142";
+  ctx.fillRect(0.7, 0.5, 0.24, 0.26);
+  meetFace(ctx, light, lookFor(world, owner.role), 0.72, 0.5, 0.2, 0.26, 0);
+  ctx.lineWidth = 0.018;
+  ctx.strokeStyle = !otherTalks && !call.done ? `rgba(${tint}, 1)` : "rgba(255, 255, 255, 0.5)";
+  ctx.strokeRect(0.7, 0.5, 0.24, 0.26);
+  // Las barritas de la voz de quien habla
+  for (let k = 0; k < 4; k++) {
+    const v = call.done ? 0.2 : 0.25 + 0.75 * Math.abs(Math.sin(t / (150 + k * 37) + seed + k * 2.1));
+    ctx.fillStyle = `rgba(${tint}, 0.95)`;
+    ctx.fillRect((otherTalks ? 0.07 : 0.73) + k * 0.035, 0.72 - 0.1 * v, 0.022, 0.1 * v);
+  }
+  // La barra de botones: micrófono, cámara y cortar
+  const dots = ["#5b6478", "#5b6478", call.done ? "#5ef2a0" : "#ff5a5a"];
+  dots.forEach((c, k) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(0.38 + k * 0.12, 0.89, 0.04, 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // «En vivo»
+  if (call.done || Math.floor(t / 500) % 2) {
+    ctx.fillStyle = call.done ? "#5ef2a0" : "#ff5a5a";
+    ctx.fillRect(0.07, 0.1, 0.04, 0.06);
+  }
+}
+
+// ── La cocina (la oficina clara) ─────────────────────────────────────────────────────────────────────────────────
+// Donde descansa el equipo (`setKitchen` en engine.ts): acá va su piso, sus muebles y qué hace cada uno en su lugar.
+
+/** Cuánto dura lo primero que hace quien llega a un lugar de la cocina (usar la cafetera, la heladera…) antes de tomar o comer. */
+const KITCHEN_USE_MS: Partial<Record<KitchenSpot["kind"], number>> = { cafe: 3600, heladera: 3000, micro: 4600, agua: 2400, gaseosa: 3400, snack: 3400 };
+
+/**
+ * Qué cuadro va para quien descansa en un lugar de la cocina: usando lo que hay ahí (de espaldas), tomando café,
+ * comiendo, sentado de frente o charlando. `lift`: cuánto más alto va (sentado en una banqueta).
+ */
+function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolean): { row: number; col: number; flip: boolean; lift: number } {
+  const age = t - since;
+  const col = (ms: number) => Math.floor(age / ms) % 4;
+  const use = KITCHEN_USE_MS[spot.kind];
+  // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
+  if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" || spot.kind === "gaseosa" ? 10 : 11, col: col(520), flip: true, lift: 0 };
+  // Jugando: sentado de espaldas, mirando la tele, con el mando en las manos
+  if (spot.kind === "juego") return { row: 15, col: col(260), flip: false, lift: 1 };
+  const flip = spot.face === "right";
+  if (spot.kind === "charla") return { row: alone ? 10 : 13, col: col(alone ? 520 : 380), flip, lift: 0 };
+  return { row: 12, col: col(640), flip, lift: spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0 };
+}
+
+/** El globito de quien habla en la cocina: tres puntitos que van apareciendo. */
+function chatDots(ctx: Ctx, x: number, y: number, t: number) {
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.strokeStyle = "rgba(90, 110, 150, 0.55)";
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.roundRect(x - 7, y - 5, 14, 8, 3.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y + 3);
+  ctx.lineTo(x - 4, y + 6);
+  ctx.lineTo(x + 1, y + 3);
+  ctx.fill();
+  const n = 1 + (Math.floor(t / 300) % 3);
+  ctx.fillStyle = "#4a5a78";
+  for (let i = 0; i < n; i++) ctx.fillRect(x - 4 + i * 3.2, y - 1.6, 1.6, 1.6);
+  ctx.restore();
+}
+
+/** El piso de la cocina: tablas de madera clara, con su borde donde empieza. */
+// ── El entrepiso de la sala de reuniones ───────────────────────────────────────────────────────────────────────────────
+// Una losa elevada `MEZZ_H` píxeles sobre cuatro columnas, con baranda de vidrio, a la que se sube por una escalera de
+// frente. Se dibuja con código, en la planta (`isoG`) y subiendo a mano: la sombra en el piso, lo que queda debajo, la
+// losa con la escalera y la baranda del fondo (antes de quien está arriba) y la baranda de adelante (después).
+
+const fillQuad = (ctx: Ctx, pts: Pt[], color: string) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.closePath();
+  ctx.fill();
+};
+/** Un punto de la planta, subido `z` píxeles. */
+const lifted = (x: number, y: number, z: number): Pt => ({ x: isoG(x, y).x, y: isoG(x, y).y - z });
+
+function drawMezzShadow(ctx: Ctx, world: OfficeWorld) {
+  const { deck: d, stairs: s } = meetingRoomOf(world);
+  fillQuad(ctx, [isoG(d.x, d.y), isoG(d.x + d.w, d.y), isoG(d.x + d.w, d.y + d.h), isoG(d.x, d.y + d.h)], "rgba(40, 60, 100, 0.13)");
+  fillQuad(ctx, [isoG(s.x, s.y), isoG(s.x + s.w, s.y), isoG(s.x + s.w, s.y + s.h), isoG(s.x, s.y + s.h)], "rgba(40, 60, 100, 0.1)");
+}
+
+/** Lo de la planta que queda bajo el entrepiso: las columnas y un rincón de archivo con plantas (de adorno: ahí no se camina). */
+function mezzUnder(world: OfficeWorld): { depth: number; draw: (ctx: Ctx, light: LightArt) => void }[] {
+  const { deck: d } = meetingRoomOf(world);
+  const column = (x: number, y: number) => ({
+    depth: x + y,
+    draw: (ctx: Ctx) => {
+      const p = isoG(x, y);
+      ctx.fillStyle = "#b9c3d3";
+      ctx.fillRect(p.x - 1.6, p.y - MEZZ_H + 4, 3.2, MEZZ_H - 4);
+      ctx.fillStyle = "#96a2b6";
+      ctx.fillRect(p.x + 0.4, p.y - MEZZ_H + 4, 1.2, MEZZ_H - 4);
+      ctx.fillStyle = "#8894a9";
+      ctx.fillRect(p.x - 2.6, p.y - 1.5, 5.2, 1.5);
+    },
+  });
+  const piece = (name: string, x: number, y: number) => ({
+    depth: x + y,
+    draw: (ctx: Ctx, light: LightArt) => {
+      const p = isoG(x, y);
+      softShadow(ctx, p.x, p.y + 2, 12, 6, 0.1);
+      lightPiece(ctx, light, name, p.x, p.y);
+    },
+  });
+  return [
+    column(d.x + d.w - 0.25, d.y + 0.25),
+    column(d.x + 1.9, d.y + d.h - 0.25),
+    column(d.x + d.w - 0.25, d.y + d.h - 0.25),
+    piece("archivero", d.x + d.w - 2.3, d.y + d.h - 1.0),
+    piece("planta", d.x + 2.7, d.y + d.h - 0.8),
+    piece("planta", d.x + d.w - 0.7, d.y + d.h - 2.6),
+  ];
+}
+
+/** La losa (su cara de arriba y sus dos cantos), la escalera y la baranda del fondo y del costado izquierdo. */
+function drawMezzDeck(ctx: Ctx, world: OfficeWorld) {
+  const { deck: d, stairs: s } = meetingRoomOf(world);
+  const H = MEZZ_H;
+  const T = 5;
+  const [x0, y0, x1, y1] = [d.x, d.y, d.x + d.w, d.y + d.h];
+  // Los cantos: el de adelante (hacia la cocina) y el del costado derecho
+  fillQuad(ctx, [lifted(x0, y1, H), lifted(x1, y1, H), lifted(x1, y1, H - T), lifted(x0, y1, H - T)], "#c2ccdb");
+  fillQuad(ctx, [lifted(x1, y0, H), lifted(x1, y1, H), lifted(x1, y1, H - T), lifted(x1, y0, H - T)], "#aeb9cb");
+  // La cara de arriba: el piso claro, con su filo
+  fillQuad(ctx, [lifted(x0, y0, H), lifted(x1, y0, H), lifted(x1, y1, H), lifted(x0, y1, H)], "#f3f6fa");
+  ctx.strokeStyle = "rgba(120, 140, 172, 0.45)";
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  // La baranda de vidrio del fondo y del costado izquierdo (quedan detrás de quien está arriba)
+  mezzRail(ctx, x0, y0, x1, y0, H);
+  mezzRail(ctx, x0, y0, x0, y1, H);
+  // La escalera: de arriba (pegada a la losa) hacia abajo; cada escalón, su huella y su contrahuella
+  const n = 8;
+  const run = s.h / n;
+  for (let i = 0; i < n; i++) {
+    const ya = s.y + i * run;
+    const z = H - (i + 1) * (H / n) + H / n;
+    const zb = z - H / n;
+    fillQuad(ctx, [lifted(s.x, ya, z), lifted(s.x + s.w, ya, z), lifted(s.x + s.w, ya + run, z), lifted(s.x, ya + run, z)], i % 2 ? "#e7ecf4" : "#f1f4f9");
+    fillQuad(ctx, [lifted(s.x, ya + run, z), lifted(s.x + s.w, ya + run, z), lifted(s.x + s.w, ya + run, zb), lifted(s.x, ya + run, zb)], "#c5cfde");
+    // (el costado derecho de la escalera, hasta el piso)
+    fillQuad(ctx, [lifted(s.x + s.w, ya, z), lifted(s.x + s.w, ya + run, z), lifted(s.x + s.w, ya + run, 0), lifted(s.x + s.w, ya, 0)], "#b3bed0");
+  }
+}
+
+/** Un tramo de baranda de vidrio sobre la losa, de un punto a otro: el vidrio, el pasamanos y sus parantes. */
+function mezzRail(ctx: Ctx, xa: number, ya: number, xb: number, yb: number, z: number) {
+  const R = 12;
+  fillQuad(ctx, [lifted(xa, ya, z), lifted(xb, yb, z), lifted(xb, yb, z + R), lifted(xa, ya, z + R)], "rgba(170, 206, 244, 0.28)");
+  ctx.strokeStyle = "#8894a9";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(lifted(xa, ya, z + R).x, lifted(xa, ya, z + R).y);
+  ctx.lineTo(lifted(xb, yb, z + R).x, lifted(xb, yb, z + R).y);
+  ctx.stroke();
+  const len = Math.hypot(xb - xa, yb - ya);
+  const posts = Math.max(1, Math.round(len / 1.5));
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i <= posts; i++) {
+    const x = xa + ((xb - xa) * i) / posts;
+    const y = ya + ((yb - ya) * i) / posts;
+    ctx.beginPath();
+    ctx.moveTo(lifted(x, y, z).x, lifted(x, y, z).y);
+    ctx.lineTo(lifted(x, y, z + R).x, lifted(x, y, z + R).y);
+    ctx.stroke();
+  }
+}
+
+/** La baranda de adelante y la del costado derecho (por delante de quien está arriba), y el pasamanos de la escalera. */
+function drawMezzFront(ctx: Ctx, world: OfficeWorld) {
+  const { deck: d, stairs: s } = meetingRoomOf(world);
+  const [x1, y1] = [d.x + d.w, d.y + d.h];
+  mezzRail(ctx, x1, d.y, x1, y1, MEZZ_H);
+  // (adelante, desde donde termina la escalera)
+  mezzRail(ctx, s.x + s.w, y1, x1, y1, MEZZ_H);
+  // El pasamanos de la escalera, del lado derecho: baja con ella
+  ctx.strokeStyle = "#8894a9";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(lifted(s.x + s.w, s.y, MEZZ_H + 12).x, lifted(s.x + s.w, s.y, MEZZ_H + 12).y);
+  ctx.lineTo(lifted(s.x + s.w, s.y + s.h, 12).x, lifted(s.x + s.w, s.y + s.h, 12).y);
+  ctx.stroke();
+  ctx.lineWidth = 0.8;
+  for (const k of [0, 0.5, 1]) {
+    const y = s.y + s.h * k;
+    const z = MEZZ_H * (1 - k);
+    ctx.beginPath();
+    ctx.moveTo(lifted(s.x + s.w, y, z).x, lifted(s.x + s.w, y, z).y);
+    ctx.lineTo(lifted(s.x + s.w, y, z + 12).x, lifted(s.x + s.w, y, z + 12).y);
+    ctx.stroke();
+  }
+}
+
+/** La alfombra de la sala de reuniones: un paño azulado con su borde, que marca el lugar sobre el piso de la oficina. */
+function drawMeetingFloor(ctx: Ctx, world: OfficeWorld) {
+  const b = meetingRoomOf(world).box;
+  const quad = (m: number) => [iso(b.x + m, b.y + m), iso(b.x + b.w - m, b.y + m), iso(b.x + b.w - m, b.y + b.h - m), iso(b.x + m, b.y + b.h - m)];
+  const fill = (pts: Pt[], color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fill();
+  };
+  fill(quad(0), "#b9cdf0");
+  fill(quad(0.12), "#d6e2f7");
+  fill(quad(0.3), "#c9d9f4");
+}
+
+/** La visita de otra oficina (`world.visit`): camina a su asiento, se sienta de frente y, al irse, sale por la puerta. */
+function drawVisit(ctx: Ctx, light: LightArt, world: OfficeWorld, t: number) {
+  const v = world.visit;
+  if (!v) return;
+  const p = iso(v.x, v.y);
+  softShadow(ctx, p.x, p.y, 8, 4);
+  let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
+  if (v.path.length) {
+    const sx = v.dir.x - v.dir.y;
+    const back = v.dir.x + v.dir.y < 0;
+    f = { row: back ? 4 : 3, col: Math.floor(v.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
+    // (se va con la respuesta en la mano)
+    if (v.carrying && !back) f.row = 5;
+  } else if ((v.stage === "seated" || v.stage === "answered") && light.atlas.personas.filas.includes(12)) f = { row: 12, col: Math.floor(t / 700) % 4, flip: false };
+  // (otro saco y otro pelo que tu Vos, para que no parezcan la misma persona)
+  person(ctx, light, { ...vosLook(v.hue), hair: "melena", hairColor: "#6b4226", body: "b", skin: "#d9a37c" }, f, p.x, p.y);
+  if (v.carrying) {
+    if (f.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, "answer", t);
+    else drawFolder(ctx, p.x + 10, p.y - 20, "answer", t);
+  }
+}
+
+function drawKitchenFloor(ctx: Ctx, gx: number, y0: number, gy: number) {
+  const a = iso(0, y0);
+  const b = iso(gx, y0);
+  const c = iso(gx, gy);
+  const d = iso(0, gy);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  ctx.fillStyle = "#ead9bf";
+  ctx.fill();
+  ctx.clip();
+  // Las tablas, a lo largo
+  ctx.lineWidth = 0.5;
+  ctx.strokeStyle = "rgba(150, 118, 80, 0.28)";
+  for (let y = y0 + 0.5; y < gy; y += 0.5) {
+    const p = iso(0, y);
+    const q = iso(gx, y);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(150, 118, 80, 0.16)";
+  for (let y = y0, r = 0; y < gy; y += 0.5, r++)
+    for (let x = (r % 3) * 1.1; x < gx; x += 3.3) {
+      const p = iso(x, y);
+      const q = iso(x, y + 0.5);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+    }
+  ctx.restore();
+  // El umbral
+  ctx.strokeStyle = "#c7b08e";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
+
+/**
+ * El juego de la tele del rincón de juegos: un juego de plataformas **propio** (un personaje que corre y salta
+ * obstáculos, junta monedas y pasa por bloques, con sus nubes y sus cerros). Se dibuja en un cuadro de 1 × 1 (la
+ * pantalla ya está inclinada como la tele); `t` lo anima. Con la tele apagada, el vidrio oscuro y su lucecita.
+ */
+function drawTvGame(ctx: Ctx, t: number, on: boolean) {
+  if (!on) {
+    ctx.fillStyle = "#101826";
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = "#3b4a66";
+    ctx.fillRect(0.94, 0.9, 0.025, 0.05);
+    return;
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 1, 1);
+  ctx.clip();
+  // El cielo
+  ctx.fillStyle = "#7cc8ff";
+  ctx.fillRect(0, 0, 1, 1);
+  const scroll = t / 4200;
+  const wrap = (x: number) => ((x % 1) + 1) % 1;
+  // Nubes y cerros, que pasan más despacio
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < 3; i++) {
+    const x = wrap(i * 0.37 - scroll * 0.3) * 1.3 - 0.15;
+    const y = 0.12 + (i % 2) * 0.1;
+    ctx.fillRect(x, y, 0.14, 0.05);
+    ctx.fillRect(x + 0.03, y - 0.035, 0.08, 0.05);
+  }
+  ctx.fillStyle = "#58b368";
+  for (let i = 0; i < 2; i++) {
+    const x = wrap(i * 0.55 - scroll * 0.5) * 1.4 - 0.2;
+    ctx.beginPath();
+    ctx.moveTo(x, 0.78);
+    ctx.lineTo(x + 0.16, 0.5);
+    ctx.lineTo(x + 0.32, 0.78);
+    ctx.fill();
+  }
+  // El piso: pasto y tierra, con sus bloques
+  ctx.fillStyle = "#4caf50";
+  ctx.fillRect(0, 0.78, 1, 0.05);
+  ctx.fillStyle = "#b5733c";
+  ctx.fillRect(0, 0.83, 1, 0.17);
+  ctx.fillStyle = "#94592a";
+  for (let i = 0; i < 9; i++) ctx.fillRect(wrap(i / 8 - scroll) * 1.125 - 0.06, 0.83, 0.008, 0.17);
+  // Lo que viene: un obstáculo, una plataforma de bloques y monedas (se repite cada vuelta)
+  const lap = wrap(scroll);
+  const ox = 1.1 - lap * 1.4;
+  ctx.fillStyle = "#2e7d32";
+  ctx.fillRect(ox, 0.62, 0.07, 0.16);
+  ctx.fillRect(ox - 0.012, 0.6, 0.094, 0.045);
+  const bx = wrap(0.55 - scroll) * 1.4 - 0.2;
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = i === 1 ? "#ffd54a" : "#d9843b";
+    ctx.fillRect(bx + i * 0.075, 0.36, 0.07, 0.09);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.fillRect(bx + i * 0.075, 0.43, 0.07, 0.02);
+  }
+  ctx.fillStyle = "#ffd54a";
+  for (let i = 0; i < 3; i++) {
+    const cx = wrap(0.2 + i * 0.09 - scroll) * 1.4 - 0.2;
+    const spin = Math.abs(Math.sin(t / 180 + i));
+    ctx.fillRect(cx + 0.02 * (1 - spin), 0.58, 0.04 * spin + 0.008, 0.07);
+  }
+  // El personaje: un bichito naranja con antena que corre en su lugar y salta cuando llega el obstáculo
+  const near = Math.abs(ox - 0.2);
+  const jump = near < 0.2 ? Math.sin(((0.2 - near) / 0.2) * (Math.PI / 2)) : 0;
+  const py = 0.78 - 0.13 - jump * 0.24;
+  const step = Math.floor(t / 110) % 2;
+  ctx.fillStyle = "#ff7a3d";
+  ctx.fillRect(0.16, py, 0.09, 0.1);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0.215, py + 0.02, 0.025, 0.03);
+  ctx.fillStyle = "#1c2233";
+  ctx.fillRect(0.228, py + 0.03, 0.012, 0.02);
+  ctx.fillRect(0.2, py - 0.035, 0.01, 0.035);
+  ctx.fillStyle = "#ffd54a";
+  ctx.fillRect(0.193, py - 0.055, 0.025, 0.025);
+  ctx.fillStyle = "#7a3a1a";
+  if (jump > 0.05) ctx.fillRect(0.165, py + 0.1, 0.08, 0.025);
+  else {
+    ctx.fillRect(0.165 + step * 0.02, py + 0.1, 0.03, 0.03);
+    ctx.fillRect(0.21 - step * 0.02, py + 0.1, 0.03, 0.03);
+  }
+  // El marcador: las monedas juntadas y las vidas
+  ctx.fillStyle = "#ffd54a";
+  ctx.fillRect(0.04, 0.05, 0.03, 0.05);
+  ctx.fillStyle = "#ffffff";
+  const score = Math.floor(t / 1400) % 100;
+  for (let i = 0; i < 2; i++) ctx.fillRect(0.085 + i * 0.035, 0.05, 0.025, (((score >> i) & 1) ? 0.05 : 0.03));
+  ctx.fillStyle = "#ff5a5a";
+  for (let i = 0; i < 3; i++) ctx.fillRect(0.86 + i * 0.04, 0.05, 0.028, 0.045);
+  ctx.restore();
+}
+
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
+
+/** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
+function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
+  const o = iso(it.x, it.y);
+  const open = it.kind === "heladera" && using.heladera !== undefined;
+  if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
+  lightPiece(ctx, light, open ? "heladera-abierta" : KITCHEN_PIECE[it.kind], o.x, o.y, Boolean(it.flip), clip);
+  if (it.kind === "gaseosas" || it.kind === "snacks") {
+    // La máquina, mientras alguien compra: la boca se enciende y, al final, cae lo que eligió
+    const since = it.kind === "gaseosas" ? using.gaseosa : using.snack;
+    if (since !== undefined) {
+      const k = Math.min(1, (t - since) / 3400);
+      const mouth = { x: o.x + (0.37 + 0.1) * 16, y: o.y + (0.37 - 0.1) * 8 - 0.36 * 19.6 };
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 236, 170, ${0.35 + 0.35 * Math.abs(Math.sin(t / 140))})`;
+      ctx.beginPath();
+      ctx.ellipse(mouth.x, mouth.y, 4.2, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (k > 0.6) {
+        // Lo que cae: una lata o un paquete
+        const fall = Math.min(1, (k - 0.6) / 0.25);
+        ctx.fillStyle = it.kind === "gaseosas" ? "#e0383a" : "#f2b233";
+        ctx.fillRect(mouth.x - 1.2, mouth.y - 9 + fall * 8, 2.4, it.kind === "gaseosas" ? 3.2 : 2.6);
+      }
+      ctx.restore();
+    }
+    return;
+  }
+  if (it.kind === "tv") {
+    // La tele: con alguien jugando, el juego; si no, apagada
+    const q = light.atlas.piezas["tv-juegos"]?.pantallas?.[0];
+    if (q) {
+      const [p0, p1, , p3] = q;
+      ctx.save();
+      ctx.transform(p1[0] - p0[0], p1[1] - p0[1], p3[0] - p0[0], p3[1] - p0[1], o.x + p0[0], o.y + p0[1]);
+      drawTvGame(ctx, t, using.juego !== undefined);
+      ctx.restore();
+    }
+    return;
+  }
+  if (it.kind !== "mesada") return;
+  // Un punto de la mesada (a `dy` baldosas del centro, a `z` de alto, sobre su frente) en la pantalla
+  const at = (dx: number, dy: number, z: number) => ({ x: o.x + (dx - dy) * 16, y: o.y + (dx + dy) * 8 - z * 19.6 });
+  if (using.cafe !== undefined) {
+    // La cafetera trabajando: su luz y el vapor
+    const m = at(0.1, -1.05, 1.36);
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 2; i++) {
+      const k = (t / 1300 + i * 0.5) % 1;
+      ctx.globalAlpha = 0.9 * (1 - k);
+      ctx.beginPath();
+      ctx.moveTo(m.x - 1 + i * 3, m.y - k * 9);
+      ctx.quadraticCurveTo(m.x + 2 + i * 3, m.y - 3 - k * 9, m.x - 1 + i * 3, m.y - 6 - k * 9);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (using.micro !== undefined) {
+    // El microondas andando: la luz adentro, que late
+    const m = at(0.2, 1.12, 1.07);
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 196, 86, ${0.55 + 0.3 * Math.sin(t / 160)})`;
+    ctx.beginPath();
+    ctx.ellipse(m.x, m.y, 2.6, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 // ── Proyección y cámara ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** Una baldosa del piso a píxeles de arte (la esquina de arriba de la baldosa `x, y`). */
-export const iso = (x: number, y: number): Pt => ({ x: (x - y) * 16, y: (x + y) * 8 });
+/**
+ * Dónde cae un punto del piso en el dibujo. Tiene en cuenta la **altura** del piso ahí (el entrepiso de la sala de
+ * reuniones y su escalera: `elevationAt`), así todo lo que se ubica por su baldosa —una persona, una silla, un globo,
+ * un toque— sube solo al subir al entrepiso. `isoG`: lo mismo, pero siempre a la altura de la planta.
+ */
+let ELEV: ((x: number, y: number) => number) | null = null;
+export const iso = (x: number, y: number): Pt => ({ x: (x - y) * 16, y: (x + y) * 8 - (ELEV ? ELEV(x, y) : 0) });
+const isoG = (x: number, y: number): Pt => ({ x: (x - y) * 16, y: (x + y) * 8 });
 
 /** Escala y corrimiento del lienzo. */
 export type View = { s: number; ox: number; oy: number };
@@ -71,7 +689,7 @@ export type View = { s: number; ox: number; oy: number };
 /**
  * La cámara encaja lo que hay en la sala (las paredes de punta a punta, los puestos con sus nombres, las bases de
  * carga y los muebles) a todo el ancho del lienzo, pegado arriba. La punta de adelante del piso, que es solo piso,
- * puede quedar afuera: así la oficina llena el lienzo en vez de dejar franjas vacías. No mira a los robots (se mueven y
+ * puede quedar afuera: así la oficina llena el lienzo en vez de dejar franjas vacías. No mira a los agentes (se mueven y
  * la cámara saltaría).
  */
 export function viewOf(world: OfficeWorld, cw: number, ch: number): View {
@@ -102,32 +720,30 @@ export function roomBounds(world: OfficeWorld) {
     ...world.desks.map((d) => iso(d.seat.x, d.seat.y).y + 20),
     ...chargers.slice(0, Math.max(1, world.actors.length)).map((c) => iso(c.x, c.y).y + 12),
     ...furniture.map((f) => iso(f.box.x + f.box.w, f.box.y + f.box.h).y + 4),
-    // La base del robot de limpieza, en el rincón de adelante (más abajo que las bases de carga): que entre entera
+    // La base de la aspiradora, en el rincón de adelante: que entre entera
     iso(dockOf(world).x, dockOf(world).y).y + 10,
+    // Con la cocina (la oficina clara), hasta la punta de adelante del piso: ahí hay cosas para ver
+    ...(world.kitchen ? [iso(gx, gy).y + 8] : []),
   ];
   return { minX, maxX, minY, maxY: Math.max(...lowest) };
 }
 
 /**
- * Dónde está la cabeza de un robot en un lienzo de `cw × ch` (en las mismas unidades: píxeles de pantalla si se le
- * pasa el tamaño en pantalla, porque la cámara es proporcional). Para lo que se dibuja encima con HTML, como la
- * terminal holográfica que lo sigue mientras camina.
- */
-/**
- * Dónde están los paneles del puesto de un agente en un lienzo de `cw × ch` (el medio del arco, a media altura): de
- * ahí sale el haz de su consola holográfica, que queda unida al puesto y no al robot (que camina). `null` si el
- * agente no está en la oficina.
+ * Dónde están los monitores del puesto de un agente en un lienzo de `cw × ch` (en las mismas unidades: píxeles de
+ * pantalla si se le pasa el tamaño en pantalla, porque la cámara es proporcional): de ahí sale el haz de su consola,
+ * que queda unida al puesto y no al agente (que camina). `null` si el agente no está en la oficina.
  */
 export function deskScreen(world: OfficeWorld, key: string, cw: number, ch: number): Pt | null {
   const a = world.actors.find((x) => x.key === key && !x.away);
   const d = a ? world.desks[a.desk] : null;
   if (!d) return null;
   const view = viewFor(world, cw, ch);
-  // El emisor del puesto (`desk.ts`): el centro de sus 2 × 2 baldosas, sobre la línea de los paneles
+  // El centro de las 2 × 2 baldosas del puesto, a la altura de los monitores
   const p = iso(d.x + 1, d.y + 1.15);
   return { x: view.ox + p.x * view.s, y: view.oy + (p.y - 20) * view.s };
 }
 
+/** Dónde está la cabeza de un agente en un lienzo de `cw × ch`: para lo que se dibuja encima con HTML, como su consola mientras camina. */
 export function actorScreen(world: OfficeWorld, key: string, cw: number, ch: number): Pt | null {
   const a = world.actors.find((x) => x.key === key && !x.away);
   if (!a) return null;
@@ -139,18 +755,17 @@ export function actorScreen(world: OfficeWorld, key: string, cw: number, ch: num
 // ── Paredes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Cómo va cada cosa de la pared: su pieza, su tamaño de arte y a qué altura del piso. Con `fixed`, `h` es el alto en
+ * Cómo va cada cosa de la pared: su tamaño (en píxeles de arte) y a qué altura del piso. Con `fixed`, `h` es el alto en
  * píxeles sea cual sea su largo (las tiras largas, como el cartel de noticias); si no, crece con el largo.
  */
-const WALL_ART: Record<WallItem["kind"], { piece: string; w: number; h: number; elev: number; fixed?: boolean }> = {
-  board: { piece: "tablero", w: 192, h: 80, elev: 8 },
-  door: { piece: "puerta", w: 48, h: 80, elev: 0 },
-  window: { piece: "ventana", w: 96, h: 56, elev: 18 },
-  screen: { piece: "pantalla", w: 64, h: 48, elev: 24 },
-  // Sin pieza de arte: se dibuja con código (`drawZoneWall`)
-  zoneboard: { piece: "", w: 64, h: 44, elev: 22 },
-  progress: { piece: "", w: 1, h: 38, elev: 14, fixed: true },
-  ticker: { piece: "", w: 1, h: 11, elev: 58, fixed: true },
+const WALL_ART: Record<WallItem["kind"], { w: number; h: number; elev: number; fixed?: boolean }> = {
+  board: { w: 192, h: 80, elev: 8 },
+  door: { w: 48, h: 80, elev: 0 },
+  window: { w: 96, h: 56, elev: 18 },
+  screen: { w: 64, h: 48, elev: 24 },
+  zoneboard: { w: 64, h: 44, elev: 22 },
+  progress: { w: 1, h: 38, elev: 14, fixed: true },
+  ticker: { w: 1, h: 11, elev: 58, fixed: true },
 };
 
 /** Dónde queda algo de la pared: su borde de abajo a la izquierda (`bx, by`), su tamaño y la inclinación de la pared. */
@@ -186,13 +801,20 @@ export function drawOffice(
   world: OfficeWorld,
   cw: number,
   ch: number,
-  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null } = {},
+  /** `bare`: solo la sala, sin lo que tiñe el lienzo entero (la luz de ambiente, el velo de pausa, el encendido): para pegarla en un piso del edificio. */
+  /** `vos`: el Vos de la oficina que se dibuja (el color de su traje y su cartel); sin decirlo, el de esta PC (`setMyVos`). */
+  opts: { selected?: string | null; compact?: boolean; art?: Art | null; stats?: OfficeStats | null; bare?: boolean; vos?: VosLook | null; /** En la oficina clara: cómo se vistió a cada rol. */ looks?: Record<string, Partial<Look> | null | undefined> | null } = {},
 ) {
   const t = world.t;
-  const art = opts.art ?? null;
+  const light = opts.art ?? null;
+  LIGHT = light;
+  // La altura del piso en cada baldosa (el entrepiso de la sala de reuniones y su escalera)
+  ELEV = (x, y) => elevationAt(world, x, y);
+  LOOKS = opts.looks ?? null;
+  const vos = opts.vos === undefined ? myVos() : opts.vos;
   const view = viewFor(world, cw, ch);
   const { gx, gy } = world.room;
-  // Con la cámara (equipos grandes), los puestos y los robots que quedan fuera de cuadro no se dibujan
+  // Con la cámara (equipos grandes), los puestos y los agentes que quedan fuera de cuadro no se dibujan
   const cam = camOf(world);
   const vis = cam?.on ? visibleRect(cam) : null;
   const seen = (x: number, y: number) => {
@@ -201,73 +823,180 @@ export function drawOffice(
     return p.x >= vis.minX && p.x <= vis.maxX && p.y >= vis.minY && p.y <= vis.maxY + 60;
   };
 
+  // La oficina va sobre un fondo de día (pintado acá: así se ve igual en cualquier pantalla que la muestre)
+  if (!opts.bare) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, ch);
+    sky.addColorStop(0, "#edf2fa");
+    sky.addColorStop(1, "#d6dfec");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
   ctx.save();
   ctx.setTransform(view.s, 0, 0, view.s, view.ox, view.oy);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   drawFloor(ctx, gx, gy);
+  // Sin el arte (todavía carga, o no se pudo cargar): la sala vacía —el piso y las paredes—, sin muebles ni personas
+  if (!light) {
+    drawWalls(ctx, gx, gy);
+    ctx.restore();
+    return;
+  }
+  const kitchen = world.kitchen ?? null;
+  if (kitchen) drawKitchenFloor(ctx, gx, kitchen.y0, gy);
+  // La sombra del entrepiso sobre el piso de la planta
+  drawMezzShadow(ctx, world);
   drawZones(ctx, world, t);
-  drawWalls(ctx, art, gx, gy);
-  for (const it of world.room.wall) drawWallItem(ctx, art, world, it, t, opts.compact, opts.stats ?? null);
+  drawWalls(ctx, gx, gy);
+  for (const it of world.room.wall) drawWallItem(ctx, world, it, t, opts.compact, opts.stats ?? null);
 
-  // Bases de carga: van pegadas al piso
-  world.room.chargers.forEach((c, i) => {
-    if (i >= world.actors.length) return;
-    const p = iso(c.x, c.y);
-    if (!piece(ctx, art, "carga", p.x - 16, p.y + 10 - 32)) {
-      ellipse(ctx, p.x, p.y + 1, 11, 5.5, "#14304a");
-      ellipse(ctx, p.x, p.y + 1, 8, 4, "#3ee6f0", 0.35);
-    }
-    drawChargerFx(ctx, world, i, p, t);
-  });
+  // Nadie se carga: descansan en la cocina (y si la sala no la tiene, cada uno en su alfombrita)
+  if (!kitchen)
+    world.room.chargers.forEach((c, i) => {
+      if (i >= world.actors.length) return;
+      const p = iso(c.x, c.y);
+      ctx.fillStyle = "rgba(47, 111, 237, 0.10)";
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 1, 11, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
   // La onda en el piso del puesto que recibe una consulta o una devolución
   drawRipples(ctx, world);
-  // La base del robot de limpieza y los papelitos de las tareas cerradas: también van pegados al piso
-  drawDock(ctx, art, world);
+  // La base de la aspiradora y los papelitos de las tareas cerradas: también van pegados al piso
+  drawDock(ctx, world);
   drawScraps(ctx, world);
 
-  // Puestos, muebles y robots, de atrás hacia adelante
+  // Puestos, muebles y personas, de atrás hacia adelante
   type Item = { depth: number; draw: () => void };
   const items: Item[] = [];
+  // Lo que está en el entrepiso o en su escalera se dibuja después de todo lo de la planta (ver más abajo)
+  const UP = 1000;
+  const up = (x: number, y: number) => (ELEV && ELEV(x, y) > 0 ? UP : 0);
   // Con la sesión frenada, las pantallas de los puestos quedan en pausa (F18)
   const paused = ["stopped", "failed", "blocked"].includes(world.status);
   world.desks.forEach((d, i) => {
     if (!seen(d.x + 1, d.y + 1)) return;
     const owner = world.actors.find((a) => a.desk === i && !a.away) ?? world.actors.find((a) => a.desk === i) ?? null;
-    items.push({ depth: d.x + d.y + 2, draw: () => drawDesk(ctx, art, world, d, owner, paused ? 1000 : t) });
+    // El escritorio va con lo de atrás; la silla, justo después de quien está sentado en ella
+    items.push({ depth: d.x + d.y + 2.6, draw: () => drawLightDesk(ctx, light, d, owner, paused ? 1000 : t, false, world) });
+    items.push({ depth: d.seat.x + d.seat.y + 0.02, draw: () => drawLightDesk(ctx, light, d, owner, t, true) });
     // La alarma de consumo gira sobre el puesto (F19)
     if (owner && owner.alarm > t) items.push({ depth: d.x + d.y + 2.05, draw: () => drawAlarm(ctx, d, t) });
   });
   for (const f of world.room.furniture) {
     const b = f.box;
-    items.push({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => drawFurniture(ctx, art, world, f.kind, b, t) });
-    // Sobre la mesa: los cubos de la orden y el informe final (F1, F18)
-    if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.05, draw: () => drawTable(ctx, world, b, t) });
+    // (la sala de reuniones se dibuja aparte, más abajo: su mesa va por tramos y sus sillas, una por asiento)
+    if (f.kind === "mesa-sala" || f.kind === "pizarra-sala" || f.kind === "borde") continue;
+    if (f.kind === "mesa") {
+      // El archivador (para el juego, «la mesa»): con un cajón abierto mientras alguien saca o guarda una carpeta; y
+      // encima, el informe final cuando está (F18)
+      const o = iso(b.x + b.w / 2, b.y + b.h / 2);
+      const open = Boolean(world.cabinet && world.cabinet.until > t && light.atlas.piezas["archivador-abierto"]);
+      items.push({ depth: b.x + b.y + b.h * 0.5 - 0.4, draw: () => (softShadow(ctx, o.x + 5, o.y + 5, 20, 9, 0.1), void lightPiece(ctx, light, open ? "archivador-abierto" : "archivador", o.x, o.y)) });
+      items.push({ depth: b.x + b.y + b.h * 0.5 - 0.35, draw: () => drawTable(ctx, world, b, t) });
+      continue;
+    }
+    items.push({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => drawFurniture(ctx, world, f.kind, b, t) });
+  }
+  // La biblioteca, de adorno: baja, contra la pared izquierda, debajo de las pantallas
+  if (light.atlas.piezas.biblioteca) {
+    const at = { x: 0.3, y: world.room.zones ? 3.4 : 8.2 };
+    const o = iso(at.x, at.y);
+    items.push({ depth: at.x + at.y - 0.6, draw: () => (softShadow(ctx, o.x + 4, o.y + 4, 16, 7, 0.09), void lightPiece(ctx, light, "biblioteca", o.x, o.y)) });
+  }
+  // La cocina: sus muebles (los largos, por tramos: quien pasa por delante o se sienta detrás queda bien)
+  if (kitchen) {
+    // Lo que alguien está usando ahora (recién llegó a ese lugar): abre la heladera, enciende la cafetera…
+    const using: Partial<Record<KitchenSpot["kind"], number>> = {};
+    // (Vos también: en su rato libre usa la cocina como cualquiera)
+    const vosAt = bossLounge(world);
+    if (vosAt?.seated) {
+      const ms = KITCHEN_USE_MS[vosAt.spot.kind];
+      if ((ms !== undefined && t - vosAt.since < ms) || vosAt.spot.kind === "juego") using[vosAt.spot.kind] = vosAt.since;
+    }
+    for (const a of world.actors) {
+      const r = kitchenAt(world, a);
+      const ms = r ? KITCHEN_USE_MS[r.spot.kind] : undefined;
+      if (r && ms !== undefined && t - r.since < ms) using[r.spot.kind] = r.since;
+      // (la tele está prendida mientras haya alguien sentado a jugar)
+      if (r?.spot.kind === "juego") using.juego = r.since;
+    }
+    for (const it of kitchen.items) {
+      if (it.kind === "desayunador") {
+        for (let x = it.box.x; x < it.box.x + it.box.w; x += 1) {
+          const p0 = iso(x - (x === it.box.x ? 0.4 : 0), it.y).x;
+          const p1 = iso(x + 1 + (x + 1 >= it.box.x + it.box.w ? 0.4 : 0), it.y).x;
+          items.push({ depth: x + 0.5 + it.box.y + it.box.h + 0.25, draw: () => drawKitchenItem(ctx, light, it, t, using, [p0, p1]) });
+        }
+        continue;
+      }
+      // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
+      // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
+      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
+    }
+  }
+  // La sala de reuniones: la pantalla, la mesa (por tramos: los del fondo quedan detrás y los de adelante, delante) y
+  // una silla por asiento (la del fondo va antes de quien se sienta; la de adelante, que se ve de espaldas, después)
+  if (light.atlas.piezas["mesa-sala"]) {
+    const room = meetingRoomOf(world);
+    // El entrepiso: lo de la planta que queda debajo (columnas y su rincón de archivo) va con el resto de la planta;
+    // la losa con su escalera y todo lo de arriba se dibuja después de la planta (`UP`), y la baranda de adelante, al final
+    const { deck } = room;
+    for (const it of mezzUnder(world)) items.push({ depth: it.depth, draw: () => it.draw(ctx, light) });
+    items.push({ depth: UP + deck.x + deck.y - 1, draw: () => (drawMezzDeck(ctx, world), drawMeetingFloor(ctx, world)) });
+    items.push({ depth: UP + deck.x + deck.w + deck.y + deck.h + 6, draw: () => drawMezzFront(ctx, world) });
+    const bo = iso(room.board.x, room.board.y);
+    items.push({ depth: UP + room.board.x + room.board.y - 0.3, draw: () => (softShadow(ctx, bo.x, bo.y + 3, 16, 7, 0.1), void lightPiece(ctx, light, "pizarra-sala", bo.x, bo.y)) });
+    const c = { x: room.table.x + room.table.w / 2, y: room.table.y + room.table.h / 2 };
+    const o = iso(c.x, c.y);
+    const cuts = [-1e4, iso(c.x - 0.6, c.y).x, iso(c.x + 0.6, c.y).x, 1e4];
+    [-1.2, 0, 1.2].forEach((dx, i) =>
+      items.push({
+        depth: UP + c.x + dx + c.y,
+        draw: () => {
+          if (i === 1) softShadow(ctx, o.x, o.y + 4, 44, 20, 0.1);
+          lightPiece(ctx, light, "mesa-sala", o.x, o.y, false, [cuts[i], cuts[i + 1]]);
+        },
+      }),
+    );
+    const colors = ["verde", "amarilla", "azul"];
+    room.seats.forEach((s, i) => {
+      const p = iso(s.x, s.y);
+      const name = `silla-sala-${colors[i % 3]}${s.side === "near" ? "-atras" : ""}`;
+      items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
+    });
+    // La visita de otra oficina: su Vos, de saco del color de su oficina
+    const visit = world.visit;
+    if (visit) items.push({ depth: up(visit.x, visit.y) + visit.x + visit.y, draw: () => drawVisit(ctx, light, world, t) });
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
   if (bossVisible(world)) {
     const v = { x: world.boss.x, y: world.boss.y };
-    items.push({ depth: v.x + v.y, draw: () => drawBoss(ctx, art, world, v, t) });
+    items.push({ depth: up(v.x, v.y) + v.x + v.y, draw: () => drawBoss(ctx, world, v, t, vos?.hue ?? null) });
   }
   for (const a of world.actors) {
     if (!seen(a.x, a.y)) continue;
     const d = world.desks[a.desk];
     const seated = !a.path.length && a.x === d.seat.x && a.y === d.seat.y;
-    items.push({ depth: a.x + a.y + 0.01, draw: () => drawRobot(ctx, art, world, a, t, seated, opts.selected === a.key) });
+    items.push({ depth: up(a.x, a.y) + a.x + a.y + 0.01, draw: () => drawAgent(ctx, world, a, t, seated, opts.selected === a.key) });
   }
   const cleaner = cleanerOf(world);
-  items.push({ depth: cleaner.x + cleaner.y, draw: () => drawCleaner(ctx, art, world, t) });
-  // La máquina de café, y el haz del teletransportador cuando alguien llega o se va (por delante del robot que está adentro)
-  const coffee = coffeeOf(world);
-  items.push({ depth: coffee.x + coffee.y + 0.3, draw: () => drawCoffee(ctx, art, coffee, t) });
-  // El ascensor, en dos capas: la estructura detrás de quien está adentro, y el vidrio, las luces y la tapa por delante
+  items.push({ depth: cleaner.x + cleaner.y, draw: () => drawCleaner(ctx, world, t) });
+  // El ascensor, en dos capas: la cabina detrás de quien viaja y, por delante, las hojas de la puerta, el marco y su
+  // indicador. Solo con alguien adentro: quien está parado frente a la puerta va por delante de ella
   const portal = portalOf(world);
-  items.push({ depth: portal.x + portal.y - 0.05, draw: () => drawPortal(ctx, art, world, t) });
-  items.push({ depth: portal.x + portal.y + 0.05, draw: () => (hasPiece(art, "ascensor") ? drawLiftFront(ctx, art, world, t) : drawPortalBeam(ctx, world, t)) });
+  items.push({ depth: portal.x + portal.y - 0.05, draw: () => drawLiftCabin(ctx, world, t) });
+  const inside = world.actors.some((a) => !a.away && a.beam != null && t - a.beam < BEAM_MS && liftTrip((t - a.beam) / BEAM_MS).inside > 0.7);
+  items.push({ depth: portal.x + portal.y + (inside ? 0.05 : -0.04), draw: () => drawLiftDoor(ctx, world, t) });
   items.sort((a, b) => a.depth - b.depth);
   for (const it of items) it.draw();
 
-  drawDrone(ctx, art, world, t);
+  drawDrone(ctx, world, t);
   drawFlight(ctx, world, t);
   drawTubes(ctx, world, t);
   drawLinks(ctx, world, t);
@@ -280,12 +1009,13 @@ export function drawOffice(
   }
   ctx.restore();
 
-  drawAmbient(ctx, world, cw, ch, t);
-  if (paused) {
+  if (!opts.bare) drawAmbient(ctx, world, cw, ch, t);
+  if (paused && !opts.bare) {
     ctx.fillStyle = "rgba(5, 8, 14, 0.35)";
     ctx.fillRect(0, 0, cw, ch);
   }
-  drawLabels(ctx, world, view, cw, ch, t, opts.compact);
+  drawLabels(ctx, world, view, cw, ch, t, opts.compact, opts.bare ? null : vos);
+  if (opts.bare) return;
   // Las luces se encienden de atrás hacia adelante (al abrir y al retomar, F0)
   const k = (t - world.entrance) / ENTRANCE_MS;
   if (k >= 0 && k < 1) {
@@ -320,12 +1050,11 @@ function drawAmbient(ctx: Ctx, world: OfficeWorld, cw: number, ch: number, t: nu
     cur = { r: now.r + (target.r - now.r) * k, g: now.g + (target.g - now.g) * k, b: now.b + (target.b - now.b) * k, a: now.a + (target.a - now.a) * k };
   }
   ambientNow.set(world, { ...cur, t });
-  const a = cur.a * (want.pulse ? 0.75 + 0.25 * Math.sin(t / 380) : 1);
+  // (de día, la luz de ambiente es apenas un tinte en los bordes: no la suma de una luz en lo oscuro)
+  const a = cur.a * (want.pulse ? 0.75 + 0.25 * Math.sin(t / 380) : 1) * 0.5;
   if (a <= 0.005) return;
   const rgb = `${Math.round(cur.r)}, ${Math.round(cur.g)}, ${Math.round(cur.b)}`;
   ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  // Desde los bordes: el medio queda limpio para ver a los robots
   const r = Math.hypot(cw, ch) / 2;
   const edge = ctx.createRadialGradient(cw / 2, ch / 2, r * 0.45, cw / 2, ch / 2, r);
   edge.addColorStop(0, `rgba(${rgb}, 0)`);
@@ -365,11 +1094,10 @@ export function zoneColor(world: OfficeWorld, i: number): string {
 }
 
 /**
- * Las zonas de un equipo grande (`room.zones`), dibujadas con código (las texturas de Qwen se perdían al achicarse):
+ * Las zonas de un equipo grande (`room.zones`), dibujadas con código:
  * - el área de los puestos, teñida de su color con su cuadrícula (una línea de cada dos más marcada) y lucecitas que
  *   titilan en los cruces;
- * - el pasillo de las bases de carga (`yc` a `y1`), más oscuro, con el borde de su color y una senda punteada que corre
- *   con una luz que lo recorre;
+ * - el pasillo de adelante (`yc` a `y1`), más oscuro, con el borde de su color;
  * - el borde de la zona, que late despacio.
  * El tablero de la zona va colgado en la pared izquierda, a la altura de su zona (`drawZoneWall`).
  */
@@ -410,7 +1138,7 @@ function drawZones(ctx: Ctx, world: OfficeWorld, t: number) {
         ctx.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
       }
 
-    // El pasillo de las bases de carga: más oscuro, con su borde (sin líneas ni flechas en el piso: cargaban la vista)
+    // El pasillo de adelante: más oscuro, con su borde (sin líneas ni flechas en el piso: cargaban la vista)
     if (yc < z.y1) {
       const q = iso(x0, yc);
       ctx.globalAlpha = 1;
@@ -433,117 +1161,63 @@ function drawZones(ctx: Ctx, world: OfficeWorld, t: number) {
   });
 }
 
-/**
- * La luz de una base de carga, encima de su dibujo. Libre (su robot anda por la oficina): un anillo que se abre y se
- * apaga, invitando. Ocupada: un arco del color de su robot que se va llenando alrededor y destella al completarse (es
- * un adorno: el motor no lleva una carga de verdad; si duerme esperando el cupo, va más lento).
- */
-function drawChargerFx(ctx: Ctx, world: OfficeWorld, i: number, p: Pt, t: number) {
-  const c = world.room.chargers[i];
-  const on = world.actors.find((a) => !a.away && a.desk === i && !a.path.length && Math.hypot(a.x - c.x, a.y - c.y) < 0.4);
-  const y = p.y + 1;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.lineCap = "round";
-  if (!on) {
-    const k = (t / 2600 + i * 0.31) % 1;
-    ctx.strokeStyle = "#3ee6f0";
-    ctx.lineWidth = 1.2 - k * 0.6;
-    ctx.globalAlpha = 0.55 * (1 - k) * Math.min(1, k * 6);
-    ctx.beginPath();
-    ctx.ellipse(p.x, y, 7 + k * 8, 3.5 + k * 4, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  } else {
-    const color = looksOf(world, on.role).body;
-    const k = (t / (on.state === "sleep" ? 9000 : 5200) + i * 0.31) % 1;
-    const full = Math.min(1, k / 0.88);
-    const flash = k > 0.88 ? 1 - (k - 0.88) / 0.12 : 0;
-    const start = -Math.PI * 0.75;
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.22;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.ellipse(p.x, y, 13.5, 6.75, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = 1.7;
-    ctx.beginPath();
-    ctx.ellipse(p.x, y, 13.5, 6.75, 0, start, start + full * Math.PI * 2);
-    ctx.stroke();
-    // La punta del arco, más clara
-    const tip = start + full * Math.PI * 2;
-    ctx.fillStyle = "#ffffff";
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    ctx.arc(p.x + Math.cos(tip) * 13.5, y + Math.sin(tip) * 6.75, 1.1, 0, Math.PI * 2);
-    ctx.fill();
-    if (flash > 0) {
-      ctx.globalAlpha = 0.5 * flash;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.ellipse(p.x, y, 13.5 + (1 - flash) * 3, 6.75 + (1 - flash) * 1.5, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-/**
- * El piso: vidrio oscuro con una cuadrícula de neón fina (con código, no con el arte de baldosas: la textura pixelada
- * se veía cargada y apagaba lo que hay encima). Más claro en el medio, como iluminado por la oficina.
- */
+/** El piso: baldosas claras con la junta apenas marcada (una de cada cuatro, un poco más), y el borde con su espesor. */
 function drawFloor(ctx: Ctx, gx: number, gy: number) {
   const back = iso(0, 0);
   const front = iso(gx, gy);
-  const glass = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
-  glass.addColorStop(0, "rgba(22, 34, 66, 0.75)");
-  glass.addColorStop(1, "rgba(10, 16, 34, 0.55)");
-  diamond(ctx, 0, 0, gx, gy, glass);
+  const tone = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
+  tone.addColorStop(0, L_FLOOR.a);
+  tone.addColorStop(1, L_FLOOR.b);
+  const left = iso(0, gy);
+  const right = iso(gx, 0);
+  ctx.fillStyle = "#c9d3e2";
+  ctx.beginPath();
+  ctx.moveTo(left.x, left.y);
+  ctx.lineTo(front.x, front.y);
+  ctx.lineTo(right.x, right.y);
+  ctx.lineTo(right.x, right.y + 5);
+  ctx.lineTo(front.x, front.y + 5);
+  ctx.lineTo(left.x, left.y + 5);
+  ctx.closePath();
+  ctx.fill();
+  diamond(ctx, 0, 0, gx, gy, tone);
   ctx.save();
   ctx.clip();
-  const mid = iso(gx / 2, gy / 2);
-  const glow = ctx.createRadialGradient(mid.x, mid.y, 0, mid.x, mid.y, (gx + gy) * 9);
-  glow.addColorStop(0, "rgba(62, 230, 240, 0.07)");
-  glow.addColorStop(1, "rgba(62, 230, 240, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(-gy * 16, 0, (gx + gy) * 16, (gx + gy) * 8);
-  // Las líneas: finas y tenues; una de cada cuatro, un poco más marcada
-  const line = (a: Pt, b: Pt, strong: boolean) => {
-    ctx.strokeStyle = strong ? "rgba(62, 230, 240, 0.22)" : "rgba(62, 230, 240, 0.09)";
+  ctx.lineWidth = 0.5;
+  const seam = (a: Pt, b: Pt, strong: boolean) => {
+    ctx.strokeStyle = strong ? L_FLOOR.strong : L_FLOOR.line;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
   };
-  ctx.lineWidth = 0.6;
-  for (let x = 1; x < gx; x++) line(iso(x, 0), iso(x, gy), x % 4 === 0);
-  for (let y = 1; y < gy; y++) line(iso(0, y), iso(gx, y), y % 4 === 0);
+  for (let x = 1; x < gx; x++) seam(iso(x, 0), iso(x, gy), x % 4 === 0);
+  for (let y = 1; y < gy; y++) seam(iso(0, y), iso(gx, y), y % 4 === 0);
   ctx.restore();
 }
 
-function drawWalls(ctx: Ctx, art: Art | null, gx: number, gy: number) {
+/** Las paredes: blancas, con su zócalo, el borde de arriba y de las puntas, y la línea donde tocan el piso. */
+function drawWalls(ctx: Ctx, gx: number, gy: number) {
   const wall = (side: "L" | "R", len: number) => {
     for (let from = 0; from < len; from += 2) {
       const part = Math.min(2, len - from);
       const box = wallBox({ wall: side, from, len: part }, WALL_H, 0);
       onWall(ctx, box, (w, h) => {
-        ctx.fillStyle = side === "R" ? C.wall : C.wallSide;
+        ctx.fillStyle = side === "R" ? L_WALL.right : L_WALL.left;
         ctx.fillRect(0, 0, w, h);
-        if (pieceFill(ctx, art, "pared", 0, 0, 32, WALL_H, part / 2)) return;
-        ctx.fillStyle = C.wallCap;
-        ctx.fillRect(0, h - 3, w, 1);
+        ctx.fillStyle = L_WALL.base;
+        ctx.fillRect(0, h - 4, w, 4);
       });
     }
   };
   wall("L", gy);
   wall("R", gx);
-  // Borde de arriba y de las puntas, y una línea de neón donde la pared toca el piso
   const top = (p: Pt) => ({ x: p.x, y: p.y - WALL_H });
   const corner = iso(0, 0);
   const right = iso(gx, 0);
   const left = iso(0, gy);
+  ctx.strokeStyle = L_WALL.cap;
   ctx.lineWidth = 2;
-  ctx.strokeStyle = C.wallCap;
   ctx.beginPath();
   ctx.moveTo(top(left).x, top(left).y);
   ctx.lineTo(top(corner).x, top(corner).y);
@@ -554,7 +1228,6 @@ function drawWalls(ctx: Ctx, art: Art | null, gx: number, gy: number) {
   ctx.lineTo(top(right).x, top(right).y);
   ctx.stroke();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = C.neon;
   ctx.beginPath();
   ctx.moveTo(left.x, left.y);
   ctx.lineTo(corner.x, corner.y);
@@ -576,90 +1249,157 @@ function doorProgress(world: OfficeWorld, open: boolean, t: number): number {
   return a.p;
 }
 
-/** Dónde están las dos hojas dentro de lo dibujado de `puerta` (en partes de su ancho y su alto). */
-const DOOR_LEAVES = { x: 0.125, y: 0.083, w: 0.75, h: 0.864 };
+// ── El pizarrón y las pantallas, de día ────────────────────────────────────────────────────────────────────────────────
+// El pizarrón, las tres pantallas y los carteles de la pared están dibujados para un vidrio oscuro (letras y gráficos
+// claros sobre negro). En la oficina van **claros**: un pizarrón blanco y pantallas de fondo claro. No se redibujan con
+// otra paleta: cada uno se dibuja en un lienzo aparte, como siempre, y se pega **invertido y con los tonos girados**
+// (`invert` + `hue-rotate`): lo oscuro pasa a claro y lo claro a oscuro, y cada color conserva su tono (el verde sigue
+// verde, el rojo rojo). Si el navegador no sabe filtrar un lienzo, quedan oscuros como antes.
 
-/**
- * La puerta abriéndose: las dos hojas de la puerta cerrada se corren hacia los costados, dentro del marco, y dejan ver
- * la luz de adentro. Sale todo de la misma imagen (`puerta`), así la puerta mide lo mismo abierta que cerrada (con una
- * segunda imagen para la abierta, Qwen la dibujaba con otra forma y la puerta cambiaba de tamaño al abrirse).
- */
-function drawDoorOpening(ctx: Ctx, art: Art, area: Rect, p: number, t: number) {
-  const b = art.bounds.puerta;
-  if (!b || p <= 0) return;
-  const e = p * p * (3 - 2 * p);
-  const L = { x: area.x + area.w * DOOR_LEAVES.x, y: area.y + area.h * DOOR_LEAVES.y, w: area.w * DOOR_LEAVES.w, h: area.h * DOOR_LEAVES.h };
-  const half = L.w / 2;
-  const slide = half * 0.88 * e;
+const dayLayers = new WeakMap<WallItem, HTMLCanvasElement>();
+let dayOk: boolean | null = null;
+/** ¿Se puede pegar un lienzo filtrado? (lo sabe el contexto: los navegadores viejos no tienen `filter`) */
+function canDay(ctx: Ctx): boolean {
+  dayOk ??= typeof ctx.filter === "string" && typeof document !== "undefined";
+  return dayOk;
+}
+
+/** Dibuja `draw` (pensado para fondo oscuro) en `w × h`, de día: invertido, sobre lo que ya haya en el lienzo. */
+function dayLayer(ctx: Ctx, it: WallItem, w: number, h: number, draw: (g: Ctx) => void) {
+  const K = 4;
+  let c = dayLayers.get(it);
+  if (!c) dayLayers.set(it, (c = document.createElement("canvas")));
+  const [cw, ch] = [Math.max(1, Math.round(w * K)), Math.max(1, Math.round(h * K))];
+  if (c.width !== cw || c.height !== ch) {
+    c.width = cw;
+    c.height = ch;
+  }
+  const g = c.getContext("2d");
+  if (!g) return draw(ctx);
+  g.setTransform(K, 0, 0, K, 0, 0);
+  g.clearRect(0, 0, w, h);
+  draw(g);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(L.x, L.y, L.w, L.h);
-  ctx.clip();
-  // La luz de adentro (late apenas), más fuerte en el medio
-  const glow = 0.9 + 0.1 * Math.sin(t / 600);
-  const g = ctx.createLinearGradient(L.x, 0, L.x + L.w, 0);
-  g.addColorStop(0, "#b96a1c");
-  g.addColorStop(0.5, `rgba(255, ${Math.round(214 * glow)}, 128, 1)`);
-  g.addColorStop(1, "#b96a1c");
-  ctx.fillStyle = g;
-  ctx.fillRect(L.x + half - slide, L.y, slide * 2, L.h);
-  const piso = ctx.createLinearGradient(0, L.y + L.h * 0.7, 0, L.y + L.h);
-  piso.addColorStop(0, "rgba(120, 60, 10, 0)");
-  piso.addColorStop(1, "rgba(120, 60, 10, 0.55)");
-  ctx.fillStyle = piso;
-  ctx.fillRect(L.x + half - slide, L.y, slide * 2, L.h);
-  // Las hojas, corridas (lo que pasa del marco queda escondido)
-  const sx = b.x + b.w * DOOR_LEAVES.x;
-  const sy = b.y + b.h * DOOR_LEAVES.y;
-  const sw = (b.w * DOOR_LEAVES.w) / 2;
-  const sh = b.h * DOOR_LEAVES.h;
-  ctx.drawImage(art.img, sx, sy, sw, sh, L.x - slide, L.y, half, L.h);
-  ctx.drawImage(art.img, sx + sw, sy, sw, sh, L.x + half + slide, L.y, half, L.h);
-  // El canto de cada hoja, oscuro, para que se despegue de la luz
-  ctx.fillStyle = "rgba(8, 10, 20, 0.85)";
-  ctx.fillRect(L.x + half - slide - 1, L.y, 1, L.h);
-  ctx.fillRect(L.x + half + slide, L.y, 1, L.h);
+  ctx.filter = "invert(1) hue-rotate(180deg) saturate(1.25)";
+  ctx.drawImage(c, 0, 0, w, h);
   ctx.restore();
 }
 
-function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallItem, t: number, compact: boolean | undefined, stats: OfficeStats | null) {
-  const spec = WALL_ART[it.kind];
+function drawWallItem(ctx: Ctx, world: OfficeWorld, it: WallItem, t: number, compact: boolean | undefined, stats: OfficeStats | null) {
   const box = itemBox(it);
   if (it.kind === "zoneboard" || it.kind === "progress" || it.kind === "ticker") {
-    onWall(ctx, box, (w, h) => (it.kind === "zoneboard" ? drawZoneWall(ctx, world, it, w, h, t) : it.kind === "progress" ? drawProgressWall(ctx, world, w, h, t) : drawTickerWall(ctx, world, w, h, t)));
+    const content = (g: Ctx, w: number, h: number) => (it.kind === "zoneboard" ? drawZoneWall(g, world, it, w, h, t) : it.kind === "progress" ? drawProgressWall(g, world, w, h, t) : drawTickerWall(g, world, w, h, t));
+    onWall(ctx, box, (w, h) => (canDay(ctx) ? dayLayer(ctx, it, w, h, (g) => content(g, w, h)) : content(ctx, w, h)));
     return;
   }
-  // Abierta mientras Vos entra, está o sale (la cierra al irse), o mientras un robot espera tu aprobación
-  const open = it.kind === "door" && (Boolean(world.gate) || Boolean(world.boss.doorOpen));
+  // Abierta mientras Vos entra, está o sale (la cierra al irse), o mientras un agente espera tu aprobación
+  // (y mientras la visita de otra oficina entra o sale por ella)
+  const visiting = Boolean(world.visit && world.visit.path.length && Math.hypot(world.visit.x - world.room.door.x, world.visit.y - 0.35) < 2.6);
+  const open = it.kind === "door" && (Boolean(world.gate) || Boolean(world.boss.doorOpen) || visiting);
   const blink = it.kind === "door" && Boolean(world.gate);
   const opening = it.kind === "door" ? doorProgress(world, open, t) : 0;
   onWall(ctx, box, (w, h) => {
-    // Lo de encima (tarjetas, números) va dentro de lo dibujado por el arte
+    // Lo de encima (tarjetas, números) va dentro del marco. Todo va con marcos lisos
     let area: Rect = { x: 0, y: 0, w, h };
-    const fit = pieceFit(ctx, art, spec.piece, w, h);
-    if (fit) {
-      area = fit;
-      if (art && opening > 0) drawDoorOpening(ctx, art, area, opening, t);
-    }
-    else {
-      ctx.fillStyle = it.kind === "door" ? "#1c2336" : it.kind === "window" ? "#0e1a33" : C.board;
+    if (it.kind === "door") {
+      // Una puerta de oficina moderna, a la medida de una persona: de vidrio, corrediza, con su marco fino de
+      // aluminio oscuro, un paño fijo al lado, la barra para abrirla y el lector de tarjetas en la pared. Va
+      // apoyada en el piso y no ocupa todo el alto de la pared; abierta, la hoja se corre detrás del paño fijo y
+      // se ve el pasillo
+      const dh = Math.min(h, 51);
+      const top = h - dh;
+      const side = 13;
+      const leafW = 22;
+      const x0 = Math.round((w - side - leafW) / 2);
+      const F = 1.4;
+      // El pasillo, detrás del vidrio: más oscuro hacia el fondo, con la luz del techo
+      const hall = ctx.createLinearGradient(0, top, 0, h);
+      hall.addColorStop(0, "#8fa0ba");
+      hall.addColorStop(0.55, "#b9c6d8");
+      hall.addColorStop(1, "#d6deea");
+      ctx.fillStyle = hall;
+      ctx.fillRect(x0, top, side + leafW, dh);
+      ctx.fillStyle = "#fff4cf";
+      ctx.fillRect(x0 + 3, top + 4, side + leafW - 6, 1.6);
+      const glass = (x: number, gw: number) => {
+        const g = ctx.createLinearGradient(x, top, x + gw, h);
+        g.addColorStop(0, "rgba(214, 234, 255, 0.92)");
+        g.addColorStop(0.45, "rgba(170, 206, 244, 0.86)");
+        g.addColorStop(1, "rgba(198, 224, 250, 0.9)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x, top + F, gw, dh - F);
+        // La franja esmerilada a media altura y un reflejo en diagonal
+        ctx.fillStyle = "rgba(255, 255, 255, 0.62)";
+        ctx.fillRect(x, top + dh * 0.42, gw, dh * 0.2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+        ctx.fillRect(x + gw * 0.18, top + F + 1, 1.4, dh * 0.34);
+      };
+      // El paño fijo, a la izquierda
+      glass(x0 + F, side - F);
+      // La hoja: se corre hacia la izquierda, detrás del paño fijo
+      const lx = x0 + side - (leafW - 2) * opening;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, top, side + leafW, dh);
+      ctx.clip();
+      glass(lx, leafW - F);
+      ctx.fillStyle = "#2b3344";
+      ctx.fillRect(lx, top + F, F, dh - F);
+      ctx.fillRect(lx + leafW - F - F, top + F, F, dh - F);
+      ctx.fillRect(lx, h - 2.2, leafW - F, 2.2);
+      // (la barra para abrirla)
+      ctx.fillStyle = "#e9eef5";
+      ctx.fillRect(lx + leafW - 6.2, top + dh * 0.34, 1.5, dh * 0.34);
+      ctx.fillStyle = "#8c98ac";
+      ctx.fillRect(lx + leafW - 6.2, top + dh * 0.34, 1.5, 1);
+      ctx.fillRect(lx + leafW - 6.2, top + dh * 0.68 - 1, 1.5, 1);
+      ctx.restore();
+      // El marco: los parantes, el dintel (con el riel) y el parante entre el paño y la hoja
+      ctx.fillStyle = "#2b3344";
+      ctx.fillRect(x0, top, F, dh);
+      ctx.fillRect(x0 + side + leafW - F, top, F, dh);
+      ctx.fillRect(x0 + side - F / 2, top, F, dh);
+      ctx.fillRect(x0 - 1, top - 2.4, side + leafW + 2, 3.6);
+      ctx.fillStyle = "#566179";
+      ctx.fillRect(x0 - 1, top - 2.4, side + leafW + 2, 0.9);
+      // El lector de tarjetas: verde con la puerta abierta, ámbar si alguien espera tu aprobación
+      const rx = x0 + side + leafW + 3.5;
+      ctx.fillStyle = "#3a4458";
+      ctx.fillRect(rx, h - 30, 3.6, 6.4);
+      ctx.fillStyle = blink ? (Math.floor(t / 400) % 2 ? "#f6c945" : "#7a6420") : opening > 0.05 ? "#4ade80" : "#7d8aa3";
+      ctx.fillRect(rx + 1.1, h - 28.8, 1.4, 1.4);
+      // (lo de encima —el aviso que late— va sobre la puerta, no sobre todo el tramo de pared)
+      area = { x: x0 - 1, y: top - 2.4, w: side + leafW + 2, h: dh + 2.4 };
+    } else if (it.kind === "window") {
+      // El marco blanco; el cielo de esta hora lo pone `drawSky`, y los parantes van encima (más abajo)
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = it.kind === "screen" ? "#9a6cff" : it.kind === "door" ? "#f6a93b" : C.boardFrame;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
-      if (it.kind === "window") for (let i = 0; i < 9; i++) ctx.fillRect(4 + ((i * 23) % (w - 8)), h - 6 - ((i * 7) % (h / 2)), 3, 6 + ((i * 7) % (h / 2)));
+      area = { x: 0, y: 0, w, h };
+    } else {
+      // Un pizarrón blanco o una pantalla de fondo claro, con un marco fino de aluminio (si no se puede invertir
+      // lo que va adentro, el vidrio oscuro de antes)
+      ctx.fillStyle = it.kind === "board" ? "#aeb9cb" : "#2b3344";
+      roundRect(ctx, 0, 0, w, h, 2.5);
+      ctx.fillStyle = canDay(ctx) ? (it.kind === "board" ? "#fbfcfe" : "#f1f5fb") : "#0d1528";
+      roundRect(ctx, 1.5, 1.5, w - 3, h - 3, 1.5);
+      area = { x: 1.5, y: 1.5, w: w - 3, h: h - 3 };
     }
-    // La ventana: el cielo y la ciudad de esta hora, sobre el vidrio (el arte trae el marco, y una noche fija debajo)
+    // La ventana: el cielo y la ciudad de esta hora, y encima los parantes
     if (it.kind === "window") {
-      const glass = fit
-        ? { x: area.x + area.w * GLASS.x0, y: area.y + area.h * GLASS.y0, w: area.w * (GLASS.x1 - GLASS.x0), h: area.h * (GLASS.y1 - GLASS.y0) }
-        : { x: 2, y: 2, w: w - 4, h: h - 4 };
-      drawSky(ctx, glass, world.hour ?? hourNow(), t);
+      drawSky(ctx, { x: 2, y: 2, w: w - 4, h: h - 4 }, world.hour ?? hourNow(), t);
+      ctx.fillStyle = "#ffffff";
+      for (const k of [1 / 3, 2 / 3]) ctx.fillRect(w * k - 0.75, 2, 1.5, h - 4);
+      ctx.fillRect(2, h * 0.5 - 0.75, w - 4, 1.5);
     }
     ctx.save();
     ctx.translate(area.x, area.y);
-    if (it.kind === "board") drawBoard(ctx, world, area.w, area.h, compact);
-    else if (it.kind === "screen") drawScreen(ctx, world, stats, it.index, area.w, area.h, t, compact);
+    if (it.kind === "board") {
+      if (canDay(ctx)) dayLayer(ctx, it, area.w, area.h, (g) => drawBoard(g, world, area.w, area.h, compact));
+      else drawBoard(ctx, world, area.w, area.h, compact);
+    } else if (it.kind === "screen") {
+      if (canDay(ctx)) dayLayer(ctx, it, area.w, area.h, (g) => drawScreen(g, world, stats, it.index, area.w, area.h, t, compact));
+      else drawScreen(ctx, world, stats, it.index, area.w, area.h, t, compact);
+    }
     else if (blink && Math.floor(t / 400) % 2) {
       ctx.strokeStyle = "#f6c945";
       ctx.lineWidth = 1.5;
@@ -668,9 +1408,6 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
     ctx.restore();
   });
 }
-
-/** El vidrio de la ventana dentro de su dibujo (en fracciones): lo que deja libre el marco de `art/blender/muebles.py`. */
-const GLASS = { x0: 0.058, x1: 0.942, y0: 0.095, y1: 0.905 };
 
 /** La hora de la PC, de 0 a 24 (con los minutos). */
 const hourNow = () => {
@@ -851,8 +1588,8 @@ function drawSky(ctx: Ctx, g: Rect, hour: number, t: number) {
 /**
  * El tablero de una zona (equipos grandes), colgado en la pared izquierda a la altura de su zona, con código: una
  * pantalla de vidrio con el marco del color de la zona y sus tareas en las cuatro columnas del pizarrón (`zoneBoards`:
- * una rayita de su color y un cubito por tarea), con una línea que la barre. El marco late y titila en rojo si hay
- * alguna trabada. En la pared no tapa ni puestos ni robots. Sin `shadowBlur`: con muchas zonas, es lo que más baja los
+ * una rayita de su color y un cuadradito por tarea), con una línea que la barre. El marco late y titila en rojo si hay
+ * alguna trabada. En la pared no tapa ni puestos ni agentes. Sin `shadowBlur`: con muchas zonas, es lo que más baja los
  * cuadros por segundo.
  */
 function drawZoneWall(ctx: Ctx, world: OfficeWorld, it: WallItem, w: number, h: number, t: number) {
@@ -1044,7 +1781,7 @@ function drawBoard(ctx: Ctx, world: OfficeWorld, w: number, h: number, compact?:
   let pos = cards.get(world);
   if (!pos) cards.set(world, (pos = new Map()));
   for (const id of Object.keys(world.tasks)) {
-    // La columna que se ve: la anterior mientras un robot va a moverla (ver `shownStatus`); las que todavía no se
+    // La columna que se ve: la anterior mientras un agente va a moverla (ver `shownStatus`); las que todavía no se
     // pegaron (F3), no se ven
     const shown = shownStatus(world, id);
     if (shown === "hidden") continue;
@@ -1273,60 +2010,22 @@ function drawPowerPanel(ctx: Ctx, world: OfficeWorld, stats: OfficeStats | null,
   }
 }
 
-/**
- * La llamada de un puesto: la consulta o la devolución pendiente (o recién resuelta) más nueva entre su agente y otro
- * **agente del equipo** (lo que viene del rack, de opensoma o de la persona no es una llamada). Cada uno ve al otro.
- */
-export function deskCall(world: OfficeWorld, art: Art | null, owner: Actor | null): DeskCall | null {
-  if (!owner || owner.away) return null;
-  const links = pendingLinks(world);
-  for (let i = links.length - 1; i >= 0; i--) {
-    const l = links[i];
-    const other = l.to === owner.role ? l.from : l.from === owner.role ? l.to : null;
-    if (!other || other === owner.role || !world.actors.some((a) => a.role === other)) continue;
-    const pick = robotOf(world, art, other);
-    // De frente, flotando quieto (fila 1)
-    const face = pick ? frameSource(art, pick.name, { row: 1, col: 0 }, pick.variant) : null;
-    return { face, color: looksOf(world, other).body, kind: l.kind, incoming: l.to === owner.role, done: l.done !== null };
-  }
-  return null;
-}
-
 /** Un objeto de `w × h` baldosas con su esquina de arriba en `x, y`: dónde va su imagen (centrada y apoyada adelante). */
 function anchor(x: number, y: number, w: number, h: number) {
   const center = iso(x + w / 2, y + h / 2);
   return { cx: center.x, bottom: iso(x + w, y + h).y };
 }
 
-/**
- * El puesto de un agente: sin escritorio ni asiento (el robot trae su teclado), un emisor en el piso y dos pantallas
- * holográficas con lo que está haciendo (ver `desk.ts`).
- */
-function drawDesk(ctx: Ctx, art: Art | null, world: OfficeWorld, d: { x: number; y: number }, owner: Actor | null, t: number) {
-  drawWorkstation(ctx, d, owner, world, t, art, deskCall(world, art, owner));
-}
-
-function drawFurniture(ctx: Ctx, art: Art | null, world: OfficeWorld, kind: string, b: { x: number; y: number; w: number; h: number }, t: number) {
-  const { cx, bottom } = anchor(b.x, b.y, b.w, b.h);
+/** Un mueble suelto de la sala: el rack de la verificación (con código: `drawRack`) o una planta. El archivador y la sala de reuniones van aparte (`drawOffice`). */
+function drawFurniture(ctx: Ctx, world: OfficeWorld, kind: string, b: { x: number; y: number; w: number; h: number }, t: number) {
   if (kind === "rack") {
     drawRack(ctx, world, b, t);
     return;
   }
-  if (kind === "sofa") {
-    // Vos sentado tomando café: el sillón con él (un solo dibujo, así calza); si no está ese dibujo, el sillón vacío
-    // El sillón y el sillón con Vos tienen la misma medida (los arma el limpiador a la escala de Vos): van en el mismo lugar
-    if (vosEnElSillon(world, art) && pieceAt(ctx, art, `sofa-vos-${1 + (Math.floor(t / 900) % 4)}`, cx, bottom)) return;
-    if (!pieceAt(ctx, art, "sofa", cx, bottom)) isoBox(ctx, b.x + 0.2, b.y + 0.4, 1.6, 1.2, 10, "#6a3fc0", "#4b2b8c", "#3a2170");
-    return;
-  }
-  if (kind === "mesa") {
-    if (!piece(ctx, art, "mesa-holo", cx - 32, bottom - 48)) isoBox(ctx, b.x + 0.4, b.y + 0.4, 1.2, 1.2, 10, "#24304c", "#18203a", "#121a2e");
-    return;
-  }
-  if (!piece(ctx, art, "planta", cx - 12, bottom - 40)) {
-    isoBox(ctx, b.x + 0.25, b.y + 0.25, 0.5, 0.5, 8, "#2b3550", "#1e2640", "#161d32");
-    ellipse(ctx, cx, bottom - 18, 7, 9, "#3fb67a");
-  }
+  // Los muebles se ubican por su origen (el centro de su lugar en el piso)
+  const o = iso(b.x + b.w / 2, b.y + b.h / 2);
+  softShadow(ctx, o.x, o.y + 2, 9, 4.5, 0.1);
+  lightPiece(ctx, LIGHT, "planta", o.x, o.y);
 }
 
 /** El alto de los gabinetes del rack, en píxeles. */
@@ -1339,7 +2038,7 @@ const hash01 = (n: number) => {
 };
 
 /**
- * El rack de la verificación, con código: gabinetes de servidores (uno por baldosa de ancho de `box`; lo guardado antes
+ * El rack de la verificación, con código: gabinetes blancos con la puerta de vidrio oscuro (uno por baldosa de ancho de `box`; lo guardado antes
  * tenía uno solo) con una columna de unidades por gabinete, cada una con su ranura y sus leds que titilan a su ritmo, y
  * una barra de luz arriba con el estado. Según `world.rack.state`:
  * - quieto: leds verdes que titilan lento, alguno ámbar;
@@ -1357,19 +2056,22 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
     const y = b.y + 0.1;
     const w = step - 0.16;
     const d = b.h - 0.2;
-    isoBox(ctx, x, y, w, d, RACK_H, "#2a3452", "#121829", "#0d1220");
+    softShadow(ctx, iso(x + w / 2, y + d).x, iso(x + w / 2, y + d).y + 2, 16, 7, 0.1);
+    isoBox(ctx, x, y, w, d, RACK_H, "#f6f8fc", "#e3e9f2", "#cdd6e4");
     // El frente (la cara que mira abajo a la izquierda): un punto de la cara, de 0..1 a lo ancho y 0..1 a lo alto
     const D = iso(x, y + d);
     const E = iso(x + w, y + d);
     const at = (u: number, v: number): Pt => ({ x: D.x + (E.x - D.x) * u, y: D.y + (E.y - D.y) * u - v * RACK_H });
     ctx.save();
-    // El marco del frente
-    ctx.strokeStyle = "#33415f";
+    // El marco del frente: la puerta de vidrio oscuro (adentro se ven las unidades y sus leds)
+    ctx.strokeStyle = "#9aa7bd";
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     const corners = [at(0.06, 0.03), at(0.94, 0.03), at(0.94, 0.9), at(0.06, 0.9)];
     corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.closePath();
+    ctx.fillStyle = "#172033";
+    ctx.fill();
     ctx.stroke();
     for (let r = 0; r < UNITS; r++) {
       const v = 0.08 + r * (0.8 / UNITS);
@@ -1411,7 +2113,7 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
       }
     }
     // La barra de luz de arriba, con el estado (late mientras verifica)
-    const bar = s === "ok" ? "#4ade80" : s === "fail" ? "#ff5a5a" : s === "busy" ? "#f6c945" : "#3ee6f0";
+    const bar = s === "ok" ? "#4ade80" : s === "fail" ? "#ff5a5a" : s === "busy" ? "#f6c945" : "#2f6fed";
     ctx.globalAlpha = s === "busy" ? 0.5 + 0.5 * Math.abs(Math.sin(t / 160)) : s === "quiet" ? 0.55 : 0.95;
     ctx.strokeStyle = bar;
     ctx.lineWidth = 1.4;
@@ -1424,7 +2126,7 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
     // Las rejillas del costado
     const F = iso(x + w, y);
     ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = "#1c2438";
+    ctx.strokeStyle = "#a9b5c8";
     ctx.lineWidth = 0.6;
     for (let r = 0; r < 6; r++) {
       const v = (0.15 + r * 0.12) * RACK_H;
@@ -1440,14 +2142,14 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
 /** Los colores de una consulta (cian) y de una devolución (naranja), y el de lo resuelto. */
 const LINK_COLOR = { question: "#3ee6f0", return: "#ff9f43", done: "#4ade80" } as const;
 
-/** Dónde nace el hilo de un puesto: sobre su emisor, a la altura de las pantallas. */
-const linkEnd = (world: OfficeWorld, role: string | null): Pt | null => {
+/** Dónde nace el hilo de un puesto: sobre el escritorio, a la altura de los monitores. */
+const linkEnd = (world: OfficeWorld, role: string | null, who: Actor | null = null): Pt | null => {
   if (!role) {
     const r = world.room.rack;
     const p = iso(r.x - 0.6, r.y - 0.6);
     return { x: p.x, y: p.y - RACK_H * 0.8 };
   }
-  const a = world.actors.find((x) => x.role === role && !x.away) ?? world.actors.find((x) => x.role === role);
+  const a = who ?? world.actors.find((x) => x.role === role && !x.away) ?? world.actors.find((x) => x.role === role);
   if (!a) return null;
   const d = world.desks[a.desk];
   const p = iso(d.x + 1, d.y + 1.15);
@@ -1459,7 +2161,7 @@ const linkEnd = (world: OfficeWorld, role: string | null): Pt | null => {
  * - un hilo de luz en arco entre los dos puestos (de quien pregunta o devuelve, o del rack si devolvió la verificación,
  *   a quien tiene que responder o corregir), punteado, que corre, con chispas que viajan por él y su ícono en el medio
  *   («?» cian si es una consulta, «↺» naranja si es una devolución);
- * - un ícono que late sobre el robot: «?» sobre quien preguntó y espera, «↺ N» (la vuelta) sobre quien corrige.
+ * - un ícono que late sobre el agente: «?» sobre quien preguntó y espera, «↺ N» (la vuelta) sobre quien corrige.
  * Al resolverse, el hilo se pone verde y se desvanece (`LINK_DONE_MS`). Sin `shadowBlur`.
  */
 function drawLinks(ctx: Ctx, world: OfficeWorld, t: number) {
@@ -1467,8 +2169,9 @@ function drawLinks(ctx: Ctx, world: OfficeWorld, t: number) {
   if (!links.length) return;
   ctx.save();
   for (const [i, l] of links.entries()) {
-    const a = linkEnd(world, l.from);
-    const b = linkEnd(world, l.to);
+    // Cada punta, en el puesto del agente que hizo la consulta o al que le toca (no en el del primero de su rol)
+    const a = linkEnd(world, l.from, l.from ? linkActor(world, l, "from") : null);
+    const b = linkEnd(world, l.to, linkActor(world, l, "to"));
     if (!a || !b) continue;
     const fade = l.done === null ? 1 : Math.max(0, 1 - (world.t - l.done) / LINK_DONE_MS);
     const color = l.done === null ? LINK_COLOR[l.kind] : LINK_COLOR.done;
@@ -1516,20 +2219,21 @@ function drawLinks(ctx: Ctx, world: OfficeWorld, t: number) {
     ctx.textBaseline = "middle";
     ctx.fillText(l.done !== null ? "✓" : l.kind === "question" ? "?" : "↺", m.x, m.y + 0.5);
   }
-  // Los íconos sobre los robots (solo lo pendiente; uno por robot y por tipo)
+  // Los íconos sobre los agentes (solo lo pendiente; uno por agente y por tipo)
   const marks = new Map<string, { kind: "question" | "return"; round: number }>();
   for (const l of links) {
     if (l.done !== null) continue;
-    const who = l.kind === "question" ? l.from : l.to;
-    if (!who) continue;
-    const key = `${who}:${l.kind}`;
+    // Sobre el agente de esa punta (el que preguntó, o al que le toca corregir), no sobre el primero de su rol
+    const who = l.kind === "question" ? (l.from ? linkActor(world, l, "from") : null) : linkActor(world, l, "to");
+    if (!who || who.away) continue;
+    const key = `${who.key}:${l.kind}`;
     const was = marks.get(key);
     if (!was || l.round > was.round) marks.set(key, { kind: l.kind, round: l.round });
   }
   let n = 0;
   for (const [key, mk] of marks) {
-    const role = key.slice(0, key.lastIndexOf(":"));
-    const a = world.actors.find((x) => x.role === role && !x.away);
+    const actorKey = key.slice(0, key.lastIndexOf(":"));
+    const a = world.actors.find((x) => x.key === actorKey);
     if (!a) continue;
     const p = iso(a.x, a.y);
     const beat = 0.5 + 0.5 * Math.sin(t / 300 + n++);
@@ -1580,118 +2284,60 @@ function drawRipples(ctx: Ctx, world: OfficeWorld) {
 }
 
 /**
- * Las filas de Vos con su café (ver «Vos en el sillón» en PEDIDOS-DE-ARTE): sentado en el sillón, caminando de frente y
- * de espaldas con la taza, y parado con la taza. La taza va en el dibujo, no se dibuja aparte (flotaría).
+ * Dónde quedan las manos de quien lleva una carpeta, en píxeles de arte desde el punto del piso (`x` a la derecha, `y`
+ * hacia arriba; espejado, `x` cambia de signo). Lo informa Blender al sacar esa fila («AGARRE», en
+ * `art/blender/persona.py`): si se cambia la pose, se cambian estos números.
  */
-export const VOS_SENTADO = 10;
-const VOS_CAFE_FRENTE = 11;
-const VOS_CAFE_ESPALDAS = 12;
-const VOS_CAFE_QUIETO = 13;
-/** Vos llevando un cubo en la mano libre: caminando de frente, de espaldas y parado. */
-const VOS_CUBO_FRENTE = 14;
-const VOS_CUBO_ESPALDAS = 15;
-const VOS_CUBO_QUIETO = 16;
+const HOLD = { x: -7, y: 22 };
 
-/**
- * Dónde queda la mano en el dibujo de quien lleva un cubo, en píxeles de arte desde el punto del piso (`x` a la
- * derecha, `y` hacia arriba; espejado, `x` cambia de signo). Lo informa Blender al sacar esas filas («AGARRE», en
- * `art/blender/robot.py` y `vos.py`): si se cambia la pose, se cambian estos números. En los robots es el centro del
- * cubo, entre las dos tenazas; en Vos, la mano (el cubo va apoyado arriba).
- */
-const HOLD = {
-  robot: { x: -7, y: 12 },
-  [VOS_CUBO_FRENTE]: { x: -12, y: 24 },
-  [VOS_CUBO_ESPALDAS]: { x: 13, y: 20 },
-  [VOS_CUBO_QUIETO]: { x: -12, y: 23 },
-} as const;
-
-/** Vos está sentado en el sillón y está el dibujo del sillón con él (`sofa-vos`): lo dibuja el sillón, no Vos. */
-function vosEnElSillon(world: OfficeWorld, art: Art | null): boolean {
+/** Vos: una persona más, de saco, con las mismas animaciones que el equipo. */
+function drawBoss(ctx: Ctx, world: OfficeWorld, v: Pt, t: number, suit: number | null = null) {
+  const light = LIGHT;
+  if (!light) return;
   const b = world.boss;
-  return Boolean(b.lounge?.seated && !b.path.length && hasPiece(art, "sofa-vos-1"));
-}
-
-function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: number) {
-  const b = world.boss;
-  if (vosEnElSillon(world, art)) return;
-  const sheet = art?.atlas.robots["vos-hoja"];
-  // Sentado en el sillón con su café: con el dibujo de sentado, en el asiento; sin él, parado delante del sillón
-  if (b.lounge?.seated && !b.path.length) {
-    if (art && sheet?.filas.includes(VOS_SENTADO)) {
-      const s = iso(v.x, v.y);
-      if (robot(ctx, art, "vos-hoja", { row: VOS_SENTADO, col: Math.floor(t / 700) % 4, flip: false }, s.x, s.y + 1)) return;
-    }
-    v = sofaFront(world);
+  // Su rato libre es en la cocina: hace lo que se hace en ese lugar (el café, sentarse, jugar, comer algo)
+  const rest = bossLounge(world);
+  const lounging = Boolean(rest?.seated);
+  const at = lounging ? rest!.spot : v;
+  const p = iso(at.x, at.y);
+  softShadow(ctx, p.x, p.y, 8, 4);
+  if (suit !== null) {
+    ctx.strokeStyle = `rgba(${hueRgb(suit)}, 0.9)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 10, 4.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
-  const p = iso(v.x, v.y);
-  ellipse(ctx, p.x, p.y, 9, 4, "rgba(0,0,0,0.35)");
-  // Animado (la hoja de Vos, como la de un robot); si no está, la pieza quieta
-  let drawn = false;
-  if (art && sheet) {
-    let row = bossRow(world, sheet.filas);
-    let flip = false;
-    let col = 0;
-    if (b.path.length) {
-      // Caminando: de frente (abajo) o de espaldas (arriba); la otra diagonal, espejada. El dibujo de frente mira abajo a
-      // la izquierda y el de espaldas arriba a la derecha (como el robot de limpieza): cada uno se espeja para el otro lado
-      const sx = b.dir.x - b.dir.y;
-      const sy = b.dir.x + b.dir.y;
-      const back = sy < 0;
-      // Con el café en la mano, las filas con la taza (si están)
-      const cafe = b.cup ? (back ? VOS_CAFE_ESPALDAS : VOS_CAFE_FRENTE) : 0;
-      // Con un cubo (la orden, tu respuesta), las filas de llevarlo en la mano
-      const cubo = b.carrying ? (back ? VOS_CUBO_ESPALDAS : VOS_CUBO_FRENTE) : 0;
-      const want = cubo && sheet.filas.includes(cubo) ? cubo : cafe && sheet.filas.includes(cafe) ? cafe : back ? 3 : 2;
-      row = sheet.filas.includes(want) ? want : 1;
-      flip = back ? sx < 0 : sx > 0;
-      col = Math.floor(b.walkPhase / 140) % 4;
-    } else {
-      if (b.anim !== null && sheet.filas.includes(b.anim)) row = b.anim;
-      // Parado con el café (leyendo el pizarrón, esperando): la fila con la taza
-      if (b.cup && (row === 1 || row === 4) && sheet.filas.includes(VOS_CAFE_QUIETO)) row = VOS_CAFE_QUIETO;
-      if (b.carrying && sheet.filas.includes(VOS_CUBO_QUIETO)) row = VOS_CUBO_QUIETO;
-      const ms = row === 4 ? 160 : row === 9 ? 450 : row === 7 ? 180 : 500;
-      col = Math.floor(t / ms) % 4;
-    }
-    drawn = robot(ctx, art, "vos-hoja", { row, col, flip }, p.x, p.y + 1);
-    // El cubo, en su mano (si el dibujo es uno de los de llevarlo); si no, al lado
-    const hand = drawn && b.carrying && row >= VOS_CUBO_FRENTE ? HOLD[row as keyof typeof HOLD] : null;
-    if (hand && b.carrying) drawCube(ctx, p.x + (flip ? -hand.x : hand.x), p.y + 1 - hand.y, b.carrying, t);
-    else if (b.carrying) drawCube(ctx, p.x + 10, p.y - 20, b.carrying, t);
-  } else if (b.carrying) drawCube(ctx, p.x + 10, p.y - 20, b.carrying, t);
-  if (!drawn && !piece(ctx, art, "vos", p.x - 16, p.y - 48)) {
-    ctx.fillStyle = "#1f2b4a";
-    ctx.fillRect(p.x - 5, p.y - 26, 10, 22);
-    ctx.fillStyle = "#f1c9a5";
-    ctx.fillRect(p.x - 4, p.y - 34, 8, 8);
+  let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
+  if (lounging && light.atlas.personas.filas.includes(14)) {
+    const kf = kitchenFrame(rest!.spot, rest!.since, t, true);
+    person(ctx, light, vosLook(suit), kf, p.x, p.y - kf.lift);
+    return;
   }
+  if (b.path.length) {
+    const sx = b.dir.x - b.dir.y;
+    const back = b.dir.x + b.dir.y < 0;
+    f = { row: b.carrying && !back ? 5 : back ? 4 : 3, col: Math.floor(b.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
+  } else if (b.anim === 7 || b.anim === 5) f = { row: 7, col: Math.floor(t / 180) % 4, flip: false };
+  // Pide cambios (F16): le explica qué cambiar, moviendo las manos (la charla parada; sin esa fila, la mano levantada)
+  else if (b.anim === 6) f = { row: light.atlas.personas.filas.includes(13) ? 13 : 6, col: Math.floor(t / 420) % 4, flip: false };
+  else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
+  else if (b.carrying) f = { row: 5, col: 0, flip: false };
+  // En el archivador, con un cajón abierto: de espaldas, estirando las manos
+  if (!b.path.length && world.cabinet && world.cabinet.by === "vos" && world.cabinet.until > t && light.atlas.personas.filas.includes(14)) f = { row: 14, col: Math.floor((t - world.cabinet.since) / 350) % 4, flip: true };
+  // En la sala de reuniones, en la cabecera, junto a la pantalla: habla moviendo las manos, mirando hacia la mesa
+  // (espejado: el dibujo mira abajo a la izquierda y la mesa le queda abajo a la derecha)
+  else if (light.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: true };
+  person(ctx, light, vosLook(suit), f, p.x, p.y);
+  if (b.carrying) heldFolder(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.x : HOLD.x) : 9), p.y - (f.row === 5 ? HOLD.y : 22), b.carrying, t);
 }
 
 /**
- * El robot de un rol: el modelo según su orden en el equipo y, con más roles que modelos, otro color (`variant`).
- * Lo usan el dibujo y las fichas (el pizarrón de tareas), así el robot es el mismo en todos lados.
- */
-export function robotOf(world: OfficeWorld, art: Art | null, role: string): { name: string; variant: number } | null {
-  const models = art?.robots.length ?? 0;
-  if (!art || !models) return null;
-  const order = Math.max(0, [...new Set(world.actors.map((x) => x.role))].indexOf(role));
-  return { name: art.robots[order % models], variant: Math.floor(order / models) };
-}
-
-/**
- * La mesa holográfica: los cubos que dejó Vos (la orden, la especificación, lo de la sesión anterior, las revisiones)
- * flotando encima, y el informe final cuando está (una hoja de luz que gira despacio; tocándola se lee).
+ * Sobre el archivador (para el juego, «la mesa»): el informe final cuando está (una hoja de luz que gira despacio;
+ * tocándola se lee). Las carpetas de la orden quedan guardadas adentro: no se ven.
  */
 function drawTable(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: number; h: number }, t: number) {
   const { cx, bottom } = anchor(b.x, b.y, b.w, b.h);
-  const top = bottom - 30;
-  // El mapa del código flota arriba de los cubos de la orden; el informe, si está, más arriba del mapa
-  drawCodeMap(ctx, world, cx, top, t);
-  world.table.cubes.forEach((c, i) => {
-    const n = world.table.cubes.length;
-    const x = cx + (i - (n - 1) / 2) * 9;
-    drawCube(ctx, x, top - 4 + Math.sin(t / 500 + i) * 1.5, c, t);
-  });
   if (world.table.report) {
     // El informe: una hoja de luz con renglones
     const y = bottom - tableStack(world) - 10 + Math.sin(t / 700) * 2;
@@ -1708,10 +2354,10 @@ function drawTable(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: n
   }
 }
 
-/** El mapa del código: hasta cuánto mide de punta a punta (en píxeles de arte) y el lado máximo de un bloque. */
+/** El mapa del código (ya no se dibuja en la sala: se ve en «La sesión»; acá queda cuánto lugar ocupaba, que es a qué altura flota el informe): hasta cuánto mide de punta a punta (en píxeles de arte) y el lado máximo de un bloque. */
 const MAP_SPAN = 96;
 const MAP_CELL = 9;
-/** A qué altura sobre la tapa de la mesa queda la punta de adelante de la placa (arriba de los cubos de la orden). */
+/** A qué altura sobre el archivador quedaba la punta de adelante de la placa. */
 const MAP_LIFT = 14;
 
 /** Las medidas del mapa para `n` archivos: columnas, filas y el lado de cada bloque. */
@@ -1733,191 +2379,14 @@ function mapBlocks(world: OfficeWorld): CodeBlock[] {
 }
 
 /**
- * Cuánto ocupa lo que flota sobre la mesa, en píxeles de arte desde su base: la mesa sola, o la mesa con el mapa del
- * código encima. Arriba de eso van la hoja del informe y los carteles (`drawTable`, `drawLabels`, `hitOffice`).
+ * Cuánto ocupa lo que flota sobre el archivador, en píxeles de arte desde su base (con la medida que tenía el mapa del
+ * código cuando se dibujaba encima: así el informe no cambió de lugar). Arriba de eso van la hoja del informe y los carteles (`drawTable`, `drawLabels`, `hitOffice`).
  */
 export function tableStack(world: OfficeWorld): number {
   const n = mapBlocks(world).length;
   if (!n) return 46;
   const { cols, rows, c } = mapGrid(n);
   return 30 + MAP_LIFT + ((cols + rows) * c) / 2 + c * 2.4 + 2;
-}
-
-/** Un número entre 0 y 1 que sale del texto (siempre el mismo para la misma ruta). */
-const textHash01 = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return ((h >>> 0) % 1000) / 1000;
-};
-
-/**
- * El mapa del código: un holograma que la mesa proyecta hacia arriba, como una ciudad chiquita. Un edificio por archivo
- * que tocaron los agentes en la sesión (`codeMap`), ordenados por ruta: los de una misma carpeta quedan juntos, sobre
- * un piso del mismo tono (un barrio por carpeta). Se levanta e ilumina el que se está tocando, con un haz de luz y su
- * nombre: cian si lo lee, del color del robot si lo cambia; si dos robots cambian el mismo, rojo latiendo (se ve venir
- * el conflicto antes de juntar el trabajo). `top` es la tapa de la mesa.
- */
-function drawCodeMap(ctx: Ctx, world: OfficeWorld, cx: number, top: number, t: number) {
-  const blocks = mapBlocks(world);
-  if (!blocks.length) return;
-  const { cols, rows, c } = mapGrid(blocks.length);
-  const halfH = ((cols + rows) * c) / 4;
-  const cy = top - MAP_LIFT - halfH + Math.sin(t / 900) * 1;
-  // La esquina de atrás de la grilla, para que su centro quede en (cx, cy)
-  const ox = cx - ((cols - rows) * c) / 2;
-  const oy = cy - halfH;
-  const at = (i: number, j: number) => ({ x: ox + (i - j) * c, y: oy + ((i + j) * c) / 2 });
-  const A = at(0, 0);
-  const B = at(cols, 0);
-  const Cc = at(cols, rows);
-  const D = at(0, rows);
-  const trace = (pts: { x: number; y: number }[]) => {
-    ctx.beginPath();
-    pts.forEach((p, n) => (n ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.closePath();
-  };
-  ctx.save();
-
-  // El cono de luz: sale del emisor de la mesa y se abre hasta la placa
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  const cone = ctx.createLinearGradient(0, top, 0, cy);
-  cone.addColorStop(0, "rgba(62, 230, 240, 0.34)");
-  cone.addColorStop(1, "rgba(62, 230, 240, 0.03)");
-  ctx.fillStyle = cone;
-  trace([{ x: cx - 3, y: top + 1 }, D, Cc, B, { x: cx + 3, y: top + 1 }]);
-  ctx.fill();
-  // Motas de luz que suben por el cono
-  for (let k = 0; k < 7; k++) {
-    const u = (t / 2400 + k / 7) % 1;
-    const side = Math.sin(k * 2.4) * 0.8;
-    const x = cx + side * u * (B.x - cx);
-    const y = top + (Cc.y - top) * u;
-    ctx.globalAlpha = 0.7 * (1 - u);
-    ctx.fillStyle = "#b6f8ff";
-    ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
-  }
-  ctx.restore();
-
-  // La placa: un vidrio oscuro (separa el mapa de lo que hay atrás) con su borde de luz
-  trace([A, B, Cc, D]);
-  ctx.fillStyle = "rgba(4, 16, 30, 0.62)";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(62, 230, 240, 0.55)";
-  ctx.lineWidth = 0.5;
-  ctx.stroke();
-  // Las esquinas, marcadas
-  ctx.strokeStyle = "#b6f8ff";
-  ctx.lineWidth = 0.8;
-  const m = Math.min(1.2, cols / 2, rows / 2);
-  for (const [i, j, di, dj] of [
-    [0, 0, 1, 1],
-    [cols, 0, -1, 1],
-    [cols, rows, -1, -1],
-    [0, rows, 1, -1],
-  ]) {
-    const p = at(i, j);
-    const q = at(i + di * m, j);
-    const r = at(i, j + dj * m);
-    ctx.beginPath();
-    ctx.moveTo(q.x, q.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.lineTo(r.x, r.y);
-    ctx.stroke();
-  }
-
-  // Un barrio por carpeta: el piso de sus celdas, en tonos que se alternan
-  const folderOf = (p: string) => (p.includes("/") ? p.slice(0, p.indexOf("/")) : "");
-  const folders: string[] = [];
-  const cells = blocks.map((bk, k) => {
-    const f = folderOf(bk.path);
-    if (!folders.includes(f)) folders.push(f);
-    return { bk, i: k % cols, j: Math.floor(k / cols), zone: folders.indexOf(f) };
-  });
-  const TONES = ["62, 230, 240", "110, 150, 255", "150, 120, 255"];
-  for (const { i, j, zone } of cells) {
-    trace([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
-    ctx.fillStyle = `rgba(${TONES[zone % TONES.length]}, 0.13)`;
-    ctx.fill();
-  }
-  // La línea que barre la placa
-  const sweep = ((t / 3200) % 1) * cols;
-  const s0 = at(sweep, 0);
-  const s1 = at(sweep, rows);
-  ctx.strokeStyle = "rgba(182, 248, 255, 0.55)";
-  ctx.lineWidth = 0.5;
-  ctx.beginPath();
-  ctx.moveTo(s0.x, s0.y);
-  ctx.lineTo(s1.x, s1.y);
-  ctx.stroke();
-
-  const pulse = 0.5 + 0.5 * Math.sin(t / 160);
-  let clash: { name: string; x: number; y: number } | null = null;
-  let active: { name: string; x: number; y: number; color: string; write: boolean } | null = null;
-  // De atrás hacia adelante
-  cells.sort((p, q) => p.i + p.j - (q.i + q.j));
-  for (const { bk, i, j, zone } of cells) {
-    const tone = TONES[zone % TONES.length];
-    const robotColor = bk.who ? looksOf(world, world.actors.find((a) => a.key === bk.who)?.role ?? bk.who).body : "#7cf3ff";
-    const hot = bk.clash || bk.lit;
-    const color = bk.clash ? (pulse > 0.5 ? "#ff4d4d" : "#c81e1e") : bk.lit ? (bk.write ? robotColor : "#7cf3ff") : `rgb(${tone})`;
-    // Apagados, cada edificio tiene su altura (siempre la misma): se ve el perfil de una ciudad
-    const z = bk.clash ? c * (2 + 0.4 * pulse) : bk.lit ? c * 2.2 : c * (0.45 + 0.85 * textHash01(bk.path));
-    const p0 = at(i, j);
-    const p2 = at(i + 1, j + 1);
-    const g = 0.22;
-    // Un poco más chico que la celda, así se ven las calles
-    const shrink = (p: { x: number; y: number }) => ({ x: p.x + ((p0.x + p2.x) / 2 - p.x) * g, y: p.y + ((p0.y + p2.y) / 2 - p.y) * g });
-    const [q0, q1, q2, q3] = [p0, at(i + 1, j), p2, at(i, j + 1)].map(shrink);
-    const up = (p: { x: number; y: number }) => ({ x: p.x, y: p.y - z });
-    const face = (pts: { x: number; y: number }[], alpha: number, shade: number) => {
-      trace(pts);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
-      ctx.fill();
-      if (shade) {
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = `rgba(0, 0, 0, ${shade})`;
-        ctx.fill();
-      }
-    };
-    face([up(q3), up(q2), q2, q3], hot ? 1 : 0.34, hot ? 0.35 : 0);
-    face([up(q1), up(q2), q2, q1], hot ? 1 : 0.5, hot ? 0.18 : 0);
-    face([up(q0), up(q1), up(q2), up(q3)], hot ? 1 : 0.72, 0);
-    // El filo de la terraza: da el aspecto de holograma
-    ctx.globalAlpha = hot ? 1 : 0.85;
-    ctx.strokeStyle = hot ? "#ffffff" : `rgb(${tone})`;
-    ctx.lineWidth = Math.min(0.5, c / 10);
-    trace([up(q0), up(q1), up(q2), up(q3)]);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    if (hot) {
-      // Un haz de luz que sube del edificio y un destello arriba
-      const roof = up({ x: (q0.x + q2.x) / 2, y: (q0.y + q2.y) / 2 });
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const beam = ctx.createLinearGradient(0, roof.y, 0, roof.y - c * 2.4);
-      beam.addColorStop(0, color);
-      beam.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.globalAlpha = 0.55 + 0.25 * pulse;
-      ctx.fillStyle = beam;
-      ctx.fillRect(roof.x - c * 0.3, roof.y - c * 2.4, c * 0.6, c * 2.4);
-      ctx.restore();
-      ellipse(ctx, roof.x, roof.y, c * 1.3, c * 0.65, color, 0.35);
-      const name = bk.path.split("/").pop() ?? bk.path;
-      if (bk.clash) clash ??= { name, x: roof.x, y: roof.y };
-      // El nombre del que se está cambiando (si no hay, del que se está leyendo)
-      else if (!active || (bk.write && !active.write)) active = { name, x: roof.x, y: roof.y, color, write: bk.write };
-    }
-  }
-  // El nombre del archivo en conflicto o del que se está tocando (con el informe ya sobre la mesa, la sesión terminó:
-  // no hace falta)
-  if (!world.table.report) {
-    ctx.textBaseline = "middle";
-    if (clash) pill(ctx, `⚠ ${clash.name}`, clash.x, clash.y - c * 2.4 - 4, 4, "rgba(70, 8, 8, 0.85)", "#ffb4b4");
-    else if (active) pill(ctx, short(active.name, 26), active.x, active.y - c * 2.4 - 4, 4.5, "rgba(4, 20, 32, 0.88)", active.color);
-  }
-  ctx.restore();
 }
 
 /** A qué altura van los tubos (el techo) y desde dónde salen en cada puesto (arriba de las pantallas). */
@@ -1929,18 +2398,12 @@ const TUBE_LOW = 40;
  * cruza por el techo en arco y baja al de quien la recibe; la cápsula brillante lo recorre con una estela. El tubo
  * aparece solo durante el viaje (si quedaran todos dibujados, el techo sería una maraña).
  */
-// ── El robot de limpieza ─────────────────────────────────────────────────────────────────────────────────────────
+// ── La aspiradora ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Su base de carga, a la derecha de la mesa holográfica. Sin arte, un rombo oscuro con borde cian. */
-function drawDock(ctx: Ctx, art: Art | null, world: OfficeWorld) {
+/** Su base, en el rincón de adelante. */
+function drawDock(ctx: Ctx, world: OfficeWorld) {
   const p = iso(dockOf(world).x, dockOf(world).y);
-  if (piece(ctx, art, "limpieza-dock", p.x - 16, p.y + 7 - 20)) return;
-  ellipse(ctx, p.x, p.y + 1, 12, 6, "#22272f");
-  ctx.strokeStyle = "rgba(62, 230, 240, 0.7)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.ellipse(p.x, p.y + 1, 10, 5, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  lightPiece(ctx, LIGHT, "dock-limpieza", p.x, p.y);
 }
 
 /** Cuánto tarda en caer un fragmento, y cuánto dura el anillo que deja al tocar el piso. */
@@ -2070,41 +2533,35 @@ function drawSucked(ctx: Ctx, world: OfficeWorld) {
 }
 
 /**
- * El robot de limpieza (hoja `limpieza`, ver «Parte 4 ter» de `docs/es/arquitectura/oficina/PEDIDOS-DE-ARTE.md`): 1 barriendo de frente, 2 de espaldas,
- * 3 dormido en su base, 4 contento. El arte mira abajo a la izquierda (o arriba a la derecha, de espaldas); la otra
- * diagonal va espejada. Sin arte, un disco blanco y ámbar con su anillo cian.
+ * La aspiradora: despierta (sus cepillos giran mientras anda o barre), dormida en su base (con sus «z») o contenta
+ * cuando termina. El dibujo mira abajo a la izquierda; hacia la derecha, espejado.
  */
-function drawCleaner(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
+function drawCleaner(ctx: Ctx, world: OfficeWorld, t: number) {
+  const light = LIGHT;
+  if (!light) return;
   const c = cleanerOf(world);
   const p = iso(c.x, c.y);
-  const loop = (ms: number) => Math.floor(t / ms) % 4;
   const moving = c.path.length > 0;
   const sx = c.dir.x - c.dir.y;
-  const sy = c.dir.x + c.dir.y;
-  let f = { row: 3, col: loop(600), flip: false };
-  let dx = 0;
-  let dy = 0;
-  if (moving) f = sy < 0 ? { row: 2, col: Math.floor(c.walkPhase / 110) % 4, flip: sx < 0 } : { row: 1, col: Math.floor(c.walkPhase / 110) % 4, flip: sx > 0 };
-  else if (c.mode === "sweep") {
-    // Barriendo: va y viene un poquito, cambiando de lado
-    f = { row: 1, col: loop(90), flip: Math.floor(t / 520) % 2 === 1 };
-    dx = Math.sin(t / 70) * 0.8;
-  } else if (c.mode === "happy") {
-    f = { row: 4, col: loop(160), flip: false };
-    dy = -Math.abs(Math.sin(t / 160)) * 3;
-  }
-  // En la base: apoyado arriba de ella
-  if (c.mode === "dock") dy -= 3;
-  ellipse(ctx, p.x, p.y + 1, 7, 3, "#000", 0.25);
-  const sheet = art?.atlas.robots.limpieza;
-  if (art && sheet && sheet.filas.includes(f.row) && robot(ctx, art, "limpieza", f, p.x + dx, p.y + 2 + dy)) return;
-  // Sin arte: el disco, con su anillo cian (latiendo despacio si duerme)
+  // Barriendo, va y viene un poquito; contenta, salta
+  const dx = !moving && c.mode === "sweep" ? Math.sin(t / 70) * 0.8 : 0;
+  const dy = !moving && c.mode === "happy" ? -Math.abs(Math.sin(t / 160)) * 3 : 0;
+  const busy = moving || c.mode === "sweep";
+  const name = c.mode === "happy" ? "aspiradora-feliz" : c.mode === "dock" ? "aspiradora-dormida" : busy && Math.floor(t / 110) % 2 ? "aspiradora-2" : "aspiradora";
   const x = p.x + dx;
-  const y = p.y + dy;
-  ellipse(ctx, x, y - 1, 8, 4, "#3ee6f0", c.mode === "dock" ? 0.35 + 0.25 * Math.sin(t / 500) : 0.7);
-  ellipse(ctx, x, y - 3, 7.5, 3.8, "#e9e4da");
-  ellipse(ctx, x, y - 4, 6.5, 3.2, "#f6f2ea");
-  ellipse(ctx, x, y - 5, 2.2, 1.2, "#f2a93b");
+  const y = p.y + dy - (c.mode === "dock" ? 1 : 0);
+  softShadow(ctx, p.x, p.y + 1, 8, 4, 0.14);
+  // (anda hacia donde va)
+  lightPiece(ctx, light, name, x, y, moving ? sx > 0 : c.mode === "sweep" && Math.floor(t / 520) % 2 === 1);
+  if (c.mode === "dock") {
+    ctx.save();
+    ctx.fillStyle = "#6f86b8";
+    ctx.font = "600 5px ui-sans-serif, system-ui, sans-serif";
+    const k = (t / 1600) % 1;
+    ctx.globalAlpha = 1 - k;
+    ctx.fillText("z", x + 6 + k * 3, y - 8 - k * 7);
+    ctx.restore();
+  }
 }
 
 /** Las chispas de lo barrido: vuelan en arco del piso a la columna «Hechas» del pizarrón y se apagan con un destello. */
@@ -2282,208 +2739,94 @@ function drawFlight(ctx: Ctx, world: OfficeWorld, t: number) {
     ctx.fill();
   }
   ctx.restore();
-  drawCube(ctx, p.x, p.y - z, f.out ? "package" : "back", t);
+  drawFolder(ctx, p.x, p.y - z, f.out ? "package" : "back", t);
 }
 
 /**
- * Un robot: el modelo según el orden del rol y el cuadro según lo que hace (ver `frameOf`). Flota sobre su propulsor
- * (`drawThruster`), que tiene el color del rol (así se distinguen dos robots del mismo modelo). Sin arte, un personaje
- * dibujado con código.
+ * Un agente: una persona vestida como la eligieron (`lookFor`), con el cuadro según lo que hace (ver `frameOf`). Al
+ * cambiar de herramienta usa el ascensor: entra caminando por la puerta, no se lo ve mientras el ascensor baja y vuelve
+ * a subir, y sale caminando. (Una copia que llega o se va, aparece o se desvanece frente a la puerta abierta.)
  */
-function drawRobot(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean) {
+function drawAgent(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean) {
   if (a.away) return;
   const p = iso(a.x, a.y);
-  // Una copia en paralelo aparece con un destello y se desvanece al terminar
+  // Una copia en paralelo aparece de a poco y se desvanece al terminar
   const fading = a.fade !== null ? Math.max(0, 1 - (t - a.fade) / FADE_MS) : 1;
   const born = a.spawn !== null ? Math.min(1, (t - a.spawn) / FADE_MS) : 1;
-  if (born < 1 || fading < 1) {
-    const k = born < 1 ? 1 - born : 1 - fading;
-    ctx.save();
-    ctx.globalAlpha = 0.8 * k;
-    ctx.strokeStyle = "#7cf3ff";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, 6 + 14 * (1 - k), 3 + 7 * (1 - k), 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(124, 243, 255, 0.35)";
-    ctx.fillRect(p.x - 1, p.y - 60 * k, 2, 60 * k);
-    ctx.restore();
-  }
-  // Teletransportándose: se desvanece la primera mitad y vuelve a aparecer la segunda
+  // En el ascensor: cuánto va del viaje (0 a 1)
   const bk = a.beam != null && t - a.beam < BEAM_MS ? (t - a.beam) / BEAM_MS : null;
-  const beaming = bk === null ? 1 : bk < 0.5 ? 1 - bk * 2 : bk * 2 - 1;
-  // En el ascensor: sube por el tubo al irse y baja al llegar
-  const rise = hasPiece(art, "ascensor") ? liftRise(world, a, t) * LIFT.rise : 0;
+  const trip = bk === null ? null : liftTrip(bk);
+  if (trip?.hidden) return;
   ctx.save();
-  ctx.globalAlpha = Math.min(born, fading, beaming);
-  // Lo que pasa de la boca de la tapa no se ve: se metió en ella
-  if (rise) {
-    ctx.beginPath();
-    ctx.rect(p.x - 48, p.y - LIFT.top - 3, 96, 120);
-    ctx.clip();
+  ctx.globalAlpha = Math.min(born, fading);
+  let at = p;
+  let force: { row: number; col: number; flip: boolean } | null = null;
+  if (trip && trip.inside > 0) {
+    at = iso(a.x, a.y - LIFT_DOOR.walk * trip.inside);
+    // Pasada la puerta, solo se ve lo que deja ver el vano
+    if (trip.inside > 0.7) {
+      const [x0, x1] = liftOpening();
+      const b0 = iso(x0, LIFT_DOOR.y);
+      const b1 = iso(x1, LIFT_DOOR.y);
+      ctx.beginPath();
+      ctx.moveTo(b0.x, b0.y + 3);
+      ctx.lineTo(b1.x, b1.y + 3);
+      ctx.lineTo(b1.x, b1.y - LIFT_DOOR.h);
+      ctx.lineTo(b0.x, b0.y - LIFT_DOOR.h);
+      ctx.closePath();
+      ctx.clip();
+    }
+    // Entrando, de espaldas; saliendo, de frente; adentro, parado mirando hacia la sala
+    force = trip.inside >= 1 ? { row: 1, col: Math.floor(t / 500) % 4, flip: false } : { row: bk! < 0.5 ? 4 : 3, col: Math.floor(t / 140) % 4, flip: false };
   }
-  drawRobotBody(ctx, art, world, a, t, seated, selected, rise ? { x: p.x, y: p.y - rise } : p);
+  drawAgentBody(ctx, world, a, t, seated, selected, at, force);
   ctx.restore();
 }
-
-/** Por dónde pasó cada robot hace un instante (en baldosas), para la estela de su propulsor. Es solo del dibujo. */
-const trails = new WeakMap<Actor, { x: number; y: number; t: number }[]>();
-const TRAIL_MS = 520;
 
 /** Un color `#rrggbb` con transparencia (0 a 1), para los degradés de luz. */
 const glowOf = (color: string, alpha: number) =>
   color + Math.round(Math.max(0, Math.min(1, alpha)) * 255).toString(16).padStart(2, "0");
 
-/**
- * El propulsor de un robot, pegado al piso: su sombra, un halo de luz del color del rol que late (más fuerte cuando el
- * robot baja; rápido si trabaja, casi apagado si duerme), un anillo fino con tres arcos que giran, la estela que deja
- * al caminar y, si es el elegido, cuatro marcas doradas que respiran en las esquinas de su baldosa. La luz se suma al
- * piso (`lighter`): lo tiñe en vez de taparlo.
- */
-function drawThruster(ctx: Ctx, a: Actor, p: Pt, color: string, t: number, lift: number, selected: boolean) {
-  const base = ctx.globalAlpha;
-  const seed = hash(a.key);
-  const working = a.state === "work";
-  const moving = a.path.length > 0;
-  const power = a.state === "sleep" ? 0.22 : a.state === "blocked" ? 0.5 : working || moving ? 1 : 0.62;
-  const beat = 0.5 + 0.5 * Math.sin(t / (working ? 170 : 520) + seed);
-  const k = power * (0.72 + 0.28 * beat) * (1 - 0.28 * lift) * (selected ? 1.25 : 1);
-
-  // La estela: por dónde venía, cada vez más chica y más tenue
-  let trail = trails.get(a);
-  if (moving) {
-    if (!trail) trails.set(a, (trail = []));
-    const last = trail[trail.length - 1];
-    if (!last || Math.hypot(last.x - a.x, last.y - a.y) > 0.12) trail.push({ x: a.x, y: a.y, t });
-  }
-  if (trail) {
-    while (trail.length && (t - trail[0].t > TRAIL_MS || t < trail[0].t)) trail.shift();
-    if (!trail.length) trails.delete(a);
-  }
-
-  ctx.save();
-  ctx.globalAlpha = base;
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.beginPath();
-  ctx.ellipse(p.x, p.y, 9 - lift, 4.5 - lift * 0.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.globalCompositeOperation = "lighter";
-  for (const q of trail ?? []) {
-    const age = 1 - (t - q.t) / TRAIL_MS;
-    const o = iso(q.x, q.y);
-    ctx.globalAlpha = base * 0.32 * age * power;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(o.x, o.y, 2 + 5 * age, 1 + 2.5 * age, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // El halo: un degradé redondo aplastado a la mitad (la vista es isométrica)
-  const R = 15 + lift * 3;
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.scale(1, 0.5);
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-  g.addColorStop(0, glowOf(color, 0.78 * k));
-  g.addColorStop(0.4, glowOf(color, 0.3 * k));
-  g.addColorStop(1, glowOf(color, 0));
-  ctx.globalAlpha = base;
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, R, 0, Math.PI * 2);
-  ctx.fill();
-  // El centro, casi blanco: donde pega el chorro
-  ctx.globalAlpha = base * 0.5 * k;
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(0, 0, 3.2 - lift, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // El anillo: una pista fina y tres arcos que giran (quietos y parpadeando si está frenado)
-  const rx = 9.5;
-  const ry = 4.75;
-  ctx.strokeStyle = color;
-  ctx.lineCap = "round";
-  ctx.globalAlpha = base * 0.3 * power;
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  const blocked = a.state === "blocked";
-  const turn = blocked ? seed : t / (working ? 420 : moving ? 300 : 900) + seed;
-  ctx.globalAlpha = base * (blocked ? 0.35 + 0.5 * (Math.sin(t / 140) > 0 ? 1 : 0) : 0.95) * Math.max(0.35, power);
-  ctx.lineWidth = 1.5;
-  for (let i = 0; i < 3; i++) {
-    const a0 = turn + (i * Math.PI * 2) / 3;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, rx, ry, 0, a0, a0 + 0.75);
-    ctx.stroke();
-  }
-
-  // El elegido: cuatro marcas doradas en las esquinas de su baldosa, que respiran
+/** El cuerpo de un agente en `p`: se apoya en el piso con su sombra, con lo que lleva en las manos y la carta que acaba de usar. `force`: el cuadro que va sí o sí (en el ascensor). */
+function drawAgentBody(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean, p: Pt, force: { row: number; col: number; flip: boolean } | null = null) {
+  const light = LIGHT;
+  if (!light) return;
+  softShadow(ctx, p.x, p.y, 8, 4);
   if (selected) {
-    const w = 17 + Math.sin(t / 380) * 1.4;
-    const h = w / 2;
-    const L = 0.3;
-    const corners: Pt[] = [
-      { x: 0, y: -h },
-      { x: w, y: 0 },
-      { x: 0, y: h },
-      { x: -w, y: 0 },
-    ];
-    ctx.strokeStyle = "#f6c945";
-    ctx.globalAlpha = base;
-    ctx.lineWidth = 1.4;
-    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(246, 201, 69, 0.95)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    corners.forEach((c, i) => {
-      const prev = corners[(i + 3) % 4];
-      const next = corners[(i + 1) % 4];
-      ctx.moveTo(p.x + c.x + (prev.x - c.x) * L, p.y + c.y + (prev.y - c.y) * L);
-      ctx.lineTo(p.x + c.x, p.y + c.y);
-      ctx.lineTo(p.x + c.x + (next.x - c.x) * L, p.y + c.y + (next.y - c.y) * L);
-    });
+    ctx.ellipse(p.x, p.y, 11, 5.5, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.restore();
+  // Descansando en la cocina: lo que se hace en ese lugar (y si tiene a alguien al lado, charlan de a uno)
+  const rest = kitchenAt(world, a);
+  const mate = rest && rest.spot.mate !== undefined ? world.actors.some((x) => x !== a && kitchenAt(world, x)?.index === rest.spot.mate) : false;
+  const kf = rest && light.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
+  // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
+  if (kf?.row === 15 && !light.atlas.personas.filas.includes(15)) kf.row = 2;
+  // Sentado en la sala de reuniones: de frente (con su taza) del lado del fondo, de espaldas del lado de adelante
+  // En el archivador, con un cajón abierto: de espaldas, estirando las manos
+  if (!force && world.cabinet && world.cabinet.by === a.key && world.cabinet.until > t && !a.path.length && light.atlas.personas.filas.includes(14) && Math.hypot(a.x - cabinetOf(world).spot.x, a.y - cabinetOf(world).spot.y) < 0.2)
+    force = { row: 14, col: Math.floor((t - world.cabinet.since) / 350) % 4, flip: true };
+  const meet = force || kf ? null : meetingSeatAt(world, a);
+  const mf = meet ? { row: meet.side === "far" && light.atlas.personas.filas.includes(12) ? 12 : 2, col: Math.floor((t + hash(a.key) * 37) / 700) % 4, flip: false } : null;
+  const f = force ?? kf ?? mf ?? frameOf(a, t, seated, light.atlas.personas.filas);
+  if (f) person(ctx, light, lookFor(world, a.role), f, p.x, p.y - (kf?.lift ?? 0));
+  if (rest && mate && (Math.floor(t / 2600) + (rest.index < rest.spot.mate! ? 0 : 1)) % 2 === 0) chatDots(ctx, p.x + (kf?.flip ? -7 : 7), p.y - 50 - (kf?.lift ?? 0), t);
+  if (a.carrying && f?.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, a.carryKind, t);
+  else if (a.carrying && seated) drawFolder(ctx, p.x + 14, p.y - 1, a.carryKind, t);
+  else if (a.carrying) drawFolder(ctx, p.x + 10, p.y - 20, a.carryKind, t);
+  else if (a.cup && a.cup > t) drawCup(ctx, p.x + 8, p.y - 20, t);
+  if (a.cardFx && t - a.cardFx.t < CARD_FX_MS && t >= a.cardFx.t) drawCardFx(ctx, p.x + CARD_AT.x, p.y + CARD_AT.y, a.cardFx.kind, (t - a.cardFx.t) / CARD_FX_MS, t);
 }
 
-function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean, p: Pt) {
-  const look = looksOf(world, a.role);
-  const party = a.state === "party" && !a.path.length;
-  const jump = party ? -Math.abs(Math.sin(t / 180 + hash(a.key))) * 6 : 0;
-  const hover = -3 - Math.sin(t / 320 + hash(a.key)) * 1.6;
-  // Qué tan arriba está (0 abajo de todo, 1 arriba): la luz del piso se abre y se apaga un poco cuando sube
-  drawThruster(ctx, a, p, look.body, t, Math.min(1, (-hover - 1.4 - jump) / 3.2), selected);
-
-  const { name, variant } = robotOf(world, art, a.role) ?? { name: null, variant: 0 };
-  const f = art && name ? frameOf(a, t, seated, art.atlas.robots[name].filas) : null;
-  if (art && name && f) robot(ctx, art, name, f, p.x, p.y + hover + jump, variant);
-  else {
-    ctx.save();
-    ctx.translate(Math.round(p.x), Math.round(p.y + jump));
-    ctx.scale(2, 2);
-    drawPerson(ctx, a, look, t, seated);
-    ctx.restore();
-  }
-  // El cubo que lleva: entre sus tenazas (la animación de llevarlo, fila 5); sin esa animación, al lado
-  if (a.carrying && f?.row === 5 && art && name) heldCube(ctx, p.x + (f.flip ? -HOLD.robot.x : HOLD.robot.x), p.y + hover + jump - HOLD.robot.y, a.carryKind, t);
-  // Trabajando en su puesto, lo deja apoyado en el piso, a su lado
-  else if (a.carrying && seated) drawCube(ctx, p.x + 14, p.y - 1, a.carryKind, t);
-  else if (a.carrying) drawCube(ctx, p.x + 11, p.y - 22 + hover, a.carryKind, t);
-  else if (a.cup && a.cup > t) drawCup(ctx, p.x + 10, p.y - 16 + hover, t);
-  // La carta que acaba de usar (un poder o un objeto), al costado de su cabeza
-  if (a.cardFx && t - a.cardFx.t < CARD_FX_MS && t >= a.cardFx.t) drawCardFx(ctx, p.x + CARD_AT.x, p.y + CARD_AT.y + hover, a.cardFx.kind, (t - a.cardFx.t) / CARD_FX_MS, t);
-}
-
-/** Dónde aparece la carta usada, desde el punto del piso del robot (a la izquierda de su cabeza), y su color. */
+/** Dónde aparece la carta usada, desde el punto del piso del agente (a la izquierda de su cabeza), y su color. */
 const CARD_AT = { x: -17, y: -40 };
 const CARD_COLOR = { poder: "#b48cff", objeto: "#5ef2a0" } as const;
 
 /**
- * Una carta chica que el robot «juega»: salta desde su cuerpo, queda flotando con un resplandor y unas chispas, y se
+ * Una carta chica que el agente «juega»: salta desde su cuerpo, queda flotando con un resplandor y unas chispas, y se
  * apaga subiendo. `k`: de 0 a 1, cuánto pasó de su tiempo. (x, y) es su centro. Su nombre lo escribe `drawLabels`.
  */
 function drawCardFx(ctx: Ctx, x: number, y: number, kind: "poder" | "objeto", k: number, t: number) {
@@ -2550,7 +2893,7 @@ function drawCardFx(ctx: Ctx, x: number, y: number, kind: "poder" | "objeto", k:
   ctx.restore();
 }
 
-/** Una taza de café humeante (la que trae un robot de la máquina), con la base en (x, y). */
+/** Una taza de café humeante, con la base en (x, y). */
 function drawCup(ctx: Ctx, x: number, y: number, t: number) {
   ctx.save();
   ctx.fillStyle = "#f4f1e6";
@@ -2576,363 +2919,237 @@ function drawCup(ctx: Ctx, x: number, y: number, t: number) {
   ctx.restore();
 }
 
-// ── El teletransportador y la máquina de café ────────────────────────────────────────────────────────────────────
+// ── El ascensor de la oficina: una puerta de ascensor en la pared, que se abre y se cierra ──────────────────────────────
+// Quien cambia de herramienta va hasta la puerta, entra, la puerta se cierra, el ascensor baja y vuelve a subir (se ve
+// en el indicador de arriba), la puerta se abre y sale. Todo sale del tiempo del viaje (`a.beam`, que dura `BEAM_MS`).
 
-/** Qué tan encendido está el teletransportador (0 a 1): alguien se está teletransportando o recién llegó por él. */
-function portalActivity(world: OfficeWorld, t: number): number {
+/** Arranca y frena suave (0 a 1). */
+const soft = (x: number) => x * x * (3 - 2 * x);
+
+/** La puerta, sobre la pared del fondo (la de y = 0): entre qué X, a qué distancia de la pared, su alto y el ancho del marco (píxeles), y cuánto camina quien entra. */
+const LIFT_DOOR = { x0: 3.05, x1: 4.95, y: 0.08, h: 48, frame: 3, walk: 1.15 };
+/** Entre qué X queda el vano (lo que dejan libre las jambas). */
+const liftOpening = (): [number, number] => [LIFT_DOOR.x0 + LIFT_DOOR.frame / 16, LIFT_DOOR.x1 - LIFT_DOOR.frame / 16];
+
+/**
+ * Un momento del viaje (`k`: de 0 a 1): cuánto está abierta la puerta, cuánto entró quien viaja (0 = parado frente a la
+ * puerta, 1 = adentro), si no se lo ve (la puerta cerrada, con él adentro) y hacia dónde va el ascensor.
+ */
+export function liftTrip(k: number): { door: number; inside: number; hidden: boolean; dir: -1 | 0 | 1 } {
+  const S = { open: 0.1, in: 0.24, close: 0.34, mid: 0.5, back: 0.66, open2: 0.76, out: 0.9 };
+  const lerp = (a: number, b: number) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+  const door = k < S.in ? lerp(0, S.open) : k < S.back ? 1 - lerp(S.in, S.close) : k < S.out ? lerp(S.back, S.open2) : 1 - lerp(S.out, 1);
+  const inside = k < S.open2 ? lerp(S.open, S.in) : 1 - lerp(S.open2, S.out);
+  const hidden = k >= S.close && k <= S.back;
+  return { door: soft(door), inside, hidden, dir: !hidden ? 0 : k < S.mid ? -1 : 1 };
+}
+
+/** Cómo está el ascensor ahora: cuánto está abierta la puerta y hacia dónde va (con alguien adentro). */
+function liftState(world: OfficeWorld, t: number): { door: number; dir: -1 | 0 | 1; k: number } {
   const at = portalOf(world);
+  let door = 0;
+  let dir: -1 | 0 | 1 = 0;
   let k = 0;
   for (const a of world.actors) {
     if (a.away) continue;
-    if (a.beam != null && t - a.beam < BEAM_MS) k = Math.max(k, Math.sin(((t - a.beam) / BEAM_MS) * Math.PI));
+    if (a.beam != null && t - a.beam < BEAM_MS) {
+      const trip = liftTrip((t - a.beam) / BEAM_MS);
+      door = Math.max(door, trip.door);
+      if (trip.dir) {
+        dir = trip.dir;
+        k = (t - a.beam) / BEAM_MS;
+      }
+    }
+    // Una copia que llega o se va por el ascensor: la puerta abierta mientras aparece o se desvanece
     const near = Math.hypot(a.x - at.x, a.y - at.y) < 1.2;
-    if (a.spawn !== null && near && t - a.spawn < FADE_MS * 1.5) k = Math.max(k, 1 - (t - a.spawn) / (FADE_MS * 1.5));
+    if (near && a.spawn !== null && t - a.spawn < FADE_MS * 1.6) door = Math.max(door, soft(Math.min(1, 2.2 * (1 - (t - a.spawn) / (FADE_MS * 1.6)))));
+    if (near && a.fade !== null) door = Math.max(door, soft(Math.min(1, 2.2 * (1 - (t - a.fade) / FADE_MS))));
   }
-  return k;
+  return { door, dir, k };
 }
 
-/**
- * El ascensor en el dibujo, en píxeles de arte desde el centro de la plataforma (donde se para el robot): cuánto baja
- * el dibujo por debajo de ese punto, el radio del tubo de vidrio, a qué altura está la boca de la tapa y cuánto sube
- * quien viaja. Salen del modelo de `art/blender/muebles.py` (`ascensor`): si cambia, cambian estos números.
- */
-const LIFT = { below: 14, rx: 18, ry: 9, top: 44, capRx: 22, capRy: 11, rise: 42 };
-
-/** Cuánto está subido el robot `a` en el ascensor (0 abajo, 1 arriba del todo): al irse sube, al llegar baja. */
-function liftRise(world: OfficeWorld, a: Actor, t: number): number {
-  const at = portalOf(world);
-  if (Math.hypot(a.x - at.x, a.y - at.y) > 0.3) return 0;
-  const ease = (k: number) => k * k * (3 - 2 * k);
-  // Cambia de herramienta: sube, y vuelve a bajar
-  if (a.beam != null && t - a.beam < BEAM_MS) return ease(Math.sin(((t - a.beam) / BEAM_MS) * Math.PI));
-  // Una copia que llega: baja desde arriba
-  if (a.spawn !== null && t - a.spawn < FADE_MS) return ease(1 - (t - a.spawn) / FADE_MS);
-  return 0;
+/** La cara de la puerta como un plano de píxeles: X a lo largo de la pared, Y hacia arriba (negativo), desde el pie de la jamba izquierda. */
+function onLiftWall(ctx: Ctx, draw: (w: number) => void) {
+  const o = iso(LIFT_DOOR.x0, LIFT_DOOR.y);
+  ctx.save();
+  ctx.transform(1, 0.5, 0, 1, o.x, o.y);
+  draw((LIFT_DOOR.x1 - LIFT_DOOR.x0) * 16);
+  ctx.restore();
 }
 
-/**
- * La parte de atrás del ascensor (va detrás de quien está adentro): la estructura hecha en Blender y, encima, la luz
- * de la plataforma (late; se enciende cuando alguien viaja) y el punto que recorre la guía de la columna. Sin ese arte,
- * el teletransportador de antes.
- */
-function drawPortal(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
-  const at = portalOf(world);
-  const p = iso(at.x, at.y);
-  const on = portalActivity(world, t);
-  const size = pieceSize(art, "ascensor");
-  if (size && piece(ctx, art, "ascensor", p.x - size.w / 2, p.y + LIFT.below - size.h)) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    // El resplandor de la plataforma
-    ctx.translate(p.x, p.y);
-    ctx.scale(1, 0.5);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, LIFT.rx);
-    const k = 0.35 + 0.12 * Math.sin(t / 700) + 0.5 * on;
-    g.addColorStop(0, `rgba(124, 243, 255, ${0.5 * k})`);
-    g.addColorStop(0.7, `rgba(62, 230, 240, ${0.22 * k})`);
-    g.addColorStop(1, "rgba(62, 230, 240, 0)");
+/** Lo que va detrás de quien viaja: la cabina (se ve con la puerta abierta) y la luz que tira sobre el piso de la sala. */
+function drawLiftCabin(ctx: Ctx, world: OfficeWorld, t: number) {
+  const { door } = liftState(world, t);
+  const { h, frame: F } = LIFT_DOOR;
+  onLiftWall(ctx, (w) => {
+    // La cabina: las paredes, el fondo con su panel y su pasamanos, la luz del techo y el piso
+    const wall = ctx.createLinearGradient(F, 0, w - F, 0);
+    wall.addColorStop(0, "#c2cbd9");
+    wall.addColorStop(0.18, "#e6ebf3");
+    wall.addColorStop(0.82, "#eef2f8");
+    wall.addColorStop(1, "#cbd3e0");
+    ctx.fillStyle = wall;
+    ctx.fillRect(F, -h, w - 2 * F, h);
+    ctx.fillStyle = "#d3dbe8";
+    ctx.fillRect(F + 4, -h + 5, w - 2 * F - 8, h - 12);
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(F + 6, -h + 8, w - 2 * F - 12, 14);
+    ctx.fillStyle = "#8c99ae";
+    ctx.fillRect(F + 4, -19, w - 2 * F - 8, 1.6);
+    ctx.fillStyle = "#fff6d0";
+    ctx.fillRect(F + 3, -h + 1, w - 2 * F - 6, 2.2);
+    ctx.fillStyle = "#aab5c7";
+    ctx.fillRect(F, -6, w - 2 * F, 6);
+  });
+  // La luz de la cabina sobre el piso de la sala, mientras la puerta está abierta
+  if (door > 0.02) {
+    const [x0, x1] = liftOpening();
+    const q = [iso(x0, LIFT_DOOR.y), iso(x1, LIFT_DOOR.y), iso(x1 + 0.25, LIFT_DOOR.y + 1.5), iso(x0 - 0.25, LIFT_DOOR.y + 1.5)];
+    const g = ctx.createLinearGradient(q[0].x, q[0].y, q[3].x, q[3].y);
+    g.addColorStop(0, `rgba(255, 244, 196, ${0.5 * door})`);
+    g.addColorStop(1, "rgba(255, 244, 196, 0)");
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, 0, LIFT.rx, 0, Math.PI * 2);
+    q.forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)));
+    ctx.closePath();
     ctx.fill();
-    ctx.restore();
-    // La guía de la columna: un pulso de luz que sube (más seguido cuando hay viaje)
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const u = (t / (on > 0.05 ? 500 : 1900)) % 1;
-    ctx.fillStyle = "#e8fdff";
-    ctx.globalAlpha = Math.sin(u * Math.PI) * (0.5 + 0.5 * on);
-    ctx.fillRect(p.x - 1.2, p.y - 12 - u * 28, 2.4, 4);
-    ctx.restore();
-    return;
   }
-  if (!piece(ctx, art, "teletransportador", p.x - 20, p.y + 8 - 48)) {
-    ellipse(ctx, p.x, p.y + 2, 15, 7.5, "#000", 0.3);
-    ellipse(ctx, p.x, p.y, 14, 7, "#1a2232");
-    ellipse(ctx, p.x, p.y - 1, 12, 6, "#242f45");
-    // Los pilares de atrás, con su punta de luz
-    for (const dx of [-11, 11]) {
-      ctx.fillStyle = "#2c3854";
-      ctx.fillRect(p.x + dx - 1, p.y - 22, 2, 20);
-      ellipse(ctx, p.x + dx, p.y - 23, 1.6, 1.6, "#3ee6f0", 0.6 + 0.4 * on);
-    }
-  }
-  // Los anillos: laten despacio y se encienden cuando alguien se teletransporta
-  ctx.save();
-  ctx.strokeStyle = "#3ee6f0";
-  ctx.shadowColor = "#3ee6f0";
-  ctx.shadowBlur = 4 + 6 * on;
-  for (const [rx, ry, a0] of [
-    [11, 5.5, 0.55],
-    [7, 3.5, 0.4],
-  ]) {
-    ctx.globalAlpha = a0 * (0.6 + 0.25 * Math.sin(t / 600)) + 0.4 * on;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y - 1, rx, ry, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
 /**
- * La parte de adelante del ascensor (va por delante de quien está adentro): el tubo de vidrio con sus reflejos, los
- * anillos de luz que suben por él (despacio y tenues en reposo; rápidos, brillantes y con chispas mientras alguien
- * viaja), el haz de la plataforma, la tapa otra vez (así el que sube se mete en ella) y la baliza de arriba.
+ * Lo que va por delante de quien viaja: las dos hojas de acero (se corren hacia los costados), el marco, el indicador
+ * de arriba (la flecha hacia abajo mientras baja y hacia arriba mientras vuelve; quieto, el piso) y la botonera.
  */
-function drawLiftFront(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
-  const at = portalOf(world);
-  const p = iso(at.x, at.y);
-  const on = portalActivity(world, t);
-  const { rx, ry, top } = LIFT;
-  ctx.save();
-  // El vidrio: apenas un velo, más marcado en los bordes
-  const glass = ctx.createLinearGradient(p.x - rx, 0, p.x + rx, 0);
-  glass.addColorStop(0, "rgba(124, 243, 255, 0.26)");
-  glass.addColorStop(0.18, "rgba(124, 243, 255, 0.07)");
-  glass.addColorStop(0.5, "rgba(124, 243, 255, 0.03)");
-  glass.addColorStop(0.82, "rgba(124, 243, 255, 0.07)");
-  glass.addColorStop(1, "rgba(124, 243, 255, 0.26)");
-  const tube = () => {
-    ctx.beginPath();
-    ctx.moveTo(p.x - rx, p.y - top);
-    ctx.lineTo(p.x - rx, p.y);
-    ctx.ellipse(p.x, p.y, rx, ry, 0, Math.PI, 0, true);
-    ctx.lineTo(p.x + rx, p.y - top);
-    ctx.closePath();
-  };
-  tube();
-  ctx.fillStyle = glass;
-  ctx.fill();
-  ctx.save();
-  tube();
-  ctx.clip();
-  ctx.globalCompositeOperation = "lighter";
-  // El haz de la plataforma mientras alguien viaja
-  if (on > 0.01) {
-    const beam = ctx.createLinearGradient(0, p.y - top, 0, p.y + ry);
-    beam.addColorStop(0, `rgba(124, 243, 255, ${0.12 * on})`);
-    beam.addColorStop(1, `rgba(124, 243, 255, ${0.5 * on})`);
-    ctx.fillStyle = beam;
-    ctx.fillRect(p.x - rx, p.y - top, rx * 2, top + ry);
-  }
-  // Los anillos que suben (solo su mitad de adelante: la de atrás la taparía quien viaja)
-  const RINGS = 4;
-  const speed = 2600 - 1900 * on;
-  ctx.strokeStyle = "#7cf3ff";
-  for (let i = 0; i < RINGS; i++) {
-    const u = (t / speed + i / RINGS) % 1;
-    ctx.globalAlpha = Math.sin(u * Math.PI) * (0.3 + 0.6 * on);
-    ctx.lineWidth = 1 + on;
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y - u * top, rx - 0.5, ry - 0.3, 0, 0, Math.PI);
-    ctx.stroke();
-  }
-  // Chispas que suben con el viaje
-  if (on > 0.01) {
-    ctx.fillStyle = "#e6fdff";
-    for (let i = 0; i < 9; i++) {
-      const u = (t / 600 + i / 9) % 1;
-      ctx.globalAlpha = on * (1 - u);
-      ctx.fillRect(p.x - rx + 2 + ((i * 37) % (rx * 2 - 4)), p.y + 4 - u * (top + 4), 1.3, 1.3);
+function drawLiftDoor(ctx: Ctx, world: OfficeWorld, t: number) {
+  const { door, dir } = liftState(world, t);
+  const { h, frame: F } = LIFT_DOOR;
+  const busy = door > 0.01 || dir !== 0;
+  onLiftWall(ctx, (w) => {
+    const half = (w - 2 * F) / 2;
+    const leaf = half * (1 - door);
+    // Las hojas: acero cepillado, con su canto más oscuro donde se encuentran
+    for (const side of [0, 1]) {
+      if (leaf < 0.3) continue;
+      const x = side ? w - F - leaf : F;
+      const steel = ctx.createLinearGradient(x, 0, x + leaf, 0);
+      steel.addColorStop(0, side ? "#aeb9ca" : "#d9e0ea");
+      steel.addColorStop(0.5, "#e9eef5");
+      steel.addColorStop(1, side ? "#d9e0ea" : "#aeb9ca");
+      ctx.fillStyle = steel;
+      ctx.fillRect(x, -h, leaf, h);
+      // (un recuadro apenas marcado en cada hoja, y el canto)
+      if (leaf > 5) {
+        ctx.fillStyle = "rgba(120, 136, 164, 0.22)";
+        ctx.fillRect(x + 2, -h + 4, leaf - 4, 0.8);
+        ctx.fillRect(x + 2, -5, leaf - 4, 0.8);
+      }
+      ctx.fillStyle = "#7c899e";
+      ctx.fillRect(side ? x : x + leaf - 0.8, -h, 0.8, h);
     }
-  }
-  // Los reflejos del vidrio
-  ctx.globalAlpha = 0.16;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(p.x - rx + 3, p.y - top, 1.6, top + 4);
-  ctx.globalAlpha = 0.08;
-  ctx.fillRect(p.x - rx + 6.5, p.y - top, 0.9, top + 6);
-  ctx.fillRect(p.x + rx - 5, p.y - top, 1.2, top + 4);
-  ctx.restore();
-  // Los cantos del tubo
-  ctx.strokeStyle = "rgba(124, 243, 255, 0.5)";
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  ctx.moveTo(p.x - rx, p.y - top);
-  ctx.lineTo(p.x - rx, p.y);
-  ctx.moveTo(p.x + rx, p.y - top);
-  ctx.lineTo(p.x + rx, p.y);
-  ctx.stroke();
-
-  // La tapa, otra vez y por delante: todo lo que está de su boca para arriba
-  const r = art?.atlas.piezas.ascensor;
-  const size = pieceSize(art, "ascensor");
-  if (art && r && size) {
-    const x0 = p.x - size.w / 2;
-    const y0 = p.y + LIFT.below - size.h;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x0 - 1, y0 - 1, size.w + 2, p.y - top - y0 + 1);
-    ctx.ellipse(p.x, p.y - top, LIFT.capRx, LIFT.capRy, 0, 0, Math.PI);
-    ctx.clip();
-    ctx.drawImage(art.img, r.x, r.y, r.w, r.h, x0, y0, size.w, size.h);
-    ctx.restore();
-    // La baliza: gira despacio; en viaje, destella
-    const blink = on > 0.05 ? 0.5 + 0.5 * Math.sin(t / 90) : 0.35 + 0.25 * Math.sin(t / 800);
-    ctx.globalCompositeOperation = "lighter";
-    const top0 = y0 + size.h * 0.045;
-    const halo = ctx.createRadialGradient(p.x, top0, 0, p.x, top0, 9 + 5 * on);
-    halo.addColorStop(0, `rgba(255, 190, 70, ${0.7 * blink})`);
-    halo.addColorStop(1, "rgba(255, 190, 70, 0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(p.x, top0, 9 + 5 * on, 0, Math.PI * 2);
-    ctx.fill();
-    // El aro de la boca de la tapa se enciende con el viaje
-    if (on > 0.01) {
-      ctx.strokeStyle = "#7cf3ff";
-      ctx.globalAlpha = 0.8 * on;
-      ctx.lineWidth = 2;
+    // El marco: las jambas, el dintel y el umbral
+    ctx.fillStyle = "#8894a9";
+    ctx.fillRect(0, -h - 2, F, h + 2);
+    ctx.fillRect(w - F, -h - 2, F, h + 2);
+    ctx.fillStyle = "#aab4c5";
+    ctx.fillRect(0.8, -h - 2, 1, h + 2);
+    ctx.fillRect(w - F + 0.8, -h - 2, 1, h + 2);
+    ctx.fillStyle = "#6c788f";
+    ctx.fillRect(-1, -h - 11, w + 2, 10);
+    ctx.fillStyle = "#59647a";
+    ctx.fillRect(F, -1.2, w - 2 * F, 1.2);
+    // El indicador: una pantallita con la flecha (o el piso)
+    const cx = w / 2;
+    ctx.fillStyle = "#0f1726";
+    ctx.fillRect(cx - 8, -h - 9.5, 16, 7);
+    if (dir) {
+      // La flecha corre hacia donde va el ascensor
+      const run = ((t / 260) % 1) * 2 - 1;
+      ctx.fillStyle = "#ffb23e";
+      const y = -h - 6 + (dir < 0 ? run : -run) * 1.2;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y - top, LIFT.capRx - 1.5, LIFT.capRy - 0.8, 0, 0.15, Math.PI - 0.15);
-      ctx.stroke();
+      ctx.moveTo(cx - 3, y - dir * -1.6);
+      ctx.lineTo(cx + 3, y - dir * -1.6);
+      ctx.lineTo(cx, y - dir * 1.6 - dir * 0.4);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = busy ? "#5ef2a0" : "#3d4b63";
+      ctx.fillRect(cx - 1, -h - 8, 2, 4);
+      ctx.fillRect(cx - 2, -h - 7, 1, 1);
     }
-  }
-  ctx.restore();
-}
-
-/** El haz de luz del teletransportador mientras alguien llega o se va (translúcido: se ve al robot adentro). */
-function drawPortalBeam(ctx: Ctx, world: OfficeWorld, t: number) {
-  const on = portalActivity(world, t);
-  if (on <= 0.01) return;
-  const p = iso(portalOf(world).x, portalOf(world).y);
-  ctx.save();
-  const g = ctx.createLinearGradient(0, p.y - 70, 0, p.y);
-  g.addColorStop(0, "rgba(124, 243, 255, 0)");
-  g.addColorStop(1, `rgba(124, 243, 255, ${0.45 * on})`);
-  ctx.fillStyle = g;
-  ctx.fillRect(p.x - 10, p.y - 70, 20, 70);
-  // Chispas que suben
-  ctx.fillStyle = "#e6fdff";
-  for (let i = 0; i < 6; i++) {
-    const k = (t / 700 + i / 6) % 1;
-    ctx.globalAlpha = on * (1 - k);
-    ctx.fillRect(p.x - 8 + ((i * 37) % 16), p.y - 4 - k * 60, 1.4, 1.4);
-  }
-  ctx.restore();
-}
-
-/** La máquina de café holográfica, en el rincón de descanso (a la derecha del sofá). */
-function drawCoffee(ctx: Ctx, art: Art | null, at: Pt, t: number) {
-  const p = iso(at.x, at.y);
-  if (!piece(ctx, art, "cafetera", p.x - 12, p.y + 7 - 40)) {
-    isoBox(ctx, at.x - 0.35, at.y - 0.35, 0.7, 0.7, 26, "#3a4566", "#232c46", "#171d30");
-    // El frente (la cara de abajo a la izquierda): la pantallita holográfica con una taza, la ranura con su taza, una
-    // luz ámbar y una franja de luz
-    const front = iso(at.x - 0.35, at.y + 0.35);
-    ctx.save();
-    ctx.transform(1, 0.5, 0, 1, front.x, front.y - 26);
-    ctx.fillStyle = "rgba(62, 230, 240, 0.3)";
-    ctx.fillRect(1.5, 2.5, 8, 6);
-    ctx.fillStyle = "#3ee6f0";
-    ctx.fillRect(4, 4.5, 3, 2.5);
-    ctx.fillRect(7, 5, 1, 1.5);
-    ctx.fillStyle = "#0c111d";
-    ctx.fillRect(2, 12, 7, 8);
-    ctx.fillStyle = "#f4f1e6";
-    ctx.fillRect(4, 16, 3, 4);
-    ctx.fillStyle = "#6b4a2b";
-    ctx.fillRect(4, 16, 3, 0.8);
-    ctx.fillStyle = Math.floor(t / 900) % 2 ? "#f6a93b" : "#b06a12";
-    ctx.fillRect(9.2, 13, 1.3, 1.3);
-    ctx.fillStyle = "rgba(246, 169, 59, 0.55)";
-    ctx.fillRect(0, 23, 11.2, 0.8);
-    ctx.restore();
-  }
-  // El vapor de arriba: dos hilos que suben ondulando y se apagan
-  ctx.save();
-  ctx.strokeStyle = "rgba(230, 240, 255, 0.6)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 2; i++) {
-    const k = (t / 1500 + i * 0.5) % 1;
-    const x = p.x - 2 + i * 4;
-    const y = p.y - 31 - k * 12;
-    ctx.globalAlpha = 0.9 * (1 - k);
+    // La botonera, en la pared, a la derecha de la puerta: su botón se enciende cuando lo llaman
+    ctx.fillStyle = "#b4bdcc";
+    ctx.fillRect(w + 3, -27, 4.5, 9);
+    ctx.fillStyle = "#8894a9";
+    ctx.fillRect(w + 3, -27, 4.5, 1);
+    ctx.fillStyle = busy ? "#ffb23e" : "#5d6b84";
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + 3, y - 3, x, y - 6);
-    ctx.quadraticCurveTo(x - 3, y - 9, x, y - 12);
-    ctx.stroke();
-  }
-  ctx.restore();
+    ctx.arc(w + 5.25, -21.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  });
 }
 
 /**
- * Un cubo holográfico de color, con el centro de su base en (x, y): el de una tarea (cian), una devolución (naranja),
- * una tarea hecha (verde) o una rama (violeta). Se dibuja con código para poder darle cualquier color.
+ * Lo que se lleva de un lado a otro es una **carpeta**: del color de lo que es —una tarea (celeste), una devolución
+ * (naranja), una tarea hecha (verde), una rama (violeta), la orden (dorado), tu respuesta (blanca)—, con su pestaña,
+ * una hoja que asoma y su etiqueta. El paquete de la entrega es una caja de archivo, más grande; una nota o una
+ * herramienta, una carpetita. (x, y): el centro de su base.
  */
-/** El lado de un cubo según lo que es (el paquete de la entrega es más grande; una nota o una herramienta, más chicas). */
-const cubeSize = (kind: CarryKind) => (kind === "package" ? 6 : kind === "note" || kind === "chip" ? 3 : 4);
+/** Cuánto mide una carpeta según lo que es (1 = la de una tarea). */
+const folderSize = (kind: CarryKind) => (kind === "package" ? 1.5 : kind === "note" || kind === "chip" ? 0.72 : 1);
 
-/** Un cubo agarrado: (x, y) es su centro (`drawCube` lo pide por la base). */
-function heldCube(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
-  drawCube(ctx, x, y + cubeSize(kind), kind, t);
+/** Una carpeta agarrada: (x, y) es su centro (`drawFolder` la pide por la base). */
+function heldFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
+  drawFolder(ctx, x, y + 3.6 * folderSize(kind), kind, t);
 }
 
-function drawCube(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
+function drawFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
+  void t;
   const c = CARRY_COLOR[kind];
-  const s = cubeSize(kind) + Math.sin(t / 260) * 0.3;
+  const k = folderSize(kind);
+  const w = 9.5 * k;
+  const h = 6.8 * k;
+  const edge = "rgba(28, 40, 72, 0.5)";
   ctx.save();
-  ctx.globalAlpha *= 0.95;
-  // Brillo de fondo
+  ctx.translate(x, y);
+  ctx.lineWidth = 0.45;
+  // La tapa de atrás, con su pestaña (un poco más oscura que la de adelante)
   ctx.fillStyle = c;
-  ctx.globalAlpha *= 0.25;
   ctx.beginPath();
-  ctx.arc(x, y - s, s * 2, 0, Math.PI * 2);
+  ctx.moveTo(-w / 2, 0);
+  ctx.lineTo(-w / 2, -h - 1.6 * k);
+  ctx.lineTo(-w / 2 + w * 0.4, -h - 1.6 * k);
+  ctx.lineTo(-w / 2 + w * 0.5, -h - 0.2 * k);
+  ctx.lineTo(w / 2, -h - 0.2 * k);
+  ctx.lineTo(w / 2, 0);
+  ctx.closePath();
   ctx.fill();
-  ctx.globalAlpha /= 0.25;
-  // Las tres caras (arriba, izquierda, derecha), con sus bordes
-  const face = (pts: [number, number][], alpha: number) => {
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => (i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)));
-    ctx.closePath();
-    ctx.globalAlpha *= alpha;
-    ctx.fillStyle = c;
-    ctx.fill();
-    ctx.globalAlpha /= alpha;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 0.4;
-    ctx.stroke();
-  };
-  face([[0, -2 * s], [s, -1.5 * s], [0, -s], [-s, -1.5 * s]], 0.9);
-  face([[-s, -1.5 * s], [0, -s], [0, 0], [-s, -0.5 * s]], 0.6);
-  face([[s, -1.5 * s], [0, -s], [0, 0], [s, -0.5 * s]], 0.4);
+  ctx.fillStyle = "rgba(20, 30, 60, 0.22)";
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  // La hoja que asoma
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-w / 2 + 1.1 * k, -h + 0.5 * k, w - 2.2 * k, h - 1.4 * k);
+  // La tapa de adelante
+  ctx.fillStyle = c;
+  ctx.beginPath();
+  ctx.rect(-w / 2, -h + 1.9 * k, w, h - 1.9 * k);
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  // La etiqueta
+  ctx.fillStyle = kind === "answer" ? "rgba(47, 111, 237, 0.75)" : "rgba(255, 255, 255, 0.9)";
+  ctx.fillRect(-w / 2 + 1.3 * k, -h + 3.3 * k, w * 0.46, 1.1 * k);
+  // (el paquete de la entrega: una caja de archivo, con su segunda etiqueta)
+  if (kind === "package") ctx.fillRect(-w / 2 + 1.3 * k, -h + 5.2 * k, w * 0.3, 1 * k);
   ctx.restore();
-}
-
-/** Personaje sin arte, con la base en (0, 0) y en "píxeles" chicos (se dibuja al doble). */
-function drawPerson(ctx: Ctx, a: Actor, look: ReturnType<typeof looksOf>, t: number, seated: boolean) {
-  const px = (x: number, y: number, w: number, h: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  };
-  const back = a.facing === "back";
-  if (!seated) {
-    const step = a.path.length ? Math.floor(a.walkPhase / 140) % 2 : 0;
-    px(-3, -4 + (step ? -1 : 0), 2, 4 + (step ? 1 : 0), "#2a3142");
-    px(1, -4 + (step ? 0 : -1), 2, 4 + (step ? 0 : 1), "#2a3142");
-  }
-  px(-4, -10, 8, 6, look.body);
-  const typing = a.state === "work" && seated ? Math.floor(t / 120) % 2 : 0;
-  const armUp = a.asking > 0 || a.state === "party";
-  px(-6, -10 + (typing ? 1 : 0), 2, 5, look.body);
-  if (armUp) {
-    px(4, -17, 2, 7, look.body);
-    px(4, -18, 2, 2, look.skin);
-  } else px(4, -10 + (typing ? 0 : 1), 2, 5, look.body);
-  if (back) px(-3, -16, 6, 6, look.hair);
-  else {
-    px(-3, -16, 6, 6, look.skin);
-    px(-3, -17, 6, 2, look.hair);
-    px(-2, -13, a.state === "sleep" ? 2 : 1, 1, "#14161b");
-    px(1, -13, a.state === "sleep" ? 2 : 1, 1, "#14161b");
-  }
-  if (a.carrying) px(4, -9, 5, 4, "#f6c945");
 }
 
 /** El dron de la oficina: da vueltas por arriba y, mientras corre una verificación, se queda sobre el rack. */
-function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
+function drawDrone(ctx: Ctx, world: OfficeWorld, t: number) {
+  const light = LIGHT;
+  if (!light) return;
   const { gx, gy, rack } = world.room;
   const busy = world.rack.state === "busy";
   const trip = world.drone;
@@ -2946,7 +3163,7 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
     at = { x: rack.x + (gx / 2 - rack.x) * r + Math.cos(ang) * (gx / 3) * r, y: rack.y + (gy / 2 - rack.y) * r + Math.sin(ang) * (gy / 3) * r };
     z = 85 - 15 * k;
   }
-  // De viaje: va del rack al puesto con el cubo colgando y baja al llegar
+  // De viaje: va del rack al puesto con la carpeta colgando y baja al llegar
   if (trip) {
     const k = Math.min(1, (t - trip.start) / trip.ms);
     const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -2955,16 +3172,16 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
   }
   const p = iso(at.x, at.y);
   if (trip) {
-    ctx.strokeStyle = "rgba(124, 243, 255, 0.5)";
+    ctx.strokeStyle = "rgba(90, 110, 150, 0.7)";
     ctx.lineWidth = 0.5;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y - z);
     ctx.lineTo(p.x, p.y - z + 9);
     ctx.stroke();
-    if (trip.carry) drawCube(ctx, p.x, p.y - z + 16, trip.carry, t);
+    if (trip.carry) drawFolder(ctx, p.x, p.y - z + 16, trip.carry, t);
     else {
-      // Sin cubo: va a escanear (un haz de luz hacia abajo)
-      ctx.fillStyle = "rgba(124, 243, 255, 0.18)";
+      // Sin carpeta: va a escanear (un haz de luz hacia abajo)
+      ctx.fillStyle = "rgba(47, 111, 237, 0.16)";
       ctx.beginPath();
       ctx.moveTo(p.x - 2, p.y - z + 2);
       ctx.lineTo(p.x + 2, p.y - z + 2);
@@ -2974,18 +3191,14 @@ function drawDrone(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
       ctx.fill();
     }
   }
-  ellipse(ctx, p.x, p.y, 5, 2.5, "rgba(0,0,0,0.2)");
-  if (!piece(ctx, art, "dron", p.x - 8, p.y - z - 6)) {
-    ctx.fillStyle = "#3a4766";
-    ctx.fillRect(p.x - 6, p.y - z - 3, 12, 4);
-    ctx.fillStyle = "#3ee6f0";
-    ctx.fillRect(p.x - 1, p.y - z + 1, 2, 2);
-  }
+  // De cuatro hélices, con su sombra en el piso (más chica cuanto más alto vuela)
+  softShadow(ctx, p.x, p.y, 7 - z / 40, 3.5 - z / 80, 0.16);
+  lightPiece(ctx, light, "dron", p.x, p.y - z);
 }
 
 // ── Textos (a la resolución del lienzo) ─────────────────────────────────────────────────────────────────────────
 
-function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: number, t: number, compact?: boolean) {
+function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: number, t: number, compact?: boolean, vos: VosLook | null = null) {
   const at = (p: Pt, dy = 0) => ({ x: view.ox + p.x * view.s, y: view.oy + (p.y + dy) * view.s });
   const fs = Math.max(10, Math.min(18, cw / 95));
   ctx.textAlign = "center";
@@ -3003,7 +3216,21 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
       pill(ctx, n.text, q.x, q.y, fs * 0.9, "rgba(40, 20, 6, 0.85)", TONE_COLOR[n.tone]);
       ctx.restore();
     }
-  // Sin nombres en el piso: quién es cada uno se ve tocando su robot (la ficha)
+  // La visita de otra oficina: de dónde viene, sobre su cabeza
+  if (world.visit) {
+    const sitting = (world.visit.stage === "seated" || world.visit.stage === "answered") && !world.visit.path.length;
+    const q = at(iso(world.visit.x, world.visit.y), sitting ? -44 : -52);
+    pill(ctx, world.visit.from, q.x, q.y, fs * 0.85, "rgba(255, 255, 255, 0.94)", world.visit.hue === null ? "#2f6fed" : `rgb(${hueRgb(world.visit.hue)})`);
+    // Lo que dice (lo que vino a pedir, el agradecimiento), arriba de su nombre
+    const said = world.visit.say;
+    if (said && said.until > world.t && !compact) pill(ctx, said.text, q.x, q.y - fs * 1.7, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
+  }
+  // Lo que dice Vos (en la reunión con la visita)
+  if (world.boss.say && world.boss.say.until > world.t && !compact && bossVisible(world)) {
+    const q = at(iso(world.boss.x, world.boss.y), -58);
+    pill(ctx, world.boss.say.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[world.boss.say.tone]);
+  }
+  // Sin nombres en el piso: quién es cada uno se ve tocándolo (la ficha)
   for (const a of world.actors) {
     const head = at(iso(a.x, a.y), -54);
     if (a.bubble || a.away) continue;
@@ -3017,7 +3244,7 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
       ctx.fillText("z z", icon.x, icon.y - ((t / 400) % 3) * view.s * 2);
     }
   }
-  // El nombre de la carta que acaba de usar un robot, debajo de ella
+  // El nombre de la carta que acaba de usar un agente, debajo de ella
   for (const a of world.actors) {
     const c = a.cardFx;
     if (!c || a.away || t < c.t || t - c.t >= CARD_FX_MS) continue;
@@ -3032,6 +3259,14 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
     if (!a.bubble || a.away) continue;
     const head = at(iso(a.x, a.y), -54);
     bubble(ctx, head.x, head.y, a.bubble.text, a.bubble.tone, fs, cw, t - (a.bubble.from ?? t - 10_000), compact);
+  }
+  // El cartel de Vos (con varias oficinas): de qué oficina es, con su color. Es el mismo que lleva en el edificio
+  const b = world.boss;
+  const reading = Boolean(b.reading && b.reading.until > t && b.busy);
+  if (vos?.label && vos.hue !== null && !compact && !reading && bossVisible(world)) {
+    const seated = Boolean(b.lounge?.seated && !b.path.length);
+    const q = at(iso(b.x, b.y), seated ? -40 : -56);
+    pill(ctx, vos.label.length > 24 ? `${vos.label.slice(0, 23)}…` : vos.label, q.x, q.y, fs * 0.8, "rgba(2, 6, 12, 0.86)", `rgb(${hueRgb(vos.hue)})`);
   }
   // Vos leyendo una tarjeta del pizarrón: globito con el texto «cargando» (como un esqueleto que brilla)
   const rd = world.boss.reading;
@@ -3074,7 +3309,7 @@ const FX_MS = 3200;
 /**
  * Los carteles de la oficina (a la resolución del lienzo): la plaquita con la herramienta de cada puesto (F6, F11),
  * las consultas pegadas en tu puerta y el cartel de la aprobación (F10, F16), el reloj de quien espera cupo, los
- * carteles del pizarrón (F4, F15), la entrega en la ventana (F17) y el título de la orden sobre la mesa (F1, F9).
+ * carteles del pizarrón (F4, F15), la entrega en la ventana (F17) y el título de la orden sobre el archivador (F1, F9).
  */
 function drawSigns(ctx: Ctx, world: OfficeWorld, at: (p: Pt, dy?: number) => Pt, fs: number, t: number) {
   // La plaquita de la herramienta: solo aparece sobre el puesto mientras la herramienta cambia o tiene un problema (sin
@@ -3158,7 +3393,7 @@ function drawSigns(ctx: Ctx, world: OfficeWorld, at: (p: Pt, dy?: number) => Pt,
     pill(ctx, world.delivered.text, q.x + fs * 4, q.y, fs * 0.85, "rgba(30, 16, 50, 0.92)", "#d9c4ff");
   }
 
-  // Sobre la mesa: el título de la orden al dejarla, o la pregunta de un arbitraje
+  // Sobre el archivador: el título de la orden al dejarla, o la pregunta de un arbitraje
   if (world.table.title && world.table.titleUntil > t) {
     const b = world.room.furniture.find((f) => f.kind === "mesa")?.box;
     if (b) {
@@ -3210,7 +3445,7 @@ function pixelRect(ctx: Ctx, x: number, y: number, w: number, h: number, n: numb
   ctx.closePath();
 }
 
-/** El cartelito «?» o «!» sobre un robot: un bloque pixelado con brillo, como el aviso de un juego. */
+/** El cartelito «?» o «!» sobre un agente: un bloque pixelado con brillo, como el aviso de un juego. */
 function bubbleIcon(ctx: Ctx, x: number, y: number, size: number, s: string, color: string) {
   const w = Math.round(size * 1.5);
   const n = Math.max(2, Math.round(size * 0.22));
@@ -3235,7 +3470,7 @@ function bubbleIcon(ctx: Ctx, x: number, y: number, size: number, s: string, col
 }
 
 /**
- * El globito de lo que dice un robot, como el cuadro de diálogo de un juego: vidrio oscuro con esquinas en escalón,
+ * El globito de lo que dice un agente, como el cuadro de diálogo de un juego: vidrio oscuro con esquinas en escalón,
  * borde y brillo del color del tono, un ícono, la colita en escalones de píxeles, el texto que se escribe letra por
  * letra (`age`: hace cuánto lo empezó a decir) y la flechita ▼ que titila cuando terminó.
  */
@@ -3272,7 +3507,7 @@ function bubble(ctx: Ctx, x: number, y: number, s: string, tone: Tone, size: num
   pixelRect(ctx, bx, by, w, h, n);
   ctx.fill();
   ctx.shadowBlur = 0;
-  // La colita, en escalones de píxeles, apuntando al robot
+  // La colita, en escalones de píxeles, apuntando al agente
   const tx = Math.round(Math.max(bx + n * 2, Math.min(bx + w - n * 5, x - n * 1.5)));
   ctx.fillStyle = color;
   ctx.fillRect(tx, by + h, n * 3, n);
@@ -3316,7 +3551,7 @@ function bubble(ctx: Ctx, x: number, y: number, s: string, tone: Tone, size: num
 }
 
 /**
- * El globito de Vos leyendo una tarjeta: el mismo cuadro de diálogo de los robots, con la tarea arriba y tres
+ * El globito de Vos leyendo una tarjeta: el mismo cuadro de diálogo de los agentes, con la tarea arriba y tres
  * renglones «esqueleto» (barras grises con un brillo que las recorre, como texto que se está cargando).
  */
 function readingBubble(ctx: Ctx, x: number, y: number, task: string, tone: Tone, size: number, cw: number, t: number, until: number) {
@@ -3442,12 +3677,12 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 
 // ── Tocar ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Qué hay en el punto `cx, cy` del lienzo (en sus píxeles): un robot, su puesto, la puerta, el pizarrón, una pantalla… */
+/** Qué hay en el punto `cx, cy` del lienzo (en sus píxeles): un agente, su puesto, la puerta, el pizarrón, una pantalla… */
 export function hitOffice(world: OfficeWorld, cw: number, ch: number, cx: number, cy: number): Hit | null {
   const view = viewFor(world, cw, ch);
   const X = (cx - view.ox) / view.s;
   const Y = (cy - view.oy) / view.s;
-  // El informe final (la hoja y su cartel flotan alto sobre la mesa, por delante de lo que haya atrás): gana el toque
+  // El informe final (la hoja y su cartel flotan alto sobre el archivador, por delante de lo que haya atrás): gana el toque
   const mesa = world.table.report ? world.room.furniture.find((f) => f.kind === "mesa") : undefined;
   if (mesa) {
     const { cx: tx, bottom } = anchor(mesa.box.x, mesa.box.y, mesa.box.w, mesa.box.h);
@@ -3456,7 +3691,7 @@ export function hitOffice(world: OfficeWorld, cw: number, ch: number, cx: number
     const sign = Math.abs(X - tx) <= 110 / view.s && Math.abs(Y - (bottom - stack - 30)) <= 16 / view.s;
     if (sheet || sign) return { kind: "table" };
   }
-  // Los robots, el de más adelante primero
+  // Los agentes, el de más adelante primero
   const actors = world.actors.filter((a) => !a.away).sort((a, b) => b.x + b.y - (a.x + a.y));
   for (const a of actors) {
     const p = iso(a.x, a.y);
@@ -3474,15 +3709,15 @@ export function hitOffice(world: OfficeWorld, cw: number, ch: number, cx: number
     // El avance por zona y el cartel de noticias abren el pizarrón de toda la sesión (con su diario)
     if (it.kind === "progress" || it.kind === "ticker") return { kind: "board" };
   }
-  // El puesto (sus paneles y su consola en el piso): la consola de su dueño. El robot se mira antes: tocarlo a él,
-  // aunque esté parado delante de sus paneles, abre su ficha
+  // El puesto (el escritorio y sus monitores): la consola de su dueño. El agente se mira antes: tocarlo a él,
+  // aunque esté parado delante de su escritorio, abre su ficha
   for (let i = 0; i < world.desks.length; i++) {
     const d = world.desks[i];
     const { cx: dx, bottom } = anchor(d.x, d.y, 2, 2);
     const owner = world.actors.find((a) => a.desk === i && !a.away);
     if (owner && X >= dx - 30 && X <= dx + 30 && Y >= bottom - 54 && Y <= bottom) return { kind: "desk", key: owner.key };
   }
-  // Vos (cuando está) y la mesa holográfica
+  // Vos (cuando está) y el archivador
   if (bossVisible(world)) {
     const p = iso(world.boss.x, world.boss.y);
     if (X >= p.x - 11 && X <= p.x + 11 && Y >= p.y - 50 && Y <= p.y + 4) return { kind: "boss" };
@@ -3490,8 +3725,8 @@ export function hitOffice(world: OfficeWorld, cw: number, ch: number, cx: number
   const table = world.room.furniture.find((f) => f.kind === "mesa");
   if (table) {
     const { cx: tx, bottom } = anchor(table.box.x, table.box.y, table.box.w, table.box.h);
-    // Con el informe, la hoja flota arriba del mapa del código y el cartel «Informe final · tocá para leer» todavía
-    // más arriba (`drawTable`, `drawLabels`): los dos tienen que abrirlo, no solo la mesa. El cartel se mide en
+    // Con el informe, la hoja flota alto sobre el archivador y el cartel «Informe final · tocá para leer» todavía
+    // más arriba (`drawTable`, `drawLabels`): los dos tienen que abrirlo, no solo el archivador. El cartel se mide en
     // píxeles de pantalla (no escala con la vista), por eso el margen va dividido por `view.s`.
     let top = bottom - Math.max(70, tableStack(world));
     let half = MAP_SPAN / 2 + 2;

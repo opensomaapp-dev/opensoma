@@ -3,7 +3,8 @@
 If you have opensoma on several PCs (for example, an office with several floors), each PC can **watch** the others'
 sessions: on opensoma's **Inicio** (Home) they appear in **Otros pisos** (Other floors), and in the **Oficina** (Office)
 you can switch to another PC's office with the **Piso** (Floor) selector. From another PC **you only watch**:
-approving, answering or chatting is done on that PC or from the phone.
+approving, answering or chatting is done on that PC or from the phone (from **Pisos**, Floors, you can approve, request
+changes, stop and resume).
 
 The PCs are joined by your **opensoma account**: you sign in with **the same email** on each one. Everything goes
 through the opensoma bridge published on Cloudflare: **nothing local has to be started**.
@@ -96,6 +97,10 @@ npm run deploy
 When it finishes it shows the address: `https://opensoma-puente.opensoma-app.workers.dev`. It does not change, and the
 phones that were already linked stay linked.
 
+> **It has to be published again with this opensoma version.** The bridge holds the organizations (several people,
+> each with their own account), the notices between PCs that the board changed, and the passing of encrypted
+> requests. With the old bridge, what was there before keeps working, but those do not.
+
 **Check:** open in the browser
 
 ```
@@ -134,11 +139,218 @@ With opensoma open on at least two PCs that already signed in with your account:
 | Where | What you have to see |
 |---|---|
 | opensoma's **Inicio** → **Otros pisos** | The other PCs with their name and status (**En línea** (Online), **N trabajando** (N working) or **Sin conexión**), and below, the sessions that are working with their progress |
+| A project → **Pisos** (Floors, in the menu) | **Este proyecto en todas tus PCs** (This project on all your PCs): how many have it, each one's sessions in progress, what awaits approval, the tasks and the 30-day consumption, added up and per PC |
 | **Oficina** → **Piso** selector (top left) | «Piso: esta PC» (Floor: this PC) and one option per other PC. When you choose one, **Solo mirar** (Watch only) appears; if that PC has several projects, a second selector to choose which |
-| **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · solo mira** (another PC · watch only). It can be unlinked right there |
+| **Configuración → Mobile → Celulares y PCs vinculados** (Linked phones and PCs; on the watched PC) | The PC that watches it, as **otra PC · de tu cuenta** (another PC · of your account; or whose it is, if it belongs to another person of the organization), and whether the link is **encrypted**. It can be unlinked right there |
 
 Click a session in **Otros pisos**: it opens in that PC's Office (you need at least one project on this PC to open the
 Office).
+
+### The same project on several PCs (Pisos)
+
+If you cloned **the same repository** on more than one PC, opensoma recognises it as a single project (by its remote
+repository's address; the folder may have a different name on each). Open the project and go to **Pisos** (Floors):
+
+- At the top, the sum of every PC: how many have the project, sessions in progress, tasks and consumption.
+- One block per PC, with its sessions, what is waiting for a person and what it consumed. Click a session of another
+  PC to watch it in the Office.
+- Below, the PCs of the account that do not have this project.
+
+If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
+recognise it on another. And if a PC says it has an earlier opensoma version, update it.
+
+**The building.** At the top of **Pisos** the project is shown as a building: each PC is a floor (this one is 1). Each
+floor has its team's agents: the ones working float in front of their screen, the rest are resting. If a floor pulses
+in amber, it is waiting for a person; if it is dark, that PC is not connected. On the side you see its session, how far
+it got and which project task it has taken. Click a floor to enter its session. The ground floor is the project board.
+
+**Split the work between the PCs.** In **Pisos**, the **El trabajo del proyecto** (The project's work) section is a
+board every PC with this repository sees. Create the big tasks there (one per part of the project). Before starting
+one, press **Tomar** (Take): it stays under that PC and the others see it "in progress", so nobody does the same. When
+done, **Terminar** (Finish). If two PCs take it at the same time, the first wins and the other gets the notice.
+When a PC changes something, the others see it right away (it tells them through the bridge); otherwise, within 30
+seconds.
+
+**Offline.** You see the last copy and **you can keep going**: what you change is saved on that PC, the task shows
+"Sin subir" (Not uploaded), and it uploads by itself when the connection is back. If meanwhile another PC did the
+opposite (took the same task), your change does not go in and the board tells you. The only thing that needs a
+connection is **launching a session** from a task.
+
+**Order the work: what depends on what.** When creating a task (or with the pencil, to edit it) you can say **which
+ones it depends on**, **which PC it belongs to** and **what it delivers**. A task that depends on another shows "Espera
+a P-1" (Waiting for P-1) and cannot be taken until that one finishes; one assigned to another PC shows "Le toca a …"
+and only that PC takes it. This way you lay out the project plan once and each PC sees what it can start now and what
+is holding whom.
+
+**Have a team propose the plan.** For a big request, install the **programa** pack and launch a session with that
+team and your request. It builds nothing: it splits the request into fronts, with their dependencies and what each
+delivers. When it finishes, **Pisos → El trabajo del proyecto** shows "El equipo propone N frentes" (The team proposes
+N fronts): look at them and press **Sumar al tablero** (Add to the board; they all enter together and the other PCs
+see them) or **Descartar** (Discard). Then assign each to a PC if you want, and each PC launches its session from its
+own.
+
+**Launch a session from a task.** On the task, press **Lanzar sesión** (Launch session): Sesiones opens with the task
+already chosen. If you don't write an order, the order is the task. The session starts on its own from the latest
+main branch of the repository, that is, from what the other PCs already delivered: there is no need to switch
+branches or pull anything first. On launch, this PC takes the task, and when the
+session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and
+the branch where the work is. If there is no connection at that moment, the session says so and you finish it from
+Pisos. This is done on the PC, not from the phone.
+
+**Join everything.** When there are finished fronts, **Pisos** shows the **Integración** (Integration) section: the
+list of fronts in the order they are joined and, for each, whether its branch is available. For another PC's work to
+get in, that PC must **publish** its session. Press **Integrar** (Integrate): opensoma joins the branches into a new
+branch, without touching the project folder, and leaves it as a finished session. From there launch a testing or
+delivery session that starts from it to verify everything together. If two fronts conflict, nothing is left half-done:
+the board gets a task for the PC that did that front, with the conflicting files; once it is resolved (with a session launched from
+that task, starting from its own session), integrate again.
+
+**Contracts between fronts.** If "what it delivers" names a project file (for example `specs/turnos/api.md`), that
+file is the front's contract. The fronts that depend on it show "Must honor: …" and their session is told not to
+change it. When integrating, opensoma reports whether a contract is missing, empty, or whether the front using it
+worked without it, changed it or had another version.
+
+**Integrating again without losing what was verified.** If you already integrated and a session fixed something while
+verifying, in **Start from** pick that session (or the previous integration) instead of the main branch: the new
+fronts are added on top.
+
+**Directing another PC's session.** In **Pisos**, each session of another PC has its buttons: **Aprobar** (Approve)
+and **Pedir cambios** (Request changes) if it awaits approval, **Detener** (Stop) if it is working, **Retomar**
+(Resume) if it stopped. The session records who did it and from which PC. Nothing else can be done remotely: not
+chatting, changing the team or deleting.
+
+**Working with more people (the organization).** If each person has their own opensoma account, in **Pisos →
+Trabajar con más personas** (Work with more people) create the organization and add the others by email, each with a
+permission:
+
+| Permission | What they can do on the others' PCs |
+|---|---|
+| **Mirar** (View) | See their sessions |
+| **Lanzar y detener** (Launch and stop) | Also resume, stop and unblock sessions, and launch orders on them |
+| **Aprobar** (Approve) | Also approve, request changes and answer the team's questions |
+| **Administrar** (Manage) | Also add and remove people, and change permissions |
+
+When that person signs in with their email on their PC, they see the organization's PCs as floors. The PCs of your
+own account can always do everything. If you remove someone, they stop seeing and directing (it takes up to a
+minute).
+
+**Whether the project will make it and where it is stuck.** In **Pisos → Marcha del proyecto** (Project progress)
+you see how many fronts are done, at what pace they are being finished and, at that pace, when the last one
+finishes. With the pencil you set the project's **target date**: every PC sees it and the section says whether it
+will make it or how many days later it ends. Next to it, **Para mirar** (Worth a look) gathers the fronts to
+review: out of quota, waiting for a person (an approval or a question on another PC), with the cap reached, more
+than a day in progress, or ready for two days without anyone taking them. **Ver** (View) opens the health of each
+front (how long it worked, how long it was paused, how many rounds the reviewer asked for) and the **timeline** of
+what has been happening on all the PCs. Everything comes from the board: it shows even if the other PCs are off,
+and on the phone too (**Pisos**).
+
+**If two offices are about to step on each other.** The same section shows the **clashes between fronts**: fronts
+that have not been merged yet and changed the same file, or where one changed something the other uses. You see it
+before integrating, so those offices can agree. Each session reports what it touched when it finishes, stops or is
+left waiting; a session that is working without stopping does not show yet. When the fronts are integrated without
+clashing, the warning goes away.
+
+**When one office needs something from another.** In **Pisos → Pedidos entre oficinas** (Requests between
+offices) you write what you need (a fact, a file, a decision: anything), which office and, if a session on this PC is
+held by an agent's question, you pick that question. The other office sees it in the same place and can **answer**
+it (with the project files where it is, when it applies) or press **Todavía no está** (Not ready yet) and choose
+which front will deliver it: the request waits and **is answered by itself when that front finishes**. When the
+answer arrives, the agent's question is answered by itself and the session carries on; it is written to the project
+memory, to the task and to the timeline. In the Office you see it: You takes the request, the workstation says who it
+is waiting for and where the answer came from.
+
+You can also ask **from the game**: in the Office, the **Pedidos entre oficinas** button; and if you entered another
+PC's office, **Pedirle algo a esta oficina**. In the building, when a request is answered, that office's person
+crosses floors through the lift with the folder, hands it over and comes back. With **Esta oficina contesta sola lo que
+ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
+what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; what it
+does not know is left for you, and the answer says nobody reviewed it. From the **phone** you do the same without
+going back to the PC: you get a notification when an agent asks, when another office asks you for something and when
+what you asked for arrives; on the agent's question you press **Pedírselo a otra oficina**; and in Pisos you see the
+requests and can ask, answer, put on hold, withdraw and turn "answers by itself" on or off. For the notifications to
+arrive, opensoma has to be open with that project on the PC.
+
+**The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
+is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it
+took, how much time was worked and how much was paused, how many sessions ran, how many tokens were used and what
+share went into repeated work; and the same by PC, by tool and by front. **Copy summary** gives it to you as text
+to paste into a report. It counts the sessions launched from a front: a loose session stays in its PC's usage. A
+front's time is counted for the PC that holds it or finished it.
+
+**How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
+from the fronts used, adding up all PCs: per PC, per front and per tool. It is measured **in tokens**, because that
+is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool
+gave it (with monthly paid plans it is an equivalent, not what you pay). A tool that does not report tokens (Kiro)
+shows as "does not report tokens": its work is not in the count. With the pencil you set a **cap** on a PC; a
+front's cap is set when editing it. Both are written in millions of tokens. With the cap reached no more sessions
+are launched for that front (or from that PC), and the running one stops before its next step. Below,
+**Eficiencia** (Efficiency) says how many tokens a finished front costs on average, how much went into **repeated
+work** (steps where a role went back to a task it had already worked on: the reviewer sent it back, the tests failed
+or the tool failed) and, per role, how much each tool uses per step and how many of its steps were repeats.
+
+**If a PC runs out of quota.** When a session is left waiting for its tools' quota to renew, its task says so on
+the board ("out of quota until 18:00") and **Pasar a otra PC…** (Move to another PC…) appears: the task is released
+and assigned to the PC you choose. On that PC you launch a new session; if you published the previous one, it can
+start from it. To choose well, each floor says which tools it has **out of quota** and until when, and in **Para
+mirar** (Worth a look) the stopped front shows **Con cupo ahora** (With quota now): the PCs that are on and have
+quota for that tool. In the **Pasar a otra PC…** list, the ones that have none either show as "también sin cupo"
+(also out of quota). The quota of a PC that is off is not known.
+
+**What each PC learns.** In a project worked across several PCs, the project memory is shared by itself: what one
+PC's team notes (how it builds, a pitfall of the environment) reaches the others when their next session starts. In
+**Memoria** (Memory), each note says which PC it came from. If you remove a note, it is removed on all of them.
+
+**Who did what.** In **Pisos → Auditoría → Ver** (Audit → View) is the list: who launched, approved, requested
+changes or stopped each session of this PC, who changed the project board (from all PCs) and who integrated.
+**Bajar como planilla** (Download as spreadsheet) saves all of it.
+
+**Continue on one PC what another did.** On the finished session, **Publicar para otras PCs** (Publish for other
+PCs); on the other PC, Sessions → **Sesiones de otras PCs** → **Traer y partir de esta**. The details are in
+[Chained sessions](../features/chained-sessions.md#start-from-a-session-of-another-pc).
+
+Also, each session's activity says **who** did each thing (launching it, approving, requesting changes, stopping
+it) and from where: the PC, the phone or another PC.
+
+### The project's building (in the Office)
+
+When the project is on two or more PCs, the **Oficina** (Office) screen starts by showing a building: each PC is an
+office, with its team inside. Yours is lit; the others are darker. Those waiting for a person pulse amber and those
+not connected stay dark.
+
+- **Hover an office** to see whose it is, how many are working and which front it has.
+- **Click an office** to go in: yours is your usual Office; another PC's can be watched.
+- **The project's fronts are on the ground floor**, one folder each (if there are many they are stacked, with the ones that can start on top). The lit ones can start: click one and press
+  **Lanzar sesión** (Launch session; if you have more than one team, choose which). You will see your PC's person come
+  down in the elevator, pick up the folder and take it up to its floor; when it arrives, you enter your office on your
+  own with the session already working. The dark ones wait for another front. With **Con más detalle…** (With more
+  detail…) you write the order before launching.
+- **Edificio** (Building, at the top) goes back to the building from any office.
+
+### On the phone
+
+In the app, **Más → Pisos** (More → Floors): the project as a building, with one floor for each PC linked to the
+phone that has the same project. Each floor shows its team (lit up when working), its session and the project tasks
+it took; the one that pulses is waiting for you. The ground floor is the project board: how many tasks there are,
+what is in progress and what can be started. Tap a floor to switch to that PC. From the phone the board is viewed;
+tasks are taken and launched from the PC.
+
+If the project is on two or more PCs, **the game's building** appears at the very top, the same one as in the PC's
+Office: each PC is an office with its team inside and its name on top, and the project's fronts are on the pavement
+as folders. Tap an office to switch to that PC (if it is the one you are already watching, it opens its Office) and tap
+a folder to see that front. One finger moves it and two zoom.
+
+### Encryption
+
+What the phone (or another PC) asks a PC, and what it answers, is **end-to-end encrypted**: the bridge carries it
+without being able to read it. There is nothing to do: it turns on by itself.
+
+- When linking the phone **with the QR code**, the link shows "cifrado · comprobado" (encrypted · verified).
+- When linking it **through the account** (or between PCs), it shows "cifrado · código 123 456" (encrypted · code).
+  That code appears on both ends (in opensoma, in **Configuración → Mobile → Celulares y PCs vinculados**; on the
+  phone, in the PC list): if it is the same, nobody swapped the keys on the way.
+- A phone with the previous app shows "sin cifrar" (not encrypted) and keeps working; it becomes encrypted by itself
+  when you update the app.
+- The notifications that reach the phone (the title and a short text) are not encrypted.
 
 > «Otros pisos» refreshes on its own every minute (every 20 seconds if a session is working). If you just signed in on
 > another PC and it does not appear, wait a minute or open Home again.
@@ -150,10 +362,13 @@ Office).
 1. Before: opensoma open and with the account signed in on all the PCs (part 2), and a project on each one.
 2. On **PC 2**: launch a session (Sesiones → Nueva sesión, Sessions → New session) with a short order.
 3. On **PC 1**: show **Inicio → Otros pisos**: PC 2 appears with «1 trabajando» and the session's progress.
-4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the robots working, the whiteboard, the
+4. Click the session: PC 2's **Office** opens with **Solo mirar**. You see the agents working, the whiteboard, the
    screens and, at the end, the end of level.
-5. To show that it «only watches»: on PC 1 «Cómo seguir» (How to continue), the actions, the chat and «Nueva sesión»
-   do not appear; if PC 2's session waits for an approval, it is approved on PC 2 or from the phone.
+5. In another floor's Office you watch: «Cómo seguir» (How to continue), the actions, the chat and «Nueva sesión» do
+   not appear. To approve PC 2's session from PC 1: **Pisos → Aprobar** on that session. It can also be approved on
+   PC 2 or from the phone.
+6. To show the split work: in **Pisos**, create two tasks, take one on each PC and watch the building and the board
+   change on the other one without touching anything.
 
 > To practice the demo without spending on the AI tools: in the Office, **Demo** shows an invented team (only on your
 > own PC: the demo is not watched from another floor).
@@ -164,7 +379,9 @@ Office).
 
 | What you want | Where |
 |---|---|
-| That a PC stops watching another | On the watched PC: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** (Unlink) on the «otra PC · solo mira» row |
+| That a PC stops watching another | On the watched PC: **Configuración → Mobile → Celulares y PCs vinculados** → **Desvincular** (Unlink) on that PC's row |
+| Remove a person from the organization | **Pisos → the organization** → the bin on their row (it needs the manage permission) |
+| Leave an organization | **Pisos → the organization** → the bin on your row |
 | Take a PC out of your account | On that PC: **Configuración → Mobile → Tu cuenta de opensoma → Cerrar sesión** (Sign out; it stops watching and being watched) |
 
 ---
@@ -182,7 +399,13 @@ Office).
 | **«El código venció»** (The code expired) / **«Código incorrecto»** (Wrong code) | Ask for a new one and use the last |
 | The account signs in but **Otros pisos** says «Ninguna vinculada» (None linked) | The other PC did not sign in with the **same** email, or has opensoma closed. Wait a minute (it refreshes on its own) |
 | The other PC appears **Sin conexión** | opensoma is closed on that PC, the PC went to sleep or has no internet |
-| The PC appears but says **«Desde otra PC solo se puede mirar»** (From another PC you can only watch) when touching something | It is expected: from another floor you do not approve, answer or chat |
+| When approving or stopping a session on another PC: **«hace falta el permiso «aprobar»»** (the "aprobar" permission is needed; or «lanzar») | Your permission in the organization is not enough: ask whoever manages it to change it in **Pisos → the organization** |
+| **«Desde otra PC solo se puede mirar»** (From another PC you can only watch) | That PC or the bridge has an earlier version: update opensoma on both PCs and publish the bridge (part 1.4). Unlink that PC on the other one and go into Pisos again |
+| **«Este vínculo va cifrado: actualizá la app»** (This link is encrypted: update the app) on the phone | The PC already encrypts and the app is older: update it. If it persists, unlink the phone and link it again |
+| **«La clave de este dispositivo cambió»** (This device's key changed) | The bridge reported another key for a device already linked. It is not answered: unlink it in opensoma and link it again |
+| A board task stays **«Sin subir»** (Not uploaded) | That PC cannot reach the remote repository. It uploads by itself when the connection is back; if it does not, check that PC can `git push` to the repository |
+| I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Consumo del proyecto** |
+| In **Pisos** only **Esta PC** (This PC) appears | The other PC does not have the same repository cloned (it has to be the same remote address), does not have it among its recent projects, or has an earlier opensoma |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
 | opensoma says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |
 

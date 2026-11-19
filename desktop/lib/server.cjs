@@ -81,6 +81,11 @@ const READY = "LISTO";
  * el motor que importa (../src). Si ya hay una versión nueva armada y lista, no hace falta armar otra.
  */
 function isPanelStale(panelRoot) {
+  // La app instalada trae el panel ya armado y **sin su código** (`src`): no hay de dónde rearmarlo. Sin esto, la
+  // instalada se creía desactualizada (el armado del instalador copia `public` y el motor después que `.next`, y
+  // quedan con fecha más nueva) y en cada apertura lanzaba un `next build` condenado a fallar; en Linux, donde la
+  // carpeta de la app es de solo lectura, ni siquiera podía crear la carpeta y el proyecto no abría.
+  if (!fs.existsSync(path.join(panelRoot, "src"))) return false;
   const buildId = path.join(panelRoot, ".next", "BUILD_ID");
   // Sin build (nunca se armó o se cortó a la mitad): mientras tanto corre `next dev`, y se arma en segundo plano
   if (!fs.existsSync(buildId)) return !hasNewBuild(panelRoot);
@@ -155,8 +160,15 @@ function buildPanel({ panelRoot, logFile, nodeExe = process.execPath, runAsNode 
   const nextCli = path.join(panelRoot, "node_modules", "next", "dist", "bin", "next");
   const target = path.join(panelRoot, NEW_DIR);
   const cache = path.join(panelRoot, ".next", "cache");
-  removeBuild(target);
-  fs.mkdirSync(target, { recursive: true });
+  // Si la carpeta del panel no se puede escribir (una instalación de solo lectura), no hay armado: se informa, sin
+  // tirar un error que corte lo que esté haciendo quien llamó (abrir un proyecto)
+  try {
+    removeBuild(target);
+    fs.mkdirSync(target, { recursive: true });
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  } catch (err) {
+    return Promise.resolve({ ok: false, error: err.message });
+  }
   // `next start` no usa la caché: se lleva al armado nuevo (renombrar es instantáneo)
   try {
     if (fs.existsSync(cache)) fs.renameSync(cache, path.join(target, "cache"));
@@ -228,22 +240,28 @@ function useNewBuild(panelRoot) {
 }
 
 /**
- * Arranca el panel. `next start` si hay build (rápido); si no, `next dev`.
+ * Arranca el panel. En la app instalada, con su `server.js` (el panel viene armado en modo «standalone»: trae solo
+ * los archivos de `node_modules` que usa al correr, sin el `next` de línea de comandos; ver `scripts/stage.cjs`).
+ * Desde el código: `next start` si hay build (rápido); si no, `next dev`.
  * @returns {Promise<{url: string, port: number, stop: () => void, child: import("node:child_process").ChildProcess}>}
  */
 async function startPanel({ panelRoot, projectRoot, logFile, nodeExe = process.execPath, runAsNode = Boolean(process.versions.electron) }) {
   const nextCli = path.join(panelRoot, "node_modules", "next", "dist", "bin", "next");
-  if (!fs.existsSync(nextCli)) throw new Error(`Falta el panel (${nextCli}). Corré npm install en panel/.`);
-  const mode = fs.existsSync(path.join(panelRoot, ".next", "BUILD_ID")) ? "start" : "dev";
+  const standalone = path.join(panelRoot, "server.js");
+  const mode = fs.existsSync(standalone) ? "standalone" : fs.existsSync(path.join(panelRoot, ".next", "BUILD_ID")) ? "start" : "dev";
+  if (mode !== "standalone" && !fs.existsSync(nextCli)) throw new Error(`Falta el panel (${nextCli}). Corré npm install en panel/.`);
   const port = await freePort();
   const token = randomBytes(32).toString("hex");
   fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const log = fs.openSync(logFile, "a");
   fs.writeSync(log, `\n[${new Date().toISOString()}] next ${mode} :${port} — ${projectRoot}\n`);
-  const child = spawn(nodeExe, [nextCli, mode, "-p", String(port), "-H", "127.0.0.1"], {
+  const child = spawn(nodeExe, mode === "standalone" ? [standalone] : [nextCli, mode, "-p", String(port), "-H", "127.0.0.1"], {
     cwd: panelRoot,
     env: {
       ...process.env,
+      // `server.js` toma el puerto y la dirección de acá (en Linux HOSTNAME ya viene con el nombre de la PC: se pisa,
+      // así el panel escucha solo en esta máquina)
+      ...(mode === "standalone" ? { PORT: String(port), HOSTNAME: "127.0.0.1" } : {}),
       // El idioma de la PC con el mismo criterio que el menú de opensoma: el panel lo usa con «El de la PC»
       OPENSOMA_LOCALE: require("./i18n.cjs").locale(),
       ...(runAsNode ? { ELECTRON_RUN_AS_NODE: "1" } : {}),

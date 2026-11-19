@@ -33,6 +33,7 @@ change the other.
 | [`arquitectura/oficina/FLUJOS.md`](es/arquitectura/oficina/FLUJOS.md) | [`architecture/office/FLOWS.md`](en/architecture/office/FLOWS.md) |
 | [`escritorio/instalador-linux.md`](es/escritorio/instalador-linux.md) | [`desktop/linux-installer.md`](en/desktop/linux-installer.md) |
 | [`escritorio/instalador-windows.md`](es/escritorio/instalador-windows.md) | [`desktop/windows-installer.md`](en/desktop/windows-installer.md) |
+| [`escritorio/puente-y-app-del-celular.md`](es/escritorio/puente-y-app-del-celular.md) | [`desktop/bridge-and-phone-app.md`](en/desktop/bridge-and-phone-app.md) |
 | [`desarrollo/compilar-y-levantar.md`](es/desarrollo/compilar-y-levantar.md) | [`development/build-and-run.md`](en/development/build-and-run.md) |
 | [`desarrollo/probar-claves-en-linux-y-mac.md`](es/desarrollo/probar-claves-en-linux-y-mac.md) | [`development/testing-keys-on-linux-and-mac.md`](en/development/testing-keys-on-linux-and-mac.md) |
 | [`funcionalidades/sesiones-en-cadena.md`](es/funcionalidades/sesiones-en-cadena.md) | [`features/chained-sessions.md`](en/features/chained-sessions.md) |

@@ -2,26 +2,28 @@
 
 > **Cómo se ve en la Oficina cada cosa que pasa en una sesión**, de punta a punta. Empezó como borrador para decidir
 > (las casillas **❓ Decidí** quedaron marcadas con lo que elegiste) y hoy **todo lo de este documento está hecho**, en
-> el panel y en el celular. En cada flujo, «Hoy» y «Propuesta» quedaron como se escribieron al diseñar: lo propuesto
-> es lo que se construyó, con las diferencias de la **sección 6**. Lo que se sumó al juego después del diseño (la
-> terminal de cada robot, las luces de ambiente, el fin de nivel, el mapa del código, el panel de consumo, los tubos de
-> luz, el robot de limpieza, el teletransportador, la máquina de café…) está en la **sección 7**. Cuando se suma algo al juego, se anota acá.
+> el panel y en el celular. En cada flujo, «Hoy» y «Propuesta» quedaron como se diseñaron, pero contados como se ven
+> en la sala de hoy (la oficina de día, con personas); las diferencias con lo diseñado están en la **sección 6**. Lo
+> que se sumó al juego después del diseño (la terminal de cada agente, las luces de ambiente, el fin de nivel, el
+> panel de consumo, los tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones…) está en la
+> **sección 7**. Cuando se suma algo al juego, se anota acá.
 >
-> Marcas: ✅ hecho · 🆕 nuevo (al diseñarlo) · 🔧 hecho, pero cambiado al probar · 🎨 con arte propio de Qwen.
+> Marcas: ✅ hecho · 🆕 nuevo (al diseñarlo) · 🔧 hecho, pero cambiado al probar · 🎨 con arte propio (hecho en Blender).
 
 ---
 
 ## 0. Reglas que valen para todos los flujos
 
 1. **La oficina muestra lo que pasa de verdad, no inventa.** Cada animación sale de un evento real de la sesión
-   (`events.jsonl`) o de su estado (`state.json`). Si no se sabe algo, el robot se queda tranquilo en vez de actuar.
+   (`events.jsonl`) o de su estado (`state.json`). Si no se sabe algo, el agente se queda tranquilo en vez de actuar.
    Así lo que ves en la oficina siempre coincide con la pantalla de la sesión.
 2. **Agnóstica.** Habla de roles, tareas, revisiones y entregas, nunca de "código" o "tests" en los textos: el mismo
-   juego sirve para un equipo de software, un estudio jurídico o una agencia de marketing. Lo que muestran las
-   pantallas de los puestos (IDE, consola, documentos) depende de lo que el agente diga que hace.
-3. **Un robot = un rol.** La herramienta y el modelo son "lo que tiene adentro": cambian sin que cambie el robot.
-   Si un rol trabaja en dos tareas a la vez, aparece una **copia** del mismo robot (`dev·2`).
-4. **Se entiende de un vistazo.** Un globito por robot a la vez (el más importante gana); lo que pasa muy rápido se
+   juego sirve para un equipo de software, un estudio jurídico o una agencia de marketing. Lo que muestran los
+   monitores de los puestos depende de lo que el agente diga que hace.
+3. **Un agente = un rol.** Cada agente es una persona vestida como la elegiste. La herramienta y el modelo son "lo
+   que usa": cambian sin que cambie el agente. Si un rol trabaja en dos tareas a la vez, aparece una **copia** del
+   mismo agente (`dev·2`).
+4. **Se entiende de un vistazo.** Un globito por agente a la vez (el más importante gana); lo que pasa muy rápido se
    resume. Todo queda en el **Diario** y en el historial de cada tarea.
 5. **Mismo juego en la PC y en el celular.** Todo lo de este documento vale para los dos: el motor, el dibujo y el arte
    son los mismos (se copian al celular). Cambia solo cómo se abren las ventanas, por el tamaño de la pantalla (ver
@@ -38,25 +40,28 @@
 
 ## 1. El mapa de la oficina (qué es cada lugar)
 
+Lo que se lleva de un lado a otro son **carpetas** de colores (una tarea celeste, una devolución naranja, una
+tarea hecha verde, una rama violeta, la orden dorada, tu respuesta blanca) y, en la entrega, una caja de archivo
+(`drawFolder`, `CARRY_COLOR`).
+
 | Lugar | Para qué se usa | Estado |
 |-------|-----------------|--------|
-| **Puesto** de cada rol (emisor de luz + 2 pantallas holográficas, sin divisiones: la sala queda abierta) | Donde trabaja. Las pantallas muestran lo que hace; tocando al robot se abre su terminal (sección 7) | ✅ |
-| **Base de carga** (una por robot, adelante) | Donde descansa sin trabajo, o espera que se renueve su plan. Al terminar un recado (llevar un cubo, dejar la tarjeta) sin otra cosa que hacer, va directo a su base: si volviera a sentarse parecería que trabaja | ✅ |
+| **Puesto** de cada rol (escritorio con tres monitores y su silla, sin divisiones: la sala queda abierta) | Donde trabaja, sentado. Los monitores muestran lo que hace (renglones que corren si trabaja, quietos si no, en rojo si se trabó, apagados si no está; el del medio, la videollamada con otro agente). Tocando el puesto se abre su terminal (sección 7) | ✅ |
+| **Cocina** (al frente de la sala: cafetera, heladera, microondas, dispenser, máquinas de gaseosas y snacks, desayunador, mesas, sillón con tele para jugar) | Donde descansa el equipo sin trabajo; cada uno tiene su lugar y cada tanto pasa a otro. Al terminar un recado (llevar una carpeta, dejar la tarjeta) sin otra cosa que hacer, va directo a la cocina: si volviera a sentarse parecería que trabaja. Vos también pasa ahí su rato libre | ✅ 🎨 |
 | **Pizarrón** (pared derecha) | Las tareas en 4 columnas: Por hacer · En curso · Hechas · Trabadas. Las chispas de lo barrido llegan a «Hechas» | ✅ |
-| **Tu puerta** (pared derecha) | Por donde entra Vos; donde un robot espera tu aprobación y quedan las burbujas de las consultas | ✅ |
-| **Rack** (fondo) | La verificación (el comando que prueba todo lo integrado) y la integración | ✅ |
-| **Dron** | Da vueltas; durante la verificación se queda sobre el rack; trae ramas y devoluciones de la verificación | ✅ |
+| **Tu puerta** (pared derecha: de vidrio, corrediza, con lector de tarjetas) | Por donde entra Vos (y la visita de otra oficina); donde un agente espera tu aprobación y quedan las burbujas de las consultas | ✅ |
+| **Sala de reuniones** (en un entrepiso al fondo a la derecha, con escalera, mesa larga, sillas y pizarra) | Donde el agente que te hace una consulta va a sentarse a esperarte con Vos, y donde se arma la reunión con la visita de otra oficina (sección 7) | ✅ 🎨 |
+| **Rack** (fondo: gabinetes blancos con puerta de vidrio oscuro y sus leds) | La verificación (el comando que prueba todo lo integrado) y la integración | ✅ |
+| **Dron** (de cuatro hélices) | Da vueltas; durante la verificación se queda sobre el rack; trae ramas y devoluciones de la verificación | ✅ 🎨 |
 | **Pantallas de la pared** (consumo, tareas, calidad) | Observabilidad de la sesión. La de consumo es un **tablero de nave** (sección 7) | ✅ |
-| **Mesa holográfica** | Donde Vos deja **la orden** al arrancar (F1), el **informe final** al terminar (F18) y el **mapa del código** flotando (sección 7) | ✅ |
+| **Archivador** (contra la pared izquierda; en el motor sigue llamándose `mesa`, y lo que guarda, `world.table`) | Donde Vos guarda las carpetas de **la orden** al arrancar (F1); de un cajón saca su carpeta quien toma una tarea y ahí la guarda quien la termina; arriba flota el **informe final** al terminar (F18) | ✅ 🎨 |
 | **Tubos de luz del techo** | Por donde viajan las cápsulas de algunos pases y consultas entre puestos (sección 7) | ✅ |
-| **Base del robot de limpieza** (contra el borde derecho, entre el sofá y la mesa holográfica) | Donde duerme; sale a barrer cuando se cierra una tarea (sección 7) | ✅ 🎨 |
-| **Ascensor** (antes, el teletransportador; contra la pared de atrás, al lado de los racks) | Por donde llegan las copias en paralelo y por donde pasa un robot que cambia a una herramienta de respaldo (sección 7) | ✅ |
-| **Máquina de café** (a la derecha del sofá) | A donde va un robot que espera mucho (sin cupo o tu respuesta) (sección 7) | ✅ |
-| **Sofá** | Decoración | — |
+| **Base de la aspiradora** (contra el borde derecho, delante de la sala de reuniones) | Donde duerme; sale a barrer cuando se cierra una tarea (sección 7) | ✅ 🎨 |
+| **Ascensor** (una puerta de ascensor en la pared de atrás, al lado del rack) | Por donde llegan las copias en paralelo y por donde pasa un agente que cambia de herramienta (sección 7) | ✅ |
 | **Ventana** | Por donde **sale la entrega** (F17) | ✅ |
 
 ❓ **Decidí — lugar de integración** (cuando opensoma junta el trabajo de una tarea con el del resto):
-- [SI] A. El robot lleva el cubo al **rack** (integrar y verificar quedan en el mismo lugar). *Mi recomendación.*
+- [SI] A. El agente lleva la carpeta al **rack** (integrar y verificar quedan en el mismo lugar). *Mi recomendación.*
 - [ ] B. Un lugar nuevo: una **terminal de integración** al lado del rack 🎨.
 - [ ] C. No se muestra la integración: solo el cambio de columna en el pizarrón.
 
@@ -82,17 +87,17 @@ detengas o la retomes.
 
 ### F0 · Abrir la oficina
 
-> **Luz de ambiente ✅:** la oficina entera se tiñe según cómo va la sesión (ver la sección 7).
+> **Luz de ambiente ✅:** la oficina se tiñe suave desde los bordes según cómo va la sesión (ver la sección 7).
 
 **Qué pasa:** entrás a la Oficina (qué se muestra según cómo está la sesión: ver **FA**), o elegís otra sesión en
 el selector para mirarla.
 **Hoy ✅:** la oficina aparece armada como está la sesión ahora (cada uno en su lugar, el pizarrón al día), con la
 pantalla de carga mientras lee la sesión, y las luces se encienden de atrás hacia adelante.
 **Propuesta:**
-1. 🆕 Una entrada corta (1 s): las luces del piso se encienden de atrás hacia adelante y aparecen los robots con un
-   destello. Solo al abrir, nunca en medio de la sesión.
-2. Si la sesión ya terminó: el equipo está festejando (✅). Si se frenó: luces bajas (✅) y el robot que la frenó con
-   su "!" (🆕, ver F18).
+1. 🆕 Una entrada corta (1 s): las luces del piso se encienden de atrás hacia adelante. Solo al abrir (y al retomar),
+   nunca en medio de la sesión.
+2. Si la sesión ya terminó: el equipo está festejando (✅). Si se frenó: la sala en pausa, con un velo oscuro (✅), y
+   el agente que la frenó con su "!" (🆕, ver F18).
 
 ### FA · Al entrar a la Oficina: se pone sola en el estado de la sesión 🆕
 
@@ -102,8 +107,8 @@ la Oficina se fija cómo está la sesión del proyecto y se pone en ese punto.
 
 | Cómo está la sesión del proyecto | Qué ves al entrar a la Oficina |
 |----------------------------------|--------------------------------|
-| **Trabajando** (arrancando, planificando, con tareas en curso…) | El juego **en el mismo estado**: cada robot en lo que está haciendo, el pizarrón con sus tareas en sus columnas, quien espera en tu puerta, los cambios de herramienta que ya pasaron. Lo que pasó antes se arma de una (sin animar) y desde ahí sigue en vivo |
-| **Frenada o esperándote** (espera tu aprobación, tiene consultas para vos, la detuviste, se trabó, falló o se cortó) | El juego **en el mismo estado**, con las luces bajas, y arriba la barra **«Cómo seguir»** con lo que la destraba: reanudar, aprobar o pedir cambios, responder… (ver **FR**) |
+| **Trabajando** (arrancando, planificando, con tareas en curso…) | El juego **en el mismo estado**: cada agente en lo que está haciendo, el pizarrón con sus tareas en sus columnas, quien espera en tu puerta o en la sala de reuniones, los cambios de herramienta que ya pasaron. Lo que pasó antes se arma de una (sin animar) y desde ahí sigue en vivo |
+| **Frenada o esperándote** (espera tu aprobación, tiene consultas para vos, la detuviste, se trabó, falló o se cortó) | El juego **en el mismo estado**, en pausa si está frenada, y arriba la barra **«Cómo seguir»** con lo que la destraba: reanudar, aprobar o pedir cambios, responder… (ver **FR**) |
 | **No hay ninguna sesión en marcha** (nunca se arrancó una, o la última ya terminó) | Primero, **la pantalla de «Nueva sesión»** (la misma de Sesiones) que te pide los datos para arrancar. Al lanzarla, **entrás al juego con la puesta en escena** (F1) |
 
 Esto vale igual si arrancás o retomás la sesión desde **Sesiones**: cuando después entrás a la Oficina, ya está en el
@@ -111,8 +116,8 @@ punto en que va la sesión. Y si tenés la Oficina abierta mientras arrancás o 
 pone sola en esa sesión.
 
 **La pantalla de «Nueva sesión»** (sola, solo si el proyecto no tiene ninguna sesión; si no, cuando la pedís con ＋ Nueva sesión. Si apareciera cuando la última terminó, al terminar la que estás mirando taparía el festejo y el fin de nivel):
-- Es una pantalla holográfica a pantalla completa, **antes** del juego; atrás, apagada y borrosa, se ve la oficina con
-  tu equipo descansando en sus bases.
+- Es una ventana a pantalla completa, **antes** del juego; atrás, borrosa, se ve la oficina con tu equipo
+  descansando.
 - Tiene **los mismos campos, avisos y validaciones que Sesiones**: equipo (si hay más de uno) con su chequeo y los
   datos del proyecto, de qué sesión parte, qué hay que construir, la especificación (Notion, link, texto o archivos;
   en el celular, archivos del proyecto), el aviso si esa especificación ya se trabajó, y los motivos por los que no se
@@ -124,8 +129,8 @@ pone sola en esa sesión.
   abre el mismo formulario de datos y, al guardarlos, se vuelve a lanzar; si falla, el error aparece ahí mismo.
 
 **La puesta en escena** (al lanzar desde la Oficina): la pantalla se desvanece, las luces de la oficina se encienden
-de atrás hacia adelante, los robots se despiertan en sus bases y van a sus puestos, y Vos entra por tu puerta con la
-orden (F1). Desde ahí, todo sigue en vivo.
+de atrás hacia adelante, el equipo va a sus puestos y Vos entra por tu puerta con la orden (F1). Desde ahí, todo
+sigue en vivo.
 
 **Sesiones y Oficina, ida y vuelta:** en el detalle de la sesión del panel suma un botón **«Ver en la Oficina»** (el
 celular ya lo tiene); en la Oficina, «Ir a la sesión» lleva al detalle (como hoy).
@@ -139,30 +144,36 @@ celular ya lo tiene); en la Oficina, «Ir a la sesión» lleva al detalle (como 
 
 **Qué pasa:** la sesión no avanza por algo: espera tu aprobación, un agente te hizo una consulta, la detuviste, se
 trabó una tarea, falló una herramienta, se terminó el tope de pasos o se cortó (se cerró opensoma, se apagó la PC).
-**Qué ves:** la oficina en ese mismo estado (luces bajas si está frenada) y, arriba, la barra **«Cómo seguir»** con
+**Qué ves:** la oficina en ese mismo estado (en pausa si está frenada) y, arriba, la barra **«Cómo seguir»** con
 el motivo en palabras simples (el mismo de la sesión) y los botones para destrabarla. Además, cada motivo se ve en la
 escena, y tocar lo que corresponde abre lo mismo:
 
 | Por qué está frenada | En la escena | Qué podés hacer (botón en «Cómo seguir» y tocando en la escena) |
 |----------------------|--------------|------------------------------------------------------------------|
-| **Espera tu aprobación** | El robot que la pidió espera en tu puerta con el paquete (F16) | **Aprobar** o **Pedir cambios** (con tus comentarios). Tocando tu puerta o al robot |
-| **Consultas para vos** | El robot con la mano levantada; las burbujas "?" en tu puerta (F10) | **Responder** cada consulta (la pregunta del agente y tu respuesta, con sus opciones si las trae). Tocando la burbuja o al robot |
-| **La detuviste** | Todos quietos donde estaban (no se van a cargar), pantallas en pausa; al reanudar siguen desde ahí | **Reanudar** |
-| **Se trabó una tarea** | La tarjeta en «Trabadas»; el robot con el "!" y su motivo | **Reanudar** · **Darle una indicación** (a esa tarea o a todas) · **Saltear la tarea** · **Otra herramienta para el rol**. Tocando la tarjeta o al robot |
-| **Un rol no pudo seguir (bloqueado)** | El robot con el "!" y luz roja en su puesto | **Darle una indicación y reanudar** · **Otra herramienta** |
-| **Falló la herramienta / sin sesión / no instalada** | La plaquita de la herramienta en rojo con un candado o una ✕ | **Otra herramienta o modelo para el rol** · **Reanudar** (y cómo iniciar sesión, si es eso) |
-| **Quien arma las tareas no creó ninguna** | El planificador frente al pizarrón vacío | **Volver a correr desde ese rol con una indicación** · **Otra herramienta** |
+| **Espera tu aprobación** | El agente que la pidió espera en tu puerta con el paquete (F16) | **Aprobar** o **Pedir cambios** (con tus comentarios). Tocando tu puerta o al agente |
+| **Consultas para vos** | El agente te espera sentado en la sala de reuniones, con su "?"; las burbujas "?" en tu puerta (F10) | **Responder** cada consulta (la pregunta del agente y tu respuesta, con sus opciones si las trae). Tocando la burbuja o al agente |
+| **La detuviste** | Todos quietos donde estaban (no se van a la cocina), los monitores en pausa; al reanudar siguen desde ahí | **Reanudar** |
+| **Se trabó una tarea** | La tarjeta en «Trabadas»; el agente con el "!" y su motivo | **Reanudar** · **Darle una indicación** (a esa tarea o a todas) · **Saltear la tarea** · **Otra herramienta para el rol**. Tocando la tarjeta o al agente |
+| **Un rol no pudo seguir (bloqueado)** | El agente con el "!" y sus monitores en rojo | **Darle una indicación y reanudar** · **Otra herramienta** |
+| **Falló la herramienta / sin sesión / no instalada** | La plaquita de la herramienta con una ✕ o un candado | **Otra herramienta o modelo para el rol** · **Reanudar** (y cómo iniciar sesión, si es eso) |
+| **Quien arma las tareas no creó ninguna** | El planificador en su puesto y el pizarrón vacío | **Volver a correr desde ese rol con una indicación** · **Otra herramienta** |
 | **Se terminó el tope de pasos** | El reloj de la pantalla de consumo en rojo | Cómo subir el tope (va al editor del equipo) · **Reanudar** |
-| **Se cortó** (opensoma cerrado, PC apagada) | Todos quietos, luces bajas | **Reanudar** |
+| **Se cortó** (opensoma cerrado, PC apagada) | Todos quietos, la sala en pausa | **Reanudar** |
 | **Una integración no responde** (Notion…) | El rol que la usa con el "!" | Cómo reconectarla · **Reanudar** |
 
 **Cómo se ve al destrabarla:** apenas elegís algo, la ventana se cierra y el juego se ve borroso con la pantalla de
-carga («Aplicando tu decisión») hasta que llega lo que pasó; después:
-- **Reanudar:** las luces vuelven a subir, cada uno sigue donde estaba (F18, «La retomaste»).
-- **Aprobar / Pedir cambios:** las animaciones de F16 (Vos con pulgar arriba o con el lápiz).
-- **Responder una consulta:** Vos lleva la respuesta al robot y él baja la mano (F10).
+carga («Aplicando tu decisión») hasta que **cambia lo que la sesión espera** (arrancó, pasó a otra aprobación; no
+alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca segundos después. A los
+40 s se saca igual). Mientras tanto no se puede tocar nada: el botón Retomar queda apagado y el servidor rechaza un
+segundo «retomar» de la misma sesión en esos segundos (`launchCli` en `runs-fs.ts`). Lo mismo en la pantalla de la
+sesión (`acted` y `Applying` en `RunLive.tsx`) y en la Oficina del celular. Solo bloquea lo que cambia la marcha de la
+sesión (aprobar, pedir cambios, retomar, detener, una indicación que retoma): saltear una tarea no, porque falta
+retomar. Después:
+- **Reanudar:** se va la pausa y las luces vuelven a encenderse, cada uno sigue donde estaba (F18, «La retomaste»).
+- **Aprobar / Pedir cambios:** las animaciones de F16.
+- **Responder una consulta:** Vos le lleva la respuesta al agente en la sala de reuniones y él vuelve a lo suyo (F10).
 - **Indicación:** Vos le deja la nota en su puesto (F20).
-- **Otra herramienta:** la plaquita del puesto gira a la nueva con tu color (F11).
+- **Otra herramienta:** la plaquita del puesto gira a la nueva con tu color y el agente pasa por el ascensor (F11).
 - **Saltear una tarea:** la tarjeta pasa a «Hechas» en gris, «salteada» (F14).
 
 **Reglas:**
@@ -186,13 +197,12 @@ herramienta):**
 que tienen revisiones pendientes).
 **Hoy ✅:** solo una línea en el Diario.
 **Propuesta 🆕:**
-1. Vos **abre tu puerta**, aparece en el marco y entra caminando; adentro, **saluda** (animación «saludando»). La
-   puerta queda abierta mientras está en la oficina.
-2. Camina hasta la **mesa holográfica** con un **cubo dorado = la orden** y lo deja ahí; el título de la orden aparece
-   flotando sobre la mesa unos segundos.
-3. Si viene con **especificación**: el cubo trae un ícono de documento. Si **sigue de otra sesión** (`continuesFrom`):
-   un segundo cubo gris "lo de la sesión anterior". Si trae **revisiones de PRs** (`pr_review_loaded`): un tercer
-   cubo naranja "revisiones pendientes".
+1. Vos **abre tu puerta**, aparece en el marco y entra caminando; adentro, **saluda**. La puerta queda abierta
+   mientras está en la oficina.
+2. Camina hasta el **archivador** con una **carpeta dorada = la orden**, abre un cajón y la guarda; el título de la
+   orden aparece en un cartel sobre el archivador unos segundos.
+3. Si viene con **especificación**, o **sigue de otra sesión** (`continuesFrom`), o trae **revisiones de PRs**
+   (`pr_review_loaded`), cada cosa es una carpeta más que queda guardada con la orden (adentro: no se ven).
 4. Vos camina hasta su puerta, **sale cruzando el marco y la cierra** (o se queda, ver ❓). Nunca aparece ni
    desaparece en el medio de la sala: siempre entra y sale por su puerta. Cuando te necesitan (aprobación,
    consultas, chat) también entra por ella y espera adentro; al resolverse, sale y la cierra.
@@ -207,16 +217,15 @@ que tienen revisiones pendientes).
 Cada uno recibe lo que dejaron los anteriores. El último arma las tareas.
 **Hoy ✅:** cada uno trabaja en su puesto cuando le toca; no se ve que se pasan nada.
 **Propuesta 🆕:**
-1. El primero de la planificación va a la mesa, **toma el cubo de la orden** y lo lleva a su puesto. Trabaja (pantallas
-   según lo que hace: documentos si lee, IDE si escribe).
+1. El primero de la planificación va a su puesto y trabaja (los monitores muestran que escribe).
 2. Cuando termina y empieza el siguiente rol de planificación, el que terminó **le lleva una carpeta celeste = su plan**
    hasta el puesto del siguiente (se infiere: paso terminado de uno + paso que empieza del otro, sin tarea).
 3. Si quien arma las tareas dice «nada pendiente»: globito "No hay nada que hacer" y la sesión termina bien (F18).
    Si opensoma le pide que lo revise (`run_status` con motivo "nada pendiente…"): globito "Me piden que lo revise".
 
 ❓ **Decidí — ¿la planificación se hace en reunión?**
-- [SI] A. Cada uno trabaja en su computadora (cambiado al probar: la mesa es solo de Vos).
-- [ ] B. Todos los de planificación van a la mesa holográfica y trabajan ahí, de pie, alrededor del cubo.
+- [SI] A. Cada uno trabaja en su computadora (cambiado al probar: el archivador es solo de Vos y de las carpetas de las tareas).
+- [ ] B. Todos los de planificación se juntan a trabajar alrededor de la orden.
 
 ### F3 · Se arman las tareas en el pizarrón (`task` con estado `pending`)
 
@@ -230,44 +239,45 @@ el pizarrón**, en "Por hacer", con un brillo (sin caminar a pegarla, aunque sea
 **Qué pasa:** cuando pedís cambios (desde el Revisor, el Código o el celular), opensoma decide qué roles tienen que
 intervenir en esa tarea (su "ruta").
 **Hoy ✅:** una línea en el Diario.
-**Propuesta 🆕:** el **dron** vuela hasta la tarjeta en el pizarrón, la "escanea" (un haz de luz) y aparece sobre la
-tarjeta la ruta como una fila de mini-robots (`dev → tester → revisor`) durante unos segundos. Si después se suman
-roles al controlar (`added`), aparecen con un "+".
+**Propuesta 🆕:** el **dron** vuela del rack al pizarrón, "escanea" la tarjeta (un haz de luz hacia abajo) y sobre el
+pizarrón aparece un cartel con la ruta (`dev → tester → revisor`) durante unos segundos. Si después se suman roles al
+controlar (`added`), aparecen con un "+".
 
-### F5 · Un robot toma una tarea (`task` → `running`, `task_phase: preparando`, `step_started`)
+### F5 · Un agente toma una tarea (`task` → `running`, `task_phase: preparando`, `step_started`)
 
 **Qué pasa:** empieza el trabajo de una tarea: opensoma prepara su copia de trabajo y arranca el paso del rol.
-**Hoy ✅🔧:** el robot va a su puesto y dice "Me pongo con TASK-3"; la tarjeta se desliza a "En curso".
+**Hoy ✅🔧:** el agente va a su puesto y dice "Me pongo con TASK-3"; la tarjeta se desliza a "En curso".
 **Propuesta:**
-1. 🆕 El robot camina al pizarrón, **toca la tarjeta** (la tarjeta se desliza a "En curso" en ese momento) y sale con
-   un **cubo de la tarea** (el cubo lleva el color de la columna y el número de tarea arriba).
-2. Va a su puesto. Mientras opensoma prepara (`preparando`), las pantallas del puesto muestran una barra de carga.
-3. Si la tarea trae una rama para integrar (`branch_integrated`): el dron le trae un **cubo violeta = la rama**; si
-   vino con conflictos, las pantallas muestran los archivos en rojo.
-4. Si es la **segunda tarea a la vez** del mismo rol: aparece la copia (`dev·2`) con un destello en su base de carga y
-   se suma un puesto (✅ la sala crece sola). 🔧 Hecho distinto: la copia **llega por el teletransportador** (sección 7).
+1. 🆕 El agente va al **archivador**, abre un cajón y saca la **carpeta celeste de la tarea**; con ella va al
+   pizarrón, **toca la tarjeta** (la tarjeta se desliza a "En curso" en ese momento) y vuelve a su puesto.
+2. Mientras opensoma prepara (`preparando`), el agente ya está en su puesto (el motor lo anota en `phase`, pero los
+   monitores no lo muestran aparte).
+3. Si la tarea trae una rama para integrar (`branch_integrated`): el dron le trae una **carpeta violeta = la rama**
+   colgando y el agente avisa ("Llegó…", o cuántos conflictos trae).
+4. Si es la **segunda tarea a la vez** del mismo rol: aparece la copia (`dev·2`) y se suma un puesto (✅ la sala crece
+   sola). 🔧 Hecho distinto: la copia **llega por el ascensor** (sección 7).
 
 ❓ **Decidí — las copias en paralelo, al terminar:**
 - [SI] A. Se desvanecen y su puesto queda apagado (la sala no se achica, para que nada salte de lugar). *Mi recomendación.*
-- [ ] B. Se quedan como un robot más hasta que termina la sesión (como hoy).
+- [ ] B. Se quedan como un agente más hasta que termina la sesión (como hoy).
 
 ### F6 · Trabajar en el puesto (`activity`)
 
 **Qué pasa:** el agente va contando lo que hace (lee, edita, corre un comando, busca).
-**Hoy ✅:** pantallas según lo que hace (IDE, consola, documentos, pruebas); globitos con cada actividad.
+**Hoy ✅:** sentado en su puesto, con los monitores llenos de renglones que corren; globitos con cada actividad.
 **Propuesta 🔧:**
 1. Menos globitos: uno cada ~8 s como mucho, y solo los que dicen algo (no "leyendo archivo" diez veces). El resto,
-   en las pantallas.
-2. 🆕 Sobre el puesto, una **plaquita holográfica chica con el logo de la herramienta** (y el modelo al tocarla).
-   Así se ve de un vistazo con qué trabaja cada uno y los cambios de F11 tienen dónde mostrarse.
+   en los monitores y en su terminal.
+2. 🆕 Sobre el puesto, una **plaquita chica con la herramienta** (y el modelo al tocarla).
+   Así se ve con qué trabaja cada uno y los cambios de F11 tienen dónde mostrarse.
 
 ### F7 · Pasar la tarea a la siguiente etapa (dev → tester → revisor)
 
 **Qué pasa:** cuando un rol termina bien su parte, la tarea sigue con el próximo de la cadena (para esto el motor no
 manda un evento propio: se ve como "terminó el paso de A en TASK-3" y "empezó el paso de B en TASK-3").
 **Hoy:** el que termina dice "¡Listo!"; el siguiente aparece trabajando. No se ve el pase.
-**Propuesta 🆕:** el que terminó **lleva el cubo de la tarea al puesto del siguiente**, se lo da ("Te paso TASK-3") y
-vuelve. El que recibe dice "Recibido" y arranca. (La misma animación que hoy tiene `handoff`, ver F8.)
+**Propuesta 🆕:** el que terminó **lleva la carpeta de la tarea al puesto del siguiente**, se la da ("Te paso TASK-3")
+y vuelve. El que recibe dice "Recibí TASK-3" y arranca. (La misma animación que hoy tiene `handoff`, ver F8.)
 
 ### F8 · Devoluciones (`handoff`)
 
@@ -275,13 +285,13 @@ vuelve. El que recibe dice "Recibido" y arranca. (La misma animación que hoy ti
 un revisor o tester (`changes_requested` u otra condición), la **verificación** (`tests_fallan`), la **integración**
 (`conflicto`), la **verificación final** o quien hace la **entrega** (el revisor del PR pide cambios).
 Trae el número de vuelta (`attempt`) y el motivo (`text`). Hay un tope de vueltas por tarea (3).
-**Hoy ✅🔧:** quien devuelve camina con el cubo hasta el puesto del otro y se lo da.
+**Hoy ✅🔧:** quien devuelve camina con la carpeta hasta el puesto del otro y se la da.
 **Propuesta:**
-1. 🆕 El cubo de una devolución es **naranja** (no del color normal) y sobre el puesto del que lo recibe aparece
+1. 🆕 La carpeta de una devolución es **naranja** (no del color normal) y sobre el puesto del que la recibe aparece
    **"Vuelta 2 de 3"**.
 2. El globito de quien devuelve resume el motivo (la primera línea de `text`): "Faltan validaciones del DNI".
-3. Si la devolución viene de la **verificación**: el dron lleva el cubo desde el rack. De la **integración**: el cubo
-   sale del lugar de integración (ver ❓ del mapa) con un ícono de choque.
+3. Si la devolución viene de la **verificación** o de la **integración** (que no son agentes): el dron lleva la
+   carpeta desde el rack hasta el puesto de quien corrige.
 4. La tarjeta en el pizarrón muestra un **↺2** en la esquina.
 5. Si se llega al tope y escala o arbitra: ver F9 (arbitraje) y F11 (escalar).
 
@@ -289,18 +299,18 @@ Trae el número de vuelta (`attempt`) y el motivo (`text`). Hay un tope de vuelt
 
 > **Lo pendiente se ve ✅ (F8, F9):** una consulta entre roles sin responder y una devolución sin corregir quedan en
 > `world.links` (`addLink`): un hilo de luz en arco entre los dos puestos, con chispas y su ícono («?» cian, «↺» naranja;
-> la de la verificación sale del rack), y un ícono que late sobre el robot («?» sobre quien espera, «↺ N» sobre quien
+> la de la verificación sale del rack), y un ícono que late sobre el agente («?» sobre quien espera, «↺ N» sobre quien
 > corrige). La consulta se resuelve con su `answer`; la devolución, cuando quien corrige termina bien su paso con esa
 > tarea; las dos, si la tarea se cierra o se traba, o al terminar la sesión (`resolveLinks`). Resuelta, el hilo se pone
-> verde `LINK_DONE_MS` y se va. Al llegar, el puesto que la recibe hace una onda en el piso y sus pantallas parpadean
+> verde `LINK_DONE_MS` y se va. Al llegar, el puesto que la recibe hace una onda en el piso y sus monitores parpadean
 > (`world.ripples`, `RIPPLE_MS`). Al ponerse al día (`instant`) no hay ondas y lo resuelto no se dibuja. Un arbitraje y
 > las consultas a la persona no hacen hilo.
 
 > **Videollamada ✅ (F8, F9):** mientras la consulta o la devolución sigue pendiente, los dos agentes se ven: en el
-> puesto de cada uno, la pantalla del medio muestra al otro «en cámara» (`deskCall` en `draw.ts`, `videoCall` en
-> `desk.ts`), con el marco cian (consulta) o naranja (devolución) y las barras de la voz en la de quien escucha. Al
-> resolverse queda verde un momento y vuelve el panel de siempre. Solo entre agentes del equipo: lo que viene de la
-> verificación, de opensoma o de la persona no abre llamada.
+> puesto de cada uno, el monitor del medio muestra al otro «en cámara» (`deskCall` y `drawMeet` en `draw.ts`), con el
+> marco celeste (consulta) o naranja (devolución), las barras de la voz de quien habla y la lucecita de la cámara
+> encendida. Al resolverse queda verde un momento y vuelve el monitor de siempre. Solo entre agentes del equipo: lo que
+> viene de la verificación, de opensoma o de la persona no abre llamada.
 
 > **Tubos de luz ✅ (F7, F8, F9):** los pases de tarea, las devoluciones y las consultas entre roles a veces viajan como
 > una cápsula por un tubo del techo, de puesto a puesto, en vez de caminando: siempre si quien la manda está ocupado y,
@@ -309,29 +319,39 @@ Trae el número de vuelta (`attempt`) y el motivo (`text`). Hay un tope de vuelt
 **Qué pasa:** un agente necesita una definición de otro rol: el motor le pregunta y vuelve con la respuesta. Cuando
 un revisor y quien hace el trabajo no se ponen de acuerdo, opensoma le pregunta al líder (`from: "opensoma"`) y él
 decide.
-**Hoy ✅🔧:** quien pregunta camina al lado del puesto del otro, espera y vuelve; el otro dice "Respondo…".
+**Hoy ✅:** quien pregunta **se queda en su puesto** hasta que le contestan: la pregunta viaja por el tubo del techo,
+los dos se ven por la videollamada de sus monitores y, mientras espera, no se va a la cocina (`waitingAnswer`). Si
+estaba lejos de su puesto, vuelve a esperar ahí. El otro dice "Dejame ver…". Con **copias en paralelo** (un rol con
+varias tareas a la vez), la consulta, su hilo, la videollamada y el «?» son del agente que tiene esa tarea (`actorOf`;
+cada pendiente guarda de qué agente es cada punta: `fromKey` y `toKey`), no del primero de su rol; la copia que espera
+no se desvanece, y cuando le contestan (o le devuelven la tarea) la sigue **ese mismo agente en su puesto**
+(`sameWorker` en `actorFor`), en vez de tomarla el primero que esté libre. Una **devolución** sigue a quien la
+corrige de verdad: al empezar el paso de esa tarea, su hilo y su «↺» pasan al puesto del agente que la tomó; y al abrir
+una sesión con historia (donde las copias ya se desvanecieron) queda a nombre de las copias que la trabajaron, no del
+primer agente de cada rol. Si no, el hilo llegaba a un puesto y el agente que corregía estaba sentado en otro.
 **Propuesta:**
 1. Pregunta normal: quien pregunta va al puesto del otro con un globito "?" y la primera línea de la pregunta. El que
    responde gira hacia él; su globito muestra el comienzo de la respuesta. Vuelven a lo suyo. (Casi como hoy.)
-2. 🆕 **Arbitraje:** el líder y los dos que no se ponen de acuerdo van a la **mesa holográfica** (reunión). Sobre la
-   mesa: "¿Se entrega así o falta algo?". Cuando el líder decide (`answer`), su globito dice la decisión y cada uno
-   vuelve a su puesto.
+2. 🆕 **Arbitraje:** el líder y los dos que no se ponen de acuerdo se reúnen. Arriba: "¿Se entrega así o falta
+   algo?". Cuando el líder decide (`answer`), su globito dice la decisión y cada uno vuelve a su puesto.
 
 ❓ **Decidí — preguntas entre roles:**
-- [SI] A. Quien pregunta va al puesto del otro y vuelve al suyo; un arbitraje lo decide el líder en su puesto
-  (cambiado al probar: la mesa es solo de Vos).
-- [ ] B. Las dos partes van a la mesa holográfica (todas las preguntas son una mini reunión).
+- [SI] A. Quien pregunta se queda en su puesto hasta que le contestan (la pregunta va por el tubo); un arbitraje lo
+  decide el líder en su puesto (globito «Decido: …»; cambiado al probar: antes caminaba al puesto del otro).
+- [ ] B. Las dos partes se reúnen (todas las preguntas son una mini reunión).
 
 ### F10 · Consultas para vos (`person_question`, `person_answer`)
 
 **Qué pasa:** un agente necesita algo de vos. Esa parte espera tu respuesta; el resto sigue.
-**Hoy ✅:** el robot levanta la mano, globito "Tengo una consulta para vos", y Vos aparece en su puerta pensando.
+**Hoy ✅:** el agente dice "Tengo una consulta para vos", con su "?" encima, y Vos entra por tu puerta.
 **Propuesta:**
-1. El robot **camina hasta tu puerta con la mano levantada**, deja una **burbuja con "?"** pegada a la puerta (una por
-   consulta: si hay 3, se ven 3) y vuelve a su puesto a esperar con la mano levantada (✅ animación).
-2. Vos aparece en la puerta con la animación **«pensando»** mientras haya consultas (✅).
-3. Cuando respondés (desde la sesión, el celular o donde sea): Vos camina hasta el robot, le entrega la respuesta
-   (cubo blanco) con la animación «escribiendo en la tablet», el robot baja la mano y dice "¡Gracias!".
+1. 🔧 El agente **sube a la sala de reuniones** (en el entrepiso, por la escalera) y **se sienta a esperarte**; en tu
+   puerta queda una **burbuja con "?"** por consulta (si hay 3, se ven 3). Si no puede ir o no queda silla libre, va
+   hasta tu puerta, deja la consulta y vuelve a su puesto a esperar.
+2. Vos entra por su puerta y espera **en la sala, de pie junto a la pizarra**, mientras haya consultas (✅).
+3. Cuando respondés (desde la sesión, el celular o donde sea): lo conversan un momento, Vos le da la respuesta
+   (**carpeta blanca**) en la mano, el agente dice "¡Gracias!" y recién ahí se levanta y vuelve a lo suyo (si todavía
+   tiene otra consulta, o está en la reunión con una visita, se queda).
 
 ### F11 · Cambios de herramienta y de modelo
 
@@ -340,44 +360,45 @@ falló (`tool_failed`), no tiene sesión iniciada (`tool_no_session`), se colgó
 (`tool_slow`), abría ventanas de consola (`console_storm`), un modelo local no pudo (`local_escalated`), se rescató
 con otra que venía andando (`tool_rescue`), se escaló a una más capaz (`escalated`) o la cambiaste vos para la
 sesión (`role_changed`). Si **todas** las del rol están sin cupo, espera que se renueve (`waiting_limit`).
-**Hoy ✅🔧:** globito "Cambio de turno: codex → claude-code" y una línea en el Diario. Con `waiting_limit`, el robot
+**Hoy ✅🔧:** globito "Cambio de turno: codex → claude-code" y una línea en el Diario. Con `waiting_limit`, el agente
 se duerme.
-**Propuesta 🆕** (con la plaquita de la herramienta de F6):
+**Propuesta 🆕** (con la plaquita de la herramienta de F6; en cada motivo, la plaquita muestra primero su ícono y en
+la mitad **gira** a la herramienta nueva):
 
 | Motivo | Animación |
 |--------|-----------|
-| Sin plan / sin créditos | Las pantallas del puesto se apagan con un "0%", la plaquita se pone gris, **gira y aparece la nueva herramienta**. Globito: "Sin cupo en Codex: sigo con Claude Code" |
-| Falló | Las pantallas parpadean en rojo, la plaquita gira a la nueva |
+| Sin plan / sin créditos | La plaquita con un "0%" en gris, **gira y aparece la nueva herramienta**. Globito: "Sin cupo en Codex: sigo con Claude Code" |
+| Falló | La plaquita con una ✕ en rojo, gira a la nueva |
 | Sin sesión iniciada | Un candado sobre la plaquita, gira a la nueva. En el Diario: cómo iniciar sesión |
-| Colgada / muy lenta | Las pantallas se congelan (reloj de arena), el robot cabecea, la plaquita gira |
-| Ventanas de consola | Las pantallas se llenan de ventanitas, un rayo las corta, la plaquita gira |
-| Rescate | El **dron** baja con la herramienta nueva y la "enchufa" en el puesto |
+| Colgada / muy lenta | Un reloj de arena en la plaquita, gira a la nueva |
+| Ventanas de consola | Un rayo en la plaquita, gira a la nueva |
+| Rescate | El **dron** baja con la herramienta nueva (una carpetita) y se la entrega en su puesto |
 | Escalar a una más capaz | La plaquita gira con un **brillo dorado** ("upgrade"): "Lo resuelve Claude Code" |
-| La cambiaste vos | La plaquita gira con tu color (dorado de la puerta) |
-| Esperando cupo de todas | El robot va a su **base de carga** y se queda "dormido" con un reloj que cuenta hasta la hora de renovación (`until`) |
-| ✅ Sumado después: sigue con una de respaldo | Además de girar la plaquita, el robot **va al teletransportador, se desvanece en un haz de luz y vuelve con la nueva** (sección 7) |
+| La cambiaste vos (desde la pantalla de la sesión o desde **la ficha del agente**: «Cambiar herramienta», `CambiarHerramienta` en `AgentCard.tsx`) | La plaquita gira con tu color (dorado) y, si cambió la herramienta, el agente va al **ascensor**, se va y **vuelve** con la nueva; su rol cambia de color en el minimapa y en la ficha (`lookShift`; con la herramienta del principio vuelve al de antes). Si no puede caminar ahora (está trabajando, dormido), cambia en su lugar |
+| Esperando cupo de todas | El agente va a **su lugar de la cocina** y se queda dormido («z z») con un reloj que muestra la hora de renovación (`until`) |
+| ✅ Sumado después: sigue con una de respaldo | Además de girar la plaquita, el agente **va al ascensor, entra, baja y vuelve a subir con la nueva** (sección 7) |
 
-❓ **Decidí — la herramienta de cada robot:**
+❓ **Decidí — la herramienta de cada agente:**
 - [SI] A. Plaquita sobre el puesto, **solo mientras la herramienta cambia o tiene un problema** (cambiado al probar:
   fija ensuciaba la sala); el resto del tiempo, en la ficha del agente.
-- [ ] B. Un color o "núcleo" en el pecho del robot según la herramienta 🎨 (necesita una variante por herramienta).
+- [ ] B. Un color o una marca en la ropa del agente según la herramienta 🎨 (necesita una variante por herramienta).
 - [ ] C. No mostrarla en la escena: solo en la ficha del agente (como hoy).
 
 ### F12 · Verificación (`verify_started`, `verify`, `regenerated_saved`)
 
 **Qué pasa:** opensoma corre el comando que prueba el proyecto integrado (por tarea y al final de todo).
-**Hoy ✅:** el rack se enciende, el dron se queda sobre él; verde si pasó, rojo si falló; la pantalla de calidad
-cuenta.
+**Hoy ✅:** los leds del rack se aceleran y una luz barre los gabinetes, el dron se queda dando vueltas sobre él;
+verde si pasó, rojo si falló; la pantalla de calidad cuenta.
 **Propuesta:**
-1. 🆕 El robot dueño de la tarea **lleva el cubo al rack** y espera al lado mientras corre (el dron escanea).
-2. Pasó: el rack se pone verde, el cubo gana una **tilde ✓** (y la tarjeta del pizarrón también); el robot deja el
-   cubo ahí y, si no tiene otra cosa que hacer, se va directo a su base de carga (no vuelve a sentarse).
-   Falló: rojo, y empieza una devolución desde la verificación (F8).
+1. 🆕 El agente dueño de la tarea **lleva la carpeta al rack** y espera al lado mientras corre (el dron vuela encima).
+2. Pasó: el rack se pone verde (una ola de leds) y el agente dice "✓ Pasó", deja la carpeta ahí y, si no tiene otra
+   cosa que hacer, se va directo a la cocina (no vuelve a sentarse).
+   Falló: leds rojos, "Falló", vuelve a su puesto con la carpeta y empieza una devolución desde la verificación (F8).
    ✅ Si la Oficina se abre (o se pone al día de golpe) mientras corren los tests, quien tiene la tarea ya está
    esperando en el rack: los tests pueden tardar minutos y, sin nadie ahí, parecía que la sesión se había frenado.
 3. **Verificación final** (sin tarea): el dron hace una vuelta grande por toda la oficina y se queda en el rack; todos
-   los robots miran hacia el rack hasta que termina.
-4. ✅ Tocar el rack abre la **verificación** holográfica: la que corre y el historial con lo que devolvió cada una
+   los agentes miran hacia el rack hasta que termina.
+4. ✅ Tocar el rack abre la ventana de la **verificación**: la que corre y el historial con lo que devolvió cada una
    (`world.verifs`).
 
 ### F13 · Integración (`task_phase: integrando`, `merge_combined`, `integration_autoresolved`, `integration_unblocked`)
@@ -385,9 +406,9 @@ cuenta.
 **Qué pasa:** el trabajo de la tarea se junta con el del resto. A veces opensoma resuelve solo choques de archivos que
 se regeneran, o guarda archivos que estaban sin guardar; si el choque es real, vuelve al dueño (F8).
 **Hoy:** no se ve.
-**Propuesta 🆕** (según lo que elijas en el ❓ del mapa): el cubo va al lugar de integración, se ve un "encastre" de
-piezas; si opensoma lo resolvió solo, una chispa verde y "Resuelto solo"; si quien hizo la tarea juntó las dos
-versiones (`merge_combined`), "Se juntaron las dos versiones: no hace falta volver a revisar".
+**Propuesta 🆕** (según lo que elijas en el ❓ del mapa): la carpeta va al lugar de integración; si opensoma lo
+resolvió solo, "Resuelto solo"; si quien hizo la tarea juntó las dos versiones (`merge_combined`), "Se juntaron las
+dos versiones: no hace falta volver a revisar".
 
 ### F14 · Tarea terminada, trabada o salteada (`task` → `done` / `blocked`)
 
@@ -395,40 +416,41 @@ versiones (`merge_combined`), "Se juntaron las dos versiones: no hace falta volv
 "bloqueado"), o la salteás desde "Cómo seguir".
 **Hoy ✅:** la tarjeta se desliza a su columna.
 **Propuesta:**
-1. 🆕 **Hecha:** el último que la tuvo **lleva el cubo al pizarrón y lo "mete" en la tarjeta**, que se desliza a
-   "Hechas" con un brillo verde.
-2. 🆕 **Trabada:** la tarjeta pasa a "Trabadas" en rojo; el robot que la tenía se queda en su puesto con el "!" (✅)
+1. 🆕 **Hecha:** el último que la tuvo **lleva la carpeta (verde) al pizarrón y toca la tarjeta**, que se desliza a
+   "Hechas" con un brillo verde ("¡TASK-3 hecha!"); después **guarda la carpeta en el archivador** y vuelve.
+2. 🆕 **Trabada:** la tarjeta pasa a "Trabadas" en rojo; el agente que la tenía se queda en su puesto con el "!" (✅)
    y su globito dice el motivo (la primera línea).
 3. 🆕 **Salteada:** la tarjeta pasa a "Hechas" en gris con la palabra "salteada".
 
-> **Robot de limpieza ✅ (F14, F15):** cada tarea que llega a «Hechas» (también las del cierre) deja unos papelitos en el
-> piso, delante del puesto donde se hizo (o frente al pizarrón si no se sabe). Un robot de limpieza, que duerme en su
-> base a la derecha de la mesa holográfica, sale, los barre de a uno (cada papelito se va como una chispa a la columna
-> «Hechas» del pizarrón), salta contento y vuelve a dormir. Lo que pasó antes de abrir la Oficina no deja papelitos.
+> **Aspiradora ✅ (F14, F15):** cada tarea que llega a «Hechas» (también las del cierre) deja unos papelitos en el
+> piso, delante del puesto donde se hizo (o frente al pizarrón si no se sabe). Una aspiradora robot, que duerme en su
+> base contra el borde derecho de la sala, sale, los barre de a uno (cada papelito se va como una chispa a la columna
+> «Hechas» del pizarrón), salta contenta y vuelve a dormir. Lo que pasó antes de abrir la Oficina no deja papelitos.
 
 ### F15 · Cierre (`close_task`, `close_task_done`)
 
 **Qué pasa:** los roles de cierre (documentación, integración final…) trabajan sobre todo lo que cambió en la sesión.
 **Hoy:** trabajan en su puesto como cualquier paso.
-**Propuesta 🆕:** en el pizarrón aparece un cartel **"Cierre"**. El rol de cierre recorre los puestos que trabajaron
-"juntando" los cubos (cada cubo vuela hacia él al pasar) y vuelve a su puesto a trabajar con todos. Al terminar
+**Propuesta 🆕:** en el pizarrón aparece un cartel **"Cierre"**. El rol de cierre dice "Junto lo de la sesión",
+recorre los puestos que trabajaron "juntando" su trabajo y vuelve a su puesto a trabajar con todo. Al terminar
 (`close_task_done`), su tarjeta de cierre pasa a "Hechas".
 
 ### F16 · Tu aprobación (`gate`, `gate_resolved`)
 
 **Qué pasa:** la sesión espera que apruebes (después de cierto rol, o antes de la entrega). Si pedís cambios, el
 trabajo vuelve con tus comentarios.
-**Hoy ✅:** el robot que la pidió va a tu puerta y espera; Vos aparece; al aprobar dice "¡Aprobado!", al pedir
+**Hoy ✅:** el agente que la pidió va a tu puerta y espera; Vos aparece; al aprobar dice "¡Aprobado!", al pedir
 cambios "Pidió cambios".
 **Propuesta 🔧:**
-1. El robot espera en tu puerta **con el paquete de lo hecho** (cubo grande) y un cartel "Espera tu aprobación".
-2. Vos aparece con la tablet (quieto ✅).
-3. **Aprobás:** Vos hace **«aprobando»** (pulgar arriba ✓), el robot festeja un segundo y sigue (a la entrega o a su
+1. El agente espera en tu puerta **con el paquete de lo hecho** (la caja de archivo) y sobre la puerta un cartel
+   "Espera tu aprobación" (el lector de tarjetas de la puerta, en ámbar).
+2. Vos entra y espera adentro (quieto ✅).
+3. **Aprobás:** Vos lo festeja con un gesto, el agente dice "¡Aprobado!" un segundo y sigue (a la entrega o a su
    puesto).
-4. **Pedís cambios:** Vos hace **«pidiendo cambios»** (lápiz), le da un cubo naranja con tus comentarios y el robot
-   vuelve a su puesto con él.
+4. **Pedís cambios:** Vos le explica qué cambiar, moviendo las manos, y el agente vuelve a su puesto con una
+   **carpeta naranja** con tus comentarios ("Pediste cambios: voy con eso").
 
-✔ **Decidido:** sí, se aprueba y se responde desde la Oficina (tocando tu puerta, al robot que espera o desde la
+✔ **Decidido:** sí, se aprueba y se responde desde la Oficina (tocando tu puerta, al agente que espera o desde la
 barra «Cómo seguir»): ver **FR**.
 
 ### F17 · Entrega (`deliverable`, `pr_opened`, `delivery_skipped`, devoluciones y arbitraje de la entrega)
@@ -438,12 +460,13 @@ aplique (`delivery_skipped`: entrega por git en un proyecto sin git). El revisor
 escalar (F11) o el líder decide si se entrega así (F9).
 **Hoy ✅🔧:** globito "¡Entregado!" y la línea en el Diario.
 **Propuesta 🆕:**
-1. El rol de entrega va al pizarrón, **junta las tarjetas de "Hechas" en un paquete** (las tarjetas se encogen y
-   vuelan al paquete) y camina con él.
-2. Lo lleva a la **ventana** (o a tu puerta, ver ❓) y el paquete sale con una estela; aparece "Entregado: <link>" en
-   holograma unos segundos (el link es el del PR o lo que entregó).
-3. **No aplica:** el robot se encoge de hombros, globito "La entrega no aplica: <motivo>".
-4. Si después el revisor del PR devuelve: el paquete **vuelve por la ventana** (naranja) al puesto de quien corrige.
+1. El rol de entrega dice "Armo la entrega", va al pizarrón (las tarjetas de "Hechas" brillan) y **sale con el
+   paquete** (una caja de archivo).
+2. Lo lleva a la **ventana** (o a tu puerta, ver ❓) y el paquete sale volando con una estela; aparece "Entregado:
+   <link>" en un cartel junto a la ventana unos segundos (el link es el del PR o lo que entregó).
+3. **No aplica:** globito "La entrega no aplica: <motivo>".
+4. Si después el revisor del PR devuelve: el paquete **vuelve por la ventana** (como carpeta naranja) al puesto de
+   quien corrige.
 
 ❓ **Decidí — por dónde sale la entrega:**
 - [SI] A. Por la **ventana**, con una estela (se ve que "sale al mundo"). *Mi recomendación.*
@@ -457,54 +480,70 @@ escalar (F11) o el líder decide si se entrega así (F9).
 (`LevelComplete.tsx`): estrellas (3 si todo salió a la primera, 2 con correcciones, 1 si quedaron tareas trabadas o
 salteadas), las tareas, el tiempo, el consumo, las correcciones, las verificaciones y quién más trabajó, con botones al
 informe final, a una nueva sesión y a la sesión. Solo aparece si la viste terminar; después, con «Resultado» (en el
-panel y en el celular, sección 7). Si se frena, luces bajas. Al detenerla o frenarse, el paso que estaba en curso
-se corta (opensoma no manda su `step_finished` y lo rehace al retomar): su robot queda libre, con «Paso cortado» en su
-terminal (`cutSteps`); antes se quedaba «trabajando» en su puesto para siempre. Lo mismo con un robot libre que
-quedó sentado marcado como «descansando» (`idleSince` infinito: iba a su base, pero otro movimiento o la puesta al día
-de una sesión abierta a la mitad lo dejó en el puesto): `tick` igual lo manda a su base; antes quedaba quieto en el
-puesto, como si trabajara.
+panel y en el celular, sección 7). Si se frena, la sala queda en pausa. Al detenerla o frenarse, el paso que estaba en
+curso se corta (opensoma no manda su `step_finished` y lo rehace al retomar): su agente queda libre, con «Paso cortado»
+en su terminal (`cutSteps`); antes se quedaba «trabajando» en su puesto para siempre. Lo mismo con un agente libre que
+quedó sentado marcado como «descansando» (`idleSince` infinito: iba a la cocina, pero otro movimiento o la puesta al
+día de una sesión abierta a la mitad lo dejó en el puesto): `tick` igual lo manda a la cocina; antes quedaba quieto en
+el puesto, como si trabajara.
 **Propuesta:**
-1. **Terminó bien:** 🆕 aparece el **reporte** como un holograma grande sobre la mesa (el `ENTREGA.md` resumido: tareas
-   hechas, verificación, entrega) que se puede tocar para leerlo; Vos entra y **festeja** con el equipo («festejando»).
-2. **Se frenó / se trabó:** luces bajas (✅); 🆕 el robot del rol donde se frenó con su "!" y una **luz roja** en su
-   puesto; tocándolo, la ficha muestra el motivo y "Cómo seguir" (lo mismo que la sesión).
-3. **La detuviste:** 🆕 luces bajas y todos quietos en sus puestos con las pantallas en pausa.
-4. **La retomaste:** 🆕 las luces vuelven a subir (como al abrir, F0) y cada uno sigue donde estaba.
+1. **Terminó bien:** 🆕 aparece el **informe** como una hoja de luz que flota sobre el archivador, con el cartel
+   «Informe final · tocá para leer» (el `ENTREGA.md` resumido: tareas hechas, verificación, entrega); Vos entra y
+   **festeja** con el equipo frente al pizarrón.
+2. **Se frenó / se trabó:** la sala en pausa (✅); 🆕 el agente del rol donde se frenó con su "!" y sus monitores en
+   rojo; tocándolo, la ficha muestra el motivo y "Cómo seguir" (lo mismo que la sesión).
+3. **La detuviste:** 🆕 la sala en pausa y todos quietos donde están, con los monitores en pausa.
+4. **La retomaste:** 🆕 las luces vuelven a encenderse (como al abrir, F0) y cada uno sigue donde estaba.
 
 ### F19 · Consumo alto (`consumption_alert`)
 
-**Hoy ✅:** la pantalla de consumo se pone roja, el robot dice "Esto consume mucho" / "Uy, salida enorme".
+**Hoy ✅:** la pantalla de consumo se pone roja, el agente dice "Esto consume mucho" / "Uy, salida enorme".
 La pantalla de consumo es un tablero de nave: una barra por herramienta que sube en vivo y su reserva de energía;
 sin cupo (`tool_limit`, `waiting_limit`), la reserva se vacía y parpadea, y salta una alarma suave en la pantalla.
 
 Además ✅, una **alarma suave** (luz roja que gira) sobre el puesto del rol durante unos segundos.
-Relacionado (sección 7): el **mapa del código** sobre la mesa muestra los archivos que tocan y avisa en rojo si dos
-robots cambian el mismo.
+Relacionado: el **mapa del código** (los archivos que tocan y, en rojo, si dos agentes cambian el mismo) ya no se
+dibuja en la sala: se ve en «La sesión».
 
 ### F20 · Indicación tuya (`guidance`) y chats
 
 **Qué pasa:** le das una indicación a un rol para destrabar la sesión, o chateás con un agente.
-**Hoy ✅:** chat completo y parte del juego: el robot va a su puesto mientras responde y **dice lo que va haciendo**
+**Hoy ✅:** chat completo y parte del juego: el agente va a su puesto mientras responde y **dice lo que va haciendo**
 (`chatDoing`), Vos escribe en la tablet; al terminar dice cómo empieza su respuesta y, con el chat minimizado, la
-respuesta aparece en un globo sobre el robot con «Ver completo»; arriba de donde escribís hay pedidos rápidos. Desde
+respuesta aparece en un globo sobre el agente con «Ver completo»; arriba de donde escribís hay pedidos rápidos. Desde
 el segundo mensaje el chat retoma la conversación de la herramienta (contesta más rápido). La indicación es solo una
 línea en el Diario.
-**Propuesta 🆕 (indicación):** Vos camina hasta el puesto del rol y le deja una **nota** (cubo dorado chico); el robot
-la "lee" (globito con la primera línea).
+**Propuesta 🆕 (indicación):** Vos camina hasta el puesto del rol y le deja una **nota** (una carpetita dorada); el
+agente la "lee" (globito «Nota: …» con la primera línea).
 
 ### F21 · Tomar el control de un paso (`step_handoff`, `step_returned`)
 
 **Qué pasa:** vos tomás un paso en curso y trabajás en la terminal; después lo devolvés.
 **Hoy ✅🔧:** globito "Tomaste el control" / "Sigo yo".
-**Propuesta 🆕:** Vos camina al puesto, el robot **se corre a un costado** y Vos queda frente a las pantallas
-(animación «escribiendo en la tablet»). Al devolver, Vos se va y el robot vuelve a su lugar: "Sigo yo".
+**Propuesta 🆕:** Vos camina al puesto y se sienta en su silla, el agente **se corre a un costado** y Vos queda frente
+a los monitores. Al devolver, Vos se va y el agente vuelve a su lugar: "Sigo yo".
+
+### F22 · Pedidos entre oficinas (`office_request`, `office_waiting`, `office_answer`)
+
+**Qué pasa:** un agente necesita algo que hace otra oficina y la persona se lo pide (Pisos → Pedidos entre oficinas);
+si todavía no está, el pedido espera al frente que lo entrega y la respuesta llega sola (`board/requests.mjs`).
+**Hoy ✅:** al pedir, Vos va al puesto del agente, se lleva el pedido (una carpetita de nota) y dice «Se lo pido a …»;
+el puesto muestra «Pedido a …». Si queda en espera, el puesto dice «Espera a P-3 (PC-B)». Cuando llega, dice «Llegó
+de …» y la entrega en mano es la de F10 (`person_answer`, que viene enseguida). Todo queda en el Diario.
+**En el edificio ✅:** la persona de la oficina que respondió sale de su sala con la carpeta, cruza el hall, sube o
+baja por el hueco de su ascensor sobre una plataforma de luz, entra a la otra oficina (su ala destella en verde al
+recibirlo) y vuelve a la suya (`deliveryPose`). Se ve una vez por pedido y solo si se respondió hace poco.
+**Pedir desde el juego ✅:** el botón «Pedidos entre oficinas» (o «Pedirle algo a esta oficina», mirando la de otra PC).
+**Otra oficina viene a pedir ✅:** su Vos (con la ropa del color de su oficina y su cartel) entra por tu puerta y se
+sienta en la sala de reuniones; Vos arma la reunión con quien lidera y los roles que nombra el pedido, conversan, y
+cuando se le responde Vos le da la respuesta en la mano y la visita se va por tu puerta (sección 7).
 
 ---
 
 ## 4. Ritmo y prioridades
 
 - **En vivo:** si llegan muchos eventos juntos, los viejos se aplican sin animar (✅, tope 25). Las caminatas largas
-  (llevar al rack, a la ventana) se acortan si el siguiente evento del mismo robot ya llegó.
+  (llevar al rack, a la ventana) se acortan si el siguiente evento del mismo agente ya llegó.
 - **Repetir:** respeta el ritmo real, comprimido (✅). A ×3, los pases (F7) y pegar tarjetas (F3) van rápido.
 - **Globitos — prioridad de mayor a menor:** consulta para vos › falla / trabado › devolución › cambio de herramienta
   › pase de tarea › actividad.
@@ -512,28 +551,30 @@ la "lee" (globito con la primera línea).
 
 ---
 
-## 5. Lo que haría falta generar en Qwen 🎨
+## 5. El arte que hace falta 🎨
 
-La mayoría se resuelve con lo que ya hay (cubos y plaquitas se dibujan con código, con el color que haga falta). Para
-que se vea mejor, opcional:
+Las carpetas, el paquete, la plaquita, el ascensor, el rack y los carteles se dibujan con código, con el color que
+haga falta. Los muebles y las personas son arte hecho en Blender (ver [16 · La Oficina](../16-oficina.md)).
 
 | Pieza | Para qué flujo | Necesaria |
 |-------|----------------|-----------|
-| Paquete de entrega (caja holográfica) | F16, F17 | Opcional (si no, un cubo grande) |
-| Carpeta / nota holográfica | F2, F20 | Opcional |
-| Robot "dormido" en la base | F11 (esperando cupo) | Ya existe (fila 8 de cada robot) |
-| Robot de limpieza (4 animaciones) y su base de carga | Sección 7 (al cerrarse una tarea) | ✅ Hecho («Parte 4 ter» de [los pedidos de arte](PEDIDOS-DE-ARTE.md)) |
-| Teletransportador y máquina de café | Sección 7 | Opcional: ya andan dibujados con formas («Parte 4 quater» de [los pedidos de arte](PEDIDOS-DE-ARTE.md)) |
+| Paquete de entrega (caja de archivo) | F16, F17 | ✅ Dibujado con código |
+| Carpeta / nota | F2, F5, F7, F8, F20 | ✅ Dibujadas con código (`drawFolder`) |
+| Agente dormido | F11 (esperando cupo) | ✅ Una fila de la animación de las personas |
+| Aspiradora (andando, dormida, contenta) y su base | Sección 7 (al cerrarse una tarea) | ✅ Hecho |
+| Archivador (cerrado y con un cajón abierto) | F1, F5, F14, F18 | ✅ Hecho |
+| Cocina y sala de reuniones | Sección 7 | ✅ Hechas |
 | Terminal de integración | F13, solo si elegís la opción B | Solo con B |
-| Núcleo de color en el pecho | F11, solo si elegís la opción B | Solo con B |
+| Una marca de la herramienta en la ropa | F11, solo si elegís la opción B | Solo con B |
 
 ---
 
 ## 6. Cómo lo construiría (para tu información)
 
-1. **Primero el motor** (`engine.ts`, sin dibujo): cada flujo como una secuencia de pasos de los robots (ir a, llevar,
-   dar, esperar, mirar), con pruebas por flujo (`test/flows.test.mjs`: "llega este evento → el robot hace esto").
-2. **Después el dibujo** (`draw.ts`): cubos de colores, plaquita de herramienta, carteles holográficos, el reporte.
+1. **Primero el motor** (`engine.ts`, sin dibujo): cada flujo como una secuencia de pasos de los agentes (ir a,
+   llevar, dar, esperar, mirar), con pruebas por flujo (`test/flows.test.mjs`: "llega este evento → el agente hace
+   esto").
+2. **Después el dibujo** (`draw.ts`): carpetas de colores, plaquita de herramienta, carteles, el informe.
 3. **La demo** (`demo.ts`) pasa por todos los flujos, así se puede ver todo sin un proyecto.
 4. Se copia al celular (`scripts/copy-office.mjs`) y se prueba en los dos.
 5. Por partes, en este orden (cada parte se puede ver y ajustar antes de la siguiente):
@@ -545,17 +586,17 @@ que se vea mejor, opcional:
 **Lo que quedó distinto de lo escrito arriba (para que lo sepas al probar):**
 - F6 / F11: la plaquita muestra el **nombre** de la herramienta con su color (no un logo: los logos no están en el
   arte del juego); el modelo está en la ficha.
-- F9: en un arbitraje van a la mesa el líder y los roles que trabajaron en esa tarea (el evento no dice cuáles son
-  «los dos que no se ponen de acuerdo»).
-- F12: con la verificación final los robots no giran hacia el rack (solo el dron da la vuelta).
+- F9: en un arbitraje nadie camina: el líder decide en su puesto (globito «Decido: …»).
+- F12: con la verificación final los agentes no giran hacia el rack (solo el dron da la vuelta).
 - F16: si la clave de la aprobación no dice de qué rol es (la final), espera en tu puerta el rol que entrega.
 - F18: Vos festeja con el equipo unos segundos y se va (decidiste que aparece solo cuando hace algo).
 - F14 (sumado al probar): cuando una tarjeta llega a «Hechas» o «Trabadas», Vos entra, la lee un ratito frente al
   pizarrón (globito con renglones «esqueleto» que brillan) y se va; si llegan varias seguidas, lee en la misma visita.
-- Al salir de la Oficina y volver, sigue como la dejaste (cada robot donde estaba): se guarda el mundo de la sesión.
+- Al salir de la Oficina y volver, sigue como la dejaste (cada agente donde estaba): se guarda el mundo de la sesión.
 - En vivo, el estado de la sesión se aplica **después** de animar sus eventos (antes se aplicaba primero y, en una
   sesión real, el pizarrón ya estaba al día cuando llegaba el evento: no había nada que animar).
 - F7, F8, F9: no todos los pases van caminando: algunos viajan por los **tubos de luz** del techo (sección 7).
+- F10: el agente que te consulta te espera sentado en la sala de reuniones, no en su puesto.
 
 ---
 
@@ -564,28 +605,29 @@ que se vea mejor, opcional:
 Todo sale de lo que ya pasa en la sesión (regla 1): nada de esto inventa datos. Lo que se dibuja en la escena viene
 con el motor y anda igual en el celular; lo que es una ventana tiene su versión para cada uno.
 
-### Tocar las cosas de la escena (ventanas holográficas)
+### Tocar las cosas de la escena (ventanas)
 
 | Qué tocás | Qué se abre | En el celular |
 |-----------|-------------|---------------|
-| **Un robot** | Su **ficha** (estado, herramienta y modelo, sus cartas, sus tareas, su historial) y, desde ella, el **chat** con el agente | Igual |
-| **El puesto de un agente** (sus paneles, su «PC»: `Hit` `desk`) | Su **terminal holográfica** (su consola): lo que hace en vivo (cada acción de su herramienta, lo que escribe, cuándo empieza y termina cada paso), en un vidrio transparente al lado del puesto, con un haz de luz que sale del puesto (`deskScreen`): queda ahí aunque el robot camine, y se abre del lado donde hay lugar. Hasta tres a la vez. Desde ella: su ficha; si te necesita, «Responder», «Aprobar» o «Cómo seguir» | Una sola, fija al costado contrario al puesto (la pantalla es chica); desde ella, la ficha |
-| **El pizarrón** | Las tareas como holograma; tocando una, su detalle (el mismo de la sesión) | Igual |
+| **Un agente** | Su **ficha** (estado, herramienta y modelo, sus cartas, sus tareas, su historial) y, desde ella, el **chat** con el agente | Igual |
+| **El puesto de un agente** (su escritorio y sus monitores: `Hit` `desk`) | Su **terminal** (su consola): lo que hace en vivo (cada acción de su herramienta, lo que escribe, cuándo empieza y termina cada paso), en un vidrio al lado del puesto, unida a él (`deskScreen`): queda ahí aunque el agente camine, y se abre del lado donde hay lugar. Hasta tres a la vez. Desde ella: su ficha; si te necesita, «Responder», «Aprobar» o «Cómo seguir» | Una sola, fija al costado contrario al puesto (la pantalla es chica); desde ella, la ficha |
+| **El pizarrón** | Las tareas; tocando una, su detalle (el mismo de la sesión) | Igual |
 | **Una pantalla de la pared** | La observabilidad: consumo, tareas o calidad, con gráficos y tablas | Igual |
-| **La mesa** (con el informe) | El informe final | Igual |
+| **El archivador** (con el informe) | El informe final | Igual |
 | **Tu puerta / Vos** | «Cómo seguir» cuando te esperan (aprobar, responder) | Igual |
-| **El rack** | La verificación holográfica: la que corre (tarea, robot, comando, hace cuánto), cuántas pasaron y fallaron, y el historial con lo que devolvió cada una | Igual |
+| **El rack** | La verificación: la que corre (tarea, agente, comando, hace cuánto), cuántas pasaron y fallaron, y el historial con lo que devolvió cada una | Igual |
 
-Además: la **consola** holográfica (arriba a la izquierda, minimizable) con la actividad, las consultas entre agentes
+Además: la **consola** (arriba a la izquierda, minimizable) con la actividad, las consultas entre agentes
 y las devoluciones; la **pantalla de carga** como la de un juego mientras se lee la sesión; y en el panel, la
 **ventanita flotante** de la Oficina que aparece sola cuando una sesión está trabajando.
 
 ### Luces de ambiente (F0, F16, F18 y siempre) ✅
 
-La oficina entera se tiñe según cómo va la sesión (`ambientOf`): **verde** si terminó bien, **roja latiendo** si se
+La oficina se tiñe según cómo va la sesión (`ambientOf`): **verde** si terminó bien, **roja latiendo** si se
 frenó o se trabó, **gris** si la detuviste, **amarilla latiendo** si te espera (aprobación o consultas), **violeta** si
-alguien se quedó sin cupo, **cian** mientras trabajan y **azul calmo** si no pasa nada. El resplandor sale de los bordes
-y del techo (el medio queda limpio para ver a los robots) y pasa de un color a otro de a poco.
+alguien se quedó sin cupo, **celeste** mientras trabajan y **azul calmo** si no pasa nada. Como la oficina es de día,
+es apenas un tinte suave que sale de los bordes y del techo (el medio queda limpio para ver al equipo) y pasa de un
+color a otro de a poco. Con la sesión frenada, además, un velo oscuro pone la sala en pausa.
 
 ### Pantalla de fin de nivel (F18) ✅
 
@@ -597,17 +639,12 @@ las verificaciones y **quién más trabajó**. Botones: leer el informe final, n
 mirando. Si abrís una sesión que ya había terminado no aparece sola: queda el botón **Resultado** arriba. Igual en el
 celular.
 
-### Mapa del código sobre la mesa (F6, F19) ✅
+### Mapa del código (F6, F19) ✅
 
-La mesa holográfica proyecta hacia arriba, con un cono de luz, un holograma grande como una ciudad chiquita: un
-edificio por cada uno de **los archivos que tocaron los agentes** en la sesión (los que nombran sus acciones,
-`activity`). Los de una misma carpeta quedan juntos sobre un piso del mismo tono (un barrio por carpeta) y cada edificio
-tiene su altura, siempre la misma. Se **iluminan** y crecen los que se están tocando en ese momento, con un haz de luz
-y el nombre del archivo: cian si se leen, del color del robot si se cambian. La mesa está separada del sofá, con lugar
-alrededor, para que el mapa se lea (antes medía un par de píxeles por archivo y se perdía entre los muebles). Si **dos robots cambian el mismo archivo** con poco tiempo entre uno y otro,
-el bloque se pone **rojo** latiendo con el nombre del archivo: se ve venir el conflicto antes de la integración. Con
-la sesión terminada ya no marca conflictos. Sirve para cualquier equipo: un escrito, una pieza de campaña o un archivo
-de código son bloques igual.
+Los **archivos que tocaron los agentes** en la sesión (los que nombran sus acciones, `activity`), agrupados por
+carpeta, con los que se están tocando iluminados y en **rojo** si dos agentes cambian el mismo con poco tiempo entre
+uno y otro. Ya no se dibuja en la sala (sobre la mesa se perdía entre los muebles): se ve en «La sesión». El motor
+sigue anotando qué archivo tocó cada uno (`touchFile`).
 
 ### Panel de consumo como tablero de nave (F11, F19) ✅
 
@@ -622,69 +659,81 @@ consumo en el tiempo quedó en el detalle (tocando la pantalla).
 Los pases de tarea, las devoluciones y las consultas entre roles **a veces viajan como una cápsula brillante** por un
 tubo del techo, de puesto a puesto, en vez de caminando: siempre si quien la manda está ocupado en otra cosa y, si no,
 alternado (el primero caminando, el siguiente por el tubo, así una sesión repetida se ve igual). La cápsula es del
-color del cubo (tarea, devolución) o cian con «?» si es una consulta; el tubo brilla solo mientras viaja. Al llegar,
-quien la recibe avisa («Recibí…», «Recibí la devolución de…», «Dejame ver…»).
+color de la carpeta (tarea, devolución) o celeste con «?» si es una consulta; el tubo brilla solo mientras viaja. Al
+llegar, quien la recibe avisa («Recibí…», «Recibí la devolución de…», «Dejame ver…»).
 
-### Robot de limpieza (F14, F15) ✅ 🎨
+### Aspiradora (F14, F15) ✅ 🎨
 
-Los papelitos se ven como **fragmentos de datos** (plaquitas con brillo propio): caen girando de a uno, dejan un
-anillo al tocar el piso y, al barrerlos, giran en espiral hacia el robot de limpieza antes de salir como chispa.
+Los papelitos se ven como **fragmentos** de colores: caen girando de a uno, dejan un anillo al tocar el piso y, al
+barrerlos, giran en espiral hacia la aspiradora antes de salir como chispa.
 
 Cada tarea que llega a «Hechas» (también las del cierre) **deja unos papelitos en el piso**, delante del puesto donde
-se hizo (o frente al pizarrón si no se sabe quién la hizo). Un **robot de limpieza** —una aspiradora redonda blanca y
-ámbar, más chica que los del equipo, que duerme con su «z» en su base a la derecha de la mesa holográfica— sale, va a
-los papelitos y **los barre de a uno**: cada papelito se va como una **chispa** que vuela en arco hasta la columna
-«Hechas» del pizarrón. Al terminar salta contento y vuelve a dormir; si mientras vuelve se cierra otra tarea, sale de
-nuevo. Lo que pasó antes de abrir la Oficina no deja papelitos (el piso arranca limpio). Arte: «Parte 4 ter» de
-[los pedidos de arte](PEDIDOS-DE-ARTE.md); sin arte, se dibuja con formas.
+se hizo (o frente al pizarrón si no se sabe quién la hizo). Una **aspiradora robot** —redonda, que duerme con su «z»
+en su base contra el borde derecho de la sala, delante de la sala de reuniones— sale, va a los papelitos y **los
+barre de a uno**: cada papelito se va como una **chispa** que vuela en arco hasta la columna «Hechas» del pizarrón. Al
+terminar salta contenta y vuelve a dormir; si mientras vuelve se cierra otra tarea, sale de nuevo. Lo que pasó antes
+de abrir la Oficina no deja papelitos (el piso arranca limpio).
 
-### Teletransportador (F5, F11) ✅
+### Ascensor (F5, F11) ✅
 
-Hoy es un **ascensor de tubo**, contra la pared de atrás al lado de los racks: una plataforma con su aro de luz, una
-columna con guía, dos parantes y una tapa con baliza (hechos en Blender), y por delante un tubo de vidrio con anillos
-de luz que suben. Quien viaja **sube por el tubo y se mete en la tapa** (o baja de ella al llegar); mientras tanto los
-anillos se aceleran, se enciende el haz de la plataforma y la baliza destella. La sala es dos baldosas más ancha y lo
-que cuelga de la pared de atrás empieza después de él (`LIFT_WALL`). Sin ese arte queda el teletransportador de antes:
-una plataforma redonda con anillos de luz y dos pilares. Dos
-cosas pasan por ahí, siempre con un haz de luz y chispas que suben:
+Una **puerta de ascensor** en la pared de atrás, al lado del rack (`drawLiftDoor`, `drawLiftCabin`): dos hojas de
+acero que se corren a los costados, su marco, un indicador arriba y la botonera al lado. Un viaje (`liftTrip`, que
+dura `BEAM_MS`): el agente va hasta la puerta, la puerta se abre (la luz de la cabina cae sobre el piso), entra, la
+puerta se cierra, el indicador muestra con una flecha que el ascensor baja y vuelve a subir, la puerta se abre y sale.
+Dos cosas pasan por ahí:
 
-- **Las copias en paralelo** (`dev·2`, F5): no aparecen en su puesto. Llegan por el teletransportador: se
-  materializan dentro del haz y recién ahí caminan a lo que les toca (al pizarrón a buscar su tarea, o a su puesto).
+- **Las copias en paralelo** (`dev·2`, F5): no aparecen en su puesto. Llegan por el ascensor: aparecen frente a la
+  puerta abierta y recién ahí caminan a lo que les toca (al archivador a buscar su tarea, o a su puesto). Al
+  terminar, se desvanecen y su puesto queda apagado.
 - **Una herramienta de respaldo** (F11: sin cupo, falla, sin sesión, colgada, lenta, consolas, un modelo local que no
-  pudo, escalar a una más capaz, o un paso que arranca «con respaldo»): además de girar la plaquita, el robot va al
-  teletransportador, se desvanece en el haz y vuelve a aparecer con la herramienta nueva («Volví con Claude Code») y
-  regresa a su lugar. Si no hay herramienta que siga, o el robot está ocupado caminando o esperando cupo, solo gira la
-  plaquita. El rescate (`tool_rescue`) sigue siendo el dron que trae la herramienta. Es el mismo robot: un robot es
-  un rol (regla 3), la herramienta es lo que tiene adentro.
+  pudo, escalar a una más capaz, o un paso que arranca «con respaldo»): además de girar la plaquita, el agente va al
+  ascensor, hace el viaje y sale con la herramienta nueva («Volví con Claude Code») y regresa a su lugar. Si no hay
+  herramienta que siga, o el agente está ocupado caminando o esperando cupo, solo gira la plaquita. El rescate
+  (`tool_rescue`) sigue siendo el dron que trae la herramienta. Es el mismo agente: un agente es un rol (regla 3), la
+  herramienta es lo que usa.
 
 Lo que ya pasó antes de abrir la Oficina no se anima: las copias ya están en su puesto.
 
-### Vos se toma un café en el sillón 🆕 🎨
+### La cocina: donde descansa el equipo (y Vos) 🆕 🎨
 
-Con la sesión trabajando y sin nada para vos (aprobaciones, consultas, chats), **de tanto en tanto** Vos entra por su
-puerta, pasa por la máquina de café (agarra una taza humeante) y **se sienta en el sillón** a mirar trabajar al equipo
-un rato (entre 30 y 45 segundos). La primera vez, no antes de los 40 segundos de sesión; después, cada dos o tres
-minutos como mucho.
+Al frente de la sala hay una **cocina** (`setKitchen`, `kitchenAt`): cafetera, heladera, microondas, dispenser de
+agua, máquinas de gaseosas y de snacks, un desayunador con banquetas, mesas con sillas, un sillón y un rincón con tele
+y sillón para jugar. Quien se queda sin trabajo un rato va ahí, a su lugar, y hace lo que se hace en ese lugar
+(`kitchenFrame`): de espaldas usando la cafetera o la heladera y después tomando o comiendo, sentado a una mesa, en el
+sillón o jugando frente a la tele (que se prende mientras alguien juega); si tiene a alguien al lado, charlan. Cada
+tanto pasa a otro lugar libre.
 
-- **Si mientras está sentado un agente entrega una tarea** (F14), se levanta y va al pizarrón **desde el sillón** (no
-  vuelve a entrar por la puerta), la lee con el café en la mano y, si le queda tiempo de café, vuelve a sentarse.
-- **Si lo necesitan** (F10, F16, F20), se queda: espera sentado hasta terminar el café y después en su lugar al lado de
-  la puerta. Mientras te esperan, no entra a tomar café: entra a esperar.
-- Al terminar el café se levanta y sale por su puerta, con la taza.
+**El rato libre de Vos** (`bossLounge`): con la sesión trabajando y sin nada para vos (aprobaciones, consultas,
+chats), **de tanto en tanto** Vos entra por su puerta, va a la cocina, se hace un café y después pasa a otro lugar
+cualquiera (se sienta, juega a la consola, saca algo de la heladera o de las máquinas), entre 30 y 45 segundos. La
+primera vez, no antes de los 40 segundos de sesión; después, cada dos o tres minutos como mucho.
 
-Arte: las filas 10 a 13 de Vos (sentado, caminando de frente y de espaldas, y parado, todas con la taza: «Vos con su
-café» en [los pedidos de arte](PEDIDOS-DE-ARTE.md)), y para que se siente bien, el sillón con Vos en un solo dibujo
-(`sofa-vos-1.png`, `-2`…: mientras está sentado se dibuja ese en lugar del sillón vacío). La taza va en el dibujo, nunca aparte; sin esas filas hace lo
-mismo sin taza y, en vez de sentarse, se queda parado delante del sillón.
+- **Si mientras está en la cocina un agente entrega una tarea** (F14), se levanta y va al pizarrón **desde ahí** (no
+  vuelve a entrar por la puerta), la lee y, si le queda tiempo libre, vuelve a la cocina.
+- **Si lo necesitan** (F10, F16, F20), espera a terminar su rato y después va a su lugar (junto a la puerta, o en la
+  sala de reuniones si hay una consulta). Mientras te esperan, no entra a la cocina: entra a esperar.
+- Al terminar se levanta y sale por su puerta.
 
-### Máquina de café (F10, F11) ✅
+### Café mientras se espera (F10, F11) ✅
 
-Una máquina de café holográfica en el rincón de descanso, a la derecha del sofá, con su vapor. Si un robot **espera
-mucho** —sin cupo esperando que se renueve su plan (F11), o con una consulta para vos sin responder (F10)— después de
-15 segundos dice «Mientras espero tu respuesta, un café» (o «Mientras se renueva, un café»), va a la máquina, espera
-que salga y vuelve a esperar a su lugar (su puesto o su base de carga) con la taza humeante en la mano un rato. Va
-como mucho una vez por minuto. Con la sesión detenida o frenada, no: todos se quedan quietos. En la demo lo hace el
-documentador, que se queda sin cupo antes de su turno.
+Si un agente **espera mucho** —sin cupo esperando que se renueve su plan (F11), o con una consulta para vos sin
+responder (F10)— después de 15 segundos dice «Mientras espero tu respuesta, un café» (o «Mientras se renueva, un
+café»), va a la cafetera de la cocina, espera que salga y vuelve a esperar a su lugar (la sala de reuniones, su
+puesto o la cocina) con la taza humeante en la mano un rato. Va como mucho una vez por minuto. Con la sesión detenida o frenada,
+no: todos se quedan quietos. En la demo lo hace el documentador, que se queda sin cupo antes de su turno.
+
+### La sala de reuniones (F10, F22) ✅ 🎨
+
+En un **entrepiso** al fondo a la derecha (se sube por una escalera de frente, con baranda de vidrio): una mesa larga
+con sillas de colores y una pizarra (`meetingRoomOf`). Ahí se resuelve lo que necesita a la persona:
+
+- **Una consulta para vos** (F10): el agente sube y se sienta a esperarte; Vos entra y se para junto a la pizarra
+  hasta que respondés; le das la respuesta en la mano y recién ahí se levanta y vuelve a lo suyo.
+- **Otra oficina viene a pedir algo** (`world.visit`, `setVisit`, `drawVisit`): su Vos, con la ropa del color de su
+  oficina y su cartel, entra por tu puerta («¡Hola! Vengo de …»), sube y se sienta en el medio de la mesa; a la reunión van
+  quien lidera el equipo y los roles que nombra el pedido. Conversan de a un globo por vez (lo que pide, «Lo vemos
+  con el equipo», «Lo reviso y te digo»…). Cuando se le responde, Vos le lleva la respuesta, la visita agradece («¡Gracias!
+  Se lo llevo a mi equipo») y sale por tu puerta, y cada uno vuelve a lo suyo.
 
 ---
 
@@ -693,24 +742,25 @@ documentador, que se queda sin cupo antes de su turno.
 | Evento | Flujo | Hoy |
 |--------|-------|-----|
 | *(no son eventos: el estado de la sesión al entrar, `POST /api/runs` para arrancar)* | FA | ✅ se pone sola en el estado; «Nueva sesión» si no hay ninguna |
-| *(acciones de la sesión: `resume`, `stop`, `approve`, `reject`, `guide`, `skip`, `role`, `retry_start` y `POST /api/questions`)* | FR | ✅ «Cómo seguir», en el panel y en el celular |
-| `run_started`, `pr_review_loaded` | F1 | ✅ Vos entra y deja la orden (y sus cubos) en la mesa |
-| `step_started` (rol de planificación) / `step_finished` | F2, F6 | ✅ trabaja en su puesto, pasa su plan; la terminal muestra cada paso; una copia en paralelo llega por el teletransportador |
-| `task` (pending / running / done / blocked) | F3, F5, F14 | ✅ el pizarrón, tomar y llevar el cubo; al cerrarse, papelitos y el robot de limpieza |
+| *(acciones de la sesión: `resume`, `stop`, `approve`, `reject`, `guide`, `skip`, `role`, `retry_start` y `POST /api/questions`)* | FR | ✅ «Cómo seguir», en el panel y en el celular (`retry_start`, solo en el panel) |
+| `run_started`, `pr_review_loaded` | F1 | ✅ Vos entra y guarda la orden (y sus carpetas) en el archivador |
+| `step_started` (rol de planificación) / `step_finished` | F2, F6 | ✅ trabaja en su puesto, pasa su plan; la terminal muestra cada paso; una copia en paralelo llega por el ascensor |
+| `task` (pending / running / done / blocked) | F3, F5, F14 | ✅ el pizarrón; sacar la carpeta del archivador, tocar la tarjeta y guardarla al terminar; al cerrarse, papelitos y la aspiradora |
 | `dispatch_started`, `dispatch` | F4 | ✅ el dron escanea la tarjeta y muestra la ruta |
-| `task_phase` (preparando / integrando), `branch_integrated` | F5, F13 | ✅ barra de carga en el puesto, el cubo al rack, el dron trae la rama |
-| `activity` | F6 | ✅ pantallas del puesto, la terminal, el mapa del código |
-| *(paso de A termina + paso de B empieza en la misma tarea)* | F7 | ✅ lleva el cubo caminando o por el tubo de luz |
-| `handoff` | F8 | ✅ cubo naranja (caminando o por el tubo), «Vuelta N», ↺ en la tarjeta |
-| `question`, `answer`, `question_to_return` | F9 | ✅ va al puesto del otro o manda la cápsula «?» por el tubo |
-| `person_question`, `person_answer` | F10 | ✅ mano levantada, burbuja en tu puerta, Vos lleva la respuesta; si espera mucho, va por un café |
-| `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ la plaquita gira y, con una de respaldo, el robot pasa por el teletransportador; sin cupo, la reserva del panel de consumo se vacía, luz violeta y, si espera mucho, va por un café |
+| `task_phase` (preparando / integrando), `branch_integrated` | F5, F13 | ✅ la carpeta al rack, el dron trae la rama |
+| `activity` | F6 | ✅ los monitores del puesto, la terminal, el mapa del código (en «La sesión») |
+| *(paso de A termina + paso de B empieza en la misma tarea)* | F7 | ✅ lleva la carpeta caminando o por el tubo de luz |
+| `handoff` | F8 | ✅ carpeta naranja (caminando o por el tubo), «Vuelta N», ↺ en la tarjeta |
+| `question`, `answer`, `question_to_return` | F9 | ✅ quien pregunta espera en su puesto; la cápsula «?» va por el tubo; videollamada en los monitores |
+| `person_question`, `person_answer` | F10 | ✅ el agente te espera sentado en la sala de reuniones, burbuja en tu puerta, Vos le da la respuesta; si espera mucho, va por un café |
+| `office_visit`, `office_visit_done` | F22 | ✅ el Vos de otra oficina entra por tu puerta y se arma la reunión en la sala |
+| `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ la plaquita gira y, con una de respaldo, el agente pasa por el ascensor; sin cupo, la reserva del panel de consumo se vacía, luz violeta, duerme en la cocina y, si espera mucho, va por un café |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack y dron, la vuelta grande al final |
 | `merge_combined`, `integration_autoresolved`, `integration_unblocked` | F13 | ✅ globito en el rack |
-| `close_task`, `close_task_done` | F15 | ✅ cartel «Cierre»; al terminar, papelitos y el robot de limpieza |
+| `close_task`, `close_task_done` | F15 | ✅ cartel «Cierre»; al terminar, papelitos y la aspiradora |
 | `gate`, `gate_resolved` | F16 | ✅ espera en tu puerta, luz amarilla |
 | `deliverable`, `pr_opened`, `delivery_skipped` | F17 | ✅ el paquete sale por la ventana |
-| `report`, `run_status` | F18 | ✅ informe en la mesa, festejo, luz de ambiente, pantalla de fin de nivel |
+| `report`, `run_status` | F18 | ✅ informe sobre el archivador, festejo, luz de ambiente, pantalla de fin de nivel |
 | `consumption_alert` | F19 | ✅ pantalla en rojo y alarma sobre el puesto |
 | `guidance` | F20 | ✅ Vos deja la nota en el puesto |
-| `step_handoff`, `step_returned` | F21 | ✅ el robot se corre y Vos queda en su lugar |
+| `step_handoff`, `step_returned` | F21 | ✅ el agente se corre y Vos queda en su lugar |

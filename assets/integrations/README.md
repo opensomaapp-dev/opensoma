@@ -1,6 +1,6 @@
 # Íconos de las integraciones
 
-Un ícono por cada integración del catálogo (`src/lib/mcp-probe.mjs` → `MCP_CATALOG`), para el panel de opensoma y para
+Un ícono por cada integración del catálogo (`engine/src/lib/mcp-probe.mjs` → `MCP_CATALOG`), para el panel de opensoma y para
 la app del celular. Cada uno es un **mosaico** de esquinas redondeadas con el logo en blanco sobre el color de la
 marca: se ve igual en tema claro y oscuro, y los logos negros (Notion, GitHub) no desaparecen sobre los paneles negros.
 
@@ -43,6 +43,7 @@ Sin ícono, el panel y la app muestran uno genérico.
 | GitHub (`github`) | `github.svg` | Simple Icons 16.35.0 | #181717 |
 | Playwright (`playwright`) | `playwright.svg` (a color, sin cambios) | https://playwright.dev/img/playwright-logo.svg | #1F2328 |
 | Figma (`figma`) | `figma.svg` (a color: las cinco formas del logo con sus colores oficiales) | dibujado a partir del logo oficial (figma.com/using-the-figma-brand) | #1E1E1E |
+| Penpot (`penpot`) | `penpot.svg` | sin anotar | #000000 |
 | Context7 (`context7`) | `context7.png` (ya es el mosaico) | https://context7.com/favicon.ico (es un PNG de 74 px) | — |
 
 Simple Icons: https://simpleicons.org (archivos de `https://unpkg.com/simple-icons@16.35.0/icons/<nombre>.svg`; los
@@ -50,6 +51,7 @@ colores son los de su `data/simple-icons.json`, salvo Slides, un poco más oscur
 SVG de Simple Icons son CC0; las marcas igual son de sus dueños.
 
 Se usan solo para identificar cada integración en opensoma. Las marcas son de sus dueños (n8n, Buffer, Typefully,
-Zapier, Google, Notion, Linear, Atlassian, Sentry, GitHub, Microsoft/Playwright, Upstash/Context7). Antes de
-publicar opensoma comercialmente, revisá las guías de marca de cada una (algunas piden, por ejemplo, no cambiar
-colores: GitHub en github.com/logos, Atlassian en atlassian.design/foundations/logos, Zapier en su kit de marca).
+Zapier, Google, Notion, Linear, Atlassian, Sentry, GitHub, Microsoft/Playwright, Figma, Penpot,
+Upstash/Context7). Antes de publicar opensoma comercialmente, revisá las guías de marca de cada una (algunas piden,
+por ejemplo, no cambiar colores: GitHub en github.com/logos, Atlassian en atlassian.design/foundations/logos, Zapier
+en su kit de marca).

@@ -5,7 +5,7 @@ YouTube, WhatsApp, Gmail, Google Sheets, Slack, Trello, HubSpot, Mercado Libre y
 qué acciones puede usar.
 
 Es la opción más amplia: sirve para apps que no tienen integración propia en opensoma. También conecta Gmail,
-Drive, Calendar y Sheets **sin** crear el cliente de Google (ver [google-oauth-client.md](google-cliente-oauth.md)).
+Drive, Calendar y Sheets **sin** crear el cliente de Google (ver [google-cliente-oauth.md](google-cliente-oauth.md)).
 
 **Para qué la usan los agentes, por ejemplo:**
 
@@ -29,7 +29,7 @@ Drive, Calendar y Sheets **sin** crear el cliente de Google (ver [google-oauth-c
 
 ## 2. Conectar en opensoma
 
-1. opensoma → **Integraciones** → **Redes sociales** → **Zapier** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Redes sociales** → **Zapier** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá los roles → **Guardar** (arriba).
 3. **Conectar con Zapier (miles de apps)** → se abre Zapier en tu navegador → entrá → **Permitir**. Zapier arma
    solo el servidor para opensoma.

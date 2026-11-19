@@ -19,14 +19,14 @@ import type { Avatars, OfficeSnap } from './types';
  */
 
 const MARK: Record<TermLine['kind'], { mark: string; color: string }> = {
-  tool: { mark: '$', color: '#3ee6f0' },
+  tool: { mark: '$', color: '#2f6fed' },
   text: { mark: '›', color: HOLO.muted },
-  start: { mark: '▶', color: '#7cc4ff' },
-  ok: { mark: '✔', color: '#8be0a4' },
-  fail: { mark: '✖', color: '#ff7a7a' },
+  start: { mark: '▶', color: '#1d74d6' },
+  ok: { mark: '✔', color: '#1f9d57' },
+  fail: { mark: '✖', color: '#d64545' },
 };
 
-const STATE_COLOR: Record<string, string> = { work: '#7cc4ff', idle: 'rgba(190,240,250,0.75)', blocked: '#ff7a7a', sleep: '#f6c945', door: '#f6c945', party: '#8be0a4' };
+const STATE_COLOR: Record<string, string> = { work: '#1d74d6', idle: 'rgba(72,88,120,0.75)', blocked: '#d64545', sleep: '#b7791f', door: '#b7791f', party: '#1f9d57' };
 
 export function Terminal({
   snap,
@@ -82,13 +82,13 @@ export function Terminal({
         borderWidth: 1,
         borderColor: HOLO.line,
         // Vidrio: se ve la escena detrás
-        backgroundColor: 'rgba(3,8,14,0.55)',
+        backgroundColor: 'rgba(255,255,255,0.55)',
         shadowColor: HOLO.cyan,
         shadowOpacity: 0.4,
         shadowRadius: 14,
         shadowOffset: { width: 0, height: 0 },
       }}>
-      <LinearGradient colors={['rgba(62,230,240,0.10)', 'rgba(62,230,240,0)']} style={{ position: 'absolute', inset: 0 }} pointerEvents="none" />
+      <LinearGradient colors={['rgba(47,111,237,0.10)', 'rgba(47,111,237,0)']} style={{ position: 'absolute', inset: 0 }} pointerEvents="none" />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: HOLO.soft }}>
         <RobotImg avatars={avatars} role={actor.role} size={26} active={working} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -103,8 +103,8 @@ export function Terminal({
           </T>
         </View>
         {needs ? (
-          <Pressable onPress={onFix} accessibilityRole="button" hitSlop={6} style={{ borderRadius: 6, borderWidth: 1, borderColor: 'rgba(246,201,69,0.5)', backgroundColor: 'rgba(246,201,69,0.18)', paddingHorizontal: 8, paddingVertical: 3 }}>
-            <T style={{ color: '#f6c945', fontSize: 11, fontWeight: '800' }}>{actor.asking > 0 ? 'Responder' : actor.state === 'door' ? 'Aprobar' : 'Cómo seguir'}</T>
+          <Pressable onPress={onFix} accessibilityRole="button" hitSlop={6} style={{ borderRadius: 6, borderWidth: 1, borderColor: 'rgba(183,121,31,0.5)', backgroundColor: 'rgba(183,121,31,0.18)', paddingHorizontal: 8, paddingVertical: 3 }}>
+            <T style={{ color: '#b7791f', fontSize: 11, fontWeight: '800' }}>{actor.asking > 0 ? 'Responder' : actor.state === 'door' ? 'Aprobar' : 'Cómo seguir'}</T>
           </Pressable>
         ) : null}
         <Pressable onPress={onFicha} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Ver la ficha de ${actor.key}`} style={{ padding: 4 }}>

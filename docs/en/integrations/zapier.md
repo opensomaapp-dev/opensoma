@@ -30,7 +30,8 @@ Gmail, Drive, Calendar and Sheets **without** creating the Google client (see
 
 ## 2. Connect in opensoma
 
-1. opensoma → **Integraciones** (Integrations) → **Redes sociales** (Social networks) → **Zapier** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Redes sociales** (Social networks) →
+   **Zapier** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): tick the roles → **Guardar** (Save; at the top).
 3. **Conectar con Zapier (miles de apps)** (Connect with Zapier) → Zapier opens in your browser → sign in → **Allow**.
    Zapier builds the server for opensoma on its own.

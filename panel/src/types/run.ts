@@ -60,6 +60,12 @@ export type RunState = {
   id: string;
   order: string;
   team: string;
+  /** Vino de otra PC (se trajo del repositorio remoto): no se retoma ni se publica desde acá. Ver `run/relay.mjs` */
+  imported?: { from: { account: string | null; floor: string | null }; publishedAt: string | null; head: string; tasks: { done: number; total: number }; at: string } | null;
+  /** La tarea del tablero del proyecto (el compartido entre PCs) que trabaja: al terminar la da por hecha. `doneAt`: ya lo hizo; `error`: no pudo */
+  projectTask?: { id: string; title: string | null; by: { account: string | null; floor: string | null }; doneAt: string | null; error: string | null } | null;
+  /** No la hizo un equipo: es la rama donde opensoma juntó lo de varios frentes del proyecto (`run/integrate.mjs`) */
+  integration?: { fronts: string[]; head: string; by: { account: string | null; floor: string | null } } | null;
   /** La sesión anterior que esta continúa (su trabajo es el punto de partida) */
   continuesFrom?: { id: string; order: string; team: string | null; status: string; branch: string | null } | null;
   baseBranch: string;
@@ -115,6 +121,8 @@ export type RunSummary = {
   pendingQuestions?: number;
   /** Rama de git de la sesión (null sin git) */
   branch?: string | null;
+  /** Si la sesión se trajo de otra PC: de cuál (su nombre, o la cuenta) */
+  importedFrom?: string | null;
   /** Equipo con el que trabaja (puede haber varios instalados) */
   team?: string | null;
   /** Especificación con la que trabajó (para avisar si se lanza otra sesión con la misma) */
@@ -212,4 +220,8 @@ export type RunEvent =
   | (Base & { type: "dispatch"; task: string; route: string[] | null; added?: string[]; reason: string })
   | (Base & { type: "gate"; key: string; message: string })
   | (Base & { type: "gate_resolved"; key: string; decision: "approved" | "rejected"; feedback?: string })
+  // Quién hizo algo sobre la sesión (lo anota el panel al recibir el pedido: `lib/who.ts`)
+  | (Base & { type: "person_action"; action: string; by: { via: "panel" | "celular" | "pc"; device: string | null; deviceName: string | null; account: string | null; floor: string | null; fromFloor?: string | null }; gate?: string; task?: string; role?: string; tool?: string; step?: number })
+  // La sesión terminó y dio por hecha su tarea del tablero del proyecto (o no pudo: sin conexión, la tomó otra PC)
+  | (Base & { type: "project_task"; task: string; title: string | null; ok: boolean; error?: string | null })
   | (Base & { type: "run_status"; status: RunStatus; reason: string; totalCostUsd?: number });

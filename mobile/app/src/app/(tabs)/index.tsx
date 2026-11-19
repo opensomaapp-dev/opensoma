@@ -7,7 +7,7 @@ import { C, G, Radius, Space, toolInfo } from '@/constants/theme';
 import { TOOL_CATALOG } from '@/constants/tool-catalog';
 import { Appear, Badge, Btn, Card, LiveDot, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, ago, plain, tap } from '@/components/ui';
 import { HBar, Legend, Metric, Segmented, Spark, SplitBar, StackedBars, compact, creditText, duration, int, shortDay, type Series } from '@/components/charts';
-import { pcStatus } from '@/lib/api';
+import { pcLabel, pcStatus } from '@/lib/api';
 import { PcChip, PcPicker } from '@/components/pc-picker';
 import { useSession } from '@/lib/session';
 import { usePoll } from '@/lib/use-poll';
@@ -122,7 +122,7 @@ export default function Inicio() {
           <Row style={{ gap: 6 }}>
             {offline ? <Ionicons name="cloud-offline" size={14} color={C.danger} /> : <LiveDot color={pc.data ? C.ok : C.faint} size={6} />}
             <T kind="muted" numberOfLines={1} style={{ flex: 1 }}>
-              {offline ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma` : `${pc.data?.pc ?? link?.pcNombre ?? 'Tu PC'} · todos los proyectos`}
+              {offline ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma` : `${pcLabel(pc.data?.pc ?? link?.pcNombre ?? 'Tu PC', pc.data?.equipo)} · todos los proyectos`}
             </T>
             <PcChip count={links.length} onPress={() => setPickingPc(true)} />
           </Row>

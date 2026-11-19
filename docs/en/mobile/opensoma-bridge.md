@@ -152,7 +152,10 @@ both connect to.
    another PC).
 2. opensoma asks the bridge for a code (`pedir-codigo` over the WebSocket): 8 characters, 10 minutes, single use, 5
    attempts.
-3. The QR contains `{"v":1,"u":"<bridge>","p":"<PC id>","c":"<code>"}`.
+3. The QR contains
+   `{"v":1,"u":"<bridge>","p":"<PC id>","c":"<code>","k":"<the PC's public key>","s":"<single-use secret>"}`.
+   `k` and `s` go only if the PC has keys (3.7 quinquies). Today the QR in **Mobile** carries them; the one on the
+   home screen does not yet, so a phone linked from there ends up with the key **pinned**, not **verified**.
 4. The app scans it, or you paste the text, and calls `POST /celular/vincular?pc=<id> { codigo }`. It receives its
    token the same as in 3.3.
 
@@ -226,10 +229,13 @@ From the phone you cannot choose a path or create anything outside that folder (
   same usage for that session (`&sesiones=<id>`).
 - **Herramientas de IA** (AI tools; App → Más → *Herramientas de IA*, screen `tools.tsx`): the ones installed on the PC
   with their session, the account and the plan usage (`/api/onboarding`, `/api/tools/limits`), and all the ones
-  opensoma supports with the command to install them or sign in (that is done on the PC).
+  opensoma supports with the command to install them or sign in (that is done on the PC). On entering and on pull to
+  refresh it asks for `/api/onboarding?revisar=fondo`: the PC answers what it remembers and checks its tools in the
+  background (it takes ~30 s, more than the bridge waits), and the app reads again after 30 and 60 seconds. That way a
+  new account shows up without reopening anything.
 - The logos are the same as opensoma's, in PNG: `node assets/tools/generate.mjs` (from `mobile/app`) regenerates them
   with the catalog's list (`src/constants/tool-icons.ts` and `tool-catalog.ts`). Run it when you add a tool to the
-  catalog or a logo to `desktop/ui/herramientas`.
+  catalog or a logo to `desktop/ui/tools`.
 
 ### 3.6 Push notices
 
@@ -239,7 +245,9 @@ From the phone you cannot choose a path or create anything outside that folder (
    - an agent's question;
    - the end of a run;
    - a tool without a session or hung;
-   - the team waiting for the tools' usage to renew.
+   - the team waiting for the tools' usage to renew;
+   - very high consumption of a task or of the session;
+   - a role with no news for several minutes (it may be stuck).
 2. It shows the notice on the desktop and also sends it to the bridge (`aviso`).
 3. The PcHub sends it to **Expo Push** for each linked phone that has a notice token.
 4. Expo delivers it to the phone (on Android, through FCM). Tapping the notice switches to that project and opens that
@@ -272,12 +280,73 @@ Home):
    `visor` (viewer; without push notices). opensoma stores it encrypted in `movil.json` (`visores`).
 4. Each request goes through `POST /celular/pedido?pc=ID` with that token, like the phone. If the token no longer works
    (the other PC unlinked it), it links again once.
-5. **Watch only, in three places:** the watching opensoma only asks for `GET` from the closed list; the PcHub rejects
-   anything that is not a `GET` from a viewer (403 «Desde otra PC solo se puede mirar», from another PC you can only
-   watch); and the answering opensoma checks it again (the `pedido` arrives with `visor: true`).
+5. **What another PC can ask for is decided by the answering PC.** Viewing is the same as the phone can do. It can
+   also **direct** a session, with a shorter closed list (`allowedRemote` in `desktop/lib/mobile.cjs`): approve,
+   request changes and answer a question; resume, stop, give a hint, skip a task and launch an order. Nothing else.
+   The `pedido` arrives with `visor: true`, the name of the requesting PC (`visorNombre`) and, if it belongs to
+   another person of the organization, their email (`miembro`).
+6. The requesting opensoma cuts off beforehand what is not on that list. The bridge lets anything other than `GET`
+   through only for viewers linked with this version (`opera`); earlier ones still get 403 «Desde otra PC solo se
+   puede mirar» (from another PC you can only watch).
 
-On the watched PC's Mobile screen, the viewer appears in the list as **otra PC · solo mira** (another PC · watch only)
-and can be unlinked. When signing out of the account, opensoma forgets its viewer tokens.
+On the watched PC's Mobile screen, the viewer appears in the list as **otra PC · de tu cuenta** (another PC · of your
+account; or whose it is) and can be unlinked. When signing out of the account, opensoma forgets its viewer tokens.
+
+### 3.7 ter The organization: several people, each with their own account
+
+1. One person creates the organization (`POST /cuenta/organizacion { nombre }`). Their Account object becomes the
+   owner and keeps the member list: `{ email, permiso, oficina }`. They get the `administrar` permission.
+2. They add another person by email (`POST /cuenta/organizacion/miembro { email, permiso, oficina? }`). The owner
+   Account tells that person's Account which organization it belongs to (`orgDe`). An account is in a single
+   organization.
+3. Permissions, from least to most: `mirar` (view), `lanzar` (launch), `aprobar` (approve), `administrar` (manage).
+   Only someone who manages adds, changes or removes people; anyone can leave
+   (`POST /cuenta/organizacion/quitar { email }`). If the account that created it leaves, the organization is
+   dissolved.
+4. `GET /cuenta/pcs` returns, besides one's own PCs, those of the other members (`deLaOrganizacion`, each with
+   `de: email`). A PC links to another member's PC the same way as to its own, as a viewer; the token is marked with
+   the requester's email.
+5. **The bridge says who is asking; the PC applies the permission.** The PC receiving a request with `miembro` looks
+   up the organization (`GET /cuenta/organizacion`, remembered for a minute) and checks that email's permission. If
+   it is no longer listed, it can do nothing, not even view. Another PC of the same account carries no `miembro`: it
+   is the same person.
+
+### 3.7 quater Telling others something changed
+
+When a PC changes the project board, it sends `{ tipo: "novedad", tema: "tablero" }` over its connection. The PcHub
+passes it to the Account, and the Account to the other PCs of the account and, once, to those of the organization's
+other members. Each one receives `{ tipo: "novedad", tema, proyecto }` and its screen reads the board from the
+repository again. The notice **carries no content**. A PC without an account has nobody to tell. There is a cap of 30
+per minute per PC.
+
+### 3.7 quinquies End-to-end encryption
+
+What the phone (or another PC) asks a PC, and what it answers, is encrypted between the two ends. The bridge carries
+it without reading it.
+
+1. **Keys.** Each end has a key pair (X25519). The PC sends its public key in `hola`; the phone, when linking
+   (`clave`). The bridge stores and hands out only the **public** ones: it returns `clavePc` to the phone, and the PC
+   gets the phone's in `vinculado` and `celulares`. The private one never leaves each device (on the PC, encrypted in
+   `movil.json`; on the phone, in encrypted storage, with the link).
+2. **An encrypted request** goes as `POST /celular/pedido { cifrado: { n, c } }` (`nacl.box`: X25519 +
+   XSalsa20-Poly1305, in base64). The bridge passes it as is in the `pedido` and returns the encrypted `respuesta`
+   as is. Inside the request go `{ t, metodo, ruta, cuerpo }`; inside the response, `{ status, cuerpo, re }`.
+3. **So the bridge cannot swap the keys.** The QR code carries the PC's public key (`k`) and a one-time secret that
+   does not go through the bridge (`s`). The phone uses the key from the QR and "signs" its own with that secret
+   (`firma`); the PC verifies it and the link becomes **verified**. Without QR (through the account, or between
+   PCs), the key is accepted the first time and stays **pinned** on the PC (`confianza` in `movil.json`); both ends
+   show a six-digit **safety code**, derived from both keys, to compare.
+4. **What the PC does not accept:** an unencrypted request from a device that has a key (426: the bridge cannot
+   downgrade it to plain text); one whose time is more than five minutes off, or repeated (`t` and the one-time
+   number `n`); one that does not open with that device's pinned key; and any from a device whose key changed. The
+   response names the request it answers (`re`): it cannot be swapped with another's.
+5. **Earlier links.** They keep working unencrypted. When the app is updated, it creates its keys, stores them and
+   uploads the public one (`POST /celular/clave`); from then on it is encrypted. A key already set is not changed:
+   the device has to be linked again.
+6. **What stays unencrypted:** push notifications (the title and a short text, they go through Expo's push service)
+   and the names of the PC and of its open project that the bridge shows in the PC list.
+
+The code is in `desktop/lib/e2e.cjs` and `mobile/app/src/lib/e2e.ts` (same format; a test crosses them).
 
 ### 3.8 Unlink and sign out
 
@@ -287,7 +356,7 @@ and can be unlinked. When signing out of the account, opensoma forgets its viewe
 | Unlink a PC | App → Más → Desvincular (the one being watched) or **PCs → ✕** | The phone asks that PC's bridge to delete its token (`/celular/desvincular`). The other PCs stay linked |
 | Switch PC | App → **PCs** or Más → Cambiar de PC (Switch PC) | It switches to watching another of the linked PCs. It deletes nothing: all keep sending notices |
 | Link another PC | App → **PCs → Vincular otra PC** | QR or account, like the first time. It is added to the list |
-| Sign out of the account | App → choose PC → Salir de la cuenta (Sign out of the account) | The account session is deleted on the phone |
+| Sign out of the account | App → **Elegí tu PC** (Choose your PC) → **Salir** (Sign out) | The account session is deleted on the phone |
 | Sign out | opensoma → Mobile | The PC leaves the account: the account's phones no longer see it in the list |
 
 ---
@@ -321,6 +390,10 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/runs`, `/api/runs/<id>` | See runs |
 | GET | `/api/team`, `/api/onboarding`, `/api/tools/limits`, `/api/board`, `/api/project` | Team, status, tools, board |
 | GET | `/api/teams` | Installed teams, to choose which one to work with in a new order (installing or removing teams, only from the PC) |
+| GET | `/api/shared-board` | The project's board and its costs (view only) |
+| GET | `/api/tools`, `/api/tools/flows` | Each agent's integrations and whether they are connected (without keys) |
+| GET | `/api/attachments/<id>?ancho=N` | A chat attachment, shrunk (without `ancho` it is not allowed) |
+| GET | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>`, `/api/runs/<id>/cards` | Chat with an agent of the session (Office) and the agents' cards |
 | GET | `/api/architect`, `/api/architect/<id>` | The architect's proposals |
 | GET | `/api/questions` | Pending questions |
 | GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats with the PC's tools |
@@ -328,16 +401,23 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/mobile/summary` | AI usage (30 days, per day and tool), sessions and tasks of all the recent projects: the same summary as opensoma's home dashboard (opensoma answers it, with `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | AI usage of the project or of a session (`&sesiones=<id>`), with date filters. Only with `pagina`: the list of calls comes 25 at a time (without it they would all come and not fit in a bridge message) |
 | POST | `/api/runs` | New order, with `team`, `from` (session it starts from) and `spec`. A file specification can only be from **inside the project** (relative paths, without `..`): that way nobody with the linked phone reads other files on the PC |
-| POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop` | Approve, ask for changes, resume, stop |
+| POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Approve, ask for changes, resume, stop, give a hint, skip a task, change a role's tool for that session |
+| POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` with `action`: `send`, `retry` | Start the chat with an agent of the session, write to it or retry |
+| POST | `/api/attachments` | Upload a chat attachment, in parts |
 | POST | `/api/architect` | New proposal |
 | POST | `/api/architect/<id>` with `action`: `changes`, `retry`, `install` | Ask for changes, retry, install |
 | POST | `/api/questions` | Answer a question |
 | POST | `/api/mobile/projects` | New project: only the name (opensoma answers it) |
 | POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Start a chat with a tool and write to it |
+| DELETE | `/api/runs/<id>` | Delete a session (never with `?rama=`: the git branch is only deleted from the PC) |
+| DELETE | `/api/agent-chats/<id>` | Delete a chat with a tool |
 
 Any of these routes can carry `?proyecto=<id>` for another recent project (section 3.5 bis).
 
-Everything else answers **403**. For example: the Reviewer, the files, the terminals, the keys, opening folders or
+`/api/runs/published` (the handoff between PCs) and an order with `projectTask` (a project task) cannot be requested
+from the phone.
+
+Any other method or route answers **403**. For example: the Reviewer, the files, the terminals, the keys, opening folders or
 taking control of a step.
 
 ### CORS
@@ -348,9 +428,13 @@ a token.
 
 ### Privacy
 
-The phone's requests go through the bridge encrypted with HTTPS, but the bridge sees them in memory when passing them.
-It does not store them. It is good to say so in the privacy policy. For whoever does not want to go through opensoma's
-bridge there is the **own bridge** (`guide/08-mobile-bridge.md`).
+The requests from the phone and from the other PCs are **end-to-end encrypted** (3.7 quinquies): the bridge cannot
+read what is asked or what is answered. What it does see: which device talks to which PC, when and how much it
+weighs; the names of the PC and of its open project; who is in each organization and with which permission; and the
+push notifications (a title and a short text). It does not store the requests. A phone with an earlier version of the
+app still asks unencrypted: there the bridge sees them in memory when passing them, until it is updated. It is good
+to say so in the privacy policy. For whoever does not want to go through opensoma's bridge there is the **own
+bridge** (`guide/08-mobile-bridge.md`).
 
 ---
 
@@ -536,11 +620,12 @@ Base address: `https://opensoma-puente.opensoma-app.workers.dev`
 
 | Route | Authentication | Body | Answer |
 |---|---|---|---|
-| `POST /celular/vincular?pc=ID` | — (QR code) | `{ codigo, nombre, push? }` | `{ token, celular, pc, proyecto }` |
-| `GET /celular/estado?pc=ID` | `Bearer <phone token>` | — | `{ enLinea, pc, proyecto, celular }` |
+| `POST /celular/vincular?pc=ID` | — (QR code) | `{ codigo, nombre, push?, clave?, firma? }` | `{ token, celular, pc, proyecto, clavePc }` |
+| `GET /celular/estado?pc=ID` | `Bearer <phone token>` | — | `{ enLinea, pc, proyecto, celular, clavePc? }` |
 | `POST /celular/pedido?pc=ID` | `Bearer <phone token>` | `{ metodo, ruta, cuerpo? }` | The answer from opensoma's panel |
 | `POST /celular/push?pc=ID` | `Bearer <phone token>` | `{ push }` | `{ ok }`: where to send the notices |
 | `POST /celular/desvincular?pc=ID` | `Bearer <phone token>` | — | `{ ok }`: deletes its token |
+| `POST /celular/clave?pc=ID` | `Bearer <phone token>` | `{ clave }` | `{ ok, clavePc }`: an earlier link uploads its public key. Once set it is not changed (409) |
 
 ### Accounts
 
@@ -548,14 +633,20 @@ Base address: `https://opensoma-puente.opensoma-app.workers.dev`
 |---|---|---|---|
 | `POST /cuenta/codigo` | — | `{ email }` | `{ ok, vence }` and sends the email |
 | `POST /cuenta/entrar` | — | `{ email, codigo, tipo: "pc" \| "celular", nombre, pc?, secreto? }` | `{ sesion, email, pcs? }` |
-| `GET /cuenta/pcs` | `Bearer <session>` | — | `{ email, pcs: [{ id, nombre, proyecto, enLinea, desde }] }` |
-| `POST /cuenta/vincular` | `Bearer <the phone's or another PC's session>` | `{ pc, push? }` | `{ token, celular, pc, proyecto }`. With a PC's session, the token is a **viewer** one (watch only, without notices); a PC does not link with itself (400) |
+| `GET /cuenta/pcs` | `Bearer <session>` | — | `{ email, pcs: [{ id, nombre, proyecto, enLinea, desde }], deLaOrganizacion: [{ …, de }] }`. The second ones are the PCs of the organization's other members |
+| `POST /cuenta/vincular` | `Bearer <the phone's or another PC's session>` | `{ pc, push?, clave? }` | `{ token, celular, pc, proyecto, clavePc }`. With a PC's session, the token is a **viewer** one (no notices; what it can do is decided by the answering PC) and it also works for the PC of another member of the organization; a PC does not link to itself (400) |
 | `POST /cuenta/salir` | `Bearer <session>` | — | `{ ok }`. If it is a PC, it leaves the account |
+| `GET /cuenta/organizacion` | `Bearer <session>` | — | `{ organizacion: { nombre, admin, miembros: [{ email, permiso, oficina }], yo: { email, permiso } } \| null }` |
+| `POST /cuenta/organizacion` | `Bearer <session>` | `{ nombre }` | Creates it: this account becomes the owner, with `administrar` |
+| `POST /cuenta/organizacion/miembro` | `Bearer <session>` | `{ email, permiso, oficina? }` | Adds or changes a member (needs `administrar`). `permiso`: `mirar`, `lanzar`, `aprobar` or `administrar` |
+| `POST /cuenta/organizacion/quitar` | `Bearer <session>` | `{ email }` | Removes them (needs `administrar`, or being oneself). If it is the account that created it, it dissolves it |
 
 ### Internal (only between objects; from outside they answer 404)
 
-`/interno/info`, `/interno/reclamar`, `/interno/soltar`, `/interno/celular`. The Account uses them to talk to each
-PC's PcHub.
+In the PcHub: `/interno/info`, `/interno/reclamar`, `/interno/soltar`, `/interno/celular`, `/interno/avisar`. In the
+Account: `/interno/org`, `/interno/pcs`, `/interno/org-unir`, `/interno/org-dejar`, `/interno/org-miembro`,
+`/interno/org-quitar`, `/interno/vincular-miembro`, `/interno/novedad`. The Account and the PcHub use them to talk to
+each other.
 
 ### Common errors
 
@@ -564,7 +655,10 @@ PC's PcHub.
 | 400 | A piece of data is missing or invalid |
 | 401 | Wrong or expired token, session, secret or code |
 | 403 | Not allowed (by opensoma's closed list, or a PC that is not from your account) |
+| 404 | Unknown route, or that project is no longer among the recent ones |
+| 409 | Already done or it conflicts: key already set, repeated request, account already in an organization |
 | 410 | The code expired: you have to ask for another one |
+| 426 | That link is encrypted: update the app or link again |
 | 429 | Too many attempts or sends |
 | 502 | The email could not be sent (for example, `RESEND_API_KEY` is missing) |
 | 503 | The PC is not connected (opensoma closed) |
@@ -578,15 +672,17 @@ They are all JSON with a `tipo` (type) field.
 
 | From → to | `tipo` | Content | What for |
 |---|---|---|---|
-| opensoma → bridge | `hola` | `nombre`, `proyecto` | Introduce itself and report the open project |
+| opensoma → bridge | `hola` | `nombre`, `proyecto`, `clave?` (its public key) | Introduce itself and report the open project |
 | Bridge → opensoma | `bienvenida` | `celulares`, `cuenta` | Status when connecting |
 | opensoma → bridge | `pedir-codigo` | — | New QR code |
 | Bridge → opensoma | `codigo` | `codigo`, `vence` | The code for the QR |
 | Bridge → opensoma | `vinculado` | `celular` | A phone was linked |
-| Bridge → opensoma | `celulares` | `celulares` (each with `visor: true` if it is another PC that only watches) | The list changed (someone unlinked) |
+| Bridge → opensoma | `celulares` | `celulares` (each with `visor: true` if it is another PC, `miembro` if it belongs to another person of the organization, and its `clave` and `firma` if it has them) | The list changed (someone unlinked, or uploaded their key) |
 | Bridge → opensoma | `cuenta` | `email` (or `null`) | The PC joined an account or left it |
-| Bridge → opensoma | `pedido` | `id`, `metodo`, `ruta`, `cuerpo`, `celular`, `visor?` | A request from the phone, or from another PC of the account (`visor`: only `GET`) |
-| opensoma → bridge | `respuesta` | `id`, `status`, `cuerpo` | The answer to that request |
+| Bridge → opensoma | `pedido` | `id`, `celular`, and `metodo`, `ruta`, `cuerpo` **or** `cifrado: { n, c }`; `visor?`, `visorNombre?`, `miembro?` | A request from the phone or from another PC. Encrypted, the bridge does not know what is asked |
+| opensoma → bridge | `respuesta` | `id`, and `status`, `cuerpo` **or** `cifrado: { n, c }` | The answer to that request (encrypted, the real status goes inside) |
+| opensoma → bridge | `novedad` | `tema`, `proyecto?` | Tell the other PCs something changed (the board). No content |
+| Bridge → opensoma | `novedad` | `tema`, `proyecto` | Another PC of the account or of the organization changed something: read it again |
 | opensoma → bridge | `aviso` | `titulo` (starts with the PC's name), `texto`, `datos` (`corrida`, `tipo`, `consulta`, `proyecto`, `proyectoNombre`, `pc`, `pcNombre`) | Notification for the phones. With `pc`, the app switches to that PC when it is tapped (a phone can have several) |
 | opensoma → bridge | `desvincular` | `celular` | Unlink a phone from opensoma |
 | opensoma → bridge | `ping` / Bridge → opensoma `pong` | — | Keep the connection alive |
@@ -629,6 +725,7 @@ opensoma/
 │           │   ├── run/[id].tsx        a live session: approve, questions, tasks, activity, report
 │           │   ├── run/agent.tsx       what one of the session's agents did
 │           │   ├── office.tsx          the Office (the same game as opensoma's, in src/office/)
+│           │   ├── floors.tsx          the floors: the other PCs of the account and of the organization
 │           │   ├── consumption/index.tsx   AI usage of the project or of a session
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx proposals and new proposal
@@ -651,6 +748,8 @@ opensoma/
 │               ├── account.ts          account: ask for a code, sign in, list PCs, link, sign out
 │               ├── link.ts             links with several PCs (stored encrypted) and linking by QR
 │               ├── api.ts              requests to the panel through the bridge
+│               ├── e2e.ts              end-to-end encryption (same format as desktop/lib/e2e.cjs)
+│               ├── attachments.ts, floors.ts  chat attachments; the floors (other PCs)
 │               ├── session.tsx         the linked PCs, which one is watched and the project chosen in each
 │               ├── push.ts             register the push notices and send the token to each PC's bridge
 │               ├── expo-go.ts          detects Expo Go (notifications are not loaded there)
@@ -667,8 +766,14 @@ opensoma/
 │   ├── ui/home.html                    opensoma's home: «Vincular celular…» (QR without opening a project)
 │   ├── lib/mobile.cjs                  the connector: WebSocket to the bridge, closed list, requests to the panel,
 │   │                                   notices, QR code, signing in and out of the account
+│   ├── lib/mobile-identity.cjs         the PC's identity for the bridge (movil.json); if it cannot be read, it
+│   │                                   starts with a new one
+│   ├── lib/e2e.cjs                     end-to-end encryption (same format as mobile/app/src/lib/e2e.ts)
+│   ├── lib/project-panels.cjs          the background panels of the other projects
+│   ├── lib/new-project.cjs             new project from the phone (only the name)
 │   ├── lib/run-watch.cjs               what to notify about the runs (approvals, questions, end…)
-│   └── test/mobile.test.cjs            tests of the connector with a local bridge
+│   └── test/                           mobile.test.cjs (the connector with a local bridge), e2e.test.cjs,
+│                                       mobile-floors.test.cjs, mobile-identity.test.cjs
 │
 ├── panel/src/                          ← the panel (Next.js)
 │   ├── app/(app)/phone/page.tsx        the Mobile screen
@@ -772,7 +877,7 @@ port and turns it off at the end.
 | **"Pediste muchos códigos"** (You asked for too many codes) | Limit of 5 sends per hour per email: wait |
 | **"El código venció"** (The code expired) or **"Demasiados intentos"** (Too many attempts) | Ask for a new one |
 | **opensoma says "Sin conexión · Se cortó la conexión con el puente"** (No connection · the connection with the bridge was cut) and the phone does not load (in the bridge's log: *Exceeded allowed duration in Durable Objects free tier*; from outside, `error code: 1101`) | The bridge ran out of the daily time of Cloudflare's free plan. It happened with old versions of the bridge, which kept each opensoma's connection awake all day. Publish the new bridge (`npm run deploy` in `mobile/bridge`). The quota comes back at 00:00 UTC (21:00 in Argentina); before that, only with the paid Workers plan |
-| **"Secreto de la PC inválido"** (Invalid PC secret) | That PC was already registered with another secret (for example, `movil.json` was copied from another PC). Delete `movil.json` in opensoma's data folder: another id is created |
+| **"Secreto de la PC inválido"** (Invalid PC secret) | That PC was already registered with another secret (for example, `movil.json` was copied from another PC). Delete `movil.json` in opensoma's data folder: another id is created. If `movil.json` cannot be decrypted (another installation, another keyring on Linux), opensoma saves it by itself as `movil.viejo-<date>.json` and starts with a new identity: you have to link again |
 | The app says **"La PC no está conectada"** (The PC is not connected) | opensoma closed, the PC suspended or without internet. Open opensoma: it reconnects on its own |
 | The app shows **no PC** after signing in | opensoma did not sign in with the same email, or it signed out. opensoma → Mobile → sign in → in the app tap **Actualizar** (Refresh) |
 | In the app, **"Tu sesión venció"** (Your session expired) | The session was closed (or the account was deleted in the bridge): sign in again with the email |
@@ -793,5 +898,4 @@ port and turns it off at the end.
 | **Expo account + APK** | Install the app without Expo Go | You (account), `eas build` |
 | **FCM credentials (Firebase)** | Push notices on Android | You (Firebase project), loaded in Expo |
 | **Notices instead of polling** | The bridge tells the phone when something changes, instead of the app asking every few seconds: about 10 times fewer requests | Development |
-| **End-to-end encryption** | So not even the bridge can read the requests | Development (later) |
 | **iOS** | The iPhone app | When there is a Mac |

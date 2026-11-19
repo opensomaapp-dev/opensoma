@@ -2,7 +2,7 @@
 // y la lista de herramientas del catálogo del motor (nombre, empresa, color, letras, estado).
 //
 // Origen de los logos: los mismos de opensoma (desktop/ui/tools, versión para fondo oscuro: la app es oscura).
-// Convierte con sharp, que ya está instalado en el panel (skillforge/node_modules).
+// Convierte con sharp, que ya está instalado en el panel (panel/node_modules).
 //
 // Uso (desde mobile/app):  node assets/tools/generate.mjs
 // Escribe: assets/tools/<id>.png, src/constants/tool-icons.ts y src/constants/tool-catalog.ts

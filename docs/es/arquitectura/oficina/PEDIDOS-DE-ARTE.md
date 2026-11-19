@@ -1,5 +1,10 @@
 # Cómo generar el arte de la Oficina con Qwen — paso a paso
 
+> **Este documento es historia.** Describe los pedidos de arte de la primera Oficina (la de los robots, hecha con Qwen
+> y limpiada con `art/clean.mjs`): ese arte y ese limpiador ya no están en el repositorio. El arte de hoy (los muebles
+> y las personas) se hace en Blender (`panel/src/lib/office/art/blender/oficina_clara.py`, `persona.py`, `edificio.py`)
+> y se arma con `art/light.mjs` y `art/building.mjs`: ver [16 · La Oficina](../16-oficina.md).
+
 > Los prompts (los pedidos) de todas las imágenes de la Oficina. Las imágenes que devuelve Qwen se guardan en
 > `panel/src/lib/office/art/raw/` y las procesa `panel/src/lib/office/art/clean.mjs` (ver el final). Cómo se usa el arte
 > en el juego: [16 · La Oficina](../16-oficina.md) y [07 · Panel](../07-panel.md).

@@ -32,12 +32,11 @@ import {
   Search,
   SquareTerminal,
   Route,
-  Flame,
-} from "lucide-react";
+  Flame, UserRound, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { getRunDiff, runAction } from "@/lib/api/runs";
+import { getRunDiff, runAction, publishRun } from "@/lib/api/runs";
 import { cn } from "@/lib/utils";
 import { TOOL_NAMES } from "@/lib/tools";
 import { specLabel } from "@/lib/spec";
@@ -76,6 +75,22 @@ export function RunLive({ id }: { id: string }) {
   const [view, setView] = useView();
   const roles = useRoles(state, events);
   const now = useNow(state?.status === "running");
+  // Aprobaste, pediste cambios, retomaste o detuviste: la pantalla queda bloqueada («Aplicando tu decisión») hasta que
+  // **cambia lo que la sesión espera**. El equipo tarda unos segundos en arrancar o en cortar, y en ese rato los
+  // botones seguían ahí como si no hubiera pasado nada (se podía tocar dos veces). A los 40 s se saca igual
+  const waitingFor = state ? `${state.status}|${state.gate?.key ?? ""}|${stale}` : "";
+  const [applying, setApplying] = useState<string | null>(null);
+  if (applying !== null && applying !== waitingFor) setApplying(null);
+  useEffect(() => {
+    if (applying === null) return;
+    const timer = setTimeout(() => setApplying(null), 40_000);
+    return () => clearTimeout(timer);
+  }, [applying]);
+  /** Lo que avisan los botones al terminar bien. `wait`: lo que hiciste cambia la marcha de la sesión. */
+  const acted = (wait?: boolean) => {
+    refresh();
+    if (wait) setApplying(waitingFor);
+  };
 
   if (!state) {
     return (
@@ -129,6 +144,30 @@ export function RunLive({ id }: { id: string }) {
                   {state.continuesFrom.team ? " " + tr("(equipo {team})", { team: state.continuesFrom.team }) : ""}
                 </p>
               ) : null}
+              {state.projectTask ? (
+                <p className="mt-1 text-meta text-ink-muted">
+                  {tr("Trabaja la tarea del proyecto")} <span className="font-mono">{state.projectTask.id}</span>
+                  {state.projectTask.title ? " · " + state.projectTask.title : ""}
+                  {" — "}
+                  {state.projectTask.doneAt ? (
+                    <span className="text-ok">{tr("ya se dio por terminada en el tablero del proyecto")}</span>
+                  ) : state.projectTask.error ? (
+                    <span className="text-warn">{tr("no se pudo dar por terminada ({error}): terminala desde Pisos", { error: state.projectTask.error })}</span>
+                  ) : (
+                    tr("al terminar, se da por hecha sola")
+                  )}
+                </p>
+              ) : null}
+              {state.integration ? (
+                <p className="mt-1 text-meta text-ink-muted">
+                  {tr("Acá se juntó lo que hicieron los frentes {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.", { list: state.integration.fronts.join(", ") })}
+                </p>
+              ) : null}
+              {state.imported ? (
+                <p className="mt-1 text-meta text-ink-muted">
+                  {tr("Esta sesión se hizo en {from}. Acá está su resultado, para que otra sesión parta de él: no se retoma en esta PC.", { from: state.imported.from.floor ?? state.imported.from.account ?? tr("otra PC") })}
+                </p>
+              ) : null}
               {state.spec?.value ? (
                 <p className="mt-1 text-meta text-ink-muted">
                   {tr("Especificación:")}{" "}
@@ -145,17 +184,19 @@ export function RunLive({ id }: { id: string }) {
               ) : null}
             </div>
             <VerEnLaOficina runId={id} />
+            {/* Terminada, con su rama y hecha en esta PC: se puede publicar para que otra PC parta de ella */}
+            {state.status === "done" && !state.imported && state.branch?.startsWith("feature/") ? <PublishButton id={id} /> : null}
             {["failed", "stopped", "blocked"].includes(state.status) ||
             stale ||
             (state.status === "done" && Object.values(state.tasks).some((t) => t.status !== "done")) ? (
-              <ResumeButton id={id} onDone={refresh} />
+              <ResumeButton id={id} onDone={acted} />
             ) : null}
             {(state.status === "running" && !stale) || state.status === "waiting_approval" ? (
-              <StopButton id={id} onDone={refresh} />
+              <StopButton id={id} onDone={acted} />
             ) : (
               <DeleteRunButton id={id} branch={state.branch} working={false} onDone={() => router.push("/sessions")} />
             )}
-            {(state.deliverables ?? []).filter((d) => /^https?:\/\//.test(d.value)).map((d) => (
+            {uniqueLinks(state.deliverables ?? []).map((d) => (
               <a key={d.value} href={d.value} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary" })} title={tr("Entregado por {role}", { role: d.role })}>
                 <FileText aria-hidden /> {/\/pull\/\d+/.test(d.value) ? tr("Ver pull request") : tr("Ver entrega")}
               </a>
@@ -174,7 +215,7 @@ export function RunLive({ id }: { id: string }) {
           ) : null}
           {/* Frenada (o «nada pendiente»): qué pasó y cómo destrabarla sin perder lo hecho */}
           {(["failed", "stopped", "blocked"].includes(state.status) && !stale) || (state.status === "done" && state.nothingPending) ? (
-            <RecoveryPanel state={state} roles={roles} onDone={refresh} />
+            <RecoveryPanel state={state} roles={roles} onDone={acted} />
           ) : state.reason && state.status !== "running" && state.status !== "waiting_approval" ? (
             <p
               className={cn(
@@ -189,7 +230,8 @@ export function RunLive({ id }: { id: string }) {
 
         <StepControl runId={id} events={events} active={state.status === "running" && !stale} />
 
-        {state.status === "waiting_approval" && state.gate ? <GatePanel state={state} onDone={refresh} /> : null}
+        {state.status === "waiting_approval" && state.gate ? <GatePanel state={state} onDone={acted} /> : null}
+        {applying !== null ? <Applying /> : null}
 
         <PersonQuestions runId={id} events={events} />
 
@@ -560,7 +602,7 @@ export function ActivityFeed({ events, roles, bare = false }: { events: RunEvent
               <EventRow
                 key={`e-${e.at}-${i}`}
                 event={e}
-                tool={e.type === "tool_limit" || e.type === "tool_no_session" || e.type === "tool_idle" || e.type === "tool_slow" || e.type === "tool_failed" || e.type === "console_storm" || e.type === "consumption_alert" ? e.tool : "role" in e ? toolOf.get(e.role) : undefined}
+                tool={e.type === "tool_limit" || e.type === "tool_no_session" || e.type === "tool_idle" || e.type === "tool_slow" || e.type === "tool_failed" || e.type === "console_storm" || e.type === "consumption_alert" ? e.tool : "role" in e && e.role ? toolOf.get(e.role) : undefined}
               />
             );
           }
@@ -972,6 +1014,24 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
       tone = "text-warn";
       body = <span className="font-medium text-ink">{tr("Esperando aprobación:")} {e.message}</span>;
       break;
+    case "project_task":
+      icon = e.ok ? <Check size={13} /> : <CircleDot size={13} />;
+      tone = e.ok ? "text-ok" : "text-warn";
+      body = (
+        <span className="text-ink">
+          {e.ok ? tr("{task} se dio por terminada en el tablero del proyecto: las otras PCs ya lo ven", { task: e.task }) : tr("{task} no se pudo dar por terminada en el tablero del proyecto", { task: e.task })}
+          {!e.ok && e.error ? <span className="block text-ink-muted">{e.error}</span> : null}
+        </span>
+      );
+      break;
+    case "person_action":
+      icon = <UserRound size={13} />;
+      body = (
+        <span className="text-ink-muted">
+          {personActionText(e.action, e.by.account ?? tr("Alguien"))} · {personFrom(e.by)}
+        </span>
+      );
+      break;
     case "gate_resolved":
       icon = e.decision === "approved" ? <Check size={13} /> : <RotateCcw size={13} />;
       tone = e.decision === "approved" ? "text-ok" : "text-warn";
@@ -1113,7 +1173,22 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
 
 // ─── Aprobación ─────────────────────────────────────────────────────────────
 
-export function GatePanel({ state, onDone }: { state: RunState; onDone: () => void }) {
+/** La pantalla bloqueada mientras la sesión aplica lo que elegiste (ver `acted` en `RunLive`). */
+function Applying() {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" role="status" aria-live="polite">
+      <div className="flex items-center gap-3 rounded-container border border-line bg-popover px-5 py-4 shadow-float">
+        <Loader2 size={20} className="animate-spin text-accent-text" aria-hidden />
+        <div>
+          <p className="text-[15px] font-medium text-ink">{tr("Aplicando tu decisión")}</p>
+          <p className="text-meta text-ink-muted">{tr("El equipo tarda unos segundos en enterarse.")}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function GatePanel({ state, onDone }: { state: RunState; onDone: (wait?: boolean) => void }) {
   const [mode, setMode] = useState<"idle" | "reject">("idle");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1128,10 +1203,13 @@ export function GatePanel({ state, onDone }: { state: RunState; onDone: () => vo
       toast.success(body.action === "approve" ? tr("Aprobado: el equipo sigue trabajando") : tr("Devolución enviada"));
       setMode("idle");
       setFeedback("");
-      setTimeout(onDone, 800);
+      // Los botones siguen apagados hasta que la pantalla queda bloqueada (`onDone(true)`): sin hueco para un segundo toque
+      setTimeout(() => {
+        onDone(true);
+        setBusy(false);
+      }, 800);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
       setBusy(false);
     }
   }
@@ -1277,7 +1355,7 @@ function DiffView({ patch }: { patch: string }) {
 }
 
 /** Detener ya: corta el orquestador y los agentes que estén trabajando. Pide confirmación. */
-export function StopButton({ id, onDone }: { id: string; onDone: () => void }) {
+export function StopButton({ id, onDone }: { id: string; onDone: (wait?: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
@@ -1311,7 +1389,7 @@ export function StopButton({ id, onDone }: { id: string; onDone: () => void }) {
                   await runAction(id, { action: "stop" });
                   toast.success(tr("Sesión detenida"));
                   setOpen(false);
-                  onDone();
+                  onDone(true);
                 } catch (err) {
                   toast.error(err instanceof Error ? err.message : String(err));
                 } finally {
@@ -1410,7 +1488,7 @@ function StartFailed({
 }
 
 /** Pull request de la entrega: publica la rama de la corrida en GitHub (lo decide el usuario). */
-export function ResumeButton({ id, onDone }: { id: string; onDone: () => void }) {
+export function ResumeButton({ id, onDone }: { id: string; onDone: (wait?: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -1421,7 +1499,95 @@ export function ResumeButton({ id, onDone }: { id: string; onDone: () => void })
         try {
           await runAction(id, { action: "resume" });
           toast.success(tr("Retomando la sesión"));
-          setTimeout(onDone, 800);
+          onDone(true);
+          // Sigue apagado hasta que la sesión arranca (ahí el botón se va solo): el equipo tarda unos segundos, y
+          // si se podía tocar de nuevo se retomaba dos veces. Si no arrancó, vuelve a los 40 s
+          setTimeout(() => setBusy(false), 40_000);
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : String(err));
+          setBusy(false);
+        }
+      }}
+    >
+      <RotateCcw aria-hidden className={busy ? "animate-spin" : undefined} /> {busy ? tr("Retomando la sesión") : tr("Retomar")}
+    </Button>
+  );
+}
+
+/** Qué hizo la persona, en una frase. */
+function personActionText(action: string, who: string): string {
+  switch (action) {
+    case "start":
+      return tr("{who} lanzó la sesión", { who });
+    case "approve":
+      return tr("{who} aprobó", { who });
+    case "reject":
+      return tr("{who} pidió cambios", { who });
+    case "resume":
+      return tr("{who} retomó la sesión", { who });
+    case "stop":
+      return tr("{who} detuvo la sesión", { who });
+    case "guide":
+      return tr("{who} dio una indicación", { who });
+    case "skip":
+      return tr("{who} salteó una tarea", { who });
+    case "role":
+      return tr("{who} cambió la herramienta de un rol", { who });
+    case "changes":
+      return tr("{who} pidió correcciones sobre el código", { who });
+    case "answer":
+      return tr("{who} respondió una consulta", { who });
+    case "takeover":
+      return tr("{who} tomó el control de un paso", { who });
+    case "return":
+      return tr("{who} devolvió el control de un paso", { who });
+    case "publish":
+      return tr("{who} publicó la sesión para otras PCs", { who });
+    case "bring":
+      return tr("{who} trajo esta sesión de otra PC", { who });
+    default:
+      return `${who}: ${action}`;
+  }
+}
+
+/** Desde dónde: el celular (con su nombre), otra PC (con el suyo) o la ventana de opensoma (con el nombre de la PC). */
+function personFrom(by: { via: "panel" | "celular" | "pc"; deviceName: string | null; floor: string | null; fromFloor?: string | null }): string {
+  if (by.via === "pc") return by.fromFloor ? tr("desde otra PC ({name})", { name: by.fromFloor }) : tr("desde otra PC");
+  if (by.via === "celular") return by.deviceName ? tr("desde el celular {name}", { name: by.deviceName }) : tr("desde el celular");
+  return by.floor ? tr("desde opensoma en {floor}", { floor: by.floor }) : tr("desde opensoma");
+}
+
+/**
+ * Publicar la sesión para otras PCs: sube su rama y su relevo al repositorio remoto del proyecto (un push: por eso es
+ * un botón que aprieta la persona). En otra PC, «Nueva sesión → sesiones de otras PCs» la trae para partir de ella.
+ */
+/**
+ * Los enlaces entregados, uno por destino: el equipo puede dejar el pull request y también el enlace a su revisión
+ * (…/pull/2#pullrequestreview-…), que es el mismo PR. Sin esto salían dos botones iguales.
+ */
+function uniqueLinks<T extends { value: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((d) => {
+    if (!/^https?:\/\//.test(d.value)) return false;
+    const key = d.value.match(/^(.*\/pull\/\d+)/)?.[1] ?? d.value;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function PublishButton({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      title={tr("Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella")}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const r = await publishRun(id);
+          toast.success(tr("Publicada en {repo}: otra PC ya puede partir de esta sesión", { repo: r.repo }));
         } catch (err) {
           toast.error(err instanceof Error ? err.message : String(err));
         } finally {
@@ -1429,7 +1595,7 @@ export function ResumeButton({ id, onDone }: { id: string; onDone: () => void })
         }
       }}
     >
-      <RotateCcw aria-hidden /> {tr("Retomar")}
+      <UploadCloud aria-hidden /> {busy ? tr("Publicando…") : tr("Publicar para otras PCs")}
     </Button>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { IdCard, X } from "lucide-react";
 import type { OfficeWorld, TermLine } from "@/lib/office/engine";
 import { deskScreen } from "@/lib/office/draw";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { STATE } from "./AgentCard";
 import { HOLO, HoloFrame } from "./holo";
 import { Agarre, Esquina, loadRect, onGrip, rectOf, saveRect, track, type Rect } from "./window";
@@ -35,11 +35,11 @@ const MIN_H = 120;
 const GAP = 46;
 
 const MARK: Record<TermLine["kind"], { mark: string; color: string }> = {
-  tool: { mark: "$", color: "#3ee6f0" },
+  tool: { mark: "$", color: "#2f6fed" },
   text: { mark: "›", color: HOLO.muted },
-  start: { mark: "▶", color: "#7cc4ff" },
-  ok: { mark: "✔", color: "#8be0a4" },
-  fail: { mark: "✖", color: "#ff7a7a" },
+  start: { mark: "▶", color: "#1d74d6" },
+  ok: { mark: "✔", color: "#1f9d57" },
+  fail: { mark: "✖", color: "#d64545" },
 };
 
 const hour = (at: string | null) => {
@@ -215,16 +215,17 @@ export function Terminal({
     <>
       <svg ref={svg} aria-hidden className="pointer-events-none absolute inset-0 z-[9] h-full w-full overflow-visible">
         <defs>
+          {/* (un azul más oscuro y más cargado que el cian de la consola: sobre el piso blanco de la oficina, el cian claro se perdía) */}
           <linearGradient ref={fade} id={fadeId} gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#3ee6f0" stopOpacity="0.42" />
-            <stop offset="0.35" stopColor="#3ee6f0" stopOpacity="0.16" />
-            <stop offset="1" stopColor="#3ee6f0" stopOpacity="0.05" />
+            <stop offset="0" stopColor="#0c86ad" stopOpacity="0.6" />
+            <stop offset="0.35" stopColor="#0c86ad" stopOpacity="0.34" />
+            <stop offset="1" stopColor="#0c86ad" stopOpacity="0.16" />
           </linearGradient>
         </defs>
         <polygon ref={cone} fill={`url(#${fadeId})`} className="oficina-term-cone" />
-        <line ref={edgeA} stroke="#3ee6f0" strokeOpacity="0.4" strokeWidth="0.8" />
-        <line ref={edgeB} stroke="#3ee6f0" strokeOpacity="0.4" strokeWidth="0.8" />
-        <line ref={landing} stroke="#7cf3ff" strokeOpacity="0.75" strokeWidth="2" strokeLinecap="round" />
+        <line ref={edgeA} stroke="#0a7396" strokeOpacity="0.75" strokeWidth="1" />
+        <line ref={edgeB} stroke="#0a7396" strokeOpacity="0.75" strokeWidth="1" />
+        <line ref={landing} stroke="#0c9cc4" strokeOpacity="0.9" strokeWidth="2" strokeLinecap="round" />
         {[0, 1, 2, 3, 4].map((i) => (
           <circle
             key={i}
@@ -232,18 +233,18 @@ export function Terminal({
               packets.current[i] = c;
             }}
             r={i % 2 ? 1.4 : 2}
-            fill="#e8fdff"
+            fill="#075f7d"
             opacity="0"
           />
         ))}
-        <circle ref={glow} r="9" fill="#3ee6f0" fillOpacity="0.2" />
-        <circle ref={glow2} r="3.5" fill="#e8fdff" fillOpacity="0.8" className="oficina-term-pulse" />
+        <circle ref={glow} r="9" fill="#0c86ad" fillOpacity="0.32" />
+        <circle ref={glow2} r="3.5" fill="#1c2540" fillOpacity="0.8" className="oficina-term-pulse" />
       </svg>
       <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H }}>
         <HoloFrame className="h-full" glass>
           <style>{CSS}</style>
           <div className="relative z-20 flex items-center gap-2 px-2.5 py-1.5" style={{ borderBottom: `1px solid ${HOLO.soft}` }}>
-            <RobotAvatar world={world} role={actor.role} size={24} active={working} />
+            <AgentAvatar world={world} role={actor.role} size={24} active={working} />
             <div className="min-w-0 flex-1 leading-tight">
               <div className="flex items-center gap-1.5 text-meta font-semibold">
                 <span className="truncate">{actor.key}</span>
@@ -258,7 +259,7 @@ export function Terminal({
                 type="button"
                 onClick={onFix}
                 className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold"
-                style={{ background: "rgba(246,201,69,0.18)", color: "#f6c945", border: "1px solid rgba(246,201,69,0.5)" }}
+                style={{ background: "rgba(183, 121, 31,0.18)", color: "#b7791f", border: "1px solid rgba(183, 121, 31,0.5)" }}
               >
                 {actor.asking > 0 ? tr("Responder") : actor.state === "door" ? tr("Aprobar") : tr("Cómo seguir")}
               </button>
@@ -286,7 +287,7 @@ export function Terminal({
               const last = i === lines.length - 1;
               return (
                 <div key={`${i}-${l.text.length}`} className={last ? "oficina-holo-item flex gap-1.5" : "flex gap-1.5"}>
-                  <span className="shrink-0 tabular-nums opacity-45">{hour(l.at)}</span>
+                  <span className="shrink-0 tabular-nums opacity-75">{hour(l.at)}</span>
                   <span className="shrink-0" style={{ color: m.color }}>
                     {m.mark}
                   </span>
@@ -296,7 +297,7 @@ export function Terminal({
                 </div>
               );
             })}
-            {working && <span className="oficina-term-cursor inline-block h-3 w-1.5 align-middle" style={{ background: "#3ee6f0" }} aria-hidden />}
+            {working && <span className="oficina-term-cursor inline-block h-3 w-1.5 align-middle" style={{ background: "#2f6fed" }} aria-hidden />}
           </div>
         </HoloFrame>
         <Agarre />

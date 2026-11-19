@@ -63,3 +63,29 @@ sesión.
 
 > Conviene continuar una sesión **terminada**. Si continuás una detenida o bloqueada, el equipo nuevo arranca con ese
 > trabajo a medias (y se lo dice).
+
+## Partir de una sesión de otra PC
+
+La cadena también puede cruzar de una PC a otra (por ejemplo, una oficina hace el backend y otra lo prueba). El punto
+de encuentro es el **repositorio remoto** del proyecto: las dos PCs tienen que tener clonado el mismo.
+
+1. **En la PC que hizo el trabajo**: abrí la sesión terminada → **Publicar para otras PCs**. opensoma sube la rama de
+   la sesión al remoto, junto con su informe. Es un `push`: por eso es un botón que apretás vos.
+2. **En la otra PC**: Sesiones → **Sesiones de otras PCs**. opensoma consulta el remoto y lista las publicadas, con
+   qué PC la publicó, el equipo y sus tareas. Elegí **Traer y partir de esta**.
+3. La sesión queda en la lista como **traída de** esa PC (terminada, con su informe) y elegida en **Parte de**. Lanzá
+   la sesión nueva como siempre: el equipo arranca con ese trabajo ya hecho y recibe el resumen.
+
+Para tener en cuenta:
+
+- Se publican sesiones **terminadas** y que trabajaron en su propia rama (`feature/<id>`).
+- Una sesión traída **no se retoma** en esta PC ni se vuelve a publicar: es el resultado de otra. Lo que hagas a partir
+  de ella es una sesión nueva, con su rama.
+- Si la otra PC siguió trabajando en esa rama y la subió, **Traer** de nuevo la adelanta. Si esta PC tiene cambios
+  propios en esa rama, opensoma no la pisa y lo avisa.
+- El relevo viaja en una referencia propia de git (`refs/opensoma/sesiones/<id>`): no aparece como rama ni en la
+  historia del proyecto.
+- Publicar y traer se hacen **en la PC**, no desde el celular.
+
+Cómo está hecho: [`run/relay.mjs`](../../../engine/src/run/relay.mjs) y la
+[propuesta de varias oficinas, etapa 2](../arquitectura/18-propuesta-varias-oficinas.md).

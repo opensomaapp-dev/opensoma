@@ -28,8 +28,8 @@ an HTTP request.
 
 ## 2. Connect it in opensoma
 
-1. opensoma → **Integraciones** (Integrations) → **Automatizaciones** (Automations) → **n8n (flujos y webhooks)** →
-   **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Automatizaciones** (Automations) → **n8n
+   (flujos y webhooks)** → **Agregar** (Add).
 2. Tick the agents that can use it → **Guardar** (Save; at the top).
 3. On the card, at the bottom: **Agregar flujo** (Add flow) and fill in:
    - **Nombre** (Name): e.g. *Alta de cliente* (New client). The identifier is built on its own; the agent sees the
@@ -39,8 +39,8 @@ an HTTP request.
      use it.
    - **Conexión** (Connection): the method and the Production URL.
    - **Seguridad** (Security): the same type as in n8n. For *API key in a header*, the header's name (e.g. `X-API-Key`)
-     and the value → **Guardar**. It is stored encrypted in your Windows user: it does not go to git, to the flows file
-     or to the agents' configuration.
+     and the value → **Guardar**. It is stored encrypted with your system's store: it does not go to git, to the flows
+     file or to the agents' configuration.
 
 ## 3. What is sent to it (without writing JSON)
 

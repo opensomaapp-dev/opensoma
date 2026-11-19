@@ -79,7 +79,15 @@ type PlanStep =
   /** Vos se sienta en el sillón (su rato de café). */
   | { kind: "sit" }
   /** Vos agarra su taza en la máquina de café. */
-  | { kind: "bossCup" };
+  | { kind: "bossCup" }
+  /** Terminó la reunión con ese agente en la sala: se levanta y vuelve a lo suyo. */
+  | { kind: "release"; key: string }
+  /** Abre un cajón del archivador (saca o guarda una carpeta) y espera a que se cierre. */
+  | { kind: "file"; ms: number }
+  /** Vos ya le dio la respuesta a la visita de otra oficina: se va. */
+  | { kind: "visitOut" }
+  /** Vos dice algo (su globo). */
+  | { kind: "bossSay"; text: string; tone: Tone };
 
 /**
  * Qué cubo lleva un robot: el de una tarea que toma o pasa (`task`, cian), una devolución (`back`, naranja), una
@@ -140,7 +148,9 @@ export type Boss = {
    * Su rato de café en el sillón: hasta cuándo, y si está sentado ahora (se levanta para ir al pizarrón o a lo que
    * haga falta, y si le queda tiempo, vuelve a sentarse).
    */
-  lounge?: { until: number; seated: boolean } | null;
+  lounge?: { until: number; seated: boolean; /** En qué lugar de la cocina está (o va), desde cuándo, y si ya pasó del café a otra cosa. */ spot?: number; since?: number; moved?: boolean } | null;
+  /** Lo que dice (en la reunión con la visita de otra oficina) y hasta cuándo se ve. */
+  say?: { text: string; until: number; tone: Tone } | null;
   /** Tiene su taza de café en la mano. */
   cup?: boolean;
   /** Desde cuándo puede volver a entrar a tomarse un café (así no entra a cada rato). */
@@ -282,6 +292,14 @@ export type Actor = {
   state: ActorState;
   tool: string | null;
   model: string | null;
+  /**
+   * Con qué herramienta **se ve** el robot: cambia cuando la persona le cambia la herramienta (sale del ascensor con
+   * otro modelo y otro color: `lookShift`). `lookBase`: la que tenía al principio (volver a ella lo deja como era);
+   * `lookNext`: la que va a mostrar cuando el ascensor lo traiga de vuelta. Opcionales: lo guardado antes no los tiene.
+   */
+  lookTool?: string | null;
+  lookBase?: string | null;
+  lookNext?: string | null;
   task: string | null;
   step: number | null;
   /** Lo último que hizo (para el panel de al lado). */
@@ -304,6 +322,11 @@ export type Actor = {
   spawn: number | null;
   /** Dónde trabaja ahora si no es su puesto: la mesa (planificación, reuniones) o el rack (verificación, integración). */
   meeting: Pt | null;
+  /**
+   * Su asiento en la sala de reuniones, mientras está ahí por algo que necesita a la persona (te hizo una consulta, o
+   * vino otra oficina): es su lugar hasta que eso se resuelve, pase lo que pase con su trabajo mientras tanto.
+   */
+  room?: Pt | null;
   /** Lo último que le pasó a su herramienta (F11) y cuándo, para animarlo en el puesto. */
   toolFx: { kind: ToolFx; t: number } | null;
   /** La carta que acaba de usar (un poder o un objeto) y cuándo, para mostrarla un momento sobre su robot. */
@@ -348,7 +371,18 @@ export type FeedItem = { at: string | null; text: string; tone: Tone; role: stri
  * integración, que salen del rack); `to`, quien tiene que responder o corregir. `round`: la vuelta de la devolución.
  * `done`: cuándo se resolvió (el hilo se pone verde un momento y se va).
  */
-export type PendingLink = { kind: "question" | "return"; from: string | null; to: string; task: string | null; round: number; start: number; done: number | null };
+export type PendingLink = {
+  kind: "question" | "return";
+  from: string | null;
+  to: string;
+  task: string | null;
+  round: number;
+  start: number;
+  done: number | null;
+  /** De qué robot es cada punta (un rol puede tener copias en paralelo, cada una en su puesto). Lo guardado antes no lo tiene. */
+  fromKey?: string | null;
+  toKey?: string | null;
+};
 
 /** Cuánto dura el hilo verde de algo que se resolvió, y la onda del puesto que recibe. */
 export const LINK_DONE_MS = 1600;
@@ -429,6 +463,13 @@ export type OfficeWorld = {
   desks: Desk[];
   /** La sala: crece cuando se suma un puesto. */
   room: Room;
+  /** La cocina de la oficina clara (`setKitchen`): donde descansa el equipo. Sin ella, cada uno en su base de carga. */
+  kitchen?: Kitchen | null;
+  /**
+   * La disposición con la que arrancó (`layoutRoom`): no cambia aunque después se sumen puestos. `null` mientras se
+   * arma el equipo al crear el mundo; lo guardado antes no la tiene y se fija con la sala que tenga al sumar un puesto.
+   */
+  layout?: RoomLayout | null;
   /** Estado de cada tarea, para el pizarrón. */
   tasks: Record<string, string>;
   gate: { message: string; role: string | null } | null;
@@ -470,6 +511,10 @@ export type OfficeWorld = {
   stages: { plan: string[]; close: string[]; publish: string[] };
   /** Vos. */
   boss: Boss;
+  /** El archivador tiene un cajón abierto: quién lo usa y hasta cuándo. */
+  cabinet?: { by: string; since: number; until: number } | null;
+  /** La visita de otra oficina que vino a pedir algo (`setVisit`); `null` o nada si no hay. */
+  visit?: Visit | null;
   /**
    * Las cartas de cada rol (sus skills y sus integraciones, con su nombre): las pone la pantalla cuando las lee
    * (`setCards`). Sin ellas (la demo, el celular) igual se reconoce lo que se nombra sin dudas, con su id.
@@ -532,7 +577,7 @@ export type Box = { x: number; y: number; w: number; h: number };
  */
 export type WallItem = { kind: "board" | "door" | "window" | "screen" | "zoneboard" | "progress" | "ticker"; wall: "L" | "R"; from: number; len: number; index: number; zone?: string };
 
-export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta"; box: Box };
+export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "mesa-sala" | "pizarra-sala" | "borde"; box: Box };
 
 export type Room = {
   /** Tamaño del piso en baldosas. */
@@ -609,6 +654,8 @@ function packZones(sizes: [string, number][], cols: number) {
 
 /** Desde cuántos puestos la sala se arma por zonas (con menos, entra entera en la pantalla y queda como siempre). */
 export const ZONED_FROM = 13;
+/** La disposición de la sala con la que arrancó la sesión: por zonas o no, cuántas columnas de puestos y su ancho. */
+export type RoomLayout = { zoned: boolean; cols?: number; gx: number };
 
 /**
  * La zona de un rol: planifica, cierra o entrega (las etapas del equipo, `world.stages`), o trabaja en las tareas; los
@@ -633,7 +680,10 @@ function zoneLabel(key: string): string {
 const PITCH = { x: 3, y: 4 };
 /** Desde dónde se puede colgar algo de la pared de atrás: antes están los racks y el ascensor, que la tapan. */
 const LIFT_WALL = 4.6;
-const X0 = 3;
+// (a la izquierda de los puestos queda un pasillo, con la biblioteca contra la pared)
+const X0 = 4;
+/** Lo que mide, a lo ancho, la franja de la derecha de los puestos: ahí va la sala de reuniones. */
+const MEETING_STRIP = 8;
 const Y0 = 5;
 const SPEED = 0.003; // baldosas por ms
 /** Cuánto tarda en desvanecerse una copia en paralelo que terminó (y en aparecer, con su destello). */
@@ -648,22 +698,30 @@ const TALK_MS = 8000;
  * pizarrón y tu puerta) hacia adelante, planificación, cada grupo de roles que trabaja en el orden del equipo, y cierre
  * y entrega; cada zona con sus puestos y, detrás, un pasillo con las bases de carga de los suyos. Las zonas chicas van
  * una al lado de la otra y el ancho se elige para que la sala quede lo más cuadrada posible.
+ *
+ * `fixed`: la disposición con la que arrancó la sesión (`OfficeWorld.layout`). Con ella la sala **no cambia de forma**
+ * cuando se suma un puesto en medio de la sesión (una copia en paralelo): sigue siendo por zonas o no, con las mismas
+ * columnas y el mismo ancho; el puesto nuevo va en el lugar que sigue y, si hace falta, la sala crece hacia adelante.
+ * Sin esto, al pasar de `ZONED_FROM` puestos la oficina entera se rearmaba por zonas delante de quien la miraba.
  */
-export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks: { x: number; y: number; seat: Pt }[] } {
+export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): { room: Room; desks: { x: number; y: number; seat: Pt }[]; cols: number } {
   const count = Math.max(1, n);
-  const zoned = Boolean(zoneKeys && n >= ZONED_FROM);
+  const zoned = fixed ? fixed.zoned && Boolean(zoneKeys) : Boolean(zoneKeys && n >= ZONED_FROM);
   // Por zonas: el orden es planificación, los grupos que trabajan (como aparecen en el equipo) y el cierre
   const order = zoned ? [...new Set(zoneKeys)].sort((a, b) => (a === "plan" ? -1 : b === "plan" ? 1 : a === "cierre" ? 1 : b === "cierre" ? -1 : 0)) : [];
   const sizes = order.map((key) => [key, zoneKeys!.filter((k) => k === key).length] as [string, number]);
   // Más ancha que profunda (así entra mejor en la pantalla) y con filas parejas; por zonas, el ancho que deja la sala
   // más cuadrada (las zonas chicas comparten franja: ver `packZones`)
   let cols = count <= 3 ? count : Math.ceil(Math.sqrt(count * 1.5));
-  const rows = Math.ceil(count / cols);
+  let rows = Math.ceil(count / cols);
   cols = Math.ceil(count / rows);
-  if (zoned) {
+  if (fixed?.cols) {
+    cols = fixed.cols;
+    rows = Math.ceil(count / cols);
+  } else if (zoned) {
     let best = Number.POSITIVE_INFINITY;
     for (let c = 4; c <= 16; c++) {
-      const w = X0 + c * PITCH.x + 5;
+      const w = X0 + c * PITCH.x + MEETING_STRIP;
       const d = Y0 + packZones(sizes, c).reduce((sum, b) => sum + b.depth + BAND_GAP, 0) + 1;
       if (Math.abs(w - d) < best) {
         best = Math.abs(w - d);
@@ -676,7 +734,8 @@ export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks:
   // atrás y parecen fuera de su base
   // Por zonas, al menos 29: las tres pantallas pasan a la pared derecha, antes del pizarrón (ver más abajo)
   // (20 y no 18, y 31 por zonas: el ascensor va en la pared de atrás, entre los racks y lo que cuelga de ella)
-  const gx = Math.max(20, X0 + cols * PITCH.x + 5, zoned ? 31 : Math.ceil(3 + Math.min(count, ZONED_FROM - 1) * 1.5));
+  // (con la disposición fija, el ancho de cuando arrancó: las bases de carga que no entren van en otra fila)
+  const gx = fixed?.gx ?? Math.max(24, X0 + cols * PITCH.x + MEETING_STRIP, zoned ? 35 : Math.ceil(3 + Math.min(count, ZONED_FROM - 1) * 1.5));
   const perRow = Math.floor((gx - 3) / 1.5);
   /** Una fila de puestos en `y`, centrada si no está llena. */
   const row = (y: number, inRow: number, c: number) => {
@@ -768,7 +827,15 @@ export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks:
       const tl = Math.min(tg.len, 14);
       wall.push({ kind: "ticker", wall: "R", from: tg.a + (tg.len - tl) / 2, len: tl, index: 0 });
     }
-  } else [6.5, 10, 13.5].forEach((from, index) => wall.push({ kind: "screen", wall: "L", from, len: 3, index }));
+  } else {
+    [6.5, 10, 13.5].forEach((from, index) => wall.push({ kind: "screen", wall: "L", from, len: 3, index }));
+    // Otra ventana al exterior, en el tramo de pared que queda libre entre el pizarrón y tu puerta (si entra)
+    const free = doorFrom - 0.5 - (boardFrom + 10.5);
+    if (free >= 3) {
+      const len = Math.min(4.5, free);
+      wall.push({ kind: "window", wall: "R", from: boardFrom + 10.5 + (free - len) / 2, len, index: 1 });
+    }
+  }
   const room: Room = {
     gx,
     gy,
@@ -777,10 +844,16 @@ export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks:
       { kind: "rack", box: { x: 0.3, y: 0.3, w: 2, h: 1 } },
       { kind: "planta", box: { x: gx - 1.3, y: 0.3, w: 1, h: 1 } },
       { kind: "planta", box: { x: 0.3, y: gy - 1.3, w: 1, h: 1 } },
-      // El sillón, separado de la máquina de café (que va contra el borde): su dibujo es más ancho que su lugar
-      { kind: "sofa", box: { x: gx - 4.3, y: Y0, w: 2, h: 2 } },
-      // La mesa del holograma, lejos del sillón: su mapa del código necesita aire alrededor para leerse
-      { kind: "mesa", box: { x: gx - 3.5, y: Y0 + 6.5, w: 2, h: 2 } },
+      // El **archivador**, contra la pared izquierda: de ahí sale la carpeta de cada tarea, ahí se guarda la que se
+      // termina, ahí deja Vos las de la orden y ahí queda el informe final. Para el juego es «la mesa» (`mesa`): así
+      // se llamaba el mueble donde antes se dejaba todo eso, y lo que lo busca (el cartel de la orden, el informe, el
+      // toque) lo encuentra con ese nombre
+      { kind: "mesa", box: { x: 0.25, y: 10.6, w: 0.62, h: 1.92 } },
+      // La sala de reuniones, a la derecha de los puestos: su mesa larga y la pantalla de la presentación
+      { kind: "mesa-sala", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
+      // El entrepiso de la sala de reuniones: sus bordes (no se cruzan: se sube solo por la escalera, que queda libre)
+      ...mezzanineEdges(gx).map((box) => ({ kind: "borde", box }) as Furniture),
+      { kind: "pizarra-sala", box: { x: gx - 3.1 - 2.95, y: Y0 + 3.2 - 0.8, w: 0.4, h: 1.6 } },
     ],
     wall,
     chargers,
@@ -789,7 +862,220 @@ export function layoutRoom(n: number, zoneKeys?: string[]): { room: Room; desks:
     rack: { x: 1.8, y: 1.8 },
   };
   if (zones) room.zones = zones;
-  return { room, desks };
+  return { room, desks, cols };
+}
+
+// ── La cocina ────────────────────────────────────────────────────────────────────────────────────────────────────
+// En la oficina clara el equipo no se carga: descansa en la **cocina**, una franja que se suma adelante de la sala.
+// Contra la pared izquierda, la heladera, la mesada (con la cafetera, la pileta y el microondas), el dispenser y las dos
+// máquinas expendedoras (gaseosas y snacks); después,
+// a lo ancho, un desayunador con banquetas, mesas con sillas, un sillón y un lugar para charlar parados (y se repite
+// mientras entre). Cada **lugar** dice qué se hace ahí; quien descansa elige uno libre y cada tanto cambia a otro: se
+// hace un café, saca algo de la heladera y lo come, se sienta, charla con quien tenga al lado. El dibujo (`draw.ts`)
+// pone la animación de cada lugar y abre la heladera o enciende la cafetera cuando alguien las usa.
+
+/** Cuántas baldosas suma la cocina adelante de la sala. */
+export const KITCHEN_DEPTH = 8.5;
+
+export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa" | "snack" | "barra" | "mesa" | "sillon" | "charla" | "juego";
+/**
+ * Un lugar de la cocina. `face`: hacia dónde mira quien está ahí — `front` hacia la cámara por la izquierda (+y),
+ * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x), `back` de espaldas
+ * hacia el fondo (−y: los que juegan, mirando la tele). `mate`: el lugar de quien le queda al lado para charlar (su índice).
+ */
+export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number };
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks";
+/** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
+export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
+export type Kitchen = {
+  /** Dónde empieza (la `gy` de la sala sin la cocina). */
+  y0: number;
+  items: KitchenItem[];
+  spots: KitchenSpot[];
+  /** El lugar de cada uno (por su clave), desde cuándo está ahí y cuándo cambia a otro. */
+  at: Record<string, number>;
+  since: Record<string, number>;
+  next: Record<string, number>;
+};
+
+/** Arma la cocina para una sala de `gx` de ancho que termina en `y0`. */
+export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "spots"> {
+  const items: KitchenItem[] = [];
+  const spots: KitchenSpot[] = [];
+  const box = (x: number, y: number, w: number, h: number): Box => ({ x, y, w, h });
+  // Contra la pared izquierda: heladera, mesada (cafetera atrás, microondas adelante) y dispenser
+  items.push({ kind: "heladera", x: 0.5, y: y0 + 0.75, solid: true, box: box(0.05, y0 + 0.3, 0.9, 0.9) });
+  spots.push({ x: 1.45, y: y0 + 0.75, kind: "heladera", face: "left" });
+  items.push({ kind: "mesada", x: 0.42, y: y0 + 3.0, solid: true, box: box(0.05, y0 + 1.4, 0.8, 3.2) });
+  spots.push({ x: 1.35, y: y0 + 1.95, kind: "cafe", face: "left" });
+  spots.push({ x: 1.35, y: y0 + 4.05, kind: "micro", face: "left" });
+  items.push({ kind: "dispenser", x: 0.4, y: y0 + 5.2, solid: true, box: box(0.1, y0 + 4.95, 0.6, 0.5) });
+  spots.push({ x: 1.2, y: y0 + 5.2, kind: "agua", face: "left" });
+  // Las máquinas expendedoras: la de gaseosas y la de snacks
+  items.push({ kind: "gaseosas", x: 0.45, y: y0 + 6.2, solid: true, box: box(0.05, y0 + 5.75, 0.8, 0.9) });
+  spots.push({ x: 1.4, y: y0 + 6.2, kind: "gaseosa", face: "left" });
+  items.push({ kind: "snacks", x: 0.45, y: y0 + 7.3, solid: true, box: box(0.05, y0 + 6.85, 0.8, 0.9) });
+  spots.push({ x: 1.4, y: y0 + 7.3, kind: "snack", face: "left" });
+  const mate = (a: number, b: number) => {
+    spots[a].mate = b;
+    spots[b].mate = a;
+  };
+  // Una mesa redonda: una silla atrás (de frente) y otra a la izquierda (mirando a la derecha)
+  const table = (cx: number, cy: number) => {
+    items.push({ kind: "mesa", x: cx, y: cy, solid: true, box: box(cx - 0.4, cy - 0.4, 0.8, 0.8) });
+    items.push({ kind: "silla", x: cx, y: cy - 0.95, box: box(cx - 0.2, cy - 1.15, 0.4, 0.4) });
+    items.push({ kind: "silla", x: cx - 0.95, y: cy, flip: true, box: box(cx - 1.15, cy - 0.2, 0.4, 0.4) });
+    spots.push({ x: cx, y: cy - 0.95, kind: "mesa", face: "front" });
+    spots.push({ x: cx - 0.95, y: cy, kind: "mesa", face: "right" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // El sillón de dos cuerpos (de frente), con su mesita adelante
+  const sofa = (sx: number, sy: number) => {
+    items.push({ kind: "sillon", x: sx, y: sy, box: box(sx - 0.95, sy - 0.45, 1.9, 0.3) });
+    items.push({ kind: "mesita", x: sx, y: sy + 1.1, solid: true, box: box(sx - 0.45, sy + 0.85, 0.9, 0.5) });
+    spots.push({ x: sx - 0.42, y: sy, kind: "sillon", face: "front" });
+    spots.push({ x: sx + 0.42, y: sy, kind: "sillon", face: "front" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // Dos charlando parados
+  const chat = (cx: number, cy: number) => {
+    spots.push({ x: cx - 0.5, y: cy, kind: "charla", face: "right" });
+    spots.push({ x: cx + 0.45, y: cy, kind: "charla", face: "front" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // El rincón de juegos: la tele con la consola y, enfrente, un sillón donde se sientan dos a jugar (de espaldas)
+  const games = (cx: number, cy: number) => {
+    items.push({ kind: "tv", x: cx, y: cy, solid: true, box: box(cx - 0.85, cy - 0.25, 1.7, 0.5) });
+    items.push({ kind: "sillon-juegos", x: cx, y: cy + 2.0, box: box(cx - 0.95, cy + 2.15, 1.9, 0.3) });
+    // (sentados contra el respaldo, que es lo que se ve del sillón desde atrás)
+    spots.push({ x: cx - 0.42, y: cy + 2.15, kind: "juego", face: "back" });
+    spots.push({ x: cx + 0.42, y: cy + 2.15, kind: "juego", face: "back" });
+    mate(spots.length - 2, spots.length - 1);
+  };
+  // (va en lo que sobra de ancho después de los módulos; si no sobra, en el primer módulo, en vez de los que charlan)
+  let end = 3;
+  while (end + 8.5 <= gx) end += 9.5;
+  const spare = end + 3 <= gx - 0.4;
+  // A lo ancho, módulos de 9 baldosas: el desayunador con cuatro banquetas (los que se sientan quedan del lado de
+  // atrás, de frente), dos mesas, el sillón y una pareja charlando
+  let x0 = 3;
+  for (; x0 + 8.5 <= gx; x0 += 9.5) {
+    items.push({ kind: "desayunador", x: x0 + 2, y: y0 + 1.95, solid: true, box: box(x0, y0 + 1.65, 4, 0.6) });
+    const first = spots.length;
+    for (let i = 0; i < 4; i++) {
+      items.push({ kind: "banqueta", x: x0 + 0.5 + i, y: y0 + 1.2, box: box(x0 + 0.3 + i, y0 + 1.0, 0.4, 0.4) });
+      spots.push({ x: x0 + 0.5 + i, y: y0 + 1.2, kind: "barra", face: "front" });
+    }
+    mate(first, first + 1);
+    mate(first + 2, first + 3);
+    table(x0 + 1.2, y0 + 4.6);
+    table(x0 + 3.6, y0 + 4.6);
+    sofa(x0 + 6.6, y0 + 1.5);
+    if (!spare && x0 === 3) games(x0 + 6.6, y0 + 3.6);
+    else chat(x0 + 6.6, y0 + 4.7);
+    items.push({ kind: "planta", x: x0 + 8.4, y: y0 + 0.7, solid: true, box: box(x0 + 8.1, y0 + 0.4, 0.6, 0.6) });
+  }
+  // Lo que sobra de ancho no queda vacío: de a 3,4 baldosas, un sillón atrás con una mesa adelante, o una mesa atrás
+  // con dos charlando adelante
+  for (let i = 0; x0 + 3 <= gx - 0.4; x0 += 3.4, i++) {
+    if (i === 0) games(x0 + 1.5, y0 + 2.6);
+    else if (i % 2 === 0) {
+      sofa(x0 + 1.5, y0 + 1.5);
+      table(x0 + 1.9, y0 + 4.9);
+    } else {
+      table(x0 + 1.9, y0 + 2.2);
+      chat(x0 + 1.5, y0 + 4.8);
+    }
+  }
+  return { items, spots };
+}
+
+/**
+ * Suma (o saca) la cocina de la sala: el piso crece `KITCHEN_DEPTH` baldosas hacia adelante y quien descansa lo hace
+ * ahí. Lo llama la pantalla según el estilo con que se dibuja (la oficina clara la tiene; la de siempre, no).
+ */
+export function setKitchen(world: OfficeWorld, on: boolean) {
+  if (on === Boolean(world.kitchen)) return;
+  const room = world.room;
+  if (on) {
+    const y0 = room.gy;
+    world.kitchen = { y0, ...layoutKitchen(room.gx, y0), at: {}, since: {}, next: {} };
+    room.gy = y0 + KITCHEN_DEPTH;
+  } else {
+    const k = world.kitchen!;
+    room.gy = k.y0;
+    world.kitchen = null;
+    // Los que estaban en la cocina, que ya no está: a su base de carga
+    for (const a of world.actors) if (a.y > k.y0 - 0.2 && !a.away) {
+      Object.assign(a, chargerOf(world, a));
+      a.path = [];
+    }
+  }
+  grids.delete(room);
+  world.version++;
+}
+
+/** El lugar de la cocina de un agente: el que ya tiene o, si no, uno libre (siempre el mismo orden para el mismo agente). */
+function kitchenSpotOf(world: OfficeWorld, a: Actor): Pt {
+  const k = world.kitchen!;
+  let i = k.at[a.key];
+  if (i === undefined || !k.spots[i]) {
+    // Los primeros en quedar libres van derecho al rincón de juegos (así la tele se prende enseguida); los demás, a
+    // un lugar libre cualquiera
+    const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
+    const game = k.spots.findIndex((s, j) => s.kind === "juego" && !taken.has(j));
+    i = game >= 0 ? game : freeKitchenSpot(world, a, seed(a.key));
+    k.at[a.key] = i;
+  }
+  return { x: k.spots[i].x, y: k.spots[i].y };
+}
+
+function freeKitchenSpot(world: OfficeWorld, a: Actor, from: number): number {
+  const k = world.kitchen!;
+  const n = k.spots.length;
+  const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
+  for (let j = 0; j < n; j++) {
+    // (de a 7: así no van todos al vecino, se reparten por la cocina)
+    const i = (from + j * 7) % n;
+    if (!taken.has(i) && i !== k.at[a.key]) return i;
+  }
+  return from % n;
+}
+
+/** ¿Está descansando en su lugar de la cocina? (Y el lugar.) */
+export function kitchenAt(world: OfficeWorld, a: Actor): { spot: KitchenSpot; index: number; since: number } | null {
+  const k = world.kitchen;
+  if (!k || a.away || a.path.length || a.state !== "idle") return null;
+  const i = k.at[a.key];
+  const spot = i === undefined ? null : k.spots[i];
+  if (!spot || Math.hypot(a.x - spot.x, a.y - spot.y) > 0.05) return null;
+  return { spot, index: i, since: k.since[a.key] ?? world.t };
+}
+
+/** Cada cuánto cambia de lugar quien descansa en la cocina (entre uno y otro, según el agente). */
+const KITCHEN_STAY_MS = [14_000, 30_000];
+
+/** Quien descansa en la cocina: anota cuándo llegó a su lugar y, pasado un rato, va a otro libre. `true` si lo movió. */
+function kitchenTick(world: OfficeWorld, a: Actor): boolean {
+  const k = world.kitchen;
+  if (!k) return false;
+  const here = kitchenAt(world, a);
+  if (!here) {
+    delete k.since[a.key];
+    return false;
+  }
+  if (k.since[a.key] === undefined) {
+    k.since[a.key] = world.t;
+    k.next[a.key] = world.t + KITCHEN_STAY_MS[0] + ((seed(a.key) + here.index * 977) % (KITCHEN_STAY_MS[1] - KITCHEN_STAY_MS[0]));
+  }
+  if (world.t < (k.next[a.key] ?? 0) || world.status !== "running") return false;
+  const i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
+  if (i === here.index) return false;
+  k.at[a.key] = i;
+  delete k.since[a.key];
+  go(a, { kind: "go", to: { x: k.spots[i].x, y: k.spots[i].y } });
+  a.idleSince = Number.POSITIVE_INFINITY;
+  return true;
 }
 
 // ── Caminos ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -806,7 +1092,7 @@ function gridOf(world: OfficeWorld) {
   const cols = Math.ceil(room.gx / CELL);
   const rows = Math.ceil(room.gy / CELL);
   const blocked = new Uint8Array(cols * rows);
-  const boxes = [...room.furniture.map((f) => f.box), ...world.desks.map((d) => ({ x: d.x, y: d.y, w: 2, h: 2 }))];
+  const boxes = [...room.furniture.map((f) => f.box), ...world.desks.map((d) => ({ x: d.x, y: d.y, w: 2, h: 2 })), ...(world.kitchen?.items ?? []).filter((it) => it.solid).map((it) => it.box)];
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const x = (c + 0.5) * CELL;
@@ -947,6 +1233,7 @@ export function createWorld(run: OfficeRunInput): OfficeWorld {
     actors: [],
     desks: [],
     room: layoutRoom(0).room,
+    layout: null,
     tasks: {},
     gate: null,
     questions: 0,
@@ -976,11 +1263,15 @@ export function createWorld(run: OfficeRunInput): OfficeWorld {
     version: 0,
   };
   Object.assign(world.boss, bossDoorway(world));
+  forming = null;
   for (const r of run.roles ?? []) {
     const a = ensureActor(world, r.id);
     a.tool = r.tool ?? null;
     a.model = r.model ?? null;
   }
+  // El equipo ya está: la sala queda con esta disposición aunque después aparezcan copias en paralelo
+  world.layout = forming ?? { zoned: Boolean(world.room.zones), gx: world.room.gx };
+  forming = null;
   syncRun(world, run);
   return world;
 }
@@ -1014,12 +1305,24 @@ export function syncRun(world: OfficeWorld, run: OfficeRunInput) {
   world.version++;
 }
 
+/** La disposición que va tomando la sala mientras `createWorld` suma al equipo (ver `addDesk`). */
+let forming: RoomLayout | null = null;
+
 function addDesk(world: OfficeWorld, owner: string): number {
   world.desks.push({ x: 0, y: 0, seat: { x: 0, y: 0 }, owner });
   // La zona de cada puesto (equipos grandes): la del rol de su dueño (una copia en paralelo, «rol·2», la de su rol)
   const keys = world.desks.map((d) => zoneKeyOf(world.stages, (d.owner ?? "").split("·")[0]));
-  const { room, desks } = layoutRoom(world.desks.length, keys);
+  // Un mundo guardado antes de que existiera la disposición fija: se queda con la sala que ya tiene
+  if (world.layout === undefined) world.layout = { zoned: Boolean(world.room.zones), gx: world.room.gx };
+  const { room, desks, cols } = layoutRoom(world.desks.length, keys, world.layout ?? undefined);
+  // Mientras se arma el equipo (`createWorld`), la sala toma la forma que le corresponde: se anota para fijarla al terminar
+  if (world.layout === null) forming = { zoned: Boolean(room.zones), cols, gx: room.gx };
   world.room = room;
+  // (la sala es otra: si tenía la cocina, se le vuelve a sumar adelante)
+  if (world.kitchen) {
+    world.kitchen = null;
+    setKitchen(world, true);
+  }
   world.desks.forEach((d, i) => Object.assign(d, desks[i]));
   // Los que estaban sentados siguen en su silla (el escritorio pudo moverse al sumarse otro)
   for (const a of world.actors) if (!a.path.length && !a.plan.length && homeOf(world, a) === "seat") Object.assign(a, world.desks[a.desk].seat);
@@ -1091,24 +1394,71 @@ function arriveByPortal(world: OfficeWorld, a: Actor) {
   a.beam = world.t - BEAM_MS / 2;
 }
 
+/** Una copia que se había desvanecido vuelve a su puesto (con su destello). */
+function comeBack(world: OfficeWorld, a: Actor) {
+  a.away = false;
+  a.fade = null;
+  a.spawn = world.t;
+  a.state = "idle";
+  Object.assign(a, world.desks[a.desk].seat);
+  arriveByPortal(world, a);
+}
+
+/** De los robots de un rol (`mine`), el que venía con esa tarea y no está en otra: el que la tiene o el que la trabajó último. */
+function sameWorker(world: OfficeWorld, mine: Actor[], task: string): Actor | null {
+  const holder = world.taskInfo[task]?.holder ?? null;
+  const free = (a: Actor) => a.state !== "work" || a.chatWork || a.task === task;
+  return mine.find((a) => a.key === holder && free(a)) ?? mine.find((a) => a.task === task && free(a)) ?? null;
+}
+
+/**
+ * El robot de un rol que tiene que ver con una tarea, para lo que pasa **entre** roles (una consulta, su respuesta, una
+ * devolución): el que tiene la tarea o la está trabajando; si no, uno del rol que esté en la oficina. Con copias en
+ * paralelo no alcanza con «el primero del rol»: la consulta salía de un puesto y el que esperaba estaba en otro.
+ */
+export function actorOf(world: OfficeWorld, role: string | null, task: string | null): Actor | null {
+  if (!role) return null;
+  const mine = world.actors.filter((a) => a.role === role);
+  const holder = task ? (world.taskInfo[task]?.holder ?? null) : null;
+  return (
+    (task ? mine.find((a) => !a.away && a.task === task && a.state === "work") : undefined) ??
+    (holder ? mine.find((a) => !a.away && a.key === holder) : undefined) ??
+    (task ? mine.find((a) => !a.away && a.task === task) : undefined) ??
+    mine.find((a) => !a.away && a.state === "work") ??
+    mine.find((a) => !a.away) ??
+    mine[0] ??
+    null
+  );
+}
+
+/** El robot de una punta de una consulta o devolución pendiente: el que quedó anotado; si no (lo guardado antes), el del rol. */
+export function linkActor(world: OfficeWorld, l: PendingLink, end: "from" | "to"): Actor | null {
+  const key = end === "from" ? l.fromKey : l.toKey;
+  const role = end === "from" ? l.from : l.to;
+  return (key ? world.actors.find((a) => a.key === key) : null) ?? actorOf(world, role, l.task);
+}
+
 /** El personaje de un rol para un paso: el que ya tiene ese paso o tarea, uno libre del rol, o uno nuevo en paralelo. */
 function actorFor(world: OfficeWorld, role: string, step: number | null, task: string | null, starting = false): Actor {
   const mine = world.actors.filter((a) => a.role === role);
   const exact = mine.find((a) => (step !== null && a.step === step) || (task !== null && a.task === task && a.state === "work"));
   if (exact) return exact;
+  // La tarea sigue con quien la tenía (hizo una consulta y le contestaron, se la devolvieron para corregir): si no, con
+  // copias en paralelo el paso siguiente lo tomaba el primer robot libre del rol, y el trabajo «saltaba» de puesto
+  const same = task === null ? null : sameWorker(world, mine, task);
+  if (same && (!same.away || starting)) {
+    if (same.away) comeBack(world, same);
+    return same;
+  }
+  // Al armar lo que ya pasó (sin animar) las copias se desvanecen al instante: la tarea sigue siendo de la que la
+  // tenía, aunque no esté (si no, todo quedaba a nombre del primer robot del rol y no del que la trabajó)
+  if (same && instantNow) return same;
   if (!starting && mine.length) return mine.find((a) => a.state === "work") ?? mine[0];
   // Libre: sin un paso de la sesión (el que trabaja solo por un chat también cuenta como libre). Primero los que están
   // en la oficina; si no, una copia que se había desvanecido vuelve (con su destello), así la sala no crece de más
   const free = mine.find((a) => !a.away && (a.state !== "work" || a.chatWork)) ?? mine.find((a) => a.away);
   if (free) {
-    if (free.away) {
-      free.away = false;
-      free.fade = null;
-      free.spawn = world.t;
-      free.state = "idle";
-      Object.assign(free, world.desks[free.desk].seat);
-      arriveByPortal(world, free);
-    }
+    if (free.away) comeBack(world, free);
     return free;
   }
   if (!mine.length) return ensureActor(world, role);
@@ -1174,6 +1524,11 @@ function canWalk(a: Actor, task: string | null = null): boolean {
   if (a.away || a.path.length || a.plan.length) return false;
   if (a.state === "work" && a.task !== task) return false;
   return a.state !== "door";
+}
+
+/** ¿Este robot hizo una consulta a otro rol y todavía no le contestaron? Mientras tanto la espera en su puesto. */
+function waitingAnswer(world: OfficeWorld, a: Actor): boolean {
+  return Boolean(world.links?.some((l) => l.kind === "question" && l.done === null && (l.fromKey ? l.fromKey === a.key : l.from === a.role)));
 }
 
 /** Una copia en paralelo sin nada que hacer se desvanece un rato después (su puesto queda apagado). */
@@ -1265,7 +1620,8 @@ function takeTask(world: OfficeWorld, task: string, was: string) {
   a.meeting = null;
   world.held[task] = { status: was, until: world.t + 15000 };
   say(world, a, L`Me pongo con ${task}`, "info");
-  go(a, { kind: "go", to: boardSpot(world, a) }, { kind: "card", task }, { kind: "pick", task, carry: "task" }, { kind: "home" }, { kind: "drop" });
+  // Primero pasa por el archivador a sacar la carpeta de la tarea; con ella va al pizarrón, toca su tarjeta y vuelve
+  go(a, { kind: "go", to: cabinetOf(world).spot }, { kind: "file", ms: FILE_MS }, { kind: "pick", task, carry: "task" }, { kind: "go", to: boardSpot(world, a) }, { kind: "card", task }, { kind: "home" }, { kind: "drop" });
 }
 
 /**
@@ -1285,8 +1641,11 @@ function finishTask(world: OfficeWorld, task: string, was: string) {
     a,
     { kind: "go", to: boardSpot(world, a) },
     { kind: "card", task },
-    { kind: "drop" },
     { kind: "say", text: skipped ? L`${task} salteada` : L`¡${task} hecha!`, tone: "ok" },
+    // (y guarda su carpeta en el archivador)
+    { kind: "go", to: cabinetOf(world).spot },
+    { kind: "file", ms: FILE_MS },
+    { kind: "drop" },
     { kind: "home" },
     ...restAfter(a),
   );
@@ -1325,7 +1684,263 @@ function log(world: OfficeWorld, ev: OfficeEvent, text: string, tone: Tone = "in
 
 /** Donde se para Vos: al lado de su puerta. */
 export function bossHome(world: OfficeWorld): Pt {
+  // Con una reunión en la sala (una consulta de un agente, o la visita de otra oficina), junto a la pantalla
+  if (meetingOn(world)) return meetingRoomOf(world).host;
   return { x: world.room.door.x - 2.2, y: 1 };
+}
+
+// ── La sala de reuniones ───────────────────────────────────────────────────────────────────────────────────────────
+// A la derecha de los puestos: una mesa larga con sus sillas y la pantalla de la presentación. Ahí se resuelve lo que
+// necesita a la persona: el agente que te hace una **consulta** va a sentarse a esperarte y Vos entra y se para junto
+// a la pantalla hasta que la respondés; y cuando **otra oficina viene a pedir algo** (`setVisit`), su Vos entra, se
+// sienta, y Vos arma la reunión con los agentes que tienen que ver, hasta que se le da la respuesta.
+
+/** Un lugar en la mesa: del lado del fondo (se sienta de frente) o del lado de adelante (de espaldas). */
+export type MeetingSeat = Pt & { side: "far" | "near" };
+export type MeetingRoom = { box: Box; table: Box; board: Pt; host: Pt; seats: MeetingSeat[]; /** El entrepiso (su losa) y la escalera por la que se sube. */ deck: Box; stairs: Box };
+
+/**
+ * La sala de reuniones está en un **entrepiso**: una losa elevada al fondo a la derecha, con baranda de vidrio, a la
+ * que se sube por una escalera de frente. Cuánto se eleva (en píxeles del juego: lo usa el dibujo), y dónde están la
+ * losa y la escalera en una sala de `gx` baldosas de ancho.
+ */
+export const MEZZ_H = 48;
+const mezzDeck = (gx: number): Box => ({ x: gx - 6.5, y: Y0 + 1, w: 6, h: 5 });
+const mezzStairs = (gx: number): Box => ({ x: gx - 6.5, y: Y0 + 6, w: 1.5, h: 3.5 });
+
+/** Los bordes del entrepiso y de su escalera, como cajas que no se cruzan (van justo por fuera, a la medida de la cuadrícula de los caminos). */
+function mezzanineEdges(gx: number): Box[] {
+  const d = mezzDeck(gx);
+  const s = mezzStairs(gx);
+  return [
+    { x: d.x - 0.5, y: d.y - 0.5, w: d.w + 1, h: 0.5 },
+    { x: d.x - 0.5, y: d.y, w: 0.5, h: d.h },
+    { x: d.x + d.w, y: d.y, w: 0.5, h: d.h },
+    // (el frente, salvo donde llega la escalera)
+    { x: s.x + s.w, y: d.y + d.h, w: d.w - s.w + 0.5, h: 0.5 },
+    { x: s.x - 0.5, y: s.y, w: 0.5, h: s.h },
+    { x: s.x + s.w, y: s.y + 0.5, w: 0.5, h: s.h - 0.5 },
+  ];
+}
+
+/** A qué altura (píxeles del juego) está el piso en ese punto de la sala: 0 en la planta, `MEZZ_H` en el entrepiso y lo que corresponda en cada escalón. */
+export function elevationAt(world: OfficeWorld, x: number, y: number): number {
+  const d = mezzDeck(world.room.gx);
+  if (x >= d.x - 0.01 && x <= d.x + d.w + 0.01 && y >= d.y - 0.01 && y <= d.y + d.h + 0.01) return MEZZ_H;
+  const s = mezzStairs(world.room.gx);
+  if (x >= s.x - 0.01 && x <= s.x + s.w + 0.01 && y > s.y && y <= s.y + s.h) return MEZZ_H * (1 - (y - s.y) / s.h);
+  return 0;
+}
+
+/** La sala de reuniones: su alfombra, la mesa, la pantalla, dónde se para Vos y los asientos (primero el del medio del fondo: el de la visita). */
+export function meetingRoomOf(world: OfficeWorld): MeetingRoom {
+  const c = { x: world.room.gx - 3.1, y: Y0 + 3.2 };
+  const seat = (dx: number, side: "far" | "near"): MeetingSeat => ({ x: c.x + dx, y: c.y + (side === "far" ? -1.15 : 1.15), side });
+  return {
+    // (la alfombra, sobre la losa del entrepiso)
+    box: { x: c.x - 3.05, y: c.y - 1.95, w: 5.3, h: 4.1 },
+    deck: mezzDeck(world.room.gx),
+    stairs: mezzStairs(world.room.gx),
+    table: { x: c.x - 1.95, y: c.y - 0.7, w: 3.9, h: 1.4 },
+    board: { x: c.x - 2.75, y: c.y },
+    // (en la cabecera de la mesa, al lado de la pantalla: de frente a los que están sentados)
+    host: { x: c.x - 2.3, y: c.y + 1.2 },
+    seats: [seat(0, "far"), seat(-1.2, "near"), seat(1.2, "far"), seat(0, "near"), seat(-1.2, "far"), seat(1.2, "near")],
+  };
+}
+
+const sameSpot = (a: Pt, b: Pt) => Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05;
+
+/** El asiento de la sala de reuniones donde está sentado este agente ahora (ya llegó y no camina), o null. */
+export function meetingSeatAt(world: OfficeWorld, a: Actor): MeetingSeat | null {
+  // (su asiento: el de quien te espera o está con una visita, o el de quien planifica o se reúne en la mesa)
+  const mine = a.room ?? a.meeting;
+  if (a.away || a.path.length || !mine) return null;
+  return meetingRoomOf(world).seats.find((s) => sameSpot(s, a) && sameSpot(s, mine)) ?? null;
+}
+
+/** ¿Hay una reunión en la sala? (alguien fue a sentarse a esperarte por su consulta, o vino otra oficina) */
+export function meetingOn(world: OfficeWorld): boolean {
+  if (world.visit && world.visit.stage !== "leaving") return true;
+  if (world.questions <= 0) return false;
+  return world.actors.some((a) => !a.away && a.asking > 0 && a.room);
+}
+
+/** Un asiento libre de la sala (ni un agente va a él ni lo tiene la visita), del `from` en adelante; null si no queda. */
+function freeMeetingSeat(world: OfficeWorld, from = 0): MeetingSeat | null {
+  const seats = meetingRoomOf(world).seats;
+  for (let i = from; i < seats.length; i++) {
+    const s = seats[i];
+    if (world.visit && sameSpot(s, world.visit.seat)) continue;
+    if (world.actors.some((a) => !a.away && a.room && sameSpot(s, a.room))) continue;
+    return s;
+  }
+  return null;
+}
+
+/** Manda a un agente a sentarse en la sala de reuniones (si puede ir y hay lugar). */
+function sitInMeeting(world: OfficeWorld, a: Actor): boolean {
+  if (a.away || a.room || a.state === "door" || a.state === "sleep") return false;
+  const s = freeMeetingSeat(world, 1);
+  if (!s) return false;
+  a.room = { x: s.x, y: s.y };
+  go(a, { kind: "home" });
+  return true;
+}
+
+/** Los que estaban en la sala por esto vuelven a lo suyo. */
+function leaveMeeting(world: OfficeWorld, a: Actor, waitMs = 1500) {
+  if (!a.room) return;
+  a.room = null;
+  go(a, { kind: "wait", ms: waitMs }, { kind: "home" });
+}
+
+/** La visita de otra oficina: su Vos, que entra por tu puerta a pedir algo, se sienta en la sala y se va con la respuesta. */
+export type Visit = {
+  /** Qué pedido es (para no volver a empezar la visita si llega el mismo). */
+  key: string;
+  /** De qué oficina viene (su cartel) y el color de su traje. */
+  from: string;
+  hue: number | null;
+  /** Los agentes que tienen que ver (las claves de los que fueron a la sala). */
+  with: string[];
+  seat: MeetingSeat;
+  x: number;
+  y: number;
+  path: Pt[];
+  dir: { x: number; y: number };
+  walkPhase: number;
+  /** Viene caminando, está sentada en la reunión, ya se le respondió (Vos le lleva la respuesta) o se va. */
+  stage: "coming" | "seated" | "answered" | "leaving";
+  /** Lo que dice (lo que vino a pedir, el agradecimiento) y hasta cuándo se ve. */
+  say?: { text: string; until: number; tone: Tone } | null;
+  /** Se va con la respuesta en la mano. */
+  carrying?: boolean;
+  /** Si Vos no llegó a dársela (está en otra cosa), hasta cuándo espera antes de irse igual. */
+  until?: number;
+  /** Lo que pidió y lo que se le respondió (para la charla), desde cuándo está sentada y por qué parte de la charla va. */
+  asks?: string;
+  answer?: string;
+  seatedAt?: number;
+  talk?: number;
+};
+
+/**
+ * Otra oficina vino a pedir algo (o ya se le respondió: `null`). Su Vos entra por tu puerta y va a sentarse a la sala
+ * de reuniones; Vos entra y arma la reunión con los agentes que tienen que ver (`roles`; si no se sabe, quien lidera).
+ * Con `null`, la visita agradece, se levanta y se va por la puerta, y cada uno vuelve a lo suyo. Lo pone la pantalla
+ * con los pedidos que esperan respuesta (como `setChatting`): no es un evento de la sesión.
+ */
+export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null } | null, answer: string | null = null) {
+  const now = world.visit ?? null;
+  if (!v) {
+    if (now && answer) now.answer = short(firstLine(answer) ?? "", 46);
+    // Se le respondió: Vos va hasta su asiento, le da la respuesta en la mano, y ahí la visita agradece y se va
+    // (`visitOut`). Si Vos está en otra cosa y no llega, se va igual al rato
+    if (!now || now.stage === "leaving" || now.stage === "answered") return;
+    now.stage = "answered";
+    now.until = world.t + 20000;
+    const lead = world.actors.find((a) => now.with.includes(a.key) && !a.away);
+    if (lead) say(world, lead, L`Listo: va la respuesta para ${now.from}`, "ok", 4000);
+    bossDo(world, [
+      { kind: "go", to: meetingRoomOf(world).host },
+      { kind: "wait", ms: 1800 },
+      { kind: "pick", task: "", carry: "answer" },
+      { kind: "go", to: { x: now.seat.x - 0.7, y: now.seat.y - 0.8 } },
+      { kind: "bossSay", text: now.answer ? L`Acá va: ${now.answer}` : L`Acá va la respuesta`, tone: "ok" },
+      { kind: "anim", row: 4, ms: 2200 },
+      { kind: "drop" },
+      { kind: "visitOut" },
+    ]);
+    world.version++;
+    return;
+  }
+  if (now && now.key === v.key && now.stage !== "leaving") return;
+  const room = meetingRoomOf(world);
+  const door = bossDoorway(world);
+  const visit: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, with: [], seat: room.seats[0], x: door.x, y: door.y, path: [], dir: { x: 0, y: 1 }, walkPhase: 0, stage: "coming" };
+  world.visit = visit;
+  visit.path = route(world, visit, visit.seat);
+  // Lo que vino a pedir: lo dice al entrar
+  const asks = v.text ? short(firstLine(v.text) ?? "", 46) : "";
+  visit.asks = asks;
+  visit.say = { text: L`¡Hola! Vengo de ${v.from}`, until: world.t + 5000, tone: "info" };
+  // Los que tienen que ver: los roles que se nombran o, si no se sabe, quien lidera el equipo (el primero)
+  // Los que tienen que ver: los roles que se indican o, si no, los que el pedido nombra en su texto (hasta dos), y
+  // siempre quien lidera el equipo
+  const said = (v.text ?? "").toLowerCase();
+  const named = v.roles?.length ? v.roles : [...new Set(world.actors.filter((x) => x.key === x.role).map((x) => x.role))].filter((r) => r.length > 2 && said.includes(r.toLowerCase())).slice(0, 2);
+  const lead = world.actors.find((x) => !x.away && x.key === x.role)?.role;
+  for (const role of [...new Set([...(lead ? [lead] : []), ...named])]) {
+    const a = world.actors.find((x) => x.role === role && !x.away);
+    if (a && sitInMeeting(world, a)) visit.with.push(a.key);
+  }
+  // (si no se sabe quién, o ninguno de esos puede ir: el primero del equipo que pueda, empezando por quien lidera)
+  if (!visit.with.length) {
+    const a = world.actors.find((x) => !x.away && x.key === x.role && sitInMeeting(world, x));
+    if (a) visit.with.push(a.key);
+  }
+  world.version++;
+}
+
+/** La visita camina a su asiento, se sienta, y al irse sale por la puerta. */
+function tickVisit(world: OfficeWorld, step: number) {
+  const v = world.visit;
+  if (!v) return;
+  if (v.path.length) {
+    const target = v.path[0];
+    const dx = target.x - v.x;
+    const dy = target.y - v.y;
+    const dist = Math.hypot(dx, dy);
+    const move = SPEED * 1.1 * step;
+    if (dist <= move) {
+      v.x = target.x;
+      v.y = target.y;
+      v.path.shift();
+    } else {
+      v.x += (dx / dist) * move;
+      v.y += (dy / dist) * move;
+    }
+    v.dir = { x: dx, y: dy };
+    v.walkPhase += step;
+    return;
+  }
+  if (v.stage === "coming") {
+    v.stage = "seated";
+    v.seatedAt = world.t;
+    v.talk = 0;
+  } else if (v.stage === "leaving") world.visit = null;
+  // La charla entre los dos Vos (y quien lidera), de a un globo por vez mientras dura la reunión
+  if (v.stage === "seated" && v.seatedAt !== undefined) {
+    const b = world.boss;
+    const lead = world.actors.find((a) => v.with.includes(a.key) && !a.away);
+    const lines: (() => void)[] = [
+      () => (v.say = { text: v.asks ? `? ${v.asks}` : L`Vengo a pedirles algo`, until: world.t + 5200, tone: "warn" }),
+      () => (b.say = { text: L`Buena pregunta. Lo vemos con el equipo`, until: world.t + 4600, tone: "info" }),
+      () => lead && say(world, lead, L`Lo reviso y te digo`, "info", 4200),
+      () => (v.say = { text: L`Lo necesitamos para seguir`, until: world.t + 4200, tone: "info" }),
+      () => (b.say = { text: L`Ya te lo preparamos`, until: world.t + 4200, tone: "info" }),
+    ];
+    const due = Math.floor((world.t - v.seatedAt) / 5200);
+    if ((v.talk ?? 0) <= due && (v.talk ?? 0) < lines.length) {
+      lines[v.talk ?? 0]();
+      v.talk = (v.talk ?? 0) + 1;
+    }
+  }
+  else if (v.stage === "answered" && world.t > (v.until ?? 0)) visitOut(world);
+}
+
+/** La visita ya tiene su respuesta: agradece, se levanta y se va por tu puerta (y los que estaban con ella vuelven a lo suyo). */
+function visitOut(world: OfficeWorld) {
+  const v = world.visit;
+  if (!v || v.stage === "leaving") return;
+  v.stage = "leaving";
+  v.carrying = true;
+  v.say = { text: L`¡Gracias! Se lo llevo a mi equipo`, until: world.t + 5000, tone: "ok" };
+  world.boss.say = null;
+  v.path = route(world, v, bossDoorway(world));
+  for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
+  world.version++;
 }
 
 /** El marco de su puerta: por donde entra y sale Vos (en la pared del fondo). */
@@ -1333,22 +1948,35 @@ export function bossDoorway(world: OfficeWorld): Pt {
   return { x: world.room.door.x, y: 0.35 };
 }
 
-/** El sillón (su caja en el piso); si la sala no tiene, el rincón de descanso. */
-function sofaBox(world: OfficeWorld): Box {
-  return world.room.furniture.find((f) => f.kind === "sofa")?.box ?? { x: world.room.gx - 4.3, y: Y0, w: 2, h: 2 };
+/**
+ * El rato libre de Vos es **en la cocina**, como el del equipo: entra, se hace un café y después va a otro lugar
+ * cualquiera (se sienta en un sillón o a una mesa, juega a la consola, saca algo de la heladera o de las máquinas).
+ * Dónde está (o adónde va) ahora: el lugar de la cocina que eligió; sin cocina, su lugar junto a la puerta.
+ */
+export function bossLounge(world: OfficeWorld): { spot: KitchenSpot; index: number; since: number; seated: boolean } | null {
+  const l = world.boss.lounge;
+  const k = world.kitchen;
+  const spot = l && k && l.spot !== undefined ? k.spots[l.spot] : null;
+  return l && spot ? { spot, index: l.spot!, since: l.since ?? world.t, seated: l.seated && !world.boss.path.length } : null;
 }
 
-/** Delante del sillón: hasta donde camina Vos antes de sentarse (y donde se para si no hay dibujo de sentado). */
+/** Un lugar de la cocina para Vos: el del café primero; después, uno libre cualquiera (que no sea el mismo). */
+function pickLounge(world: OfficeWorld, rand: () => number, coffee: boolean): number | undefined {
+  const k = world.kitchen;
+  if (!k?.spots.length) return undefined;
+  const taken = new Set(world.actors.filter((a) => !a.away).map((a) => k.at[a.key]));
+  const free = k.spots.map((_, i) => i).filter((i) => !taken.has(i) && i !== world.boss.lounge?.spot);
+  const cafe = free.filter((i) => k.spots[i].kind === "cafe");
+  const pool = coffee && cafe.length ? cafe : free.filter((i) => k.spots[i].kind !== "cafe");
+  return pool.length ? pool[Math.floor(rand() * pool.length) % pool.length] : free[0];
+}
+
+/** Dónde descansa Vos (su lugar de la cocina; si no hay, junto a su puerta). Se llaman así desde que descansaba en un sillón. */
 export function sofaFront(world: OfficeWorld): Pt {
-  const b = sofaBox(world);
-  return { x: b.x + b.w / 2, y: b.y + b.h + 0.35 };
+  const l = bossLounge(world);
+  return l ? { x: l.spot.x, y: l.spot.y } : { x: world.room.door.x - 2.2, y: 1 };
 }
-
-/** El asiento del sillón: donde queda Vos sentado. */
-export function sofaSeat(world: OfficeWorld): Pt {
-  const b = sofaBox(world);
-  return { x: b.x + b.w / 2, y: b.y + b.h * 0.62 };
-}
+export const sofaSeat = sofaFront;
 
 /** Lo que tarda la puerta en abrirse antes de que Vos cruce (y en cerrarse después). */
 const DOOR_MS = 350;
@@ -1358,27 +1986,7 @@ const ENTER: PlanStep[] = [{ kind: "door", open: true }, { kind: "wait", ms: DOO
 
 /** ¿Vos tiene que quedarse en la oficina aunque no esté haciendo nada? (Te esperan: aprobación, consultas, chat.) */
 function bossStays(world: OfficeWorld): boolean {
-  return Boolean(world.gate) || world.questions > 0 || world.actors.some((a) => a.chatting);
-}
-
-/** La mesa holográfica (su caja en el piso); si la sala no tiene, una esquina libre. */
-function tableBox(world: OfficeWorld): Box {
-  return world.room.furniture.find((f) => f.kind === "mesa")?.box ?? { x: world.room.gx - 3.5, y: Y0 + 6.5, w: 2, h: 2 };
-}
-
-/** Los lugares alrededor de la mesa (para reuniones y la planificación): uno por robot, sin encimarse. */
-function tableSpot(world: OfficeWorld, i: number): Pt {
-  const b = tableBox(world);
-  const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-  const spots: Pt[] = [
-    { x: c.x - 1.7, y: c.y },
-    { x: c.x, y: c.y + 1.7 },
-    { x: c.x - 1.3, y: c.y + 1.3 },
-    { x: c.x - 1.3, y: c.y - 1.3 },
-    { x: c.x + 1.3, y: c.y + 1.3 },
-    { x: c.x - 2.4, y: c.y + 0.9 },
-  ];
-  return spots[i % spots.length];
+  return Boolean(world.gate) || world.questions > 0 || world.actors.some((a) => a.chatting) || Boolean(world.visit && world.visit.stage !== "leaving");
 }
 
 /** Frente a la ventana (por donde sale la entrega) y del otro lado (afuera). */
@@ -1410,6 +2018,8 @@ function homePoint(world: OfficeWorld, a: Actor): Pt {
   const h = homeOf(world, a);
   if (h === "door") return world.room.door;
   if (h === "party") return partySpot(world, a);
+  // En la sala de reuniones (te espera por una consulta, o está con la visita de otra oficina)
+  if (a.room) return a.room;
   // Trabajando en la mesa (planificación, una reunión) o en el rack (verificación, integración)
   if (a.meeting) return a.meeting;
   const seat = world.desks[a.desk].seat;
@@ -1419,6 +2029,8 @@ function homePoint(world: OfficeWorld, a: Actor): Pt {
 
 /** La base de carga de cada robot (donde descansa sin trabajo). */
 function chargerOf(world: OfficeWorld, a: Actor): Pt {
+  // En la oficina clara descansan en la cocina: cada uno en el lugar que eligió
+  if (world.kitchen) return kitchenSpotOf(world, a);
   // La de su puesto (con zonas, en el pasillo de su zona)
   const chargers = world.room.chargers;
   return chargers[a.desk] ?? chargers[a.desk % chargers.length];
@@ -1458,10 +2070,7 @@ function go(a: Actor, ...steps: PlanStep[]) {
 function bossDo(world: OfficeWorld, steps: PlanStep[], stay = false) {
   const b = world.boss;
   // Estaba tomando café en el sillón: se levanta y va desde ahí (si le queda tiempo de café, después vuelve)
-  if (b.lounge?.seated) {
-    b.lounge.seated = false;
-    Object.assign(b, sofaFront(world));
-  }
+  if (b.lounge?.seated) b.lounge.seated = false;
   if (!b.busy) {
     // Si estaba saliendo, se da vuelta donde esté; si está afuera, entra por su puerta
     b.path = [];
@@ -1563,11 +2172,13 @@ function addLink(world: OfficeWorld, link: Omit<PendingLink, "start" | "done">, 
   // La misma, otra vez (una pregunta repetida, otra vuelta de la misma devolución): se renueva
   const same = links.findIndex((l) => !l.done && l.kind === link.kind && l.from === link.from && l.to === link.to && l.task === link.task);
   if (same >= 0) links.splice(same, 1);
-  links.push({ ...link, start: world.t, done: null });
+  const fromKey = link.fromKey ?? actorOf(world, link.from, link.task)?.key ?? null;
+  const toKey = link.toKey ?? actorOf(world, link.to, link.task)?.key ?? null;
+  links.push({ ...link, fromKey, toKey, start: world.t, done: null });
   // Un tope, por si algo nunca se resuelve (el mundo se guarda en el navegador)
   if (links.length > 40) links.splice(0, links.length - 40);
   if (instant) return;
-  const b = world.actors.find((x) => x.role === link.to && !x.away) ?? world.actors.find((x) => x.role === link.to);
+  const b = world.actors.find((x) => x.key === toKey);
   if (b) (world.ripples ??= {})[b.desk] = { color: link.kind, start: world.t };
 }
 
@@ -1605,7 +2216,9 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         bossDo(world, [
           { kind: "anim", row: 8, ms: 1400 },
           { kind: "pick", task: "", carry: "order" },
-          { kind: "go", to: tableSpot(world, 5) },
+          // (las deja en el archivador: abre un cajón y las guarda)
+          { kind: "go", to: cabinetOf(world).spot },
+          { kind: "file", ms: FILE_MS },
           ...cubes.map((c) => ({ kind: "table", cube: c }) as PlanStep),
           { kind: "wait", ms: 600 },
         ]);
@@ -1622,6 +2235,10 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
     case "step_started": {
       if (!role) break;
       const a = actorFor(world, role, step, task, true);
+      // La devolución pendiente de esa tarea es de **quien la corrige de verdad**: si la tomó otra copia del rol (la que
+      // la tenía estaba con otra tarea, o se abrió una sesión con historia), el hilo y el «↺» pasan a su puesto. Si no,
+      // el hilo llegaba a un puesto y el robot que corregía estaba sentado en otro
+      if (task) for (const l of world.links ?? []) if (l.kind === "return" && l.done === null && l.to === role && l.task === task) l.toKey = a.key;
       const prevTool = a.tool;
       a.state = "work";
       // Trabaja por la sesión (no por un chat): al terminar el chat no hay que dejarlo libre
@@ -1739,9 +2356,13 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       if (isRole(world, from)) deedsOf(world, from).returned++;
       const b = actorFor(world, to, null, task);
       const reason = firstLine(str(ev.text));
+      // (quien devuelve: el del rol que venía con esa tarea, no el primero de su rol)
+      // (y si la copia que la trabajó ya se desvaneció, sigue siendo ella: el hilo sale de su puesto, no del de otro)
+      const had = (x: Actor) => x.role === from && x.task === task;
+      const giverOf = (task && from ? (world.actors.find((x) => had(x) && x.key === info?.holder) ?? world.actors.find(had)) : null) ?? actorOf(world, from, task);
       // ¿Quién devuelve? Un rol del equipo camina con el cubo; la verificación o la integración (que no son robots) lo
       // mandan con el dron desde el rack; la entrega devuelta vuelve por la ventana
-      const giver = from ? world.actors.find((x) => x.role === from && !x.away) : null;
+      const giver = giverOf && !giverOf.away ? giverOf : null;
       if (!instant) {
         const round = info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1;
         world.deskNote[b.desk] = { text: L`Vuelta ${round}`, until: world.t + 9000, tone: "warn" };
@@ -1756,7 +2377,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       }
       if (info) info.holder = b.key;
       // Queda pendiente hasta que quien corrige termine su paso con esa tarea (o la tarea se cierre)
-      addLink(world, { kind: "return", from: giver ? from : null, to, task, round: info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1 }, instant);
+      addLink(world, { kind: "return", from: giverOf ? from : null, to, task, round: info ? info.returns + 1 : (num(ev.attempt) ?? 1) + 1, fromKey: giverOf?.key ?? null, toKey: b.key }, instant);
       log(world, ev, L`${from ?? L`Alguien`} le devuelve ${task ?? L`el trabajo`} a ${to}${reason ? `: ${reason}` : ""}`, "warn", giver ? from : to);
       break;
     }
@@ -1773,7 +2394,8 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       if (from !== "opensoma" && to !== "persona" && from !== to) addLink(world, { kind: "question", from, to, task, round: 0 }, instant);
       if (instant) break;
       const people: Actor[] = [];
-      const b = world.actors.find((x) => x.role === to && !x.away);
+      const found = actorOf(world, to, task);
+      const b = found && !found.away ? found : undefined;
       if (b) people.push(b);
       if (from === "opensoma") {
         // Los de la tarea (o, en la entrega, los que vienen devolviéndose el trabajo)
@@ -1782,18 +2404,21 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
           if (x && !people.includes(x)) people.push(x);
         }
       } else {
-        const a = world.actors.find((x) => x.role === from && !x.away);
+        const asking = actorOf(world, from, task);
+        const a = asking && !asking.away ? asking : undefined;
         if (a && !people.includes(a)) people.unshift(a);
         if (a) say(world, a, `? ${text ?? L`Pregunta para ${to}`}`, "info", 6000);
       }
-      // F9: quien pregunta va al puesto del otro, le pregunta y vuelve al suyo (la mesa es solo de Vos). En un
-      // arbitraje, decide el líder en su puesto
+      // F9: quien pregunta **se queda en su puesto** hasta que le contesten (se ven por la videollamada de las
+      // pantallas, y mientras tanto no se va a cargar: ver `waitingAnswer`); la pregunta viaja por el tubo del techo y
+      // el otro la lee en el suyo. Si estaba lejos de su puesto, vuelve a esperar ahí. En un arbitraje, decide el
+      // líder en su puesto
       const asker = from === "opensoma" ? null : people[0];
-      // Una consulta rápida: la pregunta sale por el tubo del techo y el otro la lee en su puesto
-      if (b && asker && asker !== b && byTube(world, asker, b, task)) sendTube(world, asker, b, "question", "Dejame ver…");
-      else if (b && asker && asker !== b && canWalk(asker, task)) {
-        const seat = world.desks[b.desk].seat;
-        go(asker, { kind: "go", to: { x: seat.x + 1, y: seat.y } }, { kind: "sayTo", key: b.key, text: L`Dejame ver…`, tone: "info" }, { kind: "wait", ms: 2500 }, { kind: "home" }, ...restAfter(asker));
+      if (b && asker && asker !== b) {
+        if (asker.desk !== b.desk) sendTube(world, asker, b, "question", "Dejame ver…");
+        else say(world, b, L`Dejame ver…`, "info", 4000);
+        const h = homePoint(world, asker);
+        if (canWalk(asker, task) && Math.hypot(asker.x - h.x, asker.y - h.y) > 0.05) go(asker, { kind: "home" });
       } else if (b && from === "opensoma") say(world, b, L`Decido: ${short(str(ev.text) ?? L`qué hace falta`, 50)}`, "info", 6000);
       break;
     }
@@ -1804,12 +2429,14 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       if (isRole(world, from) && to !== "persona") deedsOf(world, from).answered++;
       const text = firstLine(str(ev.text));
       log(world, ev, L`${from} responde${to ? L` a ${to}` : ""}${text ? `: ${text}` : ""}`, "info", from);
-      resolveLinks(world, (l) => l.kind === "question" && l.to === from && (!to || l.from === to), instant);
+      // (con copias en paralelo: la de esa tarea, no todas las consultas de ese rol)
+      resolveLinks(world, (l) => l.kind === "question" && l.to === from && (!to || l.from === to) && (!task || !l.task || l.task === task), instant);
       if (instant) {
         for (const a of world.actors) if (a.meeting && !isPlannerNow(world, a)) a.meeting = null;
         break;
       }
-      const a = world.actors.find((x) => x.role === from && !x.away);
+      const answering = actorOf(world, from, task);
+      const a = answering && !answering.away ? answering : undefined;
       if (a) say(world, a, text ?? L`Respondo`, "ok", 6000);
       // Termina la reunión: cada uno vuelve a lo suyo (los que planifican siguen en la mesa)
       world.table.titleUntil = Math.min(world.table.titleUntil, world.t + 4000);
@@ -1824,6 +2451,46 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       // Una pregunta que vuelve a quien preguntó (la respuesta llega con `answer`): solo el Diario
       log(world, ev, L`${str(ev.from) ?? L`Alguien`} sigue con la respuesta de ${str(ev.to) ?? L`otro rol`}`, "info", str(ev.from));
       break;
+    case "office_request":
+    case "office_waiting":
+    case "office_answer": {
+      // F22 · Pedidos entre oficinas (`board/requests.mjs` del motor): el robot necesita algo que hace otra oficina.
+      // Vos va a su puesto, se lleva el pedido y sale a buscarlo; si todavía no está, el puesto lo dice mientras espera;
+      // cuando llega, el puesto dice de qué oficina vino (la entrega en mano es la de `person_answer`, que viene atrás)
+      const who = str(ev.role);
+      const a = who ? actorOf(world, who, task) : null;
+      const other = (ev.type === "office_request" ? str(ev.to) : str(ev.from)) ?? L`otra oficina`;
+      const front = str(ev.front);
+      if (ev.type === "office_request") {
+        if (a && !a.away && !instant) {
+          world.deskNote[a.desk] = { text: L`Pedido a ${other}`, until: world.t + 12000, tone: "info" };
+          bossDo(world, [{ kind: "go", to: besides(world, a) }, { kind: "pick", task: "", carry: "note" }, { kind: "sayTo", key: a.key, text: L`Se lo pido a ${other}`, tone: "info" }, { kind: "wait", ms: 700 }]);
+        }
+        log(world, ev, L`Le pediste a ${other} lo que necesita ${who ?? L`el equipo`}: ${short(str(ev.text) ?? "", 90)}`, "info", who);
+      } else if (ev.type === "office_waiting") {
+        if (a && !a.away && !instant) world.deskNote[a.desk] = { text: front ? L`Espera a ${front} (${other})` : L`Espera a ${other}`, until: world.t + 20000, tone: "warn" };
+        log(world, ev, L`${other} todavía no lo tiene${front ? L`: lo entrega ${front}` : ""}. ${who ?? L`El equipo`} sigue esperando`, "warn", who);
+      } else {
+        if (a && !a.away && !instant) world.deskNote[a.desk] = { text: L`Llegó de ${other}`, until: world.t + 12000, tone: "ok" };
+        log(world, ev, L`${other} entregó lo que necesitaba ${who ?? L`el equipo`}${front ? L` (al terminar ${front})` : ""}: ${short(str(ev.text) ?? "", 90)}`, "ok", who);
+      }
+      break;
+    }
+    case "office_visit":
+    case "office_visit_done": {
+      // Otra oficina vino a pedir algo (y cuando se le respondió): su Vos entra por tu puerta y se arma la reunión en
+      // la sala (`setVisit`). En una sesión de verdad lo pone la pantalla con los pedidos del tablero; estos eventos
+      // son para la demo y las repeticiones
+      const from = str(ev.from) ?? L`otra oficina`;
+      if (ev.type === "office_visit") {
+        log(world, ev, L`${from} vino a pedir: ${short(str(ev.text) ?? "", 90)}`, "warn");
+        if (!instant) setVisit(world, { key: str(ev.id) ?? "visita", from, hue: typeof ev.hue === "number" ? ev.hue : 0, roles: Array.isArray(ev.roles) ? ev.roles.map(String) : undefined, text: str(ev.text) });
+      } else {
+        log(world, ev, L`Se le respondió a ${from}: ${short(str(ev.text) ?? "", 90)}`, "ok");
+        if (!instant) setVisit(world, null, str(ev.text));
+      }
+      break;
+    }
     case "person_question": {
       // F10: el robot va a tu puerta con la mano levantada, deja la consulta y vuelve a esperar
       const from = str(ev.from);
@@ -1833,7 +2500,10 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       world.questions++;
       if (!instant) {
         say(world, a, L`Tengo una consulta para vos`, "warn", 6000);
-        if (canWalk(a, a.task)) go(a, { kind: "go", to: { x: world.room.door.x - 1, y: world.room.door.y + 0.6 } }, { kind: "wait", ms: 900 }, { kind: "home" });
+        // Va a la sala de reuniones a esperarte sentado (Vos entra y se para junto a la pantalla: `bossHome`); si no
+        // puede ir o no hay lugar, deja la consulta en tu puerta y vuelve a su puesto, como antes
+        // (aunque venga caminando de otra cosa: deja eso y va a la sala)
+        if (!sitInMeeting(world, a) && canWalk(a, a.task)) go(a, { kind: "go", to: { x: world.room.door.x - 1, y: world.room.door.y + 0.6 } }, { kind: "wait", ms: 900 }, { kind: "home" });
       }
       log(world, ev, L`${from} te hizo una consulta: ${short(str(ev.text) ?? "", 90)}`, "warn", from);
       break;
@@ -1844,13 +2514,20 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       const a = to ? world.actors.find((x) => x.role === to && x.asking > 0) ?? world.actors.find((x) => x.role === to) : null;
       if (a && a.asking > 0) a.asking--;
       world.questions = Math.max(0, world.questions - 1);
+      // Te esperaba en la sala de reuniones: Vos va junto a la pantalla, lo conversan un momento, le da la respuesta
+      // y recién ahí el agente se levanta y vuelve a lo suyo (aunque la respuesta llegue enseguida, la reunión se ve)
+      const inRoom = Boolean(a?.room);
+      const stays = Boolean(a && (a.asking > 0 || (world.visit?.with.includes(a.key) && world.visit.stage !== "leaving")));
+      if (a && inRoom && instant && !stays) a.room = null;
       if (a && !instant)
         bossDo(world, [
+          ...(inRoom ? [{ kind: "go", to: meetingRoomOf(world).host } as PlanStep, { kind: "wait", ms: 3200 } as PlanStep] : []),
           { kind: "pick", task: "", carry: "answer" },
           { kind: "go", to: besides(world, a) },
           { kind: "anim", row: 4, ms: 1200 },
           { kind: "drop" },
           { kind: "sayTo", key: a.key, text: L`¡Gracias!`, tone: "ok" },
+          ...(inRoom && !stays ? [{ kind: "release", key: a.key } as PlanStep] : []),
         ]);
       log(world, ev, L`Respondiste la consulta${to ? L` de ${to}` : ""}${str(ev.text) ? `: ${short(str(ev.text)!, 80)}` : ""}`, "ok", to);
       break;
@@ -2061,10 +2738,18 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
     case "role_changed": {
       if (!role) break;
       for (const a of world.actors.filter((x) => x.role === role)) {
-        a.tool = str(ev.tool) ?? a.tool;
+        const next = str(ev.tool) ?? a.tool;
+        const changed = Boolean(next && a.tool && next !== a.tool);
+        a.lookBase ??= a.tool ?? next;
+        a.tool = next;
         a.model = str(ev.model);
-        // F11: la cambiaste vos: la plaquita gira con tu color
+        // F11: la cambiaste vos: la plaquita gira con tu color y, si cambió la herramienta, el robot va al ascensor, se
+        // va en el haz y **vuelve otro**: otro modelo y otro color (`lookShift`). Si no puede caminar ahora (está
+        // trabajando, dormido, se fue), cambia en su lugar
         if (!instant) a.toolFx = { kind: "vos", t: world.t };
+        if (!changed) continue;
+        if (!instant && beamSwap(world, a, next ?? "")) a.lookNext = next;
+        else a.lookTool = next;
       }
       log(world, ev, L`${role} ahora usa ${str(ev.tool) ?? L`otra herramienta`}${str(ev.model) ? ` (${str(ev.model)})` : ""}`, "info", role);
       break;
@@ -2473,6 +3158,7 @@ export function setStatus(world: OfficeWorld, status: string, instant = false) {
       a.asking = 0;
       a.carrying = null;
       a.meeting = null;
+      a.room = null;
       a.aside = false;
       if (instant) Object.assign(a, homePoint(world, a));
       else go(a, { kind: "home" });
@@ -2544,6 +3230,11 @@ function runShared(world: OfficeWorld, p: PlanStep, who: string) {
     if (!world.table.cubes.includes(p.cube)) world.table.cubes.push(p.cube);
     if (p.cube === "order") world.table.titleUntil = world.t + 9000;
     if (who === "vos") world.boss.carrying = null;
+  } else if (p.kind === "visitOut") visitOut(world);
+  else if (p.kind === "bossSay") world.boss.say = { text: p.text, until: world.t + 4500, tone: p.tone };
+  else if (p.kind === "release") {
+    const b = world.actors.find((x) => x.key === p.key);
+    if (b && b.asking === 0) leaveMeeting(world, b, 1200);
   } else if (p.kind === "aside") {
     const b = world.actors.find((x) => x.key === p.key);
     if (b) {
@@ -2579,7 +3270,8 @@ const LOUNGE_MS = 30000;
  */
 function wantsCoffee(world: OfficeWorld, step: number, rand: () => number): boolean {
   const b = world.boss;
-  if (world.status !== "running" || b.at || bossStays(world)) return false;
+  // (el rato libre es en la cocina: sin cocina, no hay)
+  if (!world.kitchen || world.status !== "running" || b.at || bossStays(world)) return false;
   if (world.t < (b.loungeNext ?? LOUNGE_FIRST_MS)) return false;
   return rand() < step / 8000;
 }
@@ -2593,11 +3285,19 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
     const stays = bossStays(world);
     // El rato de café: sentado, mira trabajar al equipo; si se levantó para algo y le queda tiempo, vuelve al sillón
     if (b.lounge && b.lounge.until > world.t) {
+      // Ya se tomó el café: pasa a otro lugar de la cocina (a sentarse, a jugar, a buscar algo)
+      if (b.lounge.seated && !b.lounge.moved && world.t - (b.lounge.since ?? world.t) > 9000) {
+        const next = pickLounge(world, rand, false);
+        if (next !== undefined) {
+          b.lounge.spot = next;
+          b.lounge.seated = false;
+        }
+        b.lounge.moved = true;
+      }
       if (!b.lounge.seated) b.plan.push({ kind: "go", to: sofaFront(world) }, { kind: "sit" });
       else return;
     } else if (b.lounge) {
-      // Se terminó el café: se levanta; si lo necesitan, espera en su lugar; si no, sale (abajo)
-      if (b.lounge.seated) Object.assign(b, sofaFront(world));
+      // Se terminó el rato libre: si lo necesitan, espera en su lugar; si no, sale (abajo)
       b.lounge = null;
       if (stays && b.inside) b.plan.push({ kind: "home" });
     }
@@ -2606,14 +3306,16 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
     }
     // Te necesitan: entra por su puerta y espera en su lugar
     else if (stays && !b.inside) b.plan.push(...ENTER);
+    // (su lugar cambió: lo esperan en la sala de reuniones, o ya terminó ahí)
+    else if (stays && b.inside && !b.lounge && !b.at && Math.hypot(b.x - bossHome(world).x, b.y - bossHome(world).y) > 0.2) b.plan.push({ kind: "home" });
     // Ya nadie lo necesita: sale por su puerta y la cierra
     else if (!stays && b.inside) b.plan.push({ kind: "go", to: bossDoorway(world) }, { kind: "leave" }, { kind: "wait", ms: DOOR_MS }, { kind: "door", open: false });
     // Afuera: de tanto en tanto entra a tomarse un café en el sillón; si no, espera (sin verse) del otro lado de su
     // puerta (la sala pudo crecer)
     else if (!b.inside && wantsCoffee(world, step, rand)) {
-      b.lounge = { until: world.t + LOUNGE_MS + rand() * 15000, seated: false };
+      b.lounge = { until: world.t + LOUNGE_MS + rand() * 15000, seated: false, spot: pickLounge(world, rand, true) };
       b.loungeNext = world.t + LOUNGE_EVERY_MS + rand() * 60000;
-      b.plan.push({ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "go", to: { x: coffeeOf(world).x - 0.2, y: coffeeOf(world).y + 1 } }, { kind: "wait", ms: 1600 }, { kind: "bossCup" }, { kind: "go", to: sofaFront(world) }, { kind: "sit" });
+      b.plan.push({ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "go", to: sofaFront(world) }, { kind: "sit" });
     } else if (!b.inside) {
       Object.assign(b, bossDoorway(world));
       return;
@@ -2656,9 +3358,16 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
       b.cup = false;
       b.lounge = null;
     } else if (p.kind === "bossCup") b.cup = true;
+    else if (p.kind === "file") {
+      world.cabinet = { by: "vos", since: world.t, until: world.t + p.ms };
+      b.wait = p.ms;
+    }
     else if (p.kind === "sit") {
       if (b.lounge) {
         b.lounge.seated = true;
+        b.lounge.since = world.t;
+        // (se hizo un café: se lo lleva en la mano el resto del rato)
+        if (bossLounge(world)?.spot.kind === "cafe") b.cup = true;
         Object.assign(b, sofaSeat(world));
         b.dir = { x: 0, y: 1 };
       }
@@ -2702,7 +3411,8 @@ const SCRAP_COLORS = ["#7cf3ff", "#f6d365", "#b48cff", "#8be0a4", "#ff9fc0"];
  * quedaba fuera de cuadro: la cámara corta el piso vacío de adelante).
  */
 export function dockOf(world: OfficeWorld): Pt {
-  return { x: world.room.gx - 0.8, y: Y0 + 4.5 };
+  // (más adelante que la sala de reuniones, contra el borde)
+  return { x: world.room.gx - 0.8, y: Y0 + 7.4 };
 }
 
 function newCleaner(world: OfficeWorld): Cleaner {
@@ -2819,7 +3529,9 @@ function tickCleaner(world: OfficeWorld, step: number) {
 let instantNow = false;
 
 /** Cuánto dura el teletransporte (se desvanece la primera mitad y aparece la segunda). */
-export const BEAM_MS = 1400;
+// (lo que dura el viaje en ascensor de quien cambia de herramienta: se abre la puerta, entra, se cierra, el ascensor
+// baja y vuelve a subir, se abre, sale y se cierra: `liftTrip` en draw.ts)
+export const BEAM_MS = 5600;
 /** Cuánto espera un robot (sin cupo o tu respuesta) antes de ir por un café, y cada cuánto puede volver a ir. */
 export const COFFEE_AFTER_MS = 15000;
 const COFFEE_EVERY_MS = 60000;
@@ -2836,16 +3548,27 @@ export function portalOf(world: OfficeWorld): Pt {
   return { x: 4, y: 1 };
 }
 
-/** La máquina de café: a la derecha del sofá, en el rincón de descanso. */
+/** Lo que tarda en abrir un cajón del archivador, sacar o guardar la carpeta y cerrarlo. */
+export const FILE_MS = 1700;
+
+/** El archivador (contra la pared izquierda): su caja en el piso y dónde se para quien lo usa (de espaldas, mirando a la pared). */
+export function cabinetOf(world: OfficeWorld): { box: Box; spot: Pt } {
+  const box = world.room.furniture.find((f) => f.kind === "mesa")?.box ?? { x: 0.25, y: 10.6, w: 0.62, h: 1.92 };
+  return { box, spot: { x: box.x + box.w + 0.65, y: box.y + box.h * 0.3 } };
+}
+
+/** Dónde se hace el café: frente a la cafetera de la cocina (sin cocina, un rincón de la sala). */
 export function coffeeOf(world: OfficeWorld): Pt {
-  return { x: world.room.gx - 0.8, y: Y0 + 0.6 };
+  const s = world.kitchen?.spots.find((x) => x.kind === "cafe");
+  return s ? { x: s.x, y: s.y } : { x: 0.8, y: Y0 + 0.6 };
 }
 
 /** Dónde se para el robot que va por café (si van dos, uno al lado del otro). */
 function coffeeSpot(world: OfficeWorld, a: Actor): Pt {
   const m = coffeeOf(world);
   const i = world.actors.filter((x) => x !== a && x.coffeeAt !== undefined && world.t - x.coffeeAt < 8000).length;
-  return { x: m.x - 0.2 - (i % 3) * 0.7, y: m.y + 1 };
+  // (en la cocina, frente a la cafetera; si ya hay alguien, al lado)
+  return world.kitchen ? { x: m.x + (i % 3) * 0.6, y: m.y + (i % 3 ? 0.5 : 0) } : { x: m.x + 0.2 + (i % 3) * 0.7, y: m.y + 1 };
 }
 
 /**
@@ -2853,9 +3576,23 @@ function coffeeSpot(world: OfficeWorld, a: Actor): Pt {
  * a aparecer con la herramienta nueva (la plaquita ya gira en su puesto); después vuelve a su lugar. Si está ocupado
  * caminando o esperando cupo, solo gira la plaquita.
  */
-function beamSwap(world: OfficeWorld, a: Actor, next: string) {
-  if (a.state === "sleep" || a.away || a.path.length || a.plan.length || a.state === "door") return;
+function beamSwap(world: OfficeWorld, a: Actor, next: string): boolean {
+  if (a.state === "sleep" || a.away || a.path.length || a.plan.length || a.state === "door") return false;
   go(a, { kind: "go", to: portalOf(world) }, { kind: "beam", ms: BEAM_MS }, { kind: "say", text: L`Volví con ${next}`, tone: "ok" }, { kind: "home" });
+  return true;
+}
+
+/**
+ * Cuánto se corre el aspecto de un rol (su modelo de robot y su color) por la herramienta que le puso la persona: 0 con
+ * la que tenía al principio, y un número fijo para cada otra. Lo usan `looksOf` y `robotOf` (draw.ts).
+ */
+export function lookShift(world: OfficeWorld, role: string): number {
+  const a = world.actors.find((x) => x.role === role);
+  const tool = a?.lookTool;
+  if (!a || !tool || tool === a.lookBase) return 0;
+  let h = 0;
+  for (const c of tool) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return 1 + (h % 4);
 }
 
 /**
@@ -2923,10 +3660,20 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       else if (p.kind === "beam") {
         a.beam = world.t;
         a.wait = p.ms;
+        // En el haz se va uno y vuelve el otro: el aspecto nuevo (toda copia del rol, para que sigan iguales)
+        if (a.lookNext) {
+          for (const x of world.actors) if (x.role === a.role) x.lookTool = a.lookNext;
+          a.lookNext = null;
+        }
       } else if (p.kind === "cup") a.cup = world.t + CUP_MS;
+      else if (p.kind === "file") {
+        world.cabinet = { by: a.key, since: world.t, until: world.t + p.ms };
+        a.wait = p.ms;
+      }
       else if (p.kind === "vanish") {
         // Solo si sigue sin nada que hacer (mientras esperaba pudo tocarle otra tarea)
-        if (a.state === "idle" && !a.chatting) a.fade = world.t;
+        // (ni si hizo una consulta y espera la respuesta: se queda en su puesto, donde llega)
+        if (a.state === "idle" && !a.chatting && !waitingAnswer(world, a)) a.fade = world.t;
       } else runShared(world, p, a.key);
     }
     if (a.path.length) {
@@ -2964,6 +3711,7 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
           continue;
         }
       }
+      if (kitchenTick(world, a)) continue;
       const seat = world.desks[a.desk].seat;
       const seated = a.x === seat.x && a.y === seat.y;
       a.facing = a.state === "work" && seated ? "back" : "front";
@@ -2972,6 +3720,12 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       // (Sentado con `idleSince` infinito: iba a descansar, pero otro movimiento o la puesta al día de una sesión que
       // se abre a la mitad lo dejó en el puesto. Sin esto se quedaba ahí para siempre, quieto como si trabajara)
       const restless = a.idleSince === Number.POSITIVE_INFINITY || world.t - a.idleSince > 9000;
+      // Quien hizo una consulta a otro rol la espera en su puesto: no se va a cargar hasta que le contesten
+      if (waitingAnswer(world, a)) {
+        const h = homePoint(world, a);
+        if (a.state !== "door" && !a.away && Math.hypot(a.x - h.x, a.y - h.y) > 0.05) a.path = route(world, a, h);
+        continue;
+      }
       if (a.state === "idle" && seated && restless && (world.status === "running" || world.status === "waiting_approval")) {
         go(a, { kind: "go", to: chargerOf(world, a) });
         a.idleSince = Number.POSITIVE_INFINITY;
@@ -2996,6 +3750,7 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
     world.tubes = world.tubes.filter((c) => world.t - c.start < c.ms + TUBE_FADE_MS);
   }
   tickBoss(world, step, rand);
+  tickVisit(world, step);
   tickCleaner(world, step);
   if (world.lap !== null && world.t - world.lap > LAP_MS) world.lap = null;
   if (world.flight && world.t - world.flight.start > FLIGHT_MS) world.flight = null;
@@ -3249,6 +4004,18 @@ const EN: Record<string, string> = {
   "Estoy con {}: termino y te atiendo": "I'm on {}: I'll finish and get to you",
   "Estoy ocupado: termino y te atiendo": "I'm busy: I'll finish and get to you",
   "Voy con tu pedido": "On your request",
+  "Listo: va la respuesta para {}": "Done: the answer for {} is on its way",
+  "Vengo a pedirles algo": "I came to ask you for something",
+  "¡Hola! Vengo de {}": "Hi! I'm from {}",
+  "Buena pregunta. Lo vemos con el equipo": "Good question. Let's look at it with the team",
+  "Lo reviso y te digo": "I'll check and tell you",
+  "Lo necesitamos para seguir": "We need it to keep going",
+  "Ya te lo preparamos": "We'll get it ready for you",
+  "Acá va: {}": "Here it is: {}",
+  "Acá va la respuesta": "Here is the answer",
+  "¡Gracias! Se lo llevo a mi equipo": "Thanks! I'll take it to my team",
+  "{} vino a pedir: {}": "{} came to ask: {}",
+  "Se le respondió a {}: {}": "{} got its answer: {}",
   "¡Te respondí!": "I answered you!",
   "Te paso lo mío": "Here's my part",
   "Te paso {}": "Handing you {}",
@@ -3323,6 +4090,18 @@ const EN: Record<string, string> = {
   "otro rol": "another role",
   "{} sigue con la respuesta de {}": "{} carries on with {}'s answer",
   "{} te hizo una consulta: {}": "{} asked you: {}",
+  "otra oficina": "another office",
+  "Pedido a {}": "Asked {}",
+  "Se lo pido a {}": "I'll ask {}",
+  "Le pediste a {} lo que necesita {}: {}": "You asked {} for what {} needs: {}",
+  "Espera a {} ({})": "Waiting for {} ({})",
+  "Espera a {}": "Waiting for {}",
+  "{} todavía no lo tiene{}. {} sigue esperando": "{} does not have it yet{}. {} keeps waiting",
+  ": lo entrega {}": ": {} will deliver it",
+  "El equipo": "The team",
+  "Llegó de {}": "Came from {}",
+  "{} entregó lo que necesitaba {}{}: {}": "{} delivered what {} needed{}: {}",
+  " (al terminar {})": " (when {} finished)",
   " de {}": " from {}",
   "Respondiste la consulta{}{}": "You answered the question{}{}",
   "Espera tu aprobación: {}": "Waiting for your approval: {}",

@@ -14,12 +14,16 @@ project and adds what a browser cannot do (real terminals, dictation, system not
 | `lib/project-panels.cjs` | Up to 2 live panels (one per project), turns off the one left unused for 10 min |
 | `lib/projects.cjs`, `lib/new-project.cjs` | Recent ones (`studio.json` in the app's data folder) and new project |
 | `lib/terminals.cjs` | Terminals with `node-pty`: take control of a step, a tool's or a role's console, the editor's shell |
-| `lib/run-watch.cjs` | Watches the sessions' `events.jsonl` and generates notices (pending approval, finished, without activity) |
-| `lib/mobile.cjs` | Connection with the phone bridge and closed list of allowed requests (see [09](09-mobile-and-bridge.md)) |
+| `lib/run-watch.cjs` | Watches the sessions' `events.jsonl` and generates notices (an agent's question, pending approval, session finished, failed, blocked or stopped, tool without a session or hung, very high usage, tools out of usage, and a step with no news for 10 min) |
+| `lib/mobile.cjs` | Connection with the bridge: the phone's closed list (`allowed()`) and another PC's, shorter and depending on the permission (`allowedRemote()`); the other PCs (`floors`, `floorRequest`), the organization, the notices that something changed and the end-to-end encryption of each request (see [09](09-mobile-and-bridge.md)) |
+| `lib/mobile-identity.cjs` | The PC's identity before the bridge (`movil.json`); if the secret cannot be decrypted, it starts with a new one (see [09](09-mobile-and-bridge.md)) |
+| `lib/e2e.cjs` | End-to-end encryption with the phone and the other PCs (key pair, seal and open, the QR signature, the safety code) |
+| `lib/quota.cjs` | This PC's tools that are out of quota now (reads `limits.json`), for the status the other PCs and the phone see |
+| `lib/links.cjs` | Which addresses the window trusts: the panel by its exact origin (`sameOrigin`), what opens outside (`opensOutside`) and opensoma's own screens (`isOwnScreen`). See [11](11-security-and-secrets.md) |
 | `lib/agents.cjs` + `lib/agents.mjs` | Status of the tools, their models and the summary of the recent projects (`proyectos` → `src/run/projects-overview.mjs`: 30-day usage, sessions and tasks) **in a child process** (it does not block the window) |
 | `lib/dictation.cjs` | System voice dictation: Windows (Win+H), macOS (`startDictation:`), Linux → message |
 | `lib/i18n.cjs`, `ui/i18n.js`, `ui/locales/en.json` | opensoma's language outside the panel (menu, notices, home, loading): see «Language» below |
-| `scripts/stage.cjs` | Prepares `build/opensoma` (`engine/` and the built `panel/`) for the installers: Windows (`npm run dist`) and Linux, built on Linux (`npm run dist:linux`: `.deb` and `.AppImage`, recompiling `node-pty` for Electron) |
+| `scripts/stage.cjs` | Builds the panel in Next's "standalone" mode (`OPENSOMA_STANDALONE=1`, in `panel/.next-instalador`) and prepares `build/opensoma` for the installers: `engine/` and `panel/` with its `server.js` and **only the `node_modules` files it uses at run time** (about 6 thousand files instead of 51 thousand: what made installing slow on Windows). It adds what Next cannot see (`EXTRA`: the QR, the file dialog; native addons with their whole package, for their `.dll` files) and at the end **starts that panel and requests every screen**. Run by `npm run dist` (Windows) and `npm run dist:linux` (Linux: `.deb` and `.AppImage`, recompiling `node-pty` for Electron) |
 
 ## Slow queries on the home screen
 
@@ -27,16 +31,37 @@ project and adds what a browser cannot do (real terminals, dictation, system not
 remembered in memory and on disk (`~/.opensoma/cache/studio/`) and returned instantly; after `maxAgeMs` it is renewed in
 the background for next time. `studio:agentes-estado` uses it (5 min) and adds the preferences read at the moment (the
 person chooses the default tool). `forgetQuery` forgets it.
+Logging in or switching account in a tool happens outside opensoma and gives no notice: that is why the home screen,
+after painting what was remembered, asks for a new check with `{ fresh: true }` (it waits for the query and uses neither
+the stored result nor the account the engine remembers for slow tools), and repeats it each time the window gets the
+focus back (no more often than every 20 s) and with the **Actualizar** (Refresh) button.
 
 ## How the panel runs
 
 - It is launched with **the same Electron executable as Node** (`ELECTRON_RUN_AS_NODE=1`): the person does not need
   Node installed.
 - `next start` if there is a built version (fast); otherwise, `next dev` while it is built in the background.
-- Variables it receives: `SKILLFORGE_PROJECT_ROOT` (the project), port.
+- Variables it receives: `SKILLFORGE_PROJECT_ROOT` (the project), `OPENSOMA_STUDIO=1`, `OPENSOMA_LOCALE` (the PC's
+  language, for «El de la PC») and `OPENSOMA_PANEL_TOKEN` (the API credential of that start: see
+  [11](11-security-and-secrets.md)). The port goes as an argument (`-p <port> -H 127.0.0.1`).
 - `startRoute(panelRoot)`: opens at `/home`; if the built panel is older than that screen, it opens at `/sessions`.
 
+## The PATH on macOS and Linux
+
+An app opened from the desktop menu does not get the terminal's PATH: what the profile adds only in interactive
+terminals (nvm and, with it, Node and everything installed with `npm install -g`: Codex, OpenCode, Kilo Code…) is
+missing, and those tools showed as "not installed". On startup, `lib/shell-path.cjs` asks the user's terminal for its
+PATH (`$SHELL -ilc`, without blocking the window) and adds the missing folders, plus the known ones in case the
+terminal does not answer (`~/.local/bin`, the newest nvm version, npm, pnpm, volta, bun). The panel, the sessions and
+the tool queries inherit it; the `OPENSOMA_SHELL_PATH` mark tells them it is already done. The engine does the same on
+its own if it runs without opensoma (`refreshPathFromSystem` in `engine/src/lib/system-path.mjs`).
+
 ## New panel version (without cutting the work)
+
+Only when running **from source**. The installed app ships the panel already built and without its code (`src`):
+`isPanelStale` answers no and `updatePanelInBackground` does nothing. (Before, the installed app thought it was out of
+date, because the installer build leaves `public` and the engine with a newer date than `.next`, and tried to rebuild:
+on Linux, with the app folder read-only, that made no project open.)
 
 When opensoma is updated (`isPanelStale`: the code is newer than `.next/BUILD_ID`):
 
@@ -63,7 +88,11 @@ When opensoma is updated (`isPanelStale`: the code is newer than `.next/BUILD_ID
 |---------|----------|
 | `terminal.*` | Open/write/resize/close terminals (take control, consoles, the editor's shell) |
 | `movil.*` | Phone status and linking, account, projects folder |
-| `pisos.{lista, pedir}` | The opensoma account's other PCs and reading something from one, only `GET` (`studio:pisos`, `studio:piso-pedido`; the panel and the home). See [09](09-mobile-and-bridge.md) |
+| `pisos.{lista, pedir, operar, avisar, alCambiar}` | The other PCs of the account and of the organization: the list (`studio:pisos`), reading something from one (`studio:piso-pedido`, `GET`; the panel and the home), asking it to do something on one of its sessions (`studio:piso-operar`, panel only: what `allowedRemote` lists, depending on the permission of whoever asks), telling them something changed (`studio:piso-avisar`) and finding out when another one tells (`studio:piso-novedad`). See [09](09-mobile-and-bridge.md) |
+| `organizacion.{ver, cambiar}` | The account's organization: see it, create it, and add, change or remove members (`studio:organizacion`, `studio:organizacion-cambiar`; panel only) |
+| `recent()`, `pick(title)`, `info(dir)`, `init(dir)`, `forget(dir)`, `version()` | Home screen: recent ones, choose a folder, a folder's status, prepare it, remove it from the recent ones and the app's version |
+| `herramientas()` | The engine's whole tool catalog, with its logo (`studio:herramientas`) |
+| `oficinaMini(dir, runId)` | Home only: the address of the `/mini` screen of a session working in a recent project (`studio:oficina-mini`); opensoma starts that project's panel in the background |
 | `dictado()` | System voice dictation |
 | `agentesEstado()`, `modelos(tool)`, `agenteDefecto(tool, model)` | Home screen: tools and default agent (`~/.opensoma/preferencias.json`) |
 | `proyectosResumen()`, `planes()` | Home screen: each project's summary (`projects-overview.mjs`, with what needs your attention and the efficiency) and plan usage with its projection (`usage.mjs`); both in the separate process (`lib/agents.mjs`) |
@@ -106,7 +135,11 @@ next-intl: **the Spanish text is the key**.
 
 ## Tests
 
-`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, terminals, agents,
-dictation, new-project, studio, i18n).
+`cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-floors, mobile-identity, e2e, links, quota,
+shell-path, terminals, agents, dictation, new-project, studio, i18n).
 
-The app's data (Electron's `userData` folder): `studio.json` (recent ones), `movil.json` (phone), `logs/panel.log`.
+The app's data (Electron's `userData` folder): `studio.json` (recent ones, the folder for new projects from the phone
+and whether the welcome was already shown), `movil.json` (the custom bridge, the PC's identity, the account's session,
+the encryption key pair, each device's pinned key and the viewer tokens for other PCs; what is secret, encrypted by the
+system), `logs/panel.log`. If the data folder from when the app was called «opensoma Studio» exists and the new one has
+no data, it is moved on its own at startup.

@@ -2,17 +2,19 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { FileCog, Play } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { DownloadCloud, FileCog, ListTodo, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { type SpecInput, listRuns, startRun } from "@/lib/api/runs";
+import { type PublishedRun, type SpecInput, bringRun, listPublishedRuns, listRuns, startRun } from "@/lib/api/runs";
 import { listInstalledTeams } from "@/lib/api/teams";
+import { projectTaskOrder } from "@/lib/project-task-order";
 import { getTeam } from "@/lib/api/team";
 import { specKey, specLabel } from "@/lib/spec";
+import type { SharedBoard } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
 import { ProjectDataDialog } from "@/components/project/ProjectDataDialog";
 import { DoctorButton } from "./DoctorButton";
@@ -34,8 +36,11 @@ export const RUN_STATUS_TEXT: Record<string, string> = { done: "terminada", stop
  * «Nueva sesión: una orden para el equipo»: el formulario para arrancar una sesión (equipo, de qué sesión parte, la
  * orden y la especificación, con el chequeo y los datos del proyecto). Lo usan la pantalla Sesiones y la Oficina
  * (su pantalla de «Nueva sesión»): es uno solo, así las dos piden lo mismo y validan igual.
+ *
+ * `projectTask`: la tarea del tablero del proyecto (el compartido entre PCs) desde la que se lanza. La sesión queda
+ * atada a ella: al lanzar se toma para esta PC y, cuando la sesión termina, se da por hecha sola.
  */
-export function NewRunForm({ onStarted, className }: { onStarted: (id: string) => void; className?: string }) {
+export function NewRunForm({ onStarted, className, projectTask = null, onClearProjectTask }: { onStarted: (id: string) => void; className?: string; projectTask?: string | null; onClearProjectTask?: () => void }) {
   // Con los avisos de cambios conectados, preguntar es solo el respaldo (ver lib/live/live.tsx)
   const cada = useCada();
   const [order, setOrder] = useState("");
@@ -46,7 +51,67 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
   const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: 30_000 });
   const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
   const [teamChoice, setTeamChoice] = useState(""); // "" = el por defecto
+  // La tarea del proyecto desde la que se lanza (misma consulta que la pantalla Pisos)
+  const board = useQuery({
+    queryKey: ["pisos", "tablero"],
+    queryFn: async () => {
+      const r = await fetch("/api/shared-board", { cache: "no-store" });
+      if (!r.ok) throw new Error((await r.json().catch(() => null))?.message ?? tr("No se pudo leer"));
+      return (await r.json()) as SharedBoard;
+    },
+    enabled: Boolean(projectTask),
+    staleTime: 10_000,
+  });
+  const task = projectTask ? (board.data?.tasks.find((t) => t.id === projectTask) ?? null) : null;
+  const taskFromOther = Boolean(task?.status === "doing" && task.claim?.floor && task.claim.floor !== board.data?.floor);
+  const taskProblem = !projectTask
+    ? null
+    : board.isLoading
+      ? tr("Leyendo el tablero del proyecto…")
+      : board.data?.offline || board.isError
+        ? tr("No se pudo llegar al repositorio remoto: para tomar la tarea hace falta conexión.")
+        : !task
+          ? tr("La tarea {id} ya no está en el tablero del proyecto.", { id: projectTask })
+          : task.status === "done"
+            ? tr("La tarea {id} ya está terminada.", { id: projectTask })
+            : taskFromOther
+              ? tr("La tarea {id} ya la tomó {who}.", { id: projectTask, who: task.claim?.floor ?? tr("otra PC") })
+              : task.waitingFor?.length
+                ? tr("La tarea {id} espera a {ids}: tienen que terminar antes.", { id: projectTask, ids: task.waitingFor.join(", ") })
+                : task.assignedTo && task.assignedTo !== board.data?.floor
+                  ? tr("La tarea {id} le toca a {pc}.", { id: projectTask, pc: task.assignedTo })
+                  : null;
+  // Sin escribir nada, la orden es la tarea misma
+  // Con lo que tiene que entregar y lo que ya dejaron los frentes de los que depende (su sesión y su rama)
+  // (`projectTaskOrder`: la misma orden que arma el cubo del frente en el edificio de la Oficina)
+  const taskOrder = task ? projectTaskOrder(task, board.data?.tasks ?? []) : "";
   const [fromChoice, setFromChoice] = useState(""); // "" = de donde está la carpeta del proyecto
+  // Sesiones publicadas por otras PCs (se buscan en el repositorio remoto recién cuando la persona lo pide: tarda)
+  const queryClient = useQueryClient();
+  const [remote, setRemote] = useState<{ state: "idle" | "loading" | "ready"; items: PublishedRun[]; error: string | null }>({ state: "idle", items: [], error: null });
+  const [bringing, setBringing] = useState<string | null>(null);
+  async function searchRemote() {
+    setRemote({ state: "loading", items: [], error: null });
+    try {
+      setRemote({ state: "ready", items: (await listPublishedRuns()).filter((r) => !r.own), error: null });
+    } catch (err) {
+      setRemote({ state: "ready", items: [], error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  async function bring(id: string) {
+    setBringing(id);
+    try {
+      await bringRun(id);
+      await queryClient.invalidateQueries({ queryKey: ["runs"] });
+      setFromChoice(id);
+      setRemote((r) => ({ ...r, items: r.items.map((x) => (x.id === id ? { ...x, here: true } : x)) }));
+      toast.success(tr("Sesión traída: la nueva sesión va a partir de ella"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBringing(null);
+    }
+  }
   // Faltan datos que piden los packs del equipo: se completan en un formulario y se vuelve a lanzar
   const [projectData, setProjectData] = useState(false);
   // Una sesión a la vez: la que trabaja (o espera tu aprobación) ocupa la carpeta del proyecto
@@ -61,10 +126,12 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
   const key = hasSpec ? specKey({ kind: specKind, value: specValue }) : null;
   const sameSpec = key ? (runs.data?.items ?? []).filter((r) => r.status === "done" && specKey(r.spec) === key) : [];
   // Con especificación, la orden es opcional: el equipo construye lo que ella pide
-  const effectiveOrder = order.trim() || (hasSpec ? tr("Implementar todo lo que pide la especificación.") : "");
+  const effectiveOrder = order.trim() || taskOrder || (hasSpec ? tr("Implementar todo lo que pide la especificación.") : "");
   const missingSecrets = (team.data?.secrets ?? []).filter((s) => !s.set).map((s) => s.name);
   const blockedReason = !team.data?.exists
     ? tr("Primero armá el equipo.")
+    : taskProblem
+      ? taskProblem
     : busyRun
       ? tr("Ya hay una sesión trabajando: «{v1}». Una sesión a la vez: esperá a que termine o detenela.", { v1: busyRun.order.slice(0, 60) })
     : missingSecrets.length
@@ -85,7 +152,7 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
     try {
       const value = specKind === "file" ? specFileList(specValue).join("\n") : specValue.trim();
       const spec: SpecInput = hasSpec ? { kind: specKind as NonNullable<SpecInput>["kind"], value } : null;
-      const { id } = await startRun(effectiveOrder, spec, teamChoice || null, fromChoice || null);
+      const { id } = await startRun(effectiveOrder, spec, teamChoice || null, fromChoice || null, projectTask);
       toast.success(tr("El equipo empezó a trabajar"));
       onStarted(id);
     } catch (err) {
@@ -103,6 +170,23 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
           <p className="mt-1 text-ui text-ink-muted">
             {tr("El equipo trabaja solo en su propia rama (opensoma/…), en la carpeta del proyecto: se consulta entre sí, prueba cada integración y se frena en tus puntos de aprobación. La rama de la que partís queda intacta.")}
           </p>
+          {projectTask ? (
+            <div className="mt-3 flex items-start gap-2 rounded border border-accent bg-accent-tint px-3 py-2" role="status">
+              <ListTodo size={15} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
+              <span className="min-w-0 flex-1 text-meta text-ink">
+                <span className="font-medium">
+                  {tr("Para la tarea del proyecto")} <span className="font-mono">{projectTask}</span>
+                  {task ? " · " + task.title : ""}
+                </span>
+                <span className="block text-ink-muted">{tr("Al lanzar, la tarea queda tomada por esta PC; cuando la sesión termina, se da por hecha sola y las otras PCs lo ven.")}</span>
+              </span>
+              {onClearProjectTask ? (
+                <Button type="button" variant="ghost" size="icon" onClick={onClearProjectTask} title={tr("Lanzar sin atarla a la tarea")} aria-label={tr("Lanzar sin atarla a la tarea")}>
+                  <X size={14} aria-hidden />
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {(teams.data?.items.length ?? 0) > 1 ? (
             <div className="mt-4 flex flex-col gap-1.5">
               <Label htmlFor="team-choice">{tr("Equipo")}</Label>
@@ -148,7 +232,7 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
                 </option>
                 {previous.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {tr("Lo que hizo «")}{r.order.slice(0, 50)}»{r.team ? " " + tr("(equipo {team})", { team: r.team }) : ""} · {RUN_STATUS_TEXT[r.status] ?? r.status}
+                    {tr("Lo que hizo «")}{r.order.slice(0, 50)}»{r.team ? " " + tr("(equipo {team})", { team: r.team }) : ""} · {r.importedFrom ? tr("traída de {from}", { from: r.importedFrom }) : (RUN_STATUS_TEXT[r.status] ?? r.status)}
                   </option>
                 ))}
               </select>
@@ -157,6 +241,41 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
               </p>
             </div>
           ) : null}
+          {/* Partir de lo que hizo otra PC: las sesiones que publicó en el repositorio remoto del proyecto */}
+          <div className="mt-3 flex flex-col gap-2">
+            <div>
+              <Button type="button" variant="ghost" disabled={remote.state === "loading"} onClick={() => void searchRemote()}>
+                <DownloadCloud aria-hidden /> {remote.state === "loading" ? tr("Buscando en el repositorio remoto…") : tr("Sesiones de otras PCs")}
+              </Button>
+            </div>
+            {remote.state === "ready" && remote.error ? <p className="text-meta text-danger">{remote.error}</p> : null}
+            {remote.state === "ready" && !remote.error && !remote.items.length ? (
+              <p className="text-meta text-ink-faint">{tr("Ninguna otra PC publicó una sesión de este proyecto. En la otra PC, abrí la sesión terminada y apretá «Publicar para otras PCs».")}</p>
+            ) : null}
+            {remote.items.length ? (
+              <ul className="flex flex-col rounded border border-line sm:max-w-xl">
+                {remote.items.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 last:border-b-0">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-ui text-ink">{r.order.split("\n")[0].slice(0, 80)}</span>
+                      <span className="block truncate text-meta text-ink-muted">
+                        {[r.publishedBy.floor ?? r.publishedBy.account, r.team ? tr("equipo {team}", { team: r.team }) : null, r.tasks.total ? tr("{a} de {b} tareas", { a: r.tasks.done, b: r.tasks.total }) : null].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    {r.here ? (
+                      <Button type="button" variant={fromChoice === r.id ? "secondary" : "ghost"} onClick={() => setFromChoice(r.id)}>
+                        {fromChoice === r.id ? tr("Parte de esta") : tr("Partir de esta")}
+                      </Button>
+                    ) : (
+                      <Button type="button" variant="secondary" disabled={bringing !== null} onClick={() => void bring(r.id)}>
+                        {bringing === r.id ? tr("Trayendo…") : tr("Traer y partir de esta")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
           <Label htmlFor="order" className="mt-4 block">
             {tr("Qué hay que construir")} {hasSpec ? <span className="font-normal text-ink-faint">{tr("(opcional si indicás la especificación)")}</span> : null}
           </Label>
@@ -167,7 +286,9 @@ export function NewRunForm({ onStarted, className }: { onStarted: (id: string) =
             value={order}
             onChange={(e) => setOrder(e.target.value)}
             placeholder={
-              hasSpec
+              taskOrder
+                ? tr("Si lo dejás vacío, la orden es la tarea: «{title}». Escribí acá si querés precisar algo.", { title: task?.title ?? "" })
+                : hasSpec
                 ? tr("Si lo dejás vacío, el equipo implementa todo lo que pide la especificación.")
                 : tr("Ej.: Implementar el módulo de auditoría de usuarios según la especificación.")
             }

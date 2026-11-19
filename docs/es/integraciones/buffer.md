@@ -31,7 +31,7 @@ agentes. El agente publica **a través de Buffer**, que ya está conectado a tus
 
 ## 2. Conectar en opensoma
 
-1. opensoma → **Integraciones** → **Redes sociales** → **Buffer** → **Agregar**.
+1. opensoma → **Configuración → Integraciones** → **Redes sociales** → **Buffer** → **Agregar**.
 2. **¿Qué agentes la usan?**: tildá el rol que va a publicar → **Guardar** (arriba).
 3. **Conectar con Buffer (redes sociales)** → se abre Buffer en tu navegador → entrá → **Permitir**.
 4. El navegador muestra que quedó conectado. Volvé a opensoma: la tarjeta aparece en verde (**Conectado**).

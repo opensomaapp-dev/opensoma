@@ -120,21 +120,25 @@ test("F3: quien arma las tareas trabaja en su puesto y las tarjetas aparecen sol
   assert.equal(lider.state, "work", "trabaja en su computadora");
 });
 
-test("F9: quien pregunta va al puesto del otro y vuelve al suyo (nadie va a la mesa)", () => {
+test("F9: quien pregunta se queda en su puesto hasta que le contestan (la pregunta va por el tubo; nadie va a la mesa)", () => {
   const w = world();
-  // (Se pregunta en medio de un paso: quien pregunta está trabajando y vuelve a su puesto a esperar la respuesta)
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "T-1" });
   const dev = actor(w, "dev");
   until(w, () => !dev.path.length && !dev.plan.length);
+  const home = { x: dev.x, y: dev.y };
   ev(w, { type: "question", from: "dev", to: "lider", task: "T-1", text: "¿El DNI lleva puntos?" });
   const lider = actor(w, "lider");
   assert.equal(dev.meeting, null);
   assert.equal(lider.meeting, null);
   assert.match(dev.bubble.text, /DNI/);
-  const seat = w.desks[lider.desk].seat;
-  until(w, () => Math.hypot(dev.x - seat.x - 1, dev.y - seat.y) < 0.3);
+  assert.ok(!dev.path.length && !dev.plan.length, "no sale caminando al puesto del otro");
+  assert.equal(w.tubes.at(-1).carry, "question", "la pregunta viaja por el tubo");
   until(w, () => /Dejame ver/.test(lider.bubble?.text ?? ""));
-  until(w, () => near(dev, w.desks[dev.desk].seat));
+  assert.ok(near(dev, home), "sigue en su puesto");
+  // Su paso termina y la respuesta todavía no llegó: no se va a cargar, la espera en su puesto
+  ev(w, { type: "step_finished", step: 1, role: "dev", ok: true });
+  for (let i = 0; i < 400; i++) tick(w, 50);
+  assert.ok(near(dev, home, 0.3), "espera la respuesta en su puesto, sin irse a la base de carga");
   ev(w, { type: "answer", from: "lider", to: "dev", task: "T-1", text: "Sin puntos" });
   assert.match(lider.bubble.text, /Sin puntos/);
 });
@@ -475,16 +479,12 @@ test("panel de consumo: la reserva se vacía sin cupo y se llena cuando vuelve a
   assert.ok(toolOut(w, "opencode"));
 });
 
-test("tubos de luz: los pases se alternan entre caminar y la cápsula por el techo; ocupado, siempre por el tubo", () => {
+test("tubos de luz: una consulta entre roles va siempre por la cápsula del techo (quien pregunta no deja su puesto)", () => {
   const w = world();
   const dev = w.actors.find((a) => a.role === "dev");
   const lider = w.actors.find((a) => a.role === "lider");
-  // La primera consulta va caminando; la segunda, por el tubo
-  applyEvent(w, { type: "question", from: "dev", to: "lider", task: "T-1", text: "¿Uno?" });
-  assert.ok(dev.plan.length || dev.path.length, "va caminando");
-  assert.equal(w.tubes?.length ?? 0, 0);
   settle(w);
-  applyEvent(w, { type: "question", from: "dev", to: "lider", task: "T-1", text: "¿Dos?" });
+  applyEvent(w, { type: "question", from: "dev", to: "lider", task: "T-1", text: "¿Uno?" });
   assert.equal(w.tubes.length, 1);
   assert.equal(w.tubes[0].carry, "question");
   assert.equal(dev.plan.length + dev.path.length, 0, "no camina");
@@ -579,7 +579,9 @@ test("máquina de café: si espera mucho tu respuesta va por un café y vuelve; 
   assert.equal(dev.coffeeAt, undefined);
   const m = coffeeOf(w);
   until(w, () => Math.hypot(dev.x - m.x, dev.y - m.y) < 1.5, COFFEE_AFTER_MS + 20000);
-  until(w, () => near(dev, w.desks[dev.desk].seat) && !dev.plan.length);
+  // (espera tu respuesta sentado en la sala de reuniones: vuelve ahí con el café)
+  assert.ok(dev.room, "te espera en la sala de reuniones");
+  until(w, () => near(dev, dev.room) && !dev.plan.length);
   assert.ok(dev.cup > w.t, "vuelve con el café en la mano");
   // Detenida: todos quietos
   const w2 = world();

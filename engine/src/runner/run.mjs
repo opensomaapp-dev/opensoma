@@ -1,10 +1,13 @@
 import { existsSync } from "node:fs";
+import { hostname } from "node:os";
 import { resolve } from "node:path";
 import { c } from "../lib/ui.mjs";
 import { resolvePackRoot } from "../lib/pack.mjs";
 import { resolveProjectTarget } from "../lib/resolve-target.mjs";
 import { applyRoleOverrides, buildTeam, listTeams, loadTeam, runRoleOverrides } from "../team/build.mjs";
 import { createEngine, loadRun } from "../run/engine.mjs";
+import { closeProjectTask, projectTaskEvents, projectTaskFromEnv } from "../run/project-task.mjs";
+import { syncMemory } from "../memory/shared.mjs";
 import { diagnoseRun } from "../run/recovery.mjs";
 import { specInline } from "../run/prompts.mjs";
 import { ollamaStatus, ollamaUrl, usableTools } from "../run/runners.mjs";
@@ -21,7 +24,8 @@ import { applySecrets } from "../lib/secrets.mjs";
  * al `cli.log` de la sesión:
  *
  *   run "<orden>"                 arranca el equipo (el id, el equipo, la sesión de la que parte y la especificación
- *                                 llegan por entorno: OPENSOMA_RUN_ID, OPENSOMA_RUN_TEAM, OPENSOMA_RUN_FROM, OPENSOMA_RUN_SPEC)
+ *                                 llegan por entorno: OPENSOMA_RUN_ID, OPENSOMA_RUN_TEAM, OPENSOMA_RUN_FROM, OPENSOMA_RUN_SPEC,
+ *                                 OPENSOMA_RUN_PROJECT_TASK)
  *   run approve <id>              aprueba el punto de control y sigue
  *   run reject <id> "…"           rehace el paso con la devolución
  *   run resume <id>               retoma una sesión cortada o frenada
@@ -59,7 +63,18 @@ export async function runRun(args) {
     return;
   }
 
-  const engine = createEngine(projectRoot, { log });
+  const engine = createEngine(projectRoot, { log, onEvent: projectTaskEvents(projectRoot) });
+  // En un proyecto que se trabaja entre varias PCs, la memoria se pone al día antes de trabajar (lo que aprendieron
+  // las otras) y al terminar (lo que aprendió esta). Si no hay conexión, se sigue con la que hay.
+  const shareMemory = () => {
+    try {
+      const r = syncMemory(projectRoot, { by: { floor: hostname() } });
+      if (r.pulled) console.log(c.dim(`  memoria: ${r.pulled} nota(s) de otras PCs`));
+    } catch {
+      /* informativo */
+    }
+  };
+  shareMemory();
   let state;
   // Retomar, aprobar o rechazar también hace trabajar al equipo: mismas verificaciones que al arrancar
   if (sub === "approve" || sub === "reject" || sub === "resume") {
@@ -100,8 +115,12 @@ export async function runRun(args) {
     console.log("");
     // El panel elige el id para poder mostrar la sesión apenas arranca
     const id = /^[\w-]{4,64}$/.test(process.env.OPENSOMA_RUN_ID ?? "") ? process.env.OPENSOMA_RUN_ID : undefined;
-    state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from });
+    state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from, projectTask: projectTaskFromEnv() });
   }
+  shareMemory();
+  // La sesión trabajaba una tarea del tablero del proyecto y terminó: la da por hecha, así las otras PCs lo ven
+  const closed = closeProjectTask(projectRoot, state);
+  if (closed) console.log(closed.ok ? c.green(`  ✓ ${closed.task} terminada en el tablero del proyecto${closed.queued ? " (sin conexión: sube sola al volver)" : ""}`) : c.yellow(`  ! ${closed.task} no se pudo dar por terminada en el tablero del proyecto: ${closed.error}`));
   printOutcome(state);
 }
 

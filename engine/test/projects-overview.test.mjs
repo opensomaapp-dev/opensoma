@@ -99,6 +99,10 @@ test("projectOverview: una carpeta sin sesiones no falla", () => {
     const o = projectOverview(root);
     assert.equal(o.sessions.total, 0);
     assert.equal(o.sessions.last, null);
+    // Su equipo por defecto (por él se reconoce a la PC en el celular): sin equipo, nada
+    assert.equal(o.defaultTeam, null);
+    writeFileSync(join(root, "team.yaml"), ["version: 1", "name: backend", "versioning: carpeta", "roles:", "  dev:", "    tool: claude-code", "    access: write", ""].join("\n"));
+    assert.equal(projectOverview(root).defaultTeam, "backend");
     assert.equal(o.days.length, 30);
     assert.equal(o.lastAt, null);
   } finally {

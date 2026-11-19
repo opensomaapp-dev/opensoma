@@ -1,7 +1,7 @@
 # Agregar el ícono de una integración
 
-Cada integración muestra su ícono en el panel (opensoma → **Integraciones**, y en el editor del equipo) y en la app
-del celular (**Más → Ver las integraciones de cada agente**). Esta guía explica cómo sumar el ícono de una
+Cada integración muestra su ícono en el panel (opensoma → **Configuración → Integraciones**, y en el editor del equipo)
+y en la app del celular (**Más → Ver las integraciones de cada agente**). Esta guía explica cómo sumar el ícono de una
 integración nueva, o cambiar uno.
 
 Tiempo: **10 minutos**. No hace falta instalar nada: el generador usa lo que ya trae el panel.
@@ -109,15 +109,15 @@ cd D:\Workspaces\opensoma
 node assets/integrations/generate.mjs
 ```
 
-Tiene que decir algo como `19 íconos → …\panel\public\integrations y …\mobile\app\assets\integrations`.
+Tiene que decir algo como `20 íconos → …\panel\public\integrations y …\mobile\app\assets\integrations`.
 
 ## Paso 5: revisarlo
 
 1. Abrí `panel/public/integrations/<id>.svg` en el navegador (arrastralo a una pestaña): tiene que verse el
    mosaico con el logo centrado.
 2. Abrí `mobile/app/assets/integrations/<id>.png` con el visor de imágenes: lo mismo, nítido.
-3. En el panel: reiniciá opensoma → **Integraciones**. Si la integración está en el catálogo, aparece con su ícono en
-   **Agregar integración**.
+3. En el panel: reiniciá opensoma → **Configuración → Integraciones**. Si la integración está en el catálogo, aparece
+   con su ícono en **Agregar integración**.
 
 Si el logo queda muy chico o muy grande, es por el margen de su SVG original. Probá con otra fuente del logo.
 

@@ -48,6 +48,14 @@ test("consulta recordada: la primera espera; después devuelve lo guardado al in
     assert.equal(await fresh.cachedQuery("estado", () => new Promise(() => {}), opts), 2, "del disco, al instante");
     forgetQuery("estado", { dir });
     assert.equal(await cachedQuery("estado", run, opts), 3, "olvidada: espera la consulta nueva");
+    // La persona cambió de cuenta en una herramienta: se pide de nuevo aunque lo guardado no venció
+    assert.equal(await cachedQuery("estado", run, { ...opts, fresh: true }), 4, "fresh: espera la consulta nueva");
+    assert.equal(await cachedQuery("estado", run, opts), 4, "y queda recordada");
+    let soltar;
+    const lenta = () => new Promise((r) => (soltar = () => r(++n)));
+    const [a, b] = [cachedQuery("estado", lenta, { ...opts, fresh: true }), cachedQuery("estado", lenta, { ...opts, fresh: true })];
+    soltar();
+    assert.deepEqual(await Promise.all([a, b]), [5, 5], "dos pedidos fresh a la vez comparten la consulta");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

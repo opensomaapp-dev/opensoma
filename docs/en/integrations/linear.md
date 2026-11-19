@@ -23,8 +23,8 @@ have access to.
 
 ## 1. Connect
 
-1. opensoma → **Integraciones** (Integrations) → **Desarrollo y documentación** (Development and documentation) →
-   **Linear** → **Agregar** (Add).
+1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Desarrollo y documentación** (Development
+   and documentation) → **Linear** → **Agregar** (Add).
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. **Conectar con Linear** (Connect with Linear) → Linear opens in your browser → sign in → choose the workspace →
    **Authorize**.

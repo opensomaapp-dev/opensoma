@@ -94,8 +94,10 @@ abras opensoma.
 > ```
 >
 > ```powershell
-> Remove-Item -Recurse -Force .next-prueba
+> cmd /c "rd /s /q .next-prueba"
 > ```
+>
+> Va con `rd` y no con `Remove-Item`: la compilación tiene accesos directos a paquetes de `node_modules`.
 >
 > No toques `.next`, `.next-nuevo` ni las `.next-viejo-*`.
 
@@ -308,10 +310,10 @@ Antes de commitear tienen que pasar todas.
 
 | Qué | Comando |
 |-----|---------|
-| Motor, opensoma y Oficina, todo junto | `npm test` (en la raíz) |
+| Motor, opensoma y panel (Oficina, idiomas y pisos), todo junto | `npm test` (en la raíz) |
 | Solo el motor | `cd engine && npm test` |
 | Solo opensoma | `cd desktop && npm test` |
-| Solo la Oficina (Node 22.6 o más nuevo) | `cd panel && npm test` |
+| Solo las pruebas del panel: Oficina, idiomas y pisos (Node 22.6 o más nuevo) | `cd panel && npm test` |
 | Lint del panel | `cd panel && npm run lint` |
 | Tipos del panel (ignorá lo que venga de `.next*/`) | `cd panel && npx tsc --noEmit` |
 | El puente (levanta el simulador de Cloudflare) | `cd mobile\bridge && npm test` |

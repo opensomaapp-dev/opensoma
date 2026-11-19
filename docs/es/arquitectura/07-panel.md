@@ -17,7 +17,7 @@ navegador
         │ HTTP /api/...
   app/api/<recurso>/route.ts   rutas: validan (zod), llaman a lib/fs y devuelven JSON (errorResponse)
         │
-  lib/fs/*-fs.ts               servidor: lee/escribe el proyecto; reutiliza el motor con  @opensoma/* → ../src/*
+  lib/fs/*-fs.ts               servidor: lee/escribe el proyecto; reutiliza el motor con  @opensoma/* → ../engine/src/*
         │
   engine/src/ (motor de opensoma)     loadTeam, collectConsumption, requestChanges, …
 ```
@@ -26,8 +26,13 @@ navegador
   `import { collectConsumption } from "@opensoma/run/observability.mjs"`). `turbopack.root` apunta a la raíz del
   repo para que eso funcione.
 - `getProjectRoot()` (`lib/fs/packs-fs.ts`) = `SKILLFORGE_PROJECT_ROOT` (lo pasa opensoma) o el directorio actual.
-- [`src/proxy.ts`](../../../panel/src/proxy.ts): solo acepta pedidos con `Host` local y `Origin` local
-  (corta DNS rebinding y CSRF: otra web no puede hacer POST al panel).
+- [`src/proxy.ts`](../../../panel/src/proxy.ts) protege `/api/*` con las reglas de `lib/request-guard.ts`: `Host` local
+  (corta el DNS rebinding), `Origin` igual al del panel **con su puerto** (otra web, u otra página servida en la misma
+  PC, no puede pedirle nada), nada con `Sec-Fetch-Site` `cross-site` o `same-site` y, cuando lo levanta opensoma, la
+  credencial de ese arranque en el encabezado `x-opensoma-token` (`lib/panel-token.ts`: opensoma la pasa en
+  `OPENSOMA_PANEL_TOKEN`, se lee una vez y se saca del entorno para que no la hereden los agentes). La única excepción
+  es la vuelta del login OAuth (`GET /api/tools/oauth/callback`), que solo necesita el `Host` local. Con `next dev`,
+  sin opensoma, la credencial no se exige.
 
 ## Rutas (`src/app/`)
 
@@ -53,13 +58,18 @@ app/
   (app)/chat                        chat directo con una herramienta
   (app)/observability               consumo de IA: KPIs, gráficos, llamadas (paginadas de a 25 en el servidor) y
                                     lecturas de archivos (cuánto releen los agentes)
-  (app)/office                      la Oficina: el equipo de una sesión como una oficina en pixel art (ver «La
+  (app)/office                      la Oficina: el equipo de una sesión como una oficina isométrica (ver «La
                                     Oficina» y el doc 16)
-  (app)/tools                       herramientas instaladas, modelos y límites
-  (app)/phone                       conectar el celular
+  (app)/floors                      Pisos: este proyecto en todas las PCs de la cuenta (components/floors/: el edificio,
+                                    el tablero compartido, costos, la marcha, organización, auditoría; ver doc 18)
+  (app)/tools                       dirección vieja: redirige a /integrations (Configuración → Integraciones)
+  (app)/phone                       dirección vieja: redirige a /mobile (Configuración → Mobile, conectar el celular)
   (app)/(config)/…                  Configuración con pestañas: settings, keys, integrations, consoles, mobile, welcome
   (app)/(project)/…                 Proyecto con pestañas: packs, templates
-  api/…                             una carpeta por recurso (runs, team, teams, board, specs, code, observability, …)
+  mini                              la oficina de una sesión sola, sin menú ni barra (?run=<id>): la muestra el inicio
+                                    de opensoma en su ventanita (va fuera de (app))
+  api/…                             una carpeta por recurso (runs, team, teams, board, shared-board, audit, specs, code,
+                                    observability, …)
 ```
 
 Los grupos `(config)` y `(project)` no cambian la URL: comparten un `layout.tsx` con `SectionTabs`.
@@ -67,8 +77,8 @@ Los grupos `(config)` y `(project)` no cambian la URL: comparten un `layout.tsx`
 ## Menú
 
 [`components/layout/Sidebar.tsx`](../../../panel/src/components/layout/Sidebar.tsx): grupos **Inicio · TRABAJO**
-(Sesiones, Avance, Especificaciones, Memoria, Código, Chat, Observabilidad, Oficina) **· EQUIPOS** (Equipos, Armar con IA,
-Proyecto) **· Configuración**. Cada ítem tiene su función `match(pathname)` para marcarse activo.
+(Sesiones, Avance, Especificaciones, Memoria, Código, Chat, Observabilidad, Oficina, Pisos) **· EQUIPOS** (Equipos,
+Armar con IA, Proyecto) **· Configuración**. Cada ítem tiene su función `match(pathname)` para marcarse activo.
 
 ## La Oficina
 
@@ -77,14 +87,14 @@ Es parte del panel: el juego en `src/lib/office/` (sin React, se copia al celula
 cada archivo y cómo se integra: [16 · La Oficina](16-oficina.md). Acá, cómo funciona por dentro.
 
 **Oficina**: el equipo de una sesión
-dibujado como una oficina futurista con robots, en vista isométrica. Tiene su propio motor de juego (`engine.ts`, sin
-React), que convierte los eventos de `events.jsonl` en robots: `step_started` → trabaja en su puesto (`desk.ts`: sin escritorio ni asiento, porque el robot trae su teclado; un
-la consola en el piso (un riel en arco con el proyector, la pieza `puesto` de Blender), el aro del emisor y tres paneles holográficos en arco que envuelven al robot: dos animados según lo que hace: IDE, consola, documentación o resultados de
-pruebas, elegidos por su última actividad; sin divisiones entre los puestos: la sala queda abierta), `handoff` → lleva el cubo de datos por los pasillos hasta el puesto del otro, `person_question` → levanta
+dibujado como una oficina de día, en vista isométrica, donde cada agente es una persona. Tiene su propio motor de
+juego (`engine.ts`, sin React), que convierte los eventos de `events.jsonl` en agentes: `step_started` → trabaja en su
+puesto (`drawLightDesk` en `draw.ts`: un escritorio con tres monitores, que muestran si escribe, si se frenó o si
+espera, y su silla; sin divisiones entre los puestos: la sala queda abierta), `handoff` → lleva la carpeta por los pasillos hasta el puesto del otro, `person_question` → levanta
 la mano, `gate` → espera en la puerta de la persona (y la persona aparece al lado), `tool_limit` / `tool_failed` →
-cambio de turno, `waiting_limit` → se queda sin batería, `handoff`, `question` y `answer` → además, lo pendiente: `world.links` con `addLink` y `resolveLinks`, dibujado por `drawLinks` (hilo en arco e ícono sobre el robot) y `drawRipples` (la onda del puesto que recibe; sus pantallas parpadean en `desk.ts`), ver [`office/FLOWS.md`](oficina/FLUJOS.md) F9; `verify_*` → el rack (`drawRack`: dos gabinetes dibujados con código, uno por baldosa de ancho del mueble, con leds que siguen `world.rack.state`) y el dron, y la pantalla de pruebas
+cambio de turno, `waiting_limit` → se duerme en su puesto, `handoff`, `question` y `answer` → además, lo pendiente: `world.links` con `addLink` y `resolveLinks`, dibujado por `drawLinks` (hilo en arco e ícono sobre el agente), `drawRipples` (la onda del puesto que recibe) y la videollamada en el monitor del medio de los dos puestos (`drawMeet`), ver [`office/FLOWS.md`](oficina/FLUJOS.md) F9; `verify_*` → el rack (`drawRack`: dos gabinetes dibujados con código, uno por baldosa de ancho del mueble, con leds que siguen `world.rack.state`) y el dron, y la pantalla de pruebas
 cuenta las que pasaron y fallaron, `consumption_alert` → la pantalla de consumo se pone en rojo, `run_status: done` →
-festejan frente al pizarrón. Sin trabajo un rato, cada robot va a cargarse a su base. Lee los eventos de forma
+festejan frente al pizarrón. Sin trabajo un rato, cada agente va a descansar a la cocina. Lee los eventos de forma
 defensiva (un evento nuevo o incompleto se ignora) y **solo lee** (`GET /api/runs`, `GET /api/runs/<id>?since=N`,
 `GET /api/observability`), salvo el **chat con un agente** (`AgentChat.tsx`, se abre desde la ficha): usa la misma
 API que el chat de la pantalla de la sesión (`/api/runs/<id>/chat`) y sus adjuntos (`components/chat/attachments.tsx`),
@@ -94,78 +104,80 @@ leyendo, también con la ventana en segundo plano: si llega una respuesta del ag
 avisa hasta que lo abrís.
 
 **Los flujos de la sesión** (diseño en [`office/FLOWS.md`](oficina/FLUJOS.md), construidos por partes). Cada animación sale
-de un evento real. El ciclo de una tarea (parte 1): con `task` → `running` el robot va al pizarrón y la tarjeta queda en
+de un evento real. El ciclo de una tarea (parte 1): con `task` → `running` el agente pasa por el archivador a sacar la carpeta, va al pizarrón y la tarjeta queda en
 su columna anterior (`world.held`) hasta que la toca (paso `card` de su plan); `holder` (en `TaskInfo`) dice quién tiene
-el cubo, y cuando arranca otro rol en la misma tarea (`step_started`) el que lo tenía se lo lleva (el motor no manda un
-evento propio para ese pase). `handoff` es siempre una devolución: cubo naranja (`carryKind: "back"`), `returns` +1, el
-cartel «Vuelta N» (`world.deskNote`) y, si quien devuelve no es un rol (la verificación, la integración), el dron lo trae
-desde el rack (`world.drone`); antes eso creaba un robot «verificación». `task` → `done` lo lleva el último al pizarrón
+la carpeta, y cuando arranca otro rol en la misma tarea (`step_started`) el que la tenía se la lleva (el motor no manda un
+evento propio para ese pase). `handoff` es siempre una devolución: carpeta naranja (`carryKind: "back"`), `returns` +1, el
+cartel «Vuelta N» (`world.deskNote`) y, si quien devuelve no es un rol (la verificación, la integración), el dron la trae
+desde el rack (`world.drone`). `task` → `done` la lleva el último al pizarrón
 (verde); `blocked`, la tarjeta en rojo y el motivo; terminada con motivo = salteada. Las copias en paralelo (`rol·2`)
 aparecen con destello (`spawn`) y se desvanecen al terminar (`fade` → `away`, sin borrar su puesto: se reusan). Ninguna
-animación le corta otra a un robot (`canWalk`): si no puede caminar, se muestra sin caminar. Aplicado de una (`instant`),
+animación le corta otra a un agente (`canWalk`): si no puede caminar, se muestra sin caminar. Aplicado de una (`instant`),
 nada camina. Pruebas: `test/flows.test.mjs`.
 
 Partes 2 a 5 (todo [`office/FLOWS.md`](oficina/FLUJOS.md)): **Vos** es un personaje (`world.boss`) con su propio plan (`bossDo`: entra, hace sus
-pasos —`anim` con una fila de su hoja, `pick`/`drop`, `table`, `sayTo`, `aside`— y se va con `hide`); la mesa es
-solo de Vos: los robots trabajan en su puesto (también los que planifican; una pregunta entre roles es ir al puesto del
-otro y volver) y `actor.meeting` solo los lleva al rack, que `homePoint` toma como su lugar;
+pasos —`anim` con una fila de su hoja, `pick`/`drop`, `table`, `sayTo`, `aside`— y se va con `hide`); la `mesa` del
+motor es el archivador, donde Vos deja la orden: los agentes trabajan en su puesto (también los que planifican; una
+pregunta entre roles es ir al puesto del otro y volver) y `actor.meeting` solo los lleva al rack, que `homePoint` toma como su lugar;
 quiénes planifican, cierran y entregan vienen de `OfficeRunInput.stages` (del `teamSnapshot`); las tarjetas nuevas
 aparecen solas con un brillo (`postCard`); la plaquita de la herramienta aparece solo durante un efecto de
-`actor.toolFx`; el dron puede viajar sin cubo (escanear), dar la vuelta grande
+`actor.toolFx`; el dron puede viajar sin carpeta (escanear), dar la vuelta grande
 (`world.lap`) o traer cosas desde la ventana (`flyTo`); la entrega vuela con `world.flight`; el informe queda en
 `world.table.report`. Pruebas: `test/flows2.test.mjs`. **En vivo**, `source.ts` aplica el estado de la sesión
-después de los eventos del mismo lote (un item `sync` al final de la cola). Si la primera lectura no trae estado (la sesión recién lanzada todavía no escribió `state.json`, o se leyó justo mientras se escribía), espera y vuelve a leer avisando `waiting` (la pantalla de carga, `Loading.tsx`, dice «Arrancando la sesión»); solo si la sesión no pudo arrancar (`startFailed`) muestra el error. El pizarrón lleva las tareas del equipo (`state.tasks`) y las del cierre (`state.closeTaskInfo`), como el tablero de Sesiones. Al salir de la pantalla, `source.ts` guarda el mundo de esa sesión (en memoria y en `localStorage`, `opensoma.oficina.<id>`, cada 3 s y al salir; vence a las 6 h) con el último evento animado; al volver lo retoma y lee solo lo nuevo (si la orden leída no coincide, se arma de cero). Con la sesión detenida o frenada, los robots sin trabajo no se van a sus bases, y el paso que estaba en curso se da por cortado (`cutSteps`: opensoma no escribe su `step_finished` y lo rehace al retomar, a veces con el mismo número y otro rol), así su robot no queda trabajando para siempre. Al abrir en vivo, la historia se aplica de una salvo lo del último minuto (`RECENT_MS`), que se anima: con la sesión recién lanzada se ve a Vos entrar con la orden. La consola (`Console.tsx`) usa `ActivityFeed` (exportado de `RunLive.tsx`, con `bare`) y `ExchangesList` (de `ExchangesDialog.tsx`), y lee con `useRunStream`, como la sesión. La pantalla (`OficinaPage`) decide qué
+después de los eventos del mismo lote (un item `sync` al final de la cola). Si la primera lectura no trae estado (la sesión recién lanzada todavía no escribió `state.json`, o se leyó justo mientras se escribía), espera y vuelve a leer avisando `waiting` (la pantalla de carga, `Loading.tsx`, dice «Arrancando la sesión»); solo si la sesión no pudo arrancar (`startFailed`) muestra el error. El pizarrón lleva las tareas del equipo (`state.tasks`) y las del cierre (`state.closeTaskInfo`), como el tablero de Sesiones. Al salir de la pantalla, `source.ts` guarda el mundo de esa sesión (en memoria y en `localStorage`, `opensoma.oficina.<id>`, cada 3 s y al salir; vence a las 6 h) con el último evento animado; al volver lo retoma y lee solo lo nuevo (si la orden leída no coincide, se arma de cero). Con la sesión detenida o frenada, los agentes sin trabajo no se van a descansar, y el paso que estaba en curso se da por cortado (`cutSteps`: opensoma no escribe su `step_finished` y lo rehace al retomar, a veces con el mismo número y otro rol), así su agente no queda trabajando para siempre. Al abrir en vivo, la historia se aplica de una salvo lo del último minuto (`RECENT_MS`), que se anima: con la sesión recién lanzada se ve a Vos entrar con la orden. La consola (`Console.tsx`) usa `ActivityFeed` (exportado de `RunLive.tsx`, con `bare`) y `ExchangesList` (de `ExchangesDialog.tsx`), y lee con `useRunStream`, como la sesión. La pantalla (`OficinaPage`) decide qué
 mostrar al entrar (FA): la sesión trabajando, la última si quedó frenada o esperándote, o `NuevaSesion` (el formulario
 `components/runs/NewRunForm.tsx`, el mismo de Sesiones, con el equipo descansando atrás); `NextSteps.tsx` es la barra
-y la ventana de FR, con los mismos componentes de la sesión (`GatePanel`, `PersonQuestions`, `RecoveryPanel`,
-`ResumeButton`, `StopButton`, exportados de `RunLive.tsx`; cuando una acción sale bien, `onActed` cierra la ventana y la
+y la ventana de FR, con los mismos componentes de la sesión (`GatePanel`, `ResumeButton` y `StopButton`,
+exportados de `RunLive.tsx`; `PersonQuestions` y `RecoveryPanel`, de sus archivos en `components/runs/`; cuando una acción sale bien, `onActed` cierra la ventana y la
 página pone `Cargando` en su versión `glass`, sobre el juego borroso, hasta que `world.version` sube con el evento de lo
 que elegiste o cambia lo que la sesión espera, o a los 15 s; en el celular, igual, con la escena borrosa por `blur`), y `Informe` muestra el `ENTREGA.md` (`DeliveryReport`). La
 pantalla de la sesión tiene «Ver en la Oficina» (`VerEnLaOficina`, en `components/office/ViewInOffice.tsx`). Mientras le escribís y el agente responde, la pantalla avisa al motor (`setChatting`): el
-robot va a su puesto y trabaja; al terminar el chat, si fue el chat el que lo puso a trabajar, vuelve a quedar libre
-(un paso de la sesión que llegue mientras tanto lo toma ese mismo robot, sin crear otro). Las ventanas holográficas (`holo.tsx`) son de vidrio negro con brillo cian. La ficha muestra la
+agente va a su puesto y trabaja; al terminar el chat, si fue el chat el que lo puso a trabajar, vuelve a quedar libre
+(un paso de la sesión que llegue mientras tanto lo toma ese mismo agente, sin crear otro). Las ventanas (`holo.tsx`) son paneles claros, del mismo día que la escena ([16](16-oficina.md)). La ficha muestra la
 herramienta y el modelo de cada agente: lo que dice el evento o, si no, lo último que informó su herramienta
 (`agents` de `stats.ts`, de las llamadas de la observabilidad).
 
-**La sala crece con el equipo.** El piso es una grilla de baldosas (`layoutRoom(n)`): un puesto de 2 × 2 por robot en
-filas con pasillos, una base de carga para cada uno adelante (sin zonas, en una sola fila: la sala se ensancha para que
-entren todas, porque en una segunda fila los robots de adelante tapan a los de atrás; si con zonas un pasillo necesita
-más de una fila, van en tresbolillo), el pizarrón y la puerta en la pared derecha, la ventana y
-los **tubos de luz** del techo (`byTube` en `engine.ts` decide si un pase o una consulta va por el tubo: siempre si quien la manda no puede caminar y, si no, alternado con caminar según `world.tubeTurn`; `sendTube` suma la cápsula a `world.tubes`, el `tick` avisa al llegar y la saca después de `TUBE_FADE_MS`; `drawTubes` dibuja el tubo solo mientras viaja), el **robot de limpieza** (`cardSettled` llama a `litter` cuando una
-tarjeta llega a «Hechas»: deja papelitos en `world.scraps` delante del puesto; `tickCleaner` lo saca de su base,
-`dockOf`, lo lleva al papelito más cercano, barre de a uno y cada uno pasa a `world.sparks`, una chispa (sale de la aspiradora después de `SUCK_MS`: mientras tanto el fragmento va en espiral hacia ella, `drawSucked`, por encima de todo para que no lo tape; los papelitos se dibujan como fragmentos de datos con `drawShard` y caen girando desde `Scrap.born`, que no se pone al armar lo que ya pasó) que `drawSparks`
-hace volar hasta la columna «Hechas»; después festeja y vuelve; `settle` deja el piso limpio. Su hoja `limpieza` es más
-chica que la de un robot: trae su `celda` en el atlas, que `robot()` de `sprites.ts` respeta), el **ascensor** (antes teletransportador; al lado de los racks. El arte `ascensor` va detrás del robot, `drawPortal`, y el vidrio, los anillos, el haz y la tapa por delante, `drawLiftFront`; `liftRise` dice cuánto subió quien viaja y `LIFT` guarda las medidas del modelo. `portalOf`: las copias en paralelo llegan ahí con `arriveByPortal`, salvo al armar lo que ya pasó; un cambio a una herramienta de respaldo hace `beamSwap`: ir, el paso `beam` que lo desvanece y lo vuelve a mostrar en `BEAM_MS`, y volver; `drawPortal` y `drawPortalBeam`) y la **máquina de café** (`coffeeOf`; `coffeeBreak` en el `tick` manda por café al que espera sin cupo o con una consulta para vos más de `COFFEE_AFTER_MS`, como mucho una vez por minuto y solo con la sesión andando; vuelve con `Actor.cup`; `drawCoffee`, `drawCup`. Los campos nuevos del robot son opcionales, como los del mundo), el **mapa del código** sobre la mesa (`codeMap` en `engine.ts`: los archivos que nombran las acciones de las herramientas, `fileOfActivity`, con quién y cuándo los tocó; junta la ruta completa y la relativa del mismo archivo y marca conflicto si dos robots lo cambian con menos de 90 s entre uno y otro; `drawCodeMap` lo dibuja como un holograma que proyecta la mesa: una ciudad chiquita con un edificio por archivo y un barrio por carpeta; `tableStack` dice cuánto mide de alto, para la hoja del informe, los carteles y el toque), el **propulsor** de cada robot (`drawThruster` en `draw.ts`: sombra, un halo del color del rol sumado al piso con `lighter` que late según el estado y la altura a la que flota, un anillo con tres arcos que giran, la estela de por dónde venía —guardada en un `WeakMap` del dibujo, no en el mundo— y cuatro marcas doradas en la baldosa del elegido), los **logros** (`achievements` en `stats.ts`: las cartas que gana cada rol, con su rareza —`Rarity`— y el número que las explica; salen de las tareas, del consumo y de `world.deeds`, donde `applyEvent` va contando por rol las devoluciones que hizo, las consultas que respondió o hizo, los cambios a una herramienta de respaldo, las entregas y las cartas que usó, también al armar lo que ya pasó. La función solo da ids: los nombres y los textos los pone `Cards.tsx` en el idioma elegido. En la demo, `demoCards` de `demo.ts` inventa los mazos y `cardAct` hace que cada paso use una carta), la **carta usada** (`cardOfActivity` en `engine.ts` reconoce en la actividad de un agente una skill —abre su `SKILL.md` o la pide con «Skill x»— o una integración —`mcp__servidor__acción`, o `servidor.acción` / `servidor_acción` si el rol la tiene—; queda en `Actor.cardFx` durante `CARD_FX_MS` y `drawCardFx` la dibuja al costado de la cabeza, con su nombre en `drawLabels`. `setCards` le pasa al mundo el mazo de cada rol, que la página lee de `/api/runs/<id>/cards`; sin él vale solo lo que se nombra sin dudas. El tablero de opensoma no cuenta), el **cielo de la ventana** (`drawSky` en `draw.ts`, sobre el vidrio del arte —`GLASS`—: franjas de color según la hora de la PC, `hourNow`, o `world.hour` en las pruebas; estrellas, sol, luna, nubes y la ciudad `buildCity`, con ventanitas que se prenden al anochecer), las **luces de las bases de carga** (`drawChargerFx`: libre, un anillo que se abre; ocupada, un arco del color del robot que se llena y destella; es un adorno, el motor no lleva una carga de verdad), tres pantallas de observabilidad (consumo, tareas, calidad) en la izquierda (la de consumo, `drawPowerPanel`, es un tablero de nave: barras por herramienta que suben de a poco y la reserva de cada una, vacía mientras `world.limits` la tenga sin cupo, de `tool_limit`/`waiting_limit` hasta que vuelve a trabajar en un paso): dibujan lo que lee la página cada 15 s
+**La sala crece con el equipo.** El piso es una grilla de baldosas (`layoutRoom(n)`): un puesto de 2 × 2 por agente en
+filas con pasillos, un lugar de descanso para cada uno adelante (`room.chargers`: se usa solo si la sala no tiene
+cocina; la pantalla siempre se la pone, `setKitchen`, y el equipo descansa ahí; sin zonas van en una sola fila, y si con
+zonas un pasillo necesita más de una fila, en tresbolillo), el pizarrón y la puerta en la pared derecha, la ventana y
+los **tubos de luz** del techo (`byTube` en `engine.ts` decide si un pase o una consulta va por el tubo: siempre si quien la manda no puede caminar y, si no, alternado con caminar según `world.tubeTurn`; `sendTube` suma la cápsula a `world.tubes`, el `tick` avisa al llegar y la saca después de `TUBE_FADE_MS`; `drawTubes` dibuja el tubo solo mientras viaja), la **aspiradora** (`cardSettled` llama a `litter` cuando una
+tarjeta llega a «Hechas»: deja papelitos en `world.scraps` delante del puesto; `tickCleaner` la saca de su base,
+`dockOf`, la lleva al papelito más cercano, barre de a uno y cada uno pasa a `world.sparks`, una chispa (sale de la aspiradora después de `SUCK_MS`: mientras tanto el fragmento va en espiral hacia ella, `drawSucked`, por encima de todo para que no lo tape; los papelitos se dibujan como fragmentos de datos con `drawShard` y caen girando desde `Scrap.born`, que no se pone al armar lo que ya pasó) que `drawSparks`
+hace volar hasta la columna «Hechas»; después festeja y vuelve; `settle` deja el piso limpio. Sus dibujos son piezas del arte de la sala: `aspiradora`, `aspiradora-2`, `-dormida`, `-feliz` y `dock-limpieza`; `drawCleaner`, `drawDock`), el **ascensor** (una puerta de ascensor en la pared del fondo, en `portalOf`, dibujada con código: `drawLiftCabin` detrás de quien viaja y `drawLiftDoor` por delante; `liftTrip` dice en cada momento cuánto está abierta la puerta y hacia dónde va. Las copias en paralelo llegan ahí con `arriveByPortal`, salvo al armar lo que ya pasó; un cambio a una herramienta de respaldo hace `beamSwap`: ir, el paso `beam` —entra, baja, vuelve a subir y sale en `BEAM_MS`— y volver), el **café** (`coffeeOf`: la cafetera de la cocina; `coffeeBreak` en el `tick` manda por café al que espera sin cupo o con una consulta para vos más de `COFFEE_AFTER_MS`, como mucho una vez por minuto y solo con la sesión andando; vuelve con `Actor.cup`, que dibuja `drawCup`. Los campos nuevos del agente son opcionales, como los del mundo), el **mapa del código** (`codeMap` en `engine.ts`: los archivos que nombran las acciones de las herramientas, `fileOfActivity`, con quién y cuándo los tocó; junta la ruta completa y la relativa del mismo archivo y marca conflicto si dos agentes lo cambian con menos de 90 s entre uno y otro. En la sala no se dibuja: lo muestra la ventana «La sesión» como una lista, `CodeFiles` en `OfficePage.tsx`; `tableStack` dice a qué altura flota el informe sobre el archivador), los **logros** (`achievements` en `stats.ts`: las cartas que gana cada rol, con su rareza —`Rarity`— y el número que las explica; salen de las tareas, del consumo y de `world.deeds`, donde `applyEvent` va contando por rol las devoluciones que hizo, las consultas que respondió o hizo, los cambios a una herramienta de respaldo, las entregas y las cartas que usó, también al armar lo que ya pasó. La función solo da ids: los nombres y los textos los pone `Cards.tsx` en el idioma elegido. En la demo, `demoCards` de `demo.ts` inventa los mazos y `cardAct` hace que cada paso use una carta), la **carta usada** (`cardOfActivity` en `engine.ts` reconoce en la actividad de un agente una skill —abre su `SKILL.md` o la pide con «Skill x»— o una integración —`mcp__servidor__acción`, o `servidor.acción` / `servidor_acción` si el rol la tiene—; queda en `Actor.cardFx` durante `CARD_FX_MS` y `drawCardFx` la dibuja al costado de la cabeza, con su nombre en `drawLabels`. `setCards` le pasa al mundo el mazo de cada rol, que la página lee de `/api/runs/<id>/cards`; sin él vale solo lo que se nombra sin dudas. El tablero de opensoma no cuenta), el **cielo de la ventana** (`drawSky` en `draw.ts`, sobre el vidrio de la ventana, que se dibuja con código: franjas de color según la hora de la PC, `hourNow`, o `world.hour` en las pruebas; estrellas, sol, luna, nubes y la ciudad `buildCity`, con ventanitas que se prenden al anochecer), tres pantallas de observabilidad (consumo, tareas, calidad) en la izquierda (la de consumo, `drawPowerPanel`, es un tablero de nave: barras por herramienta que suben de a poco y la reserva de cada una, vacía mientras `world.limits` la tenga sin cupo, de `tool_limit`/`waiting_limit` hasta que vuelve a trabajar en un paso): dibujan lo que lee la página cada 15 s
 de `GET /api/observability?sesiones=<id>` (lo mismo que la pantalla Observabilidad, solo lectura), resumido por
 `stats.ts` (en la demo, números inventados a partir de la oficina); al tocarlas se abre
-`ObservabilityPanel.tsx`, holográfico, con gráficos y tablas por agente, herramienta y tarea. Los robots caminan por los pasillos con un
+`ObservabilityPanel.tsx`, con gráficos y tablas por agente, herramienta y tarea. Los agentes caminan por los pasillos con un
 camino de pocas vueltas que esquiva puestos y muebles (`route`). `draw.ts` proyecta todo en isométrico, ordena de
-atrás hacia adelante, inclina lo de las paredes y encuadra la cámara para que lo que hay en la sala (paredes, puestos, bases y
+atrás hacia adelante, inclina lo de las paredes y encuadra la cámara para que lo que hay en la sala (paredes, puestos y
 muebles) llene el lienzo a todo el ancho, aunque la punta de adelante del piso quede afuera; también
-tiñe la escena con la **luz de ambiente** del estado de la sesión (`ambientOf` en `engine.ts` elige el color, de lo más urgente a lo menos; `drawAmbient` lo dibuja desde los bordes y el techo con un fundido entre colores), sabe qué hay en cada punto de la pantalla (`hitOffice`) y dónde está la cabeza de cada robot (`actorScreen`). Cuando la sesión que se está mirando pasa a `done`, `OficinaPage` abre la **pantalla de fin de nivel** (`LevelComplete.tsx`; una que ya estaba terminada al abrirla no, pero queda el botón «Resultado»), con lo que calcula `levelResult` (`stats.ts`, sin React) de la oficina y su observabilidad. Tocar un
-robot abre su **terminal holográfica** (`Terminal.tsx`): HTML encima del lienzo que sigue al robot en cada cuadro
+tiñe la escena con la **luz de ambiente** del estado de la sesión (`ambientOf` en `engine.ts` elige el color, de lo más urgente a lo menos; `drawAmbient` lo dibuja desde los bordes y el techo con un fundido entre colores), sabe qué hay en cada punto de la pantalla (`hitOffice`) y dónde está la cabeza de cada agente (`actorScreen`). Cuando la sesión que se está mirando pasa a `done`, `OficinaPage` abre la **pantalla de fin de nivel** (`LevelComplete.tsx`; una que ya estaba terminada al abrirla no, pero queda el botón «Resultado»), con lo que calcula `levelResult` (`stats.ts`, sin React) de la oficina y su observabilidad. Tocar un
+agente abre su **terminal** (`Terminal.tsx`): HTML encima del lienzo que sigue al agente en cada cuadro
 (mueve su posición con `requestAnimationFrame`, sin volver a dibujar React), con un haz de luz desde su cabeza (un cono SVG con degradé que se abre hasta el borde de la terminal, con paquetes de datos que viajan por dentro, movidos en el mismo cuadro); muestra
 las líneas que guarda el motor en `Actor.term` (acciones, lo que escribe, inicio y fin de cada paso; las últimas
 `TERM_MAX`, también las de antes de abrir la Oficina). Se pueden tener hasta tres abiertas. Tocar el rack abre la
 **verificación** (`Verification.tsx`, en un `HoloDialog`): sale de `world.verifs`, que el motor arma con `verify_started`
 (tarea, comando, quién la llevó, hora) y completa con `verify` (pasó o no, `durationMs` y el final de `output`); se
 recuerdan las últimas `VERIFS_MAX` con hasta `VERIF_OUTPUT_MAX` caracteres de salida, porque el mundo se guarda en el
-navegador. Tu puerta (sin nada que aprobar) también abre un `HoloDialog`. **Equipos grandes** ([`office/BIG-MAP.md`](oficina/MAPA-GRANDE.md), paso 1): si la sala
+navegador. Tu puerta (sin nada que aprobar) también abre un `HoloDialog`. **Varias oficinas:** con el proyecto en dos o más PCs, la Oficina arranca en **el edificio**
+(`BuildingScene.tsx`, `lib/office/building.ts`, `lib/hooks/use-project-building.ts`): una oficina por PC y los frentes
+del tablero en la planta baja, para lanzarlos desde ahí ([16 · La Oficina](16-oficina.md), «El edificio»).
+**Equipos grandes** ([`office/BIG-MAP.md`](oficina/MAPA-GRANDE.md), paso 1): si la sala
 entera no entra en la pantalla con el zoom legible (`LEGIBLE`, píxeles de pantalla por píxel de arte), el lienzo de la
 pantalla Oficina crea una cámara (`camera.ts`) y la anota en el mundo (`attachCam`, un `WeakMap`: no se guarda ni la ve
 el motor). `viewFor` de `draw.ts` la usa en el dibujo, en `hitOffice` y en `actorScreen` (las terminales); sin cámara
 (equipo chico, la ventanita, el celular) es `viewOf`, que encaja la sala entera. En cada cuadro, `stepCam` decide si
 manda y viaja suave hacia lo que mira: «seguir la acción» (`interest`: tu aprobación, una consulta, algo trabado, Vos,
-un pase o el rack, quien acaba de hablar; se queda `DWELL_MS` salvo que aparezca algo más importante), el robot tocado
-o nada si la moviste a mano (arrastrar, flechas; la rueda acerca o aleja con topes). Con cámara, los puestos y robots
+un pase o el rack, quien acaba de hablar; se queda `DWELL_MS` salvo que aparezca algo más importante), el agente tocado
+o nada si la moviste a mano (arrastrar, flechas; la rueda acerca o aleja con topes); el modo de seguir a un agente se
+llama `"robot"`, el nombre de cuando los agentes eran robots. Con cámara, los puestos y agentes
 fuera de cuadro no se dibujan (`visibleRect`). Ojo con `shadowBlur`: es caro para la placa de video y se aplica a cada
-primitiva dibujada mientras está puesto; las pantallas de los puestos (`desk.ts`) lo usan solo en el fondo, y con
-la cámara encendida (equipo grande) no lo usan (con 50 agentes, ponerlo en cada rayita bajaba el dibujo a 7 cuadros por
-segundo, y aun solo en el fondo, con 24 puestos trabajando, a 20). El minimapa (`minimap.ts`) se dibuja en el mismo cuadro. Desde `ZONED_FROM` puestos, `layoutRoom` arma la
+primitiva dibujada mientras está puesto; lo que se repite en cada puesto no lo usa (con 50 agentes, ponerlo en cada
+rayita de las pantallas de los puestos bajaba el dibujo a 7 cuadros por segundo). El minimapa (`minimap.ts`) se dibuja en el mismo cuadro. Desde `ZONED_FROM` puestos, `layoutRoom` arma la
 sala **por zonas** (paso 2): la zona de cada puesto sale de `zoneKeyOf` (las etapas del equipo, `world.stages`:
 planificación; cierre y entrega; y los que trabajan, agrupados por rol sin el número del final), de atrás hacia
-adelante, cada una un rectángulo con sus puestos y un pasillo detrás con las bases de carga de los suyos
-(`room.chargers` va por puesto, no por robot). Las zonas chicas comparten franja (`packZones`, con `ZONE_GAP` columnas libres entre ellas y `BAND_GAP` baldosas de
+adelante, cada una un rectángulo con sus puestos y un pasillo detrás con los lugares de descanso de los suyos
+(`room.chargers` va por puesto, no por agente). Las zonas chicas comparten franja (`packZones`, con `ZONE_GAP` columnas libres entre ellas y `BAND_GAP` baldosas de
 piso libre entre una franja y la siguiente, para que no quede amontonada) y el ancho se elige para
 que la sala quede lo más cuadrada posible (una tira larga obliga a recorrerla de punta a punta). `room.zones` guarda cada zona (con `yc`, donde empieza su pasillo); `drawZones` dibuja su piso con código (tinte y
 cuadrícula de su color con lucecitas en los cruces; el pasillo, más oscuro, con su borde), y el
@@ -175,8 +187,8 @@ dibuja con código, con el marco del color de la zona). Al principio era un tót
 pasillo, pero en la vista isométrica tapaba los puestos de atrás; en la pared, que queda al fondo, no tapa nada. Por
 zonas, las tres pantallas de observabilidad pasan a la pared derecha, entre el rack y el pizarrón (la sala tiene al
 menos 28 de ancho), y en los tramos libres de esa pared `layoutRoom` pone el **avance por zona** (`progress`, en el tramo más largo: `drawProgressWall`, una barra por zona con lo hecho, lo que está en curso y lo trabado) y el **cartel de noticias** (`ticker`, en el otro tramo si alcanza o más alto sobre el avance: `drawTickerWall`, lo último de `world.feed` corriendo); los dos tienen alto fijo (`fixed` en `WALL_ART`) y abren el pizarrón. La punta del pasillo sigue libre (`zone.sign`: `basesPerRow` deja ese último lugar sin base) y ahí
-termina la senda. El tablero de la zona (`zoneBoards` en el motor, solo para mostrar: la zona del robot que la está trabajando la cuenta en curso; si nadie,
-la de su responsable si está trabada, o la del cubo, o la de su rol, en su columna; las zonas que ya hicieron su parte,
+termina la senda. El tablero de la zona (`zoneBoards` en el motor, solo para mostrar: la zona del agente que la está trabajando la cuenta en curso; si nadie,
+la de su responsable si está trabada, o la de la carpeta, o la de su rol, en su columna; las zonas que ya hicieron su parte,
 como hecha, salvo las que vienen después si la tarea volvió atrás; `zoneTasks` da la lista de cada zona, y tocar su tablero
 (`hitOffice`: `{ kind: "board", zone }`) abre `TableroTareas` con solo esas tareas, con el estado real de cada una como el
 pizarrón completo) y el pizarrón de la pared (`drawBoard`) queda como resumen con
@@ -184,30 +196,29 @@ los totales; con un equipo chico (sin zonas) no cambia nada. El marco del tabler
 lleva cartel con el nombre (sin `shadowBlur`). El minimapa pinta las
 zonas. Un pase a otra zona, o a más de 10 baldosas, va siempre por el tubo (`byTube`). **Avisos al borde** (paso 3):
 `edgeAlerts` da, para quien espera tu aprobación, te consulta o se trabó y quedó fuera de cuadro, el punto del borde
-en la dirección de su robot; el lienzo los muestra como botones (la lista con React, la posición en cada cuadro con
-refs) y tocarlos llama a `focusOn`, que pone la cámara a seguir a ese robot. `focusOn` también lo usan los atajos
-«Ver en la oficina» de la ficha y los robots de una tarea en el pizarrón (`locate` en `OficinaPage`, que además abre
+en la dirección de su agente; el lienzo los muestra como botones (la lista con React, la posición en cada cuadro con
+refs) y tocarlos llama a `focusOn`, que pone la cámara a seguir a ese agente. `focusOn` también lo usan los atajos
+«Ver en la oficina» de la ficha y los retratos de una tarea en el pizarrón (`locate` en `OficinaPage`, que además abre
 su terminal). Para verlo sin un
 proyecto: Demo → **Equipo grande** (`demoBigRun` de `demo.ts`, la fuente `demo` con `big`): unos 50 agentes generados con
 código, donde cada tarea es una cadena dev → tester → revisor y quien prueba o revisa no se pisa (sin copias en paralelo). Las ventanas de la escena
-(la consola, el chat, las terminales y las holográficas de `HoloDialog`) se **mueven y se agrandan** con `window.tsx`:
+(la consola, el chat, las terminales y las de `HoloDialog`) se **mueven y se agrandan** con `window.tsx`:
 se arrastran desde la franja de arriba (fuera de botones y campos, `onGrip`), se agrandan desde la esquina de abajo a la
 derecha (`Esquina`) y vuelven a lo de siempre con doble clic arriba. Lo elegido se guarda por ventana en `localStorage`
 (`opensoma.oficina.ventana.<id>`) y se aplica con `clamp`/`min` en CSS, así entra aunque la pantalla se achique. La
-terminal se mueve en cada cuadro: movida (o agrandada) deja de seguir al robot y queda ahí (el haz lo sigue apuntando);
+terminal se mueve en cada cuadro: movida (o agrandada) deja de seguir al agente y queda ahí (el haz lo sigue apuntando);
 su tamaño se recuerda para todas, el lugar no. Las tarjetas del pizarrón se deslizan a su columna nueva
-cuando cambia una tarea; al tocarlo se abre `TaskBoard.tsx`, un holograma (el estilo es `holo.tsx`, el mismo de la ficha de cada
-agente, `AgentCard.tsx`, que se abre desde la terminal de un robot; siempre oscuro: lleva la clase `dark`) con las
-tareas por columna (con desplazamiento) y, al tocar una, el mismo detalle de la pantalla de la sesión dentro del
-holograma, con «Volver al pizarrón» (`TaskDetailView` de `components/runs/TaskDetailDialog.tsx`, que solo lee; el
-diálogo de la sesión usa esa misma vista). Cada tarea muestra los robots de quienes trabajaron en ella
-(`taskInfo.workers`, en orden de llegada) con `RobotAvatar.tsx`, que dibuja el mismo modelo y color que en la oficina
-(`robotOf` de `draw.ts`). En «Lo que hizo el equipo» del detalle, cada paso lleva el robot de su agente (o los
-dos, en devoluciones y consultas): `TaskDetailView` acepta `renderAgent(rol)` y la Oficina le pasa `RobotAvatar`; la
+cuando cambia una tarea; al tocarlo se abre `TaskBoard.tsx`, una ventana (el estilo es `holo.tsx`, el mismo de la ficha de cada
+agente, `AgentCard.tsx`, que se abre desde la terminal de un agente) con las
+tareas por columna (con desplazamiento) y, al tocar una, el mismo detalle de la pantalla de la sesión dentro de la
+ventana, con «Volver al pizarrón» (`TaskDetailView` de `components/runs/TaskDetailDialog.tsx`, que solo lee; el
+diálogo de la sesión usa esa misma vista). Cada tarea muestra los retratos de quienes trabajaron en ella
+(`taskInfo.workers`, en orden de llegada) con `AgentAvatar.tsx`, que dibuja la misma persona, vestida como en la oficina
+(`lookFor` de `draw.ts`). En «Lo que hizo el equipo» del detalle, cada paso lleva el retrato de su agente (o los
+dos, en devoluciones y consultas): `TaskDetailView` acepta `renderAgent(rol)` y la Oficina le pasa `AgentAvatar`; la
 pantalla de la sesión no lo pasa y se ve como siempre (el panel no depende del módulo). En la
 demo no hay una sesión que leer: el detalle sale de lo que guarda el motor de cada tarea (`taskInfo`: título,
-responsable, verificación e historial). El piso va con código (vidrio oscuro con una cuadrícula de neón fina), no con el arte de
-baldosas: la textura pixelada se veía cargada y apagaba lo de encima.
+responsable, verificación e historial). El piso va con código: baldosas claras con una línea suave.
 
 | Pieza | Dónde se engancha |
 |-------|-------------------|
@@ -215,29 +226,20 @@ baldosas: la textura pixelada se veía cargada y apagaba lo de encima.
 | Ítem del menú | `/office` en `Sidebar.tsx` |
 | Título de la barra y ventanita que aparece sola cuando una sesión trabaja (lee la lista cada 15 s solo si está prendida) | `TITLES` y `<OficinaFlotante />` (`components/office/OfficeFloating.tsx`) en `AppShell.tsx` |
 
-**El arte** es propio de opensoma: una oficina futurista isométrica con robots, generada con Qwen según [los pedidos de arte](oficina/PEDIDOS-DE-ARTE.md). Lo que
-devuelve Qwen va a `art/raw/`; `art/clean.mjs` (con `sharp`) le quita el fondo magenta, lo achica a la medida
-del juego (una baldosa del piso mide 32 × 16) guardada al doble de resolución (`ESCALA = 2`, que el atlas le
-pasa al juego: así en pantalla queda casi 1 a 1 y no se ve tan pixelado), deja los bordes duros y arma una sola imagen con todo en
-`art/atlas.ts` (un `data:` PNG con el lugar de cada pieza). Un robot que solo tiene su imagen base
-(`robot-N-base.png`, todavía sin animaciones) entra quieto y el juego lo hace flotar. Como Qwen hace cada fila de
-animación con otro zoom y con cosas alrededor (fuego, brazos, teclado), cada fila se escala para que el robot ocupe lo
-mismo que en su imagen base (por la cantidad de píxeles opacos), en celdas de 48 × 56 para que entren las poses anchas;
-y cada cuadro se limpia por separado (Qwen a veces los separa con una línea fina que encierra el fondo). El
-color del fondo es el más repetido en todo el borde de la imagen, no el de las esquinas: una estela o unas chispas
-pueden caer justo en una esquina. Cada rol toma
-un modelo en orden; con más roles que modelos, `sprites.ts` los repite con **otro color**: gira el tono de lo que tiene
-color (`shiftHue`, lo blanco, gris y negro queda igual) y guarda la hoja recoloreada para no rehacerla en cada cuadro.
-Un modelo nuevo (`robot-7-base.png`…) entra solo, sin tocar código. Vos (la persona) también tiene hoja animada:
-`vos-fila-1..9.png` arman `vos-hoja` (con `vos.png` como tamaño de referencia; `vos.png` sigue siendo la pieza quieta
-de los avatares), que `loadArt` no cuenta como modelo de robot; `bossRow` elige la fila (escribiendo si chateás,
-pensando si hay consultas, quieto si falta tu aprobación) y, sin la hoja, se dibuja la pieza quieta. `sprites.ts` la carga en su propio pedazo de código (no
-pesa en el resto del panel), busca lo dibujado de cada pieza (para que baldosas y paredes se toquen sin huecos y lo de
-encima caiga justo en el pizarrón y las pantallas) y elige el cuadro de cada robot: 9 animaciones de 4 cuadros (flotando, trabajando,
-yendo hacia adelante o atrás, con el cubo, levantando la mano, festejando, sin batería y cargándose, error); si
-falta una, usa la más parecida. `draw.ts` usa cada pieza que exista y dibuja con formas la que falte, así que
-con `atlas.ts` en `null` la Oficina igual se ve completa. Lo que cambia con la sesión (tarjetas del tablero, gráficos,
-código del monitor, luces) siempre va con código encima.
+**El arte** es propio de opensoma y se hace en Blender con código, sin abrir su ventana: `art/blender/oficina_clara.py`
+(los muebles, a una unidad por baldosa, con el punto del piso por el que se ubica cada uno y, del escritorio, las
+esquinas de las pantallas de sus monitores) y `art/blender/persona.py` (las personas: un maniquí por piezas, una tira
+por cuerpo vestido y otra por peinado, con colores marcadores), los dos sobre las piezas base de `art/blender/robot.py`.
+`art/light.mjs` (con `sharp`) los recorta y los achica a la medida del juego (una baldosa del piso mide 32 × 16),
+guardados al doble de resolución (`ESCALA = 2`, que el atlas le pasa al juego: así en pantalla queda casi 1 a 1), y
+arma `art/atlas-clara.ts`. `sprites.ts` lo carga en su propio pedazo de código (no pesa en el resto del panel) con
+`loadLightArt()`, y `frameOf` elige el cuadro de cada persona: 9 animaciones de 4 cuadros (parada, trabajando sentada,
+caminando hacia adelante o atrás, con una carpeta, levantando la mano, festejando, dormida y descansando, error; si
+falta una, usa la más parecida); las de la cocina, la sala de reuniones y el archivador las elige `draw.ts`. `bossRow`
+dice qué hace Vos (escribiendo si chateás, pensando si hay consultas, quieto si falta tu aprobación). `people.ts` arma
+la hoja de cada aspecto y cambia los colores marcadores por los elegidos (`recolor`). Mientras el arte carga, o si no
+se pudo cargar, la Oficina muestra la sala vacía (el piso y las paredes). Lo que cambia con la sesión (tarjetas del
+tablero, gráficos, lo que muestran los monitores, luces, carpetas) siempre va con código encima.
 
 El juego tiene sus pruebas en `src/lib/office/test/` (`npm test` en `panel`, Node 22.6 o más nuevo: carga el
 `.ts` sin compilar).
@@ -246,7 +248,7 @@ El juego tiene sus pruebas en `src/lib/office/test/` (`npm test` en `panel`, Nod
 
 | Pieza | Para qué |
 |-------|----------|
-| `components/ui/pager.tsx` | Paginador (página, total, tamaño, "cargando"). Dos formas: en el servidor con `?pagina=N` y `placeholderData` para no parpadear (Sesiones, las llamadas de Observabilidad), o en el navegador con `usePaged(lista, tamaño, seguir?)` para listas que ya llegaron enteras: vuelve a la página 1 solo si cambia la cantidad (no al refrescar los números) y `seguir` lleva a la página de una fila elegida con el teclado. Lo usan las tablas de Observabilidad (por sesión, equipo, rol, modelo, lecturas, salidas gigantes), `DataTable` (Packs: de a 20) y los diálogos de consumo y de cambios de herramienta de una sesión. **Toda tabla o lista que pueda crecer lleva paginador**, nunca un corte fijo con `slice(0, N)` |
+| `components/ui/pager.tsx` | Paginador (página, total, tamaño, "cargando"). Dos formas: en el servidor con `?pagina=N` y `placeholderData` para no parpadear (las llamadas de Observabilidad), o en el navegador con `usePaged(lista, tamaño, seguir?)` para listas que ya llegaron enteras: vuelve a la página 1 solo si cambia la cantidad (no al refrescar los números) y `seguir` lleva a la página de una fila elegida con el teclado. Sesiones corta su lista de a 10 en el navegador con el mismo `Pager`. Lo usan las tablas de Observabilidad (por sesión, equipo, rol, modelo, lecturas, salidas gigantes), `DataTable` (Packs: de a 20) y los diálogos de consumo y de cambios de herramienta de una sesión. **Toda tabla o lista que pueda crecer lleva paginador**, nunca un corte fijo con `slice(0, N)` |
 | `components/runs/RunLive.tsx` | Actividad en vivo de una sesión: cada evento del motor tiene su `case` (`tool_failed`, `tool_rescue`, `tool_limit`…). Un evento nuevo del motor se suma a `types/run.ts` y acá |
 | `components/runs/ModelSwitchesDialog.tsx` | Cambios de herramienta o modelo de una sesión, con su motivo |
 | `components/runs/SpecFilesField.tsx` | Especificación **Archivos** de la nueva orden: uno o varios archivos (el pedido y el material), guardados uno por línea en `spec.value`. **Elegir archivos…** llama a `POST /api/specs/pick`, que abre el diálogo de archivos del sistema (`native-pick-cli.cjs document`, proceso aparte con `@bindrs/rfd`, selección múltiple; solo desde localhost, porque el diálogo se abre en la PC del panel). Lo que esté fuera del proyecto se copia a `specs/fuentes/` (si ya hay otro distinto con ese nombre, le suma `-2`, `-3`…): el equipo lee cada archivo por su ruta dentro del proyecto. `startRun` (`runs-fs.ts`) valida que existan todos |
@@ -322,8 +324,8 @@ El panel está en castellano (la referencia) y en inglés, con **next-intl** sin
 cambia). `src/i18n/request.ts` decide el idioma de cada pedido: el que la persona eligió en **Configuración →
 Apariencia → Idioma** (`~/.opensoma/preferencias.json`, `idioma`: `es`, `en` o `sistema`; lo leen y guardan
 `readLanguage` / `setLanguage` de `engine/src/lib/preferences.mjs`, por `api/preferences/language`) o, con «sistema»,
-el del navegador (`Accept-Language`; dentro de opensoma es el de la PC). El layout raíz pone `<html lang>` y el
-`NextIntlClientProvider`.
+el de la PC (`serverLocale()`: el que opensoma pasa en `OPENSOMA_LOCALE` o, sin opensoma, el del proceso). El layout
+raíz pone `<html lang>` y el `NextIntlClientProvider`.
 
 - **Casi todos los textos**: `tr("Texto en castellano")` de `src/i18n/text.ts`. El castellano es la clave; el inglés
   sale de `messages/texts/en/*.json` (castellano → inglés, un archivo por área, importados en `index.ts`) y lo que
@@ -347,13 +349,16 @@ el del navegador (`Accept-Language`; dentro de opensoma es el de la PC). El layo
 - Al cambiar el idioma, Configuración lo guarda y le avisa a opensoma (`window.studio?.idiomaCambiado?.()`), que rearma
   su menú y **vuelve a levantar el panel**: lo que el servidor armó al cargar cada módulo queda en el idioma nuevo.
   Sin opensoma (`next dev`), la página se recarga.
-- Todavía en castellano: el juego de la Oficina (`lib/office/`, se copia al celular) y los textos que arma el motor
-  (lo que necesita tu atención, notas del catálogo de herramientas, mensajes de las sesiones).
+- **El juego de la Oficina** (`lib/office/`) no puede usar `tr` porque se copia al celular: sus textos van marcados con
+  «L» (``L`Me pongo con ${task}` ``; `tl(texto)` para uno que llega en una variable) y su inglés está en `EN` de
+  `engine.ts`; `test/lang.test.mjs` revisa que no falte ninguno.
+- Todavía en castellano: los textos que arma el motor (lo que necesita tu atención, notas del catálogo de
+  herramientas, mensajes de las sesiones).
 
 ## Integración con opensoma
 
-`lib/studio.ts` tipa `window.studio` (lo expone `desktop/preload.cjs`): terminales, celular, dictado, versión nueva
-del panel. El panel **siempre** tiene que funcionar sin opensoma (en el navegador, `window.studio` no existe): todo
+`lib/studio.ts` tipa `window.studio` (lo expone `desktop/preload.cjs`): terminales, celular, los pisos y la
+organización (las otras PCs), dictado, versión nueva del panel y el aviso de cambio de idioma. El panel **siempre** tiene que funcionar sin opensoma (en el navegador, `window.studio` no existe): todo
 uso va con `?.` y una alternativa.
 
 ## Agregar una pantalla (receta)
@@ -373,6 +378,7 @@ uso va con `?.` y una alternativa.
 | Variable | Efecto |
 |----------|--------|
 | `SKILLFORGE_DIST` | Compila en otra carpeta (`distDir`). Para pruebas: `.next-prueba` |
+| `OPENSOMA_STANDALONE` | Con `1`, `next build` deja en `<distDir>/standalone` el panel con solo los archivos de `node_modules` que usa al correr y un `server.js`. Lo prende `desktop/scripts/stage.cjs` al armar los instaladores |
 | `SKILLFORGE_SIN_TIPOS=1` | Compila sin revisar tipos (lo usa opensoma al actualizar; tarda la mitad) |
 | `SKILLFORGE_PROJECT_ROOT` | Proyecto que muestra el panel |
 | `SKILLFORGE_PACKS_ROOT` | Dónde están los packs portables (por defecto `<proyecto>/.opensoma/packs`) |

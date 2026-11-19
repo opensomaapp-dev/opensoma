@@ -158,7 +158,8 @@ qodercli login
 - `status` shows the account's email (it takes a few seconds).
 - `login` opens the browser: sign in with the other account.
 - opensoma remembers Qoder's account for **10 minutes** (so it does not wait every time): after you switch it, the new
-  email appears in Tools within that time at most, and then what was noted for the previous account is cleared.
+  email appears in Configuración → Herramientas de IA (Settings → AI tools) within that time at most, and then what was
+  noted for the previous account is cleared.
 
 ## Gemini CLI
 
@@ -189,14 +190,16 @@ the keychain's.
 opensoma remembers which tools ran **out of usage** (and until what time), **without a session** and how many credits
 they spent in the month. That data is **the account's**: when opensoma sees that the tool has another account (when it
 shows the tools or when it starts a session), it clears it on its own and the new account starts clean. For it to see
-it right away, open **Herramientas** (Tools) or opensoma's home screen: the new account's email appears there.
+it right away, open **Configuración → Herramientas de IA** or opensoma's home screen: the new account's email appears
+there. The home screen checks the tools again by itself when you come back to the opensoma window (it takes about 20
+seconds); if it did not change, click **Actualizar** (Refresh), above the list of tools.
 
 If it still shows as out of usage or without a session (for example, a tool that does not say which account it uses):
 
 | What you see in opensoma | What to do |
 |---|---|
 | Yellow warning **"<tool> sin uso hasta las HH:MM"** (out of usage until HH:MM; in the session or in Build team) | Click **Ya tengo uso** (I have usage again) next to that tool |
-| The tool shows as **sin sesión** (no session; Configuración → Bienvenida) | Click **Ya inicié sesión** (I signed in) |
+| The tool shows **Falta iniciar sesión** (Sign-in missing; Configuración → Herramientas de IA) | Click **Ya inicié sesión** (I signed in) |
 | The session got stopped or blocked | **Retomar** (Resume): when it resumes, opensoma tries again the tools that had lost their session |
 
 To check everything at once: in opensoma, **Sesiones → Nueva sesión → Revisar que esté todo listo** (Sessions → New

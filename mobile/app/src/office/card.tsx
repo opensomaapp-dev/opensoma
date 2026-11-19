@@ -8,21 +8,22 @@ import { COLUMN_COLOR, HOLO, HoloBox, HoloLabel, HoloModal, RobotImg, TONE_COLOR
 import { hour } from './board';
 import type { Avatars, OfficeSnap } from './types';
 import { Mazo, type Deck } from './cards';
+import { CambiarHerramienta } from './change-tool';
 
 /*
  * La ficha de un agente, como un holograma (la misma del panel): se abre al tocar un robot o su puesto. Su robot
  * grande flotando, qué está haciendo, con qué herramienta y modelo, en qué tarea, sus tareas (al tocar una se abre en
  * el pizarrón), su mazo de cartas (`cards.tsx`: clase, arma, poderes, objetos y logros), su historial y el botón Chat.
- * Solo muestra: el chat es lo único que le habla al agente.
+ * El chat le habla al agente; lo único que cambia de la sesión es su herramienta (`change-tool.tsx`).
  */
 
 const STATE: Record<ActorState, { label: string; color: string }> = {
-  work: { label: 'Trabajando', color: '#7cc4ff' },
-  idle: { label: 'Libre', color: 'rgba(190,240,250,0.75)' },
-  blocked: { label: 'Trabado: no pudo con su último paso', color: '#ff7a7a' },
-  sleep: { label: 'Sin cupo: espera que se renueve su plan', color: '#f6c945' },
-  door: { label: 'En tu puerta: espera tu aprobación', color: '#f6c945' },
-  party: { label: 'Festejando', color: '#8be0a4' },
+  work: { label: 'Trabajando', color: '#1d74d6' },
+  idle: { label: 'Libre', color: 'rgba(72,88,120,0.75)' },
+  blocked: { label: 'Trabado: no pudo con su último paso', color: '#d64545' },
+  sleep: { label: 'Sin cupo: espera que se renueve su plan', color: '#b7791f' },
+  door: { label: 'En tu puerta: espera tu aprobación', color: '#b7791f' },
+  party: { label: 'Festejando', color: '#1f9d57' },
 };
 
 type Actor = OfficeSnap['actors'][number];
@@ -44,9 +45,12 @@ export function Ficha({
   onLocate = null,
   decks = null,
   decksLoading = false,
+  runId = null,
 }: {
   snap: OfficeSnap;
   avatars: Avatars;
+  /** La sesión de verdad (`null`: la demo): con ella se le puede cambiar la herramienta al agente. */
+  runId?: string | null;
   /** El mazo de cada rol (`null`: todavía no llegó, o no se pudo leer). */
   decks?: Record<string, Deck> | null;
   decksLoading?: boolean;
@@ -64,7 +68,7 @@ export function Ficha({
   const actor = snap.actors.find((a) => a.key === actorKey) ?? null;
   return (
     <HoloModal visible={Boolean(actor)} onClose={onClose} icon="hardware-chip" title={actor?.key ?? ''} subtitle={actor && actor.key !== actor.role ? `Rol ${actor.role} · trabaja en paralelo` : 'Integrante del equipo'}>
-      {actor ? <Body snap={snap} avatars={avatars} actor={actor} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} deck={decks?.[actor.role] ?? null} decksLoading={decksLoading} /> : null}
+      {actor ? <Body snap={snap} avatars={avatars} actor={actor} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} deck={decks?.[actor.role] ?? null} decksLoading={decksLoading} runId={runId} onChanged={onClose} /> : null}
     </HoloModal>
   );
 }
@@ -79,10 +83,15 @@ function Body({
   onLocate,
   deck,
   decksLoading,
+  runId,
+  onChanged,
 }: {
   snap: OfficeSnap;
   avatars: Avatars;
   actor: Actor;
+  runId: string | null;
+  /** Le cambiaste la herramienta: se cierra la ficha para ver al robot ir al ascensor. */
+  onChanged: () => void;
   deck: Deck | null;
   decksLoading: boolean;
   onOpenTask: (id: string) => void;
@@ -101,7 +110,7 @@ function Body({
     <View style={{ flexDirection: 'row', gap: 18 }}>
       <View style={{ width: 170, alignItems: 'center', gap: 10 }}>
         <View style={{ width: 160, height: 160, alignItems: 'center', justifyContent: 'flex-end' }}>
-          <View style={{ position: 'absolute', bottom: 8, width: 110, height: 18, borderRadius: 60, backgroundColor: 'rgba(62,230,240,0.25)', shadowColor: HOLO.cyan, shadowOpacity: 0.9, shadowRadius: 14 }} />
+          <View style={{ position: 'absolute', bottom: 8, width: 110, height: 18, borderRadius: 60, backgroundColor: 'rgba(47,111,237,0.25)', shadowColor: HOLO.cyan, shadowOpacity: 0.9, shadowRadius: 14 }} />
           <Float>
             <RobotImg avatars={avatars} role={actor.role} size={140} />
           </Float>
@@ -112,7 +121,7 @@ function Body({
           disabled={!onChat}
           accessibilityRole="button"
           accessibilityLabel={onChat ? `Chatear con ${actor.role}` : 'En la demo no se puede chatear'}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(62,230,240,0.28)' : 'rgba(62,230,240,0.16)', paddingHorizontal: 18, paddingVertical: 9, opacity: onChat ? 1 : 0.4 })}>
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: pressed ? 'rgba(47,111,237,0.28)' : 'rgba(47,111,237,0.16)', paddingHorizontal: 18, paddingVertical: 9, opacity: onChat ? 1 : 0.4 })}>
           <Ionicons name="chatbubbles" size={16} color={HOLO.text} />
           <T style={{ color: HOLO.text, fontWeight: '800' }}>Chat</T>
         </Pressable>
@@ -122,16 +131,16 @@ function Body({
           <Pressable
             onPress={() => onLocate(actor.key)}
             accessibilityRole="button"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(62,230,240,0.16)' : 'transparent', paddingHorizontal: 14, paddingVertical: 8 })}>
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(47,111,237,0.16)' : 'transparent', paddingHorizontal: 14, paddingVertical: 8 })}>
             <Ionicons name="locate" size={15} color={HOLO.text} />
             <T style={{ color: HOLO.text, fontWeight: '700' }}>Ver en la oficina</T>
           </Pressable>
         ) : null}
         {/* Su consulta para vos, tu aprobación o la sesión frenada: se resuelve acá mismo (FR) */}
         {onFix && (actor.asking > 0 || actor.state === 'blocked' || actor.state === 'door' || snap.status !== 'running') ? (
-          <Pressable onPress={onFix} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: '#f6c945', backgroundColor: 'rgba(246,201,69,0.16)', paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Ionicons name="help-circle" size={15} color="#ffe9a8" />
-            <T style={{ color: '#ffe9a8', fontWeight: '800', fontSize: 13 }}>{actor.asking > 0 ? 'Responder su consulta' : actor.state === 'door' ? 'Aprobar' : 'Cómo seguir'}</T>
+          <Pressable onPress={onFix} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 8, borderWidth: 1, borderColor: '#b7791f', backgroundColor: 'rgba(183,121,31,0.16)', paddingHorizontal: 14, paddingVertical: 8 }}>
+            <Ionicons name="help-circle" size={15} color="#8a5a0b" />
+            <T style={{ color: '#8a5a0b', fontWeight: '800', fontSize: 13 }}>{actor.asking > 0 ? 'Responder su consulta' : actor.state === 'door' ? 'Aprobar' : 'Cómo seguir'}</T>
           </Pressable>
         ) : null}
       </View>
@@ -147,6 +156,7 @@ function Body({
               <Ionicons name="hardware-chip" size={13} color={model ? HOLO.text : HOLO.muted} />
               <T style={{ color: model ? HOLO.text : HOLO.muted, fontSize: 13, flexShrink: 1 }}>{model ?? 'la herramienta no informa el modelo'}</T>
             </View>
+            {runId ? <CambiarHerramienta key={`${actor.role}:${tool ?? ''}`} runId={runId} role={actor.role} tool={tool} model={model} onChanged={onChanged} /> : null}
           </Stat>
           <Stat label="Tarea ahora">
             {actor.task ? (
@@ -168,7 +178,7 @@ function Body({
             </T>
           </Stat>
           <Stat label="Consultas para vos">
-            <T style={{ color: actor.asking > 0 ? '#f6c945' : HOLO.text }}>{actor.asking > 0 ? (actor.asking === 1 ? '1 sin responder' : `${actor.asking} sin responder`) : 'Ninguna'}</T>
+            <T style={{ color: actor.asking > 0 ? '#b7791f' : HOLO.text }}>{actor.asking > 0 ? (actor.asking === 1 ? '1 sin responder' : `${actor.asking} sin responder`) : 'Ninguna'}</T>
           </Stat>
         </View>
         <Mazo role={actor.role} deck={deck} tool={tool} model={model} logros={snap.achievements.filter((a) => a.role === actor.role)} loading={decksLoading} />

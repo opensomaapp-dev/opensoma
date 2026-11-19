@@ -12,8 +12,8 @@ aparte ([guía 15](../guia/15-instalar-en-linux.md), paso 4).
 Es la misma configuración que el [instalador de Windows](instalador-windows.md) (`desktop/package.json`, sección
 `build`), con los destinos de Linux.
 
-> **Estado:** la configuración está lista, pero el primer armado en Linux todavía no se probó. La primera vez,
-> seguí también la sección 6 (probarlo) y anotá lo que falle.
+> **Estado:** el `.deb` ya se armó, se instaló en Ubuntu y abre proyectos. Si algo falla, anotalo en la sección 7
+> (problemas frecuentes).
 
 ## 1. Se arma en Linux
 
@@ -110,14 +110,6 @@ La primera vez tarda varios minutos. Repetilo después de cada paso 3 por si cam
 ### Paso 5 — Armar
 
 ```bash
-cd ~/opensoma
-```
-
-```bash
-npm run build:panel
-```
-
-```bash
 cd ~/opensoma/desktop
 ```
 
@@ -130,14 +122,14 @@ Qué hace `npm run dist:linux`: sección 5, punto 2.
 ### Paso 6 — Llevar los instaladores a Windows
 
 ```bash
-mkdir -p /mnt/d/Workspaces/instaladores-linux
+mkdir -p /mnt/d/instaladores-linux
 ```
 
 ```bash
-cp ~/opensoma/desktop/dist/*.deb ~/opensoma/desktop/dist/*.AppImage /mnt/d/Workspaces/instaladores-linux/
+cp ~/opensoma/desktop/dist/*.deb ~/opensoma/desktop/dist/*.AppImage /mnt/d/instaladores-linux/
 ```
 
-Quedan en `D:\Workspaces\instaladores-linux`, listos para copiar a la PC con Ubuntu. Van **fuera** de
+Quedan en `D:\instaladores-linux`, listos para copiar a la PC con Ubuntu. Van **fuera** de
 `D:\Workspaces\opensoma` a propósito: el armado del instalador de Windows vuelve a crear `desktop\dist`.
 
 ### Paso 7 — Una prueba rápida sin otra PC (opcional)
@@ -207,17 +199,7 @@ versión nueva, subilo ahí antes de armar.
 
 ## 5. Armar los instaladores
 
-1. Compilar el panel (en esta PC no hay un opensoma abierto usando `.next`):
-
-   ```bash
-   cd ~/opensoma
-   ```
-
-   ```bash
-   npm run build:panel
-   ```
-
-2. Armar:
+Un solo paso (compila el panel solo, en `panel/.next-instalador`):
 
    ```bash
    cd ~/opensoma/desktop
@@ -228,7 +210,8 @@ versión nueva, subilo ahí antes de armar.
    ```
 
    `npm run dist:linux` hace tres cosas:
-   - `scripts/stage.cjs` prepara `desktop/build/opensoma` (con `engine/` y `panel/` adentro, como en el repositorio): el
+   - `scripts/stage.cjs` compila el panel en modo «standalone» (solo los archivos de `node_modules` que usa al
+     correr), arranca ese panel para probar que cada pantalla responde, y prepara `desktop/build/opensoma` (con `engine/` y `panel/` adentro, como en el repositorio): el
      motor y el panel compilado, cada uno solo con sus
      dependencias de producción (las de Linux, porque se instalan en esta PC);
    - recompila `node-pty` para Electron (`-c.npmRebuild=true`);
@@ -287,11 +270,11 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
 | El `.AppImage` no abre y habla de *sandbox* (Ubuntu 24.04) | Ubuntu limita los sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrilo con `--no-sandbox` para probar |
 | Armaste desde WSL sobre `/mnt/d/…` (o `/mnt/c/…`) y el opensoma de Windows dejó de abrir terminales | Se recompiló `node-pty` para Linux en la carpeta de Windows: en Windows, `npm install` en `desktop` de nuevo, y armá desde la copia de `~/opensoma` (sección 1.1, paso 3) |
 | `wsl --install` dice que falta la virtualización | Hay que activarla en la BIOS de la PC (suele llamarse *Intel VT-x* o *AMD-V / SVM*) y volver a correr el comando |
+| Instalé el `.deb` y es la versión anterior | El armado se cortó y copiaste un instalador viejo que había quedado en `desktop/dist`. Ahora el armado borra los anteriores al empezar: si no hay un `.deb` nuevo, mirá el error en la terminal. (Pasaba que la prueba del final dejaba el armado «Stopped», sin error; ya está corregido) |
 | En WSL, `npm run dist:linux` tarda mucho o se queda sin memoria | WSL usa por defecto la mitad de la memoria de la PC: cerrá programas pesados de Windows mientras arma |
 
 ## 8. Pendiente
 
-- **El primer armado y la prueba en Ubuntu** (sección 6).
 - **Firma y repositorio de paquetes:** hoy el `.deb` se reparte como archivo; no hay un repositorio `apt`.
 - **ARM (arm64):** solo x64 por ahora.
 - **Actualizaciones automáticas:** todavía no; se instala la versión nueva encima.

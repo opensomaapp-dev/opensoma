@@ -10,7 +10,10 @@
  */
 
 @layer base {
-  :root {
+  /* (`.oficina-dia`: las ventanas de la Oficina, que son parte de una escena de día: van con los colores claros
+     aunque el panel esté en modo oscuro) */
+  :root,
+  .oficina-dia {
     /* Superficies — capas bien separadas (canvas ≠ panel) */
     --canvas: #e4e8ec;
     --surface: #ffffff;

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Clock, Cpu, ExternalLink, FileText, ListChecks, Plus, RotateCcw, ShieldCheck, Star } from "lucide-react";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { OfficeWorld } from "@/lib/office/engine";
-import { RobotAvatar } from "./RobotAvatar";
+import { AgentAvatar } from "./AgentAvatar";
 import { Logros } from "./Cards";
 import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
 import { compact, duration, levelResult, type OfficeStats } from "@/lib/office/stats";
@@ -18,7 +18,7 @@ import { tr } from "@/i18n/text";
  * una; los botones llevan al informe final, a la sesión o a una nueva.
  */
 
-const GOLD = "#f6c945";
+const GOLD = "#b7791f";
 const STARS_TEXT = { 3: tr("Todo hecho a la primera"), 2: tr("Todo hecho, con algunas correcciones"), 1: tr("Quedaron tareas trabadas o salteadas") } as const;
 
 export function FinNivel({
@@ -64,8 +64,8 @@ function Contenido({
 }) {
   const r = levelResult(world, stats);
   const roles = [...new Set(world.actors.map((a) => a.role))];
-  const btn = "inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold transition-shadow hover:shadow-[0_0_18px_rgba(62,230,240,.45)]";
-  const btnStyle = { background: "rgba(62,230,240,0.16)", border: `1px solid ${HOLO.line}`, color: HOLO.text };
+  const btn = "inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold transition-shadow hover:shadow-[0_0_18px_rgba(47, 111, 237,.45)]";
+  const btnStyle = { background: "rgba(47, 111, 237,0.16)", border: `1px solid ${HOLO.line}`, color: HOLO.text };
 
   return (
     <div className="oficina-holo-scroll relative min-h-0 flex-1 overflow-y-auto">
@@ -96,7 +96,7 @@ function Contenido({
                   className="oficina-fin-star"
                   style={{
                     animationDelay: `${250 + i * 220}ms`,
-                    color: on ? GOLD : "rgba(190,240,250,0.25)",
+                    color: on ? GOLD : "rgba(72, 88, 120,0.25)",
                     fill: on ? GOLD : "transparent",
                     filter: on ? `drop-shadow(0 0 10px ${GOLD}aa)` : "none",
                   }}
@@ -113,7 +113,7 @@ function Contenido({
         <div className="flex flex-wrap justify-center gap-1">
           {roles.map((role, i) => (
             <div key={role} className="oficina-fin-jump" style={{ animationDelay: `${i * 120}ms` }} title={role}>
-              <RobotAvatar world={world} role={role} size={40} active />
+              <AgentAvatar world={world} role={role} size={40} active />
             </div>
           ))}
         </div>
@@ -136,7 +136,7 @@ function Contenido({
           </Tile>
           {r.mvp && (
             <div className="flex items-center gap-3 rounded-md p-3" style={{ ...HOLO_BOX, border: `1px solid ${GOLD}66`, boxShadow: `0 0 14px ${GOLD}22` }}>
-              <RobotAvatar world={world} role={r.mvp.role} size={44} active />
+              <AgentAvatar world={world} role={r.mvp.role} size={44} active />
               <div className="min-w-0">
                 <dt className="text-meta" style={{ color: GOLD }}>
                   {tr("Quien más trabajó")}
@@ -159,7 +159,7 @@ function Contenido({
               type="button"
               onClick={onReport}
               className={btn}
-              style={{ background: "rgba(246,201,69,0.16)", border: `1px solid ${GOLD}`, color: "#ffe9a8" }}
+              style={{ background: "rgba(183, 121, 31,0.16)", border: `1px solid ${GOLD}`, color: "#8a5a0b" }}
             >
               <FileText size={15} aria-hidden /> {tr("Leer el informe final")}
             </button>

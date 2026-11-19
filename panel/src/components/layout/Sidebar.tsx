@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Boxes, Brain, Building2, ChartNoAxesGantt, Code2, FileText, LayoutDashboard, MessagesSquare, PanelLeft, Play, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Activity, Boxes, Brain, Building2, ChartNoAxesGantt, Code2, FileText, Layers, LayoutDashboard, MessagesSquare, PanelLeft, Play, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { usePreferences } from "./preferences-provider";
@@ -28,6 +28,8 @@ const GROUPS: { title: "work" | "teams" | null; items: Item[] }[] = [
       { href: "/chat", key: "chat", icon: MessagesSquare, match: (p) => under(p, "/chat") },
       { href: "/observability", key: "observability", icon: Activity, match: (p) => under(p, "/observability") },
       { href: "/office", key: "office", icon: Building2, match: (p) => under(p, "/office") },
+      // Este proyecto en todas las PCs de la cuenta
+      { href: "/floors", key: "floors", icon: Layers, match: (p) => under(p, "/floors") },
     ],
   },
   {

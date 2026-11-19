@@ -15,7 +15,7 @@ import type { Avatars, OfficeSnap } from './types';
  * a una sesión nueva o a la sesión.
  */
 
-const GOLD = '#f6c945';
+const GOLD = '#b7791f';
 const STARS_TEXT = { 3: 'Todo hecho a la primera', 2: 'Todo hecho, con algunas correcciones', 1: 'Quedaron tareas trabadas o salteadas' } as const;
 
 export function FinNivel({
@@ -146,7 +146,7 @@ function Tile({ icon, label, value, text, suffix = '', children }: { icon: keyof
 }
 
 function Btn({ icon, label, onPress, gold, plain }: { icon?: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; gold?: boolean; plain?: boolean }) {
-  const color = gold ? '#ffe9a8' : HOLO.text;
+  const color = gold ? '#8a5a0b' : HOLO.text;
   return (
     <Pressable
       onPress={onPress}
@@ -158,7 +158,7 @@ function Btn({ icon, label, onPress, gold, plain }: { icon?: keyof typeof Ionico
         borderRadius: 8,
         borderWidth: 1,
         borderColor: gold ? GOLD : HOLO.line,
-        backgroundColor: pressed ? 'rgba(62,230,240,0.28)' : plain ? 'transparent' : gold ? 'rgba(246,201,69,0.16)' : 'rgba(62,230,240,0.16)',
+        backgroundColor: pressed ? 'rgba(47,111,237,0.28)' : plain ? 'transparent' : gold ? 'rgba(183,121,31,0.16)' : 'rgba(47,111,237,0.16)',
         paddingHorizontal: 14,
         paddingVertical: 8,
       })}>
@@ -178,7 +178,7 @@ function StarIn({ index, on, size }: { index: number; on: boolean; size: number 
   const anim = useAnimatedStyle(() => ({ opacity: Math.min(1, s.value * 1.5), transform: [{ scale: s.value }, { rotate: `${(1 - s.value) * -40}deg` }] }));
   return (
     <Animated.View style={[anim, on ? { shadowColor: GOLD, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null]}>
-      <Ionicons name={on ? 'star' : 'star-outline'} size={size} color={on ? GOLD : 'rgba(190,240,250,0.25)'} />
+      <Ionicons name={on ? 'star' : 'star-outline'} size={size} color={on ? GOLD : 'rgba(72,88,120,0.25)'} />
     </Animated.View>
   );
 }
