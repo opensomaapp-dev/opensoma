@@ -62,13 +62,23 @@ export function HoloFrame({
       className={cn("oficina-holo oficina-dia relative flex flex-col overflow-hidden rounded-2xl", className)}
       style={{
         color: HOLO.text,
-        border: "1px solid rgba(47, 111, 237, 0.26)",
-        background: glass ? "linear-gradient(165deg, rgba(255, 255, 255, 0.86), rgba(240, 245, 252, 0.82))" : "linear-gradient(165deg, rgba(255, 255, 255, 0.97), rgba(243, 247, 253, 0.97) 60%, rgba(236, 242, 252, 0.97))",
-        boxShadow: "0 28px 70px rgba(30, 50, 100, 0.28), 0 4px 14px rgba(30, 50, 100, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
-        backdropFilter: glass ? "blur(6px)" : "blur(16px) saturate(1.2)",
+        // Translúcidas, como una hoja de luz: se ve la oficina detrás (más en la consola de un agente), con el borde
+        // encendido en azul y su resplandor. El texto lleva un halo blanco para leerse sobre lo que haya detrás
+        border: glass ? "1px solid rgba(47, 111, 237, 0.6)" : "1px solid rgba(47, 111, 237, 0.4)",
+        background: glass
+          ? "linear-gradient(165deg, rgba(255, 255, 255, 0.5), rgba(226, 238, 255, 0.4) 55%, rgba(236, 232, 255, 0.46))"
+          : "linear-gradient(165deg, rgba(255, 255, 255, 0.84), rgba(238, 245, 255, 0.78) 60%, rgba(240, 236, 255, 0.82))",
+        boxShadow: glass
+          ? "0 0 26px rgba(47, 111, 237, 0.35), 0 12px 34px rgba(30, 50, 100, 0.2), inset 0 0 30px rgba(120, 170, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9)"
+          : "0 0 34px rgba(47, 111, 237, 0.22), 0 28px 70px rgba(30, 50, 100, 0.26), inset 0 0 44px rgba(120, 170, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
+        backdropFilter: glass ? "blur(5px) saturate(1.35)" : "blur(14px) saturate(1.3)",
+        textShadow: "0 0 6px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 0.9)",
       }}
     >
       <style>{CSS}</style>
+      {/* Lo holográfico: líneas de barrido muy finas y una franja de luz que baja */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-10" style={{ background: "repeating-linear-gradient(0deg, rgba(47, 111, 237, 0.05) 0 1px, transparent 1px 3px)" }} />
+      <div aria-hidden className="oficina-holo-sweep pointer-events-none absolute inset-x-0 top-0 z-10 h-24" style={{ background: "linear-gradient(180deg, transparent, rgba(120, 175, 255, 0.16), transparent)" }} />
       {/* La franja de color de arriba, y un velo azulado apenas marcado que baja desde ella */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]" style={{ background: "linear-gradient(90deg, #2f6fed, #5aa2ff 55%, #8a5cf0)" }} />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-28" style={{ background: "linear-gradient(180deg, rgba(47, 111, 237, 0.07), transparent)" }} />

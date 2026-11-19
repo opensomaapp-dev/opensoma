@@ -17,7 +17,7 @@ export const HOLO = {
   tint: 'rgba(47,111,237,0.05)',
   text: '#1c2540',
   muted: 'rgba(72,88,120,0.92)',
-  glass: 'rgba(255,255,255,0.97)',
+  glass: 'rgba(246,250,255,0.9)',
   cyan: '#2f6fed',
 } as const;
 
