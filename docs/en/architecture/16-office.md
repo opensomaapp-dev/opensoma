@@ -266,6 +266,11 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
   `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
   `mobile/app/src/office/holo.tsx`).
+- **Your door** (where You comes in) is a modern office door, drawn with code in `drawWallItem`: glass, sliding, with
+  a slim dark-aluminium frame, a fixed pane beside it, the bar to open it and a card reader on the wall (green with
+  the door open, pulsing amber if someone is waiting for your approval). It is sized to a person (it does not take the
+  whole height of the wall nor its whole stretch); when it opens, the leaf slides behind the fixed pane and the
+  corridor shows.
 - **The elevator** is an elevator door in the back wall, drawn with code (so its leaves can move): `drawLiftCabin`
   (the cabin, which goes behind whoever travels, and the light it throws on the floor) and `drawLiftDoor` (the two
   steel leaves, the frame, the indicator and the button panel, which go in front only when someone is inside). The

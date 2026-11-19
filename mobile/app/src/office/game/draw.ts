@@ -1211,19 +1211,74 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
       if (art && opening > 0) drawDoorOpening(ctx, art, area, opening, t);
     } else if (LIGHT) {
       if (it.kind === "door") {
-        // Una puerta de madera clara con su marco; abierta, se ve el pasillo
-        ctx.fillStyle = "#b9c4d4";
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#3a4a66";
-        ctx.fillRect(3, 3, w - 6, h - 3);
-        const leaf = (w - 6) * (1 - opening * 0.82);
-        ctx.fillStyle = "#d9b98c";
-        ctx.fillRect(3, 3, leaf, h - 3);
-        ctx.fillStyle = "#c7a577";
-        ctx.fillRect(3 + leaf * 0.12, 8, leaf * 0.76, (h - 16) * 0.42);
-        ctx.fillRect(3 + leaf * 0.12, 12 + (h - 16) * 0.46, leaf * 0.76, (h - 16) * 0.46);
-        ctx.fillStyle = "#6b7890";
-        ctx.fillRect(3 + leaf * 0.84, h * 0.52, Math.max(1, leaf * 0.06), 4);
+        // Una puerta de oficina moderna, a la medida de una persona: de vidrio, corrediza, con su marco fino de
+        // aluminio oscuro, un paño fijo al lado, la barra para abrirla y el lector de tarjetas en la pared. Va
+        // apoyada en el piso y no ocupa todo el alto de la pared; abierta, la hoja se corre detrás del paño fijo y
+        // se ve el pasillo
+        const dh = Math.min(h, 51);
+        const top = h - dh;
+        const side = 13;
+        const leafW = 22;
+        const x0 = Math.round((w - side - leafW) / 2);
+        const F = 1.4;
+        // El pasillo, detrás del vidrio: más oscuro hacia el fondo, con la luz del techo
+        const hall = ctx.createLinearGradient(0, top, 0, h);
+        hall.addColorStop(0, "#8fa0ba");
+        hall.addColorStop(0.55, "#b9c6d8");
+        hall.addColorStop(1, "#d6deea");
+        ctx.fillStyle = hall;
+        ctx.fillRect(x0, top, side + leafW, dh);
+        ctx.fillStyle = "#fff4cf";
+        ctx.fillRect(x0 + 3, top + 4, side + leafW - 6, 1.6);
+        const glass = (x: number, gw: number) => {
+          const g = ctx.createLinearGradient(x, top, x + gw, h);
+          g.addColorStop(0, "rgba(214, 234, 255, 0.92)");
+          g.addColorStop(0.45, "rgba(170, 206, 244, 0.86)");
+          g.addColorStop(1, "rgba(198, 224, 250, 0.9)");
+          ctx.fillStyle = g;
+          ctx.fillRect(x, top + F, gw, dh - F);
+          // La franja esmerilada a media altura y un reflejo en diagonal
+          ctx.fillStyle = "rgba(255, 255, 255, 0.62)";
+          ctx.fillRect(x, top + dh * 0.42, gw, dh * 0.2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+          ctx.fillRect(x + gw * 0.18, top + F + 1, 1.4, dh * 0.34);
+        };
+        // El paño fijo, a la izquierda
+        glass(x0 + F, side - F);
+        // La hoja: se corre hacia la izquierda, detrás del paño fijo
+        const lx = x0 + side - (leafW - 2) * opening;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x0, top, side + leafW, dh);
+        ctx.clip();
+        glass(lx, leafW - F);
+        ctx.fillStyle = "#2b3344";
+        ctx.fillRect(lx, top + F, F, dh - F);
+        ctx.fillRect(lx + leafW - F - F, top + F, F, dh - F);
+        ctx.fillRect(lx, h - 2.2, leafW - F, 2.2);
+        // (la barra para abrirla)
+        ctx.fillStyle = "#e9eef5";
+        ctx.fillRect(lx + leafW - 6.2, top + dh * 0.34, 1.5, dh * 0.34);
+        ctx.fillStyle = "#8c98ac";
+        ctx.fillRect(lx + leafW - 6.2, top + dh * 0.34, 1.5, 1);
+        ctx.fillRect(lx + leafW - 6.2, top + dh * 0.68 - 1, 1.5, 1);
+        ctx.restore();
+        // El marco: los parantes, el dintel (con el riel) y el parante entre el paño y la hoja
+        ctx.fillStyle = "#2b3344";
+        ctx.fillRect(x0, top, F, dh);
+        ctx.fillRect(x0 + side + leafW - F, top, F, dh);
+        ctx.fillRect(x0 + side - F / 2, top, F, dh);
+        ctx.fillRect(x0 - 1, top - 2.4, side + leafW + 2, 3.6);
+        ctx.fillStyle = "#566179";
+        ctx.fillRect(x0 - 1, top - 2.4, side + leafW + 2, 0.9);
+        // El lector de tarjetas: verde con la puerta abierta, ámbar si alguien espera tu aprobación
+        const rx = x0 + side + leafW + 3.5;
+        ctx.fillStyle = "#3a4458";
+        ctx.fillRect(rx, h - 30, 3.6, 6.4);
+        ctx.fillStyle = blink ? (Math.floor(t / 400) % 2 ? "#f6c945" : "#7a6420") : opening > 0.05 ? "#4ade80" : "#7d8aa3";
+        ctx.fillRect(rx + 1.1, h - 28.8, 1.4, 1.4);
+        // (lo de encima —el aviso que late— va sobre la puerta, no sobre todo el tramo de pared)
+        area = { x: x0 - 1, y: top - 2.4, w: side + leafW + 2, h: dh + 2.4 };
       } else if (it.kind === "window") {
         // El marco blanco; el cielo de esta hora lo pone `drawSky`, y los parantes van encima (más abajo)
         ctx.fillStyle = "#ffffff";

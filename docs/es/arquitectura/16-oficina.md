@@ -258,6 +258,11 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
   `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
   `mobile/app/src/office/holo.tsx`).
+- **Tu puerta** (por donde entra Vos) es una puerta de oficina moderna, dibujada con código en `drawWallItem`: de
+  vidrio, corrediza, con marco fino de aluminio oscuro, un paño fijo al lado, la barra para abrirla y un lector de
+  tarjetas en la pared (verde con la puerta abierta, ámbar latiendo si alguien espera tu aprobación). Va a la medida
+  de una persona (no ocupa todo el alto de la pared ni todo su tramo); al abrirse, la hoja se corre detrás del paño
+  fijo y se ve el pasillo.
 - **El ascensor** es una puerta de ascensor en la pared del fondo, dibujada con código (para poder mover sus hojas):
   `drawLiftCabin` (la cabina, que va detrás de quien viaja, y la luz que tira sobre el piso) y `drawLiftDoor` (las dos
   hojas de acero, el marco, el indicador y la botonera, que van por delante solo cuando hay alguien adentro). El viaje
