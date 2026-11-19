@@ -266,6 +266,24 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
   `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
   `mobile/app/src/office/holo.tsx`).
+- **The meeting room** goes to the right of the workstations (`meetingRoomOf` in `engine.ts`: its rug, the long
+  table, six chairs, the presentation screen and where You stands; the strip is `MEETING_STRIP` tiles wide, which is
+  why the room of a team of seven is now 27 wide and the building widened the same). What needs the person is settled
+  there:
+  - **An agent's question** (`person_question`): instead of leaving it at your door and going back to its desk, it
+    goes to sit in the room (`sitInMeeting`: `a.meeting` is its seat) and You comes in and stands by the screen
+    (`bossHome` returns that spot while `meetingOn`). With your answer (`person_answer`), You hands it over and the
+    agent gets up and goes back to work (`leaveMeeting`). If there is no seat or it cannot walk, it all works as before.
+  - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
+    while there is an unanswered request from another office to this one (`project.board.requests`), their You —in a
+    jacket of their office's colour, with their name— comes in through your door and sits down; You sets up the
+    meeting with the agents concerned (`roles`; today the request does not say which, so the team lead goes). When it
+    is answered, the visitor leaves through the door and everyone goes back to work. The demo has a made-up visit a
+    few seconds in.
+  The drawing (`draw.ts`): the rug on the floor, the table in stretches (those at the back stay behind and those at
+  the front, in front), a chair per seat (`silla-sala-*`; the front one, seen from behind, goes after whoever sits),
+  those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the
+  visitor (`drawVisit`). The pieces come from `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
 - **The sitting corner** (the sofa, the coffee machine and the table with its chairs and the order's cubes) goes to
   the left of the workstations, against the wall, next to the bookshelf: the workstations start at the seventh tile
   (`X0` in `engine.ts`) and to their right only the aisle to your door remains. The room is the same size as before.

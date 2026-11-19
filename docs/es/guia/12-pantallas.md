@@ -297,6 +297,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   oficina y el minimapa; con **Varias oficinas**, un edificio con dos oficinas por piso (en cada una se ve su equipo) y
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
+- **La sala de reuniones** (a la derecha de los puestos): cuando un agente te hace una consulta, va a sentarse ahí y
+  Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su
+  Vos entra por tu puerta, se sienta, y el tuyo arma la reunión con quien lidera tu equipo hasta que le respondés.
 - **La oficina y su equipo**: la Oficina es una oficina de día, con escritorios y **personas** (y el edificio de varias oficinas, igual: de día, y cada oficina con su cocina). Arriba está
   **Vestir al equipo**: elegís el género, la ropa de arriba y de abajo, el peinado y los colores de la piel, el pelo,
   la ropa y el calzado de cada agente, y lo ves caminando mientras probás. Queda guardado en el proyecto (lo ves igual

@@ -39,7 +39,7 @@ import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
-import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone } from "@/lib/office/engine";
+import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit } from "@/lib/office/engine";
 import { focusOn } from "@/lib/office/camera";
 import { tr, intlLocale } from "@/i18n/text";
 
@@ -300,6 +300,22 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     const roles = demoDecks ?? cardsQ.data?.roles;
     setCards(deckWorld, roles ? Object.fromEntries(Object.entries(roles).map(([id, r]) => [id, { skills: r.skills.map((s) => ({ id: s.id, name: s.name })), mcp: r.mcp.map((m) => ({ id: m.id, name: m.title })) }])) : null);
   }, [deckWorld, cardsQ.data, demoDecks]);
+
+  // La visita de otra oficina (`setVisit`): mientras haya un pedido de otra oficina para esta sin responder, su Vos
+  // está en la sala de reuniones con el tuyo y quien lidera el equipo; al responderlo, se va. En la demo, una visita
+  // inventada a los pocos segundos, para que se vea
+  const visitFrom = effective === "demo" || piso ? null : ((project.board?.requests ?? []).find((r) => r.status !== "answered" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ?? null);
+  const visitKey = visitFrom?.id ?? "";
+  const visitFloor = visitFrom?.from.floor ?? "";
+  useEffect(() => {
+    if (!world) return;
+    if (effective === "demo") {
+      const id = window.setInterval(() => setVisit(world, world.t > 22000 && world.t < 52000 ? { key: "demo", from: "Frontend", hue: 0 } : null), 500);
+      return () => window.clearInterval(id);
+    }
+    if (piso) return;
+    setVisit(world, visitKey ? { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor) } : null);
+  }, [world, effective, piso, visitKey, visitFloor]);
 
   // Observabilidad de la sesión para las pantallas de la pared (la misma lectura que la pantalla de la sesión, cada
   // 15 s); en la demo, números inventados a partir de lo que pasa en la oficina

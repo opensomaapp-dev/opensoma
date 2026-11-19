@@ -258,6 +258,23 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
   `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
   `mobile/app/src/office/holo.tsx`).
+- **La sala de reuniones** va a la derecha de los puestos (`meetingRoomOf` en `engine.ts`: su alfombra, la mesa larga,
+  seis sillas, la pantalla de la presentación y dónde se para Vos; la franja mide `MEETING_STRIP` baldosas, por eso la
+  sala del equipo de siete pasó a 27 de ancho y el edificio se ensanchó igual). Ahí se resuelve lo que necesita a la
+  persona:
+  - **Una consulta de un agente** (`person_question`): en vez de dejarla en tu puerta y volver a su puesto, va a
+    sentarse a la sala (`sitInMeeting`: `a.meeting` es su asiento) y Vos entra y se para junto a la pantalla
+    (`bossHome` devuelve ese lugar mientras `meetingOn`). Con tu respuesta (`person_answer`), Vos se la da y el agente
+    se levanta y vuelve a lo suyo (`leaveMeeting`). Si no hay lugar o no puede caminar, todo sigue como antes.
+  - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
+    `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
+    —de saco del color de su oficina, con su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
+    agentes que tienen que ver (`roles`; hoy el pedido no dice cuáles, así que va quien lidera). Al responderlo, la
+    visita se va por la puerta y cada uno vuelve a lo suyo. En la demo hay una visita inventada a los pocos segundos.
+  El dibujo (`draw.ts`): la alfombra en el piso, la mesa por tramos (los del fondo quedan detrás y los de adelante,
+  delante), una silla por asiento (`silla-sala-*`; la de adelante, de espaldas, va después de quien se sienta), los
+  sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la visita (`drawVisit`).
+  Las piezas salen de `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
 - **El rincón de estar** (el sillón, la máquina de café y la mesa con sus sillas y los cubos de la orden) va a la
   izquierda de los puestos, contra la pared, al lado de la biblioteca: los puestos arrancan en la séptima baldosa (`X0`
   en `engine.ts`) y a su derecha queda solo el pasillo hasta tu puerta. La sala mide lo mismo que antes.

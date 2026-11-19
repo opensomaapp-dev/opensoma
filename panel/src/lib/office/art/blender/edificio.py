@@ -61,7 +61,7 @@ VIOLETA = (0.62, 0.36, 1.0)
 # La sala de la Oficina para un equipo de hasta 7 agentes mide 20 × 17 baldosas (`world.room`), y sus paredes, 80
 # píxeles. En el edificio va a la mitad: cada ala de un piso mide lo que esa sala.
 # (en la oficina clara la sala trae su cocina adelante: 8,5 baldosas más de fondo, `KITCHEN_DEPTH` en `engine.ts`)
-SALA = (20, 25.5 if CLARA else 17, 0.5)  # baldosas a lo largo de X, a lo largo de Y, y a qué escala se dibuja
+SALA = (27 if CLARA else 20, 25.5 if CLARA else 17, 0.5)  # baldosas a lo largo de X, a lo largo de Y, y a qué escala se dibuja
 ALA = SALA[0] * SALA[2]  # lo que mide un ala a lo largo de X
 # Entre las dos alas, el hall: ahí paran los ascensores y por ahí va cada persona a su oficina
 HALL = 4.6
@@ -99,7 +99,7 @@ MASTILES = [(-ANCHO / 2 + 0.8, FONDO / 2 - 0.8, 1.6), (ANCHO / 2 - 0.8, -FONDO /
 # cubos con esto (`frontSpot`).
 FRENTES = {"x": -ANCHO / 2 + 0.75, "y": -FONDO / 2 - 1.25, "dx": 0.96, "dy": -1.21, "columnas": 9, "filas": 3, "alto": 0.06}
 
-VISTA = 37.0 if CLARA else 31.0  # unidades que entran en el cuadro
+VISTA = 43.0 if CLARA else 31.0  # unidades que entran en el cuadro
 
 # El color de día de cada color del modelo (el de noche → el de la oficina clara). Lo que no está acá queda igual.
 CLAROS = {

@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, kitchenAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, meetingOn, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
@@ -297,6 +297,38 @@ function chatDots(ctx: Ctx, x: number, y: number, t: number) {
 }
 
 /** El piso de la cocina: tablas de madera clara, con su borde donde empieza. */
+/** La alfombra de la sala de reuniones: un paño azulado con su borde, que marca el lugar sobre el piso de la oficina. */
+function drawMeetingFloor(ctx: Ctx, world: OfficeWorld) {
+  const b = meetingRoomOf(world).box;
+  const quad = (m: number) => [iso(b.x + m, b.y + m), iso(b.x + b.w - m, b.y + m), iso(b.x + b.w - m, b.y + b.h - m), iso(b.x + m, b.y + b.h - m)];
+  const fill = (pts: Pt[], color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fill();
+  };
+  fill(quad(0), "#b9cdf0");
+  fill(quad(0.12), "#d6e2f7");
+  fill(quad(0.3), "#c9d9f4");
+}
+
+/** La visita de otra oficina (`world.visit`): camina a su asiento, se sienta de frente y, al irse, sale por la puerta. */
+function drawVisit(ctx: Ctx, light: LightArt, world: OfficeWorld, t: number) {
+  const v = world.visit;
+  if (!v) return;
+  const p = iso(v.x, v.y);
+  softShadow(ctx, p.x, p.y, 8, 4);
+  let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
+  if (v.path.length) {
+    const sx = v.dir.x - v.dir.y;
+    const back = v.dir.x + v.dir.y < 0;
+    f = { row: back ? 4 : 3, col: Math.floor(v.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
+  } else if (v.stage === "seated" && light.atlas.personas.filas.includes(12)) f = { row: 12, col: Math.floor(t / 700) % 4, flip: false };
+  // (otro saco y otro pelo que tu Vos, para que no parezcan la misma persona)
+  person(ctx, light, { ...vosLook(v.hue), hair: "melena", hairColor: "#6b4226", body: "b", skin: "#d9a37c" }, f, p.x, p.y);
+}
+
 function drawKitchenFloor(ctx: Ctx, gx: number, y0: number, gy: number) {
   const a = iso(0, y0);
   const b = iso(gx, y0);
@@ -680,6 +712,7 @@ export function drawOffice(
   drawFloor(ctx, gx, gy);
   const kitchen = light ? (world.kitchen ?? null) : null;
   if (kitchen) drawKitchenFloor(ctx, gx, kitchen.y0, gy);
+  if (light) drawMeetingFloor(ctx, world);
   drawZones(ctx, world, t);
   drawWalls(ctx, art, gx, gy);
   for (const it of world.room.wall) drawWallItem(ctx, art, world, it, t, opts.compact, opts.stats ?? null);
@@ -727,6 +760,8 @@ export function drawOffice(
   });
   for (const f of world.room.furniture) {
     const b = f.box;
+    // (la sala de reuniones se dibuja aparte, más abajo: su mesa va por tramos y sus sillas, una por asiento)
+    if (f.kind === "mesa-sala" || f.kind === "pizarra-sala") continue;
     items.push({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => drawFurniture(ctx, art, world, f.kind, b, t) });
     // Sobre la mesa: los cubos de la orden y el informe final (F1, F18)
     if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.05, draw: () => drawTable(ctx, world, b, t) });
@@ -762,6 +797,34 @@ export function drawOffice(
       const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
       items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
     }
+  }
+  // La sala de reuniones: la pantalla, la mesa (por tramos: los del fondo quedan detrás y los de adelante, delante) y
+  // una silla por asiento (la del fondo va antes de quien se sienta; la de adelante, que se ve de espaldas, después)
+  if (light?.atlas.piezas["mesa-sala"]) {
+    const room = meetingRoomOf(world);
+    const bo = iso(room.board.x, room.board.y);
+    items.push({ depth: room.board.x + room.board.y - 0.3, draw: () => (softShadow(ctx, bo.x, bo.y + 3, 16, 7, 0.1), void lightPiece(ctx, light, "pizarra-sala", bo.x, bo.y)) });
+    const c = { x: room.table.x + room.table.w / 2, y: room.table.y + room.table.h / 2 };
+    const o = iso(c.x, c.y);
+    const cuts = [-1e4, iso(c.x - 0.6, c.y).x, iso(c.x + 0.6, c.y).x, 1e4];
+    [-1.2, 0, 1.2].forEach((dx, i) =>
+      items.push({
+        depth: c.x + dx + c.y,
+        draw: () => {
+          if (i === 1) softShadow(ctx, o.x, o.y + 4, 44, 20, 0.1);
+          lightPiece(ctx, light, "mesa-sala", o.x, o.y, false, [cuts[i], cuts[i + 1]]);
+        },
+      }),
+    );
+    const colors = ["verde", "amarilla", "azul"];
+    room.seats.forEach((s, i) => {
+      const p = iso(s.x, s.y);
+      const name = `silla-sala-${colors[i % 3]}${s.side === "near" ? "-atras" : ""}`;
+      items.push({ depth: s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
+    });
+    // La visita de otra oficina: su Vos, de saco del color de su oficina
+    const visit = world.visit;
+    if (visit) items.push({ depth: visit.x + visit.y, draw: () => drawVisit(ctx, light, world, t) });
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
   if (bossVisible(world)) {
@@ -1198,7 +1261,9 @@ function drawWallItem(ctx: Ctx, art: Art | null, world: OfficeWorld, it: WallIte
     return;
   }
   // Abierta mientras Vos entra, está o sale (la cierra al irse), o mientras un robot espera tu aprobación
-  const open = it.kind === "door" && (Boolean(world.gate) || Boolean(world.boss.doorOpen));
+  // (y mientras la visita de otra oficina entra o sale por ella)
+  const visiting = Boolean(world.visit && world.visit.path.length && Math.hypot(world.visit.x - world.room.door.x, world.visit.y - 0.35) < 2.6);
+  const open = it.kind === "door" && (Boolean(world.gate) || Boolean(world.boss.doorOpen) || visiting);
   const blink = it.kind === "door" && Boolean(world.gate);
   const opening = it.kind === "door" ? doorProgress(world, open, t) : 0;
   onWall(ctx, box, (w, h) => {
@@ -2319,6 +2384,8 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
     } else if (b.anim === 7 || b.anim === 5) f = { row: 7, col: Math.floor(t / 180) % 4, flip: false };
     else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
     else if (b.carrying) f = { row: 5, col: 0, flip: false };
+    // En la sala de reuniones, junto a la pantalla: habla moviendo las manos
+    else if (meetingOn(world) && LIGHT.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: false };
     person(ctx, LIGHT, vosLook(suit), f, p.x, p.y);
     if (b.carrying) heldCube(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.persona.x : HOLD.persona.x) : 9), p.y - (f.row === 5 ? HOLD.persona.y : 22), b.carrying, t);
     return;
@@ -3239,7 +3306,10 @@ function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, 
     const kf = rest && LIGHT.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
     // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
     if (kf?.row === 15 && !LIGHT.atlas.personas.filas.includes(15)) kf.row = 2;
-    const f = force ?? kf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);
+    // Sentado en la sala de reuniones: de frente (con su taza) del lado del fondo, de espaldas del lado de adelante
+    const meet = force || kf ? null : meetingSeatAt(world, a);
+    const mf = meet ? { row: meet.side === "far" && LIGHT.atlas.personas.filas.includes(12) ? 12 : 2, col: Math.floor((t + hash(a.key) * 37) / 700) % 4, flip: false } : null;
+    const f = force ?? kf ?? mf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);
     if (f) person(ctx, LIGHT, lookFor(world, a.role), f, p.x, p.y - (kf?.lift ?? 0));
     if (rest && mate && (Math.floor(t / 2600) + (rest.index < rest.spot.mate! ? 0 : 1)) % 2 === 0) chatDots(ctx, p.x + (kf?.flip ? -7 : 7), p.y - 50 - (kf?.lift ?? 0), t);
     if (a.carrying && f?.row === 5) heldCube(ctx, p.x + (f.flip ? -HOLD.persona.x : HOLD.persona.x), p.y - HOLD.persona.y, a.carryKind, t);
@@ -3984,6 +4054,11 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
       pill(ctx, n.text, q.x, q.y, fs * 0.9, "rgba(40, 20, 6, 0.85)", TONE_COLOR[n.tone]);
       ctx.restore();
     }
+  // La visita de otra oficina: de dónde viene, sobre su cabeza
+  if (world.visit) {
+    const q = at(iso(world.visit.x, world.visit.y), world.visit.stage === "seated" && !world.visit.path.length ? -44 : -52);
+    pill(ctx, world.visit.from, q.x, q.y, fs * 0.85, "rgba(255, 255, 255, 0.94)", world.visit.hue === null ? "#2f6fed" : `rgb(${hueRgb(world.visit.hue)})`);
+  }
   // Sin nombres en el piso: quién es cada uno se ve tocando su robot (la ficha)
   for (const a of world.actors) {
     const head = at(iso(a.x, a.y), -54);

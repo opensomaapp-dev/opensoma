@@ -302,6 +302,10 @@ and delivery):
   to see how the camera moves through the office and the minimap; with **Varias oficinas**, Several offices, a
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
+- **The meeting room** (to the right of the workstations): when an agent asks you something, it goes to sit there
+  and You comes in and stands by the screen until you answer; and when another office of the project asks you for
+  something, their You comes in through your door, sits down, and yours sets up the meeting with your team lead until
+  you answer.
 - **The office and its team**: the Office is a daytime office, with desks and **people** (and the building of several offices too: daytime, and each office with its kitchen). At the top is
   **Vestir al equipo** (Dress the team): you choose each agent's gender, top and bottom, hairstyle
   and the colours of skin, hair, clothes and shoes, and you watch them walk while you try things. It is saved in the

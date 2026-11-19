@@ -580,6 +580,71 @@ def dron_claro(raiz):
             caja("pata", (0.025, 0.025, 0.09), (x, y, -0.10), GRIS_MEDIO, raiz)
 
 
+# ── La sala de reuniones ───────────────────────────────────────────────────────────────────────────────────────────────
+VIOLETA = (0.55, 0.42, 0.92)
+ROJO = (0.90, 0.34, 0.30)
+AMARILLO = (0.98, 0.78, 0.22)
+
+
+def mesa_sala(raiz):
+    # Una mesa larga (a lo largo de X) de tapa blanca con las puntas redondeadas, sobre dos pies anchos azulados; arriba,
+    # lo de una reunión: tres notebooks, unas tazas, una libreta y un plato
+    caja("tapa", (3.90, 1.40, 0.07), (0, 0, 0.74), BLANCO, raiz, bisel=0.30)
+    caja("canto", (3.78, 1.28, 0.05), (0, 0, 0.69), AZUL_SUAVE, raiz, bisel=0.26)
+    for x in (-1.25, 1.25):
+        caja("pie", (0.16, 0.95, 0.66), (x, 0, 0.33), AZUL_SUAVE, raiz, bisel=0.04)
+        caja("zapata", (0.30, 1.10, 0.05), (x, 0, 0.025), GRIS, raiz, bisel=0.02)
+    for x, y, giro in ((-1.15, 0.30, 180), (0.10, 0.32, 172), (1.20, -0.30, 8)):
+        caja("notebook", (0.36, 0.25, 0.018), (x, y, 0.785), GRIS_OSCURO, raiz, giro=giro)
+        tapa = caja("pantalla", (0.36, 0.018, 0.24), (x + (0.02 if giro > 90 else -0.02), y + (-0.12 if giro > 90 else 0.12), 0.90), GRIS_OSCURO, raiz, giro=giro)
+        caja("brillo", (0.30, 0.006, 0.18), (tapa.location[0], tapa.location[1] + (0.012 if giro > 90 else -0.012), 0.90), AZUL_SUAVE, raiz, luz=1.0, giro=giro)
+    for x, y, color in ((-0.55, -0.28, AZUL), (0.62, 0.30, NARANJA), (1.55, 0.25, BLANCO)):
+        cilindro("taza", 0.055, 0.09, (x, y, 0.82), color, raiz, lados=16)
+    caja("libreta", (0.30, 0.22, 0.04), (0.55, -0.26, 0.795), VIOLETA, raiz, bisel=0.01, giro=-16)
+    caja("hoja", (0.22, 0.30, 0.006), (-0.25, 0.22, 0.778), BLANCO, raiz, giro=14)
+    cilindro("plato", 0.11, 0.014, (-1.55, -0.20, 0.782), ROJO, raiz, lados=20)
+    cilindro("fruta", 0.07, 0.02, (-1.55, -0.20, 0.795), LIMA, raiz, lados=16)
+
+
+def silla_sala(raiz, color, atras=False):
+    # Una silla de oficina con ruedas, del color que le toca. De frente (quien se sienta mira hacia −Y, el respaldo queda
+    # atrás); `atras`: de espaldas, como la del puesto (el respaldo hacia la cámara)
+    eje = R.vacio("silla_sala", (0, 0, 0), raiz)
+    eje.rotation_euler = (0, 0, g(-20 if atras else 180))
+    for k in range(5):
+        ang = g(k * 72 + 18)
+        pata = caja("pata", (0.30, 0.05, 0.035), (0.15 * math.cos(ang), 0.15 * math.sin(ang), 0.07), GRIS_OSCURO, eje, giro=k * 72 + 18)
+        pata.location = (0.15 * math.cos(ang), 0.15 * math.sin(ang), 0.07)
+        esfera("rueda", (0.08, 0.08, 0.08), (0.30 * math.cos(ang), 0.30 * math.sin(ang), 0.04), NEGRO, eje)
+    cilindro("poste", 0.035, 0.34, (0, 0, 0.25), GRIS_MEDIO, eje)
+    caja("asiento", (0.50, 0.48, 0.09), (0, 0, 0.46), color, eje, bisel=0.04)
+    caja("soporte", (0.07, 0.04, 0.30), (0, -0.25, 0.60), GRIS_OSCURO, eje)
+    caja("respaldo", (0.48, 0.08, 0.56), (0, -0.27, 0.95), color, eje, bisel=0.05)
+    for x in (-0.27, 0.27):
+        caja("apoyabrazos", (0.05, 0.30, 0.04), (x, -0.02, 0.68), GRIS_OSCURO, eje, bisel=0.015)
+        caja("parante", (0.04, 0.04, 0.20), (x, -0.12, 0.58), GRIS_OSCURO, eje)
+
+
+def pizarra_sala(raiz):
+    # La pantalla de la presentación: un panel sobre su pie, que mira hacia +X (a la mesa), con su encabezado azul y
+    # unos gráficos (una torta, barras y renglones)
+    for y in (-0.62, 0.62):
+        caja("pata", (0.06, 0.06, 2.05), (0, y, 1.025), GRIS_MEDIO, raiz)
+        caja("zapata", (0.50, 0.08, 0.05), (0, y, 0.025), GRIS_OSCURO, raiz, bisel=0.02)
+    caja("panel", (0.07, 1.62, 1.36), (0, 0, 1.38), AZUL, raiz, bisel=0.03)
+    caja("hoja", (0.02, 1.48, 1.22), (0.04, 0, 1.38), BLANCO, raiz, luz=1.0)
+    caja("encabezado", (0.02, 1.48, 0.20), (0.046, 0, 1.89), AZUL_SUAVE, raiz, luz=1.0)
+    caja("titulo", (0.02, 0.80, 0.06), (0.052, 0.26, 1.89), BLANCO, raiz, luz=1.0)
+    # La torta (dos discos de canto, mirando hacia +X)
+    for z, radio, color in ((1.52, 0.24, NARANJA), (1.05, 0.22, LIMA)):
+        d = cilindro("torta", radio, 0.02, (0.052, -0.42, z), color, raiz, luz=1.0, lados=36)
+        d.rotation_euler = (0, g(90), 0)
+        caja("porcion", (0.022, radio * 0.95, radio * 0.95), (0.058, -0.42 - radio * 0.47, z + radio * 0.47), AZUL if color == NARANJA else ROJO, raiz, luz=1.0)
+    # Los renglones y las barras
+    for i, (largo, color) in enumerate(((0.62, GRIS), (0.46, AZUL_SUAVE), (0.56, GRIS), (0.36, ROJO), (0.52, LIMA), (0.40, GRIS))):
+        caja("renglon", (0.02, largo, 0.055), (0.052, 0.60 - largo / 2 - 0.02, 1.66 - i * 0.135), color, raiz, luz=1.0)
+
+
 PIEZAS = {
     # nombre: (constructor, ancho y alto del cuadro en unidades de pantalla, a qué altura mira la cámara)
     "escritorio": (escritorio, 3.0, 2.5, 0.65),
@@ -614,6 +679,11 @@ PIEZAS = {
     "dock-limpieza": (dock_limpieza, 1.8, 1.4, 0.1),
     "dron": (dron_claro, 1.8, 1.4, 0.0),
     "sillon-juegos": (sillon_juegos, 3.0, 2.4, 0.35),
+    # La sala de reuniones: la mesa larga, sus sillas (de frente y de espaldas, de tres colores) y la pantalla
+    "mesa-sala": (mesa_sala, 4.8, 3.2, 0.45),
+    "pizarra-sala": (pizarra_sala, 2.6, 3.2, 1.05),
+    **{f"silla-sala-{nombre}": ((lambda c: lambda raiz: silla_sala(raiz, c))(color), 1.4, 1.8, 0.60) for nombre, color in (("verde", LIMA), ("amarilla", AMARILLO), ("azul", AZUL))},
+    **{f"silla-sala-{nombre}-atras": ((lambda c: lambda raiz: silla_sala(raiz, c, True))(color), 1.4, 1.8, 0.60) for nombre, color in (("verde", LIMA), ("amarilla", AMARILLO), ("azul", AZUL))},
 }
 
 
