@@ -263,12 +263,15 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   `archivador-abierto` en `oficina_clara.py`). Es de donde salen y adonde vuelven las carpetas: quien **toma una
   tarea** pasa primero por él, abre un cajón (el paso `file`, que dura `FILE_MS`; `world.cabinet` dice quién lo usa y
   hasta cuándo), saca la carpeta, va al pizarrón a tocar su tarjeta y vuelve a su puesto; quien **termina una tarea**
-  lleva la carpeta verde al pizarrón y después la guarda en el archivador. Mientras el cajón está abierto, quien lo
-  usa se ve de espaldas estirando las manos (fila 14).
+  lleva la carpeta verde al pizarrón y después la guarda en el archivador. También **Vos deja ahí las carpetas de la orden** al empezar la
+  sesión (antes iban sobre una mesa: ya no se usa la mesa para esto), y sobre él quedan el cartel de la orden y el
+  informe final, que se abre tocándolo. Por eso para el juego el archivador es el mueble `mesa` (el nombre de cuando
+  todo eso se dejaba en una mesa): lo que busca «la mesa» lo encuentra a él; la mesa larga de la sala de reuniones es
+  `mesa-sala`. Mientras el cajón está abierto, quien lo usa se ve de espaldas estirando las manos (fila 14).
 - **Carpetas en vez de cubos.** Lo que se lleva de un lado a otro (una tarea, una devolución, la orden, tu respuesta,
   el paquete de la entrega) es una **carpeta** del color de lo que es, con su pestaña, una hoja que asoma y su etiqueta
   (`drawCube` y `heldCube` en `draw.ts`, que conservan el nombre de cuando eran cubos de luz; en el motor siguen siendo
-  `carrying` y `CARRY_COLOR`). Sobre la mesa, las carpetas de la orden van paradas en fila; el **mapa del código** (el
+  `carrying` y `CARRY_COLOR`). Las carpetas de la orden se guardan en el archivador; el **mapa del código** (el
   holograma de cubos que flotaba arriba) ya no se dibuja en la oficina. En el edificio, quien baja a buscar un frente o
   cruza a entregar algo también lleva una carpeta (`carriedCube`); los frentes de la vereda siguen siendo cubos. Donde
   este documento o la guía dicen «cubo» por algo que alguien lleva, hoy es una carpeta.
@@ -297,8 +300,7 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   libre de Vos es en la cocina**, como el del equipo (`bossLounge`, `pickLounge` en `engine.ts`): entra, se hace un
   café y después pasa a otro lugar cualquiera (un sillón o una mesa, la consola, la heladera, las máquinas), con las
   mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera, también va a la cafetera
-  de la cocina (`coffeeOf`). La **mesa** donde se planifica y donde quedan las carpetas de la orden y el informe es la
-  de la sala de reuniones (`tableSpot` usa sus asientos, del último al primero). Los puestos arrancan en la cuarta
+  de la cocina (`coffeeOf`). Las carpetas de la orden y el informe quedan en el **archivador** (ver más abajo). Los puestos arrancan en la cuarta
   baldosa (`X0`); la sala del equipo de siete mide 24 de ancho.
 - **Tu puerta** (por donde entra Vos) es una puerta de oficina moderna, dibujada con código en `drawWallItem`: de
   vidrio, corrediza, con marco fino de aluminio oscuro, un paño fijo al lado, la barra para abrirla y un lector de

@@ -271,12 +271,16 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   `archivador-abierto` in `oficina_clara.py`). It is where folders come from and go back to: whoever **takes a task**
   goes by it first, opens a drawer (the `file` step, which lasts `FILE_MS`; `world.cabinet` says who is using it and
   until when), takes the folder out, goes to the board to touch its card and returns to their desk; whoever
-  **finishes a task** takes the green folder to the board and then files it in the cabinet. While the drawer is open,
-  whoever uses it is seen from behind reaching out (row 14).
+  **finishes a task** takes the green folder to the board and then files it in the cabinet. **You also leaves the order's folders there** when the
+  session starts (they used to go on a table: the table is no longer used for this), and the order's label and the
+  final report stay on it; touching it opens the report. That is why, for the game, the cabinet is the `mesa`
+  furniture (the name from when all that was left on a table): whatever looks for «the table» finds it; the long
+  table in the meeting room is `mesa-sala`. While the drawer is open, whoever uses it is seen from behind reaching
+  out (row 14).
 - **Folders instead of cubes.** What is carried from one place to another (a task, a return, the order, your answer,
   the delivery package) is a **folder** in the colour of what it is, with its tab, a sheet peeking out and its label
   (`drawCube` and `heldCube` in `draw.ts`, which keep the name from when they were light cubes; in the engine they are
-  still `carrying` and `CARRY_COLOR`). On the table, the order's folders stand in a row; the **code map** (the cube
+  still `carrying` and `CARRY_COLOR`). The order's folders are kept in the filing cabinet; the **code map** (the cube
   hologram that floated above) is no longer drawn in the office. In the building, whoever goes down for a front or
   crosses to deliver something also carries a folder (`carriedCube`); the fronts on the sidewalk are still cubes.
   Wherever this document or the guide says «cube» for something someone carries, today it is a folder.
@@ -304,8 +308,7 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   **You's free time is in the kitchen**, like the team's (`bossLounge`, `pickLounge` in `engine.ts`): You comes in,
   makes a coffee and then moves to any other spot (a sofa or a table, the console, the fridge, the vending machines),
   with the same animations as the agents (`kitchenFrame`). Whoever goes for a coffee while waiting also goes to the
-  kitchen's coffee maker (`coffeeOf`). The **table** where planning happens and where the order's folders and the
-  report stay is the meeting room's (`tableSpot` uses its seats, from last to first). The workstations start at the
+  kitchen's coffee maker (`coffeeOf`). The order's folders and the report stay in the **filing cabinet** (see below). The workstations start at the
   fourth tile (`X0`); the room of a team of seven is 24 wide.
 - **Your door** (where You comes in) is a modern office door, drawn with code in `drawWallItem`: glass, sliding, with
   a slim dark-aluminium frame, a fixed pane beside it, the bar to open it and a card reader on the wall (green with

@@ -767,18 +767,14 @@ export function drawOffice(
   for (const f of world.room.furniture) {
     const b = f.box;
     // (la sala de reuniones se dibuja aparte, más abajo: su mesa va por tramos y sus sillas, una por asiento)
-    if (f.kind === "archivador") {
-      // El archivador: con un cajón abierto mientras alguien saca o guarda una carpeta
-      if (light) {
-        const o = iso(b.x + b.w / 2, b.y + b.h / 2);
-        const open = Boolean(world.cabinet && world.cabinet.until > t && light.atlas.piezas["archivador-abierto"]);
-        items.push({ depth: b.x + b.y + b.h * 0.5 - 0.4, draw: () => (softShadow(ctx, o.x + 5, o.y + 5, 20, 9, 0.1), void lightPiece(ctx, light, open ? "archivador-abierto" : "archivador", o.x, o.y)) });
-      }
-      continue;
-    }
-    if (f.kind === "pizarra-sala" || (light && f.kind === "mesa")) {
-      // Sobre la mesa (la de la sala de reuniones): las carpetas de la orden y el informe final (F1, F18)
-      if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.08, draw: () => drawTable(ctx, world, b, t) });
+    if (f.kind === "mesa-sala" || f.kind === "pizarra-sala") continue;
+    if (light && f.kind === "mesa") {
+      // El archivador (para el juego, «la mesa»): con un cajón abierto mientras alguien saca o guarda una carpeta; y
+      // encima, el informe final cuando está (F18)
+      const o = iso(b.x + b.w / 2, b.y + b.h / 2);
+      const open = Boolean(world.cabinet && world.cabinet.until > t && light.atlas.piezas["archivador-abierto"]);
+      items.push({ depth: b.x + b.y + b.h * 0.5 - 0.4, draw: () => (softShadow(ctx, o.x + 5, o.y + 5, 20, 9, 0.1), void lightPiece(ctx, light, open ? "archivador-abierto" : "archivador", o.x, o.y)) });
+      items.push({ depth: b.x + b.y + b.h * 0.5 - 0.35, draw: () => drawTable(ctx, world, b, t) });
       continue;
     }
     items.push({ depth: b.x + b.y + (b.w + b.h) / 2, draw: () => drawFurniture(ctx, art, world, f.kind, b, t) });
@@ -2417,6 +2413,8 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
     } else if (b.anim === 7 || b.anim === 5) f = { row: 7, col: Math.floor(t / 180) % 4, flip: false };
     else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
     else if (b.carrying) f = { row: 5, col: 0, flip: false };
+    // En el archivador, con un cajón abierto: de espaldas, estirando las manos
+    if (!b.path.length && world.cabinet && world.cabinet.by === "vos" && world.cabinet.until > t && LIGHT.atlas.personas.filas.includes(14)) f = { row: 14, col: Math.floor((t - world.cabinet.since) / 350) % 4, flip: true };
     // En la sala de reuniones, en la cabecera, junto a la pantalla: habla moviendo las manos, mirando hacia la mesa
     // (espejado: el dibujo mira abajo a la izquierda y la mesa le queda abajo a la derecha)
     else if (LIGHT.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: true };
@@ -2506,14 +2504,8 @@ function drawTable(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: n
   const { cx, bottom } = anchor(b.x, b.y, b.w, b.h);
   const top = bottom - 30;
   if (LIGHT) {
-    // En la oficina, sobre la mesa van las carpetas de la orden (la orden, su especificación, lo de la sesión anterior,
-    // las revisiones): paradas en fila, una al lado de la otra. (El mapa del código, que era un holograma de cubos, no
-    // se dibuja acá)
-    // (la mesa es la larga de la sala de reuniones: van hacia la punta de la pantalla, a lo largo de la mesa)
-    world.table.cubes.forEach((c, i) => {
-      const q = iso(b.x + 0.55 + i * 0.5, b.y + b.h / 2);
-      drawCube(ctx, q.x, q.y - 14.5, c, t);
-    });
+    // En la oficina las carpetas de la orden quedan guardadas en el archivador (no se ven); el mapa del código, que
+    // era un holograma de cubos, no se dibuja. Acá solo va el informe final, más abajo
   } else {
     // El mapa del código flota arriba de los cubos de la orden; el informe, si está, más arriba del mapa
     drawCodeMap(ctx, world, cx, top, t);

@@ -578,7 +578,7 @@ export type Box = { x: number; y: number; w: number; h: number };
  */
 export type WallItem = { kind: "board" | "door" | "window" | "screen" | "zoneboard" | "progress" | "ticker"; wall: "L" | "R"; from: number; len: number; index: number; zone?: string };
 
-export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "pizarra-sala" | "archivador"; box: Box };
+export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "mesa-sala" | "pizarra-sala"; box: Box };
 
 export type Room = {
   /** Tamaño del piso en baldosas. */
@@ -837,12 +837,13 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
       { kind: "rack", box: { x: 0.3, y: 0.3, w: 2, h: 1 } },
       { kind: "planta", box: { x: gx - 1.3, y: 0.3, w: 1, h: 1 } },
       { kind: "planta", box: { x: 0.3, y: gy - 1.3, w: 1, h: 1 } },
-      // La mesa (donde se planifica y donde quedan las carpetas de la orden y el informe) es la de la sala de
-      // reuniones, a la derecha de los puestos; al lado, la pantalla de la presentación. (El sillón, la máquina de café
-      // y la mesa redonda que había en la sala ya no están: se descansa y se toma café en la cocina)
-      { kind: "mesa", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
-      // El archivador, contra la pared izquierda: de ahí sale la carpeta de cada tarea y ahí se guarda la que se termina
-      { kind: "archivador", box: { x: 0.25, y: 10.6, w: 0.62, h: 1.92 } },
+      // El **archivador**, contra la pared izquierda: de ahí sale la carpeta de cada tarea, ahí se guarda la que se
+      // termina, ahí deja Vos las de la orden y ahí queda el informe final. Para el juego es «la mesa» (`mesa`): así
+      // se llamaba el mueble donde antes se dejaba todo eso, y lo que lo busca (el cartel de la orden, el informe, el
+      // toque) lo encuentra con ese nombre
+      { kind: "mesa", box: { x: 0.25, y: 10.6, w: 0.62, h: 1.92 } },
+      // La sala de reuniones, a la derecha de los puestos: su mesa larga y la pantalla de la presentación
+      { kind: "mesa-sala", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
       { kind: "pizarra-sala", box: { x: gx - 3.1 - 2.95, y: Y0 + 3.2 - 0.8, w: 0.4, h: 1.6 } },
     ],
     wall,
@@ -1938,13 +1939,6 @@ function bossStays(world: OfficeWorld): boolean {
   return Boolean(world.gate) || world.questions > 0 || world.actors.some((a) => a.chatting) || Boolean(world.visit && world.visit.stage !== "leaving");
 }
 
-/** Los lugares de la mesa (para la planificación y las reuniones entre roles): los asientos de la sala, del último al primero (los primeros son de quien te espera o de una visita). */
-function tableSpot(world: OfficeWorld, i: number): Pt {
-  const seats = meetingRoomOf(world).seats;
-  const s = seats[seats.length - 1 - (i % seats.length)];
-  return { x: s.x, y: s.y };
-}
-
 /** Frente a la ventana (por donde sale la entrega) y del otro lado (afuera). */
 export function windowSpots(world: OfficeWorld): { inside: Pt; outside: Pt } {
   const w = world.room.wall.find((x) => x.kind === "window");
@@ -2172,7 +2166,9 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         bossDo(world, [
           { kind: "anim", row: 8, ms: 1400 },
           { kind: "pick", task: "", carry: "order" },
-          { kind: "go", to: tableSpot(world, 5) },
+          // (las deja en el archivador: abre un cajón y las guarda)
+          { kind: "go", to: cabinetOf(world).spot },
+          { kind: "file", ms: FILE_MS },
           ...cubes.map((c) => ({ kind: "table", cube: c }) as PlanStep),
           { kind: "wait", ms: 600 },
         ]);
@@ -3312,6 +3308,10 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
       b.cup = false;
       b.lounge = null;
     } else if (p.kind === "bossCup") b.cup = true;
+    else if (p.kind === "file") {
+      world.cabinet = { by: "vos", since: world.t, until: world.t + p.ms };
+      b.wait = p.ms;
+    }
     else if (p.kind === "sit") {
       if (b.lounge) {
         b.lounge.seated = true;
@@ -3503,7 +3503,7 @@ export const FILE_MS = 1700;
 
 /** El archivador (contra la pared izquierda): su caja en el piso y dónde se para quien lo usa (de espaldas, mirando a la pared). */
 export function cabinetOf(world: OfficeWorld): { box: Box; spot: Pt } {
-  const box = world.room.furniture.find((f) => f.kind === "archivador")?.box ?? { x: 0.25, y: 10.6, w: 0.62, h: 1.92 };
+  const box = world.room.furniture.find((f) => f.kind === "mesa")?.box ?? { x: 0.25, y: 10.6, w: 0.62, h: 1.92 };
   return { box, spot: { x: box.x + box.w + 0.65, y: box.y + box.h * 0.3 } };
 }
 

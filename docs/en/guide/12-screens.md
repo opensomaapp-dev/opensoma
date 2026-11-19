@@ -303,7 +303,8 @@ and delivery):
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
 - **The filing cabinet** (against the left wall): when an agent takes a task, it goes by, opens a drawer and takes
-  its folder out before going to the board; when it finishes, it files it there.
+  its folder out before going to the board; when it finishes, it files it there. You also leaves the order's folders
+  there at the start, and the final report stays there (touch the cabinet to read it).
 - **Folders**: what the agents and You carry from one place to another (a task, a return, the order, your answer) is
   a folder in the colour of what it is; in this guide, where it says «cube» for something someone carries, today it is
   a folder. The table no longer projects the code map.
