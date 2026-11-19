@@ -267,7 +267,7 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   este documento o la guía dicen «cubo» por algo que alguien lleva, hoy es una carpeta.
 - **La sala de reuniones** va a la derecha de los puestos (`meetingRoomOf` en `engine.ts`: su alfombra, la mesa larga,
   seis sillas, la pantalla de la presentación y dónde se para Vos; la franja mide `MEETING_STRIP` baldosas, por eso la
-  sala del equipo de siete pasó a 27 de ancho y el edificio se ensanchó igual). Ahí se resuelve lo que necesita a la
+  sala del equipo de siete mide 24 de ancho, y el edificio mide lo mismo). Ahí se resuelve lo que necesita a la
   persona:
   - **Una consulta de un agente** (`person_question`): en vez de dejarla en tu puerta y volver a su puesto, va a
     sentarse a la sala (`sitInMeeting`: `a.room` es su asiento, y es su lugar hasta que se resuelve, pase lo que pase con su trabajo) y Vos entra y se para junto a la pantalla
@@ -286,9 +286,13 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   delante), una silla por asiento (`silla-sala-*`; la de adelante, de espaldas, va después de quien se sienta), los
   sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la visita (`drawVisit`).
   Las piezas salen de `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
-- **El rincón de estar** (el sillón, la máquina de café y la mesa con sus sillas y los cubos de la orden) va a la
-  izquierda de los puestos, contra la pared, al lado de la biblioteca: los puestos arrancan en la séptima baldosa (`X0`
-  en `engine.ts`) y a su derecha queda solo el pasillo hasta tu puerta. La sala mide lo mismo que antes.
+- **Ya no hay rincón de estar en la sala**: el sillón, la máquina de café y la mesa redonda se sacaron. El **rato
+  libre de Vos es en la cocina**, como el del equipo (`bossLounge`, `pickLounge` en `engine.ts`): entra, se hace un
+  café y después pasa a otro lugar cualquiera (un sillón o una mesa, la consola, la heladera, las máquinas), con las
+  mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera, también va a la cafetera
+  de la cocina (`coffeeOf`). La **mesa** donde se planifica y donde quedan las carpetas de la orden y el informe es la
+  de la sala de reuniones (`tableSpot` usa sus asientos, del último al primero). Los puestos arrancan en la cuarta
+  baldosa (`X0`); la sala del equipo de siete mide 24 de ancho.
 - **Tu puerta** (por donde entra Vos) es una puerta de oficina moderna, dibujada con código en `drawWallItem`: de
   vidrio, corrediza, con marco fino de aluminio oscuro, un paño fijo al lado, la barra para abrirla y un lector de
   tarjetas en la pared (verde con la puerta abierta, ámbar latiendo si alguien espera tu aprobación). Va a la medida

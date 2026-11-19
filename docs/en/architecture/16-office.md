@@ -275,7 +275,7 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   Wherever this document or the guide says «cube» for something someone carries, today it is a folder.
 - **The meeting room** goes to the right of the workstations (`meetingRoomOf` in `engine.ts`: its rug, the long
   table, six chairs, the presentation screen and where You stands; the strip is `MEETING_STRIP` tiles wide, which is
-  why the room of a team of seven is now 27 wide and the building widened the same). What needs the person is settled
+  why the room of a team of seven is 24 wide, and the building measures the same). What needs the person is settled
   there:
   - **An agent's question** (`person_question`): instead of leaving it at your door and going back to its desk, it
     goes to sit in the room (`sitInMeeting`: `a.room` is its seat, and it is its place until this is settled, whatever happens to its work) and You comes in and stands by the screen
@@ -293,9 +293,13 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   the front, in front), a chair per seat (`silla-sala-*`; the front one, seen from behind, goes after whoever sits),
   those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the
   visitor (`drawVisit`). The pieces come from `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
-- **The sitting corner** (the sofa, the coffee machine and the table with its chairs and the order's cubes) goes to
-  the left of the workstations, against the wall, next to the bookshelf: the workstations start at the seventh tile
-  (`X0` in `engine.ts`) and to their right only the aisle to your door remains. The room is the same size as before.
+- **There is no sitting corner in the room any more**: the sofa, the coffee machine and the round table were removed.
+  **You's free time is in the kitchen**, like the team's (`bossLounge`, `pickLounge` in `engine.ts`): You comes in,
+  makes a coffee and then moves to any other spot (a sofa or a table, the console, the fridge, the vending machines),
+  with the same animations as the agents (`kitchenFrame`). Whoever goes for a coffee while waiting also goes to the
+  kitchen's coffee maker (`coffeeOf`). The **table** where planning happens and where the order's folders and the
+  report stay is the meeting room's (`tableSpot` uses its seats, from last to first). The workstations start at the
+  fourth tile (`X0`); the room of a team of seven is 24 wide.
 - **Your door** (where You comes in) is a modern office door, drawn with code in `drawWallItem`: glass, sliding, with
   a slim dark-aluminium frame, a fixed pane beside it, the bar to open it and a card reader on the wall (green with
   the door open, pulsing amber if someone is waiting for your approval). It is sized to a person (it does not take the

@@ -786,6 +786,12 @@ export function drawOffice(
   if (kitchen && light) {
     // Lo que alguien está usando ahora (recién llegó a ese lugar): abre la heladera, enciende la cafetera…
     const using: Partial<Record<KitchenSpot["kind"], number>> = {};
+    // (Vos también: en su rato libre usa la cocina como cualquiera)
+    const vosAt = bossLounge(world);
+    if (vosAt?.seated) {
+      const ms = KITCHEN_USE_MS[vosAt.spot.kind];
+      if ((ms !== undefined && t - vosAt.since < ms) || vosAt.spot.kind === "juego") using[vosAt.spot.kind] = vosAt.since;
+    }
     for (const a of world.actors) {
       const r = kitchenAt(world, a);
       const ms = r ? KITCHEN_USE_MS[r.spot.kind] : undefined;
