@@ -199,11 +199,12 @@ away before the other got in.
 
 ## The bright office (people you dress)
 
-The Office has two **styles**, chosen at the top of the screen: **Futurista** (the usual one, with robots) and
-**Clara** (bright), a daytime office with desks, monitors, chairs and **people** instead of robots. It is the same
+The Office has two **styles**, chosen at the top of the screen: **Clara** (bright), a daytime office with
+desks, monitors, chairs and **people** instead of robots, and **Futurista** (the earlier one, with robots). It is the same
 room and the same flows (the engine does not change: who walks where, the workstations, the board, the cubes, the
-questions); what changes is how it is drawn. The bright one is new and lives alongside the other until it is decided
-which one stays.
+questions); what changes is how it is drawn. The bright one is **the game's office**: it is what shows when nobody chose
+otherwise (on the PC and on the phone); the futuristic one stays for whoever picks it, until what is still drawn with
+its art (the outside of the building) moves to the bright one.
 
 - **How it is chosen**: `loadLightArt()` (`sprites.ts`) returns the usual art plus `clara` (`LightArt`, from
   `people.ts`). `drawOffice` records that art in `LIGHT` and each part that changes checks it: the floor and the

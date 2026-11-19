@@ -194,10 +194,11 @@ llevaba a la otra antes de que subiera.
 
 ## La oficina clara (personas que se visten)
 
-La Oficina tiene dos **estilos**, que se eligen arriba en la pantalla: **Futurista** (la de siempre, con robots) y
-**Clara**, una oficina de día con escritorios, monitores, sillas y **personas** en vez de robots. Es la misma sala y
+La Oficina tiene dos **estilos**, que se eligen arriba en la pantalla: **Clara**, una oficina de día con escritorios,
+monitores, sillas y **personas** en vez de robots, y **Futurista** (la de antes, con robots). Es la misma sala y
 son los mismos flujos (el motor no cambia: quién camina a dónde, los puestos, el pizarrón, los cubos, las consultas);
-cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se decida cuál queda.
+cambia cómo se dibuja. La clara es **la del juego**: es la que se ve si nadie eligió otra cosa (en la PC y en el celular); la futurista
+queda para quien la elija, hasta que lo que todavía se dibuja con su arte (el edificio por fuera) pase a la clara.
 
 - **Cómo se elige**: `loadLightArt()` (`sprites.ts`) devuelve el arte de siempre más `clara` (`LightArt`, de
   `people.ts`). `drawOffice` anota ese arte en `LIGHT` y cada parte que cambia lo mira: el piso y las paredes

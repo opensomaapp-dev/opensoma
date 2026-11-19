@@ -625,19 +625,19 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <span className="text-ink-faint">· {demoOffices[floorOpen]?.name}</span>
           </button>
         )}
-        {/* El estilo: la oficina de siempre o la clara (de día, con personas que se visten) */}
+        {/* El estilo: la oficina clara (la del juego: de día, con personas que se visten) o la futurista de antes */}
         <div className="inline-flex rounded border border-line bg-panel p-0.5" role="group" aria-label={tr("Estilo de la oficina")}>
           {(
             [
-              [false, tr("Futurista")],
               [true, tr("Clara")],
+              [false, tr("Futurista")],
             ] as const
           ).map(([on, text]) => (
             <button
               key={text}
               type="button"
               aria-pressed={light === on}
-              title={on ? tr("Una oficina de día, con personas en vez de robots (nueva, de prueba)") : tr("La oficina de siempre, con robots")}
+              title={on ? tr("La oficina del juego: de día, con personas en vez de robots") : tr("La oficina de antes, con robots")}
               onClick={() => setLight(on)}
               className={cn("h-7 rounded px-2.5 text-meta", light === on ? "bg-accent-tint font-medium text-accent-text" : "text-ink-muted hover:text-ink")}
             >

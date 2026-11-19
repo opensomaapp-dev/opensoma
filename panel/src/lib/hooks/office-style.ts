@@ -7,8 +7,9 @@ import type { Look } from "@/lib/office/people";
 import { tr } from "@/i18n/text";
 
 /**
- * El **estilo de la Oficina**: la de siempre (futurista, con robots) o la **clara** (una oficina de día, con personas
- * que se visten). Es una preferencia de este navegador (localStorage): cambia cómo se dibuja, no la sesión. Y el
+ * El **estilo de la Oficina**: la **clara** (una oficina de día, con personas que se visten: la del juego, la que se
+ * ve si nadie eligió otra cosa) o la futurista de antes, con robots, para quien la elija. Es una preferencia de este
+ * navegador (localStorage): cambia cómo se dibuja, no la sesión. Y el
  * **aspecto de cada agente** en la clara, que se guarda en el proyecto (`/api/office/looks`): lo ven la PC y el celular.
  */
 const KEY = "opensoma.oficina.estilo";
@@ -16,9 +17,9 @@ const EVENT = "opensoma-oficina-estilo";
 
 function read(): boolean {
   try {
-    return window.localStorage.getItem(KEY) === "clara";
+    return window.localStorage.getItem(KEY) !== "clasica";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -33,7 +34,7 @@ function subscribe(cb: () => void) {
 
 /** ¿La Oficina se ve en el estilo claro? Y cómo cambiarlo. */
 export function useOfficeLight(): [boolean, (on: boolean) => void] {
-  const on = useSyncExternalStore(subscribe, read, () => false);
+  const on = useSyncExternalStore(subscribe, read, () => true);
   const set = (value: boolean) => {
     try {
       window.localStorage.setItem(KEY, value ? "clara" : "clasica");

@@ -361,7 +361,7 @@ export default function Oficina() {
           </View>
         ) : null}
         {/* El estilo: la oficina de siempre o la clara (de día, con personas) */}
-        <BarBtn icon={light ? 'sunny' : 'moon'} label={light ? 'Estilo claro: tocá para la oficina de siempre' : 'Estilo de siempre: tocá para la oficina clara'} onPress={() => setLight(!light)} />
+        <BarBtn icon={light ? 'sunny' : 'moon'} label={light ? 'Oficina clara: tocá para la futurista de antes' : 'Oficina futurista: tocá para la clara'} onPress={() => setLight(!light)} />
         {snap?.level ? <BarBtn icon="trophy" label="Resultado" text onPress={() => setLevel(true)} /> : null}
         {effective !== 'vivo' && snap?.finished ? <BarBtn icon="refresh" label="Ver de nuevo" text onPress={() => (setRound((r) => r + 1), reset())} /> : null}
         <View style={{ flex: 1 }} />

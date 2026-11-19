@@ -295,8 +295,8 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   oficina y el minimapa; con **Varias oficinas**, un edificio con dos oficinas por piso (en cada una se ve su equipo) y
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
-- **Estilo de la oficina**: arriba elegís **Futurista** (la de siempre, con robots) o **Clara**, una oficina de día
-  con escritorios y **personas** en vez de robots. Pasa lo mismo en las dos; cambia cómo se ve. En la clara aparece
+- **Estilo de la oficina**: la Oficina se ve **Clara**, una oficina de día con escritorios y **personas**
+  en vez de robots; arriba podés pasar a **Futurista** (la de antes, con robots). Pasa lo mismo en las dos; cambia cómo se ve. En la clara aparece
   **Vestir al equipo**: elegís el género, la ropa de arriba y de abajo, el peinado y los colores de la piel, el pelo,
   la ropa y el calzado de cada agente, y lo ves caminando mientras probás. Queda guardado en el proyecto (lo ves igual
   en todas las sesiones y en el celular); **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
