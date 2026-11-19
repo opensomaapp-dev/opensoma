@@ -257,7 +257,8 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   de medianoche: sobre la oficina de día, lo oscuro desentonaba y lo translúcido lavaba los textos.) Los colores salen
   de variables (`--holo-line`, `--holo-text`…); lo de adentro usa los colores **claros** del panel aunque el panel
   esté en modo oscuro (la clase `oficina-dia`, que en `globals.css` lleva los mismos colores que `:root`). Las
-  **cartas del mazo** siguen oscuras (`--carta-fondo`): el color de cada una resalta sobre negro. La consola de un
+  **cartas del mazo** también son claras: blancas, con el color de su tipo en la franja de arriba, en un velo que
+  baja desde ahí y en su borde, y las letras de ese color oscurecido (`--tinta` en `Cards.tsx`). La consola de un
   agente es el mismo vidrio, más transparente. En el celular, lo mismo (`HOLO` en `mobile/app/src/office/holo.tsx`).
 - **El archivador** (contra la pared izquierda, al lado de la biblioteca; `cabinetOf` en `engine.ts`): un archivador
   de oficina de dos columnas de cajones, hecho en Blender cerrado y con un cajón abierto (`archivador` y

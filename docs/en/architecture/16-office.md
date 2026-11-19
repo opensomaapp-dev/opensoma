@@ -264,8 +264,9 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   shadow. (They went through black glass with cyan, a translucent lilac and a midnight blue: over the daytime
   office, dark clashed and translucent washed the texts out.) The colours come from variables (`--holo-line`,
   `--holo-text`…); the content uses the panel's **light** colours even when the panel is in dark mode (the
-  `oficina-dia` class, which in `globals.css` carries the same colours as `:root`). The **deck cards** stay dark
-  (`--carta-fondo`): each card's colour stands out on black. An agent's console is the same glass, more transparent.
+  `oficina-dia` class, which in `globals.css` carries the same colours as `:root`). The **deck cards** are light too: white, with
+  their kind's colour in the top strip, in a veil coming down from it and in the border, and the lettering in that
+  colour darkened (`--tinta` in `Cards.tsx`). An agent's console is the same glass, more transparent.
   Same on the phone (`HOLO` in `mobile/app/src/office/holo.tsx`).
 - **The filing cabinet** (against the left wall, next to the bookshelf; `cabinetOf` in `engine.ts`): an office filing
   cabinet with two columns of drawers, made in Blender closed and with one drawer open (`archivador` and
