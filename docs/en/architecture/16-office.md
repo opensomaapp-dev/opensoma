@@ -233,7 +233,9 @@ which one stays.
 - **The kitchen**: in the bright office nobody charges; the team rests in a **kitchen** added at the front of the room
   (`setKitchen` in `engine.ts`, which the screen turns on with the bright style: the floor grows `KITCHEN_DEPTH` tiles;
   the usual office keeps its charging bases). `layoutKitchen` builds its furniture and its **spots**: against the left
-  wall the fridge, the counter (coffee machine, sink, microwave, cupboards) and the water dispenser; then, across the
+  wall the fridge, the counter (coffee machine, sink, microwave, cupboards), the water dispenser and two vending
+  machines (soft drinks and snacks: whoever buys chooses with their back to you, the slot lights up, the can or the
+  packet drops and they turn around drinking or eating); then, across the
   width and repeating while it fits, a breakfast bar with stools, tables with chairs, a sofa with its coffee table and
   a place to chat standing. Whoever is left without work picks a free spot (`chargerOf` returns theirs) and every 14 to
   30 seconds moves to another (`kitchenTick`; with the session stopped they stay where they are). The drawing shows
@@ -250,6 +252,8 @@ which one stays.
   with white text, instead of the black and cyan glass. The content does not change: the hologram colours come from
   variables (`--holo-line`…, with the usual cyan if nobody sets them) and the violet frame sets them to lilac
   (`VIOLET`); the deck cards take their background from `--carta-fondo`, so they are violet glass too.
+- **The verification rack** is still a rack, with its LEDs and its status bar (`drawRack`), now as white cabinets with
+  a dark glass door. The **bookshelf** stays as decoration: a low unit against the left wall, under the screens.
 - **The vacuum and the drone** have their bright version too (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,
   `dock-limpieza` and `dron` in `oficina_clara.py`): a dark robot vacuum with its blue ring and a little screen with
   eyes (its brushes spin while it moves or sweeps, it sleeps on its dock with its "z" and gets happy when done), and a

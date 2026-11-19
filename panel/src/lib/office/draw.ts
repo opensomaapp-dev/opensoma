@@ -255,7 +255,7 @@ function drawMeet(ctx: Ctx, light: LightArt, world: OfficeWorld, owner: Actor, c
 // Donde descansa el equipo (`setKitchen` en engine.ts): acá va su piso, sus muebles y qué hace cada uno en su lugar.
 
 /** Cuánto dura lo primero que hace quien llega a un lugar de la cocina (usar la cafetera, la heladera…) antes de tomar o comer. */
-const KITCHEN_USE_MS: Partial<Record<KitchenSpot["kind"], number>> = { cafe: 3600, heladera: 3000, micro: 4600, agua: 2400 };
+const KITCHEN_USE_MS: Partial<Record<KitchenSpot["kind"], number>> = { cafe: 3600, heladera: 3000, micro: 4600, agua: 2400, gaseosa: 3400, snack: 3400 };
 
 /**
  * Qué cuadro va para quien descansa en un lugar de la cocina: usando lo que hay ahí (de espaldas), tomando café,
@@ -266,7 +266,7 @@ function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolea
   const col = (ms: number) => Math.floor(age / ms) % 4;
   const use = KITCHEN_USE_MS[spot.kind];
   // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
-  if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" ? 10 : 11, col: col(520), flip: true, lift: 0 };
+  if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" || spot.kind === "gaseosa" ? 10 : 11, col: col(520), flip: true, lift: 0 };
   // Jugando: sentado de espaldas, mirando la tele, con el mando en las manos
   if (spot.kind === "juego") return { row: 15, col: col(260), flip: false, lift: 1 };
   const flip = spot.face === "right";
@@ -438,7 +438,7 @@ function drawTvGame(ctx: Ctx, t: number, on: boolean) {
   ctx.restore();
 }
 
-const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
 
 /** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
 function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
@@ -446,6 +446,27 @@ function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, 
   const open = it.kind === "heladera" && using.heladera !== undefined;
   if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
   lightPiece(ctx, light, open ? "heladera-abierta" : KITCHEN_PIECE[it.kind], o.x, o.y, Boolean(it.flip), clip);
+  if (it.kind === "gaseosas" || it.kind === "snacks") {
+    // La máquina, mientras alguien compra: la boca se enciende y, al final, cae lo que eligió
+    const since = it.kind === "gaseosas" ? using.gaseosa : using.snack;
+    if (since !== undefined) {
+      const k = Math.min(1, (t - since) / 3400);
+      const mouth = { x: o.x + (0.37 + 0.1) * 16, y: o.y + (0.37 - 0.1) * 8 - 0.36 * 19.6 };
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 236, 170, ${0.35 + 0.35 * Math.abs(Math.sin(t / 140))})`;
+      ctx.beginPath();
+      ctx.ellipse(mouth.x, mouth.y, 4.2, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (k > 0.6) {
+        // Lo que cae: una lata o un paquete
+        const fall = Math.min(1, (k - 0.6) / 0.25);
+        ctx.fillStyle = it.kind === "gaseosas" ? "#e0383a" : "#f2b233";
+        ctx.fillRect(mouth.x - 1.2, mouth.y - 9 + fall * 8, 2.4, it.kind === "gaseosas" ? 3.2 : 2.6);
+      }
+      ctx.restore();
+    }
+    return;
+  }
   if (it.kind === "tv") {
     // La tele: con alguien jugando, el juego; si no, apagada
     const q = light.atlas.piezas["tv-juegos"]?.pantallas?.[0];
@@ -709,6 +730,12 @@ export function drawOffice(
     // Sobre la mesa: los cubos de la orden y el informe final (F1, F18)
     if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.05, draw: () => drawTable(ctx, world, b, t) });
   }
+  // La biblioteca, de adorno: baja, contra la pared izquierda, debajo de las pantallas
+  if (light?.atlas.piezas.biblioteca) {
+    const at = { x: 0.3, y: world.room.zones ? 3.4 : 8.2 };
+    const o = iso(at.x, at.y);
+    items.push({ depth: at.x + at.y - 0.6, draw: () => (softShadow(ctx, o.x + 4, o.y + 4, 16, 7, 0.09), void lightPiece(ctx, light, "biblioteca", o.x, o.y)) });
+  }
   // La cocina: sus muebles (los largos, por tramos: quien pasa por delante o se sienta detrás queda bien)
   if (kitchen && light) {
     // Lo que alguien está usando ahora (recién llegó a ese lugar): abre la heladera, enciende la cafetera…
@@ -731,7 +758,7 @@ export function drawOffice(
       }
       // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
       // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
-      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
       items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
     }
   }
@@ -1883,7 +1910,12 @@ function drawFurniture(ctx: Ctx, art: Art | null, world: OfficeWorld, kind: stri
   if (LIGHT) {
     // Los muebles claros se ubican por su origen (el centro de su lugar en el piso)
     const o = iso(b.x + b.w / 2, b.y + (kind === "sofa" ? 0.7 : b.h / 2));
-    const name = kind === "rack" ? "archivero" : kind === "sofa" ? "sofa" : kind === "mesa" ? "mesa-reunion" : "planta";
+    // El rack de la verificación sigue siendo un rack (con sus luces de estado), en blanco: lo dibuja `drawRack`
+    if (kind === "rack") {
+      drawRack(ctx, world, b, t);
+      return;
+    }
+    const name = kind === "sofa" ? "sofa" : kind === "mesa" ? "mesa-reunion" : "planta";
     softShadow(ctx, o.x, o.y + 2, kind === "planta" ? 9 : 16 * b.w * 0.7, kind === "planta" ? 4.5 : 8 * b.h * 0.6, 0.1);
     if (lightPiece(ctx, LIGHT, name, o.x, o.y)) return;
   }
@@ -1928,6 +1960,8 @@ const hash01 = (n: number) => {
  */
 function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: number; h: number }, t: number) {
   const s = world.rack.state;
+  // En la oficina clara: gabinetes blancos con la puerta de vidrio oscuro (los leds, los mismos)
+  const light = Boolean(LIGHT);
   const n = Math.max(1, Math.round(b.w));
   const step = b.w / n;
   const UNITS = 9;
@@ -1936,19 +1970,26 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
     const y = b.y + 0.1;
     const w = step - 0.16;
     const d = b.h - 0.2;
-    isoBox(ctx, x, y, w, d, RACK_H, "#2a3452", "#121829", "#0d1220");
+    if (light) {
+      softShadow(ctx, iso(x + w / 2, y + d).x, iso(x + w / 2, y + d).y + 2, 16, 7, 0.1);
+      isoBox(ctx, x, y, w, d, RACK_H, "#f6f8fc", "#e3e9f2", "#cdd6e4");
+    } else isoBox(ctx, x, y, w, d, RACK_H, "#2a3452", "#121829", "#0d1220");
     // El frente (la cara que mira abajo a la izquierda): un punto de la cara, de 0..1 a lo ancho y 0..1 a lo alto
     const D = iso(x, y + d);
     const E = iso(x + w, y + d);
     const at = (u: number, v: number): Pt => ({ x: D.x + (E.x - D.x) * u, y: D.y + (E.y - D.y) * u - v * RACK_H });
     ctx.save();
-    // El marco del frente
-    ctx.strokeStyle = "#33415f";
+    // El marco del frente (en la clara, la puerta de vidrio oscuro: adentro se ven las unidades y sus leds)
+    ctx.strokeStyle = light ? "#9aa7bd" : "#33415f";
     ctx.lineWidth = 0.6;
     ctx.beginPath();
     const corners = [at(0.06, 0.03), at(0.94, 0.03), at(0.94, 0.9), at(0.06, 0.9)];
     corners.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.closePath();
+    if (light) {
+      ctx.fillStyle = "#172033";
+      ctx.fill();
+    }
     ctx.stroke();
     for (let r = 0; r < UNITS; r++) {
       const v = 0.08 + r * (0.8 / UNITS);
@@ -1990,7 +2031,7 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
       }
     }
     // La barra de luz de arriba, con el estado (late mientras verifica)
-    const bar = s === "ok" ? "#4ade80" : s === "fail" ? "#ff5a5a" : s === "busy" ? "#f6c945" : "#3ee6f0";
+    const bar = s === "ok" ? "#4ade80" : s === "fail" ? "#ff5a5a" : s === "busy" ? "#f6c945" : light ? "#2f6fed" : "#3ee6f0";
     ctx.globalAlpha = s === "busy" ? 0.5 + 0.5 * Math.abs(Math.sin(t / 160)) : s === "quiet" ? 0.55 : 0.95;
     ctx.strokeStyle = bar;
     ctx.lineWidth = 1.4;
@@ -2003,7 +2044,7 @@ function drawRack(ctx: Ctx, world: OfficeWorld, b: { x: number; y: number; w: nu
     // Las rejillas del costado
     const F = iso(x + w, y);
     ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = "#1c2438";
+    ctx.strokeStyle = light ? "#a9b5c8" : "#1c2438";
     ctx.lineWidth = 0.6;
     for (let r = 0; r < 6; r++) {
       const v = (0.15 + r * 0.12) * RACK_H;

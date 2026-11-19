@@ -231,6 +231,24 @@
     163.0,
     126.5
    ]
+  },
+  "maquina-gaseosas": {
+   "origen": [
+    181.0,
+    420.41
+   ]
+  },
+  "maquina-snacks": {
+   "origen": [
+    181.0,
+    420.41
+   ]
+  },
+  "biblioteca": {
+   "origen": [
+    235.5,
+    295.44
+   ]
   }
  },
  "px_por_unidad": 181.01933598375615

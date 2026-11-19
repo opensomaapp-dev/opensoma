@@ -831,23 +831,24 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
 
 // ── La cocina ────────────────────────────────────────────────────────────────────────────────────────────────────
 // En la oficina clara el equipo no se carga: descansa en la **cocina**, una franja que se suma adelante de la sala.
-// Contra la pared izquierda, la heladera, la mesada (con la cafetera, la pileta y el microondas) y el dispenser; después,
+// Contra la pared izquierda, la heladera, la mesada (con la cafetera, la pileta y el microondas), el dispenser y las dos
+// máquinas expendedoras (gaseosas y snacks); después,
 // a lo ancho, un desayunador con banquetas, mesas con sillas, un sillón y un lugar para charlar parados (y se repite
 // mientras entre). Cada **lugar** dice qué se hace ahí; quien descansa elige uno libre y cada tanto cambia a otro: se
 // hace un café, saca algo de la heladera y lo come, se sienta, charla con quien tenga al lado. El dibujo (`draw.ts`)
 // pone la animación de cada lugar y abre la heladera o enciende la cafetera cuando alguien las usa.
 
 /** Cuántas baldosas suma la cocina adelante de la sala. */
-export const KITCHEN_DEPTH = 7;
+export const KITCHEN_DEPTH = 8.5;
 
-export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "barra" | "mesa" | "sillon" | "charla" | "juego";
+export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa" | "snack" | "barra" | "mesa" | "sillon" | "charla" | "juego";
 /**
  * Un lugar de la cocina. `face`: hacia dónde mira quien está ahí — `front` hacia la cámara por la izquierda (+y),
  * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x), `back` de espaldas
  * hacia el fondo (−y: los que juegan, mirando la tele). `mate`: el lugar de quien le queda al lado para charlar (su índice).
  */
 export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number };
-export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos";
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks";
 /** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
 export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
 export type Kitchen = {
@@ -874,6 +875,11 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
   spots.push({ x: 1.35, y: y0 + 4.05, kind: "micro", face: "left" });
   items.push({ kind: "dispenser", x: 0.4, y: y0 + 5.2, solid: true, box: box(0.1, y0 + 4.95, 0.6, 0.5) });
   spots.push({ x: 1.2, y: y0 + 5.2, kind: "agua", face: "left" });
+  // Las máquinas expendedoras: la de gaseosas y la de snacks
+  items.push({ kind: "gaseosas", x: 0.45, y: y0 + 6.2, solid: true, box: box(0.05, y0 + 5.75, 0.8, 0.9) });
+  spots.push({ x: 1.4, y: y0 + 6.2, kind: "gaseosa", face: "left" });
+  items.push({ kind: "snacks", x: 0.45, y: y0 + 7.3, solid: true, box: box(0.05, y0 + 6.85, 0.8, 0.9) });
+  spots.push({ x: 1.4, y: y0 + 7.3, kind: "snack", face: "left" });
   const mate = (a: number, b: number) => {
     spots[a].mate = b;
     spots[b].mate = a;

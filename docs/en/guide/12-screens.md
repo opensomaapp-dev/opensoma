@@ -310,7 +310,7 @@ and delivery):
   project (you see it the same in every session and on the phone); **Al azar** (Random) makes any one and **Como
   estaba** (As it was) goes back to the one it had. In the bright one the team rests in the **kitchen**, at the front
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
-  microwave, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so
+  microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so
   often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
   platform game. The bright office starts fully in view and you can zoom with the wheel, move it by
   dragging and use the minimap and the **+** and **−** buttons at the top right.

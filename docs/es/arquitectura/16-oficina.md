@@ -226,7 +226,9 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
 - **La cocina**: en la oficina clara nadie se carga; el equipo descansa en una **cocina** que se suma adelante de la
   sala (`setKitchen` en `engine.ts`, que la pantalla enciende con el estilo claro: el piso crece `KITCHEN_DEPTH`
   baldosas; en la de siempre siguen las bases de carga). `layoutKitchen` arma sus muebles y sus **lugares**: contra la
-  pared izquierda la heladera, la mesada (cafetera, pileta, microondas, alacenas) y el dispenser; después, a lo ancho y
+  pared izquierda la heladera, la mesada (cafetera, pileta, microondas, alacenas), el dispenser y dos máquinas
+  expendedoras (de gaseosas y de snacks: quien compra elige de espaldas, la boca se enciende, cae la lata o el paquete
+  y se da vuelta tomando o comiendo); después, a lo ancho y
   repitiéndose mientras entre, un desayunador con banquetas, mesas con sillas, un sillón con su mesita y un lugar para
   charlar parados. Quien queda sin trabajo elige un lugar libre (`chargerOf` devuelve el suyo) y cada 14 a 30 segundos
   cambia a otro (`kitchenTick`; con la sesión detenida se quedan donde están). El dibujo pone lo que se hace en cada
@@ -242,6 +244,9 @@ cambia cómo se dibuja. La clara es nueva y convive con la otra hasta que se dec
   las letras blancas, en vez del vidrio negro y cian. Lo de adentro no cambia: los colores del holograma salen de
   variables (`--holo-line`…, con el cian de siempre si nadie las pone) y el marco violeta las pone en lila (`VIOLET`);
   las cartas del mazo toman su fondo de `--carta-fondo`, así también van de vidrio violeta.
+- **El rack de la verificación** sigue siendo un rack, con sus leds y su barra de estado (`drawRack`), ahora en
+  gabinetes blancos con la puerta de vidrio oscuro. La **biblioteca** queda de adorno: un mueble bajo contra la pared
+  izquierda, debajo de las pantallas.
 - **La aspiradora y el dron** también tienen su versión clara (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,
   `dock-limpieza` y `dron` en `oficina_clara.py`): una aspiradora robot oscura con su aro azul y su pantallita con ojos
   (sus cepillos giran mientras anda o barre, duerme en su base con sus «z» y se pone contenta al terminar), y un dron de

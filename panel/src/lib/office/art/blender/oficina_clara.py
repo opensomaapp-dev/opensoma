@@ -3,7 +3,8 @@ Los muebles de la **oficina clara** (la Oficina con personas en vez de robots): 
 la silla, la mesa de reuniones, el sillón, la planta, el archivero y la máquina de café. Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
-sillón, visto de atrás). Y la **aspiradora** robot (despierta, dormida y contenta), su base y el **dron** de cuatro
+sillón, visto de atrás), y las dos máquinas expendedoras (de gaseosas y de snacks). La **biblioteca** baja va de
+adorno contra la pared. Y la **aspiradora** robot (despierta, dormida y contenta), su base y el **dron** de cuatro
 hélices, blancos con detalles azules. Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
 
@@ -465,6 +466,58 @@ def sillon_juegos(raiz):
         cilindro("pata", 0.03, 0.07, (x, y, 0.035), GRIS_OSCURO, eje)
 
 
+def maquina(raiz, tipo):
+    # Una máquina expendedora contra la pared (mira hacia +X): el gabinete, la vidriera iluminada con lo que vende, el
+    # tablero para elegir y la boca por donde sale. `tipo`: "gaseosas" (latas, gabinete azul) o "snacks" (paquetes, naranja)
+    color = AZUL if tipo == "gaseosas" else NARANJA
+    caja("gabinete", (0.74, 0.88, 1.86), (0, 0, 0.93), color, raiz, bisel=0.04)
+    caja("zocalo", (0.76, 0.90, 0.10), (0, 0, 0.05), GRIS_OSCURO, raiz, bisel=0.02)
+    # La vidriera, con su luz
+    caja("vidriera", (0.02, 0.56, 1.10), (0.375, -0.10, 1.18), (0.93, 0.97, 1.0), raiz, luz=1.0)
+    colores = ((0.90, 0.22, 0.22), LIMA, (0.98, 0.80, 0.25), AZUL_SUAVE, (0.62, 0.36, 0.86), BLANCO)
+    for fila in range(4):
+        z = 0.74 + fila * 0.27
+        caja("estante", (0.03, 0.56, 0.02), (0.385, -0.10, z - 0.085), GRIS_MEDIO, raiz)
+        for k in range(4):
+            y = -0.31 + k * 0.14
+            c = colores[(fila * 3 + k) % len(colores)]
+            if tipo == "gaseosas":
+                cilindro("lata", 0.045, 0.14, (0.385, y, z), c, raiz, lados=14)
+            else:
+                caja("paquete", (0.03, 0.10, 0.15), (0.385, y, z), c, raiz, bisel=0.012)
+    # El tablero (a la derecha de la vidriera): la pantallita, los botones y la ranura
+    caja("tablero", (0.02, 0.18, 0.60), (0.375, 0.30, 1.30), GRIS_OSCURO, raiz)
+    caja("pantallita", (0.022, 0.12, 0.08), (0.378, 0.30, 1.50), (0.55, 0.95, 0.70), raiz, luz=1.0)
+    for k in range(6):
+        caja("boton", (0.022, 0.035, 0.035), (0.378, 0.27 + (k % 2) * 0.06, 1.36 - (k // 2) * 0.07), BLANCO, raiz, luz=1.0)
+    caja("ranura", (0.022, 0.03, 0.08), (0.378, 0.30, 1.10), NEGRO, raiz)
+    # La boca por donde sale lo que se compró
+    caja("boca", (0.03, 0.50, 0.20), (0.372, -0.10, 0.36), NEGRO, raiz, bisel=0.02)
+    caja("cartel", (0.022, 0.70, 0.12), (0.375, 0, 1.78), BLANCO, raiz, luz=1.0)
+
+
+def biblioteca_baja(raiz):
+    # La biblioteca, de adorno: un mueble bajo de dos estantes contra la pared izquierda (mira hacia +X), con libros y
+    # carpetas de colores, y una planta y un adorno arriba
+    largo = 1.9
+    caja("cuerpo", (0.44, largo, 0.92), (0, 0, 0.46), BLANCO, raiz, bisel=0.02)
+    colores = (AZUL, LIMA, NARANJA, GRIS_MEDIO, AZUL_SUAVE, (0.86, 0.30, 0.34))
+    for fila, z in enumerate((0.25, 0.68)):
+        caja("hueco", (0.04, largo - 0.12, 0.36), (0.215, 0, z), GRIS, raiz)
+        y = -largo / 2 + 0.10
+        i = fila * 2
+        while y < largo / 2 - 0.12:
+            ancho = 0.06 + 0.03 * ((i * 7) % 3)
+            if (i + fila) % 7 != 5:
+                caja("libro", (0.10, ancho, 0.26 + 0.03 * (i % 2)), (0.24, y + ancho / 2, z - 0.03), colores[i % len(colores)], raiz, bisel=0.008)
+            y += ancho + 0.02
+            i += 1
+    cilindro("maceta", 0.09, 0.14, (0, -0.60, 0.99), LIMA, raiz, radio2=0.11)
+    esfera("mata", (0.30, 0.30, 0.26), (0, -0.60, 1.18), VERDE, raiz)
+    caja("libros_arriba", (0.24, 0.30, 0.07), (0.02, 0.45, 0.955), AZUL, raiz, bisel=0.01, giro=8)
+    caja("libros_arriba_2", (0.22, 0.26, 0.06), (0.02, 0.45, 1.02), NARANJA, raiz, bisel=0.01, giro=-6)
+
+
 # ── La aspiradora y el dron ────────────────────────────────────────────────────────────────────────────────────────────
 def aspiradora(raiz, cara="normal", cepillos=0.0):
     # Una aspiradora robot: un disco blanco bajo con su paragolpes gris, el aro de luz azul, la tapa con su pantallita
@@ -550,6 +603,9 @@ PIEZAS = {
     "mesita": (mesita, 1.6, 1.2, 0.2),
     "dispenser": (dispenser, 1.2, 2.2, 0.75),
     "tv-juegos": (tv_juegos, 2.8, 2.6, 0.7),
+    "maquina-gaseosas": (lambda raiz: maquina(raiz, "gaseosas"), 2.0, 3.0, 0.95),
+    "maquina-snacks": (lambda raiz: maquina(raiz, "snacks"), 2.0, 3.0, 0.95),
+    "biblioteca": (biblioteca_baja, 2.6, 2.4, 0.5),
     # La aspiradora (despierta con los cepillos en dos posiciones, dormida y contenta), su base y el dron
     "aspiradora": (aspiradora, 1.4, 1.0, 0.08),
     "aspiradora-2": (lambda raiz: aspiradora(raiz, cepillos=30), 1.4, 1.0, 0.08),
