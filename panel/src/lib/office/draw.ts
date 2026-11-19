@@ -2319,6 +2319,8 @@ function drawBoss(ctx: Ctx, world: OfficeWorld, v: Pt, t: number, suit: number |
     const back = b.dir.x + b.dir.y < 0;
     f = { row: b.carrying && !back ? 5 : back ? 4 : 3, col: Math.floor(b.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
   } else if (b.anim === 7 || b.anim === 5) f = { row: 7, col: Math.floor(t / 180) % 4, flip: false };
+  // Pide cambios (F16): le explica qué cambiar, moviendo las manos (la charla parada; sin esa fila, la mano levantada)
+  else if (b.anim === 6) f = { row: light.atlas.personas.filas.includes(13) ? 13 : 6, col: Math.floor(t / 420) % 4, flip: false };
   else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
   else if (b.carrying) f = { row: 5, col: 0, flip: false };
   // En el archivador, con un cajón abierto: de espaldas, estirando las manos

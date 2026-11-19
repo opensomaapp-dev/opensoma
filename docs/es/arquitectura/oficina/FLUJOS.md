@@ -447,8 +447,8 @@ cambios "Pidió cambios".
 2. Vos entra y espera adentro (quieto ✅).
 3. **Aprobás:** Vos lo festeja con un gesto, el agente dice "¡Aprobado!" un segundo y sigue (a la entrega o a su
    puesto).
-4. **Pedís cambios:** Vos entra un momento y el agente vuelve a su puesto con una **carpeta naranja** con tus
-   comentarios ("Pediste cambios: voy con eso").
+4. **Pedís cambios:** Vos le explica qué cambiar, moviendo las manos, y el agente vuelve a su puesto con una
+   **carpeta naranja** con tus comentarios ("Pediste cambios: voy con eso").
 
 ✔ **Decidido:** sí, se aprueba y se responde desde la Oficina (tocando tu puerta, al agente que espera o desde la
 barra «Cómo seguir»): ver **FR**.

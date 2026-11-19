@@ -473,8 +473,8 @@ changes, the work goes back with your comments.
 2. You come in and wait inside (still ✅).
 3. **You approve:** You celebrate it with a gesture, the agent says "¡Aprobado!" for a second and continues (to the
    delivery or to its workstation).
-4. **You ask for changes:** You come in for a moment and the agent goes back to its workstation with an **orange
-   folder** with your comments ("Pediste cambios: voy con eso", You asked for changes: I'm on it).
+4. **You ask for changes:** You explain what to change, moving your hands, and the agent goes back to its
+   workstation with an **orange folder** with your comments ("Pediste cambios: voy con eso", You asked for changes: I'm on it).
 
 ✔ **Decided:** yes, you approve and answer from the Office (touching your door, the waiting agent or from the «Cómo
 seguir» bar): see **FR**.
