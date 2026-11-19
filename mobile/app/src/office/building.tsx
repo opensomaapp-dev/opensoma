@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DOMProps } from 'expo/dom';
 import { createBuilding, deliveryMs, type Delivery, frontAt, officeAt, scatterTeam, sceneBounds, seeded, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from './game/building';
 import { drawBuilding, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from './game/building-draw';
-import { createWorld, settle, type OfficeWorld } from './game/engine';
+import { createWorld, setKitchen, settle, type OfficeWorld } from './game/engine';
 import { loadArt, loadLightArt, type Art } from './game/sprites';
 
 /**
@@ -81,7 +81,7 @@ export default function Edificio({
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([loadBuildingArt(), light ? loadLightArt() : loadArt()]).then(([building, office]) => {
+    void Promise.all([loadBuildingArt(light), light ? loadLightArt() : loadArt()]).then(([building, office]) => {
       if (alive && building) setArts({ building, office });
     });
     return () => {
@@ -100,7 +100,7 @@ export default function Edificio({
   const n = offices.length;
   useEffect(() => {
     if (process.env.EXPO_DOM_HOST_OS) {
-      for (const el of [document.documentElement, document.body]) Object.assign(el.style, { margin: '0', height: '100%', overflow: 'hidden', background: '#050b14' });
+      for (const el of [document.documentElement, document.body]) Object.assign(el.style, { margin: '0', height: '100%', overflow: 'hidden', background: light ? '#dcebfa' : '#050b14' });
     }
     const canvas = canvasRef.current;
     if (!arts || !canvas) return;
@@ -228,6 +228,8 @@ export default function Edificio({
         const i = stale >= 0 ? stale : turn++ % all.length;
         const w = all[i];
         if (w) {
+          // En la oficina clara cada sala trae su cocina (el edificio claro es más hondo por eso)
+          setKitchen(w, Boolean(arts.office?.clara));
           if (stale >= 0) drawnAt[i] = px;
           shots[i] = renderRoom(shots[i] ?? null, w, arts.office, drawnAt[i] ?? px, { hue: live.current.offices[i]?.hue ?? null });
           lastRoom = now;
@@ -249,10 +251,10 @@ export default function Edificio({
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', cancel);
     };
-  }, [arts, n]);
+  }, [arts, n, light]);
 
   return (
-    <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(120% 90% at 55% 15%, #0b1730 0%, #050b14 55%, #02060c 100%)' }}>
+    <div style={{ position: 'absolute', inset: 0, background: light ? 'linear-gradient(180deg, #bfdcf7 0%, #dcebfa 55%, #eef4fb 100%)' : 'radial-gradient(120% 90% at 55% 15%, #0b1730 0%, #050b14 55%, #02060c 100%)' }}>
       <canvas ref={canvasRef} role="img" aria-label="El edificio del proyecto: sus oficinas" style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }} />
     </div>
   );

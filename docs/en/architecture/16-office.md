@@ -184,6 +184,17 @@ blender --background --python src/lib/office/art/blender/edificio.py
 node src/lib/office/art/building.mjs
 ```
 
+**The bright office's building.** With the bright style the building is daytime too: the same model with daytime
+colours (`CLAROS` in `edificio.py`: white, light-blue glass, no outlines, the even light of `oficina_clara.py`),
+**deeper** (each room brings its kitchen at the front: `SALA` goes from 17 to 25.5 tiles deep) and **taller** (otherwise
+the slab above would only let the kitchen show). It comes out with `-- --clara` in `edificio.py` and `--clara` in
+`building.mjs`, which builds `art/building-atlas-clara.ts` (with `claro: true`). `loadBuildingArt(light)` picks which
+one to download; the drawing is the same (`building-draw.ts`), which with that art uses the daytime colours (`DAY`: the
+hall floor with the light tiles, glass that veils instead of darkening, white labels, a blue instead of the cyan) and
+draws whoever rides the lift or crosses to deliver something as **a person in a jacket** in their office's colour
+(`vosLook`), the same as in their room. The screen turns on each room's kitchen (`setKitchen`) and puts the daytime sky
+behind.
+
 **Light on purpose.** Drawing and advancing several whole offices on every frame was very slow. In the building the
 agents stay still, scattered at random around their room (`scatterTeam`, with a repeatable random), and each room is
 redrawn one at a time and a few times per second: enough for the workstation screens and the wall panels to move. On
@@ -203,8 +214,8 @@ The Office has two **styles**, chosen at the top of the screen: **Clara** (brigh
 desks, monitors, chairs and **people** instead of robots, and **Futurista** (the earlier one, with robots). It is the same
 room and the same flows (the engine does not change: who walks where, the workstations, the board, the cubes, the
 questions); what changes is how it is drawn. The bright one is **the game's office**: it is what shows when nobody chose
-otherwise (on the PC and on the phone); the futuristic one stays for whoever picks it, until what is still drawn with
-its art (the outside of the building) moves to the bright one.
+otherwise (on the PC and on the phone); the futuristic one stays for whoever picks it. The building (several offices)
+also has its bright version: see «The building».
 
 - **How it is chosen**: `loadLightArt()` (`sprites.ts`) returns the usual art plus `clara` (`LightArt`, from
   `people.ts`). `drawOffice` records that art in `LIGHT` and each part that changes checks it: the floor and the

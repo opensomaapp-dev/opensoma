@@ -34,6 +34,8 @@ const FILES = [
   "building.ts",
   "building-draw.ts",
   "art/building-atlas.ts",
+  // (y el edificio de la oficina clara: de día y más hondo, con la cocina de cada sala)
+  "art/building-atlas-clara.ts",
 ];
 
 for (const f of FILES) {

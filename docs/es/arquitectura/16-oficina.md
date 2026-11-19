@@ -178,6 +178,16 @@ blender --background --python src/lib/office/art/blender/edificio.py
 node src/lib/office/art/building.mjs
 ```
 
+**El edificio de la oficina clara.** Con el estilo claro el edificio también es de día: el mismo modelo con los colores
+de día (`CLAROS` en `edificio.py`: blanco, vidrio celeste, sin contornos, la luz pareja de `oficina_clara.py`), **más
+hondo** (cada sala trae su cocina adelante: `SALA` pasa de 17 a 25,5 baldosas de fondo) y **más alto** (si no, la losa
+de arriba solo dejaría ver la cocina). Sale con `-- --clara` en `edificio.py` y `--clara` en `building.mjs`, que arma
+`art/building-atlas-clara.ts` (con `claro: true`). `loadBuildingArt(light)` elige cuál bajar; el dibujo es el mismo
+(`building-draw.ts`), que con ese arte usa los colores de día (`DAY`: el piso del hall con las baldosas claras, el
+vidrio que vela en vez de oscurecer, los carteles blancos, un azul en vez del cian) y dibuja a quien viaja en el
+ascensor o cruza a entregar algo como **una persona de saco** del color de su oficina (`vosLook`), igual que en su sala.
+La pantalla le enciende la cocina a cada sala (`setKitchen`) y pone el cielo de día de fondo.
+
 **Liviano a propósito.** Dibujar y hacer avanzar varias oficinas enteras en cada cuadro era muy lento. En el edificio
 los agentes quedan quietos, repartidos al azar por su sala (`scatterTeam`, con un azar que se puede repetir), y cada
 sala se redibuja de a una y pocas veces por segundo: alcanza para que se muevan las pantallas de los puestos y los
@@ -198,7 +208,7 @@ La Oficina tiene dos **estilos**, que se eligen arriba en la pantalla: **Clara**
 monitores, sillas y **personas** en vez de robots, y **Futurista** (la de antes, con robots). Es la misma sala y
 son los mismos flujos (el motor no cambia: quién camina a dónde, los puestos, el pizarrón, los cubos, las consultas);
 cambia cómo se dibuja. La clara es **la del juego**: es la que se ve si nadie eligió otra cosa (en la PC y en el celular); la futurista
-queda para quien la elija, hasta que lo que todavía se dibuja con su arte (el edificio por fuera) pase a la clara.
+queda para quien la elija. El edificio (varias oficinas) también tiene su versión clara: ver «El edificio».
 
 - **Cómo se elige**: `loadLightArt()` (`sprites.ts`) devuelve el arte de siempre más `clara` (`LightArt`, de
   `people.ts`). `drawOffice` anota ese arte en `LIGHT` y cada parte que cambia lo mira: el piso y las paredes

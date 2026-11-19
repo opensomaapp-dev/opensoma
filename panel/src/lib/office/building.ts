@@ -19,6 +19,8 @@ export type BuildingPiece = { x: number; y: number; w: number; h: number; ox: nu
 export type BuildingAtlas = {
   src: string;
   escala: number;
+  /** El edificio de la oficina clara (de día): lo que se dibuja encima usa sus colores. */
+  claro?: boolean;
   ejes: { x: [number, number]; y: [number, number]; z: [number, number] };
   piezas: Record<"base" | "piso" | "techo" | "cabina" | "dron", BuildingPiece>;
   medidas: {

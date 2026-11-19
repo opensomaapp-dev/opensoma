@@ -22,6 +22,11 @@ también van ahí: si cambian acá, el juego las toma solo.
 Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/edificio.py
 Después:               node src/lib/office/art/building.mjs   (arma `art/building-atlas.ts`)
 
+Con `-- --clara` sale el edificio de la **oficina clara** (`edificio-clara-*.png`, y después
+`node src/lib/office/art/building.mjs --clara`, que arma `art/building-atlas-clara.ts`): el mismo modelo, de día (blanco,
+con vidrio celeste, sin contornos y con la luz pareja de `oficina_clara.py`) y **más hondo**, porque ahí cada sala
+trae su cocina adelante. Los colores se cambian en un solo lugar (`CLAROS`: el de noche → el de día).
+
 La cámara mira desde +X −Y: las caras que se ven son la de −Y (el frente abierto, a la izquierda en la pantalla,
 donde están los ascensores) y la de +X (el costado, a la derecha).
 """
@@ -37,6 +42,10 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import robot as R  # noqa: E402
 
+ARGS = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+# El edificio de la oficina clara (de día)
+CLARA = "--clara" in ARGS
+
 g = math.radians
 CIAN = (0.10, 0.95, 1.0)
 AMBAR = (1.0, 0.70, 0.22)
@@ -51,14 +60,16 @@ VIOLETA = (0.62, 0.36, 1.0)
 # de `edificio.json`.
 # La sala de la Oficina para un equipo de hasta 7 agentes mide 20 × 17 baldosas (`world.room`), y sus paredes, 80
 # píxeles. En el edificio va a la mitad: cada ala de un piso mide lo que esa sala.
-SALA = (20, 17, 0.5)  # baldosas a lo largo de X, a lo largo de Y, y a qué escala se dibuja
+# (en la oficina clara la sala trae su cocina adelante: 8,5 baldosas más de fondo, `KITCHEN_DEPTH` en `engine.ts`)
+SALA = (20, 25.5 if CLARA else 17, 0.5)  # baldosas a lo largo de X, a lo largo de Y, y a qué escala se dibuja
 ALA = SALA[0] * SALA[2]  # lo que mide un ala a lo largo de X
 # Entre las dos alas, el hall: ahí paran los ascensores y por ahí va cada persona a su oficina
 HALL = 4.6
 ANCHO = 2 * ALA + HALL  # a lo largo de X (el hall queda centrado en X = 0)
 FONDO = SALA[1] * SALA[2]  # a lo largo de Y
 # De losa a losa. Alto a propósito: la losa de arriba tapa lo que queda detrás, y con menos no se ve la sala.
-ALTO = 4.4
+# (en la oficina clara, más alto todavía: la sala es más honda, con la cocina adelante, y si no solo se vería la cocina)
+ALTO = 6.0 if CLARA else 4.4
 LOSA_ALTO = 0.16
 BASE_ALTO = 2.2  # la planta baja
 # Los tres ascensores, sobre el frente (la cara −Y), delante del hall: dónde está el centro de cada cabina
@@ -88,7 +99,48 @@ MASTILES = [(-ANCHO / 2 + 0.8, FONDO / 2 - 0.8, 1.6), (ANCHO / 2 - 0.8, -FONDO /
 # cubos con esto (`frontSpot`).
 FRENTES = {"x": -ANCHO / 2 + 0.75, "y": -FONDO / 2 - 1.25, "dx": 0.96, "dy": -1.21, "columnas": 9, "filas": 3, "alto": 0.06}
 
-VISTA = 31.0  # unidades que entran en el cuadro
+VISTA = 37.0 if CLARA else 31.0  # unidades que entran en el cuadro
+
+# El color de día de cada color del modelo (el de noche → el de la oficina clara). Lo que no está acá queda igual.
+CLAROS = {
+    CIAN: (0.36, 0.60, 0.96),
+    AMBAR: (0.98, 0.62, 0.22),
+    METAL: (0.62, 0.67, 0.75),
+    OSCURO: (0.30, 0.35, 0.44),
+    LOSA: (0.93, 0.95, 0.98),
+    PARED: (0.91, 0.93, 0.97),
+    (0.06, 0.30, 0.50): (0.70, 0.82, 0.96),  # el vidrio encendido
+    (0.05, 0.24, 0.42): (0.60, 0.75, 0.93),
+    (0.24, 0.27, 0.40): (0.95, 0.96, 0.98),  # las macetas
+    (0.34, 0.86, 0.66): (0.33, 0.68, 0.36),  # las hojas
+    (0.04, 0.11, 0.30): (0.66, 0.82, 0.98),  # las ventanas: el cielo de día
+    (0.10, 0.12, 0.22): (0.78, 0.81, 0.86),  # la vereda
+    (0.13, 0.15, 0.28): (0.90, 0.92, 0.96),  # la planta baja
+    (0.03, 0.05, 0.12): (0.25, 0.32, 0.45),  # el hueco de la entrada
+    (0.10, 0.62, 0.88): (0.62, 0.80, 0.97),  # las hojas de la puerta
+    (0.06, 0.08, 0.17): (0.70, 0.74, 0.81),  # la playa de los frentes
+    (0.05, 0.22, 0.38): (0.55, 0.72, 0.95),
+    (0.04, 0.07, 0.16): (0.86, 0.89, 0.94),
+    (0.17, 0.20, 0.33): (0.93, 0.95, 0.98),  # la terraza
+    (0.22, 0.25, 0.40): (0.80, 0.84, 0.90),  # los equipos
+    (0.46, 0.53, 0.76): (0.56, 0.63, 0.75),  # los caños
+    (0.80, 0.86, 0.96): (0.97, 0.98, 1.0),
+    (0.55, 0.95, 1.0): (0.95, 0.97, 1.0),
+    (0.05, 0.10, 0.24): (0.78, 0.86, 0.96),  # el fondo de la cabina
+    (0.20, 0.25, 0.46): (0.96, 0.97, 1.0),  # el dron: el casco, lo claro y la cúpula
+    (0.42, 0.50, 0.74): (0.62, 0.76, 0.95),
+    (0.30, 0.37, 0.62): (0.22, 0.47, 0.88),
+}
+
+if CLARA:
+    import oficina_clara as C  # noqa: E402
+
+    # Las piezas de `robot.py`, con el material de la oficina clara (la sombra suave, sin contorno) y el color de día
+    def _de_dia(color):
+        return CLAROS.get(tuple(color), color)
+
+    R.terminar = lambda ob, color, padre, contorno=0.05, luz=0.0: C.terminar(ob, _de_dia(color), padre, luz)
+    R.mat = lambda color, luz=0.0: C.mat(_de_dia(color), luz)
 LADO = 2000  # píxeles del cuadro
 
 
@@ -117,6 +169,12 @@ def aro(radio, grosor, pos, color, padre, luz=1.0):
 
 def escena():
     s = R.escena()
+    if CLARA:
+        # Luz de día, más pareja (la de `oficina_clara.py`)
+        C.MATS.clear()
+        for o in s.collection.objects:
+            if o.type == "LIGHT":
+                o.data.energy = 1.0 if o.name == "sol" else 0.45
     s.render.resolution_x = LADO
     s.render.resolution_y = LADO
     s.camera.data.ortho_scale = VISTA
@@ -181,8 +239,8 @@ def ventanas(raiz, z, alto):
     for i in range(n):
         x = -ANCHO / 2 + 0.62 + i * (ANCHO - 1.24) / (n - 1)
         R.caja("ventana", (0.92, 0.02, alto - 0.62), (x, FONDO / 2 - 0.13, z + alto / 2 + 0.10), noche, raiz, contorno=0, luz=1.0)
-        # Las luces de la ciudad: unos puntitos, distintos en cada ventana
-        for j in range(12):
+        # Las luces de la ciudad: unos puntitos, distintos en cada ventana (de día no hay)
+        for j in range(0 if CLARA else 12):
             if (i * 3 + j * 5) % 4 == 0:
                 continue
             R.caja("lucecita", (0.07, 0.01, 0.05), (x - 0.30 + ((i * 7 + j * 3) % 5) * 0.15, FONDO / 2 - 0.145, z + 0.80 + j * 0.27), luces[(i + j) % 3], raiz, contorno=0, luz=1.0)
@@ -190,7 +248,7 @@ def ventanas(raiz, z, alto):
     for i in range(m):
         y = -FONDO / 2 + 0.66 + i * (FONDO - 1.32) / (m - 1)
         R.caja("ventana", (0.02, 0.86, alto - 0.62), (-ANCHO / 2 + 0.13, y, z + alto / 2 + 0.10), noche, raiz, contorno=0, luz=1.0)
-        for j in range(12):
+        for j in range(0 if CLARA else 12):
             if (i * 5 + j * 3) % 4 == 1:
                 continue
             R.caja("lucecita", (0.01, 0.07, 0.05), (-ANCHO / 2 + 0.145, y - 0.28 + ((i * 3 + j * 7) % 5) * 0.14, z + 0.80 + j * 0.27), luces[(i + j + 1) % 3], raiz, contorno=0, luz=1.0)
@@ -482,13 +540,14 @@ def dron(destino):
 
 
 def main():
-    args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    args = ARGS
     solo = set(args[args.index("--solo") + 1].split(",")) if "--solo" in args else None
     os.makedirs(R.SALIDA, exist_ok=True)
     s = None
+    prefijo = "edificio-clara" if CLARA else "edificio"
     for nombre, arma in (("piso", piso), ("base", base), ("techo", techo), ("cabina", cabina), ("dron", dron)):
         if not solo or nombre in solo:
-            arma(os.path.join(R.SALIDA, f"edificio-{nombre}.png"))
+            arma(os.path.join(R.SALIDA, f"{prefijo}-{nombre}.png"))
             s = bpy.context.scene
     # Dónde cae el origen y cuánto mide una unidad hacia cada lado, en píxeles de la imagen
     o = en_pixeles(s, (0, 0, 0))
@@ -525,7 +584,7 @@ def main():
             "dron": {"rotores": [list(r) for r in DRON_ROTORES], "rotorZ": DRON_ROTOR_Z, "helice": DRON_HELICE, "luzZ": DRON_LUZ_Z, "balizaZ": DRON_BALIZA_Z},
         },
     }
-    with open(os.path.join(R.SALIDA, "edificio.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(R.SALIDA, f"{prefijo}.json"), "w", encoding="utf-8") as f:
         json.dump(datos, f, indent=1)
     print("edificio: listo")
 

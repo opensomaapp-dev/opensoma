@@ -84,7 +84,7 @@ export function lookFor(world: OfficeWorld, role: string, looks: Record<string, 
 }
 
 /** Vos en la oficina clara: de saco, con el color de su oficina si el proyecto tiene varias. */
-function vosLook(suit: number | null): Look {
+export function vosLook(suit: number | null): Look {
   const hex = suit === null ? "#1f3a6b" : `#${hueRgb(suit).split(", ").map((v) => Number(v).toString(16).padStart(2, "0")).join("")}`;
   return { body: "a", top: "saco", bottom: "pantalon", hair: "corto", skin: "#eebd98", hairColor: "#1d1b22", topColor: hex, bottomColor: "#3a4150", shoes: "#2b2f3a" };
 }

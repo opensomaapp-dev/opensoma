@@ -7,7 +7,10 @@
  * Va aparte del atlas de la Oficina (`atlas.ts`) a propósito: el edificio solo se baja si el proyecto tiene varias
  * oficinas, y rehacerlo no toca los colores del resto del arte.
  *
- * Uso (desde `panel/`):  node src/lib/office/art/building.mjs
+ * Con `--clara` arma el del edificio de la oficina clara (`art/building-atlas-clara.ts`, con `claro: true`) a partir de
+ * `edificio-clara-*.png`.
+ *
+ * Uso (desde `panel/`):  node src/lib/office/art/building.mjs [--clara]
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,7 +19,9 @@ import sharp from "sharp";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RAW = join(HERE, "blender", "raw");
-const OUT = join(HERE, "building-atlas.ts");
+const CLARA = process.argv.includes("--clara");
+const PREFIJO = CLARA ? "edificio-clara" : "edificio";
+const OUT = join(HERE, CLARA ? "building-atlas-clara.ts" : "building-atlas.ts");
 /** Píxeles del atlas por cada píxel del juego (como el atlas de la Oficina). */
 const ESCALA = 2;
 /** Cuántos píxeles del juego mide, a lo ancho, una unidad del modelo hacia +X (la mitad de una baldosa de 32 × 16). */
@@ -24,12 +29,12 @@ const UNIDAD = 16;
 const PIEZAS = ["base", "piso", "techo", "cabina", "dron"];
 
 async function main() {
-  const datos = JSON.parse(readFileSync(join(RAW, "edificio.json"), "utf8"));
+  const datos = JSON.parse(readFileSync(join(RAW, `${PREFIJO}.json`), "utf8"));
   // Del render al atlas
   const k = (UNIDAD * ESCALA) / datos.x[0];
   const partes = [];
   for (const nombre of PIEZAS) {
-    const file = join(RAW, `edificio-${nombre}.png`);
+    const file = join(RAW, `${PREFIJO}-${nombre}.png`);
     if (!existsSync(file)) throw new Error(`Falta ${file}: corré antes art/blender/edificio.py`);
     const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     // Lo dibujado (sin el margen transparente)
@@ -71,13 +76,14 @@ async function main() {
   const atlas = {
     src: `data:image/png;base64,${png.toString("base64")}`,
     escala: ESCALA,
+    ...(CLARA ? { claro: true } : {}),
     ejes: { x: eje(datos.x), y: eje(datos.y), z: eje(datos.z) },
     piezas,
     medidas: datos.medidas,
   };
   writeFileSync(
     OUT,
-    `// Generado por art/building.mjs a partir de art/blender/raw/edificio-*.png (no editar a mano).\nimport type { BuildingAtlas } from "../building";\n\nexport const BUILDING: BuildingAtlas = ${JSON.stringify(atlas, null, 1)};\n`,
+    `// Generado por art/building.mjs a partir de art/blender/raw/${PREFIJO}-*.png (no editar a mano).\nimport type { BuildingAtlas } from "../building";\n\nexport const BUILDING: BuildingAtlas = ${JSON.stringify(atlas, null, 1)};\n`,
   );
   console.log(`edificio: ${ancho} × ${y} px, ${(png.length / 1024).toFixed(0)} KB → ${OUT}`);
 }
