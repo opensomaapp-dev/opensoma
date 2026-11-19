@@ -2389,8 +2389,9 @@ function drawBoss(ctx: Ctx, art: Art | null, world: OfficeWorld, v: Pt, t: numbe
     } else if (b.anim === 7 || b.anim === 5) f = { row: 7, col: Math.floor(t / 180) % 4, flip: false };
     else if (b.anim === 8 || b.anim === 9 || bossRow(world, [9]) === 9) f = { row: 6, col: Math.floor(t / 400) % 4, flip: false };
     else if (b.carrying) f = { row: 5, col: 0, flip: false };
-    // En la sala de reuniones, junto a la pantalla: habla moviendo las manos
-    else if (LIGHT.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: false };
+    // En la sala de reuniones, en la cabecera, junto a la pantalla: habla moviendo las manos, mirando hacia la mesa
+    // (espejado: el dibujo mira abajo a la izquierda y la mesa le queda abajo a la derecha)
+    else if (LIGHT.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: true };
     person(ctx, LIGHT, vosLook(suit), f, p.x, p.y);
     if (b.carrying) heldCube(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.persona.x : HOLD.persona.x) : 9), p.y - (f.row === 5 ? HOLD.persona.y : 22), b.carrying, t);
     return;

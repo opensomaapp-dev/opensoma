@@ -1691,7 +1691,8 @@ export function meetingRoomOf(world: OfficeWorld): MeetingRoom {
     box: { x: c.x - 3.3, y: c.y - 2.2, w: 5.9, h: 4.5 },
     table: { x: c.x - 1.95, y: c.y - 0.7, w: 3.9, h: 1.4 },
     board: { x: c.x - 2.75, y: c.y },
-    host: { x: c.x - 2.55, y: c.y + 1.45 },
+    // (en la cabecera de la mesa, al lado de la pantalla: de frente a los que están sentados)
+    host: { x: c.x - 2.3, y: c.y + 1.2 },
     seats: [seat(0, "far"), seat(-1.2, "near"), seat(1.2, "far"), seat(0, "near"), seat(-1.2, "far"), seat(1.2, "near")],
   };
 }
