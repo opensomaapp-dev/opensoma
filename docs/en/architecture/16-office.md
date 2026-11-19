@@ -258,11 +258,12 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   hand) and while someone is there the TV shows an original platform game, drawn with code (`drawTvGame`); with nobody,
   it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
-- **An agent's card** is shown, in the bright office, in **translucent violet glass** (`HoloFrame` and `HoloDialog`
-  with `tone="violeta"`, in `holo.tsx`): the same window as always, but in a lilac that lets the office show through,
-  with white text, instead of the black and cyan glass. The content does not change: the hologram colours come from
-  variables (`--holo-line`…, with the usual cyan if nobody sets them) and the violet frame sets them to lilac
-  (`VIOLET`); the deck cards take their background from `--carta-fondo`, so they are violet glass too.
+- **An agent's card** is shown in **midnight glass** (`HoloFrame` and `HoloDialog` with `tone="noche"`, in
+  `holo.tsx`): the same window as always, in a very dark, almost opaque blue, with white text, a blue glow falling
+  from the top and the office's blue as the accent. It is dark on purpose: over the daytime office, a light glass (a
+  translucent lilac one was tried) washed out the texts and the cards. The content does not change: the hologram
+  colours come from variables (`--holo-line`…, with the usual cyan if nobody sets them) and this frame sets them
+  (`NIGHT`); the deck cards take their background from `--carta-fondo`, dark, so each card's colour stands out.
 - **The verification rack** is still a rack, with its LEDs and its status bar (`drawRack`), now as white cabinets with
   a dark glass door. The **bookshelf** stays as decoration: a low unit against the left wall, under the screens.
 - **The vacuum and the drone** have their bright version too (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,

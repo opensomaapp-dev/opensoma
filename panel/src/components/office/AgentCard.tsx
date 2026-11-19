@@ -86,8 +86,8 @@ export function FichaAgente({
       onOpenChange={onOpenChange}
       onOpenChangeComplete={(o) => !o && onClosed?.()}
       width="w-[min(860px,calc(100vw-2rem))]"
-      // (la ficha es de vidrio violeta translúcido)
-      tone="violeta"
+      // (la ficha es de vidrio de medianoche: oscuro, para que se lea sobre la oficina de día)
+      tone="noche"
     >
       {actor && <Ficha world={world} actor={actor} stats={stats} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} sessionHref={sessionHref} runId={runId} decks={decks} onChanged={() => onOpenChange(false)} />}
     </HoloDialog>

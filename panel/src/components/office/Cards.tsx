@@ -303,7 +303,7 @@ const CSS = `
 .oficina-carta-in { transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .oficina-carta-in[data-vuelta] { transform: rotateY(180deg); }
 .oficina-carta-cara { backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 1px solid var(--color);
-  /* (el fondo sale de una variable: negro como siempre o, en la ficha violeta, vidrio lila translúcido) */
+  /* (el fondo sale de una variable: negro como siempre o, en la ficha, el azul de medianoche) */
   background: linear-gradient(160deg, color-mix(in srgb, var(--color) 26%, var(--carta-fondo, #060b16)) 0%, var(--carta-fondo, #060b16) 46%, color-mix(in srgb, var(--color) 14%, var(--carta-fondo, #060b16)) 100%);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 14px color-mix(in srgb, var(--color) 35%, transparent), inset 0 0 18px color-mix(in srgb, var(--color) 12%, transparent); }
 .oficina-carta:focus-visible .oficina-carta-cara { box-shadow: 0 0 0 2px var(--color), 0 0 20px var(--color); }

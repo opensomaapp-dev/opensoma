@@ -250,11 +250,12 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
-- **La ficha de un agente** va, en la oficina clara, en **vidrio violeta translúcido** (`HoloFrame` y `HoloDialog` con
-  `tone="violeta"`, en `holo.tsx`): la misma ventana de siempre, pero de un lila que deja ver la oficina detrás, con
-  las letras blancas, en vez del vidrio negro y cian. Lo de adentro no cambia: los colores del holograma salen de
-  variables (`--holo-line`…, con el cian de siempre si nadie las pone) y el marco violeta las pone en lila (`VIOLET`);
-  las cartas del mazo toman su fondo de `--carta-fondo`, así también van de vidrio violeta.
+- **La ficha de un agente** va en **vidrio de medianoche** (`HoloFrame` y `HoloDialog` con `tone="noche"`, en
+  `holo.tsx`): la misma ventana de siempre, en un azul muy oscuro, casi opaco, con las letras blancas, un resplandor
+  azul que cae desde arriba y el azul de la oficina como acento. Es oscura a propósito: sobre la oficina de día, un
+  vidrio claro (se probó uno lila translúcido) lavaba los textos y las cartas. Lo de adentro no cambia: los colores del
+  holograma salen de variables (`--holo-line`…, con el cian de siempre si nadie las pone) y este marco las pone
+  (`NIGHT`); las cartas del mazo toman su fondo de `--carta-fondo`, oscuro, así el color de cada una resalta.
 - **El rack de la verificación** sigue siendo un rack, con sus leds y su barra de estado (`drawRack`), ahora en
   gabinetes blancos con la puerta de vidrio oscuro. La **biblioteca** queda de adorno: un mueble bajo contra la pared
   izquierda, debajo de las pantallas.
