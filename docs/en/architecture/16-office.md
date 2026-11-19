@@ -266,6 +266,14 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
   `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
   `mobile/app/src/office/holo.tsx`).
+- **The elevator** is an elevator door in the back wall, drawn with code (so its leaves can move): `drawLiftCabin`
+  (the cabin, which goes behind whoever travels, and the light it throws on the floor) and `drawLiftDoor` (the two
+  steel leaves, the frame, the indicator and the button panel, which go in front only when someone is inside). The
+  trip of whoever changes tool comes entirely from time (`a.beam`, which lasts `BEAM_MS`; `liftTrip(k)` says, for each
+  moment, how open the door is, how far in they are, whether they are out of sight and which way the elevator goes):
+  it opens, they walk in with their back to us, it closes, the indicator's arrow goes down and then up, it opens, they
+  walk out facing us and it closes. With a parallel copy arriving or leaving, the door stays open while it appears or
+  fades.
 - **The verification rack** is still a rack, with its LEDs and its status bar (`drawRack`), now as white cabinets with
   a dark glass door. The **bookshelf** stays as decoration: a low unit against the left wall, under the screens.
 - **The vacuum and the drone** have their bright version too (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`,

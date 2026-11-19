@@ -3189,7 +3189,9 @@ function tickCleaner(world: OfficeWorld, step: number) {
 let instantNow = false;
 
 /** Cuánto dura el teletransporte (se desvanece la primera mitad y aparece la segunda). */
-export const BEAM_MS = 1400;
+// (lo que dura el viaje en ascensor de quien cambia de herramienta: se abre la puerta, entra, se cierra, el ascensor
+// baja y vuelve a subir, se abre, sale y se cierra: `liftTrip` en draw.ts)
+export const BEAM_MS = 5600;
 /** Cuánto espera un robot (sin cupo o tu respuesta) antes de ir por un café, y cada cuánto puede volver a ir. */
 export const COFFEE_AFTER_MS = 15000;
 const COFFEE_EVERY_MS = 60000;

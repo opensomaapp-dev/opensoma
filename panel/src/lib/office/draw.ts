@@ -781,8 +781,13 @@ export function drawOffice(
   // El ascensor, en dos capas: la estructura detrás de quien está adentro, y el vidrio, las luces y la tapa por delante
   const portal = portalOf(world);
   items.push({ depth: portal.x + portal.y - 0.05, draw: () => drawPortal(ctx, art, world, t) });
-  // (el ascensor claro es abierto adelante: no tiene vidrio ni luces que vayan por delante de quien viaja)
-  if (!light?.atlas.piezas.ascensor) items.push({ depth: portal.x + portal.y + 0.05, draw: () => (hasPiece(art, "ascensor") ? drawLiftFront(ctx, art, world, t) : drawPortalBeam(ctx, world, t)) });
+  // (en la oficina, por delante de quien viaja van las hojas de la puerta, el marco y su indicador)
+  // Solo cuando hay alguien adentro: quien está parado frente a la puerta va por delante de ella
+  if (light) {
+    const inside = world.actors.some((a) => !a.away && a.beam != null && t - a.beam < BEAM_MS && liftTrip((t - a.beam) / BEAM_MS).inside > 0.7);
+    items.push({ depth: portal.x + portal.y + (inside ? 0.05 : -0.04), draw: () => drawLiftDoor(ctx, world, t) });
+  }
+  else items.push({ depth: portal.x + portal.y + 0.05, draw: () => (hasPiece(art, "ascensor") ? drawLiftFront(ctx, art, world, t) : drawPortalBeam(ctx, world, t)) });
   items.sort((a, b) => a.depth - b.depth);
   for (const it of items) it.draw();
 
@@ -2976,7 +2981,7 @@ function drawRobot(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: n
   // Una copia en paralelo aparece con un destello y se desvanece al terminar
   const fading = a.fade !== null ? Math.max(0, 1 - (t - a.fade) / FADE_MS) : 1;
   const born = a.spawn !== null ? Math.min(1, (t - a.spawn) / FADE_MS) : 1;
-  if (born < 1 || fading < 1) {
+  if (!LIGHT && (born < 1 || fading < 1)) {
     const k = born < 1 ? 1 - born : 1 - fading;
     ctx.save();
     ctx.globalAlpha = 0.8 * k;
@@ -2991,6 +2996,37 @@ function drawRobot(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: n
   }
   // Teletransportándose: se desvanece la primera mitad y vuelve a aparecer la segunda
   const bk = a.beam != null && t - a.beam < BEAM_MS ? (t - a.beam) / BEAM_MS : null;
+  if (LIGHT) {
+    // En la oficina, el ascensor de verdad: entra caminando por la puerta, no se lo ve mientras el ascensor baja y
+    // vuelve a subir, y sale caminando. (Una copia que llega o se va, aparece o se desvanece frente a la puerta abierta)
+    const trip = bk === null ? null : liftTrip(bk);
+    if (trip?.hidden) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(born, fading);
+    let at = p;
+    let force: { row: number; col: number; flip: boolean } | null = null;
+    if (trip && trip.inside > 0) {
+      at = iso(a.x, a.y - LIFT_DOOR.walk * trip.inside);
+      // Pasada la puerta, solo se ve lo que deja ver el vano
+      if (trip.inside > 0.7) {
+        const [x0, x1] = liftOpening();
+        const b0 = iso(x0, LIFT_DOOR.y);
+        const b1 = iso(x1, LIFT_DOOR.y);
+        ctx.beginPath();
+        ctx.moveTo(b0.x, b0.y + 3);
+        ctx.lineTo(b1.x, b1.y + 3);
+        ctx.lineTo(b1.x, b1.y - LIFT_DOOR.h);
+        ctx.lineTo(b0.x, b0.y - LIFT_DOOR.h);
+        ctx.closePath();
+        ctx.clip();
+      }
+      // Entrando, de espaldas; saliendo, de frente; adentro, parado mirando hacia la sala
+      force = trip.inside >= 1 ? { row: 1, col: Math.floor(t / 500) % 4, flip: false } : { row: bk! < 0.5 ? 4 : 3, col: Math.floor(t / 140) % 4, flip: false };
+    }
+    drawRobotBody(ctx, art, world, a, t, seated, selected, at, force);
+    ctx.restore();
+    return;
+  }
   const beaming = bk === null ? 1 : bk < 0.5 ? 1 - bk * 2 : bk * 2 - 1;
   // En el ascensor: sube por el tubo al irse y baja al llegar
   const rise = hasPiece(art, "ascensor") ? liftRise(world, a, t) * LIFT.rise : 0;
@@ -3130,7 +3166,7 @@ function drawThruster(ctx: Ctx, a: Actor, p: Pt, color: string, t: number, lift:
   ctx.restore();
 }
 
-function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean, p: Pt) {
+function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, t: number, seated: boolean, selected: boolean, p: Pt, force: { row: number; col: number; flip: boolean } | null = null) {
   if (LIGHT) {
     // Una persona: sin propulsor ni flotar; se apoya en el piso con su sombra
     softShadow(ctx, p.x, p.y, 8, 4);
@@ -3147,7 +3183,7 @@ function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, 
     const kf = rest && LIGHT.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
     // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
     if (kf?.row === 15 && !LIGHT.atlas.personas.filas.includes(15)) kf.row = 2;
-    const f = kf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);
+    const f = force ?? kf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);
     if (f) person(ctx, LIGHT, lookFor(world, a.role), f, p.x, p.y - (kf?.lift ?? 0));
     if (rest && mate && (Math.floor(t / 2600) + (rest.index < rest.spot.mate! ? 0 : 1)) % 2 === 0) chatDots(ctx, p.x + (kf?.flip ? -7 : 7), p.y - 50 - (kf?.lift ?? 0), t);
     if (a.carrying && f?.row === 5) heldCube(ctx, p.x + (f.flip ? -HOLD.persona.x : HOLD.persona.x), p.y - HOLD.persona.y, a.carryKind, t);
@@ -3316,6 +3352,176 @@ function liftRise(world: OfficeWorld, a: Actor, t: number): number {
   return 0;
 }
 
+// ── El ascensor de la oficina: una puerta de ascensor en la pared, que se abre y se cierra ──────────────────────────────
+// Quien cambia de herramienta va hasta la puerta, entra, la puerta se cierra, el ascensor baja y vuelve a subir (se ve
+// en el indicador de arriba), la puerta se abre y sale. Todo sale del tiempo del viaje (`a.beam`, que dura `BEAM_MS`).
+
+/** Arranca y frena suave (0 a 1). */
+const soft = (x: number) => x * x * (3 - 2 * x);
+
+/** La puerta, sobre la pared del fondo (la de y = 0): entre qué X, a qué distancia de la pared, su alto y el ancho del marco (píxeles), y cuánto camina quien entra. */
+const LIFT_DOOR = { x0: 3.05, x1: 4.95, y: 0.08, h: 48, frame: 3, walk: 1.15 };
+/** Entre qué X queda el vano (lo que dejan libre las jambas). */
+const liftOpening = (): [number, number] => [LIFT_DOOR.x0 + LIFT_DOOR.frame / 16, LIFT_DOOR.x1 - LIFT_DOOR.frame / 16];
+
+/**
+ * Un momento del viaje (`k`: de 0 a 1): cuánto está abierta la puerta, cuánto entró quien viaja (0 = parado frente a la
+ * puerta, 1 = adentro), si no se lo ve (la puerta cerrada, con él adentro) y hacia dónde va el ascensor.
+ */
+export function liftTrip(k: number): { door: number; inside: number; hidden: boolean; dir: -1 | 0 | 1 } {
+  const S = { open: 0.1, in: 0.24, close: 0.34, mid: 0.5, back: 0.66, open2: 0.76, out: 0.9 };
+  const lerp = (a: number, b: number) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+  const door = k < S.in ? lerp(0, S.open) : k < S.back ? 1 - lerp(S.in, S.close) : k < S.out ? lerp(S.back, S.open2) : 1 - lerp(S.out, 1);
+  const inside = k < S.open2 ? lerp(S.open, S.in) : 1 - lerp(S.open2, S.out);
+  const hidden = k >= S.close && k <= S.back;
+  return { door: soft(door), inside, hidden, dir: !hidden ? 0 : k < S.mid ? -1 : 1 };
+}
+
+/** Cómo está el ascensor ahora: cuánto está abierta la puerta y hacia dónde va (con alguien adentro). */
+function liftState(world: OfficeWorld, t: number): { door: number; dir: -1 | 0 | 1; k: number } {
+  const at = portalOf(world);
+  let door = 0;
+  let dir: -1 | 0 | 1 = 0;
+  let k = 0;
+  for (const a of world.actors) {
+    if (a.away) continue;
+    if (a.beam != null && t - a.beam < BEAM_MS) {
+      const trip = liftTrip((t - a.beam) / BEAM_MS);
+      door = Math.max(door, trip.door);
+      if (trip.dir) {
+        dir = trip.dir;
+        k = (t - a.beam) / BEAM_MS;
+      }
+    }
+    // Una copia que llega o se va por el ascensor: la puerta abierta mientras aparece o se desvanece
+    const near = Math.hypot(a.x - at.x, a.y - at.y) < 1.2;
+    if (near && a.spawn !== null && t - a.spawn < FADE_MS * 1.6) door = Math.max(door, soft(Math.min(1, 2.2 * (1 - (t - a.spawn) / (FADE_MS * 1.6)))));
+    if (near && a.fade !== null) door = Math.max(door, soft(Math.min(1, 2.2 * (1 - (t - a.fade) / FADE_MS))));
+  }
+  return { door, dir, k };
+}
+
+/** La cara de la puerta como un plano de píxeles: X a lo largo de la pared, Y hacia arriba (negativo), desde el pie de la jamba izquierda. */
+function onLiftWall(ctx: Ctx, draw: (w: number) => void) {
+  const o = iso(LIFT_DOOR.x0, LIFT_DOOR.y);
+  ctx.save();
+  ctx.transform(1, 0.5, 0, 1, o.x, o.y);
+  draw((LIFT_DOOR.x1 - LIFT_DOOR.x0) * 16);
+  ctx.restore();
+}
+
+/** Lo que va detrás de quien viaja: la cabina (se ve con la puerta abierta) y la luz que tira sobre el piso de la sala. */
+function drawLiftCabin(ctx: Ctx, world: OfficeWorld, t: number) {
+  const { door } = liftState(world, t);
+  const { h, frame: F } = LIFT_DOOR;
+  onLiftWall(ctx, (w) => {
+    // La cabina: las paredes, el fondo con su panel y su pasamanos, la luz del techo y el piso
+    const wall = ctx.createLinearGradient(F, 0, w - F, 0);
+    wall.addColorStop(0, "#c2cbd9");
+    wall.addColorStop(0.18, "#e6ebf3");
+    wall.addColorStop(0.82, "#eef2f8");
+    wall.addColorStop(1, "#cbd3e0");
+    ctx.fillStyle = wall;
+    ctx.fillRect(F, -h, w - 2 * F, h);
+    ctx.fillStyle = "#d3dbe8";
+    ctx.fillRect(F + 4, -h + 5, w - 2 * F - 8, h - 12);
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(F + 6, -h + 8, w - 2 * F - 12, 14);
+    ctx.fillStyle = "#8c99ae";
+    ctx.fillRect(F + 4, -19, w - 2 * F - 8, 1.6);
+    ctx.fillStyle = "#fff6d0";
+    ctx.fillRect(F + 3, -h + 1, w - 2 * F - 6, 2.2);
+    ctx.fillStyle = "#aab5c7";
+    ctx.fillRect(F, -6, w - 2 * F, 6);
+  });
+  // La luz de la cabina sobre el piso de la sala, mientras la puerta está abierta
+  if (door > 0.02) {
+    const [x0, x1] = liftOpening();
+    const q = [iso(x0, LIFT_DOOR.y), iso(x1, LIFT_DOOR.y), iso(x1 + 0.25, LIFT_DOOR.y + 1.5), iso(x0 - 0.25, LIFT_DOOR.y + 1.5)];
+    const g = ctx.createLinearGradient(q[0].x, q[0].y, q[3].x, q[3].y);
+    g.addColorStop(0, `rgba(255, 244, 196, ${0.5 * door})`);
+    g.addColorStop(1, "rgba(255, 244, 196, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    q.forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)));
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+/**
+ * Lo que va por delante de quien viaja: las dos hojas de acero (se corren hacia los costados), el marco, el indicador
+ * de arriba (la flecha hacia abajo mientras baja y hacia arriba mientras vuelve; quieto, el piso) y la botonera.
+ */
+function drawLiftDoor(ctx: Ctx, world: OfficeWorld, t: number) {
+  const { door, dir } = liftState(world, t);
+  const { h, frame: F } = LIFT_DOOR;
+  const busy = door > 0.01 || dir !== 0;
+  onLiftWall(ctx, (w) => {
+    const half = (w - 2 * F) / 2;
+    const leaf = half * (1 - door);
+    // Las hojas: acero cepillado, con su canto más oscuro donde se encuentran
+    for (const side of [0, 1]) {
+      if (leaf < 0.3) continue;
+      const x = side ? w - F - leaf : F;
+      const steel = ctx.createLinearGradient(x, 0, x + leaf, 0);
+      steel.addColorStop(0, side ? "#aeb9ca" : "#d9e0ea");
+      steel.addColorStop(0.5, "#e9eef5");
+      steel.addColorStop(1, side ? "#d9e0ea" : "#aeb9ca");
+      ctx.fillStyle = steel;
+      ctx.fillRect(x, -h, leaf, h);
+      // (un recuadro apenas marcado en cada hoja, y el canto)
+      if (leaf > 5) {
+        ctx.fillStyle = "rgba(120, 136, 164, 0.22)";
+        ctx.fillRect(x + 2, -h + 4, leaf - 4, 0.8);
+        ctx.fillRect(x + 2, -5, leaf - 4, 0.8);
+      }
+      ctx.fillStyle = "#7c899e";
+      ctx.fillRect(side ? x : x + leaf - 0.8, -h, 0.8, h);
+    }
+    // El marco: las jambas, el dintel y el umbral
+    ctx.fillStyle = "#8894a9";
+    ctx.fillRect(0, -h - 2, F, h + 2);
+    ctx.fillRect(w - F, -h - 2, F, h + 2);
+    ctx.fillStyle = "#aab4c5";
+    ctx.fillRect(0.8, -h - 2, 1, h + 2);
+    ctx.fillRect(w - F + 0.8, -h - 2, 1, h + 2);
+    ctx.fillStyle = "#6c788f";
+    ctx.fillRect(-1, -h - 11, w + 2, 10);
+    ctx.fillStyle = "#59647a";
+    ctx.fillRect(F, -1.2, w - 2 * F, 1.2);
+    // El indicador: una pantallita con la flecha (o el piso)
+    const cx = w / 2;
+    ctx.fillStyle = "#0f1726";
+    ctx.fillRect(cx - 8, -h - 9.5, 16, 7);
+    if (dir) {
+      // La flecha corre hacia donde va el ascensor
+      const run = ((t / 260) % 1) * 2 - 1;
+      ctx.fillStyle = "#ffb23e";
+      const y = -h - 6 + (dir < 0 ? run : -run) * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 3, y - dir * -1.6);
+      ctx.lineTo(cx + 3, y - dir * -1.6);
+      ctx.lineTo(cx, y - dir * 1.6 - dir * 0.4);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = busy ? "#5ef2a0" : "#3d4b63";
+      ctx.fillRect(cx - 1, -h - 8, 2, 4);
+      ctx.fillRect(cx - 2, -h - 7, 1, 1);
+    }
+    // La botonera, en la pared, a la derecha de la puerta: su botón se enciende cuando lo llaman
+    ctx.fillStyle = "#b4bdcc";
+    ctx.fillRect(w + 3, -27, 4.5, 9);
+    ctx.fillStyle = "#8894a9";
+    ctx.fillRect(w + 3, -27, 4.5, 1);
+    ctx.fillStyle = busy ? "#ffb23e" : "#5d6b84";
+    ctx.beginPath();
+    ctx.arc(w + 5.25, -21.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
 /**
  * La parte de atrás del ascensor (va detrás de quien está adentro): la estructura hecha en Blender y, encima, la luz
  * de la plataforma (late; se enciende cuando alguien viaja) y el punto que recorre la guía de la columna. Sin ese arte,
@@ -3325,21 +3531,7 @@ function drawPortal(ctx: Ctx, art: Art | null, world: OfficeWorld, t: number) {
   const at = portalOf(world);
   const p = iso(at.x, at.y);
   const on = portalActivity(world, t);
-  if (LIGHT) {
-    // El ascensor claro: la plataforma con sus columnas y su aro; cuando alguien viaja, la plataforma se enciende
-    softShadow(ctx, p.x, p.y + 2, 22, 11, 0.12);
-    if (lightPiece(ctx, LIGHT, "ascensor", p.x, p.y)) {
-      if (on > 0.01) {
-        ctx.save();
-        ctx.fillStyle = `rgba(47, 111, 237, ${0.28 * on})`;
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y - 2, LIFT.rx - 2, LIFT.ry - 1, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      return;
-    }
-  }
+  if (LIGHT) return drawLiftCabin(ctx, world, t);
   const size = pieceSize(art, "ascensor");
   if (size && piece(ctx, art, "ascensor", p.x - size.w / 2, p.y + LIFT.below - size.h)) {
     ctx.save();

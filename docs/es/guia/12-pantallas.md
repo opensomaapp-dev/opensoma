@@ -137,9 +137,11 @@ pantalla, con los controles en una barra arriba.
   «Hechas» del pizarrón), salta contento y vuelve a dormir.
 - Cuando una tarjeta llega a «Hechas» o «Trabadas», **Vos** entra, va al pizarrón, la lee un ratito (un globito con
   renglones que se cargan, como si leyera) y se va.
-- Si un rol trabaja en dos tareas a la vez, aparece una copia de su robot, que llega por el **ascensor**
-  (el tubo de vidrio al lado de los racks: baja por él entre anillos de luz) y se desvanece al terminar (su puesto queda apagado). Un robot que sigue
-  con una herramienta de respaldo sube por ahí y vuelve a bajar con la nueva.
+- Si un rol trabaja en dos tareas a la vez, aparece una copia suya, que llega por el **ascensor** (la puerta de
+  ascensor en la pared, al lado de los racks: se abre mientras llega) y se desvanece al terminar (su puesto queda
+  apagado). Un agente que sigue con una herramienta de respaldo, o al que le cambiaste la herramienta, va hasta el
+  ascensor: la puerta se abre, entra, se cierra, el indicador de arriba muestra que el ascensor baja y vuelve a subir,
+  se abre otra vez y sale con la herramienta nueva.
 
 ### Consultas y devoluciones
 

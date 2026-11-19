@@ -143,12 +143,11 @@ with the controls in a bar at the top.
   spark to the whiteboard's «Hechas» column), jumps happily and goes back to sleep.
 - When a card reaches «Hechas» or «Trabadas» (Stuck), **Vos** (You) comes in, goes to the whiteboard, reads it for a
   moment (a bubble with lines that load, as if reading) and leaves.
-- If a role works on two tasks at once, a copy of its robot appears, arriving through the **elevator** (the glass
-  tube next to the racks: it comes down it among rings of light), and fades out when it finishes (its workstation stays off). A robot that continues with
-  a fallback tool goes up there and comes back down with the new one.
-
-### Questions and send-backs
-
+- If a role works on two tasks at once, a copy of it appears, arriving through the **elevator** (the elevator door
+  in the wall, next to the racks: it opens while the copy arrives) and fading out when done (its workstation goes
+  dark). An agent that carries on with a fallback tool, or whose tool you changed, walks to the elevator: the door
+  opens, it goes in, the door closes, the indicator above shows the elevator going down and coming back up, the door
+  opens again and it comes out with the new tool.
 - While a **question between agents** is unanswered or a **send-back** is not fixed, a **thread of light** stays in an
   arc between the two workstations, with sparks traveling towards whoever has to answer or fix (cyan with «?» if it is a
   question, orange with «↺» if it is a send-back; if the verification sent it back, it comes out of the rack).
