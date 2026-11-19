@@ -39,7 +39,7 @@ import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
-import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit } from "@/lib/office/engine";
+import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
 import { focusOn } from "@/lib/office/camera";
 import { tr, intlLocale } from "@/i18n/text";
 
@@ -306,11 +306,23 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const visitFrom = effective === "demo" || piso ? null : ((project.board?.requests ?? []).find((r) => r.status !== "answered" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ?? null);
   const visitKey = visitFrom?.id ?? "";
   const visitFloor = visitFrom?.from.floor ?? "";
+  const visitText = visitFrom?.text ?? "";
+  // (el pedido que estaba de visita: al responderse, su respuesta es lo que dice tu Vos al dársela)
+  const visiting = useRef("");
+  const requests = project.board?.requests;
   useEffect(() => {
     if (!world) return;
     // (en la demo, la visita viene en la demo misma: sus eventos `office_visit`)
     if (effective === "demo" || piso) return;
-    setVisit(world, visitKey ? { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor) } : null);
+    if (visitKey) {
+      visiting.current = visitKey;
+      setVisit(world, { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor), text: visitText });
+    } else {
+      const answered = (requests ?? []).find((r) => r.id === visiting.current);
+      visiting.current = "";
+      setVisit(world, null, answered?.answer?.text ?? null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, effective, piso, visitKey, visitFloor]);
 
   // Observabilidad de la sesión para las pantallas de la pared (la misma lectura que la pantalla de la sesión, cada
@@ -1120,7 +1132,46 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
         {cell(tr("Trabadas"), c.blocked)}
       </ul>
       {total === 0 && <p className="text-meta" style={{ color: HOLO.muted }}>{tr("Todavía no hay tareas en el pizarrón.")}</p>}
+      <CodeFiles world={world} />
       {go}
+    </div>
+  );
+}
+
+/**
+ * Los archivos en los que trabaja el equipo en esta sesión (el «mapa del código»): quién tocó cada uno, cuáles se
+ * están cambiando ahora y, sobre todo, los **choques** —dos agentes cambiando el mismo archivo—, que van primero.
+ */
+function CodeFiles({ world }: { world: OfficeWorld }) {
+  const files = codeMap(world);
+  const sorted = [...files].sort((p, q) => Number(q.clash) - Number(p.clash) || Number(q.lit) - Number(p.lit));
+  const { rows, pager } = usePaged(sorted, 6);
+  if (!files.length) return null;
+  const clashes = files.filter((f) => f.clash).length;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h4 className="flex items-baseline gap-2 text-meta font-semibold uppercase tracking-wider" style={{ color: HOLO.muted }}>
+        {tr("Archivos en los que trabaja el equipo")}
+        {clashes > 0 && (
+          <span className="normal-case tracking-normal" style={{ color: "#d64545" }}>
+            {tr("{n, plural, one {# choque} other {# choques}}", { n: clashes })}
+          </span>
+        )}
+      </h4>
+      <ul className="flex flex-col gap-1 text-meta">
+        {rows.map((f) => (
+          <li key={f.path} className="flex items-center gap-2 rounded-md px-2 py-1" style={f.clash ? { border: "1px solid rgba(214, 69, 69, 0.5)", background: "rgba(214, 69, 69, 0.07)" } : HOLO_BOX}>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ background: f.clash ? "#d64545" : f.lit ? "#2f6fed" : "rgba(72, 88, 120, 0.4)" }} aria-hidden />
+            <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
+              {f.path}
+            </span>
+            <span className="shrink-0" style={{ color: f.clash ? "#d64545" : HOLO.muted }}>
+              {f.clash ? tr("lo cambian dos a la vez") : f.who ? (f.write ? tr("lo cambia {who}", { who: f.who }) : tr("lo lee {who}", { who: f.who })) : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Pager {...pager} label={tr("Páginas de los archivos")} />
     </div>
   );
 }

@@ -1867,7 +1867,12 @@ export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue
   visit.asks = asks;
   visit.say = { text: L`¡Hola! Vengo de ${v.from}`, until: world.t + 5000, tone: "info" };
   // Los que tienen que ver: los roles que se nombran o, si no se sabe, quien lidera el equipo (el primero)
-  for (const role of v.roles ?? []) {
+  // Los que tienen que ver: los roles que se indican o, si no, los que el pedido nombra en su texto (hasta dos), y
+  // siempre quien lidera el equipo
+  const said = (v.text ?? "").toLowerCase();
+  const named = v.roles?.length ? v.roles : [...new Set(world.actors.filter((x) => x.key === x.role).map((x) => x.role))].filter((r) => r.length > 2 && said.includes(r.toLowerCase())).slice(0, 2);
+  const lead = world.actors.find((x) => !x.away && x.key === x.role)?.role;
+  for (const role of [...new Set([...(lead ? [lead] : []), ...named])]) {
     const a = world.actors.find((x) => x.role === role && !x.away);
     if (a && sitInMeeting(world, a)) visit.with.push(a.key);
   }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { DOMProps } from 'expo/dom';
-import { chatDoing, setCards, setChatting, setKitchen, tick, zoneTasks, type Hit, type OfficeWorld } from './game/engine';
+import { chatDoing, setCards, setChatting, setKitchen, setVisit, tick, zoneTasks, type Hit, type OfficeWorld } from './game/engine';
 import { drawOffice, hitOffice, lookFor, vosLook } from './game/draw';
 import type { VosLook } from './game/building';
 import { loadLightArt, type Art } from './game/sprites';
@@ -46,6 +46,8 @@ export default function Escena({
   decks = null,
   vos = null,
   looks = null,
+  visit,
+  visitAnswer = null,
 }: {
   /**
    * El mazo de cada rol (los ids y los nombres de sus skills y sus integraciones): con él, la carta que salta sobre un
@@ -55,6 +57,9 @@ export default function Escena({
   source: OfficeSource | null;
   /** El Vos de esta oficina cuando el proyecto está en varias PCs: el color de su traje y su cartel (los mismos que en el edificio). */
   vos?: VosLook | null;
+  /** La visita de otra oficina (un pedido para esta PC sin responder), o `null` si no hay; sin decirlo (la demo), no se toca. Y con qué se le respondió. */
+  visit?: { key: string; from: string; text?: string | null } | null;
+  visitAnswer?: string | null;
   /** Cómo vistió la persona a cada rol. */
   looks?: Record<string, Partial<Look>> | null;
   /** La respuesta de `/api/observability` para esta sesión (en la demo, nada: los números se inventan). */
@@ -83,9 +88,9 @@ export default function Escena({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Lo último que llegó del lado nativo (las funciones cambian en cada render de allá)
-  const live = useRef({ obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, vos, looks, demo: source?.kind === 'demo' });
+  const live = useRef({ obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, vos, looks, visit, visitAnswer, demo: source?.kind === 'demo' });
   useEffect(() => {
-    live.current = { obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, vos, looks, demo: source?.kind === 'demo' };
+    live.current = { obs, chatting, chatSay, selected, read, onSnap, onHit, onAvatars, onError, onWaiting, pad, decks, vos, looks, visit, visitAnswer, demo: source?.kind === 'demo' };
   });
   const state = useRef<{ world: OfficeWorld | null; finished: boolean; dirty: boolean }>({ world: null, finished: false, dirty: false });
   // La cámara de los equipos grandes (se anota en el mundo que se mira: la usan el dibujo y los toques)
@@ -230,6 +235,8 @@ export default function Escena({
         }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         setKitchen(w, true);
+        // (la visita de otra oficina: la pone la pantalla, con los pedidos del tablero; en la demo viene en la demo)
+        if (l.visit !== undefined) setVisit(w, l.visit, l.visitAnswer ?? null);
         drawOffice(ctx, w, canvas.width, canvas.height, { selected: l.selected, compact: false, art, stats, vos: l.demo ? null : l.vos, looks: l.looks });
         // La foto para las ventanas: si algo cambió, a lo sumo dos veces por segundo
         if ((w.version !== sentVersion || state.current.dirty) && now - sentAt > 500) {

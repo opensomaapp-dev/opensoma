@@ -410,5 +410,11 @@
   "Ropa de abajo": "Bottom",
   "Color de abajo": "Bottom color",
   "Calzado": "Shoes",
-  "Elegí cómo se ve cada agente: piel, pelo, ropa y colores": "Choose how each agent looks: skin, hair, clothes and colors"
+  "Elegí cómo se ve cada agente: piel, pelo, ropa y colores": "Choose how each agent looks: skin, hair, clothes and colors",
+  "Archivos en los que trabaja el equipo": "Files the team is working on",
+  "{n, plural, one {# choque} other {# choques}}": "{n, plural, one {# clash} other {# clashes}}",
+  "lo cambian dos a la vez": "two are changing it at once",
+  "lo cambia {who}": "{who} is changing it",
+  "lo lee {who}": "{who} is reading it",
+  "Páginas de los archivos": "File pages"
 }

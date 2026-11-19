@@ -422,23 +422,27 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
       ctx.shadowColor = `rgba(${glow}, 0.9)`;
       ctx.shadowBlur = hover === i ? 9 : f.state === "ready" ? 5 : 3;
     }
-    // La cara que da al frente (−Y), la del costado (+X) y la de arriba
-    path(ctx, [q(-h, -h, 0), q(h, -h, 0), q(h, -h, FRONT_SIZE), q(-h, -h, FRONT_SIZE)]);
-    ctx.fillStyle = left;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    path(ctx, [q(h, -h, 0), q(h, h, 0), q(h, h, FRONT_SIZE), q(h, -h, FRONT_SIZE)]);
+    // Cada frente es una **carpeta** parada (antes era un cubo): su tapa de atrás con la pestaña, la hoja que asoma y
+    // la tapa de adelante, del color de cómo está. Mira hacia el frente (−Y)
+    const face = (x0: number, x1: number, z0: number, z1: number, dy: number) => [q(x0, dy, z0), q(x1, dy, z0), q(x1, dy, z1), q(x0, dy, z1)];
+    path(ctx, [q(-h, 0.05, 0), q(h, 0.05, 0), q(h, 0.05, FRONT_SIZE * 0.86), q(h * 0.1, 0.05, FRONT_SIZE * 0.86), q(-h * 0.1, 0.05, FRONT_SIZE), q(-h, 0.05, FRONT_SIZE)]);
     ctx.fillStyle = right;
     ctx.fill();
-    path(ctx, [q(-h, -h, FRONT_SIZE), q(h, -h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(-h, h, FRONT_SIZE)]);
-    ctx.fillStyle = top;
+    ctx.shadowBlur = 0;
+    path(ctx, face(-h * 0.84, h * 0.84, FRONT_SIZE * 0.1, FRONT_SIZE * 0.8, 0));
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
-    // Los filos de la cara de arriba, con luz (los que esperan, apenas)
-    ctx.strokeStyle = f.state === "blocked" ? "rgba(140, 160, 210, 0.35)" : "rgba(255, 255, 255, 0.7)";
+    path(ctx, face(-h, h, 0, FRONT_SIZE * 0.7, -0.05));
+    ctx.fillStyle = left;
+    ctx.fill();
+    ctx.strokeStyle = f.state === "blocked" ? "rgba(140, 160, 210, 0.45)" : "rgba(28, 40, 72, 0.4)";
     ctx.lineWidth = 0.4;
     ctx.stroke();
-    path(ctx, [q(h, -h, 0), q(h, -h, FRONT_SIZE)]);
-    ctx.stroke();
+    // (la etiqueta)
+    path(ctx, face(-h * 0.7, h * 0.05, FRONT_SIZE * 0.42, FRONT_SIZE * 0.54, -0.055));
+    ctx.fillStyle = f.state === "blocked" ? "rgba(255, 255, 255, 0.35)" : "rgba(255, 255, 255, 0.9)";
+    ctx.fill();
+    void top;
     if (f.state === "ready" && onTop) {
       // El que se puede empezar proyecta un haz hacia arriba: se lo ve de lejos
       const foot = q(0, 0, FRONT_SIZE);
@@ -450,7 +454,7 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
       ctx.fillRect(foot.x - 2.2, head.y, 4.4, foot.y - head.y);
     } else if (f.state === "done" && onTop) {
       // El terminado lleva su tilde en la cara de arriba
-      const tick = [q(-0.14, 0.02, FRONT_SIZE), q(-0.02, -0.12, FRONT_SIZE), q(0.18, 0.16, FRONT_SIZE)];
+      const tick = [q(0.06, -0.06, FRONT_SIZE * 0.4), q(0.14, -0.06, FRONT_SIZE * 0.26), q(0.26, -0.06, FRONT_SIZE * 0.56)];
       ctx.beginPath();
       ctx.moveTo(tick[0].x, tick[0].y);
       ctx.lineTo(tick[1].x, tick[1].y);

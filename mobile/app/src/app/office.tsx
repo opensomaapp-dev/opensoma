@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { T, tap } from '@/components/ui';
 import { useSession } from '@/lib/session';
+import type { Board } from '@/lib/floors';
 import { loadOfficeLooks, officeLook } from '@/lib/office-colors';
 import type { Look } from '@/office/game/people';
 import { usePoll } from '@/lib/use-poll';
@@ -64,6 +65,15 @@ export default function Oficina() {
   // edificio. Si Pisos ya leyó las PCs, sale de ahí; si no, se leen una vez
   // Cómo vistió la persona a cada agente: se lee de la PC (se los viste allá)
   const dressed = usePoll(() => api<{ roles?: Record<string, Partial<Look>> }>('GET', '/api/office/looks').catch(() => null), 60_000);
+  // La visita de otra oficina: mientras haya un pedido de otra oficina para esta PC sin responder, su Vos está en la
+  // sala de reuniones (lo mismo que en la PC); al responderse, tu Vos le da la respuesta y se va
+  const shared = usePoll(() => api<Board>('GET', '/api/shared-board').catch(() => null), 30_000);
+  const me = shared.data?.floor ?? '';
+  const pendingVisit = (shared.data?.requests ?? []).find((r) => r.status !== 'answered' && r.from.floor !== me && (!r.to || r.to === me)) ?? null;
+  const lastVisit = useRef('');
+  if (pendingVisit) lastVisit.current = pendingVisit.id;
+  const visitAnswer = pendingVisit ? null : ((shared.data?.requests ?? []).find((r) => r.id === lastVisit.current)?.answer?.text ?? null);
+  const visit = useMemo(() => (pendingVisit ? { key: pendingVisit.id, from: pendingVisit.from.floor ?? 'Otra oficina', text: pendingVisit.text } : null), [pendingVisit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, looksRead] = useState(0);
   const vos = officeLook(link?.pc);
   useEffect(() => {
@@ -226,6 +236,8 @@ export default function Oficina() {
           source={source}
           vos={vos}
           looks={effective === 'demo' ? null : (dressed.data?.roles ?? null)}
+          visit={effective === 'demo' ? undefined : visit}
+          visitAnswer={visitAnswer}
           obs={obs.data ?? null}
           decks={deckNames}
           chatting={chatting}
