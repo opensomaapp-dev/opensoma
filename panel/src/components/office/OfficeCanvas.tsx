@@ -6,10 +6,10 @@ import { setKitchen, tick, type Hit, type OfficeWorld } from "@/lib/office/engin
 import { ASPECT, drawOffice, hitOffice } from "@/lib/office/draw";
 import type { VosLook } from "@/lib/office/building";
 import type { Look } from "@/lib/office/people";
-import { useOfficeLight, useOfficeLooks } from "@/lib/hooks/office-style";
+import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { attachCam, edgeAlerts, focusOn, newCam, panBy, stepCam, zoomAt, type Cam, type CamMode, type EdgeAlert } from "@/lib/office/camera";
 import { drawMinimap, minimapPoint, MINI_W } from "@/lib/office/minimap";
-import { loadArt, loadLightArt, type Art } from "@/lib/office/sprites";
+import { loadLightArt, type Art } from "@/lib/office/sprites";
 import type { OfficeStats } from "@/lib/office/stats";
 import { HOLO } from "./holo";
 import { tr } from "@/i18n/text";
@@ -31,7 +31,6 @@ export function OfficeCanvas({
   onPick,
   label,
   vos,
-  light: lightProp,
   looks: looksProp,
 }: {
   world: OfficeWorld;
@@ -45,15 +44,11 @@ export function OfficeCanvas({
   label: string;
   /** El Vos de la oficina que se mira, si es la de otra PC (el color de su traje y su cartel); sin decirlo, el de esta PC. */
   vos?: VosLook | null;
-  /** La oficina clara: de día, con sus muebles y con personas en vez de robots. Sin decirlo, el estilo que eligió la persona. */
-  light?: boolean;
-  /** En la oficina clara: cómo vistió la persona a cada rol. Sin decirlo, lo guardado en el proyecto. */
+  /** Cómo vistió la persona a cada rol. Sin decirlo, lo guardado en el proyecto. */
   looks?: Record<string, Partial<Look> | null | undefined> | null;
 }) {
-  // El estilo y la ropa del equipo, si quien la muestra no dice otra cosa (la ventanita, la nueva sesión)
-  const [prefLight] = useOfficeLight();
-  const light = lightProp ?? prefLight;
-  const saved = useOfficeLooks(light && looksProp === undefined);
+  // La ropa del equipo, si quien la muestra no dice otra cosa (la ventanita, la nueva sesión)
+  const saved = useOfficeLooks(looksProp === undefined);
   const looks = looksProp === undefined ? saved.looks : looksProp;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<HTMLCanvasElement>(null);
@@ -97,7 +92,7 @@ export function OfficeCanvas({
     // El arte propio, si está (si no, se dibuja con rectángulos; mientras carga, también)
     let art: Art | null = null;
     let alive = true;
-    void (light ? loadLightArt() : loadArt()).then((a) => {
+    void loadLightArt().then((a) => {
       if (alive) art = a;
     });
     const ro = new ResizeObserver(fit);
@@ -108,14 +103,14 @@ export function OfficeCanvas({
     const frame = (now: number) => {
       const { world: w, selected: sel, compact: c, stats: st, vos: look, looks: dressed } = live.current;
       const dt = now - last;
-      // La cocina es de la oficina clara: el equipo descansa ahí (en la de siempre, en sus bases de carga)
-      setKitchen(w, light);
+      // La cocina: el equipo descansa ahí
+      setKitchen(w, true);
       tick(w, dt);
       last = now;
       const k = camRef.current;
       if (k) {
-        // La oficina clara se puede acercar, alejar y mover siempre (no solo con un equipo grande)
-        k.free = light;
+        // La oficina se puede acercar, alejar y mover siempre (no solo con un equipo grande)
+        k.free = true;
         stepCam(k, w, canvas.clientWidth || 1, canvas.clientHeight || 1, dt);
         const who = k.mode === "robot" ? (w.actors.find((a) => a.key === k.key)?.role ?? null) : k.mode === "accion" ? (k.focus?.why ?? null) : null;
         const sig = `${k.on}|${k.mode}|${who}`;
@@ -165,7 +160,7 @@ export function OfficeCanvas({
       canvas.removeEventListener("wheel", wheel);
     };
     // (al cambiar de estilo se vuelve a armar: es otro arte)
-  }, [light]);
+  }, []);
 
   /** Qué hay bajo el mouse (en píxeles del lienzo, que pueden ser más que los de la pantalla). */
   const hitAt = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -197,8 +192,8 @@ export function OfficeCanvas({
         aria-label={label}
         tabIndex={fill ? 0 : undefined}
         className={fill ? "absolute inset-0 block h-full w-full select-none bg-panel outline-none" : "block aspect-[384/216] w-full select-none rounded-[inherit] bg-panel"}
-        // La oficina clara va sobre un fondo de día (es parte de la escena, no un color de la interfaz)
-        style={{ ...(ui.on ? { touchAction: "none" } : null), ...(light ? { background: "linear-gradient(#e9eff8, #d6dfec)" } : null) }}
+        // La oficina va sobre un fondo de día (es parte de la escena, no un color de la interfaz)
+        style={{ ...(ui.on ? { touchAction: "none" } : null), background: "linear-gradient(#e9eff8, #d6dfec)" }}
         onPointerDown={(e) => {
           if (!camOn() || e.button !== 0) return;
           drag.current = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };

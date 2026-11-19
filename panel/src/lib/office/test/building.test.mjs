@@ -7,9 +7,9 @@ import { register } from "node:module";
 register("./ts-ext.mjs", import.meta.url);
 const { boxOutline, cancelErrand, createBuilding, onSidewalk, startErrand, stepBuilding: stepB, floorsFor, floorZ, frontAt, frontCapacity, frontSpot, FRONT_SIZE, groundZ, officeAt, officeFaces, project, riderAlpha, roomPlace, scatterTeam, sceneBounds, seeded, slotOf, stepBuilding, wingX } =
   await import("../building.ts");
-const { createWorld } = await import("../engine.ts");
+const { createWorld, setKitchen } = await import("../engine.ts");
 const { iso } = await import("../draw.ts");
-const { BUILDING: A } = await import("../art/building-atlas.ts");
+const { BUILDING: A } = await import("../art/building-atlas-clara.ts");
 
 /** Un punto en el medio del frente del ala de la oficina `k`. */
 const frontOf = (k) => {
@@ -66,8 +66,10 @@ test("el contorno de un ala son seis puntos; el ala derecha tiene además la car
 });
 
 test("en cada ala entra justa la sala de la Oficina: la vista del edificio y la del juego son la misma", () => {
-  // Un ala mide lo que la sala de un equipo de hasta 7 agentes
+  // Un ala mide lo que la sala de un equipo de hasta 7 agentes, con su cocina
   const world = createWorld({ id: "r", roles: Array.from({ length: 7 }, (_, i) => ({ id: `rol-${i}`, tool: "codex" })), tasks: {} });
+  // (con su cocina adelante, como se la ve en el edificio)
+  setKitchen(world, true);
   const { gx, gy } = world.room;
   const [sx, sy, scale] = A.medidas.sala;
   assert.deepEqual([gx, gy], [sx, sy]);

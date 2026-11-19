@@ -92,7 +92,7 @@ starts, for this browser).
 
 The app (`mobile/app/`) has the same Office. `engine.ts`, `draw.ts`, `camera.ts`, `minimap.ts`, `sprites.ts`,
 `desk.ts`, `stats.ts`, `demo.ts`, `source.ts` and `art/atlas.ts`, and the building's files (`building.ts`,
-`building-draw.ts` and `art/building-atlas.ts`), are copied to `mobile/app/src/office/game/` with
+`building-draw.ts` and `art/building-atlas-clara.ts`), are copied to `mobile/app/src/office/game/` with
 `node scripts/copy-office.mjs` (from `mobile/app/`): after changing them or regenerating the art, they have to be
 copied again. That is why `lib/office/` cannot import anything from the panel. The phone's windows are its own
 (`mobile/app/src/office/`), adapted from the panel's. More in [09 · Phone and bridge](09-mobile-and-bridge.md).
@@ -159,7 +159,7 @@ on the panel's Floors screen (`components/floors/Building.tsx`).
 | What | Where |
 |------|-------|
 | The model, in Blender: the ground floor with its entrance, an empty floor that stacks (two wings, each the size of an Office room, and the hall), the roof, the lift cabin and the rooftop drone | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` and `edificio.json` |
-| The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
+| The pieces at the game's size, in an image apart from the Office atlas (only downloaded by whoever sees a building) | `lib/office/art/building.mjs` → `art/building-atlas-clara.ts` |
 | Where each thing goes (`slotOf`: each office's floor and wing), which office was clicked (`officeAt`) and the building's life (lifts and people). No React | `lib/office/building.ts` |
 | The drawing: stacks the pieces, pastes each floor's office (`renderRoom` draws it with `drawOffice` on a separate canvas), the glass and the lifts | `lib/office/building-draw.ts` |
 | The canvas, the sign of the hovered office or front, and the zoom | `components/office/BuildingScene.tsx` |
@@ -184,16 +184,15 @@ blender --background --python src/lib/office/art/blender/edificio.py
 node src/lib/office/art/building.mjs
 ```
 
-**The bright office's building.** With the bright style the building is daytime too: the same model with daytime
-colours (`CLAROS` in `edificio.py`: white, light-blue glass, no outlines, the even light of `oficina_clara.py`),
-**deeper** (each room brings its kitchen at the front: `SALA` goes from 17 to 25.5 tiles deep) and **taller** (otherwise
-the slab above would only let the kitchen show). It comes out with `-- --clara` in `edificio.py` and `--clara` in
-`building.mjs`, which builds `art/building-atlas-clara.ts` (with `claro: true`). `loadBuildingArt(light)` picks which
-one to download; the drawing is the same (`building-draw.ts`), which with that art uses the daytime colours (`DAY`: the
-hall floor with the light tiles, glass that veils instead of darkening, white labels, a blue instead of the cyan) and
-draws whoever rides the lift or crosses to deliver something as **a person in a jacket** in their office's colour
-(`vosLook`), the same as in their room. The screen turns on each room's kitchen (`setKitchen`) and puts the daytime sky
-behind.
+**The building is daytime**, like the office: the model was first built at night and its colours are turned into the
+daytime ones in a single place (`CLAROS` in `edificio.py`: white, light-blue glass, no outlines, the even light of
+`oficina_clara.py`). It is **deep** (each room brings its kitchen at the front: `SALA` is 25.5 tiles deep) and **tall**
+(otherwise the slab above would only let the kitchen show). `building.mjs` builds `art/building-atlas-clara.ts`. The
+drawing (`building-draw.ts`) puts the hall floor with the light tiles, a glass that veils (instead of darkening)
+another PC's office, white labels, and whoever rides the lift or crosses to deliver something as **a person in a
+jacket** in their office's colour (`vosLook`), the same as in their room: they walk facing where they go (the rows of
+the people sheet, not those of the earlier You sheet). The screen turns on each room's kitchen (`setKitchen`) and puts
+the sky behind.
 
 **Light on purpose.** Drawing and advancing several whole offices on every frame was very slow. In the building the
 agents stay still, scattered at random around their room (`scatterTeam`, with a repeatable random), and each room is
@@ -210,12 +209,12 @@ away before the other got in.
 
 ## The bright office (people you dress)
 
-The Office has two **styles**, chosen at the top of the screen: **Clara** (bright), a daytime office with
-desks, monitors, chairs and **people** instead of robots, and **Futurista** (the earlier one, with robots). It is the same
-room and the same flows (the engine does not change: who walks where, the workstations, the board, the cubes, the
-questions); what changes is how it is drawn. The bright one is **the game's office**: it is what shows when nobody chose
-otherwise (on the PC and on the phone); the futuristic one stays for whoever picks it. The building (several offices)
-also has its bright version: see «The building».
+The Office is a **daytime** office, with desks, monitors, chairs and **people** you dress. There used to be a
+futuristic scene with robots as well, chosen at the top of the screen: it was removed (the selector, the night
+building and the robot portraits). The engine did not change for that: who walks where, the workstations, the board,
+the cubes, the questions. `draw.ts` still holds some drawing from that scene —what shows for an instant while the art
+loads, and the board and the wall screens, which keep their earlier art—: it goes away as each thing moves to the
+daytime art. In the code, the daytime things are still called «clara» (`clara`, `LIGHT`, `atlas-clara.ts`).
 
 - **How it is chosen**: `loadLightArt()` (`sprites.ts`) returns the usual art plus `clara` (`LightArt`, from
   `people.ts`). `drawOffice` records that art in `LIGHT` and each part that changes checks it: the floor and the

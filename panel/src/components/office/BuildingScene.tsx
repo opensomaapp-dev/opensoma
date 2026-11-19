@@ -6,8 +6,7 @@ import { cancelErrand, createBuilding, deliveryMs, type Delivery, frontAt, front
 import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, setKitchen, settle, type OfficeWorld } from "@/lib/office/engine";
-import { loadArt, loadLightArt, type Art } from "@/lib/office/sprites";
-import { useOfficeLight } from "@/lib/hooks/office-style";
+import { loadLightArt, type Art } from "@/lib/office/sprites";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
 import { Cargando } from "./Loading";
@@ -117,7 +116,6 @@ export function BuildingScene({
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [light] = useOfficeLight();
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null | "error">(null);
   const [hover, setHover] = useState<number | null>(null);
   // El frente (cubo de la planta baja) bajo el puntero
@@ -167,14 +165,13 @@ export function BuildingScene({
 
   useEffect(() => {
     let alive = true;
-    // (el edificio y cada oficina se dibujan con el estilo elegido: el claro, de día, o el futurista de antes)
-    void Promise.all([loadBuildingArt(light), light ? loadLightArt() : loadArt()]).then(([building, office]) => {
+    void Promise.all([loadBuildingArt(), loadLightArt()]).then(([building, office]) => {
       if (alive) setArts(building ? { building, office } : "error");
     });
     return () => {
       alive = false;
     };
-  }, [light]);
+  }, []);
 
   const n = offices.length;
   // La oficina de cada ala: la de verdad si esa PC informó su equipo, o una de muestra (la demo). Se vuelve a armar
@@ -292,8 +289,8 @@ export function BuildingScene({
         const i = stale >= 0 ? stale : turn++ % all.length;
         const w = all[i];
         if (w) {
-          // En la oficina clara cada sala trae su cocina (el edificio claro es más hondo por eso)
-          setKitchen(w, Boolean(arts.office?.clara));
+          // Cada sala trae su cocina (el edificio es hondo por eso)
+          setKitchen(w, true);
           shots[i] = renderRoom(shots[i], w, arts.office, stale >= 0 ? px : (drawnAt[i] ?? px), { hue: live.current.offices[i]?.hue ?? null });
           drawnAt[i] = stale >= 0 ? px : (drawnAt[i] ?? px);
           lastRoom = now;
@@ -333,7 +330,7 @@ export function BuildingScene({
   if (arts === "error") return <p className="p-6 text-ui text-danger">{tr("No se pudo cargar el edificio")}</p>;
   const btn = "inline-flex size-8 items-center justify-center rounded-md border border-[rgba(62,230,240,0.35)] bg-[rgba(2,6,12,0.72)] text-[#d8fbff] hover:border-[rgba(62,230,240,0.95)] hover:bg-[rgba(62,230,240,0.14)]";
   return (
-    <div ref={boxRef} className="dark absolute inset-0 overflow-hidden" style={{ background: light ? "linear-gradient(180deg, #bfdcf7 0%, #dcebfa 55%, #eef4fb 100%)" : "radial-gradient(120% 90% at 55% 15%, #0b1730 0%, #050b14 55%, #02060c 100%)" }}>
+    <div ref={boxRef} className="dark absolute inset-0 overflow-hidden" style={{ background: "linear-gradient(180deg, #bfdcf7 0%, #dcebfa 55%, #eef4fb 100%)" }}>
       {!arts ? (
         <Cargando label={tr("Abriendo el edificio")} />
       ) : (
@@ -518,7 +515,7 @@ export function BuildingScene({
               <Scan size={15} aria-hidden />
             </button>
           </div>
-          <p className={cn("pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px]", light ? "text-[rgba(40,60,100,0.75)]" : "text-[rgba(190,240,250,0.6)]")}>{tr("Pasá por una oficina para ver de quién es y tocala para entrar · la rueda acerca, arrastrando se mueve")}</p>
+          <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-[rgba(40,60,100,0.75)]">{tr("Pasá por una oficina para ver de quién es y tocala para entrar · la rueda acerca, arrastrando se mueve")}</p>
         </>
       )}
     </div>

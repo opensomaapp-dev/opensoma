@@ -296,6 +296,46 @@ export function person(ctx: Ctx, pack: LightArt, look: Look, f: { row: number; c
 }
 
 /**
+ * El retrato de una persona (parada, de frente), entero y apoyado abajo en un lienzo de `w × h`: para las fichas y las
+ * listas. `false` si sus imágenes todavía no están (ver `ensureLook`).
+ */
+export function portrait(ctx: Ctx, pack: LightArt, look: Look, w: number, h: number): boolean {
+  const sheet = personSheet(pack, look);
+  if (!sheet) return false;
+  const k = pack.atlas.escala;
+  const [cw, ch] = pack.atlas.personas.celda;
+  // Lo que la persona ocupa de verdad dentro de su celda (sin el aire de alrededor), medido una vez por hoja
+  let b = frames.get(sheet);
+  if (!b) {
+    b = { x: 0, y: 0, w: cw * k, h: ch * k };
+    try {
+      const d = sheet.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, cw * k, ch * k).data;
+      let [x0, y0, x1, y1] = [cw * k, ch * k, -1, -1];
+      if (d)
+        for (let y = 0; y < ch * k; y++)
+          for (let x = 0; x < cw * k; x++)
+            if (d[(y * cw * k + x) * 4 + 3] > 40) {
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+      if (x1 >= x0) b = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    } catch {
+      // sin poder medir: la celda entera
+    }
+    frames.set(sheet, b);
+  }
+  const s = Math.min(w / b.w, h / b.h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sheet, b.x, b.y, b.w, b.h, (w - b.w * s) / 2, h - b.h * s, b.w * s, b.h * s);
+  return true;
+}
+
+const frames = new WeakMap<HTMLCanvasElement, Rect>();
+
+/**
  * Dibuja un mueble con su origen (el punto del piso por el que se ubica) en (x, y). `flip`: espejado (mira hacia el
  * otro lado). `clip`: solo la franja entre esas dos X de la pantalla (un mueble largo se dibuja por tramos, cada uno a
  * su turno, para que quien pasa por delante o por detrás quede bien).

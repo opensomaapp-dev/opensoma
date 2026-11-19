@@ -77,8 +77,7 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente). Y cada oficina
   del proyecto tiene **su color** (el traje y el cartel de su Vos en el juego, y un punto en Pisos): sale del nombre
   de la PC, así es el mismo en las PCs y en el celular (`lib/office-colors.ts` en la app; ver
-  [16 · La Oficina](16-oficina.md)). La **oficina clara** (personas en vez de robots) también está en el celular: el
-  estilo se elige en el teléfono (`lib/office-style.ts`) y cómo está vestido cada agente se **lee** de la PC
+  [16 · La Oficina](16-oficina.md)). En el celular la Oficina es la misma que en la PC (de día, con personas): cómo está vestido cada agente se **lee** de la PC
   (`GET /api/office/looks`, en la lista cerrada; vestirlos, solo en la PC).
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
@@ -187,7 +186,7 @@ llega solo con `game/`.
 
 **El edificio del proyecto en el celular** (pantalla **Pisos**, `src/app/floors.tsx`): con el proyecto en dos o más
 de las PCs vinculadas, arriba va el edificio del juego (`src/office/building.tsx`, otro componente DOM). Su lógica,
-su dibujo y su arte también se copian del panel (`building.ts`, `building-draw.ts`, `art/building-atlas.ts`). Las
+su dibujo y su arte también se copian del panel (`building.ts`, `building-draw.ts`, `art/building-atlas-clara.ts`). Las
 oficinas y los frentes se arman del lado nativo con lo que ya lee la pantalla (el resumen de cada PC, por el puente,
 y el tablero del proyecto) y cruzan en JSON; de vuelta llega lo que se tocó. No pide nada nuevo a la PC: no hubo que
 sumar rutas a la lista cerrada. Detalle: [16 · La Oficina](16-oficina.md), «El edificio».

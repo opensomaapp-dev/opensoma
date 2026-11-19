@@ -303,12 +303,11 @@ and delivery):
   to see how the camera moves through the office and the minimap; with **Varias oficinas**, Several offices, a
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
-- **Office style**: the Office shows as **Clara** (bright), a daytime office with desks and **people**
-  instead of robots; at the top you can switch to **Futurista** (the earlier one, with robots). The same things happen in both; only the look changes (the building of several offices too: daytime, and each office with its kitchen). In the
-  bright one **Vestir al equipo** (Dress the team) appears: you choose each agent's gender, top and bottom, hairstyle
+- **The office and its team**: the Office is a daytime office, with desks and **people** (and the building of several offices too: daytime, and each office with its kitchen). At the top is
+  **Vestir al equipo** (Dress the team): you choose each agent's gender, top and bottom, hairstyle
   and the colours of skin, hair, clothes and shoes, and you watch them walk while you try things. It is saved in the
   project (you see it the same in every session and on the phone); **Al azar** (Random) makes any one and **Como
-  estaba** (As it was) goes back to the one it had. In the bright one the team rests in the **kitchen**, at the front
+  estaba** (As it was) goes back to the one it had. The team rests in the **kitchen**, at the front
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
   microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so
   often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a

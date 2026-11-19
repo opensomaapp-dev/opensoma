@@ -7,7 +7,7 @@
  * entra a esa oficina.
  *
  * Acá está todo lo que no es dibujo: dónde va cada cosa (`project`, con los ejes que dejó Blender en
- * `art/building-atlas.ts`), qué oficina se tocó (`officeAt`) y la vida del edificio (`stepBuilding`: los ascensores y
+ * `art/building-atlas-clara.ts`), qué oficina se tocó (`officeAt`) y la vida del edificio (`stepBuilding`: los ascensores y
  * las personas). Sin React ni nada del navegador: se prueba suelto y se copia al celular como el resto de la Oficina.
  * El dibujo está en `building-draw.ts`; el modelo, en `art/blender/edificio.py`.
  *
@@ -20,8 +20,6 @@ export type BuildingPiece = { x: number; y: number; w: number; h: number; ox: nu
 export type BuildingAtlas = {
   src: string;
   escala: number;
-  /** El edificio de la oficina clara (de día): lo que se dibuja encima usa sus colores. */
-  claro?: boolean;
   ejes: { x: [number, number]; y: [number, number]; z: [number, number] };
   piezas: Record<"base" | "piso" | "techo" | "cabina" | "dron", BuildingPiece>;
   medidas: {

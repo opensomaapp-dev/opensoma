@@ -5,7 +5,7 @@
  *
  * Uso (desde `mobile/app/`): node scripts/copy-office.mjs
  * Correrlo cada vez que cambie la Oficina del panel o su arte (`art/clean.mjs` regenera `art/atlas.ts`;
- * `art/building.mjs`, `art/building-atlas.ts`).
+ * `art/building.mjs`, `art/building-atlas-clara.ts`).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -33,8 +33,6 @@ const FILES = [
   // El edificio (el proyecto con varias oficinas): su lógica, su dibujo y su arte
   "building.ts",
   "building-draw.ts",
-  "art/building-atlas.ts",
-  // (y el edificio de la oficina clara: de día y más hondo, con la cocina de cada sala)
   "art/building-atlas-clara.ts",
 ];
 

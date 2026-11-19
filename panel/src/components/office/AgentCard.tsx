@@ -16,7 +16,6 @@ import { looksOf } from "@/lib/office/draw";
 import { RobotAvatar } from "./RobotAvatar";
 import { Mazo } from "./Cards";
 import { HOLO, HOLO_BOX, HoloDialog } from "./holo";
-import { useOfficeLight } from "@/lib/hooks/office-style";
 import { achievements, type OfficeStats } from "@/lib/office/stats";
 import type { RunCards } from "@/lib/fs/cards-fs";
 import { tr, intlLocale } from "@/i18n/text";
@@ -80,8 +79,6 @@ export function FichaAgente({
   onOpenTask: (id: string) => void;
   sessionHref: string | null;
 }) {
-  // En la oficina clara la ficha es de vidrio violeta translúcido
-  const [light] = useOfficeLight();
   return (
     <HoloDialog
       id="ficha"
@@ -89,7 +86,8 @@ export function FichaAgente({
       onOpenChange={onOpenChange}
       onOpenChangeComplete={(o) => !o && onClosed?.()}
       width="w-[min(860px,calc(100vw-2rem))]"
-      tone={light ? "violeta" : "cian"}
+      // (la ficha es de vidrio violeta translúcido)
+      tone="violeta"
     >
       {actor && <Ficha world={world} actor={actor} stats={stats} onOpenTask={onOpenTask} onChat={onChat} onFix={onFix} onLocate={onLocate} sessionHref={sessionHref} runId={runId} decks={decks} onChanged={() => onOpenChange(false)} />}
     </HoloDialog>

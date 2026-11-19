@@ -89,7 +89,7 @@ React, leyendo con `fetch`) y `office-preferences.ts` («Abrir sola al iniciar u
 
 La app (`mobile/app/`) tiene la misma Oficina. `engine.ts`, `draw.ts`, `camera.ts`, `minimap.ts`, `sprites.ts`,
 `desk.ts`, `stats.ts`, `demo.ts`, `source.ts` y `art/atlas.ts`, y lo del edificio (`building.ts`, `building-draw.ts`
-y `art/building-atlas.ts`), se copian a `mobile/app/src/office/game/` con `node scripts/copy-office.mjs` (desde
+y `art/building-atlas-clara.ts`), se copian a `mobile/app/src/office/game/` con `node scripts/copy-office.mjs` (desde
 `mobile/app/`): después de cambiarlos o de regenerar el arte, hay que volver a copiarlos. Por eso `lib/office/` no
 puede importar nada del panel. Las ventanas del celular son propias (`mobile/app/src/office/`), adaptadas de las del
 panel. Más en [09 · Celular y puente](09-celular-y-puente.md).
@@ -153,7 +153,7 @@ edificio plano de la pantalla Pisos del panel (`components/floors/Building.tsx`)
 | Qué | Dónde |
 |-----|-------|
 | El modelo, en Blender: la planta baja con su entrada, un piso vacío que se apila (dos alas, cada una de la medida de una sala de la Oficina, y el hall), la terraza, la cabina y el dron de la terraza | `lib/office/art/blender/edificio.py` → `art/blender/raw/edificio-*.png` y `edificio.json` |
-| Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas.ts` |
+| Las piezas a la medida del juego, en una imagen aparte del atlas de la Oficina (solo la baja quien ve un edificio) | `lib/office/art/building.mjs` → `art/building-atlas-clara.ts` |
 | Dónde va cada cosa (`slotOf`: el piso y el ala de cada oficina), qué oficina se tocó (`officeAt`) y la vida del edificio (ascensores y personas). Sin React | `lib/office/building.ts` |
 | El dibujo: apila las piezas, pega en cada piso su oficina (`renderRoom` la dibuja con `drawOffice` en un lienzo aparte), el vidrio y los ascensores | `lib/office/building-draw.ts` |
 | El lienzo, el cartel de la oficina o del frente por el que se pasa, y el zoom | `components/office/BuildingScene.tsx` |
@@ -178,15 +178,14 @@ blender --background --python src/lib/office/art/blender/edificio.py
 node src/lib/office/art/building.mjs
 ```
 
-**El edificio de la oficina clara.** Con el estilo claro el edificio también es de día: el mismo modelo con los colores
-de día (`CLAROS` en `edificio.py`: blanco, vidrio celeste, sin contornos, la luz pareja de `oficina_clara.py`), **más
-hondo** (cada sala trae su cocina adelante: `SALA` pasa de 17 a 25,5 baldosas de fondo) y **más alto** (si no, la losa
-de arriba solo dejaría ver la cocina). Sale con `-- --clara` en `edificio.py` y `--clara` en `building.mjs`, que arma
-`art/building-atlas-clara.ts` (con `claro: true`). `loadBuildingArt(light)` elige cuál bajar; el dibujo es el mismo
-(`building-draw.ts`), que con ese arte usa los colores de día (`DAY`: el piso del hall con las baldosas claras, el
-vidrio que vela en vez de oscurecer, los carteles blancos, un azul en vez del cian) y dibuja a quien viaja en el
-ascensor o cruza a entregar algo como **una persona de saco** del color de su oficina (`vosLook`), igual que en su sala.
-La pantalla le enciende la cocina a cada sala (`setKitchen`) y pone el cielo de día de fondo.
+**El edificio es de día**, como la oficina: el modelo se armó primero de noche y sus colores se pasan a los de día en
+un solo lugar (`CLAROS` en `edificio.py`: blanco, vidrio celeste, sin contornos, la luz pareja de `oficina_clara.py`).
+Es **hondo** (cada sala trae su cocina adelante: `SALA` mide 25,5 baldosas de fondo) y **alto** (si no, la losa de
+arriba solo dejaría ver la cocina). `building.mjs` arma `art/building-atlas-clara.ts`. El dibujo (`building-draw.ts`)
+pone el piso del hall con las baldosas claras, un vidrio que vela (en vez de oscurecer) la oficina de otra PC, los
+carteles blancos, y a quien viaja en el ascensor o cruza a entregar algo como **una persona de saco** del color de su
+oficina (`vosLook`), igual que en su sala: camina mirando hacia donde va (las filas de la hoja de las personas, no las
+de la hoja de Vos de antes). La pantalla le enciende la cocina a cada sala (`setKitchen`) y pone el cielo de fondo.
 
 **Liviano a propósito.** Dibujar y hacer avanzar varias oficinas enteras en cada cuadro era muy lento. En el edificio
 los agentes quedan quietos, repartidos al azar por su sala (`scatterTeam`, con un azar que se puede repetir), y cada
@@ -204,11 +203,12 @@ llevaba a la otra antes de que subiera.
 
 ## La oficina clara (personas que se visten)
 
-La Oficina tiene dos **estilos**, que se eligen arriba en la pantalla: **Clara**, una oficina de día con escritorios,
-monitores, sillas y **personas** en vez de robots, y **Futurista** (la de antes, con robots). Es la misma sala y
-son los mismos flujos (el motor no cambia: quién camina a dónde, los puestos, el pizarrón, los cubos, las consultas);
-cambia cómo se dibuja. La clara es **la del juego**: es la que se ve si nadie eligió otra cosa (en la PC y en el celular); la futurista
-queda para quien la elija. El edificio (varias oficinas) también tiene su versión clara: ver «El edificio».
+La Oficina es una oficina **de día**, con escritorios, monitores, sillas y **personas** que se visten. Antes había
+además una escena futurista con robots, que se elegía arriba en la pantalla: se sacó (el selector, el edificio de
+noche y los retratos de robots). El motor no cambió por eso: quién camina a dónde, los puestos, el pizarrón, los
+cubos, las consultas. En `draw.ts` todavía queda dibujo de aquella escena —lo que se ve un instante mientras carga el
+arte, y el pizarrón y las pantallas de la pared, que siguen con su arte de antes—: se va sacando a medida que cada
+cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara» (`clara`, `LIGHT`, `atlas-clara.ts`).
 
 - **Cómo se elige**: `loadLightArt()` (`sprites.ts`) devuelve el arte de siempre más `clara` (`LightArt`, de
   `people.ts`). `drawOffice` anota ese arte en `LIGHT` y cada parte que cambia lo mira: el piso y las paredes

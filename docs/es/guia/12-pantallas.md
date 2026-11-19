@@ -295,12 +295,11 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   oficina y el minimapa; con **Varias oficinas**, un edificio con dos oficinas por piso (en cada una se ve su equipo) y
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
-- **Estilo de la oficina**: la Oficina se ve **Clara**, una oficina de día con escritorios y **personas**
-  en vez de robots; arriba podés pasar a **Futurista** (la de antes, con robots). Pasa lo mismo en las dos; cambia cómo se ve (también el edificio de varias oficinas: de día, y cada oficina con su cocina). En la clara aparece
+- **La oficina y su equipo**: la Oficina es una oficina de día, con escritorios y **personas** (y el edificio de varias oficinas, igual: de día, y cada oficina con su cocina). Arriba está
   **Vestir al equipo**: elegís el género, la ropa de arriba y de abajo, el peinado y los colores de la piel, el pelo,
   la ropa y el calzado de cada agente, y lo ves caminando mientras probás. Queda guardado en el proyecto (lo ves igual
   en todas las sesiones y en el celular); **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
-  En la clara el equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
+  El equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
   algo de la heladera y lo come, calienta algo en el microondas, compra una gaseosa o un snack en las máquinas, se sienta en el desayunador, en una mesa o en el
   sillón, y charla con quien tenga al lado; cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se
   sientan frente a la tele, se prende con un juego de plataformas. La oficina clara arranca viéndose entera y la

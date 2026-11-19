@@ -75,8 +75,7 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   audit, the account's other PCs and the floor picker say "Backend Java (DESKTOP-…)"; for a PC that does not have this
   project, the team of its open project is used (the bridge reports it). And each office of the project has **its
   colour** (the suit and the sign of its You in the game, and a dot in Pisos): it comes from the PC's name, so it is
-  the same on the PCs and on the phone (`lib/office-colors.ts` in the app; see [16 · The Office](16-office.md)). The **bright office** (people instead of
-  robots) is on the phone too: the style is chosen on the phone (`lib/office-style.ts`) and how each agent is dressed
+  the same on the PCs and on the phone (`lib/office-colors.ts` in the app; see [16 · The Office](16-office.md)). On the phone the Office is the same as on the PC (daytime, with people): how each agent is dressed
   is **read** from the PC (`GET /api/office/looks`, on the closed list; dressing them, only on the PC).
 - Without a project open in opensoma, the requests go to the most recent one (`listProjects()[0]`); without any, the
   error says "abrí uno en tu PC" (open one on your PC).
@@ -189,7 +188,7 @@ its own with `game/`.
 
 **The project's building on the phone** (the **Pisos** screen, `src/app/floors.tsx`): with the project on two or more
 of the linked PCs, the game's building goes on top (`src/office/building.tsx`, another DOM component). Its logic, its
-drawing and its art are also copied from the panel (`building.ts`, `building-draw.ts`, `art/building-atlas.ts`). The
+drawing and its art are also copied from the panel (`building.ts`, `building-draw.ts`, `art/building-atlas-clara.ts`). The
 offices and the fronts are built on the native side from what the screen already reads (each PC's summary, through
 the bridge, and the project board) and cross as JSON; what was tapped comes back. It asks the PC for nothing new: no
 routes had to be added to the closed list. Detail: [16 · The Office](16-office.md), "The building".

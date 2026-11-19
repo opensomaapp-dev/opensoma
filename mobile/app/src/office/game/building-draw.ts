@@ -10,21 +10,17 @@ import { deliveryPose, hueRgb, type Delivery, type VosLook, boxOutline, floorsFo
 import { drawOffice, roomBounds, viewFor, vosLook } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { person, type Look } from "./people";
-import { robot, type Art } from "./sprites";
+import type { Art } from "./sprites";
 
 type Ctx = CanvasRenderingContext2D;
 
 export type BuildingArt = { img: HTMLImageElement; atlas: BuildingAtlas };
 
-const loading: { dark?: Promise<BuildingArt | null>; light?: Promise<BuildingArt | null> } = {};
+let loading: Promise<BuildingArt | null> | null = null;
 
-/**
- * Carga el arte del edificio una sola vez (en su propio pedazo de código: solo lo baja quien ve un edificio). Con
- * `light`, el de la oficina clara: el edificio de día, más hondo (cada sala trae su cocina).
- */
-export function loadBuildingArt(light = false): Promise<BuildingArt | null> {
-  const which = light ? "light" : "dark";
-  loading[which] ??= (light ? import("./art/building-atlas-clara") : import("./art/building-atlas"))
+/** Carga el arte del edificio una sola vez (en su propio pedazo de código: solo lo baja quien ve un edificio). */
+export function loadBuildingArt(): Promise<BuildingArt | null> {
+  loading ??= import("./art/building-atlas-clara")
     .then(
       ({ BUILDING }) =>
         new Promise<BuildingArt | null>((resolve) => {
@@ -35,13 +31,12 @@ export function loadBuildingArt(light = false): Promise<BuildingArt | null> {
         }),
     )
     .catch(() => null);
-  return loading[which]!;
+  return loading;
 }
 
-// El color de las luces del edificio. De noche, el cian de siempre; en el edificio de la oficina clara (`DAY`), un azul
-// que se lee sobre el blanco. Se eligen al empezar cada dibujo (`drawBuilding`), según el arte que llega.
-let CYAN = "62, 230, 240";
-let DAY = false;
+// El color de las luces del edificio: un azul que se lee sobre el blanco (se llama `CYAN` porque el edificio de antes,
+// de noche, las tenía cian)
+const CYAN = "47, 111, 237";
 const AMBER = "246, 201, 69";
 
 /**
@@ -730,8 +725,9 @@ function path(ctx: Ctx, pts: Point[]) {
 
 /** Un dibujo de la hoja de Vos, achicado, con el centro de su base en `p`. */
 function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number; flip: boolean }, p: Point, scale: number, suit: number | null = null) {
-  if (art.clara) {
-    // En la oficina clara, Vos es una persona de saco (del color de su oficina), como en su sala
+  {
+    // Vos es una persona de saco (del color de su oficina), como en su sala
+    if (!art.clara) return false;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(scale, scale);
@@ -742,19 +738,10 @@ function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number;
     ctx.restore();
     return ok;
   }
-  const sheet = art.atlas.robots[name];
-  if (!sheet) return false;
-  const row = sheet.filas.includes(f.row) ? f.row : 1;
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.scale(scale, scale);
-  const ok = robot(ctx, art, name, { ...f, row }, 0, 0, 0, suit);
-  ctx.restore();
-  return ok;
 }
 
 function shadow(ctx: Ctx, p: Point, w: number) {
-  ctx.fillStyle = DAY ? "rgba(40, 60, 100, 0.16)" : "rgba(0, 4, 12, 0.45)";
+  ctx.fillStyle = "rgba(40, 60, 100, 0.16)";
   ctx.beginPath();
   ctx.ellipse(p.x, p.y, w, w / 2, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -763,14 +750,14 @@ function shadow(ctx: Ctx, p: Point, w: number) {
 function tag(ctx: Ctx, text: string, p: Point, color: string) {
   ctx.font = "600 6px ui-sans-serif, system-ui, sans-serif";
   const w = ctx.measureText(text).width + 7;
-  ctx.fillStyle = DAY ? "rgba(255, 255, 255, 0.94)" : "rgba(2, 6, 12, 0.86)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
   ctx.strokeStyle = color;
-  ctx.lineWidth = DAY ? 0.8 : 0.5;
+  ctx.lineWidth = 0.8;
   ctx.beginPath();
   ctx.roundRect(p.x - w / 2, p.y - 9.5, w, 9.5, 2.5);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = DAY ? "#1f2a44" : "#d8fbff";
+  ctx.fillStyle = "#1f2a44";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, p.x, p.y - 4.5);
@@ -790,15 +777,15 @@ function tiledFloor(ctx: Ctx, a: BuildingAtlas, floor: number, x0: number, x1: n
   const back = q(x0, y1);
   const front = q(x1, y0);
   const glass = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
-  // (de día, las baldosas claras de la oficina clara: `L_FLOOR` en `draw.ts`)
-  glass.addColorStop(0, DAY ? "#eef2f8" : "rgba(22, 34, 66, 0.75)");
-  glass.addColorStop(1, DAY ? "#dfe6f0" : "rgba(10, 16, 34, 0.55)");
+  // (las baldosas claras de la oficina: `L_FLOOR` en `draw.ts`)
+  glass.addColorStop(0, "#eef2f8");
+  glass.addColorStop(1, "#dfe6f0");
   path(ctx, [q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)]);
   ctx.fillStyle = glass;
   ctx.fill();
   ctx.lineWidth = 0.6 * tile;
   const line = (p: Point, r: Point, strong: boolean) => {
-    ctx.strokeStyle = DAY ? (strong ? "rgba(120, 140, 172, 0.30)" : "rgba(120, 140, 172, 0.16)") : strong ? `rgba(${CYAN}, 0.22)` : `rgba(${CYAN}, 0.09)`;
+    ctx.strokeStyle = strong ? "rgba(120, 140, 172, 0.30)" : "rgba(120, 140, 172, 0.16)";
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(r.x, r.y);
@@ -828,7 +815,7 @@ function cabinDoor(ctx: Ctx, a: BuildingAtlas, c: BuildingState["cabins"][number
     const top = q(0, z1);
     const bottom = q(0, z0);
     const light = ctx.createLinearGradient(0, top.y, 0, bottom.y);
-    light.addColorStop(0, DAY ? `rgba(255, 255, 255, ${0.85 * open})` : `rgba(190, 248, 255, ${0.75 * open})`);
+    light.addColorStop(0, `rgba(255, 255, 255, ${0.85 * open})`);
     light.addColorStop(1, `rgba(${CYAN}, ${0.45 * open})`);
     path(ctx, quad(-gap, gap));
     ctx.fillStyle = light;
@@ -843,9 +830,9 @@ function cabinDoor(ctx: Ctx, a: BuildingAtlas, c: BuildingState["cabins"][number
     const outer = side * w;
     if (Math.abs(outer - inner) < 0.02) continue;
     path(ctx, quad(Math.min(inner, outer), Math.max(inner, outer)));
-    ctx.fillStyle = DAY ? "#cfd8e6" : "#232a4a";
+    ctx.fillStyle = "#cfd8e6";
     ctx.fill();
-    ctx.strokeStyle = DAY ? "rgba(120, 136, 164, 0.9)" : "rgba(10, 14, 30, 0.9)";
+    ctx.strokeStyle = "rgba(120, 136, 164, 0.9)";
     ctx.lineWidth = 0.5;
     ctx.stroke();
     // El filo de luz de cada hoja, donde se encuentran
@@ -863,7 +850,7 @@ function cabinDoor(ctx: Ctx, a: BuildingAtlas, c: BuildingState["cabins"][number
     if (half > 0.03) {
       const zc = c.z + ch * 0.62;
       path(ctx, [q(mid - half, zc - 0.22), q(mid + half, zc - 0.22), q(mid + half, zc + 0.22), q(mid - half, zc + 0.22)]);
-      ctx.fillStyle = DAY ? "rgba(150, 196, 246, 0.95)" : "rgba(20, 90, 140, 0.9)";
+      ctx.fillStyle = "rgba(150, 196, 246, 0.95)";
       ctx.fill();
     }
   }
@@ -1015,9 +1002,6 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   const m = a.medidas;
   const n = offices.length;
   const floors = floorsFor(n);
-  // Los colores de lo que se dibuja encima: los del edificio de día o los de siempre
-  DAY = Boolean(a.claro);
-  CYAN = DAY ? "47, 111, 237" : "62, 230, 240";
   // Si se sabe cuál es la oficina de esta PC, su ala va iluminada y las demás, más oscuras
   const anyMine = offices.some((o) => o.mine);
   // Las personas, un poco más grandes que en su sala (es lo que se mira) y del mismo tamaño caminando que viajando
@@ -1097,22 +1081,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       for (const f of officeFaces(a, k)) {
         path(ctx, f);
         // Sin oficina o sin conexión, a oscuras; la de otra PC, apagada (se aclara al pasar por ella); la de esta, con su luz
-        // (de día, en vez de oscurecer se vela: un vidrio esmerilado sobre la que no tiene oficina, no contesta o es de otra PC)
-        ctx.fillStyle = DAY
-          ? !office
-            ? "rgba(214, 224, 238, 0.45)"
-            : off
-              ? "rgba(196, 206, 222, 0.86)"
-              : dim
-                ? `rgba(226, 233, 244, ${hover ? 0.1 : 0.4})`
-                : `rgba(${CYAN}, ${hover ? 0.1 : office?.mine ? 0.03 : 0.02})`
-          : !office
-            ? "rgba(2, 5, 10, 0.4)"
-            : off
-              ? "rgba(2, 5, 10, 0.78)"
-              : dim
-                ? `rgba(2, 6, 14, ${hover ? 0.18 : 0.52})`
-                : `rgba(${CYAN}, ${hover ? 0.12 : office?.mine ? 0.06 : 0.035})`;
+        // (en vez de oscurecer se vela: un vidrio esmerilado sobre la que no tiene oficina, no contesta o es de otra PC)
+        ctx.fillStyle = !office ? "rgba(214, 224, 238, 0.45)" : off ? "rgba(196, 206, 222, 0.86)" : dim ? `rgba(226, 233, 244, ${hover ? 0.1 : 0.4})` : `rgba(${CYAN}, ${hover ? 0.1 : office?.mine ? 0.03 : 0.02})`;
         ctx.fill();
         if (off || !office) continue;
         if (waiting) {

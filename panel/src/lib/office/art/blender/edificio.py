@@ -22,8 +22,8 @@ también van ahí: si cambian acá, el juego las toma solo.
 Uso (desde `panel/`):  blender --background --python src/lib/office/art/blender/edificio.py
 Después:               node src/lib/office/art/building.mjs   (arma `art/building-atlas.ts`)
 
-Con `-- --clara` sale el edificio de la **oficina clara** (`edificio-clara-*.png`, y después
-`node src/lib/office/art/building.mjs --clara`, que arma `art/building-atlas-clara.ts`): el mismo modelo, de día (blanco,
+El edificio es **de día**, como la oficina (`edificio-clara-*.png` → `art/building-atlas-clara.ts`): el modelo se armó
+primero de noche y sus colores se pasan a los de día en un solo lugar (blanco,
 con vidrio celeste, sin contornos y con la luz pareja de `oficina_clara.py`) y **más hondo**, porque ahí cada sala
 trae su cocina adelante. Los colores se cambian en un solo lugar (`CLAROS`: el de noche → el de día).
 
@@ -44,7 +44,7 @@ import robot as R  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 # El edificio de la oficina clara (de día)
-CLARA = "--clara" in ARGS
+CLARA = True
 
 g = math.radians
 CIAN = (0.10, 0.95, 1.0)

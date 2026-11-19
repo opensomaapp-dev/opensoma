@@ -214,7 +214,6 @@
   "Diario de la oficina": "Office journal",
   "Páginas del diario": "Journal pages",
   "{role} (trabajando ahora)": "{role} (working now)",
-  "Robot de {role}": "{role}'s robot",
   "Vos": "You",
   "Quién trabajó en esta tarea": "Who worked on this task",
   "Quiénes trabajaron en esta tarea": "Who worked on this task",
@@ -411,10 +410,5 @@
   "Ropa de abajo": "Bottom",
   "Color de abajo": "Bottom color",
   "Calzado": "Shoes",
-  "Estilo de la oficina": "Office style",
-  "Futurista": "Futuristic",
-  "Clara": "Bright",
-  "La oficina del juego: de día, con personas en vez de robots": "The game's office: daytime, with people instead of robots",
-  "La oficina de antes, con robots": "The earlier office, with robots",
   "Elegí cómo se ve cada agente: piel, pelo, ropa y colores": "Choose how each agent looks: skin, hair, clothes and colors"
 }

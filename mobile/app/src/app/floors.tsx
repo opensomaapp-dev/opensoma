@@ -14,7 +14,6 @@ import type { BuildingFront, BuildingOffice } from '@/office/game/building';
 import { OfficeRequests } from '@/components/office-requests';
 import type { PersonQuestion } from '@/lib/types';
 import { useSession } from '@/lib/session';
-import { useOfficeLight } from '@/lib/office-style';
 import { usePoll } from '@/lib/use-poll';
 
 /**
@@ -40,8 +39,6 @@ const STATE: Record<Level['state'], { label: string; tone: Tone }> = {
 
 export default function Pisos() {
   const { api, link, links, project, switchPc } = useSession();
-  // El estilo de la Oficina que eligió la persona en este teléfono (la de siempre o la clara)
-  const [light] = useOfficeLight();
 
   // Cada PC vinculada: si está conectada y el resumen de sus proyectos (las que no contestan quedan con su motivo)
   const floors = usePoll(() => loadFloorSources(links), 20_000);
@@ -156,9 +153,8 @@ export default function Pisos() {
       {/* El edificio del juego: cada PC, una oficina; en la vereda, los frentes del proyecto */}
       {offices.length >= 2 ? (
         <Appear index={1}>
-          <View style={{ height: 380, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.glassBorder, backgroundColor: '#050b14' }}>
+          <View style={{ height: 380, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.glassBorder, backgroundColor: '#dcebfa' }}>
             <Edificio
-              light={light}
               offices={offices}
               fronts={fronts}
               handovers={handovers}
