@@ -734,7 +734,10 @@ function sprite(ctx: Ctx, art: Art, name: string, f: { row: number; col: number;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(scale, scale);
-    const ok = person(ctx, art.clara, vosLook(suit), f, 0, 0);
+    // (las filas de la hoja de Vos no son las de las personas: ahí la 2 es sentada frente al escritorio, de espaldas.
+    // Caminar de frente es la 3, de espaldas la 4, y quien entrega algo lo lleva adelante: la 5)
+    const row = f.row === 2 ? 3 : f.row === 3 ? 4 : f.row === 4 ? 5 : 1;
+    const ok = person(ctx, art.clara, vosLook(suit), { ...f, row }, 0, 0);
     ctx.restore();
     return ok;
   }
