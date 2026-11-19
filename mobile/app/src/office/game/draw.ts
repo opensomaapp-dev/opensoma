@@ -324,9 +324,15 @@ function drawVisit(ctx: Ctx, light: LightArt, world: OfficeWorld, t: number) {
     const sx = v.dir.x - v.dir.y;
     const back = v.dir.x + v.dir.y < 0;
     f = { row: back ? 4 : 3, col: Math.floor(v.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
-  } else if (v.stage === "seated" && light.atlas.personas.filas.includes(12)) f = { row: 12, col: Math.floor(t / 700) % 4, flip: false };
+    // (se va con la respuesta en la mano)
+    if (v.carrying && !back) f.row = 5;
+  } else if ((v.stage === "seated" || v.stage === "answered") && light.atlas.personas.filas.includes(12)) f = { row: 12, col: Math.floor(t / 700) % 4, flip: false };
   // (otro saco y otro pelo que tu Vos, para que no parezcan la misma persona)
   person(ctx, light, { ...vosLook(v.hue), hair: "melena", hairColor: "#6b4226", body: "b", skin: "#d9a37c" }, f, p.x, p.y);
+  if (v.carrying) {
+    if (f.row === 5) heldCube(ctx, p.x + (f.flip ? -HOLD.persona.x : HOLD.persona.x), p.y - HOLD.persona.y, "answer", t);
+    else drawCube(ctx, p.x + 10, p.y - 20, "answer", t);
+  }
 }
 
 function drawKitchenFloor(ctx: Ctx, gx: number, y0: number, gy: number) {
@@ -4056,8 +4062,12 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
     }
   // La visita de otra oficina: de dónde viene, sobre su cabeza
   if (world.visit) {
-    const q = at(iso(world.visit.x, world.visit.y), world.visit.stage === "seated" && !world.visit.path.length ? -44 : -52);
+    const sitting = (world.visit.stage === "seated" || world.visit.stage === "answered") && !world.visit.path.length;
+    const q = at(iso(world.visit.x, world.visit.y), sitting ? -44 : -52);
     pill(ctx, world.visit.from, q.x, q.y, fs * 0.85, "rgba(255, 255, 255, 0.94)", world.visit.hue === null ? "#2f6fed" : `rgb(${hueRgb(world.visit.hue)})`);
+    // Lo que dice (lo que vino a pedir, el agradecimiento), arriba de su nombre
+    const said = world.visit.say;
+    if (said && said.until > world.t && !compact) pill(ctx, said.text, q.x, q.y - fs * 1.7, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
   }
   // Sin nombres en el piso: quién es cada uno se ve tocando su robot (la ficha)
   for (const a of world.actors) {

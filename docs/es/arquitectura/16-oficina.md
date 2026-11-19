@@ -270,8 +270,10 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
     `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
     —de saco del color de su oficina, con su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
-    agentes que tienen que ver (`roles`; hoy el pedido no dice cuáles, así que va quien lidera). Al responderlo, la
-    visita se va por la puerta y cada uno vuelve a lo suyo. En la demo hay una visita inventada a los pocos segundos.
+    agentes que tienen que ver (`roles`; hoy el pedido no dice cuáles, así que va quien lidera). Al entrar dice lo que vino a pedir. Al responderlo,
+    Vos va hasta su asiento y le da la respuesta en la mano (`visitOut`): la visita agradece y se va por la puerta con
+    ella, y cada uno vuelve a lo suyo. La demo trae una visita (los eventos `office_visit` y `office_visit_done`, que
+    el juego entiende para la demo y las repeticiones).
   El dibujo (`draw.ts`): la alfombra en el piso, la mesa por tramos (los del fondo quedan detrás y los de adelante,
   delante), una silla por asiento (`silla-sala-*`; la de adelante, de espaldas, va después de quien se sienta), los
   sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la visita (`drawVisit`).

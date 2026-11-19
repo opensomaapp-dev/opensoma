@@ -278,9 +278,10 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
     while there is an unanswered request from another office to this one (`project.board.requests`), their You —in a
     jacket of their office's colour, with their name— comes in through your door and sits down; You sets up the
-    meeting with the agents concerned (`roles`; today the request does not say which, so the team lead goes). When it
-    is answered, the visitor leaves through the door and everyone goes back to work. The demo has a made-up visit a
-    few seconds in.
+    meeting with the agents concerned (`roles`; today the request does not say which, so the team lead goes). On coming in they say
+    what they came to ask. When it is answered, You walks to their seat and hands the answer over (`visitOut`): the
+    visitor says thanks and leaves through the door with it, and everyone goes back to work. The demo brings a visit
+    (the `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).
   The drawing (`draw.ts`): the rug on the floor, the table in stretches (those at the back stay behind and those at
   the front, in front), a chair per seat (`silla-sala-*`; the front one, seen from behind, goes after whoever sits),
   those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the

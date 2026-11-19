@@ -302,18 +302,14 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   }, [deckWorld, cardsQ.data, demoDecks]);
 
   // La visita de otra oficina (`setVisit`): mientras haya un pedido de otra oficina para esta sin responder, su Vos
-  // está en la sala de reuniones con el tuyo y quien lidera el equipo; al responderlo, se va. En la demo, una visita
-  // inventada a los pocos segundos, para que se vea
+  // está en la sala de reuniones con el tuyo y quien lidera el equipo; al responderlo, tu Vos le da la respuesta y se va
   const visitFrom = effective === "demo" || piso ? null : ((project.board?.requests ?? []).find((r) => r.status !== "answered" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ?? null);
   const visitKey = visitFrom?.id ?? "";
   const visitFloor = visitFrom?.from.floor ?? "";
   useEffect(() => {
     if (!world) return;
-    if (effective === "demo") {
-      const id = window.setInterval(() => setVisit(world, world.t > 22000 && world.t < 52000 ? { key: "demo", from: "Frontend", hue: 0 } : null), 500);
-      return () => window.clearInterval(id);
-    }
-    if (piso) return;
+    // (en la demo, la visita viene en la demo misma: sus eventos `office_visit`)
+    if (effective === "demo" || piso) return;
     setVisit(world, visitKey ? { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor) } : null);
   }, [world, effective, piso, visitKey, visitFloor]);
 

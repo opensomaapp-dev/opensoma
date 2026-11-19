@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { DOMProps } from 'expo/dom';
-import { chatDoing, setCards, setChatting, setKitchen, setVisit, tick, zoneTasks, type Hit, type OfficeWorld } from './game/engine';
+import { chatDoing, setCards, setChatting, setKitchen, tick, zoneTasks, type Hit, type OfficeWorld } from './game/engine';
 import { drawOffice, hitOffice, lookFor, vosLook } from './game/draw';
 import type { VosLook } from './game/building';
 import { loadLightArt, type Art } from './game/sprites';
@@ -230,8 +230,6 @@ export default function Escena({
         }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         setKitchen(w, true);
-        // (en la demo, la visita de otra oficina a la sala de reuniones, a los pocos segundos: como en la PC)
-        if (l.demo) setVisit(w, w.t > 22000 && w.t < 52000 ? { key: 'demo', from: 'Frontend', hue: 0 } : null);
         drawOffice(ctx, w, canvas.width, canvas.height, { selected: l.selected, compact: false, art, stats, vos: l.demo ? null : l.vos, looks: l.looks });
         // La foto para las ventanas: si algo cambió, a lo sumo dos veces por segundo
         if ((w.version !== sentVersion || state.current.dirty) && now - sentAt > 500) {
