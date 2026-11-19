@@ -215,16 +215,17 @@ export function Terminal({
     <>
       <svg ref={svg} aria-hidden className="pointer-events-none absolute inset-0 z-[9] h-full w-full overflow-visible">
         <defs>
+          {/* (un azul más oscuro y más cargado que el cian de la consola: sobre el piso blanco de la oficina, el cian claro se perdía) */}
           <linearGradient ref={fade} id={fadeId} gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#3ee6f0" stopOpacity="0.42" />
-            <stop offset="0.35" stopColor="#3ee6f0" stopOpacity="0.16" />
-            <stop offset="1" stopColor="#3ee6f0" stopOpacity="0.05" />
+            <stop offset="0" stopColor="#0c86ad" stopOpacity="0.6" />
+            <stop offset="0.35" stopColor="#0c86ad" stopOpacity="0.34" />
+            <stop offset="1" stopColor="#0c86ad" stopOpacity="0.16" />
           </linearGradient>
         </defs>
         <polygon ref={cone} fill={`url(#${fadeId})`} className="oficina-term-cone" />
-        <line ref={edgeA} stroke="#3ee6f0" strokeOpacity="0.4" strokeWidth="0.8" />
-        <line ref={edgeB} stroke="#3ee6f0" strokeOpacity="0.4" strokeWidth="0.8" />
-        <line ref={landing} stroke="#7cf3ff" strokeOpacity="0.75" strokeWidth="2" strokeLinecap="round" />
+        <line ref={edgeA} stroke="#0a7396" strokeOpacity="0.75" strokeWidth="1" />
+        <line ref={edgeB} stroke="#0a7396" strokeOpacity="0.75" strokeWidth="1" />
+        <line ref={landing} stroke="#0c9cc4" strokeOpacity="0.9" strokeWidth="2" strokeLinecap="round" />
         {[0, 1, 2, 3, 4].map((i) => (
           <circle
             key={i}
@@ -232,11 +233,11 @@ export function Terminal({
               packets.current[i] = c;
             }}
             r={i % 2 ? 1.4 : 2}
-            fill="#e8fdff"
+            fill="#075f7d"
             opacity="0"
           />
         ))}
-        <circle ref={glow} r="9" fill="#3ee6f0" fillOpacity="0.2" />
+        <circle ref={glow} r="9" fill="#0c86ad" fillOpacity="0.32" />
         <circle ref={glow2} r="3.5" fill="#e8fdff" fillOpacity="0.8" className="oficina-term-pulse" />
       </svg>
       <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H }}>
