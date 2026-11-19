@@ -83,6 +83,8 @@ type PlanStep =
   | { kind: "bossCup" }
   /** Terminó la reunión con ese agente en la sala: se levanta y vuelve a lo suyo. */
   | { kind: "release"; key: string }
+  /** Abre un cajón del archivador (saca o guarda una carpeta) y espera a que se cierre. */
+  | { kind: "file"; ms: number }
   /** Vos ya le dio la respuesta a la visita de otra oficina: se va. */
   | { kind: "visitOut" }
   /** Vos dice algo (su globo). */
@@ -510,6 +512,8 @@ export type OfficeWorld = {
   stages: { plan: string[]; close: string[]; publish: string[] };
   /** Vos. */
   boss: Boss;
+  /** El archivador tiene un cajón abierto: quién lo usa y hasta cuándo. */
+  cabinet?: { by: string; since: number; until: number } | null;
   /** La visita de otra oficina que vino a pedir algo (`setVisit`); `null` o nada si no hay. */
   visit?: Visit | null;
   /**
@@ -574,7 +578,7 @@ export type Box = { x: number; y: number; w: number; h: number };
  */
 export type WallItem = { kind: "board" | "door" | "window" | "screen" | "zoneboard" | "progress" | "ticker"; wall: "L" | "R"; from: number; len: number; index: number; zone?: string };
 
-export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "pizarra-sala"; box: Box };
+export type Furniture = { kind: "rack" | "sofa" | "mesa" | "planta" | "pizarra-sala" | "archivador"; box: Box };
 
 export type Room = {
   /** Tamaño del piso en baldosas. */
@@ -837,6 +841,8 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
       // reuniones, a la derecha de los puestos; al lado, la pantalla de la presentación. (El sillón, la máquina de café
       // y la mesa redonda que había en la sala ya no están: se descansa y se toma café en la cocina)
       { kind: "mesa", box: { x: gx - 3.1 - 1.95, y: Y0 + 3.2 - 0.7, w: 3.9, h: 1.4 } },
+      // El archivador, contra la pared izquierda: de ahí sale la carpeta de cada tarea y ahí se guarda la que se termina
+      { kind: "archivador", box: { x: 0.25, y: 10.6, w: 0.62, h: 1.92 } },
       { kind: "pizarra-sala", box: { x: gx - 3.1 - 2.95, y: Y0 + 3.2 - 0.8, w: 0.4, h: 1.6 } },
     ],
     wall,
@@ -1604,7 +1610,8 @@ function takeTask(world: OfficeWorld, task: string, was: string) {
   a.meeting = null;
   world.held[task] = { status: was, until: world.t + 15000 };
   say(world, a, L`Me pongo con ${task}`, "info");
-  go(a, { kind: "go", to: boardSpot(world, a) }, { kind: "card", task }, { kind: "pick", task, carry: "task" }, { kind: "home" }, { kind: "drop" });
+  // Primero pasa por el archivador a sacar la carpeta de la tarea; con ella va al pizarrón, toca su tarjeta y vuelve
+  go(a, { kind: "go", to: cabinetOf(world).spot }, { kind: "file", ms: FILE_MS }, { kind: "pick", task, carry: "task" }, { kind: "go", to: boardSpot(world, a) }, { kind: "card", task }, { kind: "home" }, { kind: "drop" });
 }
 
 /**
@@ -1624,8 +1631,11 @@ function finishTask(world: OfficeWorld, task: string, was: string) {
     a,
     { kind: "go", to: boardSpot(world, a) },
     { kind: "card", task },
-    { kind: "drop" },
     { kind: "say", text: skipped ? L`${task} salteada` : L`¡${task} hecha!`, tone: "ok" },
+    // (y guarda su carpeta en el archivador)
+    { kind: "go", to: cabinetOf(world).spot },
+    { kind: "file", ms: FILE_MS },
+    { kind: "drop" },
     { kind: "home" },
     ...restAfter(a),
   );
@@ -3488,6 +3498,15 @@ export function portalOf(world: OfficeWorld): Pt {
   return { x: 4, y: 1 };
 }
 
+/** Lo que tarda en abrir un cajón del archivador, sacar o guardar la carpeta y cerrarlo. */
+export const FILE_MS = 1700;
+
+/** El archivador (contra la pared izquierda): su caja en el piso y dónde se para quien lo usa (de espaldas, mirando a la pared). */
+export function cabinetOf(world: OfficeWorld): { box: Box; spot: Pt } {
+  const box = world.room.furniture.find((f) => f.kind === "archivador")?.box ?? { x: 0.25, y: 10.6, w: 0.62, h: 1.92 };
+  return { box, spot: { x: box.x + box.w + 0.65, y: box.y + box.h * 0.3 } };
+}
+
 /** Dónde se hace el café: frente a la cafetera de la cocina (sin cocina, un rincón de la sala). */
 export function coffeeOf(world: OfficeWorld): Pt {
   const s = world.kitchen?.spots.find((x) => x.kind === "cafe");
@@ -3597,6 +3616,10 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
           a.lookNext = null;
         }
       } else if (p.kind === "cup") a.cup = world.t + CUP_MS;
+      else if (p.kind === "file") {
+        world.cabinet = { by: a.key, since: world.t, until: world.t + p.ms };
+        a.wait = p.ms;
+      }
       else if (p.kind === "vanish") {
         // Solo si sigue sin nada que hacer (mientras esperaba pudo tocarle otra tarea)
         // (ni si hizo una consulta y espera la respuesta: se queda en su puesto, donde llega)

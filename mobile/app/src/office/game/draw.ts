@@ -9,7 +9,7 @@
  * si no hay arte) se dibuja con formas. Lo que cambia con la sesión (tarjetas del pizarrón, pantallas, luces, código
  * de los puestos, papelitos) siempre va con código encima.
  */
-import { L, gameLocale, kitchenAt, bossLounge, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, coffeeOf, dockOf, portalOf, sofaFront, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, frameSource, hasPiece, myVos, piece, pieceSize, pieceAt, pieceFill, pieceFit, robot, type Art, type Rect } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look } from "./people";
@@ -767,6 +767,15 @@ export function drawOffice(
   for (const f of world.room.furniture) {
     const b = f.box;
     // (la sala de reuniones se dibuja aparte, más abajo: su mesa va por tramos y sus sillas, una por asiento)
+    if (f.kind === "archivador") {
+      // El archivador: con un cajón abierto mientras alguien saca o guarda una carpeta
+      if (light) {
+        const o = iso(b.x + b.w / 2, b.y + b.h / 2);
+        const open = Boolean(world.cabinet && world.cabinet.until > t && light.atlas.piezas["archivador-abierto"]);
+        items.push({ depth: b.x + b.y + b.h * 0.5 - 0.4, draw: () => (softShadow(ctx, o.x + 5, o.y + 5, 20, 9, 0.1), void lightPiece(ctx, light, open ? "archivador-abierto" : "archivador", o.x, o.y)) });
+      }
+      continue;
+    }
     if (f.kind === "pizarra-sala" || (light && f.kind === "mesa")) {
       // Sobre la mesa (la de la sala de reuniones): las carpetas de la orden y el informe final (F1, F18)
       if (f.kind === "mesa") items.push({ depth: b.x + b.y + (b.w + b.h) / 2 + 0.08, draw: () => drawTable(ctx, world, b, t) });
@@ -3343,6 +3352,9 @@ function drawRobotBody(ctx: Ctx, art: Art | null, world: OfficeWorld, a: Actor, 
     // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
     if (kf?.row === 15 && !LIGHT.atlas.personas.filas.includes(15)) kf.row = 2;
     // Sentado en la sala de reuniones: de frente (con su taza) del lado del fondo, de espaldas del lado de adelante
+    // En el archivador, con un cajón abierto: de espaldas, estirando las manos
+    if (!force && world.cabinet && world.cabinet.by === a.key && world.cabinet.until > t && !a.path.length && LIGHT.atlas.personas.filas.includes(14) && Math.hypot(a.x - cabinetOf(world).spot.x, a.y - cabinetOf(world).spot.y) < 0.2)
+      force = { row: 14, col: Math.floor((t - world.cabinet.since) / 350) % 4, flip: true };
     const meet = force || kf ? null : meetingSeatAt(world, a);
     const mf = meet ? { row: meet.side === "far" && LIGHT.atlas.personas.filas.includes(12) ? 12 : 2, col: Math.floor((t + hash(a.key) * 37) / 700) % 4, flip: false } : null;
     const f = force ?? kf ?? mf ?? frameOf(a, t, seated, LIGHT.atlas.personas.filas);

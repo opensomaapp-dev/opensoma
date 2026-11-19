@@ -266,6 +266,13 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
   `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
   `mobile/app/src/office/holo.tsx`).
+- **The filing cabinet** (against the left wall, next to the bookshelf; `cabinetOf` in `engine.ts`): an office filing
+  cabinet with two columns of drawers, made in Blender closed and with one drawer open (`archivador` and
+  `archivador-abierto` in `oficina_clara.py`). It is where folders come from and go back to: whoever **takes a task**
+  goes by it first, opens a drawer (the `file` step, which lasts `FILE_MS`; `world.cabinet` says who is using it and
+  until when), takes the folder out, goes to the board to touch its card and returns to their desk; whoever
+  **finishes a task** takes the green folder to the board and then files it in the cabinet. While the drawer is open,
+  whoever uses it is seen from behind reaching out (row 14).
 - **Folders instead of cubes.** What is carried from one place to another (a task, a return, the order, your answer,
   the delivery package) is a **folder** in the colour of what it is, with its tab, a sheet peeking out and its label
   (`drawCube` and `heldCube` in `draw.ts`, which keep the name from when they were light cubes; in the engine they are

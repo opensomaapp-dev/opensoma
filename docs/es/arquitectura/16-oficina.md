@@ -258,6 +258,13 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
   `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
   `mobile/app/src/office/holo.tsx`).
+- **El archivador** (contra la pared izquierda, al lado de la biblioteca; `cabinetOf` en `engine.ts`): un archivador
+  de oficina de dos columnas de cajones, hecho en Blender cerrado y con un cajón abierto (`archivador` y
+  `archivador-abierto` en `oficina_clara.py`). Es de donde salen y adonde vuelven las carpetas: quien **toma una
+  tarea** pasa primero por él, abre un cajón (el paso `file`, que dura `FILE_MS`; `world.cabinet` dice quién lo usa y
+  hasta cuándo), saca la carpeta, va al pizarrón a tocar su tarjeta y vuelve a su puesto; quien **termina una tarea**
+  lleva la carpeta verde al pizarrón y después la guarda en el archivador. Mientras el cajón está abierto, quien lo
+  usa se ve de espaldas estirando las manos (fila 14).
 - **Carpetas en vez de cubos.** Lo que se lleva de un lado a otro (una tarea, una devolución, la orden, tu respuesta,
   el paquete de la entrega) es una **carpeta** del color de lo que es, con su pestaña, una hoja que asoma y su etiqueta
   (`drawCube` y `heldCube` en `draw.ts`, que conservan el nombre de cuando eran cubos de luz; en el motor siguen siendo

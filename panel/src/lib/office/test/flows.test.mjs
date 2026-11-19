@@ -39,7 +39,7 @@ const withTask = (w, id = "TASK-1", role = "dev") => {
   return id;
 };
 
-test("F5: el robot va al pizarrón, la tarjeta pasa a «En curso» recién cuando la toca, y vuelve con el cubo", () => {
+test("F5: saca la carpeta de la tarea del archivador, va al pizarrón, la tarjeta pasa a «En curso» recién cuando la toca, y vuelve con la carpeta", () => {
   const w = world();
   const id = withTask(w);
   ev(w, { type: "task", task: id, status: "running" });
@@ -48,9 +48,12 @@ test("F5: el robot va al pizarrón, la tarjeta pasa a «En curso» recién cuand
   assert.equal(w.taskInfo[id].holder, "dev");
   // Mientras camina, la tarjeta se sigue viendo en «Por hacer»
   assert.equal(shownStatus(w, id), "pending");
+  // Primero saca la carpeta de la tarea del archivador; con ella va al pizarrón
   until(w, () => dev.carrying === id);
-  assert.equal(shownStatus(w, id), "running", "la tocó: ya está en curso");
+  assert.ok(w.cabinet && w.cabinet.by === "dev", "abrió un cajón del archivador");
+  assert.equal(shownStatus(w, id), "pending", "todavía no tocó la tarjeta");
   assert.equal(dev.carryKind, "task");
+  until(w, () => shownStatus(w, id) === "running");
   assert.ok(w.glow[id], "la tarjeta brilla al moverse");
   settleAll(w);
   assert.equal(dev.carrying, null, "dejó el cubo en su puesto");

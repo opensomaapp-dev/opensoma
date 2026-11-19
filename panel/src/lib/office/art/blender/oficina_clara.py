@@ -580,6 +580,34 @@ def dron_claro(raiz):
             caja("pata", (0.025, 0.025, 0.09), (x, y, -0.10), GRIS_MEDIO, raiz)
 
 
+# ── El archivador ───────────────────────────────────────────────────────────────────────────────────────────────────────
+def archivador(raiz, abierto=False):
+    # Un archivador de oficina moderno, contra la pared izquierda (mira hacia +X): dos columnas de tres cajones blancos
+    # con su tirador oscuro y su tarjetero azul, sobre un zócalo; arriba, una bandeja con papeles y una planta.
+    # `abierto`: el cajón del medio de la columna de adelante, afuera, con sus carpetas colgantes de colores
+    caja("zocalo", (0.56, 1.86, 0.08), (0, 0, 0.04), GRIS_OSCURO, raiz)
+    caja("cuerpo", (0.62, 1.92, 1.20), (0, 0, 0.68), BLANCO, raiz, bisel=0.03)
+    caja("tapa", (0.66, 1.96, 0.04), (0, 0, 1.30), GRIS, raiz, bisel=0.015)
+    for col, y in enumerate((-0.48, 0.48)):
+        for fila, z in enumerate((0.28, 0.68, 1.08)):
+            sale = 0.52 if abierto and col == 0 and fila == 1 else 0.0
+            caja("frente", (0.03, 0.90, 0.36), (0.315 + sale, y, z), BLANCO if not sale else GRIS, raiz, bisel=0.012)
+            caja("tirador", (0.03, 0.34, 0.035), (0.34 + sale, y, z + 0.09), GRIS_OSCURO, raiz, bisel=0.01)
+            caja("tarjeta", (0.012, 0.20, 0.07), (0.333 + sale, y, z - 0.06), AZUL_SUAVE, raiz, luz=1.0)
+            if sale:
+                # El cajón afuera: sus costados, el fondo y las carpetas colgantes
+                caja("cajon_piso", (sale, 0.84, 0.03), (0.31 + sale / 2, y, z - 0.15), GRIS, raiz)
+                for dy in (-0.43, 0.43):
+                    caja("cajon_lado", (sale, 0.02, 0.30), (0.31 + sale / 2, y + dy, z - 0.02), GRIS, raiz)
+                for k, color in enumerate((AZUL, NARANJA, LIMA, AMARILLO, VIOLETA, AZUL_SUAVE)):
+                    caja("carpeta", (0.035, 0.76, 0.30 + 0.03 * (k % 2)), (0.36 + k * 0.075, y, z + 0.02), color, raiz, bisel=0.006)
+                    caja("pestana", (0.036, 0.16, 0.05), (0.36 + k * 0.075, y - 0.26 + (k % 3) * 0.22, z + 0.20), BLANCO, raiz)
+    caja("bandeja", (0.36, 0.50, 0.05), (0, -0.55, 1.345), GRIS_OSCURO, raiz, bisel=0.01)
+    caja("papeles", (0.30, 0.42, 0.03), (0, -0.55, 1.375), BLANCO, raiz)
+    cilindro("maceta", 0.11, 0.16, (0, 0.60, 1.40), AZUL, raiz, radio2=0.13)
+    esfera("mata", (0.36, 0.36, 0.32), (0, 0.60, 1.63), VERDE, raiz)
+
+
 # ── La sala de reuniones ───────────────────────────────────────────────────────────────────────────────────────────────
 VIOLETA = (0.55, 0.42, 0.92)
 ROJO = (0.90, 0.34, 0.30)
@@ -679,6 +707,9 @@ PIEZAS = {
     "dock-limpieza": (dock_limpieza, 1.8, 1.4, 0.1),
     "dron": (dron_claro, 1.8, 1.4, 0.0),
     "sillon-juegos": (sillon_juegos, 3.0, 2.4, 0.35),
+    # El archivador (cerrado y con un cajón abierto)
+    "archivador": (archivador, 2.8, 2.6, 0.70),
+    "archivador-abierto": (lambda raiz: archivador(raiz, True), 2.8, 2.6, 0.70),
     # La sala de reuniones: la mesa larga, sus sillas (de frente y de espaldas, de tres colores) y la pantalla
     "mesa-sala": (mesa_sala, 4.8, 3.2, 0.45),
     "pizarra-sala": (pizarra_sala, 2.6, 3.2, 1.05),
