@@ -14,7 +14,7 @@ const TIPS = [
   'Limpiando la mesa holográfica…',
 ];
 const CELLS = 14;
-const ROBOT_COLORS = ['#6ea0ff', '#f6d365', '#8be0a4', '#c4a7ff', '#ff9a9a'];
+const ROBOT_COLORS = ['#2f6fed', '#b7791f', '#1f9d57', '#c4a7ff', '#d64545'];
 
 /**
  * La pantalla de carga de la Oficina (la del panel es `Loading.tsx`): robots flotando sobre un piso holográfico,
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
   root: { backgroundColor: '#05090f', alignItems: 'center', justifyContent: 'center', gap: 14 },
   title: { color: HOLO.text, fontSize: 26, fontWeight: '800', letterSpacing: 8, fontFamily: 'monospace', textShadowColor: HOLO.cyan, textShadowRadius: 10 },
   robots: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, paddingHorizontal: 18, paddingBottom: 8 },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, borderRadius: 4, backgroundColor: 'rgba(110,160,255,0.35)' },
+  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, borderRadius: 4, backgroundColor: 'rgba(47,111,237,0.35)' },
   bar: { flexDirection: 'row', gap: 3, padding: 5, borderRadius: 4, borderWidth: 1, borderColor: HOLO.line },
   cell: { width: 10, height: 14, backgroundColor: HOLO.cyan },
   label: { color: HOLO.text, fontSize: 13, fontWeight: '700', letterSpacing: 2, fontFamily: 'monospace' },

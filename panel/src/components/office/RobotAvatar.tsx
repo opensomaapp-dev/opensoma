@@ -74,7 +74,7 @@ export function VosAvatar({ size = 28 }: { size?: number }) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (pack && portrait(ctx, pack, look, canvas.width, canvas.height)) return;
       // Mientras carga: un círculo dorado (el color de tu puerta)
-      ctx.fillStyle = "#f6c945";
+      ctx.fillStyle = "#b7791f";
       ctx.beginPath();
       ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width * 0.32, 0, Math.PI * 2);
       ctx.fill();

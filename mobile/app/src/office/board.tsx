@@ -104,7 +104,7 @@ function Column({ snap, avatars, column, ids, onPick }: { snap: OfficeSnap; avat
               onPress={() => onPick(id)}
               accessibilityRole="button"
               accessibilityLabel={`${id}: ${info?.title ?? 'Sin título'}`}
-              style={({ pressed }) => ({ gap: 4, borderRadius: 8, borderWidth: 1, borderColor: `${color}44`, borderLeftWidth: 3, borderLeftColor: color, padding: 8, backgroundColor: pressed ? 'rgba(110,160,255,0.10)' : 'transparent' })}>
+              style={({ pressed }) => ({ gap: 4, borderRadius: 8, borderWidth: 1, borderColor: `${color}44`, borderLeftWidth: 3, borderLeftColor: color, padding: 8, backgroundColor: pressed ? 'rgba(47,111,237,0.10)' : 'transparent' })}>
               <T style={{ color, fontSize: 11, fontFamily: 'monospace' }}>
                 {id}
                 {now.size ? ' ●' : ''}
@@ -142,7 +142,7 @@ function Workers({ snap, avatars, id }: { snap: OfficeSnap; avatars: Avatars; id
               <RobotImg avatars={avatars} role={r} size={40} active={now.has(r)} />
               <View>
                 <T style={{ color: HOLO.text, fontWeight: '700', fontSize: 13 }}>{r}</T>
-                <T style={{ color: now.has(r) ? '#7cc4ff' : HOLO.muted, fontSize: 11 }}>{now.has(r) ? 'Trabajando ahora' : 'Trabajó en ella'}</T>
+                <T style={{ color: now.has(r) ? '#1d74d6' : HOLO.muted, fontSize: 11 }}>{now.has(r) ? 'Trabajando ahora' : 'Trabajó en ella'}</T>
               </View>
             </View>
           ))}
@@ -191,7 +191,7 @@ function DemoDetail({ snap, avatars, id }: { snap: OfficeSnap; avatars: Avatars;
         </HoloBox>
         <HoloBox style={{ flex: 1 }}>
           <T style={{ color: HOLO.muted, fontSize: 12 }}>Verificación</T>
-          <T style={{ color: info?.verified === true ? '#4ade80' : info?.verified === false ? '#ff7a7a' : HOLO.text }}>{info?.verified === true ? 'Pasó' : info?.verified === false ? 'Falló' : 'Sin verificar'}</T>
+          <T style={{ color: info?.verified === true ? '#16a34a' : info?.verified === false ? '#d64545' : HOLO.text }}>{info?.verified === true ? 'Pasó' : info?.verified === false ? 'Falló' : 'Sin verificar'}</T>
         </HoloBox>
       </View>
       <HoloBox>

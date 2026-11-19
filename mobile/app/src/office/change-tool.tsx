@@ -51,7 +51,7 @@ export function CambiarHerramienta({ runId, role, tool, model, onChanged }: { ru
 
   if (!open) {
     return (
-      <Pressable onPress={show} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 6, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(110,160,255,0.16)' : 'transparent', paddingHorizontal: 10, paddingVertical: 5 })}>
+      <Pressable onPress={show} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 6, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: pressed ? 'rgba(47,111,237,0.16)' : 'transparent', paddingHorizontal: 10, paddingVertical: 5 })}>
         <Ionicons name="repeat" size={13} color={HOLO.text} />
         <T style={{ color: HOLO.text, fontSize: 12, fontWeight: '700' }}>Cambiar herramienta</T>
       </Pressable>
@@ -71,7 +71,7 @@ export function CambiarHerramienta({ runId, role, tool, model, onChanged }: { ru
             }}
             accessibilityRole="button"
             accessibilityLabel={`Usar ${TOOL_CATALOG[id]?.name ?? id}`}
-            style={{ borderRadius: 99, borderWidth: 1, borderColor: next === id ? HOLO.line : HOLO.soft, backgroundColor: next === id ? 'rgba(110,160,255,0.22)' : 'transparent', paddingHorizontal: 10, paddingVertical: 4 }}>
+            style={{ borderRadius: 99, borderWidth: 1, borderColor: next === id ? HOLO.line : HOLO.soft, backgroundColor: next === id ? 'rgba(47,111,237,0.22)' : 'transparent', paddingHorizontal: 10, paddingVertical: 4 }}>
             <T style={{ color: HOLO.text, fontSize: 12, fontWeight: next === id ? '800' : '500' }}>{TOOL_CATALOG[id]?.name ?? id}</T>
           </Pressable>
         ))}
@@ -88,7 +88,7 @@ export function CambiarHerramienta({ runId, role, tool, model, onChanged }: { ru
       />
       <T style={{ color: HOLO.muted, fontSize: 11 }}>Solo para esta sesión: el equipo no cambia. Vale desde su próximo paso.</T>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable onPress={save} disabled={busy || same || !next} accessibilityRole="button" style={{ borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: 'rgba(110,160,255,0.16)', paddingHorizontal: 14, paddingVertical: 6, opacity: busy || same || !next ? 0.4 : 1 }}>
+        <Pressable onPress={save} disabled={busy || same || !next} accessibilityRole="button" style={{ borderRadius: 8, borderWidth: 1, borderColor: HOLO.line, backgroundColor: 'rgba(47,111,237,0.16)', paddingHorizontal: 14, paddingVertical: 6, opacity: busy || same || !next ? 0.4 : 1 }}>
           <T style={{ color: HOLO.text, fontWeight: '800', fontSize: 13 }}>Cambiar</T>
         </Pressable>
         <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={{ paddingHorizontal: 10, paddingVertical: 6 }}>

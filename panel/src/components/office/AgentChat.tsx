@@ -280,14 +280,14 @@ export function ChatAgente({
           )}
           style={{
             color: HOLO.text,
-            background: "rgba(4, 10, 16, 0.92)",
-            border: `1px solid ${unread ? "#f6c945" : failed ? "#ff7a7a" : HOLO.line}`,
+            background: "rgba(255, 255, 255, 0.92)",
+            border: `1px solid ${unread ? "#b7791f" : failed ? "#d64545" : HOLO.line}`,
             boxShadow: unread
-              ? "0 0 16px rgba(246,201,69,.6)"
-              : "0 0 12px rgba(110,160,255,.25)",
+              ? "0 0 16px rgba(183, 121, 31,.6)"
+              : "0 0 12px rgba(47, 111, 237,.25)",
           }}
         >
-          <style>{`@keyframes oficina-chat-alerta { 0%,100% { box-shadow: 0 0 6px rgba(246,201,69,.4); } 50% { box-shadow: 0 0 22px rgba(246,201,69,.95); } }
+          <style>{`@keyframes oficina-chat-alerta { 0%,100% { box-shadow: 0 0 6px rgba(183, 121, 31,.4); } 50% { box-shadow: 0 0 22px rgba(183, 121, 31,.95); } }
 .oficina-chat-alerta { animation: oficina-chat-alerta 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .oficina-chat-alerta { animation: none; } }`}</style>
           <RobotAvatar world={world} role={role} size={30} active={working} />
@@ -295,7 +295,7 @@ export function ChatAgente({
           {unread ? (
             <span
               className="rounded-full px-1.5 text-[10px] font-semibold"
-              style={{ background: "#f6c945", color: "#1a1406" }}
+              style={{ background: "#b7791f", color: "#1a1406" }}
             >
               {answers - seen === 1 ? tr("respondió") : tr("{v1} nuevas", { v1: answers - seen })}
             </span>
@@ -303,13 +303,13 @@ export function ChatAgente({
             <Loader2
               size={12}
               className="animate-spin"
-              style={{ color: "#7cc4ff" }}
+              style={{ color: "#1d74d6" }}
               aria-label={tr("trabajando")}
             />
           ) : failed ? (
             <span
               className="size-2 rounded-full"
-              style={{ background: "#ff7a7a" }}
+              style={{ background: "#d64545" }}
               aria-label={tr("se cortó")}
             />
           ) : null}
@@ -324,7 +324,7 @@ export function ChatAgente({
             background: "#0a1218",
             border: `1px solid ${HOLO.line}`,
             color: HOLO.text,
-            boxShadow: "0 0 8px rgba(110,160,255,.4)",
+            boxShadow: "0 0 8px rgba(47, 111, 237,.4)",
           }}
         >
           <X size={11} aria-hidden />
@@ -337,7 +337,7 @@ export function ChatAgente({
   const rapidos = runId && !busy && !occupied && !text.trim() && !att.ids.length ? RAPIDOS() : [];
   return (
     <div data-ventana {...v.bind} className={cn("pointer-events-auto", v.rect ? "absolute" : "relative h-full")} style={v.style}>
-      <HoloFrame className={cn("dark h-full", v.rect ? "w-full" : "w-[min(400px,calc(100vw-2rem))]")}>
+      <HoloFrame className={cn("oficina-dia h-full", v.rect ? "w-full" : "w-[min(400px,calc(100vw-2rem))]")}>
         <header
           className="flex items-center gap-3 px-4 py-3"
           style={{ borderBottom: `1px solid ${HOLO.soft}` }}
@@ -365,7 +365,7 @@ export function ChatAgente({
                 setError(null);
               }}
               title={tr("Empezar otro chat con este agente")}
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] hover:bg-[rgba(110,160,255,0.12)]"
+              className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] hover:bg-[rgba(47, 111, 237,0.12)]"
               style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}` }}
             >
               <Plus size={12} aria-hidden /> {tr("Nuevo")}
@@ -376,7 +376,7 @@ export function ChatAgente({
             onClick={onMinimize}
             aria-label={tr("Minimizar el chat")}
             title={tr("Minimizar")}
-            className="rounded p-1 hover:bg-[rgba(110,160,255,0.12)]"
+            className="rounded p-1 hover:bg-[rgba(47, 111, 237,0.12)]"
             style={{ color: HOLO.text }}
           >
             <Minus size={16} aria-hidden />
@@ -386,7 +386,7 @@ export function ChatAgente({
             onClick={onClose}
             aria-label={tr("Cerrar el chat")}
             title={tr("Cerrar")}
-            className="rounded p-1 hover:bg-[rgba(110,160,255,0.12)]"
+            className="rounded p-1 hover:bg-[rgba(47, 111, 237,0.12)]"
             style={{ color: HOLO.text }}
           >
             <X size={16} aria-hidden />
@@ -426,10 +426,10 @@ export function ChatAgente({
                     style={
                       m.from === "persona"
                         ? {
-                            background: "rgba(110,160,255,0.14)",
-                            border: "1px solid rgba(110,160,255,0.45)",
+                            background: "rgba(47, 111, 237,0.14)",
+                            border: "1px solid rgba(47, 111, 237,0.45)",
                             color: HOLO.text,
-                            boxShadow: "0 0 12px rgba(110,160,255,.15)",
+                            boxShadow: "0 0 12px rgba(47, 111, 237,.15)",
                           }
                         : {
                             background: "rgba(255,255,255,0.03)",
@@ -446,7 +446,7 @@ export function ChatAgente({
                       ) : (
                         <Markdown
                           text={m.text}
-                          className="text-ui [&_*]:!text-[#f5f8ff]"
+                          className="text-ui [&_*]:!text-[#1c2540]"
                         />
                       ))}
                     <MessageAttachments
@@ -480,7 +480,7 @@ export function ChatAgente({
                   >
                     <span className="flex items-center gap-1.5">
                       {[0, 1, 2].map((i) => (
-                        <span key={i} className="oficina-chat-dot size-1.5 rounded-full" style={{ background: "#a9c4ff", animationDelay: `${i * 0.16}s` }} />
+                        <span key={i} className="oficina-chat-dot size-1.5 rounded-full" style={{ background: "#2f6fed", animationDelay: `${i * 0.16}s` }} />
                       ))}
                       <span className="ml-1 text-[10px]" style={{ color: HOLO.muted }}>
                         {doing.length ? tr("Trabajando") : tr("Pensando…")}
@@ -490,7 +490,7 @@ export function ChatAgente({
                     {doing.length ? (
                       <span className="flex flex-col gap-0.5 font-mono text-[11px] leading-snug">
                         {doing.map((x, i) => (
-                          <span key={`${x.at}-${i}`} className="oficina-holo-item truncate" style={{ color: i === doing.length - 1 ? "#cfdcff" : "rgba(178,192,226,0.4)" }}>
+                          <span key={`${x.at}-${i}`} className="oficina-holo-item truncate" style={{ color: i === doing.length - 1 ? "#33466e" : "rgba(72, 88, 120,0.4)" }}>
                             {i === doing.length - 1 ? "› " : "  "}
                             {x.text}
                           </span>
@@ -506,14 +506,14 @@ export function ChatAgente({
                   <style>{`@keyframes oficina-chat-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
   .oficina-chat-dot { animation: oficina-chat-dot 1.1s ease-in-out infinite; box-shadow: 0 0 6px rgba(124,243,255,.8); }
   @keyframes oficina-chat-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  .oficina-chat-skeleton { background: linear-gradient(90deg, rgba(110,160,255,0.08) 0%, rgba(124,243,255,0.35) 50%, rgba(110,160,255,0.08) 100%); background-size: 200% 100%; animation: oficina-chat-shimmer 1.6s linear infinite; }
+  .oficina-chat-skeleton { background: linear-gradient(90deg, rgba(47, 111, 237,0.08) 0%, rgba(124,243,255,0.35) 50%, rgba(47, 111, 237,0.08) 100%); background-size: 200% 100%; animation: oficina-chat-shimmer 1.6s linear infinite; }
   @media (prefers-reduced-motion: reduce) { .oficina-chat-dot, .oficina-chat-skeleton { animation: none; } }`}</style>
                 </li>
               )}
               {failed && (
                 <li
                   className="flex flex-wrap items-center gap-2 rounded-md p-2 text-meta"
-                  style={{ border: "1px solid #ff7a7a", color: "#ffd0d0" }}
+                  style={{ border: "1px solid #d64545", color: "#b3261e" }}
                 >
                   {chat.error ?? tr("El agente se cortó antes de responder.")}
                   <button
@@ -533,7 +533,7 @@ export function ChatAgente({
                       }
                     }}
                     className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-[rgba(255,122,122,0.15)]"
-                    style={{ border: "1px solid #ff7a7a" }}
+                    style={{ border: "1px solid #d64545" }}
                   >
                     <RotateCcw size={12} aria-hidden /> {tr("Reintentar")}
                   </button>
@@ -561,7 +561,7 @@ export function ChatAgente({
                 key={shake}
                 role="status"
                 className={cn("oficina-chat-ocupado relative flex items-center gap-2.5 overflow-hidden rounded-md px-2.5 py-2", shake > 0 && "oficina-chat-temblor")}
-                style={{ background: "rgba(246,201,69,0.08)", border: "1px solid rgba(246,201,69,0.55)", color: "#ffe9a8" }}
+                style={{ background: "rgba(183, 121, 31,0.08)", border: "1px solid rgba(183, 121, 31,0.55)", color: "#8a5a0b" }}
               >
                 <span className="oficina-holo-float shrink-0">
                   <RobotAvatar world={world} role={role} size={34} active />
@@ -576,13 +576,13 @@ export function ChatAgente({
                 </span>
                 <span className="oficina-chat-barra absolute inset-x-0 bottom-0 h-[2px]" aria-hidden />
                 <style>{`@keyframes oficina-chat-barra { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.oficina-chat-barra { background: linear-gradient(90deg, rgba(246,201,69,0) 0%, rgba(246,201,69,0.95) 50%, rgba(246,201,69,0) 100%); background-size: 200% 100%; animation: oficina-chat-barra 1.8s linear infinite; }
+.oficina-chat-barra { background: linear-gradient(90deg, rgba(183, 121, 31,0) 0%, rgba(183, 121, 31,0.95) 50%, rgba(183, 121, 31,0) 100%); background-size: 200% 100%; animation: oficina-chat-barra 1.8s linear infinite; }
 @keyframes oficina-chat-temblor { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 .oficina-chat-temblor { animation: oficina-chat-temblor .35s ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .oficina-chat-barra, .oficina-chat-temblor { animation: none; } }`}</style>
               </div>
             ) : freed ? (
-              <p role="status" className="rounded-md px-2.5 py-1.5 text-[11px]" style={{ background: "rgba(94,242,160,0.1)", border: "1px solid rgba(94,242,160,0.5)", color: "#b9ffd8" }}>
+              <p role="status" className="rounded-md px-2.5 py-1.5 text-[11px]" style={{ background: "rgba(22, 163, 74,0.1)", border: "1px solid rgba(22, 163, 74,0.5)", color: "#166534" }}>
                 {tr("{role} ya está libre: podés escribirle.", { role })}
               </p>
             ) : null}
@@ -595,8 +595,8 @@ export function ChatAgente({
                     type="button"
                     onClick={() => void send(r.text)}
                     title={r.text}
-                    className="oficina-holo-item rounded-full px-2.5 py-1 text-[11px] hover:bg-[rgba(110,160,255,0.16)]"
-                    style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}`, background: "rgba(110,160,255,0.05)" }}
+                    className="oficina-holo-item rounded-full px-2.5 py-1 text-[11px] hover:bg-[rgba(47, 111, 237,0.16)]"
+                    style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}`, background: "rgba(47, 111, 237,0.05)" }}
                   >
                     {r.label}
                   </button>
@@ -607,7 +607,7 @@ export function ChatAgente({
             {(error || att.uploading || att.failed) && (
               <p
                 className="text-meta"
-                style={{ color: error || att.failed ? "#ff9a9a" : HOLO.muted }}
+                style={{ color: error || att.failed ? "#d64545" : HOLO.muted }}
               >
                 {error ??
                   (att.uploading
@@ -644,7 +644,7 @@ export function ChatAgente({
                         ? tr("Dejá escrito tu mensaje: lo mandás cuando {role} termine", { role })
                         : tr("Escribile a {role}…", { role })
                 }
-                className="oficina-holo-scroll min-h-[44px] flex-1 resize-none rounded-md bg-transparent px-3 py-2 text-ui outline-none placeholder:text-[rgba(178,192,226,0.45)] focus:shadow-[0_0_14px_rgba(110,160,255,.3)] disabled:opacity-50"
+                className="oficina-holo-scroll min-h-[44px] flex-1 resize-none rounded-md bg-transparent px-3 py-2 text-ui outline-none placeholder:text-[rgba(72, 88, 120,0.45)] focus:shadow-[0_0_14px_rgba(47, 111, 237,.3)] disabled:opacity-50"
                 style={{ color: HOLO.text, border: `1px solid ${HOLO.line}` }}
               />
               <button
@@ -654,10 +654,10 @@ export function ChatAgente({
                 title={occupied ? tr("{role} está ocupado", { role }) : undefined}
                 className="inline-flex size-10 items-center justify-center rounded-md disabled:opacity-40"
                 style={{
-                  background: "rgba(110,160,255,0.2)",
+                  background: "rgba(47, 111, 237,0.2)",
                   border: `1px solid ${HOLO.line}`,
                   color: HOLO.text,
-                  boxShadow: "0 0 14px rgba(110,160,255,.3)",
+                  boxShadow: "0 0 14px rgba(47, 111, 237,.3)",
                 }}
               >
                 {sending ? (
@@ -726,17 +726,17 @@ function GloboRespuesta({
       <div
         role="status"
         className="oficina-chat-globo relative rounded-lg px-3 py-2.5"
-        style={{ color: HOLO.text, background: "rgba(4, 10, 16, 0.95)", border: "1px solid #5ef2a0", boxShadow: "0 0 18px rgba(94,242,160,.45), inset 0 0 24px rgba(94,242,160,.06)" }}
+        style={{ color: HOLO.text, background: "rgba(255, 255, 255, 0.95)", border: "1px solid #16a34a", boxShadow: "0 0 18px rgba(22, 163, 74,.45), inset 0 0 24px rgba(22, 163, 74,.06)" }}
       >
         <style>{`@keyframes oficina-chat-globo { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
 .oficina-chat-globo { animation: oficina-chat-globo .22s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 100%; }
 @media (prefers-reduced-motion: reduce) { .oficina-chat-globo { animation: none; } }`}</style>
         <div className="mb-1 flex items-center gap-2">
           <RobotAvatar world={world} role={role} size={22} />
-          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold" style={{ color: "#b9ffd8" }}>
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold" style={{ color: "#166534" }}>
             {tr("{role} te respondió", { role })}
           </span>
-          <button type="button" onClick={onDismiss} aria-label={tr("Cerrar")} title={tr("Cerrar")} className="rounded p-0.5 hover:bg-[rgba(94,242,160,0.15)]" style={{ color: HOLO.text }}>
+          <button type="button" onClick={onDismiss} aria-label={tr("Cerrar")} title={tr("Cerrar")} className="rounded p-0.5 hover:bg-[rgba(22, 163, 74,0.15)]" style={{ color: HOLO.text }}>
             <X size={12} aria-hidden />
           </button>
         </div>
@@ -744,13 +744,13 @@ function GloboRespuesta({
         <button
           type="button"
           onClick={onOpen}
-          className="mt-2 inline-flex h-6 items-center rounded px-2 text-[11px] font-medium hover:bg-[rgba(94,242,160,0.2)]"
-          style={{ border: "1px solid rgba(94,242,160,0.6)", color: "#b9ffd8" }}
+          className="mt-2 inline-flex h-6 items-center rounded px-2 text-[11px] font-medium hover:bg-[rgba(22, 163, 74,0.2)]"
+          style={{ border: "1px solid rgba(22, 163, 74,0.6)", color: "#166534" }}
         >
           {tr("Ver completo")}
         </button>
         {/* La colita, hacia el robot */}
-        <span aria-hidden className="absolute -bottom-[6px] left-1/2 size-[10px] -translate-x-1/2 rotate-45" style={{ background: "rgba(4, 10, 16, 0.95)", borderRight: "1px solid #5ef2a0", borderBottom: "1px solid #5ef2a0" }} />
+        <span aria-hidden className="absolute -bottom-[6px] left-1/2 size-[10px] -translate-x-1/2 rotate-45" style={{ background: "rgba(255, 255, 255, 0.95)", borderRight: "1px solid #16a34a", borderBottom: "1px solid #16a34a" }} />
       </div>
     </div>
   );

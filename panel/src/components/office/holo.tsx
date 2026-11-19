@@ -5,27 +5,26 @@ import { cn } from "@/lib/utils";
 import { Agarre, Esquina, useVentana } from "./window";
 
 /*
- * Las ventanas holográficas de la Oficina (el pizarrón, la ficha de cada agente, la observabilidad, el chat, el diario
- * y la ficha de un frente del edificio): **vidrio de medianoche** —un azul muy oscuro, casi opaco, con las letras
- * blancas, un resplandor azul que cae desde arriba y el azul de la oficina como acento—; se enciende desde una línea y
- * titila apenas. Es oscuro a propósito: sobre la oficina de día, lo oscuro da el contraste.
+ * Las ventanas de la Oficina (el pizarrón, la ficha de cada agente, la observabilidad, el chat, el diario, la ficha de
+ * un frente del edificio): **paneles claros**, del mismo día que la escena —vidrio blanco esmerilado, letras oscuras,
+ * el azul de la oficina como acento y una sombra suave—; se abren desde una línea, sin titilar.
  *
  * Son parte de la escena (como el dibujo), no de la interfaz del panel: por eso tienen su propia paleta y van siempre
- * oscuras (clase `dark`: lo de adentro usa los colores del modo oscuro aunque el panel esté en claro). Con «reducir
- * movimiento» del sistema, aparecen sin animar.
+ * claras (clase `oficina-dia`: lo de adentro usa los colores del modo claro aunque el panel esté en oscuro). Con
+ * «reducir movimiento» del sistema, aparecen sin animar. (Se siguen llamando «holo» por lo que eran: hologramas.)
  */
 
-// (cada color sale de una variable, con el de siempre si nadie la pone: así una ventana puede cambiar un tono —las
-// letras blancas de la consola de un agente— sin tocar lo que tiene adentro)
+// (cada color sale de una variable, con el de siempre si nadie la pone: así una parte puede cambiar un tono —las
+// cartas del mazo, que son oscuras— sin tocar lo que tiene adentro)
 export const HOLO = {
-  line: "var(--holo-line, rgba(122, 162, 255, 0.55))",
-  soft: "var(--holo-soft, rgba(140, 168, 255, 0.2))",
-  text: "var(--holo-text, #f5f8ff)",
-  muted: "var(--holo-muted, rgba(178, 192, 226, 0.92))",
+  line: "var(--holo-line, rgba(47, 111, 237, 0.42))",
+  soft: "var(--holo-soft, rgba(47, 111, 237, 0.16))",
+  text: "var(--holo-text, #1c2540)",
+  muted: "var(--holo-muted, rgba(72, 88, 120, 0.92))",
 };
 
-/** Una caja dentro del holograma (borde y fondo tenues). */
-export const HOLO_BOX = { border: `1px solid ${HOLO.soft}`, background: "var(--holo-box, rgba(120, 150, 255, 0.07))" };
+/** Una caja dentro de la ventana (borde y fondo tenues). */
+export const HOLO_BOX = { border: `1px solid ${HOLO.soft}`, background: "var(--holo-box, rgba(47, 111, 237, 0.045))" };
 
 const CSS = `
 @keyframes oficina-holo-in { 0% { transform: scaleY(0.02) scaleX(0.6); opacity: 0; filter: brightness(2.5); }
@@ -35,18 +34,18 @@ const CSS = `
 @keyframes oficina-holo-flicker { 0%, 47%, 50%, 100% { opacity: 1; } 48% { opacity: .9; } }
 @keyframes oficina-holo-item { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes oficina-holo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-.oficina-holo { animation: oficina-holo-in .5s cubic-bezier(.2,.8,.2,1) both, oficina-holo-flicker 6s 1s infinite; }
+.oficina-holo { animation: oficina-holo-in .4s cubic-bezier(.2,.8,.2,1) both; }
 .oficina-holo-sweep { animation: oficina-holo-sweep 5s linear infinite; }
 .oficina-holo-item { animation: oficina-holo-item .3s ease-out both; }
 .oficina-holo-float { animation: oficina-holo-float 3s ease-in-out infinite; }
-.oficina-holo-glow { text-shadow: 0 0 8px rgba(110,160,255,.7), 0 0 18px rgba(110,160,255,.3); }
-.oficina-holo-scroll { scrollbar-color: rgba(110,160,255,.45) transparent; scrollbar-width: thin; }
+.oficina-holo-glow { text-shadow: none; }
+.oficina-holo-scroll { scrollbar-color: rgba(47,111,237,.4) transparent; scrollbar-width: thin; }
 @media (prefers-reduced-motion: reduce) { .oficina-holo, .oficina-holo-sweep, .oficina-holo-item, .oficina-holo-float { animation: none; } }
 `;
 
 /**
- * El marco del holograma: vidrio de medianoche con su borde azul, el resplandor que cae desde arriba y una franja de
- * luz que baja. Lo usan las ventanas (`HoloDialog`) y el chat del costado.
+ * El marco de una ventana: vidrio blanco esmerilado con su borde azulado, una franja de color arriba y una sombra
+ * suave. Lo usan las ventanas (`HoloDialog`) y el chat del costado.
  */
 export function HoloFrame({
   className,
@@ -60,28 +59,19 @@ export function HoloFrame({
 }) {
   return (
     <div
-      className={cn("oficina-holo relative flex flex-col overflow-hidden rounded-2xl", className)}
+      className={cn("oficina-holo oficina-dia relative flex flex-col overflow-hidden rounded-2xl", className)}
       style={{
         color: HOLO.text,
-        border: "1px solid rgba(132, 168, 255, 0.5)",
-        background: glass
-          ? "linear-gradient(160deg, rgba(17, 24, 52, 0.7), rgba(9, 13, 30, 0.74) 52%, rgba(22, 20, 58, 0.7))"
-          : "linear-gradient(160deg, rgba(17, 24, 52, 0.95), rgba(9, 13, 30, 0.97) 52%, rgba(22, 20, 58, 0.95))",
-        boxShadow: "0 30px 90px rgba(8, 14, 40, 0.6), 0 0 0 1px rgba(8, 12, 28, 0.6), 0 0 42px rgba(74, 124, 255, 0.28), inset 0 1px 0 rgba(190, 210, 255, 0.22)",
-        backdropFilter: glass ? "blur(3px)" : "blur(18px) saturate(1.3)",
-        textShadow: glass ? "0 1px 2px rgba(0,0,0,.9)" : undefined,
+        border: "1px solid rgba(47, 111, 237, 0.26)",
+        background: glass ? "linear-gradient(165deg, rgba(255, 255, 255, 0.86), rgba(240, 245, 252, 0.82))" : "linear-gradient(165deg, rgba(255, 255, 255, 0.97), rgba(243, 247, 253, 0.97) 60%, rgba(236, 242, 252, 0.97))",
+        boxShadow: "0 28px 70px rgba(30, 50, 100, 0.28), 0 4px 14px rgba(30, 50, 100, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9)",
+        backdropFilter: glass ? "blur(6px)" : "blur(16px) saturate(1.2)",
       }}
     >
       <style>{CSS}</style>
-      {/* La luz de arriba: un resplandor azul que cae desde el borde, y un toque más cálido en la esquina de abajo */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-10"
-        style={{ background: "radial-gradient(90% 55% at 22% 0%, rgba(86, 132, 255, 0.24), transparent 62%), radial-gradient(60% 45% at 100% 100%, rgba(150, 96, 255, 0.14), transparent 70%)" }}
-      />
-      {/* El filo de luz del borde de arriba, y la franja que baja */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-10 top-0 z-10 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(170, 200, 255, 0.95), transparent)" }} />
-      <div aria-hidden className="oficina-holo-sweep pointer-events-none absolute inset-x-0 top-0 z-10 h-20" style={{ background: "linear-gradient(180deg, transparent, rgba(130, 165, 255, 0.05), transparent)" }} />
+      {/* La franja de color de arriba, y un velo azulado apenas marcado que baja desde ella */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]" style={{ background: "linear-gradient(90deg, #2f6fed, #5aa2ff 55%, #8a5cf0)" }} />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-0 h-28" style={{ background: "linear-gradient(180deg, rgba(47, 111, 237, 0.07), transparent)" }} />
       {children}
     </div>
   );
@@ -116,7 +106,7 @@ export function HoloDialog({
         // Ubicada a mano: sin el centrado de siempre (el `translate` del diálogo)
         style={v.style ? { ...v.style, translate: "none" } : undefined}
         className={cn(
-          "dark max-h-[90vh] max-w-none gap-0 overflow-hidden bg-transparent p-0 ring-0 sm:max-w-none [&>[data-slot=dialog-close]]:z-20 [&>[data-slot=dialog-close]]:text-[#f5f8ff]",
+          "oficina-dia max-h-[90vh] max-w-none gap-0 overflow-hidden bg-transparent p-0 ring-0 sm:max-w-none [&>[data-slot=dialog-close]]:z-20 [&>[data-slot=dialog-close]]:text-[#1c2540]",
           width,
         )}
       >

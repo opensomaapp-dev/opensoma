@@ -259,13 +259,14 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
 - **The game's windows** (an agent's card, the board, the diary, observability, the chat, the requests, the level
-  end, each agent's console) are shown in **midnight glass** (`HoloFrame` and `HoloDialog`, in `holo.tsx`): a very
-  dark, almost opaque blue, with white text, a blue glow falling from the top and the office's blue as the accent
-  (they used to be black glass with cyan). They are dark on purpose: over the daytime office, a light glass (a
-  translucent lilac one was tried on the card) washed out the texts and the cards. The colours come from variables
-  (`--holo-line`, `--holo-text`…) with that blue if nobody sets them; the deck cards take their background from
-  `--carta-fondo`, dark, so each card's colour stands out. Same on the phone (`HOLO` in
-  `mobile/app/src/office/holo.tsx`).
+  end, each agent's console) are **light panels**, the same daytime as the scene (`HoloFrame` and `HoloDialog`, in
+  `holo.tsx`): frosted white glass, dark text, the office's blue as the accent, a colour strip on top and a soft
+  shadow. (They went through black glass with cyan, a translucent lilac and a midnight blue: over the daytime
+  office, dark clashed and translucent washed the texts out.) The colours come from variables (`--holo-line`,
+  `--holo-text`…); the content uses the panel's **light** colours even when the panel is in dark mode (the
+  `oficina-dia` class, which in `globals.css` carries the same colours as `:root`). The **deck cards** stay dark
+  (`--carta-fondo`): each card's colour stands out on black. An agent's console is the same glass, more transparent.
+  Same on the phone (`HOLO` in `mobile/app/src/office/holo.tsx`).
 - **The filing cabinet** (against the left wall, next to the bookshelf; `cabinetOf` in `engine.ts`): an office filing
   cabinet with two columns of drawers, made in Blender closed and with one drawer open (`archivador` and
   `archivador-abierto` in `oficina_clara.py`). It is where folders come from and go back to: whoever **takes a task**

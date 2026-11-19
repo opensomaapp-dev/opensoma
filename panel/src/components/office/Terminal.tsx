@@ -35,11 +35,11 @@ const MIN_H = 120;
 const GAP = 46;
 
 const MARK: Record<TermLine["kind"], { mark: string; color: string }> = {
-  tool: { mark: "$", color: "#6ea0ff" },
+  tool: { mark: "$", color: "#2f6fed" },
   text: { mark: "›", color: HOLO.muted },
-  start: { mark: "▶", color: "#7cc4ff" },
-  ok: { mark: "✔", color: "#8be0a4" },
-  fail: { mark: "✖", color: "#ff7a7a" },
+  start: { mark: "▶", color: "#1d74d6" },
+  ok: { mark: "✔", color: "#1f9d57" },
+  fail: { mark: "✖", color: "#d64545" },
 };
 
 const hour = (at: string | null) => {
@@ -238,9 +238,9 @@ export function Terminal({
           />
         ))}
         <circle ref={glow} r="9" fill="#0c86ad" fillOpacity="0.32" />
-        <circle ref={glow2} r="3.5" fill="#eef3ff" fillOpacity="0.8" className="oficina-term-pulse" />
+        <circle ref={glow2} r="3.5" fill="#1c2540" fillOpacity="0.8" className="oficina-term-pulse" />
       </svg>
-      <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H, ...WHITE_TEXT }}>
+      <div ref={box} data-ventana onPointerDown={grab} onDoubleClick={reset} className="pointer-events-auto absolute top-0 left-0 z-10" style={{ width: W, height: H }}>
         <HoloFrame className="h-full" glass>
           <style>{CSS}</style>
           <div className="relative z-20 flex items-center gap-2 px-2.5 py-1.5" style={{ borderBottom: `1px solid ${HOLO.soft}` }}>
@@ -259,7 +259,7 @@ export function Terminal({
                 type="button"
                 onClick={onFix}
                 className="shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold"
-                style={{ background: "rgba(246,201,69,0.18)", color: "#f6c945", border: "1px solid rgba(246,201,69,0.5)" }}
+                style={{ background: "rgba(183, 121, 31,0.18)", color: "#b7791f", border: "1px solid rgba(183, 121, 31,0.5)" }}
               >
                 {actor.asking > 0 ? tr("Responder") : actor.state === "door" ? tr("Aprobar") : tr("Cómo seguir")}
               </button>
@@ -297,7 +297,7 @@ export function Terminal({
                 </div>
               );
             })}
-            {working && <span className="oficina-term-cursor inline-block h-3 w-1.5 align-middle" style={{ background: "#6ea0ff" }} aria-hidden />}
+            {working && <span className="oficina-term-cursor inline-block h-3 w-1.5 align-middle" style={{ background: "#2f6fed" }} aria-hidden />}
           </div>
         </HoloFrame>
         <Agarre />
@@ -306,10 +306,6 @@ export function Terminal({
     </>
   );
 }
-
-// La consola es de vidrio y deja ver la oficina, que es blanca: las letras van blancas (con el cian apagado de las
-// otras ventanas quedaban opacas, sin contraste)
-const WHITE_TEXT = { "--holo-text": "#ffffff", "--holo-muted": "rgba(255, 255, 255, 0.94)" } as React.CSSProperties;
 
 const CSS = `
 @keyframes oficina-term-blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }

@@ -34,15 +34,15 @@ export function toolOf(actor: Actor, stats: OfficeStats | null) {
  */
 
 export const STATE: Record<Actor["state"], { label: string; color: string }> = {
-  work: { label: tr("Trabajando"), color: "#7cc4ff" },
-  idle: { label: tr("Libre"), color: "rgba(178, 192, 226, 0.75)" },
-  blocked: { label: tr("Trabado: no pudo con su último paso"), color: "#ff7a7a" },
-  sleep: { label: tr("Sin cupo: espera que se renueve su plan"), color: "#f6c945" },
-  door: { label: tr("En tu puerta: espera tu aprobación"), color: "#f6c945" },
-  party: { label: tr("Festejando"), color: "#8be0a4" },
+  work: { label: tr("Trabajando"), color: "#1d74d6" },
+  idle: { label: tr("Libre"), color: "rgba(72, 88, 120, 0.75)" },
+  blocked: { label: tr("Trabado: no pudo con su último paso"), color: "#d64545" },
+  sleep: { label: tr("Sin cupo: espera que se renueve su plan"), color: "#b7791f" },
+  door: { label: tr("En tu puerta: espera tu aprobación"), color: "#b7791f" },
+  party: { label: tr("Festejando"), color: "#1f9d57" },
 };
-const TASK_COLOR: Record<(typeof COLUMNS)[number], string> = { pending: "#f6d365", running: "#7cc4ff", done: "#8be0a4", blocked: "#ff9a9a" };
-const TONE: Record<string, string> = { ok: "#4ade80", bad: "#ff7a7a", warn: "#f6c945" };
+const TASK_COLOR: Record<(typeof COLUMNS)[number], string> = { pending: "#b7791f", running: "#1d74d6", done: "#1f9d57", blocked: "#d64545" };
+const TONE: Record<string, string> = { ok: "#16a34a", bad: "#d64545", warn: "#b7791f" };
 
 export function FichaAgente({
   world,
@@ -160,8 +160,8 @@ function Ficha({
         disabled={!onChat}
         onClick={() => onChat?.(actor.role)}
         title={onChat ? tr("Chatear con {role}", { role: actor.role }) : tr("En la demo no se puede chatear")}
-        className="mt-1 inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold transition-shadow hover:shadow-[0_0_18px_rgba(110,160,255,.45)] disabled:cursor-not-allowed disabled:opacity-40"
-        style={{ background: "rgba(110,160,255,0.16)", border: `1px solid ${HOLO.line}`, color: HOLO.text }}
+        className="mt-1 inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold transition-shadow hover:shadow-[0_0_18px_rgba(47, 111, 237,.45)] disabled:cursor-not-allowed disabled:opacity-40"
+        style={{ background: "rgba(47, 111, 237,0.16)", border: `1px solid ${HOLO.line}`, color: HOLO.text }}
       >
         <MessagesSquare size={15} aria-hidden /> {tr("Chat")}
       </button>
@@ -170,7 +170,7 @@ function Ficha({
         <button
           type="button"
           onClick={() => onLocate(actor.key)}
-          className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold transition-shadow hover:shadow-[0_0_18px_rgba(110,160,255,.45)]"
+          className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold transition-shadow hover:shadow-[0_0_18px_rgba(47, 111, 237,.45)]"
           style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}
         >
           <Crosshair size={15} aria-hidden /> {tr("Ver en la oficina")}
@@ -182,7 +182,7 @@ function Ficha({
           type="button"
           onClick={onFix}
           className="inline-flex items-center gap-2 rounded-md px-4 py-2 text-ui font-semibold"
-          style={{ background: "rgba(246,201,69,0.16)", border: "1px solid #f6c945", color: "#ffe9a8" }}
+          style={{ background: "rgba(183, 121, 31,0.16)", border: "1px solid #b7791f", color: "#8a5a0b" }}
         >
           <MessageCircleQuestion size={15} aria-hidden />
           {actor.asking > 0 ? tr("Responder su consulta") : actor.state === "door" ? tr("Aprobar o pedir cambios") : tr("Cómo seguir")}
@@ -221,7 +221,7 @@ function Ficha({
       </Stat>
       <Stat label={tr("Consultas para vos")}>
         {actor.asking > 0 ? (
-          <span className="inline-flex items-center gap-1.5" style={{ color: "#f6c945" }}>
+          <span className="inline-flex items-center gap-1.5" style={{ color: "#b7791f" }}>
             <MessageCircleQuestion size={14} aria-hidden /> {actor.asking === 1 ? tr("1 sin responder") : tr("{asking} sin responder", { asking: actor.asking })}
           </span>
         ) : (
@@ -253,7 +253,7 @@ function Ficha({
                   type="button"
                   onClick={() => onOpenTask(id)}
                   title={world.taskInfo[id]?.title ?? id}
-                  className="max-w-[260px] truncate rounded-md px-2.5 py-1 text-left text-meta hover:bg-[rgba(110,160,255,0.1)]"
+                  className="max-w-[260px] truncate rounded-md px-2.5 py-1 text-left text-meta hover:bg-[rgba(47, 111, 237,0.1)]"
                   style={{ border: `1px solid ${c}55`, boxShadow: `inset 3px 0 0 ${c}` }}
                 >
                   <span className="font-mono" style={{ color: c }}>

@@ -262,7 +262,7 @@ export function OfficeCanvas({
             ref={miniRef}
             aria-label={tr("Minimapa de la oficina: tocá un lugar para ir ahí")}
             className="block cursor-pointer rounded-lg"
-            style={{ width: MINI_W, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 14px rgba(110,160,255,.25)", background: "rgba(4,10,16,0.8)" }}
+            style={{ width: MINI_W, border: `1px solid ${HOLO.line}`, boxShadow: "0 0 14px rgba(47, 111, 237,.25)", background: "rgba(255, 255, 255,0.8)" }}
             onClick={(e) => {
               const k = camRef.current;
               if (!k) return;
@@ -278,7 +278,7 @@ export function OfficeCanvas({
               title={tr("La cámara va sola adonde pasa algo (lo que te necesita, primero)")}
               className="flex max-w-[260px] items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-semibold"
               style={{
-                background: ui.mode === "accion" ? "rgba(110,160,255,0.2)" : "rgba(4,10,16,0.8)",
+                background: ui.mode === "accion" ? "rgba(47, 111, 237,0.2)" : "rgba(255, 255, 255,0.8)",
                 border: `1px solid ${HOLO.line}`,
                 color: HOLO.text,
               }}
@@ -299,7 +299,7 @@ export function OfficeCanvas({
                 title={t}
                 onClick={() => camRef.current && zoomAt(camRef.current, live.current.world, f)}
                 className="grid size-7 place-items-center rounded-full"
-                style={{ background: "rgba(4,10,16,0.8)", border: `1px solid ${HOLO.line}`, color: HOLO.text }}
+                style={{ background: "rgba(255, 255, 255,0.8)", border: `1px solid ${HOLO.line}`, color: HOLO.text }}
               >
                 <Icon size={13} aria-hidden />
               </button>
@@ -321,10 +321,10 @@ export function OfficeCanvas({
             onClick={() => focusOn(live.current.world, x.key)}
             className="pointer-events-auto absolute z-[6] flex animate-pulse items-center gap-1.5 rounded-full px-2.5 py-1 text-meta font-semibold whitespace-nowrap"
             style={{
-              background: "rgba(4,10,16,0.85)",
-              border: `1px solid ${x.tone === "bad" ? "#ff6b6b" : "#f6c945"}`,
-              color: x.tone === "bad" ? "#ffd9d9" : "#ffe9a8",
-              boxShadow: `0 0 14px ${x.tone === "bad" ? "rgba(255,107,107,.4)" : "rgba(246,201,69,.4)"}`,
+              background: "rgba(255, 255, 255,0.85)",
+              border: `1px solid ${x.tone === "bad" ? "#d64545" : "#b7791f"}`,
+              color: x.tone === "bad" ? "#ffd9d9" : "#8a5a0b",
+              boxShadow: `0 0 14px ${x.tone === "bad" ? "rgba(255,107,107,.4)" : "rgba(183, 121, 31,.4)"}`,
             }}
             title={tr("Ir a ese robot")}
           >

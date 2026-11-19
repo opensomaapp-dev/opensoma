@@ -8,22 +8,22 @@ import { T } from '@/components/ui';
 import type { Avatars } from './types';
 
 /**
- * El estilo de holograma de la Oficina (el mismo del panel, en `panel/src/components/office/holo.tsx`): vidrio
- * de medianoche (un azul muy oscuro) con borde y brillo azul; `cyan` es ese azul de acento (antes era cian). Lo usan todas las ventanas que se abren encima del juego.
+ * El estilo de holograma de la Oficina (el mismo del panel, en `panel/src/components/office/holo.tsx`): paneles
+ * claros (vidrio blanco, letras oscuras) con el azul de la oficina como acento; `cyan` es ese azul (antes era cian). Lo usan todas las ventanas que se abren encima del juego.
  */
 export const HOLO = {
-  line: 'rgba(110,160,255,0.55)',
-  soft: 'rgba(140,168,255,0.22)',
-  tint: 'rgba(110,160,255,0.06)',
-  text: '#f5f8ff',
-  muted: 'rgba(178,192,226,0.92)',
-  glass: 'rgba(11,16,36,0.97)',
-  cyan: '#6ea0ff',
+  line: 'rgba(47,111,237,0.42)',
+  soft: 'rgba(47,111,237,0.18)',
+  tint: 'rgba(47,111,237,0.05)',
+  text: '#1c2540',
+  muted: 'rgba(72,88,120,0.92)',
+  glass: 'rgba(255,255,255,0.97)',
+  cyan: '#2f6fed',
 } as const;
 
 /** Colores de cada columna del pizarrón (los mismos del juego). */
-export const COLUMN_COLOR = { pending: '#f6d365', running: '#7cc4ff', done: '#8be0a4', blocked: '#ff9a9a' } as const;
-export const TONE_COLOR: Record<string, string> = { ok: '#4ade80', bad: '#ff7a7a', warn: '#f6c945', info: HOLO.muted };
+export const COLUMN_COLOR = { pending: '#b7791f', running: '#1d74d6', done: '#1f9d57', blocked: '#d64545' } as const;
+export const TONE_COLOR: Record<string, string> = { ok: '#16a34a', bad: '#d64545', warn: '#b7791f', info: HOLO.muted };
 
 /** Las ventanas tienen que poder abrirse con el celular de costado (en iOS, un Modal sin esto gira la pantalla). */
 export const ORIENTATIONS = ['landscape', 'landscape-left', 'landscape-right', 'portrait'] as const;
@@ -62,7 +62,7 @@ export function HoloModal({
         <Pop>
           {/* Lo de adentro no cierra */}
           <Pressable onPress={() => {}} style={styles.panel}>
-            <LinearGradient colors={['rgba(110,160,255,0.10)', 'rgba(110,160,255,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
+            <LinearGradient colors={['rgba(47,111,237,0.10)', 'rgba(47,111,237,0)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
             <Sweep />
             <View style={styles.header}>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -100,7 +100,7 @@ export function HoloModal({
 /** Texto con brillo cian (los títulos del holograma). */
 export function HoloText({ children, style, numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
   return (
-    <T style={[{ color: HOLO.text, textShadowColor: 'rgba(110,160,255,0.7)', textShadowRadius: 8 }, style]} numberOfLines={numberOfLines}>
+    <T style={[{ color: HOLO.text, textShadowColor: 'rgba(47,111,237,0.7)', textShadowRadius: 8 }, style]} numberOfLines={numberOfLines}>
       {children}
     </T>
   );
@@ -153,11 +153,11 @@ function Sweep() {
     y.set(withRepeat(withTiming(1, { duration: 4200, easing: Easing.linear }), -1));
   }, [y]);
   const anim = useAnimatedStyle(() => ({ top: `${y.value * 100}%` }));
-  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: 'rgba(110,160,255,0.10)' }, anim]} />;
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, height: 2, backgroundColor: 'rgba(47,111,237,0.10)' }, anim]} />;
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,4,10,0.55)', alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(30,50,100,0.55)', alignItems: 'center', justifyContent: 'center' },
   panel: {
     flex: 1,
     overflow: 'hidden',

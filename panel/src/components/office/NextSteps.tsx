@@ -30,10 +30,10 @@ export function needsYou(world: OfficeWorld): { text: string; tone: "warn" | "ba
 export function BarraComoSeguir({ world, onOpen }: { world: OfficeWorld; onOpen: () => void }) {
   const need = needsYou(world);
   if (!need) return null;
-  const color = need.tone === "bad" ? "#ff7a7a" : "#f6c945";
+  const color = need.tone === "bad" ? "#d64545" : "#b7791f";
   const Icon = world.gate ? Hand : world.questions > 0 ? CircleHelp : AlertTriangle;
   return (
-    <div className="pointer-events-auto absolute top-3 left-1/2 z-20 flex max-w-[min(720px,calc(100%-2rem))] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4 text-ui shadow-lg" style={{ background: "rgba(4,10,16,0.92)", border: `1px solid ${color}`, color: HOLO.text, boxShadow: `0 0 18px ${color}55` }} role="status">
+    <div className="pointer-events-auto absolute top-3 left-1/2 z-20 flex max-w-[min(720px,calc(100%-2rem))] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4 text-ui shadow-lg" style={{ background: "rgba(255, 255, 255,0.92)", border: `1px solid ${color}`, color: HOLO.text, boxShadow: `0 0 18px ${color}55` }} role="status">
       <Icon size={16} style={{ color }} aria-hidden />
       <span className="min-w-0 truncate">{need.text}</span>
       <button type="button" onClick={onOpen} className="shrink-0 rounded-full px-3 py-1 text-meta font-semibold" style={{ background: color, color: "#14161b" }}>

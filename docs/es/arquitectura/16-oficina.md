@@ -251,13 +251,14 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
 - **Las ventanas del juego** (la ficha de un agente, el pizarrón, el diario, la observabilidad, el chat, los pedidos,
-  el fin de nivel, la consola de cada agente) van en **vidrio de medianoche** (`HoloFrame` y `HoloDialog`, en
-  `holo.tsx`): un azul muy oscuro, casi opaco, con las letras blancas, un resplandor azul que cae desde arriba y el
-  azul de la oficina como acento (antes eran de vidrio negro con cian). Son oscuras a propósito: sobre la oficina de
-  día, un vidrio claro (se probó uno lila translúcido en la ficha) lavaba los textos y las cartas. Los colores salen
-  de variables (`--holo-line`, `--holo-text`…) con ese azul si nadie las pone; las cartas del mazo toman su fondo de
-  `--carta-fondo`, oscuro, así el color de cada una resalta. En el celular, lo mismo (`HOLO` en
-  `mobile/app/src/office/holo.tsx`).
+  el fin de nivel, la consola de cada agente) son **paneles claros**, del mismo día que la escena (`HoloFrame` y
+  `HoloDialog`, en `holo.tsx`): vidrio blanco esmerilado, letras oscuras, el azul de la oficina como acento, una
+  franja de color arriba y una sombra suave. (Pasaron por un vidrio negro con cian, uno lila translúcido y uno azul
+  de medianoche: sobre la oficina de día, lo oscuro desentonaba y lo translúcido lavaba los textos.) Los colores salen
+  de variables (`--holo-line`, `--holo-text`…); lo de adentro usa los colores **claros** del panel aunque el panel
+  esté en modo oscuro (la clase `oficina-dia`, que en `globals.css` lleva los mismos colores que `:root`). Las
+  **cartas del mazo** siguen oscuras (`--carta-fondo`): el color de cada una resalta sobre negro. La consola de un
+  agente es el mismo vidrio, más transparente. En el celular, lo mismo (`HOLO` en `mobile/app/src/office/holo.tsx`).
 - **El archivador** (contra la pared izquierda, al lado de la biblioteca; `cabinetOf` en `engine.ts`): un archivador
   de oficina de dos columnas de cajones, hecho en Blender cerrado y con un cajón abierto (`archivador` y
   `archivador-abierto` en `oficina_clara.py`). Es de donde salen y adonde vuelven las carpetas: quien **toma una

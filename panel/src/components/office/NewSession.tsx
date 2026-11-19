@@ -42,8 +42,8 @@ export function NuevaSesion({ onStarted, onPrevious, onDemo }: { onStarted: (id:
       <div className="absolute inset-0 opacity-45 blur-[2px]" aria-hidden>
         <OfficeCanvas world={world} fill label={tr("Tu equipo descansando")} />
       </div>
-      <div className="absolute inset-0 overflow-y-auto p-4 sm:p-8" style={{ background: "radial-gradient(circle at 50% 40%, rgba(2,6,12,0.35), rgba(2,6,12,0.85))" }}>
-        <HoloFrame className="dark mx-auto max-w-3xl">
+      <div className="absolute inset-0 overflow-y-auto p-4 sm:p-8" style={{ background: "radial-gradient(circle at 50% 40%, rgba(255, 255, 255,0.35), rgba(255, 255, 255,0.85))" }}>
+        <HoloFrame className="oficina-dia mx-auto max-w-3xl">
           <header className="flex items-center gap-2 px-6 pt-5 pb-3" style={{ borderBottom: `1px solid ${HOLO.soft}` }}>
             <Rocket size={18} aria-hidden />
             <div>
@@ -56,14 +56,14 @@ export function NuevaSesion({ onStarted, onPrevious, onDemo }: { onStarted: (id:
             </div>
           </header>
           <div className="relative z-20 p-4 sm:p-6">
-            <NewRunForm onStarted={onStarted} className="border-[rgba(110,160,255,0.25)] bg-[rgba(4,12,20,0.6)]" />
+            <NewRunForm onStarted={onStarted} className="border-[rgba(47, 111, 237,0.25)] bg-[rgba(255, 255, 255,0.6)]" />
             <div className="mt-4 flex flex-wrap items-center gap-2 text-meta">
               {onPrevious && (
-                <button type="button" onClick={onPrevious} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(110,160,255,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
+                <button type="button" onClick={onPrevious} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(47, 111, 237,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
                   <History size={13} aria-hidden /> {tr("Ver una sesión anterior")}
                 </button>
               )}
-              <button type="button" onClick={onDemo} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(110,160,255,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
+              <button type="button" onClick={onDemo} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(47, 111, 237,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
                 <Play size={13} aria-hidden /> {tr("Ver la demo")}
               </button>
             </div>

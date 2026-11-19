@@ -84,7 +84,7 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
               ) : null}
               {thread.map((r) => {
                 const mine = r.from.floor === me;
-                const [label, color, Icon] = r.status === "answered" ? [tr("Respondido"), "#4ade80", Check] : r.status === "waiting" ? [tr("Espera a {front}", { front: r.waitingFor ?? "" }), "#f6c945", Clock3] : [tr("Sin responder"), HOLO.muted, Send];
+                const [label, color, Icon] = r.status === "answered" ? [tr("Respondido"), "#16a34a", Check] : r.status === "waiting" ? [tr("Espera a {front}", { front: r.waitingFor ?? "" }), "#b7791f", Clock3] : [tr("Sin responder"), HOLO.muted, Send];
                 return (
                   <li key={r.id} className={mine ? "ml-8" : "mr-8"}>
                     <div className="rounded-md p-2.5" style={HOLO_BOX}>
@@ -97,14 +97,14 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
                       </p>
                       <p className="mt-1 whitespace-pre-wrap break-words text-ui">{r.text}</p>
                       {r.status === "waiting" && r.hold ? (
-                        <p className="mt-1 text-meta" style={{ color: "#f6c945" }}>
+                        <p className="mt-1 text-meta" style={{ color: "#b7791f" }}>
                           {tr("{pc} todavía no lo tiene: lo entrega {front}.", { pc: r.hold.by.floor ? floorLabel(r.hold.by.floor) : tr("La otra oficina"), front: r.waitingFor ?? "" })}
                           {r.hold.text ? ` ${r.hold.text}` : ""}
                         </p>
                       ) : null}
                       {r.answer ? (
-                        <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "rgba(110, 160, 255, 0.25)" }}>
-                          <p className="text-meta" style={{ color: "#4ade80" }}>
+                        <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "rgba(47, 111, 237, 0.25)" }}>
+                          <p className="text-meta" style={{ color: "#16a34a" }}>
                             {r.answer.auto && r.answer.front
                               ? tr("Llegó sola al terminar {front} ({pc})", { front: r.answer.front, pc: floorLabel(r.answer.by.floor) })
                               : r.answer.auto

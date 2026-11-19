@@ -54,7 +54,7 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
       className="relative flex h-full w-full flex-col items-center justify-center gap-6 overflow-hidden"
       style={{
         background: glass
-          ? "radial-gradient(ellipse at 50% 60%, rgba(13,34,48,0.55) 0%, rgba(5,9,15,0.7) 60%, rgba(2,4,7,0.8) 100%)"
+          ? "radial-gradient(ellipse at 50% 60%, rgba(13,34,48,0.55) 0%, rgba(255, 255, 255,0.7) 60%, rgba(2,4,7,0.8) 100%)"
           : "radial-gradient(ellipse at 50% 60%, #0d2230 0%, #05090f 60%, #020407 100%)",
         backdropFilter: glass ? "blur(6px)" : undefined,
         color: HOLO.text,
@@ -62,9 +62,9 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
     >
       <style>{CSS}</style>
       {/* Líneas de barrido, como los hologramas */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "repeating-linear-gradient(0deg, rgba(110,160,255,0.04) 0 1px, transparent 1px 3px)" }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "repeating-linear-gradient(0deg, rgba(47, 111, 237,0.04) 0 1px, transparent 1px 3px)" }} />
 
-      <div className="font-mono text-3xl font-bold tracking-[0.35em]" style={{ textShadow: "0 0 10px rgba(110,160,255,.8), 0 0 24px rgba(110,160,255,.35)" }}>
+      <div className="font-mono text-3xl font-bold tracking-[0.35em]" style={{ textShadow: "0 0 10px rgba(47, 111, 237,.8), 0 0 24px rgba(47, 111, 237,.35)" }}>
         OFICINA
       </div>
 
@@ -78,14 +78,14 @@ export function Cargando({ label, waiting = false, glass = false, tips = TIPS }:
         <div
           aria-hidden
           className="absolute inset-x-0 bottom-0 h-3 rounded-[50%]"
-          style={{ background: "radial-gradient(ellipse, rgba(110,160,255,.45), transparent 70%)", filter: "blur(2px)" }}
+          style={{ background: "radial-gradient(ellipse, rgba(47, 111, 237,.45), transparent 70%)", filter: "blur(2px)" }}
         />
       </div>
 
       {/* La barra de bloques, como la de un juego */}
-      <div className="flex gap-1 rounded p-1.5" style={{ border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(110,160,255,.25)" }}>
+      <div className="flex gap-1 rounded p-1.5" style={{ border: `1px solid ${HOLO.line}`, boxShadow: "0 0 16px rgba(47, 111, 237,.25)" }}>
         {Array.from({ length: CELLS }, (_, i) => (
-          <span key={i} className="oficina-load-cell block h-4 w-3" style={{ background: "#6ea0ff", animationDelay: `${(i / CELLS) * 1.6}s`, boxShadow: "0 0 6px #6ea0ff" }} />
+          <span key={i} className="oficina-load-cell block h-4 w-3" style={{ background: "#2f6fed", animationDelay: `${(i / CELLS) * 1.6}s`, boxShadow: "0 0 6px #2f6fed" }} />
         ))}
       </div>
 

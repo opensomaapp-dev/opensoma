@@ -18,7 +18,7 @@ const clock = (v: unknown) => {
   const d = new Date(s(v));
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 };
-const TONE = { accent: '#7cc4ff', warn: '#f6c945', ok: '#4ade80', danger: '#ff7a7a', neutral: HOLO.muted } as const;
+const TONE = { accent: '#1d74d6', warn: '#b7791f', ok: '#16a34a', danger: '#d64545', neutral: HOLO.muted } as const;
 
 /** Los eventos de la sesión, leídos de a poco (solo lo nuevo en cada vuelta, por el puente). Otra sesión: la pantalla
  * monta la consola de nuevo (`key`), así arranca vacía. */
@@ -154,7 +154,7 @@ export function Consola({
                   {q.task ? ` · ${s(q.task)}` : ''} · {clock(q.at)}
                 </T>
                 <T style={{ color: HOLO.text, fontSize: 11 }}>? {s(q.text)}</T>
-                <T style={{ color: a ? '#8be0a4' : HOLO.muted, fontSize: 11 }}>{a ? `↳ ${s(a.text)}` : 'Todavía sin respuesta.'}</T>
+                <T style={{ color: a ? '#1f9d57' : HOLO.muted, fontSize: 11 }}>{a ? `↳ ${s(a.text)}` : 'Todavía sin respuesta.'}</T>
               </View>
             ))
           ) : (
@@ -167,7 +167,7 @@ export function Consola({
                 {s(h.from)} → {s(h.to)}
                 {h.task ? ` · ${s(h.task)}` : ''} · {clock(h.at)}
               </T>
-              <T style={{ color: '#f6c945', fontSize: 10 }}>
+              <T style={{ color: '#b7791f', fontSize: 10 }}>
                 {WHEN[s(h.when)] ?? s(h.when)} · devolución {s(h.attempt)}
               </T>
               <T style={{ color: HOLO.muted, fontSize: 11 }}>{s(h.text) || '(sin detalle)'}</T>
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   box: { position: 'absolute', width: '40%', maxWidth: 380, borderRadius: 12, borderWidth: 1, borderColor: HOLO.line, backgroundColor: 'rgba(4,12,18,0.62)', overflow: 'hidden' },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 4, paddingTop: 4, borderBottomWidth: 1, borderBottomColor: HOLO.soft },
   tab: { paddingHorizontal: 8, paddingVertical: 5, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  tabOn: { backgroundColor: 'rgba(110,160,255,0.12)', borderBottomWidth: 2, borderBottomColor: HOLO.cyan },
+  tabOn: { backgroundColor: 'rgba(47,111,237,0.12)', borderBottomWidth: 2, borderBottomColor: HOLO.cyan },
   card: { gap: 3, padding: 7, borderRadius: 8, borderWidth: 1, borderColor: HOLO.soft },
   who: { color: HOLO.text, fontSize: 11, fontWeight: '700' },
 });

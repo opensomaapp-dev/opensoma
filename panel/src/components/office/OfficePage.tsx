@@ -682,11 +682,11 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       <div ref={stage} className="relative min-h-0 flex-1 overflow-hidden bg-panel">
         {/* Lanzando desde un cubo: qué está pasando mientras baja a buscarlo, o por qué no se pudo */}
         {inReal && (errand || launchError) ? (
-          <div role="status" className={cn("dark pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%]", launchError && "pointer-events-auto")}>
+          <div role="status" className={cn("oficina-dia pointer-events-none absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%]", launchError && "pointer-events-auto")}>
             <HoloFrame className="rounded-lg">
               <div className="relative z-20 px-4 py-2 text-[13px]">
                 {launchError ? (
-                  <span className="flex items-center gap-3" style={{ color: "#ff9a9a" }}>
+                  <span className="flex items-center gap-3" style={{ color: "#d64545" }}>
                     {tr("No se pudo lanzar: {error}", { error: launchError })}
                     <button type="button" onClick={() => setLaunchError(null)} className="hover:underline" style={{ color: HOLO.muted }}>
                       {tr("Cerrar")}
@@ -955,7 +955,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
               const waiting = frontTask.waitingFor ?? [];
               const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : waiting.length ? tr("Espera a otro frente") : tr("Se puede empezar");
               // (los mismos colores que los cubos de la vereda: hecho, en curso, esperando, listo para empezar)
-              const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#7cc4ff" : waiting.length ? "#ffc66b" : "#6ea0ff";
+              const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#1d74d6" : waiting.length ? "#b7791f" : "#2f6fed";
               const who = frontTask.claim?.floor ?? frontTask.assignedTo ?? null;
               const canLaunch = frontTask.status === "todo" && !waiting.length && !project.boardOffline;
               const mineRun = frontTask.status === "doing" && frontTask.claim?.run && frontTask.claim.floor === project.myFloor ? frontTask.claim.run : null;
@@ -970,7 +970,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                 <div className="flex flex-col gap-4 p-5 pr-12">
                   <header className="flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="oficina-holo-glow rounded px-2 py-0.5 font-mono text-meta font-semibold tracking-widest" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(110,160,255,0.1)", color: "#6ea0ff" }}>
+                      <span className="oficina-holo-glow rounded px-2 py-0.5 font-mono text-meta font-semibold tracking-widest" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(47, 111, 237,0.1)", color: "#2f6fed" }}>
                         {frontTask.id}
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-meta font-medium" style={{ border: `1px solid ${stateColor}66`, background: `${stateColor}14`, color: stateColor }}>
@@ -1009,7 +1009,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                       {frontTask.description}
                     </p>
                   ) : null}
-                  {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta" style={{ color: "#ffc66b" }}>{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
+                  {frontTask.status === "todo" && project.boardOffline ? <p className="text-meta" style={{ color: "#b7791f" }}>{tr("No se llegó al repositorio: desde acá no se puede lanzar hasta que vuelva la conexión.")}</p> : null}
                   <div className="flex flex-wrap items-center gap-2 pt-1" style={{ borderTop: `1px solid ${HOLO.soft}`, paddingTop: 14 }}>
                     {canLaunch && frontTeams.length > 1 ? (
                       <select
@@ -1034,22 +1034,22 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                         onClick={launchOpenFront}
                         title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
                         className="oficina-holo-glow inline-flex h-control items-center gap-1.5 rounded px-4 text-[13px] font-semibold tracking-wide transition-[filter,transform] hover:brightness-125 active:scale-[0.98]"
-                        style={{ border: "1px solid #6ea0ff", background: "linear-gradient(180deg, rgba(110,160,255,0.28), rgba(110,160,255,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(110,160,255,.45), inset 0 0 12px rgba(110,160,255,.2)" }}
+                        style={{ border: "1px solid #2f6fed", background: "linear-gradient(180deg, rgba(47, 111, 237,0.28), rgba(47, 111, 237,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(47, 111, 237,.45), inset 0 0 12px rgba(47, 111, 237,.2)" }}
                       >
                         <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
                       </button>
                     ) : null}
                     {canLaunch ? (
-                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className={link} style={{ color: "#6ea0ff" }} title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
+                      <Link href={"/sessions?tarea=" + encodeURIComponent(frontTask.id)} className={link} style={{ color: "#2f6fed" }} title={tr("Abrir «Nueva sesión» para precisar la orden o sumar una especificación antes de lanzar")}>
                         {tr("Con más detalle…")}
                       </Link>
                     ) : null}
                     {mineRun ? (
-                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded px-3 text-[13px] font-medium hover:brightness-125" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(110,160,255,0.1)", color: HOLO.text }}>
+                      <Link href={`/sessions/${mineRun}`} className="inline-flex h-control items-center gap-1.5 rounded px-3 text-[13px] font-medium hover:brightness-125" style={{ border: `1px solid ${HOLO.line}`, background: "rgba(47, 111, 237,0.1)", color: HOLO.text }}>
                         {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
                       </Link>
                     ) : null}
-                    <Link href="/floors#trabajo-del-proyecto" className={link} style={{ color: "#6ea0ff" }}>
+                    <Link href="/floors#trabajo-del-proyecto" className={link} style={{ color: "#2f6fed" }}>
                       {tr("Ver en el tablero del proyecto")}
                     </Link>
                   </div>
@@ -1083,7 +1083,7 @@ function Detail({ world, hit, sessionHref }: { world: OfficeWorld; hit: Hit | nu
     </DialogTitle>
   );
   const go = sessionHref ? (
-    <Link href={sessionHref} className="inline-flex items-center gap-1 text-meta hover:underline" style={{ color: "#6ea0ff" }}>
+    <Link href={sessionHref} className="inline-flex items-center gap-1 text-meta hover:underline" style={{ color: "#2f6fed" }}>
       {tr("Ir a la sesión")} <ExternalLink size={12} aria-hidden />
     </Link>
   ) : null;
