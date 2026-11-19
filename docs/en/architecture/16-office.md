@@ -292,8 +292,11 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   the delivery package) is a **folder** in the colour of what it is, with its tab, a sheet peeking out and its label
   (`drawCube` and `heldCube` in `draw.ts`, which keep the name from when they were light cubes; in the engine they are
   still `carrying` and `CARRY_COLOR`). The order's folders are kept in the filing cabinet; the **code map** (the cube
-  hologram that floated above) is no longer drawn in the office. In the building, whoever goes down for a front or
-  crosses to deliver something also carries a folder (`carriedCube`); the fronts on the sidewalk are still cubes.
+  hologram that floated above) is no longer drawn in the office: it lives in the «La sesión» window, as a list of the
+  files the team touches, with clashes (two agents changing the same file) first and in red (`CodeFiles` in
+  `OfficePage.tsx`, with `codeMap` from the engine). In the building, whoever goes down for a front or
+  crosses to deliver something also carries a folder (`carriedCube`), and the **fronts on the sidewalk** are standing
+  folders, in the colour of their state (`drawFronts`).
   Wherever this document or the guide says «cube» for something someone carries, today it is a folder.
 - **The board and the screens, by day.** The board, the three screens and the wall panels (each zone's board, the
   progress, the news) are drawn for dark glass. In the office they are light —a white board and light-background
@@ -330,7 +333,8 @@ daytime art. In the code, the daytime things are still called «clara» (`clara`
   - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
     while there is an unanswered request from another office to this one (`project.board.requests`), their You —in a
     jacket of their office's colour, with their name— comes in through your door and sits down; You sets up the
-    meeting with the agents concerned (`roles`; today the request does not say which, so the team lead goes). On coming in they say hello and, once seated, they **talk**: one bubble at a time (`tickVisit`: the visitor says
+    meeting with the agents concerned: the team lead and the roles the request names in its text (or those passed in
+    `roles`). On coming in they say hello and, once seated, they **talk**: one bubble at a time (`tickVisit`: the visitor says
     what they came to ask, You replies —`boss.say`—, whoever came from the team weighs in, and so on). When it is answered, You walks to their seat and hands the answer over (`visitOut`): the
     visitor says thanks and leaves through the door with it, and everyone goes back to work. The demo brings a visit
     (the `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).

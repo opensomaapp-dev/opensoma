@@ -284,8 +284,11 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   el paquete de la entrega) es una **carpeta** del color de lo que es, con su pestaña, una hoja que asoma y su etiqueta
   (`drawCube` y `heldCube` en `draw.ts`, que conservan el nombre de cuando eran cubos de luz; en el motor siguen siendo
   `carrying` y `CARRY_COLOR`). Las carpetas de la orden se guardan en el archivador; el **mapa del código** (el
-  holograma de cubos que flotaba arriba) ya no se dibuja en la oficina. En el edificio, quien baja a buscar un frente o
-  cruza a entregar algo también lleva una carpeta (`carriedCube`); los frentes de la vereda siguen siendo cubos. Donde
+  holograma de cubos que flotaba arriba) ya no se dibuja en la oficina: está en la ventana «La sesión», como una lista
+  de los archivos que toca el equipo, con los choques (dos agentes cambiando el mismo archivo) primero y en rojo
+  (`CodeFiles` en `OfficePage.tsx`, con `codeMap` del motor). En el edificio, quien baja a buscar un frente o
+  cruza a entregar algo también lleva una carpeta (`carriedCube`), y los **frentes de la vereda** son carpetas paradas,
+  del color de cómo están (`drawFronts`). Donde
   este documento o la guía dicen «cubo» por algo que alguien lleva, hoy es una carpeta.
 - **El pizarrón y las pantallas, de día.** El pizarrón, las tres pantallas y los carteles de la pared (el tablero de
   cada zona, el avance, las noticias) están dibujados para un vidrio oscuro. En la oficina van claros —un pizarrón
@@ -322,7 +325,8 @@ cosa pasa al arte de día. En el código, lo de día se sigue llamando «clara»
   - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
     `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
     —de saco del color de su oficina, con su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
-    agentes que tienen que ver (`roles`; hoy el pedido no dice cuáles, así que va quien lidera). Al entrar saluda y, ya sentada, **charlan**: un globo por vez (`tickVisit`: la visita dice lo que vino a pedir, Vos
+    agentes que tienen que ver: quien lidera el equipo y los roles que el pedido nombra en su texto (o los que se le
+    pasen en `roles`). Al entrar saluda y, ya sentada, **charlan**: un globo por vez (`tickVisit`: la visita dice lo que vino a pedir, Vos
     contesta —`boss.say`—, opina quien fue del equipo, y así). Al responderlo,
     Vos va hasta su asiento y le da la respuesta en la mano (`visitOut`): la visita agradece y se va por la puerta con
     ella, y cada uno vuelve a lo suyo. La demo trae una visita (los eventos `office_visit` y `office_visit_done`, que

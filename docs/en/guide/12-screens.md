@@ -307,7 +307,8 @@ and delivery):
   there at the start, and the final report stays there (touch the cabinet to read it).
 - **Folders**: what the agents and You carry from one place to another (a task, a return, the order, your answer) is
   a folder in the colour of what it is; in this guide, where it says «cube» for something someone carries, today it is
-  a folder. The table no longer projects the code map.
+  a folder. The code map (which files each agent touches and whether two clash) is in the
+  **La sesión** window.
 - **The meeting room** (on the mezzanine at the back right, reached by the staircase): when an agent asks you something, it goes to sit there
   and You comes in and stands by the screen until you answer; and when another office of the project asks you for
   something, their You comes in through your door, sits down, and yours sets up the meeting with your team lead until

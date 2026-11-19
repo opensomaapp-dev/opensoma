@@ -302,7 +302,8 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   carpetas de la orden al empezar, y ahí queda el informe final (tocá el archivador para leerlo).
 - **Carpetas**: lo que los agentes y Vos llevan de un lado a otro (una tarea, una devolución, la orden, tu respuesta)
   es una carpeta del color de lo que es; en esta guía, donde dice «cubo» por algo que alguien lleva, hoy es una carpeta.
-  La mesa ya no proyecta el mapa del código.
+  El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
+  **La sesión**.
 - **La sala de reuniones** (en el entrepiso del fondo a la derecha, al que se sube por la escalera): cuando un agente te hace una consulta, va a sentarse ahí y
   Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su
   Vos entra por tu puerta, se sienta, y el tuyo arma la reunión con quien lidera tu equipo hasta que le respondés.
