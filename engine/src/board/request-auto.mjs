@@ -6,7 +6,12 @@
  *  - **lo tiene** → responde el pedido, con los archivos del proyecto donde está;
  *  - **todavía no está, pero lo va a entregar un frente** de esta oficina → lo deja en espera de ese frente (y se
  *    responde solo cuando termine);
+ *  - **es una pregunta sobre cómo viene esta oficina** (el avance, si llega con la fecha, en qué está cada frente) →
+ *    la responde con el tablero, que es lo que sabe esta oficina de su marcha;
  *  - **no sabe** → no hace nada: queda para la persona.
+ *
+ * Sin una IA que pueda contestar (no hay herramienta, falló o no supo), una pregunta sobre la marcha se responde igual
+ * con los números del tablero (`statusAnswer`): otra oficina no se queda esperando por algo que el tablero ya dice.
  *
  * Es un paso de **solo lectura** (no toca el proyecto ni ninguna sesión), se intenta **una sola vez** por pedido y se
  * puede apagar (`setAutoAnswer`). Los archivos que nombra se entregan solo si existen en el proyecto. La respuesta
@@ -45,8 +50,47 @@ export function setAutoAnswer(projectRoot, on) {
   return { auto: Boolean(on) };
 }
 
-/** Lo que se le pide a la IA: el pedido, los frentes de esta oficina y cómo contestar. */
-export function autoAnswerPrompt({ request, fronts, floor }) {
+/** Cómo viene esta oficina, con los números del tablero (para la IA y para contestar sin ella). */
+export function officeStatus(board, floor) {
+  const p = board?.insight?.progress ?? null;
+  const health = new Map((board?.insight?.fronts ?? []).map((f) => [f.id, f]));
+  const mine = (board?.tasks ?? []).filter((t) => [t.claim?.floor, t.doneBy?.floor, t.assignedTo].includes(floor));
+  return {
+    fronts: mine.map((t) => ({ id: t.id, title: t.title, status: t.status, state: health.get(t.id)?.state ?? null })),
+    project: p ? { total: p.total, done: p.done, doing: p.doing, todo: p.todo, deadline: p.deadline, daysLeft: p.daysLeft, late: p.late, etaAt: p.etaAt } : null,
+  };
+}
+
+const STATE_ES = { done: "terminado", doing: "en curso", quota: "frenado por falta de cupo", person: "esperando a una persona", cap: "llegó a su tope de gasto", blocked: "esperando otro frente", ready: "listo para empezar" };
+const STATE_EN = { done: "done", doing: "in progress", quota: "stopped for lack of quota", person: "waiting for a person", cap: "reached its spending cap", blocked: "waiting for another front", ready: "ready to start" };
+
+/** ¿El pedido pregunta cómo viene la oficina (el avance, los tiempos, en qué está)? */
+export const STATUS_QUESTION = /c[oó]mo (va|van|iban|viene|vienen|ven[ií]an|est[aá]n|anda|andan)\b|avance|progreso|llega(n|mos|ban)? (con el tiempo|a tiempo|a la fecha|en fecha)|a tiempo|plazo|fecha (de entrega|objetivo|l[ií]mite)|atrasad|en qu[eé] (est[aá]n|anda)|novedades|how('s| is| are) (it|the|you|things)|progress|on time|deadline|behind schedule/i;
+
+/** La respuesta a «¿cómo vienen?» con los números del tablero, sin IA. En inglés si el pedido parece en inglés. */
+export function statusAnswer(request, board, floor) {
+  const said = String(request?.text ?? "");
+  const en = /\b(how|are|you|the|on time|progress|status|deadline)\b/i.test(said) && !/[áéíóúñ¿]|\b(c[oó]mo|van|vienen|est[aá]n|fecha|avance)\b/i.test(said);
+  const { fronts, project } = officeStatus(board, floor);
+  const lines = [];
+  const names = en ? STATE_EN : STATE_ES;
+  if (fronts.length) {
+    const done = fronts.filter((f) => f.status === "done").length;
+    lines.push(en ? `${floor}: ${done} of ${fronts.length} fronts done.` : `${floor}: ${done} de ${fronts.length} frentes terminados.`);
+    for (const f of fronts.slice(0, 8)) lines.push(`- ${f.id} ${f.title}: ${names[f.state ?? ""] ?? f.status}`);
+  } else lines.push(en ? `${floor} has no fronts on the project board yet.` : `${floor} todavía no tiene frentes en el tablero del proyecto.`);
+  if (project?.total) {
+    lines.push(en ? `Whole project: ${project.done} of ${project.total} fronts done, ${project.doing} in progress.` : `Todo el proyecto: ${project.done} de ${project.total} frentes terminados, ${project.doing} en curso.`);
+    if (project.deadline) {
+      const when = project.late === true ? (en ? "at this pace it does not make the date" : "a este ritmo no llega a la fecha") : project.late === false ? (en ? "at this pace it makes the date" : "a este ritmo llega a la fecha") : en ? "there is no pace to measure yet" : "todavía no hay ritmo para medir si llega";
+      lines.push(en ? `Target date ${project.deadline} (${project.daysLeft} days left): ${when}.` : `Fecha objetivo ${project.deadline} (faltan ${project.daysLeft} días): ${when}.`);
+    } else lines.push(en ? "The project has no target date." : "El proyecto no tiene fecha objetivo.");
+  }
+  return lines.join("\n");
+}
+
+/** Lo que se le pide a la IA: el pedido, los frentes de esta oficina, cómo viene y cómo contestar. */
+export function autoAnswerPrompt({ request, fronts, floor, status = null }) {
   const list = fronts.length
     ? fronts.map((t) => `- ${t.id} [${t.status === "done" ? "terminado" : t.status === "doing" ? "en curso" : "sin empezar"}] ${t.title}${t.deliverables ? ` — entrega: ${t.deliverables}` : ""}${t.note ? ` — nota: ${t.note}` : ""}`)
     : ["- (esta oficina no tiene frentes en el tablero del proyecto)"];
@@ -67,7 +111,20 @@ export function autoAnswerPrompt({ request, fronts, floor }) {
     "",
     ...list,
     "",
+    ...(status?.project
+      ? [
+          "## Cómo viene el proyecto (del tablero)",
+          "",
+          `- Frentes: ${status.project.done} terminados, ${status.project.doing} en curso, ${status.project.todo} sin empezar (de ${status.project.total}).`,
+          `- Fecha objetivo: ${status.project.deadline ?? "sin fecha"}${status.project.deadline ? ` (faltan ${status.project.daysLeft} días)` : ""}.`,
+          `- A este ritmo: ${status.project.late === true ? "no llega a la fecha" : status.project.late === false ? "llega a la fecha" : "todavía no hay ritmo para medirlo"}${status.project.etaAt ? ` (terminaría el ${status.project.etaAt.slice(0, 10)})` : ""}.`,
+          ...(status.fronts.length ? ["- Los de esta oficina:", ...status.fronts.map((f) => `  - ${f.id} ${f.title}: ${STATE_ES[f.state ?? ""] ?? f.status}`)] : []),
+          "",
+        ]
+      : []),
     "## Cómo contestar",
+    "",
+    "Si lo que preguntan es **cómo viene esta oficina** (el avance, si llegan con el tiempo, en qué está cada frente), contestalo con los datos de arriba como `tiene`, con `archivos` vacío.",
     "",
     "Terminá con UNA línea `RESPUESTA:` seguida de un JSON, sin nada después:",
     "",
@@ -105,7 +162,7 @@ export function readAutoAnswer(text, fronts) {
  * Intenta contestar sola los pedidos sin responder que le llegaron a esta oficina (una vez cada uno).
  * @param {string} projectRoot
  * @param {{ by?: { account?: string|null, floor?: string|null }, runStep?: Function, prefs?: object }} [opts]
- * @returns {Promise<{ id: string, kind: "tiene"|"espera"|"no"|"error" }[]>}
+ * @returns {Promise<{ id: string, kind: "tiene"|"espera"|"tablero"|"no"|"error" }[]>}
  */
 export async function autoAnswerRequests(projectRoot, { by = {}, runStep = defaultRunStep, prefs = readPreferences() } = {}) {
   if (!autoAnswerEnabled(projectRoot)) return [];
@@ -121,9 +178,20 @@ export async function autoAnswerRequests(projectRoot, { by = {}, runStep = defau
       agent = null; // sin equipo ni IA por defecto: queda para la persona
     }
   }
-  if (!agent) return [];
+  /** Una pregunta sobre cómo viene la oficina: se responde con el tablero (sin IA). */
+  const byBoard = (r) => {
+    if (!STATUS_QUESTION.test(r.text ?? "")) return false;
+    answerRequest(projectRoot, r.id, { text: statusAnswer(r, board, me.floor), files: [], by: me, auto: true });
+    return true;
+  };
+  if (!agent) {
+    const out = [];
+    for (const r of open) if (once(projectRoot, `${r.id}.intento`)) out.push({ id: r.id, kind: byBoard(r) ? "tablero" : "no" });
+    return out;
+  }
   // Los frentes de esta oficina: los que tiene, terminó o le tocan
   const fronts = (board.tasks ?? []).filter((t) => [t.claim?.floor, t.doneBy?.floor, t.assignedTo].includes(me.floor));
+  const status = officeStatus(board, me.floor);
   const out = [];
   for (const r of open) {
     if (!once(projectRoot, `${r.id}.intento`)) continue;
@@ -134,7 +202,7 @@ export async function autoAnswerRequests(projectRoot, { by = {}, runStep = defau
         model: agent.model,
         agent: null,
         roleId: "oficina",
-        prompt: autoAnswerPrompt({ request: r, fronts, floor: me.floor }),
+        prompt: autoAnswerPrompt({ request: r, fronts, floor: me.floor, status }),
         promptFile: join(stepDir, "prompt.md"),
         logFile: join(stepDir, "output.log"),
         cwd: projectRoot,
@@ -149,10 +217,21 @@ export async function autoAnswerRequests(projectRoot, { by = {}, runStep = defau
         const files = a.files.filter((f) => !f.includes("..") && existsSync(join(projectRoot, f)));
         answerRequest(projectRoot, r.id, { text: a.text, files, by: me, auto: true });
       } else if (a.kind === "espera") holdRequest(projectRoot, r.id, { front: a.front, text: a.text, by: me });
+      else if (byBoard(r)) {
+        out.push({ id: r.id, kind: "tablero" });
+        continue;
+      }
       out.push({ id: r.id, kind: a.kind });
     } catch {
-      // Otra oficina lo respondió antes, se cortó la red, la herramienta falló: queda para la persona
-      out.push({ id: r.id, kind: "error" });
+      // Otra oficina lo respondió antes, se cortó la red, la herramienta falló: si pregunta cómo viene, lo dice el
+      // tablero; si no, queda para la persona
+      let answered = false;
+      try {
+        answered = byBoard(r);
+      } catch {
+        answered = false;
+      }
+      out.push({ id: r.id, kind: answered ? "tablero" : "error" });
     }
   }
   return out;

@@ -516,6 +516,8 @@ export type OfficeWorld = {
   cabinet?: { by: string; since: number; until: number } | null;
   /** La visita de otra oficina que vino a pedir algo (`setVisit`); `null` o nada si no hay. */
   visit?: Visit | null;
+  /** Los pedidos cuya visita ya se fue sin respuesta (para no volver a entrar por el mismo pedido). */
+  visitsGone?: string[];
   /**
    * Las cartas de cada rol (sus skills y sus integraciones, con su nombre): las pone la pantalla cuando las lee
    * (`setCards`). Sin ellas (la demo, el celular) igual se reconoce lo que se nombra sin dudas, con su id.
@@ -1805,6 +1807,8 @@ export type Visit = {
   /** De qué oficina viene (su cartel) y el color de su traje. */
   from: string;
   hue: number | null;
+  /** Cómo vistió la persona de esa oficina a su Vos (viene en el pedido), o null: entonces, uno distinto del tuyo. */
+  look?: Record<string, string | null> | null;
   /** Los agentes que tienen que ver (las claves de los que fueron a la sala). */
   with: string[];
   seat: MeetingSeat;
@@ -1834,7 +1838,7 @@ export type Visit = {
  * Con `null`, la visita agradece, se levanta y se va por la puerta, y cada uno vuelve a lo suyo. Lo pone la pantalla
  * con los pedidos que esperan respuesta (como `setChatting`): no es un evento de la sesión.
  */
-export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null } | null, answer: string | null = null) {
+export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null; look?: Record<string, string | null> | null } | null, answer: string | null = null) {
   const now = world.visit ?? null;
   if (!v) {
     if (now && answer) now.answer = short(firstLine(answer) ?? "", 46);
@@ -1859,9 +1863,11 @@ export function setVisit(world: OfficeWorld, v: { key: string; from: string; hue
     return;
   }
   if (now && now.key === v.key && now.stage !== "leaving") return;
+  // (ya vino por este pedido y se fue a esperar la respuesta a su oficina: no vuelve a entrar)
+  if (world.visitsGone?.includes(v.key)) return;
   const room = meetingRoomOf(world);
   const door = bossDoorway(world);
-  const visit: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, with: [], seat: room.seats[0], x: door.x, y: door.y, path: [], dir: { x: 0, y: 1 }, walkPhase: 0, stage: "coming" };
+  const visit: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, look: v.look ?? null, with: [], seat: room.seats[0], x: door.x, y: door.y, path: [], dir: { x: 0, y: 1 }, walkPhase: 0, stage: "coming" };
   world.visit = visit;
   visit.path = route(world, visit, visit.seat);
   // Lo que vino a pedir: lo dice al entrar
@@ -1929,18 +1935,28 @@ function tickVisit(world: OfficeWorld, step: number) {
       lines[v.talk ?? 0]();
       v.talk = (v.talk ?? 0) + 1;
     }
+    // Nadie lo respondió en un rato (la oficina no lo tenía a mano y queda para la persona): la visita no se queda
+    // para siempre; deja el pedido, se va, y la respuesta le llega a su oficina cuando esté (la entrega del edificio)
+    if (world.t - v.seatedAt > VISIT_WAIT_MS) visitOut(world, false);
   }
   else if (v.stage === "answered" && world.t > (v.until ?? 0)) visitOut(world);
 }
 
-/** La visita ya tiene su respuesta: agradece, se levanta y se va por tu puerta (y los que estaban con ella vuelven a lo suyo). */
-function visitOut(world: OfficeWorld) {
+/** Cuánto espera sentada la visita una respuesta antes de volver a su oficina a esperarla allá. */
+export const VISIT_WAIT_MS = 75_000;
+
+/**
+ * La visita se va por tu puerta (y los que estaban con ella vuelven a lo suyo): con la respuesta en la mano, o sin ella
+ * (`answered` falso: no llegó en un rato; deja el pedido y la respuesta le llega a su oficina cuando esté).
+ */
+function visitOut(world: OfficeWorld, answered = true) {
   const v = world.visit;
   if (!v || v.stage === "leaving") return;
   v.stage = "leaving";
-  v.carrying = true;
-  v.say = { text: L`¡Gracias! Se lo llevo a mi equipo`, until: world.t + 5000, tone: "ok" };
-  world.boss.say = null;
+  v.carrying = answered;
+  v.say = answered ? { text: L`¡Gracias! Se lo llevo a mi equipo`, until: world.t + 5000, tone: "ok" } : { text: L`Les dejo el pedido: me avisan cuando lo tengan`, until: world.t + 5000, tone: "info" };
+  world.boss.say = answered ? null : { text: L`Te lo mandamos apenas esté`, until: world.t + 4200, tone: "info" };
+  if (!answered) world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
   v.path = route(world, v, bossDoorway(world));
   for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
   world.version++;
@@ -3969,6 +3985,8 @@ const EN: Record<string, string> = {
   retrabajo: "rework",
   "Informe final · tocá para leer": "Final report · tap to read",
   "Espera tu aprobación": "Waiting for your approval",
+  "Les dejo el pedido: me avisan cuando lo tengan": "I'll leave the request with you: let me know when you have it",
+  "Te lo mandamos apenas esté": "We'll send it as soon as it's ready",
   // ── La cámara ──
   "{} espera tu aprobación": "{} is waiting for your approval",
   "{} te consulta": "{} is asking you",

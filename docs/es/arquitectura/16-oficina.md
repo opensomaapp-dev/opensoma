@@ -318,12 +318,16 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
     reunión se ve entera. Si no hay lugar o no puede caminar, todo sigue como antes.
   - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
     `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
-    —de saco del color de su oficina, con su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
+    —vestido como lo vistió la persona de esa oficina (el pedido lleva su ropa, `look`), con el saco del color de su
+    oficina y su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
     agentes que tienen que ver: quien lidera el equipo y los roles que el pedido nombra en su texto (o los que se le
     pasen en `roles`). Al entrar saluda y, ya sentada, **charlan**: un globo por vez (`tickVisit`: la visita dice lo que vino a pedir, Vos
     contesta —`boss.say`—, opina quien fue del equipo, y así). Al responderlo,
     Vos va hasta su asiento y le da la respuesta en la mano (`visitOut`): la visita agradece y se va por la puerta con
-    ella, y cada uno vuelve a lo suyo. La demo trae una visita (los eventos `office_visit` y `office_visit_done`, que
+    ella, y cada uno vuelve a lo suyo. Si nadie lo responde en un rato (`VISIT_WAIT_MS`, 75 s: no lo tenían a mano y
+    quedó para la persona), la visita **no se queda para siempre**: dice que deja el pedido, Vos le promete mandárselo,
+    se va sin nada en la mano y no vuelve a entrar por ese pedido (`visitsGone`); la respuesta le llega a su oficina
+    cuando esté (la entrega del edificio). La demo trae una visita (los eventos `office_visit` y `office_visit_done`, que
     el juego entiende para la demo y las repeticiones).
   El dibujo (`draw.ts`): la alfombra en el piso, la mesa por tramos (los del fondo quedan detrás y los de adelante,
   delante), una silla por asiento (`silla-sala-*`; la de adelante, de espaldas, va después de quien se sienta), los

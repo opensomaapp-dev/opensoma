@@ -175,3 +175,56 @@ test("la oficina contesta sola: responde lo que ya tiene, deja en espera lo que 
     clean(base);
   }
 });
+
+test("«¿cómo vienen?» lo contesta la oficina con su tablero: con la IA, y también si la IA no sabe o no hay ninguna", async () => {
+  const { autoAnswerRequests, autoAnswerPrompt, officeStatus, statusAnswer, STATUS_QUESTION } = await import("../src/board/request-auto.mjs");
+  const { base, a, b } = twoOffices();
+  try {
+    const front = createSharedTask(b, { title: "Backend de turnos", by: B });
+    claimSharedTask(b, front.id, { by: B, run: "20261118-cd34" });
+    requestFromOffice(a, { text: "¿Cómo vienen con el desarrollo? ¿Llegan con el tiempo?", to: "PC-B", by: A });
+    requestFromOffice(a, { text: "El contrato de la API de turnos", to: "PC-B", by: A });
+    // La IA ve cómo viene la oficina, pero contesta que no sabe: la pregunta por la marcha se responde con el tablero
+    const prompts = [];
+    const runStep = async (step) => {
+      prompts.push(step.prompt);
+      return { ok: true, text: 'RESPUESTA: {"estado": "no"}' };
+    };
+    const done = await autoAnswerRequests(b, { by: B, runStep, prefs: { defaultTool: "codex", defaultModel: null } });
+    assert.deepEqual(done, [{ id: "R-1", kind: "tablero" }, { id: "R-2", kind: "no" }], "lo otro sigue para la persona");
+    assert.match(prompts[0], /Cómo viene el proyecto/);
+    assert.match(prompts[0], /P-1 Backend de turnos: en curso/);
+    const r1 = sharedBoard(a).requests.find((r) => r.id === "R-1");
+    assert.equal(r1.status, "answered");
+    assert.equal(r1.answer.auto, true);
+    assert.match(r1.answer.text, /PC-B: 0 de 1 frentes terminados/);
+    assert.match(r1.answer.text, /P-1 Backend de turnos: en curso/);
+    // Sin ninguna IA que pueda contestar, igual
+    requestFromOffice(a, { text: "¿En qué están? ¿Van a tiempo?", to: "PC-B", by: A });
+    assert.deepEqual(await autoAnswerRequests(b, { by: B, runStep: async () => assert.fail("sin IA no se corre nada"), prefs: { defaultTool: null } }), [{ id: "R-3", kind: "tablero" }]);
+    // En inglés si se lo preguntan en inglés, y con la fecha objetivo
+    const board = { tasks: [{ id: "P-1", title: "API", status: "doing", claim: { floor: "PC-B" } }], insight: { progress: { total: 2, done: 1, doing: 1, todo: 0, deadline: "2026-12-04", daysLeft: 14, late: false }, fronts: [{ id: "P-1", state: "doing" }] } };
+    assert.match(statusAnswer({ text: "How is it going, are you on time?" }, board, "PC-B"), /Target date 2026-12-04 \(14 days left\): at this pace it makes the date/);
+    assert.match(statusAnswer({ text: "¿Llegan a tiempo?" }, board, "PC-B"), /faltan 14 días\): a este ritmo llega a la fecha/);
+    assert.deepEqual(officeStatus(board, "PC-B").fronts, [{ id: "P-1", title: "API", status: "doing", state: "doing" }]);
+    assert.match(autoAnswerPrompt({ request: { id: "R-9", text: "x" }, fronts: [], floor: "PC-B", status: officeStatus(board, "PC-B") }), /A este ritmo: llega a la fecha/);
+    // Lo que no pregunta por la marcha no se contesta con el tablero
+    for (const t of ["¿Qué formato de fecha usan en la API?", "Necesito el status code del login", "Pasame el contrato de turnos"]) assert.equal(STATUS_QUESTION.test(t), false, t);
+    for (const t of ["¿Cómo van con el desarrollo?", "¿Llegan con el tiempo?", "Any progress on the API?"]) assert.equal(STATUS_QUESTION.test(t), true, t);
+  } finally {
+    clean(base);
+  }
+});
+
+test("el pedido lleva cómo vestiste a tu Vos: su visita se ve igual en la sala de la otra oficina", async () => {
+  const { writeOfficeLook } = await import("../src/lib/office-looks.mjs");
+  const { base, a } = twoOffices();
+  try {
+    writeOfficeLook(a, ".vos", { body: "a", hair: "corto", topColor: "#112233", skin: "#EEBD98", raro: "x" });
+    const r = requestFromOffice(a, { text: "¿Cómo vienen?", to: "PC-B", by: A });
+    assert.deepEqual(r.look, { body: "a", hair: "corto", skin: "#eebd98", topColor: "#112233" });
+    assert.deepEqual(sharedBoard(a).requests[0].look, r.look);
+  } finally {
+    clean(base);
+  }
+});

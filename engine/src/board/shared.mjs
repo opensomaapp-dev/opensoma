@@ -42,6 +42,7 @@
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { randomBytes } from "node:crypto";
+import { cleanLook } from "../lib/office-looks.mjs";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { remoteOf } from "../run/relay.mjs";
@@ -330,6 +331,8 @@ function cleanRequests(v) {
       question: QUESTION_ID.test(String(r.question ?? "")) ? String(r.question) : null,
       task: text(r.task, 40),
       role: text(r.role, 80),
+      // Cómo vistió la persona a su Vos en la oficina que pide: así su visita se ve igual en la sala de la otra
+      look: cleanLook(r.look),
       status: a ? "answered" : REQUEST_STATUSES.includes(r.status) && r.status !== "answered" ? r.status : "open",
       // En espera: el frente que lo va a entregar, y lo que dijo quien lo dejó en espera
       waitingFor: TASK_ID.test(String(r.waitingFor ?? "")) ? String(r.waitingFor) : null,
@@ -758,7 +761,7 @@ const OPS = {
    * Una oficina le pide algo a otra (o a cualquiera). `run`, `question`, `task` y `role` dicen para qué es en la
    * oficina que pide: al llegar la respuesta, esa consulta se contesta sola y la sesión sigue.
    */
-  ask(doc, { text: body, to = null, by = {}, run = null, question = null, task = null, role = null }) {
+  ask(doc, { text: body, to = null, by = {}, run = null, question = null, task = null, role = null, look = null }) {
     const me = person(by);
     if (!me.floor) throw new BoardError("No se sabe qué PC lo pide");
     const t = text(body, 2000);
@@ -768,7 +771,7 @@ const OPS = {
     doc.requests ??= [];
     if (doc.requests.filter((r) => r.status !== "answered").length >= 100) throw new BoardError("Hay demasiados pedidos sin responder en este proyecto");
     doc.reqSeq = (doc.reqSeq ?? 0) + 1;
-    const r = cleanRequests([{ id: `R-${doc.reqSeq}`, text: t, from: me, to: target, run, question, task, role, status: "open", createdAt: now(), updatedAt: now() }])[0];
+    const r = cleanRequests([{ id: `R-${doc.reqSeq}`, text: t, from: me, to: target, run, question, task, role, look, status: "open", createdAt: now(), updatedAt: now() }])[0];
     doc.requests.push(r);
     logEvent(doc, "requested", asEvent(r), me, { to: target ?? undefined, text: t.slice(0, 300) });
     return r;

@@ -73,7 +73,7 @@ export default function Oficina() {
   const lastVisit = useRef('');
   if (pendingVisit) lastVisit.current = pendingVisit.id;
   const visitAnswer = pendingVisit ? null : ((shared.data?.requests ?? []).find((r) => r.id === lastVisit.current)?.answer?.text ?? null);
-  const visit = useMemo(() => (pendingVisit ? { key: pendingVisit.id, from: pendingVisit.from.floor ?? 'Otra oficina', text: pendingVisit.text } : null), [pendingVisit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const visit = useMemo(() => (pendingVisit ? { key: pendingVisit.id, from: pendingVisit.from.floor ?? 'Otra oficina', text: pendingVisit.text, look: pendingVisit.look ?? null } : null), [pendingVisit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, looksRead] = useState(0);
   const vos = officeLook(link?.pc);
   useEffect(() => {

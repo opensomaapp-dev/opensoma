@@ -53,6 +53,8 @@ export type OfficeRequest = {
   to: string | null;
   run: string | null;
   question: string | null;
+  /** Cómo vistió la persona a su Vos en la oficina que pide (para su visita); un opensoma anterior no lo manda */
+  look?: Record<string, string | null> | null;
   status: 'open' | 'waiting' | 'answered';
   waitingFor: string | null;
   hold: { text: string | null; by: { floor: string | null } } | null;

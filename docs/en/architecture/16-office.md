@@ -328,12 +328,17 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     a moment, You hands it over and only then the agent gets up (`release` → `leaveMeeting`): even if you answer right
     away, the whole meeting shows. If there is no seat or it cannot walk, it all works as before.
   - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
-    while there is an unanswered request from another office to this one (`project.board.requests`), their You —in a
-    jacket of their office's colour, with their name— comes in through your door and sits down; You sets up the
+    while there is an unanswered request from another office to this one (`project.board.requests`), their You
+    —dressed as the person of that office dressed them (the request carries their clothes, `look`), with the jacket in
+    their office's colour and their name— comes in through your door and sits down; You sets up the
     meeting with the agents concerned: the team lead and the roles the request names in its text (or those passed in
     `roles`). On coming in they say hello and, once seated, they **talk**: one bubble at a time (`tickVisit`: the visitor says
     what they came to ask, You replies —`boss.say`—, whoever came from the team weighs in, and so on). When it is answered, You walks to their seat and hands the answer over (`visitOut`): the
-    visitor says thanks and leaves through the door with it, and everyone goes back to work. The demo brings a visit
+    visitor says thanks and leaves through the door with it, and everyone goes back to work. If nobody answers it for
+    a while (`VISIT_WAIT_MS`, 75 s: it was not at hand and was left for the person), the visitor **does not stay
+    forever**: they say they leave the request, You promises to send it, they leave empty-handed and do not come back
+    for that request (`visitsGone`); the answer reaches their office when it is ready (the building's delivery). The
+    demo brings a visit
     (the `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).
   The drawing (`draw.ts`): the rug on the floor, the table in stretches (those at the back stay behind and those at
   the front, in front), a chair per seat (`silla-sala-*`; the front one, seen from behind, goes after whoever sits),

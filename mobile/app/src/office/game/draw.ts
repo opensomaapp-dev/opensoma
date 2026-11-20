@@ -450,8 +450,9 @@ function drawVisit(ctx: Ctx, light: LightArt, world: OfficeWorld, t: number) {
     // (se va con la respuesta en la mano)
     if (v.carrying && !back) f.row = 5;
   } else if ((v.stage === "seated" || v.stage === "answered") && light.atlas.personas.filas.includes(12)) f = { row: 12, col: Math.floor(t / 700) % 4, flip: false };
-  // (otro saco y otro pelo que tu Vos, para que no parezcan la misma persona)
-  person(ctx, light, { ...vosLook(v.hue), hair: "melena", hairColor: "#6b4226", body: "b", skin: "#d9a37c" }, f, p.x, p.y);
+  // Como vistieron a su Vos en su oficina (viene en el pedido), con el color de su oficina; si no se sabe, otro saco y
+  // otro pelo que tu Vos, para que no parezcan la misma persona
+  person(ctx, light, v.look ? vosLook(v.hue, { [VOS_KEY]: v.look }) : { ...vosLook(v.hue, null), hairColor: "#6b4226", skin: "#d9a37c" }, f, p.x, p.y);
   if (v.carrying) {
     if (f.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, "answer", t);
     else drawFolder(ctx, p.x + 10, p.y - 20, "answer", t);

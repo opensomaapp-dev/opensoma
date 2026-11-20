@@ -3,7 +3,7 @@
 // indicaciones y tomar el control. "Llega este evento → los robots (y Vos) hacen esto".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ambientOf, applyEvent, cardOfActivity, meetingRoomOf, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
+import { ambientOf, applyEvent, cardOfActivity, meetingRoomOf, setVisit, VISIT_WAIT_MS, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
 
 const world = (extra = {}) =>
   createWorld({
@@ -662,4 +662,24 @@ test("cartas: una skill o una integración en la actividad muestra su carta sobr
   applyEvent(w2, { type: "step_started", step: 1, role: "dev", tool: "codex", task: null }, { instant: true });
   applyEvent(w2, { type: "activity", step: 1, role: "dev", task: null, kind: "tool", text: "Skill code-review" }, { instant: true });
   assert.equal(actor(w2, "dev").cardFx ?? null, null);
+});
+
+test("la visita de otra oficina viene vestida como la vistieron allá, y si nadie responde en un rato deja el pedido y se va (sin volver a entrar)", () => {
+  const w = world();
+  const look = { body: "a", hair: "corto", topColor: "#112233" };
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look });
+  assert.deepEqual(w.visit.look, look);
+  until(w, () => w.visit?.stage === "seated");
+  // Nadie respondió: se va sin la respuesta en la mano
+  until(w, () => w.visit?.stage === "leaving", VISIT_WAIT_MS + 20000);
+  assert.equal(w.visit.carrying, false);
+  assert.match(w.visit.say.text, /Les dejo el pedido/);
+  until(w, () => w.visit === null);
+  // El mismo pedido, todavía sin responder (la pantalla lo vuelve a poner en cada lectura): no vuelve a entrar
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look });
+  assert.equal(w.visit, null);
+  // Otro pedido sí
+  setVisit(w, { key: "R-2", from: "PC-A", hue: 200, text: "Otra cosa" });
+  assert.equal(w.visit.key, "R-2");
+  assert.equal(w.visit.look, null, "sin la ropa en el pedido (un opensoma anterior), uno distinto de tu Vos");
 });

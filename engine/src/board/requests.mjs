@@ -21,6 +21,7 @@
  * cerrada. Las dos pueden correr a la vez: cada entrega se toma con un archivo que solo uno llega a crear.
  */
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { readOfficeLooks } from "../lib/office-looks.mjs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { recordOfficeEvent } from "../run/engine.mjs";
@@ -64,6 +65,9 @@ export function answerText(r) {
  * @param {string} projectRoot
  * @param {{ text: string, to?: string|null, by?: { account?: string|null, floor?: string|null }, run?: string|null, question?: string|null }} input
  */
+/** La clave con la que se guarda cómo se vistió a Vos (la misma que `VOS_KEY` de la Oficina). */
+const VOS_LOOK = ".vos";
+
 export function requestFromOffice(projectRoot, { text, to = null, by = {}, run = null, question = null }) {
   const me = { account: by.account ?? null, floor: by.floor ?? hostname() };
   // De la consulta salen la tarea y el rol que preguntó (y que exista y siga sin respuesta)
@@ -76,7 +80,14 @@ export function requestFromOffice(projectRoot, { text, to = null, by = {}, run =
     task = q.task ?? null;
     role = q.from ?? null;
   }
-  const r = askOffice(projectRoot, { text, to, by: me, run: question ? run : null, question: run ? question : null, task, role });
+  // (con la ropa de tu Vos: es quien va de visita a la otra oficina)
+  let look = null;
+  try {
+    look = readOfficeLooks(projectRoot)[VOS_LOOK] ?? null;
+  } catch {
+    look = null;
+  }
+  const r = askOffice(projectRoot, { text, to, by: me, run: question ? run : null, question: run ? question : null, task, role, look });
   if (run && question) {
     recordOfficeEvent(projectRoot, run, { type: "office_request", request: r.id ?? null, to: to ?? null, role, task, text: String(text).slice(0, 600) });
     // Para que la sesión sepa que tiene algo que esperar del tablero (`awaited`), sin ir a la red a preguntarlo

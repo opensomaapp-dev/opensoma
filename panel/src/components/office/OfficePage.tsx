@@ -307,6 +307,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const visitKey = visitFrom?.id ?? "";
   const visitFloor = visitFrom?.from.floor ?? "";
   const visitText = visitFrom?.text ?? "";
+  const visitLook = visitFrom?.look ?? null;
   // (el pedido que estaba de visita: al responderse, su respuesta es lo que dice tu Vos al dársela)
   const visiting = useRef("");
   const requests = project.board?.requests;
@@ -316,7 +317,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     if (effective === "demo" || piso) return;
     if (visitKey) {
       visiting.current = visitKey;
-      setVisit(world, { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor), text: visitText });
+      setVisit(world, { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor), text: visitText, look: visitLook });
     } else {
       const answered = (requests ?? []).find((r) => r.id === visiting.current);
       visiting.current = "";

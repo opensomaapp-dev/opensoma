@@ -153,6 +153,8 @@ export type OfficeRequest = {
   question: string | null;
   task: string | null;
   role: string | null;
+  /** Cómo vistió la persona a su Vos en la oficina que pide (para su visita en la sala de la otra); un opensoma anterior no lo manda */
+  look?: Record<string, string | null> | null;
   status: "open" | "waiting" | "answered";
   waitingFor: string | null;
   hold: { text: string | null; by: SharedPerson; at: string | null } | null;
