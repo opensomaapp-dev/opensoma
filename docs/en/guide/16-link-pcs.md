@@ -260,7 +260,11 @@ memory, to the task and to the timeline. In the Office you see it: You takes the
 is waiting for and where the answer came from.
 
 You can also ask **from the game**: in the Office, the **Pedidos entre oficinas** button; and if you entered another
-PC's office, **Pedirle algo a esta oficina**. In the building, when a request is answered, that office's person
+PC's office, **Pedirle algo a esta oficina**. While the request is open, the two offices talk it over by **video
+call**: the meeting room screen shows the other office's You (dressed as they were dressed there) and, at the bottom
+left, the call's little window appears with what they say. There you write to clarify something and, if you are being
+asked, **Responder** (Answer) sends the answer and closes the request. The little window can be minimized; if nobody
+answers in a couple of minutes, the call hangs up by itself and the request keeps waiting. In the building, when a request is answered, that office's person
 crosses floors through the lift with the folder, hands it over and comes back. With **Esta oficina contesta sola lo que
 ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
 what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; if they

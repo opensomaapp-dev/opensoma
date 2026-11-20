@@ -66,6 +66,8 @@ const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finish
 /** Los pedidos entre oficinas: su número, sus estados y cuántos se guardan (los resueltos más viejos se van primero) */
 const REQUEST_ID = /^R-\d{1,6}$/;
 const REQUEST_STATUSES = ["open", "waiting", "answered"];
+/** Cuántos mensajes de la charla de un pedido se guardan (los más nuevos). */
+const MAX_MESSAGES = 40;
 const MAX_REQUESTS = 300;
 const QUESTION_ID = /^[a-z0-9]{10}$/;
 const MAX_FILES = 150;
@@ -337,6 +339,11 @@ function cleanRequests(v) {
       // En espera: el frente que lo va a entregar, y lo que dijo quien lo dejó en espera
       waitingFor: TASK_ID.test(String(r.waitingFor ?? "")) ? String(r.waitingFor) : null,
       hold: r.hold && typeof r.hold === "object" ? { text: text(r.hold.text, 600), by: person(r.hold.by), at: text(r.hold.at, 40) } : null,
+      // La charla de la videollamada entre las dos oficinas mientras se resuelve (lo que se dicen antes de la respuesta)
+      messages: (Array.isArray(r.messages) ? r.messages : [])
+        .filter((m) => m && typeof m === "object" && text(m.text, 1000))
+        .slice(-MAX_MESSAGES)
+        .map((m) => ({ text: text(m.text, 1000), by: person(m.by), at: text(m.at, 40) })),
       answer: a ? { text: text(a.text, 4000), files: cleanPaths(a.files, 20), by: person(a.by), at: text(a.at, 40), front: TASK_ID.test(String(a.front ?? "")) ? String(a.front) : null, auto: Boolean(a.auto) } : null,
       createdAt: text(r.createdAt, 40),
       updatedAt: text(r.updatedAt, 40),
@@ -799,6 +806,22 @@ const OPS = {
     if (sameFloor(r.from, me)) throw new BoardError("Lo responde la oficina a la que se lo pediste (si ya no hace falta, retiralo)");
     return answerInto(doc, r, { text: body, files, by: me, auto: Boolean(auto) });
   },
+  /**
+   * Un mensaje en la charla de un pedido (la videollamada entre las dos oficinas): una aclaración, una pregunta de
+   * vuelta, «ya casi». Lo dicen la oficina que pidió y la que lo resuelve; la respuesta sigue siendo `answer`.
+   */
+  say(doc, { id, text: body, by = {} }) {
+    const me = person(by);
+    if (!me.floor) throw new BoardError("No se sabe qué PC lo dice");
+    const r = findRequest(doc, id);
+    if (r.status === "answered") throw new BoardError(`${id} ya tiene respuesta`);
+    if (!sameFloor(r.from, me) && r.to && r.to !== me.floor) throw new BoardError(`${id} es entre ${whoText(r.from)} y ${r.to}`);
+    const t = text(body, 1000);
+    if (!t) throw new BoardError("Escribí el mensaje");
+    r.messages = [...(r.messages ?? []), { text: t, by: me, at: now() }].slice(-MAX_MESSAGES);
+    r.updatedAt = now();
+    return { id, messages: r.messages.length };
+  },
   /** Quien lo pidió lo retira (ya no hace falta). */
   cancel(doc, { id, by = {} }) {
     const me = person(by);
@@ -837,6 +860,7 @@ const MESSAGE = {
   hold: (a) => `${a.id} espera a ${a.front}`,
   answer: (a) => `respuesta a ${a.id}`,
   cancel: (a) => `se retiró ${a.id}`,
+  say: (a) => `mensaje en ${a.id}`,
 };
 
 // ─── Lo hecho sin conexión: la cola y los avisos ────────────────────────────────────────────────────────────────
@@ -1159,6 +1183,11 @@ export function holdRequest(projectRoot, id, { front, text: body = null, by = {}
 }
 
 /** La respuesta a un pedido de otra oficina. `auto`: la dio la oficina sola, sin una persona (`board/request-auto.mjs`). */
+/** Un mensaje en la charla de un pedido (la videollamada entre las dos oficinas). */
+export function sayInRequest(projectRoot, id, { text: body, by = {} } = {}, hooks) {
+  return change(projectRoot, "say", { id, text: body, by }, hooks);
+}
+
 export function answerRequest(projectRoot, id, { text: body, files = [], by = {}, auto = false } = {}, hooks) {
   return change(projectRoot, "answer", { id, text: body, files, by, auto }, hooks);
 }

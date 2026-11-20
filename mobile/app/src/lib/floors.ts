@@ -55,6 +55,10 @@ export type OfficeRequest = {
   question: string | null;
   /** Cómo vistió la persona a su Vos en la oficina que pide (para su visita); un opensoma anterior no lo manda */
   look?: Record<string, string | null> | null;
+  /** El rol que preguntó (si salió de una consulta de un agente) */
+  role?: string | null;
+  /** La charla de la videollamada entre las dos oficinas (un opensoma anterior no la manda) */
+  messages?: { text: string; by: { floor: string | null }; at?: string | null }[];
   status: 'open' | 'waiting' | 'answered';
   waitingFor: string | null;
   hold: { text: string | null; by: { floor: string | null } } | null;

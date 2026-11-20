@@ -327,23 +327,28 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     (`bossHome` returns that spot while `meetingOn`). With your answer (`person_answer`), You goes by the screen, they talk for
     a moment, You hands it over and only then the agent gets up (`release` → `leaveMeeting`): even if you answer right
     away, the whole meeting shows. If there is no seat or it cannot walk, it all works as before.
-  - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
-    while there is an unanswered request from another office to this one (`project.board.requests`), their You
-    —dressed as the person of that office dressed them (the request carries their clothes, `look`), with the jacket in
-    their office's colour and their name— comes in through your door and sits down; You sets up the
-    meeting with the agents concerned: the team lead and the roles the request names in its text (or those passed in
-    `roles`). On coming in they say hello and, once seated, they **talk**: one bubble at a time (`tickVisit`: the visitor says
-    what they came to ask, You replies —`boss.say`—, whoever came from the team weighs in, and so on). When it is answered, You walks to their seat and hands the answer over (`visitOut`): the
-    visitor says thanks and leaves through the door with it, and everyone goes back to work. If nobody answers it for
-    a while (`VISIT_WAIT_MS`, 75 s: it was not at hand and was left for the person), the visitor **does not stay
-    forever**: they say they leave the request, You promises to send it, they leave empty-handed and do not come back
-    for that request (`visitsGone`); the answer reaches their office when it is ready (the building's delivery). The
-    demo brings a visit
-    (the `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).
+  - **The video call with another office** (`setVisit`, which is not a session event: the screen sets it, like
+    `setChatting`). Nobody crosses offices: each stays in its own and they talk through the **meeting room screen**,
+    like a meeting with a camera on both sides. It happens while a request between offices is open
+    (`project.board.requests`): the one another office made to this one (`dir: "in"`) or the one this one made to
+    another and is waiting for (`dir: "out"`; one at a time, and the one asking you goes first). It rings for a few
+    seconds («{office} llama» / «Llamando a…»), and once answered the screen shows the other office's You as through
+    their camera (`drawCallScreen`: from the waist up, dressed as the person of that office dressed them —the request
+    carries their clothes, `look`—, with the jacket in their office's colour, their name below, «EN VIVO» and your small
+    camera in a corner). Here, You stands by the screen and those concerned sit down: the lead and the roles the
+    request names (or, in the one you make, the role that asked). What the other office says shows in a bubble over the
+    screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`), where
+    the person writes (`say` on the board) or, if they are being asked, answers; each new message also shows in its
+    bubble (`last`). Once answered, they say the answer, say goodbye and hang up (`endCall`). If nobody answers for a
+    while (`VISIT_WAIT_MS`, 2 min) the call **hangs up by itself**: the request keeps waiting for its answer, the
+    conversation stays in the little window and that request does not call again (`visitsGone`). The visitor used to
+    walk in through your door and sit at the table: they could stay chatting forever. The demo brings a call (the
+    `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).
   The drawing (`draw.ts`): the rug on the floor, the table in stretches (those at the back stay behind and those at
   the front, in front), a chair per seat (`silla-sala-*`; the front one, seen from behind, goes after whoever sits),
-  those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the
-  visitor (`drawVisit`). The pieces come from `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
+  those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the call
+  on the screen (`drawCallScreen`, over the sheet of `pizarra_sala`). The pieces come from `oficina_clara.py`
+  (`mesa_sala`, `silla_sala`, `pizarra_sala`).
 - **There is no sitting corner in the room**: **You's free time is in the kitchen**, like the team's (`bossLounge`, `pickLounge` in `engine.ts`): You comes in,
   makes a coffee and then moves to any other spot (a sofa or a table, the console, the fridge, the vending machines),
   with the same animations as the agents (`kitchenFrame`). Whoever goes for a coffee while waiting also goes to the

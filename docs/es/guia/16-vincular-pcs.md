@@ -244,7 +244,11 @@ se contesta sola y la sesión sigue; queda anotado en la memoria del proyecto, e
 En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y de dónde llegó.
 
 También se pide **desde el juego**: en la Oficina, el botón **Pedidos entre oficinas**; y si entraste a mirar la
-oficina de otra PC, **Pedirle algo a esta oficina**. En el edificio, cuando un pedido se responde, la persona de esa
+oficina de otra PC, **Pedirle algo a esta oficina**. Mientras el pedido está abierto, las dos oficinas lo hablan
+por **videollamada**: en la pantalla de la sala de reuniones se ve al Vos de la otra oficina (vestido como lo
+vistieron allá) y, abajo a la izquierda, aparece la ventanita de la llamada con lo que se dicen. Ahí le escribís para
+aclarar algo y, si te lo piden a vos, con **Responder** mandás la respuesta y se cierra el pedido. La ventanita se
+minimiza; si nadie responde en un par de minutos, la llamada se corta sola y el pedido sigue esperando. En el edificio, cuando un pedido se responde, la persona de esa
 oficina cruza de piso por el ascensor con la carpeta, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
 tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
 los pedidos que le llegan, sin esperar a una persona; si te preguntan **cómo vienen** o si llegan con el tiempo, lo

@@ -417,5 +417,15 @@
   "OFICINA": "OFFICE",
   "Ir a ese agente": "Go to that agent",
   "El equipo de esta sesión trabajando en una oficina": "This session's team working in an office",
-  "Tu equipo de agentes trabajando como en una oficina. Tocá un agente (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.": "Your team of agents working as in an office. Tap an agent (their card), their desk (their console), the door, the board or a screen."
+  "Tu equipo de agentes trabajando como en una oficina. Tocá un agente (su ficha), su puesto (su consola), la puerta, el pizarrón o una pantalla.": "Your team of agents working as in an office. Tap an agent (their card), their desk (their console), the door, the board or a screen.",
+  "Respuesta enviada a {pc}": "Answer sent to {pc}",
+  "Videollamada con {pc}": "Video call with {pc}",
+  "Minimizar la llamada": "Minimize the call",
+  "{pc} te pide": "{pc} asks you",
+  "Le pediste a {pc}": "You asked {pc}",
+  "Escribile para aclarar algo, o respondé el pedido.": "Write to clarify something, or answer the request.",
+  "Esperando que {pc} responda. Podés escribirle mientras.": "Waiting for {pc} to answer. You can write to them meanwhile.",
+  "Escribí un mensaje…": "Write a message…",
+  "Mensaje para {pc}": "Message for {pc}",
+  "Lo que escribiste es la respuesta: cierra el pedido": "What you wrote is the answer: it closes the request"
 }

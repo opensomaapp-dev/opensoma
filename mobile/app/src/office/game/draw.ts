@@ -13,7 +13,7 @@
 import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
 import { bossRow, frameOf, myVos, type Art } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
-import { lightPiece, person, personSheet, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
+import { lightPiece, person, personSheet, portrait, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
 import { compact as statCompact, type OfficeStats } from "./stats";
 import { camOf, camView, visibleRect } from "./camera";
 
@@ -436,27 +436,106 @@ function drawMeetingFloor(ctx: Ctx, world: OfficeWorld) {
   fill(quad(0.3), "#c9d9f4");
 }
 
-/** La visita de otra oficina (`world.visit`): camina a su asiento, se sienta de frente y, al irse, sale por la puerta. */
-function drawVisit(ctx: Ctx, light: LightArt, world: OfficeWorld, t: number) {
+/**
+ * La videollamada con otra oficina, en la pantalla de la sala de reuniones (`world.visit`): suena, se ve al Vos de la
+ * otra oficina como por su cámara (vestido como lo vistieron allá, con el saco del color de su oficina), con su nombre y
+ * «en vivo», y al cortar la pantalla se apaga. `o`: el pie de la pantalla en la pantalla del juego.
+ */
+function drawCallScreen(ctx: Ctx, light: LightArt, world: OfficeWorld, o: Pt, t: number) {
   const v = world.visit;
   if (!v) return;
-  const p = iso(v.x, v.y);
-  softShadow(ctx, p.x, p.y, 8, 4);
-  let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
-  if (v.path.length) {
-    const sx = v.dir.x - v.dir.y;
-    const back = v.dir.x + v.dir.y < 0;
-    f = { row: back ? 4 : 3, col: Math.floor(v.walkPhase / 140) % 4, flip: back ? sx < 0 : sx > 0 };
-    // (se va con la respuesta en la mano)
-    if (v.carrying && !back) f.row = 5;
-  } else if ((v.stage === "seated" || v.stage === "answered") && light.atlas.personas.filas.includes(12)) f = { row: 12, col: Math.floor(t / 700) % 4, flip: false };
-  // Como vistieron a su Vos en su oficina (viene en el pedido), con el color de su oficina; si no se sabe, otro saco y
-  // otro pelo que tu Vos, para que no parezcan la misma persona
-  person(ctx, light, v.look ? vosLook(v.hue, { [VOS_KEY]: v.look }) : { ...vosLook(v.hue, null), hairColor: "#6b4226", skin: "#d9a37c" }, f, p.x, p.y);
-  if (v.carrying) {
-    if (f.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, "answer", t);
-    else drawFolder(ctx, p.x + 10, p.y - 20, "answer", t);
+  // Un punto de la pantalla (de su arte, `pizarra_sala` en oficina_clara.py: mira hacia +X; la hoja va de −0,72 a 0,72
+  // de ancho y, debajo del encabezado, de 0,79 a 1,76 de alto)
+  const at = (dy: number, z: number) => ({ x: o.x + (0.06 - dy) * 16, y: o.y + (0.06 + dy) * 8 - z * 19.6 });
+  const [tl, tr, bl] = [at(0.72, 1.76), at(-0.72, 1.76), at(0.72, 0.79)];
+  const [W, H] = [148, 98];
+  ctx.save();
+  ctx.transform((tr.x - tl.x) / W, (tr.y - tl.y) / W, (bl.x - tl.x) / H, (bl.y - tl.y) / H, tl.x, tl.y);
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.clip();
+  const suit = v.hue === null ? "47, 111, 237" : hueRgb(v.hue);
+  if (v.stage === "ringing") {
+    // Llamando: la pantalla oscura con el aviso y unos anillos que laten
+    ctx.fillStyle = "#0f1b33";
+    ctx.fillRect(0, 0, W, H);
+    const k = (t / 900) % 1;
+    for (const d of [0, 0.5]) {
+      const r = 10 + ((k + d) % 1) * 22;
+      ctx.strokeStyle = `rgba(${suit}, ${0.8 * (1 - ((k + d) % 1))})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2 - 8, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgb(${suit})`;
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2 - 8, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(v.dir === "in" ? L`${v.from} llama` : L`Llamando a ${v.from}…`, W / 2, H - 14);
+  } else if (v.stage === "leaving" && world.t - v.since > 1400) {
+    // Cortaron: la pantalla se apaga
+    ctx.fillStyle = "#0b1222";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+    ctx.font = "500 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(L`Llamada terminada`, W / 2, H / 2 + 3);
+  } else {
+    // En la llamada: el fondo de su oficina (una pared clara con el color de su oficina) y su Vos, de la cintura para arriba
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#e9eef7");
+    bg.addColorStop(1, `rgba(${suit}, 0.35)`);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.fillRect(10, 8, 34, 22);
+    ctx.fillRect(W - 44, 8, 34, 22);
+    const look = v.look ? vosLook(v.hue, { [VOS_KEY]: v.look }) : { ...vosLook(v.hue, null), hairColor: "#6b4226", skin: "#d9a37c" };
+    // (respira apenas, y al hablar se mueve un poco)
+    const talking = Boolean(v.say && v.say.until > world.t);
+    const bob = Math.sin(t / (talking ? 160 : 900)) * (talking ? 1.2 : 0.6);
+    ctx.save();
+    ctx.translate(W / 2 - 34, 10 + bob);
+    portrait(ctx, light, look, 68, 190);
+    ctx.restore();
+    // Abajo, su nombre en una franja; arriba, «en vivo»
+    ctx.fillStyle = "rgba(10, 16, 32, 0.72)";
+    ctx.fillRect(0, H - 18, W, 18);
+    ctx.fillStyle = `rgb(${suit})`;
+    ctx.fillRect(0, H - 18, 4, 18);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 10px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(v.from, 9, H - 6);
+    ctx.fillStyle = "rgba(10, 16, 32, 0.6)";
+    ctx.fillRect(6, 6, 44, 13);
+    ctx.fillStyle = Math.floor(t / 600) % 2 ? "#ff4d4d" : "#c62828";
+    ctx.beginPath();
+    ctx.arc(13, 12.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 8px system-ui, sans-serif";
+    ctx.fillText(L`EN VIVO`, 19, 15.5);
+    // Tu cámara, chiquita en una esquina (como en una reunión): tu Vos
+    const mine = vosLook(null);
+    ctx.fillStyle = "#cdd7e8";
+    ctx.fillRect(W - 34, H - 46, 30, 26);
+    ctx.save();
+    ctx.translate(W - 34, H - 44);
+    ctx.beginPath();
+    ctx.rect(0, -2, 30, 26);
+    ctx.clip();
+    portrait(ctx, light, mine, 30, 84);
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(W - 34, H - 46, 30, 26);
   }
+  ctx.restore();
 }
 
 function drawKitchenFloor(ctx: Ctx, gx: number, y0: number, gy: number) {
@@ -953,7 +1032,15 @@ export function drawOffice(
     items.push({ depth: UP + deck.x + deck.y - 1, draw: () => (drawMezzDeck(ctx, world), drawMeetingFloor(ctx, world)) });
     items.push({ depth: UP + deck.x + deck.w + deck.y + deck.h + 6, draw: () => drawMezzFront(ctx, world) });
     const bo = iso(room.board.x, room.board.y);
-    items.push({ depth: UP + room.board.x + room.board.y - 0.3, draw: () => (softShadow(ctx, bo.x, bo.y + 3, 16, 7, 0.1), void lightPiece(ctx, light, "pizarra-sala", bo.x, bo.y)) });
+    items.push({
+      depth: UP + room.board.x + room.board.y - 0.3,
+      draw: () => {
+        softShadow(ctx, bo.x, bo.y + 3, 16, 7, 0.1);
+        lightPiece(ctx, light, "pizarra-sala", bo.x, bo.y);
+        // (con una videollamada con otra oficina, la pantalla la muestra)
+        if (world.visit) drawCallScreen(ctx, light, world, bo, t);
+      },
+    });
     const c = { x: room.table.x + room.table.w / 2, y: room.table.y + room.table.h / 2 };
     const o = iso(c.x, c.y);
     const cuts = [-1e4, iso(c.x - 0.6, c.y).x, iso(c.x + 0.6, c.y).x, 1e4];
@@ -972,9 +1059,6 @@ export function drawOffice(
       const name = `silla-sala-${colors[i % 3]}${s.side === "near" ? "-atras" : ""}`;
       items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
     });
-    // La visita de otra oficina: su Vos, de saco del color de su oficina
-    const visit = world.visit;
-    if (visit) items.push({ depth: up(visit.x, visit.y) + visit.x + visit.y, draw: () => drawVisit(ctx, light, world, t) });
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
   if (bossVisible(world)) {
@@ -1295,9 +1379,7 @@ function drawWallItem(ctx: Ctx, world: OfficeWorld, it: WallItem, t: number, com
     return;
   }
   // Abierta mientras Vos entra, está o sale (la cierra al irse), o mientras un agente espera tu aprobación
-  // (y mientras la visita de otra oficina entra o sale por ella)
-  const visiting = Boolean(world.visit && world.visit.path.length && Math.hypot(world.visit.x - world.room.door.x, world.visit.y - 0.35) < 2.6);
-  const open = it.kind === "door" && (Boolean(world.gate) || Boolean(world.boss.doorOpen) || visiting);
+  const open = it.kind === "door" && (Boolean(world.gate) || Boolean(world.boss.doorOpen));
   const blink = it.kind === "door" && Boolean(world.gate);
   const opening = it.kind === "door" ? doorProgress(world, open, t) : 0;
   onWall(ctx, box, (w, h) => {
@@ -3218,14 +3300,12 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
       pill(ctx, n.text, q.x, q.y, fs * 0.9, "rgba(40, 20, 6, 0.85)", TONE_COLOR[n.tone]);
       ctx.restore();
     }
-  // La visita de otra oficina: de dónde viene, sobre su cabeza
-  if (world.visit) {
-    const sitting = (world.visit.stage === "seated" || world.visit.stage === "answered") && !world.visit.path.length;
-    const q = at(iso(world.visit.x, world.visit.y), sitting ? -44 : -52);
-    pill(ctx, world.visit.from, q.x, q.y, fs * 0.85, "rgba(255, 255, 255, 0.94)", world.visit.hue === null ? "#2f6fed" : `rgb(${hueRgb(world.visit.hue)})`);
-    // Lo que dice (lo que vino a pedir, el agradecimiento), arriba de su nombre
+  // La videollamada: lo que dice la otra oficina, en un globo sobre la pantalla de la sala
+  if (world.visit && !compact) {
     const said = world.visit.say;
-    if (said && said.until > world.t && !compact) pill(ctx, said.text, q.x, q.y - fs * 1.7, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
+    const room = meetingRoomOf(world);
+    const q = at(iso(room.board.x, room.board.y), -50);
+    if (said && said.until > world.t) pill(ctx, said.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
   }
   // Lo que dice Vos (en la reunión con la visita)
   if (world.boss.say && world.boss.say.until > world.t && !compact && bossVisible(world)) {

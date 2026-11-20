@@ -228,3 +228,24 @@ test("el pedido lleva cómo vestiste a tu Vos: su visita se ve igual en la sala 
     clean(base);
   }
 });
+
+test("la charla de la videollamada: las dos oficinas se escriben mensajes en el pedido hasta que se responde", async () => {
+  const { sayInRequest } = await import("../src/board/shared.mjs");
+  const { base, a, b } = twoOffices();
+  try {
+    const r = requestFromOffice(a, { text: "El contrato de turnos", to: "PC-B", by: A });
+    sayInRequest(b, r.id, { text: "¿Para qué versión de la API?", by: B });
+    sayInRequest(a, r.id, { text: "La 2", by: A });
+    const msgs = sharedBoard(a).requests[0].messages;
+    assert.deepEqual(msgs.map((m) => [m.by.floor, m.text]), [["PC-B", "¿Para qué versión de la API?"], ["PC-A", "La 2"]]);
+    assert.ok(msgs.every((m) => m.at), "con la hora");
+    // Una tercera oficina no se mete en un pedido que es entre otras dos
+    assert.throws(() => sayInRequest(b, r.id, { text: "hola", by: { account: null, floor: "PC-C" } }), /es entre/);
+    assert.throws(() => sayInRequest(b, r.id, { text: "   ", by: B }), /Escribí el mensaje/);
+    // Respondido, la charla se termina
+    answerRequest(b, r.id, { text: "Está en docs/turnos.md", by: B });
+    assert.throws(() => sayInRequest(a, r.id, { text: "¡Gracias!", by: A }), /ya tiene respuesta/);
+  } finally {
+    clean(base);
+  }
+});

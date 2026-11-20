@@ -319,23 +319,28 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
     (`bossHome` devuelve ese lugar mientras `meetingOn`). Con tu respuesta (`person_answer`), Vos va junto a la pantalla, lo conversan un
     momento, se la da y recién ahí el agente se levanta (`release` → `leaveMeeting`): aunque respondas enseguida, la
     reunión se ve entera. Si no hay lugar o no puede caminar, todo sigue como antes.
-  - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
-    `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
-    —vestido como lo vistió la persona de esa oficina (el pedido lleva su ropa, `look`), con el saco del color de su
-    oficina y su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
-    agentes que tienen que ver: quien lidera el equipo y los roles que el pedido nombra en su texto (o los que se le
-    pasen en `roles`). Al entrar saluda y, ya sentada, **charlan**: un globo por vez (`tickVisit`: la visita dice lo que vino a pedir, Vos
-    contesta —`boss.say`—, opina quien fue del equipo, y así). Al responderlo,
-    Vos va hasta su asiento y le da la respuesta en la mano (`visitOut`): la visita agradece y se va por la puerta con
-    ella, y cada uno vuelve a lo suyo. Si nadie lo responde en un rato (`VISIT_WAIT_MS`, 75 s: no lo tenían a mano y
-    quedó para la persona), la visita **no se queda para siempre**: dice que deja el pedido, Vos le promete mandárselo,
-    se va sin nada en la mano y no vuelve a entrar por ese pedido (`visitsGone`); la respuesta le llega a su oficina
-    cuando esté (la entrega del edificio). La demo trae una visita (los eventos `office_visit` y `office_visit_done`, que
-    el juego entiende para la demo y las repeticiones).
+  - **La videollamada con otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
+    `setChatting`). Nadie cruza de oficina: cada una se queda en la suya y lo hablan por la **pantalla de la sala de
+    reuniones**, como una reunión con cámara de los dos lados. Pasa mientras un pedido entre oficinas está abierto
+    (`project.board.requests`): el que otra oficina le hizo a esta (`dir: "in"`) o el que esta le hizo a otra y espera
+    (`dir: "out"`; uno por vez, y el que te piden va primero). Suena unos segundos («{oficina} llama» / «Llamando a…»),
+    y al atender la pantalla muestra al Vos de la otra oficina como por su cámara (`drawCallScreen`: de la cintura para
+    arriba, vestido como lo vistió la persona de esa oficina —el pedido lleva su ropa, `look`—, con el saco del color de
+    su oficina, su nombre abajo, «EN VIVO» y tu cámara chiquita en una esquina). Acá, Vos se para junto a la pantalla y
+    se sientan los que tienen que ver: quien lidera y los roles que el pedido nombra (o, en la que hacés vos, el rol que
+    preguntó). Lo de la otra oficina sale en un globo sobre la pantalla (`visit.say`); lo tuyo, en el de Vos. Los
+    **mensajes de verdad** van en la ventanita de la llamada (`CallChat.tsx`), desde donde la persona escribe
+    (`say` del tablero) o, si se lo piden a ella, responde; cada mensaje nuevo también se ve en su globo (`last`).
+    Respondido, se dicen la respuesta, se despiden y se corta (`endCall`). Si nadie responde en un rato
+    (`VISIT_WAIT_MS`, 2 min) la llamada **se corta sola**: el pedido sigue esperando su respuesta, la charla sigue en la
+    ventanita y no se vuelve a llamar por ese pedido (`visitsGone`). Antes la visita entraba caminando por tu puerta y
+    se sentaba a la mesa: se podía quedar charlando para siempre. La demo trae una llamada (los eventos `office_visit` y
+    `office_visit_done`, que el juego entiende para la demo y las repeticiones).
   El dibujo (`draw.ts`): la alfombra en el piso, la mesa por tramos (los del fondo quedan detrás y los de adelante,
   delante), una silla por asiento (`silla-sala-*`; la de adelante, de espaldas, va después de quien se sienta), los
-  sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la visita (`drawVisit`).
-  Las piezas salen de `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
+  sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la llamada en la pantalla
+  (`drawCallScreen`, sobre la hoja de `pizarra_sala`). Las piezas salen de `oficina_clara.py` (`mesa_sala`,
+  `silla_sala`, `pizarra_sala`).
 - **En la sala no hay rincón de estar**: el **rato libre de Vos es en la cocina**, como el del equipo (`bossLounge`, `pickLounge` en `engine.ts`): entra, se hace un
   café y después pasa a otro lugar cualquiera (un sillón o una mesa, la consola, la heladera, las máquinas), con las
   mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera, también va a la cafetera

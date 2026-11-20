@@ -664,22 +664,42 @@ test("cartas: una skill o una integración en la actividad muestra su carta sobr
   assert.equal(actor(w2, "dev").cardFx ?? null, null);
 });
 
-test("la visita de otra oficina viene vestida como la vistieron allá, y si nadie responde en un rato deja el pedido y se va (sin volver a entrar)", () => {
+test("la videollamada con otra oficina: suena, se ve su Vos en la pantalla de la sala, y si nadie responde en un rato se corta (sin volver a llamar por el mismo pedido)", () => {
   const w = world();
   const look = { body: "a", hair: "corto", topColor: "#112233" };
   setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look });
-  assert.deepEqual(w.visit.look, look);
+  assert.deepEqual(w.visit.look, look, "vestido como lo vistieron allá");
+  assert.equal(w.visit.stage, "ringing");
+  assert.equal(w.visit.dir, "in");
+  assert.ok(w.visit.with.length >= 1, "a la sala va quien lidera");
   until(w, () => w.visit?.stage === "seated");
-  // Nadie respondió: se va sin la respuesta en la mano
+  assert.match(w.visit.say.text, /Te hablo desde PC-A/);
+  // Un mensaje nuevo de la charla: se ve en su globo (lo de la otra oficina, sobre la pantalla; lo tuyo, en tu Vos)
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look, last: { text: "¿Y la fecha?", mine: false } });
+  assert.equal(w.visit.say.text, "¿Y la fecha?");
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look, last: { text: "La vemos hoy", mine: true } });
+  assert.equal(w.boss.say.text, "La vemos hoy");
+  // Nadie respondió: se corta, y el pedido sigue esperando
   until(w, () => w.visit?.stage === "leaving", VISIT_WAIT_MS + 20000);
-  assert.equal(w.visit.carrying, false);
   assert.match(w.visit.say.text, /Les dejo el pedido/);
   until(w, () => w.visit === null);
-  // El mismo pedido, todavía sin responder (la pantalla lo vuelve a poner en cada lectura): no vuelve a entrar
+  assert.ok(w.actors.every((a) => !a.room), "cada uno vuelve a lo suyo");
+  // El mismo pedido, todavía sin responder (la pantalla lo vuelve a poner en cada lectura): no vuelve a llamar
   setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look });
   assert.equal(w.visit, null);
-  // Otro pedido sí
-  setVisit(w, { key: "R-2", from: "PC-A", hue: 200, text: "Otra cosa" });
-  assert.equal(w.visit.key, "R-2");
-  assert.equal(w.visit.look, null, "sin la ropa en el pedido (un opensoma anterior), uno distinto de tu Vos");
+  // Una llamada que hacés vos, y se responde: se dicen la respuesta y se corta
+  setVisit(w, { key: "R-2", from: "PC-B", hue: 100, text: "El contrato", dir: "out" });
+  assert.equal(w.visit.dir, "out");
+  assert.equal(w.visit.look, null);
+  until(w, () => w.visit?.stage === "seated");
+  setVisit(w, null, "Está en docs/api.md");
+  assert.equal(w.visit.stage, "answered");
+  assert.match(w.visit.say.text, /Acá va: Está en docs\/api.md/);
+  until(w, () => w.visit === null);
+  // Te piden algo mientras esperás otra respuesta: la que te piden va primero
+  setVisit(w, { key: "R-3", from: "PC-B", hue: 100, text: "Otra cosa", dir: "out" });
+  setVisit(w, { key: "R-4", from: "PC-A", hue: 200, text: "Urgente", dir: "in" });
+  assert.equal(w.visit.key, "R-4");
+  setVisit(w, { key: "R-3", from: "PC-B", hue: 100, text: "Otra cosa", dir: "out" });
+  assert.equal(w.visit.key, "R-4", "no la pisa la que esperás");
 });

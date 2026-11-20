@@ -26,7 +26,7 @@ export function OfficeRequests({ board, questions, onChanged }: { board: Board; 
   const [text, setText] = useState('');
   const [to, setTo] = useState<string | null>(null);
   const [forQuestion, setForQuestion] = useState<string | null>(null);
-  const [reply, setReply] = useState<{ id: string; mode: 'answer' | 'hold'; text: string; front: string | null } | null>(null);
+  const [reply, setReply] = useState<{ id: string; mode: 'answer' | 'hold' | 'say'; text: string; front: string | null } | null>(null);
 
   const me = board.floor ?? '';
   const requests = board.requests ?? [];
@@ -86,6 +86,13 @@ export function OfficeRequests({ board, questions, onChanged }: { board: Board; 
               </Row>
               <T selectable>{r.text}</T>
               {r.status === 'waiting' && r.hold ? <T kind="muted">{`${r.hold.by.floor ?? 'La otra oficina'} todavía no lo tiene: lo entrega ${r.waitingFor ?? ''}.${r.hold.text ? ` ${r.hold.text}` : ''}`}</T> : null}
+              {/* La charla de la videollamada entre las dos oficinas */}
+              {(r.messages ?? []).map((m, i) => (
+                <View key={`${m.at ?? ''}-${i}`} style={{ gap: 0, marginLeft: m.by.floor === me ? Space.lg : 0, marginRight: m.by.floor === me ? 0 : Space.lg }}>
+                  <T kind="faint">{m.by.floor === me ? 'Vos' : (m.by.floor ?? 'Otra oficina')}</T>
+                  <T selectable>{m.text}</T>
+                </View>
+              ))}
               {r.answer ? (
                 <View style={{ gap: 2 }}>
                   <T kind="faint">{r.answer.auto && r.answer.front ? `Llegó sola al terminar ${r.answer.front}` : r.answer.auto ? `Respondió sola ${r.answer.by.floor ?? 'otra oficina'} (sin una persona)` : `Respondió ${r.answer.by.floor ?? 'otra oficina'}`}</T>
@@ -105,15 +112,15 @@ export function OfficeRequests({ board, questions, onChanged }: { board: Board; 
                       ))}
                     </Row>
                   ) : null}
-                  <Field value={editing.text} onChangeText={(v) => setReply({ ...editing, text: v })} placeholder={editing.mode === 'answer' ? 'La respuesta…' : 'Algo para quien espera (opcional)'} multiline accessibilityLabel={editing.mode === 'answer' ? 'La respuesta' : 'Algo para quien espera'} style={{ minHeight: 64 }} />
+                  <Field value={editing.text} onChangeText={(v) => setReply({ ...editing, text: v })} placeholder={editing.mode === 'answer' ? 'La respuesta…' : editing.mode === 'say' ? 'Un mensaje para la otra oficina…' : 'Algo para quien espera (opcional)'} multiline accessibilityLabel={editing.mode === 'answer' ? 'La respuesta' : editing.mode === 'say' ? 'Mensaje para la otra oficina' : 'Algo para quien espera'} style={{ minHeight: 64 }} />
                   <Row style={{ flexWrap: 'nowrap' }}>
                     <Btn title="Cancelar" variant="secondary" onPress={() => setReply(null)} style={{ flex: 1 }} />
                     <Btn
-                      title={editing.mode === 'answer' ? 'Responder' : 'Dejar en espera'}
+                      title={editing.mode === 'answer' ? 'Responder' : editing.mode === 'say' ? 'Enviar' : 'Dejar en espera'}
                       icon="send"
                       busy={busy}
-                      disabled={editing.mode === 'answer' ? !editing.text.trim() : !editing.front}
-                      onPress={() => void send(editing.mode === 'answer' ? { op: 'answer', request: r.id, text: editing.text } : { op: 'hold', request: r.id, front: editing.front, text: editing.text || null }, () => setReply(null))}
+                      disabled={editing.mode === 'hold' ? !editing.front : !editing.text.trim()}
+                      onPress={() => void send(editing.mode === 'answer' ? { op: 'answer', request: r.id, text: editing.text } : editing.mode === 'say' ? { op: 'say', request: r.id, text: editing.text } : { op: 'hold', request: r.id, front: editing.front, text: editing.text || null }, () => setReply(null))}
                       style={{ flex: 1 }}
                     />
                   </Row>
@@ -121,10 +128,14 @@ export function OfficeRequests({ board, questions, onChanged }: { board: Board; 
               ) : toMe ? (
                 <Row style={{ flexWrap: 'nowrap' }}>
                   {openFronts.length ? <Btn title="Todavía no está" variant="secondary" disabled={busy} onPress={() => setReply({ id: r.id, mode: 'hold', text: '', front: r.waitingFor ?? openFronts[0].id })} style={{ flex: 1 }} /> : null}
+                  <Btn title="Mensaje" variant="secondary" disabled={busy} onPress={() => setReply({ id: r.id, mode: 'say', text: '', front: null })} style={{ flex: 1 }} />
                   <Btn title="Responder" disabled={busy} onPress={() => setReply({ id: r.id, mode: 'answer', text: '', front: null })} style={{ flex: 1 }} />
                 </Row>
               ) : r.from.floor === me && r.status !== 'answered' ? (
-                <Btn title="Retirar el pedido" variant="secondary" disabled={busy} onPress={() => void send({ op: 'cancel', request: r.id }, () => {})} />
+                <Row style={{ flexWrap: 'nowrap' }}>
+                  <Btn title="Mensaje" variant="secondary" disabled={busy} onPress={() => setReply({ id: r.id, mode: 'say', text: '', front: null })} style={{ flex: 1 }} />
+                  <Btn title="Retirar el pedido" variant="secondary" disabled={busy} onPress={() => void send({ op: 'cancel', request: r.id }, () => {})} style={{ flex: 1 }} />
+                </Row>
               ) : null}
             </View>
           );

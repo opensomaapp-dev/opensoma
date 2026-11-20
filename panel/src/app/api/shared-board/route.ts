@@ -48,6 +48,7 @@ const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("notes") }),
   // Pedidos entre oficinas: pedirle algo a otra (atado o no a la consulta que frena a una sesión de esta PC), dejarlo
   // en espera de un frente, responderlo y retirarlo
+  z.object({ op: z.literal("say"), request, text: z.string().trim().min(1, tr("Escribí el mensaje")).max(1000) }),
   z.object({ op: z.literal("ask"), text: z.string().trim().min(3, tr("Escribí qué necesitás de la otra oficina")).max(2000), to: z.string().trim().max(80).nullable().optional(), run: z.string().regex(/^[\w-]{4,64}$/).nullable().optional(), question: z.string().regex(/^[a-z0-9]{10}$/).nullable().optional() }),
   z.object({ op: z.literal("hold"), request, front: id, text: z.string().max(600).nullable().optional() }),
   z.object({ op: z.literal("answer"), request, text: z.string().trim().min(1, tr("Escribí la respuesta")).max(4000), files: z.array(z.string().max(300)).max(20).optional() }),
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
   try {
     const body = schema.parse(await req.json());
     const who = whoFrom(req);
-    if (body.op === "ask" || body.op === "hold" || body.op === "answer" || body.op === "cancel" || body.op === "auto") await officeRequestOp(body, who);
+    if (body.op === "ask" || body.op === "hold" || body.op === "answer" || body.op === "cancel" || body.op === "say" || body.op === "auto") await officeRequestOp(body, who);
     else await sharedBoardOp(body.op, body, who);
     return NextResponse.json(await getSharedBoard(who));
   } catch (err) {

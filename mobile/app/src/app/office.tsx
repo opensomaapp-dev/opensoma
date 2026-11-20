@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { T, tap } from '@/components/ui';
+import { T, tap, Touch } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import type { Board } from '@/lib/floors';
 import { loadOfficeLooks, officeLook } from '@/lib/office-colors';
@@ -65,15 +65,36 @@ export default function Oficina() {
   // edificio. Si Pisos ya leyó las PCs, sale de ahí; si no, se leen una vez
   // Cómo vistió la persona a cada agente: se lee de la PC (se los viste allá)
   const dressed = usePoll(() => api<{ roles?: Record<string, Partial<Look>> }>('GET', '/api/office/looks').catch(() => null), 60_000);
-  // La visita de otra oficina: mientras haya un pedido de otra oficina para esta PC sin responder, su Vos está en la
-  // sala de reuniones (lo mismo que en la PC); al responderse, tu Vos le da la respuesta y se va
+  // La videollamada con otra oficina (lo mismo que en la PC): mientras otra oficina te pide algo, o le pediste algo a
+  // otra, y sigue abierto, se ve en la pantalla de la sala de reuniones; al responderse, se dicen la respuesta y se corta
   const shared = usePoll(() => api<Board>('GET', '/api/shared-board').catch(() => null), 30_000);
   const me = shared.data?.floor ?? '';
-  const pendingVisit = (shared.data?.requests ?? []).find((r) => r.status !== 'answered' && r.from.floor !== me && (!r.to || r.to === me)) ?? null;
-  const lastVisit = useRef('');
-  if (pendingVisit) lastVisit.current = pendingVisit.id;
-  const visitAnswer = pendingVisit ? null : ((shared.data?.requests ?? []).find((r) => r.id === lastVisit.current)?.answer?.text ?? null);
-  const visit = useMemo(() => (pendingVisit ? { key: pendingVisit.id, from: pendingVisit.from.floor ?? 'Otra oficina', text: pendingVisit.text, look: pendingVisit.look ?? null } : null), [pendingVisit?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reqs = shared.data?.requests ?? [];
+  const pendingVisit = reqs.find((r) => r.status === 'open' && r.from.floor !== me && (!r.to || r.to === me)) ?? reqs.find((r) => r.status === 'open' && r.from.floor === me && r.to) ?? null;
+  const callOut = Boolean(pendingVisit && pendingVisit.from.floor === me);
+  const callLast = pendingVisit?.messages?.at(-1) ?? null;
+  // (sin llamada abierta: la respuesta más nueva de un pedido de esta oficina o para ella, que es lo que se dicen al
+  // cortar la que estaba; si no había llamada, no se usa)
+  const visitAnswer = pendingVisit
+    ? null
+    : (reqs
+        .filter((r) => r.answer && (r.from.floor === me || r.to === me || r.answer.by.floor === me))
+        .sort((x, y) => String(y.answer?.at ?? '').localeCompare(String(x.answer?.at ?? '')))[0]?.answer?.text ?? null);
+  const visit = useMemo(
+    () =>
+      pendingVisit
+        ? {
+            key: pendingVisit.id,
+            from: (callOut ? pendingVisit.to : pendingVisit.from.floor) ?? 'Otra oficina',
+            text: pendingVisit.text,
+            look: callOut ? null : (pendingVisit.look ?? null),
+            dir: callOut ? ('out' as const) : ('in' as const),
+            roles: callOut && pendingVisit.role ? [pendingVisit.role] : undefined,
+            last: callLast ? { text: callLast.text, mine: callLast.by.floor === me } : null,
+          }
+        : null,
+    [pendingVisit?.id, callLast?.text], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const [, looksRead] = useState(0);
   const vos = officeLook(link?.pc);
   useEffect(() => {
@@ -395,6 +416,18 @@ export default function Oficina() {
       {snap && realRun && !showNew ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', top: Math.max(insets.top, 6) + 44, left: 0, right: 0, alignItems: 'center', paddingHorizontal: 60 }}>
           <BarraComoSeguir snap={snap} onOpen={() => setHelp(true)} />
+        </View>
+      ) : null}
+
+      {/* La videollamada con otra oficina: la charla (leer y escribir) está en Pisos → Pedidos entre oficinas */}
+      {pendingVisit && !showNew ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(insets.bottom, 8) + 56, left: 0, right: 0, alignItems: 'center' }}>
+          <Touch onPress={() => router.push('/floors')} accessibilityLabel={`Videollamada con ${visit?.from ?? 'otra oficina'}: ver la charla`}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.96)', borderWidth: 1, borderColor: HOLO.line }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#e53935' }} />
+              <T style={{ color: HOLO.text, fontWeight: '600' }}>{`Videollamada con ${visit?.from ?? 'otra oficina'}`}</T>
+            </View>
+          </Touch>
         </View>
       ) : null}
 

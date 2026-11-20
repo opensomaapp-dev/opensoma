@@ -58,7 +58,7 @@ export default function Escena({
   /** El Vos de esta oficina cuando el proyecto está en varias PCs: el color de su traje y su cartel (los mismos que en el edificio). */
   vos?: VosLook | null;
   /** La visita de otra oficina (un pedido para esta PC sin responder), o `null` si no hay; sin decirlo (la demo), no se toca. Y con qué se le respondió. */
-  visit?: { key: string; from: string; text?: string | null; look?: Record<string, string | null> | null } | null;
+  visit?: { key: string; from: string; text?: string | null; look?: Record<string, string | null> | null; dir?: 'in' | 'out'; roles?: string[]; last?: { text: string; mine: boolean } | null } | null;
   visitAnswer?: string | null;
   /** Cómo vistió la persona a cada rol. */
   looks?: Record<string, Partial<Look>> | null;
