@@ -1831,7 +1831,20 @@ export type Visit = {
   talk?: number;
   /** El último mensaje de la charla que ya se mostró (para mostrar solo los nuevos). */
   heard?: string;
+  /** El pedido entero y la charla de la llamada (`mine`: lo dijo esta oficina), para la ventanita de la demo. */
+  askFull?: string;
+  chat?: { text: string; mine: boolean }[];
 };
+
+/**
+ * Un mensaje en la llamada que está en curso (`mine`: lo dice esta oficina): se ve en su globo y queda en la charla.
+ * En una sesión de verdad los mensajes llegan con el tablero (`setVisit` con `last`); esto es para la demo.
+ */
+export function sayInCall(world: OfficeWorld, text: string, mine: boolean) {
+  const v = world.visit;
+  if (!v || v.stage === "leaving" || !text.trim()) return;
+  setVisit(world, { key: v.key, from: v.from, hue: v.hue, dir: v.dir, look: v.look ?? null, last: { text: text.trim(), mine } });
+}
 
 /** Cuánto suena antes de que atiendan, y cuánto se despiden al cortar. */
 const RING_MS = 2600;
@@ -1873,6 +1886,7 @@ export function setVisit(
     const last = v.last ?? null;
     if (last && last.text !== now.heard) {
       now.heard = last.text;
+      now.chat = [...(now.chat ?? []), { text: last.text, mine: last.mine }].slice(-40);
       const text = short(firstLine(last.text) ?? "", 60);
       if (last.mine) world.boss.say = { text, until: world.t + 5200, tone: "info" };
       else now.say = { text, until: world.t + 5200, tone: "info" };
@@ -1886,7 +1900,7 @@ export function setVisit(
   if (now && now.stage !== "leaving" && now.dir === "in" && v.dir === "out") return;
   if (now && now.stage !== "leaving") endCall(world, false);
   const dir = v.dir ?? "in";
-  const call: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, look: v.look ?? null, dir, with: [], stage: "ringing", since: world.t, heard: v.last?.text };
+  const call: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, look: v.look ?? null, dir, with: [], stage: "ringing", since: world.t, heard: v.last?.text, askFull: v.text ?? "", chat: v.last ? [{ text: v.last.text, mine: v.last.mine }] : [] };
   world.visit = call;
   call.asks = v.text ? short(firstLine(v.text) ?? "", 60) : "";
   // A la sala van los que tienen que ver: los roles que se indican o, si no, los que el pedido nombra en su texto
@@ -2520,6 +2534,12 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       }
       break;
     }
+    case "office_visit_msg": {
+      // Un mensaje de la charla de la videollamada (para la demo y las repeticiones)
+      const v = world.visit;
+      if (!instant && v && v.key === (str(ev.id) ?? "visita")) sayInCall(world, str(ev.text) ?? "", ev.mine === true);
+      break;
+    }
     case "office_visit":
     case "office_visit_done": {
       // Otra oficina vino a pedir algo (y cuando se le respondió): su Vos entra por tu puerta y se arma la reunión en
@@ -2527,10 +2547,10 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       // son para la demo y las repeticiones
       const from = str(ev.from) ?? L`otra oficina`;
       if (ev.type === "office_visit") {
-        log(world, ev, L`${from} vino a pedir: ${short(str(ev.text) ?? "", 90)}`, "warn");
-        if (!instant) setVisit(world, { key: str(ev.id) ?? "visita", from, hue: typeof ev.hue === "number" ? ev.hue : 0, roles: Array.isArray(ev.roles) ? ev.roles.map(String) : undefined, text: str(ev.text) });
+        log(world, ev, ev.dir === "out" ? L`Le pediste a ${from}: ${short(str(ev.text) ?? "", 90)}` : L`${from} vino a pedir: ${short(str(ev.text) ?? "", 90)}`, "warn");
+        if (!instant) setVisit(world, { key: str(ev.id) ?? "visita", from, hue: typeof ev.hue === "number" ? ev.hue : 0, roles: Array.isArray(ev.roles) ? ev.roles.map(String) : undefined, text: str(ev.text), dir: ev.dir === "out" ? "out" : "in" });
       } else {
-        log(world, ev, L`Se le respondió a ${from}: ${short(str(ev.text) ?? "", 90)}`, "ok");
+        log(world, ev, world.visit?.dir === "out" ? L`${from} te respondió: ${short(str(ev.text) ?? "", 90)}` : L`Se le respondió a ${from}: ${short(str(ev.text) ?? "", 90)}`, "ok");
         if (!instant) setVisit(world, null, str(ev.text));
       }
       break;
@@ -4001,6 +4021,8 @@ const EN: Record<string, string> = {
   retrabajo: "rework",
   "Informe final · tocá para leer": "Final report · tap to read",
   "Espera tu aprobación": "Waiting for your approval",
+  "Le pediste a {}: {}": "You asked {}: {}",
+  "{} te respondió: {}": "{} answered you: {}",
   "¡Gracias! Seguimos con esto": "Thanks! We'll carry on with this",
   "¡Hola! Te hablo desde {}": "Hi! Calling you from {}",
   "Necesitamos algo de ustedes": "We need something from you",

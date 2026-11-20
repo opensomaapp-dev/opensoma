@@ -147,9 +147,11 @@ export function demoRun(start = Date.parse("2026-01-01T10:00:00Z")): { run: Offi
   ev(5, { type: "activity", step: s1, role: "dev-backend", task: "TASK-1", kind: "tool", text: "Suma el país de emisión" });
   ev(2, { type: "activity", step: s1, role: "dev-backend", task: "TASK-1", kind: "tool", text: "Edita src/clientes/tipos.ts" });
   ev(3, { type: "activity", step: s1, role: "dev-backend", task: "TASK-1", kind: "tool", text: "Lee src/clientes/repositorio.ts" });
-  // Otra oficina viene a pedir algo: su Vos entra por tu puerta, se sienta en la sala de reuniones y el tuyo arma la
-  // reunión con quien lidera; más abajo se le responde y se va con la respuesta
+  // Otra oficina te pide algo: te llama por la pantalla de la sala de reuniones (videollamada), tu Vos atiende con quien
+  // lidera y charlan por la ventanita; más abajo se le responde y se corta
   ev(3, { type: "office_visit", id: "v1", from: "Frontend", text: "¿Qué contesta el alta si el documento ya existe?" });
+  ev(9, { type: "office_visit_msg", id: "v1", text: "Es para mostrar el error en el formulario de alta", mine: false });
+  ev(6, { type: "office_visit_msg", id: "v1", text: "Lo vemos con el backend y te digo", mine: true });
   // Sin cupo: el frontend sigue con otra herramienta
   ev(5, { type: "tool_limit", tool: "cursor", role: "dev-frontend", task: "TASK-2", until: "", message: "Sin cupo", next: "claude-code" });
   ev(1, { type: "step_finished", step: s2, role: "dev-frontend", task: "TASK-2", ok: false, cut: true });
@@ -175,8 +177,9 @@ export function demoRun(start = Date.parse("2026-01-01T10:00:00Z")): { run: Offi
   ev(1, { type: "tool_rescue", role: "dev-backend", task: "TASK-1", reason: "sin cupo", tools: ["claude-code"], next: "claude-code", model: null });
   ev(1, { type: "step_finished", step: r1, role: "dev-backend", task: "TASK-1", ok: false, cut: true });
   work("dev-backend", "claude-code", "TASK-1", ["Valida el país de emisión"]);
-  // (se le responde a la otra oficina: tu Vos le lleva la respuesta y la visita se va)
-  ev(1, { type: "office_visit_done", id: "v1", from: "Frontend", text: "Un 409 con el id del cliente que ya está" });
+  // (se le responde a la otra oficina: se lo dicen por la pantalla, se despiden y se corta)
+  ev(1, { type: "office_visit_msg", id: "v1", text: "¿Lo tienen? Lo necesitamos hoy", mine: false });
+  ev(5, { type: "office_visit_done", id: "v1", from: "Frontend", text: "Un 409 con el id del cliente que ya está" });
   work("revisor", "kiro", "TASK-3", ["Revisa la validación de pasaportes"]);
   work("revisor", "kiro", "TASK-1", ["Vuelve a revisar TASK-1"]);
   // F13 + F8: al integrar (en el rack) la verificación falla y el dron trae la devolución
@@ -189,6 +192,11 @@ export function demoRun(start = Date.parse("2026-01-01T10:00:00Z")): { run: Offi
   // F9: arbitraje (el revisor y el backend no se ponen de acuerdo): decide el líder en la mesa
   ev(2, { type: "question", from: "opensoma", to: "lider", task: "TASK-1", text: "revisor y dev-backend no se ponen de acuerdo en TASK-1: ¿qué hace falta para cerrarla?" });
   ev(6, { type: "answer", from: "lider", to: "dev-backend", task: "TASK-1", text: "Alcanza con rechazar los vencidos; el resto va como mejora" });
+  // Y una que hace tu oficina: el frontend le pide algo a Diseño y espera su respuesta por videollamada
+  ev(2, { type: "office_visit", id: "v2", from: "Diseño", hue: 300, dir: "out", roles: ["dev-frontend"], text: "¿Tienen el ícono de pasaporte para el formulario?" });
+  ev(8, { type: "office_visit_msg", id: "v2", text: "¿En SVG o PNG?", mine: false });
+  ev(5, { type: "office_visit_msg", id: "v2", text: "SVG, de 24 px", mine: true });
+  ev(7, { type: "office_visit_done", id: "v2", from: "Diseño", text: "Está en assets/iconos/pasaporte.svg" });
   // F21: tomás el control del paso del backend un rato
   const r2 = ++n;
   ev(3, { type: "step_started", step: r2, role: "dev-backend", tool: "claude-code", task: "TASK-1", label: "TASK-1" });

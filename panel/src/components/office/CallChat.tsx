@@ -20,10 +20,21 @@ import { HOLO, HOLO_BOX } from "./holo";
 const clock = (iso: string | null) => (iso ? new Intl.DateTimeFormat(intlLocale(), { timeStyle: "short" }).format(new Date(iso)) : "");
 const field = "w-full rounded border border-line-strong bg-surface px-2 py-1.5 text-ui text-ink";
 
-export function CallChat({ request, me, onClose }: { request: OfficeRequest; me: string; onClose: () => void }) {
+export function CallChat({
+  request,
+  me,
+  onClose,
+  demo,
+}: {
+  request: OfficeRequest;
+  me: string;
+  onClose: () => void;
+  /** En la demo: lo que escribís queda en la llamada del juego (no va a ningún tablero). */
+  demo?: { send: (text: string, answer: boolean) => void };
+}) {
   const queryClient = useQueryClient();
   // Mientras dura la llamada, el tablero se lee más seguido (así llega lo que te dicen)
-  useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 10_000 });
+  useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 10_000, enabled: !demo });
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const incoming = request.from.floor !== me;
@@ -36,6 +47,11 @@ export function CallChat({ request, me, onClose }: { request: OfficeRequest; me:
   }, [messages.length]);
 
   async function send(op: "say" | "answer") {
+    if (demo) {
+      demo.send(text, op === "answer");
+      setText("");
+      return;
+    }
     setBusy(true);
     try {
       queryClient.setQueryData(["pisos", "tablero"], await call({ op, request: request.id, text }));
