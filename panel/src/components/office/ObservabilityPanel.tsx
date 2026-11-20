@@ -183,7 +183,7 @@ function Tareas({ world, stats, onOpenTask }: { world: OfficeWorld; stats: Offic
         ) : (
           <Table head={[tr("Tarea"), tr("Tokens"), tr("Tiempo"), tr("Pasos"), tr("Retrabajo"), tr("Errores"), tr("Estado")]}>
             {stats.tasks.map((t) => (
-              <tr key={t.task} className="cursor-pointer hover:bg-[rgba(47, 111, 237,0.08)]" onClick={() => onOpenTask(t.task)}>
+              <tr key={t.task} className="cursor-pointer hover:bg-[rgba(47,111,237,0.08)]" onClick={() => onOpenTask(t.task)}>
                 <td>
                   <span className="font-mono text-[11px]" style={{ color: "#1d74d6" }}>
                     {t.task}
@@ -299,7 +299,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
     <div className="oficina-holo-scroll max-h-80 overflow-auto rounded-md" style={HOLO_BOX}>
-      <table className="w-full text-left text-ui [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-2 [&_tr]:border-t [&_tr]:border-[rgba(47, 111, 237,0.1)]">
+      <table className="w-full text-left text-ui [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-2 [&_tr]:border-t [&_tr]:border-[rgba(47,111,237,0.1)]">
         <thead className="sticky top-0" style={{ background: "rgba(255, 255, 255, 0.95)" }}>
           <tr className="!border-t-0">
             {head.map((h) => (

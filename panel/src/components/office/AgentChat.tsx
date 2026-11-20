@@ -365,7 +365,7 @@ export function ChatAgente({
                 setError(null);
               }}
               title={tr("Empezar otro chat con este agente")}
-              className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] hover:bg-[rgba(47, 111, 237,0.12)]"
+              className="inline-flex h-7 items-center gap-1 rounded px-2 text-[11px] hover:bg-[rgba(47,111,237,0.12)]"
               style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}` }}
             >
               <Plus size={12} aria-hidden /> {tr("Nuevo")}
@@ -376,7 +376,7 @@ export function ChatAgente({
             onClick={onMinimize}
             aria-label={tr("Minimizar el chat")}
             title={tr("Minimizar")}
-            className="rounded p-1 hover:bg-[rgba(47, 111, 237,0.12)]"
+            className="rounded p-1 hover:bg-[rgba(47,111,237,0.12)]"
             style={{ color: HOLO.text }}
           >
             <Minus size={16} aria-hidden />
@@ -386,7 +386,7 @@ export function ChatAgente({
             onClick={onClose}
             aria-label={tr("Cerrar el chat")}
             title={tr("Cerrar")}
-            className="rounded p-1 hover:bg-[rgba(47, 111, 237,0.12)]"
+            className="rounded p-1 hover:bg-[rgba(47,111,237,0.12)]"
             style={{ color: HOLO.text }}
           >
             <X size={16} aria-hidden />
@@ -595,7 +595,7 @@ export function ChatAgente({
                     type="button"
                     onClick={() => void send(r.text)}
                     title={r.text}
-                    className="oficina-holo-item rounded-full px-2.5 py-1 text-[11px] hover:bg-[rgba(47, 111, 237,0.16)]"
+                    className="oficina-holo-item rounded-full px-2.5 py-1 text-[11px] hover:bg-[rgba(47,111,237,0.16)]"
                     style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}`, background: "rgba(47, 111, 237,0.05)" }}
                   >
                     {r.label}
@@ -644,7 +644,7 @@ export function ChatAgente({
                         ? tr("Dejá escrito tu mensaje: lo mandás cuando {role} termine", { role })
                         : tr("Escribile a {role}…", { role })
                 }
-                className="oficina-holo-scroll min-h-[44px] flex-1 resize-none rounded-md bg-transparent px-3 py-2 text-ui outline-none placeholder:text-[rgba(72, 88, 120,0.45)] focus:shadow-[0_0_14px_rgba(47, 111, 237,.3)] disabled:opacity-50"
+                className="oficina-holo-scroll min-h-[44px] flex-1 resize-none rounded-md bg-transparent px-3 py-2 text-ui outline-none placeholder:text-[rgba(72,88,120,0.45)] focus:shadow-[0_0_14px_rgba(47, 111, 237,.3)] disabled:opacity-50"
                 style={{ color: HOLO.text, border: `1px solid ${HOLO.line}` }}
               />
               <button
@@ -736,7 +736,7 @@ function GloboRespuesta({
           <span className="min-w-0 flex-1 truncate text-[11px] font-semibold" style={{ color: "#166534" }}>
             {tr("{role} te respondió", { role })}
           </span>
-          <button type="button" onClick={onDismiss} aria-label={tr("Cerrar")} title={tr("Cerrar")} className="rounded p-0.5 hover:bg-[rgba(22, 163, 74,0.15)]" style={{ color: HOLO.text }}>
+          <button type="button" onClick={onDismiss} aria-label={tr("Cerrar")} title={tr("Cerrar")} className="rounded p-0.5 hover:bg-[rgba(22,163,74,0.15)]" style={{ color: HOLO.text }}>
             <X size={12} aria-hidden />
           </button>
         </div>
@@ -744,7 +744,7 @@ function GloboRespuesta({
         <button
           type="button"
           onClick={onOpen}
-          className="mt-2 inline-flex h-6 items-center rounded px-2 text-[11px] font-medium hover:bg-[rgba(22, 163, 74,0.2)]"
+          className="mt-2 inline-flex h-6 items-center rounded px-2 text-[11px] font-medium hover:bg-[rgba(22,163,74,0.2)]"
           style={{ border: "1px solid rgba(22, 163, 74,0.6)", color: "#166534" }}
         >
           {tr("Ver completo")}

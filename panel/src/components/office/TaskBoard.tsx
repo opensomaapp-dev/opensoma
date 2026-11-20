@@ -148,14 +148,14 @@ export function TableroTareas({
               <button
                 type="button"
                 onClick={() => setPicked(null)}
-                className="mx-6 mt-4 inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-meta hover:bg-[rgba(47, 111, 237,0.12)]"
+                className="mx-6 mt-4 inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-meta hover:bg-[rgba(47,111,237,0.12)]"
                 style={{ color: HOLO.text, border: `1px solid ${HOLO.soft}` }}
               >
                 <ArrowLeft size={13} aria-hidden /> {zoneLabel ? tr("Volver al tablero") : tr("Volver al pizarrón")}
               </button>
               <Workers world={world} id={picked} onLocate={onLocate ? (role) => onLocate(role, picked) : null} />
               {runId ? (
-                <div className="[&_section]:!bg-[rgba(47, 111, 237,0.04)] [&_section]:!border-[rgba(47, 111, 237,0.18)]">
+                <div className="[&_section]:!bg-[rgba(47,111,237,0.04)] [&_section]:!border-[rgba(47,111,237,0.18)]">
                   <TaskDetailView
                     runId={runId}
                     taskId={picked}
@@ -213,7 +213,7 @@ function Column({ world, column, ids, onPick }: { world: OfficeWorld; column: (t
               key={id}
               type="button"
               onClick={() => onPick(id)}
-              className="oficina-holo-item flex flex-col gap-1 rounded-md px-3 py-2 text-left transition-colors hover:bg-[rgba(47, 111, 237,0.1)]"
+              className="oficina-holo-item flex flex-col gap-1 rounded-md px-3 py-2 text-left transition-colors hover:bg-[rgba(47,111,237,0.1)]"
               style={{ animationDelay: `${Math.min(i, 12) * 35}ms`, border: `1px solid ${color}44`, boxShadow: `inset 3px 0 0 ${color}` }}
             >
               <span className="flex items-center gap-1.5 font-mono text-[11px]" style={{ color }}>

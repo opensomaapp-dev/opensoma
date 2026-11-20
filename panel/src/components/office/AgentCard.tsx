@@ -253,7 +253,7 @@ function Ficha({
                   type="button"
                   onClick={() => onOpenTask(id)}
                   title={world.taskInfo[id]?.title ?? id}
-                  className="max-w-[260px] truncate rounded-md px-2.5 py-1 text-left text-meta hover:bg-[rgba(47, 111, 237,0.1)]"
+                  className="max-w-[260px] truncate rounded-md px-2.5 py-1 text-left text-meta hover:bg-[rgba(47,111,237,0.1)]"
                   style={{ border: `1px solid ${c}55`, boxShadow: `inset 3px 0 0 ${c}` }}
                 >
                   <span className="font-mono" style={{ color: c }}>
