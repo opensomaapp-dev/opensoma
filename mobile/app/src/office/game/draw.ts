@@ -1057,8 +1057,7 @@ export function drawOffice(
     room.seats.forEach((s, i) => {
       const p = iso(s.x, s.y);
       const name = `silla-sala-${colors[i % 3]}${s.side === "near" ? "-atras" : ""}`;
-      // (en la videollamada, la silla de Vos se gira hacia la pantalla, como él: espejada)
-      items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y, i === 1 && onCall(world))) });
+      items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
     });
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
@@ -2413,25 +2412,24 @@ function drawBoss(ctx: Ctx, world: OfficeWorld, v: Pt, t: number, suit: number |
   // En la sala de reuniones, en la cabecera, junto a la pantalla: habla moviendo las manos, mirando hacia la mesa
   // (espejado: el dibujo mira abajo a la izquierda y la mesa le queda abajo a la derecha)
   else if (light.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: true };
-  // En la videollamada: sentado a la mesa, de espaldas a nosotros y girado hacia la pantalla (espejado: mira arriba a la
-  // izquierda), con su notebook abierta adelante; al hablar se mueve un poco
+  // En la videollamada: sentado a la mesa como en un escritorio (la misma pose de los que trabajan: casi de espaldas,
+  // de frente a la mesa), mirando su notebook y tecleando; la pantalla de la llamada le queda a un costado. Teclea más
+  // rápido cuando escribe (cuando sale lo que dice)
   const call = !b.path.length && onCall(world) && Math.hypot(b.x - callSeat(world).x, b.y - callSeat(world).y) < 0.2;
-  let lift = 0;
   if (call) {
-    const talking = Boolean(b.say && b.say.until > world.t);
-    f = { row: 2, col: talking ? Math.floor(t / 300) % 4 : Math.floor(t / 900) % 4, flip: true };
-    lift = talking ? Math.abs(Math.sin(t / 160)) * 0.6 : 0;
+    const typing = Boolean(b.say && b.say.until > world.t);
+    f = { row: 2, col: Math.floor(t / (typing ? 160 : 520)) % 4, flip: false };
     drawCallLaptop(ctx, world, t);
   }
-  person(ctx, light, vosLook(suit), f, p.x, p.y - lift);
+  person(ctx, light, vosLook(suit), f, p.x, p.y);
   if (b.carrying) heldFolder(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.x : HOLD.x) : 9), p.y - (f.row === 5 ? HOLD.y : 22), b.carrying, t);
 }
 
 /** La notebook de Vos en la videollamada: abierta sobre la mesa, adelante de su silla, con la pantalla encendida. */
 function drawCallLaptop(ctx: Ctx, world: OfficeWorld, t: number) {
   const s = callSeat(world);
-  // (sobre la mesa: un poco hacia el fondo de su silla y a la altura de la tabla)
-  const o = iso(s.x - 0.05, s.y - 0.62);
+  // (sobre la mesa, justo adelante de su silla, a la altura de la tabla: la pantalla le queda de frente)
+  const o = iso(s.x, s.y - 0.72);
   const top = 15;
   const at = (dx: number, dy: number, z: number) => ({ x: o.x + (dx - dy) * 16, y: o.y + (dx + dy) * 8 - z * 19.6 - top });
   const quad = (pts: { x: number; y: number }[], fill: string, stroke?: string) => {
@@ -3350,7 +3348,9 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
   }
   // Lo que dice Vos (en la reunión con la visita)
   if (world.boss.say && world.boss.say.until > world.t && !compact && bossVisible(world)) {
-    const q = at(iso(world.boss.x, world.boss.y), -58);
+    // (sentado en la videollamada, más abajo: sobre su cabeza, no sobre la pantalla de al lado)
+    const seated = onCall(world) && !world.boss.path.length && Math.hypot(world.boss.x - callSeat(world).x, world.boss.y - callSeat(world).y) < 0.2;
+    const q = at(iso(world.boss.x, world.boss.y), seated ? -42 : -58);
     pill(ctx, world.boss.say.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[world.boss.say.tone]);
   }
   // Sin nombres en el piso: quién es cada uno se ve tocándolo (la ficha)
