@@ -257,10 +257,34 @@ It needs FUSE: on Ubuntu 22.04 `sudo apt install libfuse2`; on 24.04 `sudo apt i
    left unencrypted, `libsecret-tools` is missing).
 5. A short session starts and finishes.
 
+**To work on several PCs: the repository account in git.** The project board, the shared memory and the sessions
+that move from one PC to another are stored in the project's remote repository, and for that git has to be able to
+**push** with your account without asking. On Windows Git's credential manager takes care of it; Ubuntu does not ship
+one, and without it opensoma warns "this PC can read the remote repository but git has no saved account allowed to
+push". With GitHub, once on that PC:
+
+```bash
+sudo apt install -y gh
+```
+
+```bash
+gh auth login
+```
+
+(choose GitHub.com, HTTPS and sign in with the browser) and then, so git uses that session:
+
+```bash
+gh auth setup-git
+```
+
+With another server (GitLab, Bitbucket, a company one), the same with its tool or an SSH key. To check it, `git push`
+from the project folder has to work without asking for a user.
+
 ## 7. Common problems
 
 | What happens | What to do |
 |----------|-----------|
+| «No se pudo guardar en el tablero del proyecto … could not read Username … terminal prompts disabled» (or "git has no saved account allowed to push") when taking or creating a task | git does not have your repository account saved on that PC: section 6, "To work on several PCs" |
 | Compiling `node-pty` fails | The build tools are missing: `sudo apt install -y build-essential python3` and build again |
 | The `.AppImage` is built but the `.deb` fails with `Please specify project homepage` | `"homepage"` is missing in `desktop/package.json` (versions before 11/10/2026). It is already added: update the copy (section 1.1, step 3) and build again |
 | `Falta compilar el panel en panel/.next…` (the panel has to be built) | Step 5.1 |

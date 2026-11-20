@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BOARD_REF, claimSharedTask, clearSharedNotes, createSharedTask, editSharedTask, finishSharedTask, moveSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, reportSharedTask, markIntegrated, setProjectDeadline, setOfficeBudget, boardCosts, remainingBudget, sharedBoard, sharedBoardHistory, withProgram } from "../src/board/shared.mjs";
+import { hostOf } from "../src/board/shared-ref.mjs";
 
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
@@ -389,4 +390,26 @@ test("la marcha del proyecto: el registro de lo que pasó, los tiempos de cada f
   } finally {
     clean(base);
   }
+});
+
+test("si esta PC lee el remoto pero git no tiene cuenta para subir, el error dice qué falta (no solo el de git)", () => {
+  const { base, remote, a } = twoOffices();
+  try {
+    // El remoto rechaza la subida como lo hace git sin credenciales guardadas (Linux sin administrador de credenciales)
+    writeFileSync(join(remote, "hooks", "pre-receive"), "#!/bin/sh\necho \"fatal: could not read Username for 'https://github.com': terminal prompts disabled\" >&2\nexit 1\n", { mode: 0o755 });
+    assert.throws(() => createSharedTask(a, { title: "Backend", by: A }), (err) => {
+      assert.match(err.message, /puede leer el repositorio remoto .* git no tiene guardada una cuenta con permiso para subir/);
+      assert.match(err.message, /could not read Username/, "el error de git queda abajo");
+      return true;
+    });
+  } finally {
+    clean(base);
+  }
+});
+
+test("el servidor de una dirección de git, sin usuario ni clave", () => {
+  assert.equal(hostOf("https://github.com/empresa/app.git"), "github.com");
+  assert.equal(hostOf("https://ana:secreto@gitlab.empresa.test/app.git"), "gitlab.empresa.test");
+  assert.equal(hostOf("git@github.com:empresa/app.git"), "github.com");
+  assert.equal(hostOf("ssh://git@bitbucket.org:22/empresa/app.git"), "bitbucket.org");
 });
