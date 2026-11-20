@@ -1057,7 +1057,8 @@ export function drawOffice(
     room.seats.forEach((s, i) => {
       const p = iso(s.x, s.y);
       const name = `silla-sala-${colors[i % 3]}${s.side === "near" ? "-atras" : ""}`;
-      items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y)) });
+      // (en la videollamada, la silla de Vos se gira hacia la pantalla, como él: espejada)
+      items.push({ depth: UP + s.x + s.y + (s.side === "near" ? 0.03 : -0.03), draw: () => (softShadow(ctx, p.x, p.y + 1, 9, 4.5, 0.1), void lightPiece(ctx, light, name, p.x, p.y, i === 1 && onCall(world))) });
     });
   }
   // Vos: cuando hace algo (entra, deja la orden, responde, festeja) o cuando el equipo te necesita (F1, F10, F16…)
