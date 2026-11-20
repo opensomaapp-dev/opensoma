@@ -7,8 +7,8 @@ import { C, G, Radius, Space, toolInfo } from '@/constants/theme';
 import { TOOL_CATALOG } from '@/constants/tool-catalog';
 import { Appear, Badge, Btn, Card, LiveDot, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, ago, plain, tap } from '@/components/ui';
 import { HBar, Legend, Metric, Segmented, Spark, SplitBar, StackedBars, compact, creditText, duration, int, shortDay, type Series } from '@/components/charts';
-import { pcLabel, pcStatus } from '@/lib/api';
-import { PcChip, PcPicker } from '@/components/pc-picker';
+import { pcStatus } from '@/lib/api';
+import { PcPicker, PcSwitcher } from '@/components/pc-picker';
 import { useSession } from '@/lib/session';
 import { usePoll } from '@/lib/use-poll';
 import {
@@ -119,13 +119,7 @@ export default function Inicio() {
         <View style={{ gap: 6, marginBottom: Space.xs }}>
           <T kind="kicker">{greeting()}</T>
           <T kind="hero">opensoma</T>
-          <Row style={{ gap: 6 }}>
-            {offline ? <Ionicons name="cloud-offline" size={14} color={C.danger} /> : <LiveDot color={pc.data ? C.ok : C.faint} size={6} />}
-            <T kind="muted" numberOfLines={1} style={{ flex: 1 }}>
-              {offline ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma` : `${pcLabel(pc.data?.pc ?? link?.pcNombre ?? 'Tu PC', pc.data?.equipo)} · todos los proyectos`}
-            </T>
-            <PcChip count={links.length} onPress={() => setPickingPc(true)} />
-          </Row>
+          <PcSwitcher onManage={() => setPickingPc(true)} />
         </View>
       </Appear>
 
@@ -136,6 +130,26 @@ export default function Inicio() {
           <Btn title="Cambiar de PC" variant="secondary" icon="swap-horizontal" onPress={() => setPickingPc(true)} />
         </Card>
       ) : null}
+
+      {/* El juego, a un toque: con varias PCs, el edificio (cada oficina es un piso; tocás una y entrás); con una, su oficina */}
+      <Touch onPress={() => router.push(links.length > 1 ? '/building' : '/office')} accessibilityLabel={links.length > 1 ? 'Entrar al edificio' : 'Entrar a la oficina'}>
+        <LinearGradient colors={['#3b2fa8', '#155e75']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: Radius.lg, padding: Space.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
+          <Row style={{ flexWrap: 'nowrap', gap: Space.md }}>
+            <View style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}>
+              <Ionicons name="business" size={24} color="#fff" />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T style={{ fontWeight: '800', fontSize: 17, color: '#fff' }} numberOfLines={1}>
+                {links.length > 1 ? 'Entrar al edificio' : 'Entrar a la oficina'}
+              </T>
+              <T style={{ fontSize: 13, color: 'rgba(255,255,255,0.78)' }} numberOfLines={2}>
+                {links.length > 1 ? `Las oficinas de tus ${links.length} PCs, una por piso. Tocá una para entrar y ver a su equipo trabajar.` : 'Mirá a tu equipo trabajar, como en un juego.'}
+              </T>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#fff" />
+          </Row>
+        </LinearGradient>
+      </Touch>
 
       {/* Sesiones del proyecto que mirás */}
       <Touch onPress={() => router.push('/sessions')} accessibilityLabel={`Ver las sesiones de ${currentName}`}>

@@ -10,6 +10,7 @@ import { loadOfficeLooks, officeLook } from '@/lib/office-colors';
 import type { Look } from '@/office/game/people';
 import { usePoll } from '@/lib/use-poll';
 import Escena from '@/office/scene';
+import { DOM_WEBVIEW } from '@/office/available';
 import { HOLO, HoloBox, HoloModal, HoloText, TONE_COLOR } from '@/office/holo';
 import { Tablero, hour } from '@/office/board';
 import { Ficha, toolOf } from '@/office/card';
@@ -290,7 +291,7 @@ export default function Oficina() {
           }}
           pad={{ top: Math.max(insets.top, 6) + 46, right: Math.max(insets.right, 8), bottom: Math.max(insets.bottom, 8), left: Math.max(insets.left, 8) }}
           locate={locate}
-          dom={{ scrollEnabled: false, bounces: false, overScrollMode: 'never', style: { flex: 1, backgroundColor: '#0b1220' }, containerStyle: { flex: 1 } }}
+          dom={{ ...DOM_WEBVIEW, scrollEnabled: false, bounces: false, overScrollMode: 'never', style: { flex: 1, backgroundColor: '#0b1220' }, containerStyle: { flex: 1 } }}
         />
       </View>
 

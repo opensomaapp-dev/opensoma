@@ -4,10 +4,10 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
-import { Appear, Btn, Card, Empty, ErrorBox, LiveDot, Progress, Row, Screen, SectionTitle, Skeleton, Stat, StatusBadge, T, Touch, ago, plain, statusTone, toneColor } from '@/components/ui';
-import { pcLabel, pcStatus } from '@/lib/api';
+import { Appear, Btn, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, Stat, StatusBadge, T, Touch, ago, plain, statusTone, toneColor } from '@/components/ui';
+import { pcStatus } from '@/lib/api';
 import { ProjectPicker } from '@/components/project-picker';
-import { PcChip, PcPicker } from '@/components/pc-picker';
+import { PcPicker, PcSwitcher } from '@/components/pc-picker';
 import { useSession } from '@/lib/session';
 import { usePoll } from '@/lib/use-poll';
 import type { PersonQuestion, RunSummary } from '@/lib/types';
@@ -22,7 +22,7 @@ const greeting = () => {
  * ahora es el tablero de todos los proyectos (como el de opensoma) y abre esta pantalla al tocar un proyecto.
  */
 export default function Sesiones() {
-  const { api, link, links, project } = useSession();
+  const { api, link, project } = useSession();
   const [picking, setPicking] = useState(false);
   const [pickingPc, setPickingPc] = useState(false);
   const pc = usePoll(() => pcStatus(link!), 30_000);
@@ -59,15 +59,7 @@ export default function Sesiones() {
               </View>
             </Row>
           </Touch>
-          <Row style={{ gap: 6 }}>
-            {offline ? <Ionicons name="cloud-offline" size={14} color={C.danger} /> : <LiveDot color={pc.data ? C.ok : C.faint} size={6} />}
-            <T kind="muted" numberOfLines={1} style={{ flex: 1 }}>
-              {offline
-                ? `${pc.data?.pc ?? 'Tu PC'} está desconectada · abrí opensoma`
-                : `${pcLabel(pc.data?.pc ?? link?.pcNombre ?? 'Tu PC', pc.data?.equipo)} · ${project ? 'proyecto elegido' : 'el abierto en opensoma'}`}
-            </T>
-            <PcChip count={links.length} onPress={() => setPickingPc(true)} />
-          </Row>
+          <PcSwitcher onManage={() => setPickingPc(true)} />
         </View>
       </Appear>
 

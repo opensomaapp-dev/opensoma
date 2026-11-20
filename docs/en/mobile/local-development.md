@@ -315,9 +315,9 @@ The account is only for testing: it lives in the local bridge and has nothing to
 | New order | App → **Nueva** (New, center button) | A session is created in opensoma, with specification, team and which session it starts from if you choose them. **Watch out: it puts the agents to work for real and spends usage of your plans** |
 | Team and tools | App → **Más** (More) | The project's team and whether any tool ran out of usage |
 | Architect | App → **Más → Armar el equipo con IA** (Build the team with AI) | List of proposals; a new proposal puts the architect to work (it spends usage) |
-| Link another PC | App → **PCs** (next to the PC's name) → **Vincular otra PC** (Link another PC) | It is added to the list; the ones that were already there stay linked and send notices |
-| Switch PC | App → **PCs** → choose one | It switches to watching that PC without linking again |
-| Unlink | App → **Más → Desvincular** (Unlink; the one you are watching) or the **✕** in **PCs**, or opensoma → Mobile → **Desvincular** | The phone stops seeing that PC; the others stay |
+| Link another PC | App → Inicio → **Vincular otra PC** (Link another PC; next to your PCs' cards) | It is added to the list; the ones that were already there stay linked and send notices |
+| Switch PC | App → Inicio → tap the PC's card | It switches to watching that PC without linking again |
+| Unlink | App → **Más → Desvincular** (Unlink; the one you are watching) or that PC's **✕** in **Más → Cambiar de PC**, or opensoma → Mobile → **Desvincular** | The phone stops seeing that PC; the others stay |
 | Closed list | — | From the phone you cannot open the Reviewer, the terminals or the keys (opensoma blocks it) |
 
 **Test a question without spending usage**, simulating an agent's question. In another terminal, with an existing run:
@@ -387,7 +387,7 @@ On the emulator: **Settings → Apps → Expo Go → Storage → Clear data**. O
 | The app does not use the local bridge (the codes do not appear in "Bridge") | You started Expo without `$env:EXPO_PUBLIC_PUENTE=...`. Repeat 4.5 exactly |
 | When pressing `a`: *"Activity class … HomeActivity does not exist"*, or *"System UI isn't responding"* on the emulator | The emulator got stuck: turn it off, turn it on cold (`-no-snapshot-load`), wait for the home screen and press `a`. If it persists: `adb uninstall host.exp.exponent` and `a` |
 | When pressing `a`: "no devices" | The emulator is still starting: wait for the home screen and press `a` again |
-| **"La PC no está conectada"** (The PC is not connected) in the app | You are watching an old PC or one with opensoma closed: tap **PCs** and choose the one that says **Conectada** (remove the old one with its **✕**) |
+| **"La PC no está conectada"** (The PC is not connected) in the app | You are watching an old PC or one with opensoma closed: on Inicio, tap the card of the one with the green dot (remove the old one with its **✕** in **Más → Cambiar de PC**) |
 | **"Pediste muchos códigos"** (You asked for too many codes) | Limit of 5 per hour per email: use another email or wait |
 | **"El código venció"** (The code expired) or **"Código incorrecto"** (Wrong code) | Use the **last** code that appeared in "Bridge" (asking for a new one cancels the previous) |
 | Expo warns *"An update for expo is available"* | It can be ignored. To update: `npx expo install --fix` in `mobile/app` |

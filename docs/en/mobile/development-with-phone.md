@@ -323,7 +323,7 @@ without turning anything off).
 | The app shows the **old screen** (only QR) | `r` in the App terminal, or restart it with `--clear`. On the phone: shake → **Reload** |
 | The app says **"Sin conexión a internet"** (No internet connection) when asking for the code | The phone does not reach the bridge: check `http://<IP>:8787/salud` from the phone (4.1) |
 | opensoma → Mobile does not change to **Conectado** | Is the bridge running? Did you use the same IP in `OPENSOMA_PUENTE`? Did the PC's IP change (section 7)? |
-| **"La PC no está conectada"** (The PC is not connected) on the phone | You are watching a PC with opensoma closed: tap **PCs** and choose one that says **Conectada**, or open opensoma on that PC |
+| **"La PC no está conectada"** (The PC is not connected) on the phone | You are watching a PC with opensoma closed: on Inicio, tap the card of a PC with the green dot, or open opensoma on that PC |
 | The codes do not appear in the **"Bridge"** terminal | The app or opensoma are using another bridge: check that `EXPO_PUBLIC_PUENTE` and `OPENSOMA_PUENTE` have the same address, and restart with `--clear` |
 | **"Pediste muchos códigos"** (You asked for too many codes) | Limit of 5 per hour per email: use another email (`prueba2@opensoma.test`) |
 | The script says the network is **PÚBLICA** (PUBLIC) | Mark it as Private (3.2), or use the phone's hotspot |

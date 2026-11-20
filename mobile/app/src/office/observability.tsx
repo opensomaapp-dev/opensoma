@@ -297,7 +297,7 @@ function Table({ head, widths, rows }: { head: string[]; widths: number[]; rows:
     <View style={{ borderRadius: 10, borderWidth: 1, borderColor: HOLO.soft, backgroundColor: HOLO.tint, overflow: 'hidden' }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View style={{ minWidth: '100%' }}>
-          <View style={{ flexDirection: 'row', backgroundColor: 'rgba(8,24,46,0.95)' }}>
+          <View style={{ flexDirection: 'row', backgroundColor: HOLO.soft }}>
             {head.map((h, i) => (
               <T key={h} style={{ width: widths[i], paddingHorizontal: 10, paddingVertical: 7, color: HOLO.muted, fontSize: 12, fontWeight: '700' }}>
                 {h}

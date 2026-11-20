@@ -317,7 +317,7 @@ Si no estás usando el emulador, no importa: el script dice "no estaba corriendo
 | La app muestra la **pantalla vieja** (solo QR) | `r` en la terminal App, o reiniciala con `--clear`. En el celular: sacudir → **Reload** |
 | La app dice **"Sin conexión a internet"** al pedir el código | El celular no llega al puente: verificá `http://<IP>:8787/salud` desde el celular (4.1) |
 | opensoma → Mobile no pasa a **Conectado** | ¿El puente está corriendo? ¿Usaste la misma IP en `OPENSOMA_PUENTE`? ¿Cambió la IP de la PC (sección 7)? |
-| **"La PC no está conectada"** en el celular | Estás mirando una PC con opensoma cerrado: tocá **PCs** y elegí una que diga **Conectada**, o abrí opensoma en esa PC |
+| **"La PC no está conectada"** en el celular | Estás mirando una PC con opensoma cerrado: en el Inicio, tocá la ficha de una PC con el punto verde, o abrí opensoma en esa PC |
 | Los códigos no aparecen en la terminal **"Puente"** | La app o opensoma están usando otro puente: revisá que `EXPO_PUBLIC_PUENTE` y `OPENSOMA_PUENTE` tengan la misma dirección, y reiniciá con `--clear` |
 | **"Pediste muchos códigos"** | Límite de 5 por hora por email: usá otro email (`prueba2@opensoma.test`) |
 | El script dice que la red es **PÚBLICA** | Marcala como Privada (3.2), o usá el hotspot del celular |

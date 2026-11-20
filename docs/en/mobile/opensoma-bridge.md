@@ -354,7 +354,7 @@ The code is in `desktop/lib/e2e.cjs` and `mobile/app/src/lib/e2e.ts` (same forma
 |---|---|---|
 | Unlink a phone | opensoma → Mobile → Desvincular (Unlink) | The PcHub deletes that token: the phone can no longer ask for anything |
 | Unlink a PC | App → Más → Desvincular (the one being watched) or **PCs → ✕** | The phone asks that PC's bridge to delete its token (`/celular/desvincular`). The other PCs stay linked |
-| Switch PC | App → **PCs** or Más → Cambiar de PC (Switch PC) | It switches to watching another of the linked PCs. It deletes nothing: all keep sending notices |
+| Switch PC | App → Inicio (the PC's card) or Más → Cambiar de PC (Switch PC) | It switches to watching another of the linked PCs. It deletes nothing: all keep sending notices |
 | Link another PC | App → **PCs → Vincular otra PC** | QR or account, like the first time. It is added to the list |
 | Sign out of the account | App → **Elegí tu PC** (Choose your PC) → **Salir** (Sign out) | The account session is deleted on the phone |
 | Sign out | opensoma → Mobile | The PC leaves the account: the account's phones no longer see it in the list |

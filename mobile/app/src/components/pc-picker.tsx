@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { safetyCode } from '@/lib/e2e';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -115,20 +115,95 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
   );
 }
 
-/** Botón chico al lado del nombre de la PC: abre la hoja de PCs. Con varias, dice cuántas hay. */
-export function PcChip({ count, onPress }: { count: number; onPress: () => void }) {
+/**
+ * Las PCs vinculadas, **todas a la vista** en el encabezado: una ficha por PC (su nombre, si opensoma está abierto y
+ * su proyecto), de a dos por fila, y se cambia con **un toque**, sin abrir ninguna hoja. La última ficha abre la hoja
+ * de PCs, para vincular otra o desvincular. Nada se desliza para el costado: con una fila que se deslizaba, la
+ * tercera PC y el botón de vincular quedaban fuera de la pantalla. (Antes había un botón chico «PCs» que abría la
+ * hoja: eran dos pasos y no se veía qué PCs había.)
+ */
+export function PcSwitcher({ onManage }: { onManage: () => void }) {
+  const { link, links, switchPc } = useSession();
+  const [status, setStatus] = useState<Record<string, Status>>({});
+  const { width } = useWindowDimensions();
+
+  // El estado de cada PC, al entrar y cada 30 s
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      for (const l of links) {
+        pcStatus(l)
+          .then((s) => alive && setStatus((x) => ({ ...x, [l.pc]: s })))
+          .catch(() => alive && setStatus((x) => ({ ...x, [l.pc]: 'error' })));
+      }
+    };
+    load();
+    const timer = setInterval(load, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [links]);
+
+  // De a dos por fila. La ficha de vincular completa la fila si queda un lugar; si no, va abajo, a lo ancho y más baja
+  const full = width - Space.lg * 2;
+  const half = (full - Space.sm) / 2;
+  const addWide = links.length % 2 === 0;
+
   return (
-    <Touch onPress={onPress} accessibilityLabel={count > 1 ? `Cambiar de PC (${count} vinculadas)` : 'Cambiar de PC o vincular otra'}>
-      <View style={styles.chip}>
-        <Ionicons name="swap-horizontal" size={14} color={C.ink} />
-        <T style={{ fontWeight: '700', fontSize: 13 }}>{count > 1 ? `${count} PCs` : 'PCs'}</T>
-      </View>
-    </Touch>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
+      {links.map((l) => {
+        const s = status[l.pc];
+        const ok = s && s !== 'error' ? s : null;
+        const nombre = ok?.pc ?? l.pcNombre ?? 'PC';
+        const selected = l.pc === link?.pc;
+        const online = !!ok?.enLinea;
+        const sub = s === undefined ? 'Conectando…' : s === 'error' ? 'Sin respuesta' : !online ? 'opensoma cerrado' : (ok?.proyecto ?? l.proyecto ?? 'Sin proyecto abierto');
+        return (
+          <Touch
+            key={l.pc}
+            onPress={() => {
+              if (selected) return;
+              tap('success');
+              switchPc(l.pc);
+            }}
+            haptic={false}
+            accessibilityLabel={`${selected ? 'Estás viendo' : 'Ver'} ${nombre}, ${sub}`}>
+            <View style={[styles.pc, { width: half }, selected && styles.pcOn]}>
+              <LinearGradient colors={selected ? G.aurora : ['#3a3f55', '#22263a']} style={styles.pcIcon}>
+                <Ionicons name="desktop" size={16} color="#fff" />
+                <View style={[styles.pcDot, { backgroundColor: s === undefined ? C.faint : online ? C.ok : C.danger }]} />
+              </LinearGradient>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T style={{ fontWeight: '800', fontSize: 14, color: selected ? C.ink : C.muted }} numberOfLines={1}>
+                  {ok?.equipo ? teamTitle(ok.equipo) : nombre}
+                </T>
+                <T kind="faint" numberOfLines={1} style={{ fontSize: 12 }}>
+                  {sub}
+                </T>
+              </View>
+            </View>
+          </Touch>
+        );
+      })}
+      <Touch onPress={onManage} accessibilityLabel="Vincular otra PC o desvincular">
+        <View style={[styles.pcAdd, { width: addWide ? full : half, height: addWide ? 42 : 54 }]}>
+          <Ionicons name="add-circle" size={18} color="#b9b0ff" />
+          <T style={{ fontWeight: '700', fontSize: 13, color: '#c9c2ff' }} numberOfLines={1}>
+            Vincular otra PC
+          </T>
+        </View>
+      </Touch>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: C.glassStrong, borderWidth: 1, borderColor: C.glassBorder },
+  pc: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, height: 54, paddingHorizontal: 10, borderRadius: Radius.md, borderWidth: 1, borderColor: C.glassBorder, backgroundColor: C.glass },
+  pcOn: { borderColor: 'rgba(124,108,255,0.7)', backgroundColor: 'rgba(124,108,255,0.16)' },
+  pcIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  pcDot: { position: 'absolute', right: -3, bottom: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: C.bgSoft },
+  pcAdd: { flexDirection: 'row', gap: 6, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(124,108,255,0.55)', backgroundColor: 'rgba(124,108,255,0.08)' },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, padding: Space.lg, gap: Space.xs, overflow: 'hidden', borderWidth: 1, borderColor: C.glassBorderStrong },
   handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.glassBorderStrong, marginBottom: Space.md },

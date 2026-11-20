@@ -4,29 +4,12 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, Radius, Space, toolInfo } from '@/constants/theme';
 import { TOOL_CATALOG } from '@/constants/tool-catalog';
-import { Appear, Badge, Card, Empty, ErrorBox, Loading, Row, Screen, SectionTitle, T, ToolAvatar, Touch, ago } from '@/components/ui';
-import { HBar, Legend, Metric, Segmented, Spark, SplitBar, StackedBars, compact, creditText, duration, int, type Series } from '@/components/charts';
+import { Appear, Badge, Card, Empty, ErrorBox, Loading, Row, Screen, SectionTitle, T, ToolAvatar, Touch } from '@/components/ui';
+import { Legend, Metric, Segmented, Spark, SplitBar, StackedBars, compact, creditText, duration, int, type Series } from '@/components/charts';
+import { Breakdown, CallsTab, PerformanceTab, type Obs } from '@/components/consumption-sections';
 import { useSession } from '@/lib/session';
 import { usePoll } from '@/lib/use-poll';
 
-type Tokens = { input: number; cacheRead: number; cacheWrite: number; output: number; reasoning: number; total: number };
-type Credit = { unit: string; amount: number };
-type Group = { key: string; calls: number; tokens: Tokens; credits: Credit[]; durationMs: number; withTokens: number };
-type Obs = {
-  summary: {
-    calls: number;
-    tokens: Tokens;
-    cacheHitRate: number | null;
-    credits: Credit[];
-    aiTimeMs: number;
-    failed: number;
-    byDay: { day: string; tokens: number; calls: number; byTool: Record<string, number> }[];
-    byTool: Group[];
-    byRole: Group[];
-    bySession: (Group & { label: string; team: string | null; from: string | null; to: string | null })[];
-  };
-  totalCalls: number;
-};
 type ProjectSummary = {
   id: string;
   name: string;
@@ -42,6 +25,14 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: '30', label: '30 días' },
   { value: '90', label: '90 días' },
   { value: 'todo', label: 'Todo' },
+];
+type Tab = 'resumen' | 'desglose' | 'rendimiento' | 'llamadas';
+/** La pantalla en cuatro partes, de lo general a lo fino (lo mismo que Observabilidad en la PC, repartido). */
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'resumen', label: 'Resumen' },
+  { value: 'desglose', label: 'Desglose' },
+  { value: 'rendimiento', label: 'Rendim.' },
+  { value: 'llamadas', label: 'Llamadas' },
 ];
 const PALETTE = ['#8b7bff', '#fb923c', '#2dd4bf', '#fb7185', '#60a5fa', '#facc15', '#f472b6', '#4ade80'];
 const PARTS = [
@@ -63,16 +54,23 @@ const toolColor = (id: string) => TOOL_CATALOG[id]?.color ?? toolInfo(id).colors
 
 /**
  * Consumo de IA: de todos los proyectos (arriba), del proyecto que se mira y, con ?sesion=<id>, de una sesión.
- * Tocar una herramienta muestra su detalle (tokens por tipo, créditos, tiempo); tocar una sesión, el suyo.
+ * Tiene todo lo que muestra Observabilidad en la PC, en cuatro pestañas: **Resumen** (los indicadores y su cambio
+ * frente al período anterior, por día, de qué están hechos los tokens), **Desglose** (por herramienta, equipo, rol,
+ * modelo y sesión), **Rendimiento** (lo que cuesta una tarea, el retrabajo, las etapas, la tendencia, las lecturas de
+ * archivos y las salidas gigantes) y **Llamadas** (cada una con su detalle, y qué informa cada herramienta).
+ * En Resumen, tocar una herramienta muestra su detalle (tokens por tipo, créditos, tiempo).
  */
 export default function Consumo() {
   const { sesion, titulo } = useLocalSearchParams<{ sesion?: string; titulo?: string }>();
   const { api, project, setProject, link } = useSession();
   const [period, setPeriod] = useState<Period>(sesion ? 'todo' : '30');
   const [tool, setTool] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('resumen');
+  // La página de la lista de llamadas (la arma la PC, de a 25)
+  const [page, setPage] = useState(1);
 
   const from = period === 'todo' ? null : periodDays(period, null)[0];
-  const query = `/api/observability?pagina=1${from ? `&desde=${from}` : ''}${sesion ? `&sesiones=${encodeURIComponent(sesion)}` : ''}`;
+  const query = `/api/observability?pagina=${page}${from ? `&desde=${from}` : ''}${sesion ? `&sesiones=${encodeURIComponent(sesion)}` : ''}`;
   const obs = usePoll(() => api<Obs>('GET', query), 60_000);
   // Todos los proyectos: lo contesta opensoma (solo en el nivel proyecto)
   const all = usePoll(() => (sesion ? Promise.resolve(null) : api<{ items: ProjectSummary[] }>('GET', '/api/mobile/summary').catch(() => null)), 120_000);
@@ -92,6 +90,8 @@ export default function Consumo() {
       ? { tokens: s.tokens, calls: s.calls, ms: s.aiTimeMs, credits: s.credits, failed: s.failed }
       : null;
   const cache = view ? (view.tokens.input + view.tokens.cacheRead + view.tokens.cacheWrite ? view.tokens.cacheRead / (view.tokens.input + view.tokens.cacheRead + view.tokens.cacheWrite) : null) : null;
+
+  const cmp = obs.data?.previous ? { now: obs.data.current, before: obs.data.previous, days: obs.data.previous.days } : null;
 
   const series: Series[] = useMemo(() => {
     if (!s) return [];
@@ -153,10 +153,17 @@ export default function Consumo() {
       ) : null}
 
       {!sesion ? <SectionTitle>{currentName}</SectionTitle> : null}
-      <Segmented value={period} options={PERIODS} onChange={(v) => setPeriod(v)} />
+      <Segmented value={period} options={PERIODS} onChange={(v) => (setPage(1), setPeriod(v))} />
+      <Segmented value={tab} options={TABS} onChange={setTab} />
 
       {!s?.calls ? (
         <Empty icon="analytics" title="Sin consumo" text={sesion ? 'Esta sesión no tiene llamadas a la IA en el período.' : 'No hay llamadas a la IA en el período.'} />
+      ) : tab === 'desglose' ? (
+        <Breakdown s={s} sesion={Boolean(sesion)} onSession={(x) => router.push({ pathname: '/consumption', params: { sesion: x.key, titulo: x.label } })} />
+      ) : tab === 'rendimiento' ? (
+        <PerformanceTab perf={s.performance} trend={obs.data!.trend} reads={obs.data!.reads} big={s.bigOutputs} />
+      ) : tab === 'llamadas' ? (
+        <CallsTab d={obs.data!} busy={obs.loading} onPage={setPage} onRun={(run) => router.push({ pathname: '/run/[id]', params: { id: run } })} />
       ) : (
         <>
           {/* Herramientas: tocar una filtra todo por ella */}
@@ -200,14 +207,33 @@ export default function Consumo() {
           {/* Indicadores (de todo, o de la herramienta elegida) */}
           {view ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm }}>
-              <Metric label="Tokens" value={view.tokens.total ? compact(view.tokens.total) : '—'} />
-              <Metric label="Llamadas" value={int(view.calls)} tone={view.failed ? undefined : undefined}>
+              <Metric label="Tokens" value={view.tokens.total ? compact(view.tokens.total) : '—'}>
+                <T kind="faint">
+                  {compact(view.tokens.input)} entrada · {compact(view.tokens.cacheRead + view.tokens.cacheWrite)} caché · {compact(view.tokens.output)} salida
+                </T>
+                {!chosen ? <Delta now={cmp?.now.tokens} before={cmp?.before.tokens} days={cmp?.days} /> : null}
+              </Metric>
+              <Metric label="Créditos" value={view.credits.length ? creditText(view.credits[0]).split(' ')[0] : '—'}>
+                <T kind="faint" numberOfLines={2}>
+                  {view.credits.length ? view.credits.map(creditText).join(' · ') : 'ninguna herramienta con créditos en el período'}
+                </T>
+              </Metric>
+              <Metric label="Llamadas" value={int(view.calls)}>
                 {view.failed !== null ? <T kind="faint">{view.failed ? `${view.failed} con error (${Math.round((view.failed / view.calls) * 100)}%)` : 'ninguna con error'}</T> : null}
+                {!chosen ? <Delta now={cmp?.now.calls} before={cmp?.before.calls} days={cmp?.days} /> : null}
               </Metric>
               <Metric label="Tiempo de IA" value={duration(view.ms)}>
                 <T kind="faint">{view.calls ? `${duration(view.ms / view.calls)} por llamada` : ''}</T>
+                {!chosen ? <Delta now={cmp?.now.aiTimeMs} before={cmp?.before.aiTimeMs} days={cmp?.days} /> : null}
               </Metric>
-              <Metric label="Caché aprovechada" value={cache === null ? '—' : `${Math.round(cache * 100)}%`} tone={cache !== null && cache > 0.7 ? C.ok : undefined} />
+              <Metric label="Caché aprovechada" value={cache === null ? '—' : `${Math.round(cache * 100)}%`} tone={cache !== null && cache > 0.7 ? C.ok : undefined}>
+                <T kind="faint">de la entrada vino de la caché (más barata y rápida)</T>
+              </Metric>
+              {!chosen ? (
+                <Metric label="Cobertura" value={s.coverage.tokens === null ? '—' : `${Math.round(s.coverage.tokens * 100)}%`}>
+                  <T kind="faint">de las llamadas con tokens · {s.coverage.model === null ? '—' : `${Math.round(s.coverage.model * 100)}%`} con modelo</T>
+                </Metric>
+              ) : null}
             </View>
           ) : null}
 
@@ -271,86 +297,46 @@ export default function Consumo() {
             )}
           </Card>
 
-          {/* Rendimiento por herramienta */}
-          {!tool && tools.length > 1 ? (
+          {/* De qué están hechos los tokens: entrada, caché y salida, por herramienta */}
+          {!tool && tools.some((t) => t.tokens.total) ? (
             <Card>
-              <T kind="h2">Rendimiento por herramienta</T>
-              <T kind="faint">Promedios por llamada</T>
-              {tools.map((t, i) => {
-                const read = t.tokens.input + t.tokens.cacheRead + t.tokens.cacheWrite;
-                return (
-                  <Row key={t.key} style={{ flexWrap: 'nowrap', gap: Space.sm, paddingTop: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.glassBorder }}>
-                    <ToolAvatar tool={t.key} size={26} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <T style={{ fontWeight: '700' }} numberOfLines={1}>
-                        {toolInfo(t.key).name}
-                      </T>
-                      <T kind="faint" numberOfLines={1}>
-                        {t.tokens.total ? `${compact(t.tokens.total / t.calls)} tokens` : 'sin tokens'} · {t.durationMs ? duration(t.durationMs / t.calls) : '—'}
-                      </T>
-                    </View>
-                    {read ? <Badge label={`caché ${Math.round((t.tokens.cacheRead / read) * 100)}%`} tone="ok" /> : null}
-                  </Row>
-                );
-              })}
-            </Card>
-          ) : null}
-
-          {/* Por rol */}
-          {s.byRole.length ? (
-            <Card>
-              <T kind="h2">Por rol</T>
-              <T kind="faint">Todas las herramientas</T>
-              {s.byRole.slice(0, 10).map((r) => {
-                const max = Math.max(...s.byRole.map((x) => x.tokens.total || x.calls), 1);
-                const v = r.tokens.total || r.calls;
-                return (
-                  <View key={r.key} style={{ gap: 4, paddingTop: 6 }}>
+              <T kind="h2">De qué están hechos los tokens</T>
+              <T kind="faint">Entrada, caché y salida, por herramienta</T>
+              {tools
+                .filter((t) => t.tokens.total)
+                .map((t) => (
+                  <View key={t.key} style={{ gap: 4, paddingTop: 6 }}>
                     <Row style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
                       <T style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
-                        {r.key}
+                        {toolInfo(t.key).name}
                       </T>
-                      <T kind="faint">{r.tokens.total ? `${compact(r.tokens.total)} · ${r.calls} llam.` : `${r.calls} llamadas`}</T>
+                      <T kind="faint">{compact(t.tokens.total)}</T>
                     </Row>
-                    <HBar value={v} max={max} color={C.cyan} />
+                    <SplitBar parts={PARTS.map((p) => ({ value: t.tokens[p.key], color: p.color }))} />
                   </View>
-                );
-              })}
+                ))}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: Space.md, rowGap: 4, marginTop: 4 }}>
+                {PARTS.map((p) => (
+                  <Legend key={p.key} color={p.color} label={p.label} />
+                ))}
+              </View>
             </Card>
           ) : null}
 
-          {/* Por sesión (solo a nivel proyecto): tocar una abre su consumo */}
-          {!sesion && s.bySession.length ? (
-            <>
-              <SectionTitle>Por sesión</SectionTitle>
-              {s.bySession.map((x, i) => (
-                <Appear key={x.key} index={i}>
-                  <Touch onPress={() => router.push({ pathname: '/consumption', params: { sesion: x.key, titulo: x.label } })} accessibilityLabel={`Consumo de la sesión ${x.label}`}>
-                    <Card>
-                      <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <T style={{ fontWeight: '700' }} numberOfLines={2}>
-                            {x.label}
-                          </T>
-                          <T kind="faint" numberOfLines={1}>
-                            {[x.team, x.to ? ago(x.to) : null].filter(Boolean).join(' · ')}
-                          </T>
-                        </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                          <T style={{ fontWeight: '800' }}>{x.tokens.total ? compact(x.tokens.total) : '—'}</T>
-                          <T kind="faint">{int(x.calls)} llamadas</T>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={C.faint} />
-                      </Row>
-                      {x.credits.length ? <T kind="faint">{x.credits.map(creditText).join(' · ')}</T> : null}
-                    </Card>
-                  </Touch>
-                </Appear>
-              ))}
-            </>
-          ) : null}
         </>
       )}
     </Screen>
+  );
+}
+
+/** Cuánto cambió un número frente al período anterior del mismo largo («▲ 35% frente a los 30 días anteriores»). */
+function Delta({ now, before, days }: { now?: number; before?: number; days?: number }) {
+  if (now === undefined || !before || !days) return null;
+  const d = (now - before) / before;
+  if (Math.abs(d) < 0.005) return <T kind="faint">igual que los {days} días anteriores</T>;
+  return (
+    <T kind="faint" style={{ color: C.muted }}>
+      {d > 0 ? '▲' : '▼'} {Math.round(Math.abs(d) * 100)}% frente a los {days} días anteriores
+    </T>
   );
 }

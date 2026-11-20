@@ -132,7 +132,7 @@ export function Terminal({
             <View key={`${i}-${l.text.length}`} style={{ flexDirection: 'row', gap: 6 }}>
               <T style={{ color: HOLO.muted, opacity: 0.7, fontSize: 10, fontFamily: 'monospace', marginTop: 1 }}>{l.at ? hour(l.at) : ''}</T>
               <T style={{ color: m.color, fontSize: 11, fontFamily: 'monospace' }}>{m.mark}</T>
-              <T style={{ flex: 1, color: l.kind === 'text' ? HOLO.muted : l.kind === 'tool' ? HOLO.text : m.color, fontSize: 11, fontFamily: 'monospace', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 2 }}>{l.text}</T>
+              <T style={{ flex: 1, color: l.kind === 'text' ? HOLO.muted : l.kind === 'tool' ? HOLO.text : m.color, fontSize: 11, fontFamily: 'monospace' }}>{l.text}</T>
             </View>
           );
         })}

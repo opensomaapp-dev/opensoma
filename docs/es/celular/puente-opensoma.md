@@ -349,7 +349,7 @@ El código está en `desktop/lib/e2e.cjs` y `mobile/app/src/lib/e2e.ts` (el mism
 |---|---|---|
 | Desvincular un celular | opensoma → Mobile → Desvincular | El PcHub borra ese token: el celular ya no puede pedir nada |
 | Desvincular una PC | App → Más → Desvincular (la que se mira) o **PCs → ✕** | El celular le pide al puente de esa PC que borre su token (`/celular/desvincular`). Las otras PCs siguen vinculadas |
-| Cambiar de PC | App → **PCs** o Más → Cambiar de PC | Pasa a mirar otra de las PCs vinculadas. No borra nada: todas siguen mandando avisos |
+| Cambiar de PC | App → Inicio (la ficha de la PC) o Más → Cambiar de PC | Pasa a mirar otra de las PCs vinculadas. No borra nada: todas siguen mandando avisos |
 | Vincular otra PC | App → **PCs → Vincular otra PC** | QR o cuenta, como la primera vez. Se suma a la lista |
 | Salir de la cuenta | App → **Elegí tu PC** → **Salir** | Se borra la sesión de la cuenta en el celular |
 | Cerrar sesión | opensoma → Mobile | La PC deja la cuenta: los celulares de la cuenta ya no la ven en la lista |

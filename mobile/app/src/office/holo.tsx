@@ -18,6 +18,9 @@ export const HOLO = {
   text: '#1c2540',
   muted: 'rgba(72,88,120,0.92)',
   glass: 'rgba(246,250,255,0.9)',
+  /** Fondo de las pastillas y los paneles que flotan sobre la escena (la consola, los avisos): claro, como `glass`, para que las letras oscuras se lean. */
+  chip: 'rgba(246,250,255,0.95)',
+  panel: 'rgba(246,250,255,0.9)',
   cyan: '#2f6fed',
 } as const;
 
