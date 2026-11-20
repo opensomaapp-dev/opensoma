@@ -331,9 +331,13 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
     de frente a la mesa mirando su notebook y tecleando, con la pantalla de la llamada al costado (`drawCallLaptop`), y se sientan los que tienen que ver: quien lidera y los roles que el pedido nombra (o, en la que hacés vos, el rol que
     preguntó). Lo de la otra oficina sale en un globo sobre la pantalla (`visit.say`); lo tuyo, en el de Vos. Los
     **mensajes de verdad** van en la ventanita de la llamada (`CallChat.tsx`: arriba la cámara de la otra oficina,
-    `CallVideo`: las dos cámaras en vivo con `CamFeed`, que anima los cuadros de la persona —saluda con la mano al
-    conectarse, mueve las manos cuando habla, respira y a veces gesticula cuando escucha— y le pone auriculares con
-    micrófono; el borde se pone verde cuando habla; abajo la charla), con un solo botón: si se lo piden a la persona, lo
+    `CallVideo`: las dos cámaras en vivo con `CamFeed`. La persona se ve **de frente, de los hombros para arriba, con
+    auriculares y micrófono**: es un arte propio de la llamada (`lib/office/call-art.ts`), hecho en Blender con el
+    mismo maniquí que se viste (`art/blender/llamada.py` → `art/call.mjs` → `art/atlas-llamada.ts`: una hoja por cada
+    silueta y prenda de arriba y una por peinado, con los colores marcadores, y tres animaciones —`escucha`, `habla`,
+    `saluda`—). El muñequito de la oficina no sirve acá: está de costado y mide 60 píxeles. Saluda con la mano al
+    conectarse, abre la boca y mueve las manos cuando habla, y cuando escucha respira, sonríe, parpadea y asiente
+    (`callFrame`); el borde se pone verde cuando habla; abajo la charla), con un solo botón: si se lo piden a la persona, lo
     que manda es la respuesta (`answer`); si lo pidió ella, un mensaje (`say` del tablero); cada mensaje nuevo también se ve en su globo (`last`).
     Respondido, se dicen la respuesta, se despiden y se corta (`endCall`). Si nadie responde en un rato
     (`VISIT_WAIT_MS`, 2 min) la llamada **se corta sola**: el pedido sigue esperando su respuesta, la charla sigue en la

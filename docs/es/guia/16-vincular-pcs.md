@@ -247,7 +247,7 @@ También se pide **desde el juego**: en la Oficina, el botón **Pedidos entre of
 oficina de otra PC, **Pedirle algo a esta oficina**. Mientras el pedido está abierto, las dos oficinas lo hablan
 por **videollamada**: en la pantalla de la sala de reuniones se ve al Vos de la otra oficina (vestido como lo
 vistieron allá) y, abajo a la izquierda, aparece la ventanita de la llamada: arriba, su cámara (con «EN VIVO» y la
-tuya chiquita en una esquina; los dos con auriculares, saludan al conectarse y mueven las manos al hablar; el borde se
+tuya chiquita en una esquina; los dos de frente y con auriculares, como en una reunión: saludan al conectarse y hablan moviendo las manos; el borde se
 pone verde cuando te dice algo), y abajo lo que se dicen. Tiene un solo
 botón, **Enviar**: si te lo piden a vos, lo que mandás es la respuesta y se cierra el pedido; si lo pediste vos, es un
 mensaje de la charla. La ventanita se

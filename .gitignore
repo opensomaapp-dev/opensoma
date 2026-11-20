@@ -22,4 +22,7 @@ assets/*
 # juego es art/atlas-clara.ts, que sí va
 panel/src/lib/office/art/blender/raw-personas/
 panel/src/lib/office/art/blender/tmp-personas/
+# (y los de la videollamada: se regeneran con art/blender/llamada.py; lo que se usa es art/atlas-llamada.ts)
+panel/src/lib/office/art/blender/raw-llamada/
+panel/src/lib/office/art/blender/tmp-llamada/
 panel/src/lib/office/art/blender/__pycache__/

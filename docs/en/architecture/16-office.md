@@ -340,9 +340,13 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     concerned sit down: the lead and the roles the
     request names (or, in the one you make, the role that asked). What the other office says shows in a bubble over the
     screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`: on top
-    the other office's camera, `CallVideo`: both cameras live with `CamFeed`, which animates the person's frames —waves on
-    connecting, moves their hands when talking, breathes and now and then gestures when listening— and puts a headset
-    with a mic on them; the border turns green when they speak; below, the conversation), with a single
+    the other office's camera, `CallVideo`: both cameras live with `CamFeed`. The person is seen **from the front, from the shoulders up, with a
+    headset and a mic**: it is the call's own art (`lib/office/call-art.ts`), made in Blender with the same dress-up
+    mannequin (`art/blender/llamada.py` → `art/call.mjs` → `art/atlas-llamada.ts`: one sheet per silhouette and top
+    and one per hairstyle, in the marker colours, and three animations —`escucha`, `habla`, `saluda`—). The office's
+    little figure does not work here: it is seen from the side and is 60 pixels tall. They wave on connecting, open
+    their mouth and move their hands when talking, and when listening they breathe, smile, blink and nod
+    (`callFrame`); the border turns green when they speak; below, the conversation), with a single
     button: if the person is being asked, what they send is the answer (`answer`); if they asked, a message (`say` on
     the board); each new message also shows in its
     bubble (`last`). Once answered, they say the answer, say goodbye and hang up (`endCall`). If nobody answers for a
