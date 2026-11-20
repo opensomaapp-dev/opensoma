@@ -151,14 +151,15 @@ pantalla, con los controles en una barra arriba.
 
 ### Vos y tu puerta
 
-- La **mano levantada** cuando alguien tiene una consulta para vos; quien **espera en tu puerta** tu aprobación (y vos
+- La **mano levantada** cuando alguien tiene una consulta para vos; quien **espera tu aprobación sentado en la sala de reuniones** (y vos
   aparecés al lado, animado: con la tablet si falta tu aprobación, pensando si hay consultas, escribiendo mientras
   chateás con un agente).
 - **Vos** entra por tu puerta (una puerta de vidrio corrediza) a dejar las carpetas de la orden en el **archivador**
   (con la especificación y lo de la sesión anterior), a llevar tus respuestas, a dejar tus indicaciones, a tomar el
   control de un paso y a festejar al final. Cada agente trabaja en su escritorio, también los que planifican, y
   mientras se crean las tareas **aparecen solas en el pizarrón**.
-- Quien te consulta va a tu puerta y deja la burbuja «?»; quien espera tu aprobación espera ahí con el paquete. Tu
+- Quien te consulta va a tu puerta y deja la burbuja «?»; quien espera tu aprobación sube a la sala de reuniones con la carpeta de lo hecho, Vos se para junto a la pantalla y el
+  cartel «Espera tu aprobación» queda arriba hasta que apruebes o pidas cambios. Tu
   puerta, sin nada que aprobar, muestra su detalle.
 - Si un agente espera mucho (sin cupo o tu respuesta) va a la **cafetera de la cocina** y vuelve con la taza.
 - De tanto en tanto, mientras el equipo trabaja y nadie te necesita, **Vos va a la cocina**: se hace un café y después

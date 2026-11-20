@@ -3,7 +3,7 @@
 // indicaciones y tomar el control. "Llega este evento → los robots (y Vos) hacen esto".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ambientOf, applyEvent, cardOfActivity, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
+import { ambientOf, applyEvent, cardOfActivity, meetingRoomOf, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
 
 const world = (extra = {}) =>
   createWorld({
@@ -166,14 +166,16 @@ test("F10: la consulta va a tu puerta; tu respuesta la lleva Vos y el robot baja
   assert.equal(w.boss.carrying, null);
 });
 
-test("F16: espera en tu puerta con el paquete; aprobás (pulgar) o pedís cambios (vuelve con el cubo naranja)", () => {
+test("F16: te espera en la sala de reuniones con el paquete; aprobás (pulgar) o pedís cambios (vuelve con el cubo naranja)", () => {
   const w = world();
   ev(w, { type: "gate", key: "final", message: "Revisá la entrega" });
   const who = w.actors.find((a) => a.state === "door");
   assert.ok(who);
   assert.equal(who.role, "publicador", "sin un rol en la clave, la espera quien entrega");
   assert.equal(who.carryKind, "package");
-  until(w, () => near(who, w.room.door));
+  until(w, () => who.room && near(who, who.room));
+  // (Vos va junto a la pantalla)
+  until(w, () => near(w.boss, meetingRoomOf(w).host));
   ev(w, { type: "gate_resolved", key: "final", decision: "rejected", feedback: "Falta el manual" });
   until(w, () => w.boss.anim === 6);
   assert.equal(who.carryKind, "back");

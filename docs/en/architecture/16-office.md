@@ -2,7 +2,8 @@
 
 The Office is part of opensoma: a session's team drawn as a daytime office, in isometric view, where each agent is a
 person. Each role is at its desk, they pass the task's folder, raise their hand when they have a question for the
-person and wait at the door when they ask for approval. You also see the tool change (the agent leaves in the elevator
+person and, when they ask for approval, wait seated in the meeting room with the work done (with Vos by the screen;
+`openGate` gives them a seat with `room`, and if there is no room left they wait at the door). You also see the tool change (the agent leaves in the elevator
 and comes back), the rack and the verification's drone, the usage, progress and quality screens, the whiteboard with
 one card per task, the kitchen where the team rests and the celebration at the end. The room grows with the team and, with a large team, it is laid out by
 zones with a camera that follows the action. The layout is decided **when the session starts**, from the team, and does not change afterwards (`OfficeWorld.layout`): if parallel copies show up in the middle, the room stays the same — same columns, same width, board and door in place — and the new workstation takes the next spot (before, past 12 workstations the whole office was rebuilt by zones in front of whoever was watching).

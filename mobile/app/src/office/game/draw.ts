@@ -3372,8 +3372,10 @@ function drawSigns(ctx: Ctx, world: OfficeWorld, at: (p: Pt, dy?: number) => Pt,
       bubbleIcon(ctx, top.x - fs * 1.6 + (i % 3) * fs * 1.6, top.y + Math.floor(i / 3) * fs * 1.8 + bob, fs * 0.8, "?", "#f6c945");
     }
     if (world.gate) {
-      const g = at({ x: box.bx + box.w / 2, y: box.by - box.h - 6 + (box.w / 2) * box.dir });
-      pill(ctx, L`Espera tu aprobación`, g.x, g.y - fs * 1.4, fs * 0.85, "rgba(48, 38, 6, 0.92)", "#f6c945");
+      // (sobre quien te espera en la sala de reuniones; si no había lugar y te espera en la puerta, sobre la puerta)
+      const who = world.actors.find((a) => !a.away && a.state === "door" && a.room);
+      const g = who ? at(iso(who.x, who.y), -78) : at({ x: box.bx + box.w / 2, y: box.by - box.h - 6 + (box.w / 2) * box.dir });
+      pill(ctx, L`Espera tu aprobación`, g.x, g.y - (who ? 0 : fs * 1.4), fs * 0.85, "rgba(48, 38, 6, 0.92)", "#f6c945");
     }
   }
 

@@ -1762,6 +1762,8 @@ export function meetingSeatAt(world: OfficeWorld, a: Actor): MeetingSeat | null 
 /** ¿Hay una reunión en la sala? (alguien fue a sentarse a esperarte por su consulta, o vino otra oficina) */
 export function meetingOn(world: OfficeWorld): boolean {
   if (world.visit && world.visit.stage !== "leaving") return true;
+  // (alguien te espera en la sala con lo hecho para que lo apruebes)
+  if (world.gate && world.actors.some((a) => !a.away && a.state === "door" && a.room)) return true;
   if (world.questions <= 0) return false;
   return world.actors.some((a) => !a.away && a.asking > 0 && a.room);
 }
@@ -2016,7 +2018,8 @@ function partySpot(world: OfficeWorld, a: Actor): Pt {
 
 function homePoint(world: OfficeWorld, a: Actor): Pt {
   const h = homeOf(world, a);
-  if (h === "door") return world.room.door;
+  // (te espera para que apruebes: sentado en la sala de reuniones; si no había lugar, en tu puerta)
+  if (h === "door") return a.room ?? world.room.door;
   if (h === "party") return partySpot(world, a);
   // En la sala de reuniones (te espera por una consulta, o está con la visita de otra oficina)
   if (a.room) return a.room;
@@ -2101,11 +2104,17 @@ function openGate(world: OfficeWorld, key: string | null, message: string, insta
   const who = (role && world.actors.find((a) => a.role === role && !a.away)) || world.actors.find((a) => world.stages.publish.includes(a.role)) || world.actors[0] || null;
   world.gate = { message, role: who?.role ?? null };
   if (who) {
+    // F16: te espera en la sala de reuniones, sentado con lo hecho, y Vos entra y se para junto a la pantalla
+    // (`bossHome`) hasta que apruebes o pidas cambios. Si no queda lugar en la sala, en tu puerta, como antes
+    if (!who.room) {
+      const seat = freeMeetingSeat(world, 1);
+      if (seat) who.room = { x: seat.x, y: seat.y };
+    }
     who.state = "door";
     who.meeting = null;
-    if (instant) Object.assign(who, world.room.door);
+    if (instant) Object.assign(who, homePoint(world, who));
     else {
-      // F16: espera en tu puerta con el paquete de lo hecho
+      // (lleva el paquete de lo hecho)
       who.carrying = L`lo hecho`;
       who.carryKind = "package";
       go(who, { kind: "home" });
@@ -2121,6 +2130,8 @@ function closeGate(world: OfficeWorld, decision: string | null, instant: boolean
     if (a.state !== "door") continue;
     a.state = "idle";
     a.idleSince = world.t;
+    // Se levanta de la sala (salvo que siga ahí por una consulta suya o por la visita de otra oficina)
+    if (a.room && a.asking <= 0 && !(world.visit?.with.includes(a.key) && world.visit.stage !== "leaving")) a.room = null;
     if (instant) {
       a.carrying = null;
       Object.assign(a, homePoint(world, a));

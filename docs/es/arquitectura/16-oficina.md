@@ -2,7 +2,8 @@
 
 La Oficina es parte de opensoma: el equipo de una sesión dibujado como una oficina de día, en vista isométrica, donde
 cada agente es una persona. Cada rol está en su escritorio, se pasan la carpeta de la tarea, levantan la mano cuando
-tienen una consulta para la persona y esperan en la puerta cuando piden aprobación. También se ven el cambio de
+tienen una consulta para la persona y, cuando piden aprobación, esperan sentados en la sala de reuniones con lo hecho
+(con Vos junto a la pantalla; `openGate` les da un asiento con `room`, y si no queda lugar esperan en la puerta). También se ven el cambio de
 herramienta (el agente se va en el ascensor y vuelve), el rack y el dron de la verificación, las pantallas de consumo,
 avance y calidad, el pizarrón con una tarjeta por tarea, la cocina donde descansa el equipo y el festejo al terminar. La sala crece con el equipo y, con un equipo grande, se
 arma por zonas con una cámara que sigue la acción. La disposición se decide **al arrancar la sesión**, con el equipo, y no cambia después (`OfficeWorld.layout`): si en el medio aparecen copias en paralelo, la sala sigue igual —mismas columnas, mismo ancho, pizarrón y puerta en su lugar— y el puesto nuevo va en el lugar que sigue (antes, al pasar de 12 puestos, la oficina entera se rearmaba por zonas delante de quien la miraba).
