@@ -120,8 +120,10 @@ botón **Edificio** vuelve. Con un enlace a una sesión (o a otra PC) se va dere
 cambia nada. Lo de las otras PCs llega resumido y cada tanto: por eso ahí nadie camina.
 
 **La planta baja es la recepción del proyecto.** En la vereda están los **frentes del tablero del proyecto**, una
-carpeta parada por cada uno (`drawFronts`), del color de cómo está: encendida la que se puede empezar, apagada la que
-espera a otra, ámbar la que tiene una oficina y verde la terminada. Van en la **playa de los frentes**: una tarima en la vereda con un lugar marcado para cada carpeta (27; el arte dice dónde, `medidas.frentes`, y `frontSpot` las pone ahí), con las plantas en sus puntas, lejos de las carpetas. Si hay más frentes que lugares, **se apilan** (hasta tres por lugar: 81; `frontSlot`), y los primeros de la lista —los que se pueden empezar— quedan siempre arriba, a la vista y a mano; debajo van los que siguen (en curso, esperando, terminados). Todos se pueden tocar (`frontAt` responde por el que queda delante, en el orden en que se dibujan: `frontOrder`); recién pasados los 81 aparece el «+N». El que se puede empezar proyecta un haz hacia arriba, el que está en curso hace latir su lugar y el terminado lleva un tilde. Tocando uno se abre su ficha, una ventana como las demás de la Oficina (`HoloDialog`) (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
+**tótem de señalización** por cada uno (`drawFronts`; como los del lobby de un edificio moderno): un pie blanco y fino
+con una pantalla del color de cómo está y una tira de luz arriba. Encendida (y latiendo) la del que se puede empezar,
+apagada la del que espera a otro, ámbar con una barra de avance que se mueve la del que tiene una oficina, y verde con
+un tilde la del terminado. Van en la **playa de los frentes**: una tarima en la vereda con un lugar marcado para cada carpeta (27; el arte dice dónde, `medidas.frentes`, y `frontSpot` las pone ahí), con las plantas en sus puntas, lejos de las carpetas. Si hay más frentes que lugares, **se apilan** (hasta tres por lugar: 81; `frontSlot`), y los primeros de la lista —los que se pueden empezar— quedan siempre arriba, a la vista y a mano; debajo van los que siguen (en curso, esperando, terminados). Todos se pueden tocar (`frontAt` responde por el que queda delante, en el orden en que se dibujan: `frontOrder`); recién pasados los 81 aparece el «+N». El que se puede empezar proyecta un haz hacia arriba, el que está en curso hace latir su lugar y el terminado lleva un tilde. Tocando uno se abre su ficha, una ventana como las demás de la Oficina (`HoloDialog`) (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
 sesión** y, si hay más de un equipo, con cuál.
 
 **Lanzar desde un frente se ve.** La sesión se lanza en el momento (el mismo pedido que hace «Nueva sesión» desde una
@@ -282,7 +284,8 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   sesión», como una lista de los archivos que toca el equipo, con los choques (dos agentes cambiando el mismo archivo)
   primero y en rojo (`CodeFiles` en `OfficePage.tsx`, con `codeMap` del motor). En el edificio, quien baja a buscar un
   frente o cruza a entregar algo también lleva una carpeta (`carriedFolder`), y los **frentes de la vereda** son
-  carpetas paradas, del color de cómo están (`drawFronts`). Donde un documento viejo dice «cubo» por algo que alguien
+  tótems con su pantalla del color de cómo están (`drawFronts`; antes eran carpetas paradas, que no encajaban con
+  el edificio). Donde un documento viejo dice «cubo» por algo que alguien
   lleva, hoy es una carpeta.
 - **El pizarrón y las pantallas, de día.** El pizarrón, las tres pantallas y los carteles de la pared (el tablero de
   cada zona, el avance, las noticias) están dibujados para un vidrio oscuro. En la oficina van claros —un pizarrón

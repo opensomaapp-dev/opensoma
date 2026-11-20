@@ -420,27 +420,76 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
       ctx.shadowColor = `rgba(${glow}, 0.9)`;
       ctx.shadowBlur = hover === i ? 9 : f.state === "ready" ? 5 : 3;
     }
-    // Cada frente es una **carpeta** parada (antes era un cubo): su tapa de atrás con la pestaña, la hoja que asoma y
-    // la tapa de adelante, del color de cómo está. Mira hacia el frente (−Y)
-    const face = (x0: number, x1: number, z0: number, z1: number, dy: number) => [q(x0, dy, z0), q(x1, dy, z0), q(x1, dy, z1), q(x0, dy, z1)];
-    path(ctx, [q(-h, 0.05, 0), q(h, 0.05, 0), q(h, 0.05, FRONT_SIZE * 0.86), q(h * 0.1, 0.05, FRONT_SIZE * 0.86), q(-h * 0.1, 0.05, FRONT_SIZE), q(-h, 0.05, FRONT_SIZE)]);
-    ctx.fillStyle = right;
+    // Cada frente es un **tótem de señalización** (como los del lobby de un edificio moderno): un pie blanco y fino con
+    // una pantalla del color de cómo está, que mira hacia el frente (−Y), y una tira de luz arriba. Antes era una
+    // carpeta parada (y antes, un cubo)
+    const [tw, td, th] = [h * 0.62, h * 0.3, FRONT_SIZE * 0.98];
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, front: string, side: string, cap: string) => {
+      path(ctx, [q(x0, y0, z0), q(x1, y0, z0), q(x1, y0, z1), q(x0, y0, z1)]);
+      ctx.fillStyle = front;
+      ctx.fill();
+      path(ctx, [q(x1, y0, z0), q(x1, y1, z0), q(x1, y1, z1), q(x1, y0, z1)]);
+      ctx.fillStyle = side;
+      ctx.fill();
+      path(ctx, [q(x0, y0, z1), q(x1, y0, z1), q(x1, y1, z1), q(x0, y1, z1)]);
+      ctx.fillStyle = cap;
+      ctx.fill();
+    };
+    // (la base, un poco más ancha, y el cuerpo)
+    box(-tw * 1.15, tw * 1.15, -td * 1.4, td * 1.4, 0, th * 0.06, "#cfd6e2", "#b9c2d2", "#e4e9f1");
+    ctx.shadowBlur = 0;
+    box(-tw, tw, -td, td, th * 0.06, th, "#f5f7fb", "#dbe1ec", "#ffffff");
+    // La pantalla, en la cara de adelante, con un brillo de vidrio
+    const sx0 = -tw * 0.8;
+    const sx1 = tw * 0.8;
+    const sz0 = th * 0.3;
+    const sz1 = th * 0.9;
+    const scr = (x0: number, x1: number, z0: number, z1: number) => [q(x0, -td - 0.01, z0), q(x1, -td - 0.01, z0), q(x1, -td - 0.01, z1), q(x0, -td - 0.01, z1)];
+    const lit = f.state === "blocked" ? 0 : f.state === "ready" ? 0.8 + 0.2 * Math.sin(t / 420 + i) : 1;
+    if (f.state !== "blocked" && onTop) {
+      ctx.shadowColor = `rgba(${glow}, ${0.8 * lit})`;
+      ctx.shadowBlur = hover === i ? 10 : 5;
+    }
+    path(ctx, scr(sx0, sx1, sz0, sz1));
+    ctx.fillStyle = f.state === "blocked" ? "#2a3247" : left;
     ctx.fill();
     ctx.shadowBlur = 0;
-    path(ctx, face(-h * 0.84, h * 0.84, FRONT_SIZE * 0.1, FRONT_SIZE * 0.8, 0));
-    ctx.fillStyle = "#ffffff";
+    const shine = ctx.createLinearGradient(q(sx0, -td, sz1).x, q(sx0, -td, sz1).y, q(sx1, -td, sz0).x, q(sx1, -td, sz0).y);
+    shine.addColorStop(0, `rgba(255, 255, 255, ${0.28 * (f.state === "blocked" ? 0.4 : 1)})`);
+    shine.addColorStop(0.45, "rgba(255, 255, 255, 0.04)");
+    shine.addColorStop(1, "rgba(255, 255, 255, 0)");
+    path(ctx, scr(sx0, sx1, sz0, sz1));
+    ctx.fillStyle = shine;
     ctx.fill();
-    path(ctx, face(-h, h, 0, FRONT_SIZE * 0.7, -0.05));
-    ctx.fillStyle = left;
-    ctx.fill();
-    ctx.strokeStyle = f.state === "blocked" ? "rgba(140, 160, 210, 0.45)" : "rgba(28, 40, 72, 0.4)";
-    ctx.lineWidth = 0.4;
+    ctx.strokeStyle = "rgba(28, 40, 72, 0.35)";
+    ctx.lineWidth = 0.35;
     ctx.stroke();
-    // (la etiqueta)
-    path(ctx, face(-h * 0.7, h * 0.05, FRONT_SIZE * 0.42, FRONT_SIZE * 0.54, -0.055));
-    ctx.fillStyle = f.state === "blocked" ? "rgba(255, 255, 255, 0.35)" : "rgba(255, 255, 255, 0.9)";
-    ctx.fill();
+    // Lo que muestra la pantalla: dos renglones (el título), y según cómo está, su avance
+    if (f.state !== "blocked") {
+      for (const [z, w] of [[0.8, 0.9], [0.7, 0.55]] as const) {
+        path(ctx, scr(sx0 + tw * 0.15, sx0 + tw * 0.15 + (sx1 - sx0 - tw * 0.3) * w, th * z - th * 0.025, th * z + th * 0.025));
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.fill();
+      }
+    }
+    if (f.state === "doing") {
+      // (la barra de avance, que se mueve)
+      path(ctx, scr(sx0 + tw * 0.15, sx1 - tw * 0.15, th * 0.4, th * 0.46));
+      ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
+      ctx.fill();
+      const k = 0.25 + 0.65 * ((t / 2600 + i * 0.37) % 1);
+      path(ctx, scr(sx0 + tw * 0.15, sx0 + tw * 0.15 + (sx1 - sx0 - tw * 0.3) * k, th * 0.4, th * 0.46));
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+    }
+    // La tira de luz de arriba, del color de cómo está
+    if (f.state !== "blocked") {
+      path(ctx, [q(-tw, -td - 0.01, th * 0.95), q(tw, -td - 0.01, th * 0.95), q(tw, -td - 0.01, th), q(-tw, -td - 0.01, th)]);
+      ctx.fillStyle = `rgba(${glow}, ${0.5 + 0.5 * lit})`;
+      ctx.fill();
+    }
     void top;
+    void right;
     if (f.state === "ready" && onTop) {
       // El que se puede empezar proyecta un haz hacia arriba: se lo ve de lejos
       const foot = q(0, 0, FRONT_SIZE);
@@ -452,19 +501,19 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
       ctx.fillRect(foot.x - 2.2, head.y, 4.4, foot.y - head.y);
     } else if (f.state === "done" && onTop) {
       // El terminado lleva su tilde en la cara de arriba
-      const tick = [q(0.06, -0.06, FRONT_SIZE * 0.4), q(0.14, -0.06, FRONT_SIZE * 0.26), q(0.26, -0.06, FRONT_SIZE * 0.56)];
+      const tick = [q(-tw * 0.3, -td - 0.02, th * 0.5), q(-tw * 0.05, -td - 0.02, th * 0.4), q(tw * 0.4, -td - 0.02, th * 0.62)];
       ctx.beginPath();
       ctx.moveTo(tick[0].x, tick[0].y);
       ctx.lineTo(tick[1].x, tick[1].y);
       ctx.lineTo(tick[2].x, tick[2].y);
-      ctx.strokeStyle = "#0d4a2c";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.1;
       ctx.stroke();
     }
     if (hover === i || wanted) {
-      path(ctx, [q(-h, -h, FRONT_SIZE), q(-h, h, FRONT_SIZE), q(h, h, FRONT_SIZE), q(h, h, 0), q(h, -h, 0), q(-h, -h, 0)]);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 0.6;
+      path(ctx, [q(-tw, -td, th), q(-tw, td, th), q(tw, td, th), q(tw, td, th * 0.06), q(tw, -td, th * 0.06), q(-tw, -td, th * 0.06)]);
+      ctx.strokeStyle = "#2f6fed";
+      ctx.lineWidth = 0.7;
       ctx.stroke();
     }
   }

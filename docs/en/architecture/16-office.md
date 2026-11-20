@@ -124,7 +124,7 @@ goes straight to that office. With a single PC nothing changes. What comes from 
 arrives every so often: that is why nobody walks there.
 
 **The ground floor is the project's reception.** On the pavement are the **fronts of the project board**, one
-standing folder each (`drawFronts`), in the colour of its state: lit when it can start, dark when it waits for another, amber when an office has it and green when finished. They sit on the **fronts deck**: a platform on the pavement with a marked slot for each folder (27; the art says where, `medidas.frentes`, and `frontSpot` places them there), with the plants at its ends, away from the folders. If there are more fronts than slots they are **stacked** (up to three per slot: 81; `frontSlot`), and the first ones in the list — those that can start — always stay on top, visible and within reach; below go the rest (in progress, waiting, finished). All of them can be clicked (`frontAt` answers for the one in front, in drawing order: `frontOrder`); only past 81 does the «+N» appear. The one that can start projects a beam upwards, the one in progress makes its slot pulse and the finished one carries a tick.
+**signage totem** each (`drawFronts`; like those in a modern building's lobby): a slim white stand with a screen in the colour of its state and a light strip on top. Lit (and pulsing) when it can start, off when it waits for another, amber with a moving progress bar when an office has it, and green with a tick when finished. They sit on the **fronts deck**: a platform on the pavement with a marked slot for each folder (27; the art says where, `medidas.frentes`, and `frontSpot` places them there), with the plants at its ends, away from the folders. If there are more fronts than slots they are **stacked** (up to three per slot: 81; `frontSlot`), and the first ones in the list — those that can start — always stay on top, visible and within reach; below go the rest (in progress, waiting, finished). All of them can be clicked (`frontAt` answers for the one in front, in drawing order: `frontOrder`); only past 81 does the «+N» appear. The one that can start projects a beam upwards, the one in progress makes its slot pulse and the finished one carries a tick.
 Clicking one opens its card, a window like the others in the Office (`HoloDialog`) (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
 (Launch session) and, if there is more than one team, which one.
 
@@ -292,7 +292,7 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   are kept in the filing cabinet. The **code map** is not drawn in the room: it lives in the «La sesión» window, as a
   list of the files the team touches, with clashes (two agents changing the same file) first and in red (`CodeFiles`
   in `OfficePage.tsx`, with `codeMap` from the engine). In the building, whoever goes down for a front or crosses to
-  deliver something also carries a folder (`carriedFolder`), and the **fronts on the sidewalk** are standing folders,
+  deliver something also carries a folder (`carriedFolder`), and the **fronts on the sidewalk** are totems with a screen (they used to be standing folders, which did not fit the building),
   in the colour of their state (`drawFronts`). Wherever an older document says «cube» for something someone carries,
   today it is a folder.
 - **The board and the screens, by day.** The board, the three screens and the wall panels (each zone's board, the
