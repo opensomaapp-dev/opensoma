@@ -339,8 +339,10 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     (`callSeat`, kept for them during the call), facing the table, looking at their laptop and typing, with the call screen beside them (`drawCallLaptop`), and those
     concerned sit down: the lead and the roles the
     request names (or, in the one you make, the role that asked). What the other office says shows in a bubble over the
-    screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`), where
-    the person writes (`say` on the board) or, if they are being asked, answers; each new message also shows in its
+    screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`: on top
+    the other office's camera, `CallVideo`, with a green border when they speak; below, the conversation), with a single
+    button: if the person is being asked, what they send is the answer (`answer`); if they asked, a message (`say` on
+    the board); each new message also shows in its
     bubble (`last`). Once answered, they say the answer, say goodbye and hang up (`endCall`). If nobody answers for a
     while (`VISIT_WAIT_MS`, 2 min) the call **hangs up by itself**: the request keeps waiting for its answer, the
     conversation stays in the little window and that request does not call again (`visitsGone`). The visitor used to

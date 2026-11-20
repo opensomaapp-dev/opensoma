@@ -423,9 +423,12 @@
   "Minimizar la llamada": "Minimize the call",
   "{pc} te pide": "{pc} asks you",
   "Le pediste a {pc}": "You asked {pc}",
-  "Escribile para aclarar algo, o respondé el pedido.": "Write to clarify something, or answer the request.",
   "Esperando que {pc} responda. Podés escribirle mientras.": "Waiting for {pc} to answer. You can write to them meanwhile.",
   "Escribí un mensaje…": "Write a message…",
   "Mensaje para {pc}": "Message for {pc}",
-  "Lo que escribiste es la respuesta: cierra el pedido": "What you wrote is the answer: it closes the request"
+  "Contale lo que necesita: tu respuesta cierra el pedido.": "Tell them what they need: your answer closes the request.",
+  "Escribí la respuesta…": "Write the answer…",
+  "Lo que mandás es la respuesta": "What you send is the answer",
+  "La cámara de {pc}": "{pc}'s camera",
+  "EN VIVO": "LIVE"
 }

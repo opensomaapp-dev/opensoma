@@ -871,6 +871,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             ) : (
               <CallChat
                 request={demoCall(world.visit)}
+                hue={world.visit.hue}
                 me={DEMO_ME}
                 onClose={() => setCallHidden(world.visit?.key ?? "")}
                 demo={{
