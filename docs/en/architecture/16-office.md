@@ -340,7 +340,9 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     concerned sit down: the lead and the roles the
     request names (or, in the one you make, the role that asked). What the other office says shows in a bubble over the
     screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`: on top
-    the other office's camera, `CallVideo`, with a green border when they speak; below, the conversation), with a single
+    the other office's camera, `CallVideo`: both cameras live with `CamFeed`, which animates the person's frames —waves on
+    connecting, moves their hands when talking, breathes and now and then gestures when listening— and puts a headset
+    with a mic on them; the border turns green when they speak; below, the conversation), with a single
     button: if the person is being asked, what they send is the answer (`answer`); if they asked, a message (`say` on
     the board); each new message also shows in its
     bubble (`last`). Once answered, they say the answer, say goodbye and hang up (`endCall`). If nobody answers for a
