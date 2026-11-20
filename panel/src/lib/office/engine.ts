@@ -1686,7 +1686,9 @@ function log(world: OfficeWorld, ev: OfficeEvent, text: string, tone: Tone = "in
 
 /** Donde se para Vos: al lado de su puerta. */
 export function bossHome(world: OfficeWorld): Pt {
-  // Con una reunión en la sala (una consulta de un agente, o la visita de otra oficina), junto a la pantalla
+  // En una videollamada con otra oficina: sentado a la mesa con su notebook, mirando la pantalla
+  if (onCall(world)) return callSeat(world);
+  // Con una reunión en la sala (una consulta de un agente, o te esperan para que apruebes), junto a la pantalla
   if (meetingOn(world)) return meetingRoomOf(world).host;
   return { x: world.room.door.x - 2.2, y: 1 };
 }
@@ -1770,11 +1772,27 @@ export function meetingOn(world: OfficeWorld): boolean {
   return world.actors.some((a) => !a.away && a.asking > 0 && a.room);
 }
 
-/** Un asiento libre de la sala (ni un agente va a él ni lo tiene la visita), del `from` en adelante; null si no queda. */
+/** ¿Hay una videollamada con otra oficina (sonando o en curso)? */
+export function onCall(world: OfficeWorld): boolean {
+  return Boolean(world.visit && world.visit.stage !== "leaving");
+}
+
+/**
+ * Dónde se sienta Vos en la videollamada: la silla del lado de adelante más cercana a la pantalla (se lo ve de
+ * espaldas, girado hacia la pantalla, con su notebook en la mesa).
+ */
+export function callSeat(world: OfficeWorld): MeetingSeat {
+  return meetingRoomOf(world).seats[1];
+}
+
+/** Un asiento libre de la sala (ni un agente va a él ni lo tiene Vos en una llamada), del `from` en adelante; null si no queda. */
 function freeMeetingSeat(world: OfficeWorld, from = 0): MeetingSeat | null {
   const seats = meetingRoomOf(world).seats;
+  const mine = onCall(world) ? callSeat(world) : null;
   for (let i = from; i < seats.length; i++) {
     const s = seats[i];
+    // (la silla de Vos en la videollamada queda para él)
+    if (mine && sameSpot(s, mine)) continue;
     if (world.actors.some((a) => !a.away && a.room && sameSpot(s, a.room))) continue;
     return s;
   }
@@ -1784,7 +1802,7 @@ function freeMeetingSeat(world: OfficeWorld, from = 0): MeetingSeat | null {
 /** Manda a un agente a sentarse en la sala de reuniones (si puede ir y hay lugar). */
 function sitInMeeting(world: OfficeWorld, a: Actor): boolean {
   if (a.away || a.room || a.state === "door" || a.state === "sleep") return false;
-  const s = freeMeetingSeat(world, 1);
+  const s = freeMeetingSeat(world);
   if (!s) return false;
   a.room = { x: s.x, y: s.y };
   go(a, { kind: "home" });
@@ -2154,7 +2172,7 @@ function openGate(world: OfficeWorld, key: string | null, message: string, insta
     // F16: te espera en la sala de reuniones, sentado con lo hecho, y Vos entra y se para junto a la pantalla
     // (`bossHome`) hasta que apruebes o pidas cambios. Si no queda lugar en la sala, en tu puerta, como antes
     if (!who.room) {
-      const seat = freeMeetingSeat(world, 1);
+      const seat = freeMeetingSeat(world);
       if (seat) who.room = { x: seat.x, y: seat.y };
     }
     who.state = "door";

@@ -335,7 +335,9 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     seconds («{office} llama» / «Llamando a…»), and once answered the screen shows the other office's You as through
     their camera (`drawCallScreen`: from the waist up, dressed as the person of that office dressed them —the request
     carries their clothes, `look`—, with the jacket in their office's colour, their name below, «EN VIVO» and your small
-    camera in a corner). Here, You stands by the screen and those concerned sit down: the lead and the roles the
+    camera in a corner). Here, You **sits at the table with their laptop** in the front chair closest to the screen
+    (`callSeat`, kept for them during the call), back to us and turned towards the screen (`drawCallLaptop`), and those
+    concerned sit down: the lead and the roles the
     request names (or, in the one you make, the role that asked). What the other office says shows in a bubble over the
     screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`), where
     the person writes (`say` on the board) or, if they are being asked, answers; each new message also shows in its

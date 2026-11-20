@@ -10,7 +10,7 @@
  * pantallas, luces, lo que muestran los monitores, las carpetas) siempre va con código encima. Mientras el arte carga
  * (o si no se pudo cargar) se ve la sala vacía: el piso y las paredes.
  */
-import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem } from "./engine";
+import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
 import { bossRow, frameOf, myVos, type Art } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, portrait, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
@@ -2412,8 +2412,48 @@ function drawBoss(ctx: Ctx, world: OfficeWorld, v: Pt, t: number, suit: number |
   // En la sala de reuniones, en la cabecera, junto a la pantalla: habla moviendo las manos, mirando hacia la mesa
   // (espejado: el dibujo mira abajo a la izquierda y la mesa le queda abajo a la derecha)
   else if (light.atlas.personas.filas.includes(13) && Math.hypot(b.x - meetingRoomOf(world).host.x, b.y - meetingRoomOf(world).host.y) < 0.2) f = { row: 13, col: Math.floor(t / 420) % 4, flip: true };
-  person(ctx, light, vosLook(suit), f, p.x, p.y);
+  // En la videollamada: sentado a la mesa, de espaldas a nosotros y girado hacia la pantalla (espejado: mira arriba a la
+  // izquierda), con su notebook abierta adelante; al hablar se mueve un poco
+  const call = !b.path.length && onCall(world) && Math.hypot(b.x - callSeat(world).x, b.y - callSeat(world).y) < 0.2;
+  let lift = 0;
+  if (call) {
+    const talking = Boolean(b.say && b.say.until > world.t);
+    f = { row: 2, col: talking ? Math.floor(t / 300) % 4 : Math.floor(t / 900) % 4, flip: true };
+    lift = talking ? Math.abs(Math.sin(t / 160)) * 0.6 : 0;
+    drawCallLaptop(ctx, world, t);
+  }
+  person(ctx, light, vosLook(suit), f, p.x, p.y - lift);
   if (b.carrying) heldFolder(ctx, p.x + (f.row === 5 ? (f.flip ? -HOLD.x : HOLD.x) : 9), p.y - (f.row === 5 ? HOLD.y : 22), b.carrying, t);
+}
+
+/** La notebook de Vos en la videollamada: abierta sobre la mesa, adelante de su silla, con la pantalla encendida. */
+function drawCallLaptop(ctx: Ctx, world: OfficeWorld, t: number) {
+  const s = callSeat(world);
+  // (sobre la mesa: un poco hacia el fondo de su silla y a la altura de la tabla)
+  const o = iso(s.x - 0.05, s.y - 0.62);
+  const top = 15;
+  const at = (dx: number, dy: number, z: number) => ({ x: o.x + (dx - dy) * 16, y: o.y + (dx + dy) * 8 - z * 19.6 - top });
+  const quad = (pts: { x: number; y: number }[], fill: string, stroke?: string) => {
+    ctx.beginPath();
+    pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+    }
+  };
+  ctx.save();
+  // La base (el teclado), apoyada en la mesa
+  quad([at(-0.2, -0.14, 0), at(0.2, -0.14, 0), at(0.2, 0.14, 0), at(-0.2, 0.14, 0)], "#c9d1de", "rgba(40, 52, 80, 0.45)");
+  quad([at(-0.16, -0.08, 0.005), at(0.16, -0.08, 0.005), at(0.16, 0.08, 0.005), at(-0.16, 0.08, 0.005)], "#9aa6ba");
+  // La tapa, abierta hacia atrás (del lado de la pantalla de la sala), con su pantalla encendida mirando a Vos
+  quad([at(-0.2, -0.14, 0), at(0.2, -0.14, 0), at(0.24, -0.16, 0.3), at(-0.16, -0.16, 0.3)], "#3a4458", "rgba(20, 28, 48, 0.6)");
+  const glow = 0.75 + 0.25 * Math.sin(t / 700);
+  quad([at(-0.17, -0.145, 0.03), at(0.17, -0.145, 0.03), at(0.205, -0.158, 0.27), at(-0.135, -0.158, 0.27)], `rgba(78, 140, 245, ${glow})`);
+  ctx.restore();
 }
 
 /**

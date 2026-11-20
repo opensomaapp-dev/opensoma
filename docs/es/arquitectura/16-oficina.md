@@ -326,8 +326,9 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
     (`dir: "out"`; uno por vez, y el que te piden va primero). Suena unos segundos («{oficina} llama» / «Llamando a…»),
     y al atender la pantalla muestra al Vos de la otra oficina como por su cámara (`drawCallScreen`: de la cintura para
     arriba, vestido como lo vistió la persona de esa oficina —el pedido lleva su ropa, `look`—, con el saco del color de
-    su oficina, su nombre abajo, «EN VIVO» y tu cámara chiquita en una esquina). Acá, Vos se para junto a la pantalla y
-    se sientan los que tienen que ver: quien lidera y los roles que el pedido nombra (o, en la que hacés vos, el rol que
+    su oficina, su nombre abajo, «EN VIVO» y tu cámara chiquita en una esquina). Acá, Vos **se sienta a la mesa con
+    su notebook** en la silla de adelante más cercana a la pantalla (`callSeat`, que queda para él durante la llamada),
+    de espaldas y girado hacia la pantalla (`drawCallLaptop`), y se sientan los que tienen que ver: quien lidera y los roles que el pedido nombra (o, en la que hacés vos, el rol que
     preguntó). Lo de la otra oficina sale en un globo sobre la pantalla (`visit.say`); lo tuyo, en el de Vos. Los
     **mensajes de verdad** van en la ventanita de la llamada (`CallChat.tsx`), desde donde la persona escribe
     (`say` del tablero) o, si se lo piden a ella, responde; cada mensaje nuevo también se ve en su globo (`last`).
