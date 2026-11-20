@@ -244,10 +244,19 @@ se contesta sola y la sesión sigue; queda anotado en la memoria del proyecto, e
 En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y de dónde llegó.
 
 También se pide **desde el juego**: en la Oficina, el botón **Pedidos entre oficinas**; y si entraste a mirar la
-oficina de otra PC, **Pedirle algo a esta oficina**. En el edificio, cuando un pedido se responde, la persona de esa
+oficina de otra PC, **Pedirle algo a esta oficina**. Mientras el pedido está abierto, las dos oficinas lo hablan
+por **videollamada**: en la pantalla de la sala de reuniones se ve al Vos de la otra oficina (vestido como lo
+vistieron allá) y, abajo a la izquierda, aparece la ventanita de la llamada: arriba, su cámara (con «EN VIVO» y la
+tuya chiquita en una esquina; los dos de frente y con auriculares, como en una reunión: saludan al conectarse y hablan moviendo las manos; el borde se
+pone verde cuando te dice algo), y abajo lo que se dicen. Tiene un solo
+botón, **Enviar**: si te lo piden a vos, lo que mandás es la respuesta y se cierra el pedido; si lo pediste vos, es un
+mensaje de la charla. La ventanita se
+minimiza; si nadie responde en un par de minutos, la llamada se corta sola y el pedido sigue esperando. En el edificio, cuando un pedido se responde, la persona de esa
 oficina cruza de piso por el ascensor con la carpeta, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
 tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
-los pedidos que le llegan, sin esperar a una persona; lo que no sabe queda para vos, y la respuesta avisa que no la
+los pedidos que le llegan, sin esperar a una persona; si te preguntan **cómo vienen** o si llegan con el tiempo, lo
+contesta con el tablero (tus frentes y la marcha del proyecto), aunque esa PC no tenga una IA configurada; lo que no
+sabe queda para vos, y la respuesta avisa que no la
 revisó nadie. Desde el **celular** hacés lo mismo sin volver a la PC: te llega el aviso cuando un agente pregunta, cuando otra
 oficina te pide algo y cuando llega lo que pediste; en la consulta del agente tocás **Pedírselo a otra oficina**; y en
 Pisos ves los pedidos y podés pedir, responder, dejar en espera, retirar y prender o apagar «contesta sola». Para que
@@ -384,6 +393,7 @@ transporta sin poder leerlo. No hay que hacer nada: se activa solo.
 | **«Este vínculo va cifrado: actualizá la app»** en el celular | La PC ya cifra y la app es anterior: actualizala. Si sigue, desvinculá el celular y vinculalo de nuevo |
 | **«La clave de este dispositivo cambió»** | El puente informó otra clave para un dispositivo ya vinculado. No se le contesta: desvinculalo en opensoma y vinculalo de nuevo |
 | Una tarea del tablero quedó **«Sin subir»** | Esa PC no llega al repositorio remoto. Sube sola cuando vuelva la conexión; si no vuelve, revisá que esa PC pueda hacer `git push` al repositorio |
+| Al tomar o crear una tarea dice que **git no tiene guardada una cuenta con permiso para subir** («could not read Username») | Esa PC llega al repositorio pero no puede subir con tu cuenta. Pasa en Linux y macOS, que no traen el administrador de credenciales de Git para Windows: iniciá sesión en git en esa PC (en Ubuntu, con GitHub: [instalador de Linux](../escritorio/instalador-linux.md), sección 6) |
 | No puedo lanzar una sesión: **«ya se gastó el tope de…»** | Subí o sacá el tope: el de un frente, al editarlo; el de una PC, en **Consumo del proyecto** |
 | En **Pisos** solo aparece **Esta PC** | La otra PC no tiene clonado el mismo repositorio (tiene que ser la misma dirección remota), no lo tiene entre sus proyectos recientes, o tiene un opensoma anterior |
 | Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |

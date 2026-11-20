@@ -154,15 +154,16 @@ with the controls in a bar at the top.
 
 ### You and your door
 
-- The **raised hand** when someone has a question for you; whoever **waits at your door** for your approval (and you
+- The **raised hand** when someone has a question for you; whoever **waits for your approval seated in the meeting room** (and you
   appear next to it, animated: with the tablet if your approval is missing, thinking if there are questions, typing
   while you chat with an agent).
 - **Vos** (You) comes in through your door (a sliding glass door) to leave the order's folders in the **filing
   cabinet** (with the specification and what came from the previous session), to take your answers, to leave your
   hints, to take control of a step and to celebrate at the end. Each agent works at its desk, also the ones that plan,
   and while the tasks are created they **appear on their own on the whiteboard**.
-- Whoever asks you goes to your door and leaves the «?» bubble; whoever waits for your approval waits there with the
-  package. Your door, with nothing to approve, shows its detail.
+- Whoever asks you goes to your door and leaves the «?» bubble; whoever waits for your approval goes up to the meeting
+  room with the folder of the work done, Vos stands by the screen and the «Espera tu aprobación» sign stays above until
+  you approve or ask for changes. Your door, with nothing to approve, shows its detail.
 - If an agent waits a long time (no quota or your answer) it goes to the **kitchen's coffee maker** and comes back with
   the cup.
 - Every now and then, while the team works and nobody needs you, **You go to the kitchen**: You make a coffee and then

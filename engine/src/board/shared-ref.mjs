@@ -17,6 +17,19 @@ export class OfflineError extends Error {}
 
 const REJECTED = /non-fast-forward|fetch first|rejected|stale info|already exists|cannot lock ref|failed to update ref/i;
 const TRIES = 6;
+// git no tiene usuario o clave para subir (https sin credenciales guardadas, o ssh sin una clave aceptada)
+const NO_CREDENTIALS = /could not read (Username|Password)|terminal prompts disabled|Authentication failed|Permission denied \(publickey|Permission to \S+ denied|The requested URL returned error: 40[13]|Invalid username or (password|token)/i;
+
+/** La dirección del remoto (para decir a qué servidor no se pudo entrar). */
+function remoteUrl(projectRoot, remote) {
+  const r = g(projectRoot, ["remote", "get-url", remote], { allowFail: true });
+  return r.ok ? r.out : remote;
+}
+/** El servidor de una dirección de git (https://github.com/…, git@github.com:…), sin usuario ni clave. */
+export function hostOf(url) {
+  const m = /^[a-z+]+:\/\/(?:[^@/]*@)?([^/:]+)/i.exec(url) ?? /^(?:[^@]+@)?([^:/]+):/.exec(url);
+  return m ? m[1] : url;
+}
 
 /**
  * @param {{ ref: string, localCopy: string, file: string, what: string, timeoutMs?: number }} where  `ref`: la
@@ -82,6 +95,10 @@ export function sharedRef(where) {
         return result;
       }
       last = pushed.err || pushed.out;
+      // Lee pero no puede subir porque git no tiene la cuenta guardada (pasa en Linux y macOS, que no traen un
+      // administrador de credenciales como Git para Windows): reintentar no sirve, y se dice qué falta, no solo el
+      // error de git
+      if (NO_CREDENTIALS.test(last)) throw new Error(`No se pudo guardar en ${what}: esta PC puede leer el repositorio remoto (${hostOf(remoteUrl(projectRoot, remote))}) pero git no tiene guardada una cuenta con permiso para subir. Iniciá sesión en git en esta PC con la cuenta del repositorio y probá de nuevo.\n${last}`);
       if (!REJECTED.test(last)) {
         // ¿El remoto no deja, o se cortó justo ahora? Si ya no se llega, es lo segundo
         if (!g(projectRoot, ["ls-remote", remote, ref], { allowFail: true, timeoutMs: NETWORK_MS }).ok) throw new OfflineError(`No se pudo llegar al repositorio remoto:\n${last}`);

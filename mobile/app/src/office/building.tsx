@@ -44,6 +44,7 @@ export default function Edificio({
   handovers = [],
   onOpen,
   onFront,
+  onReady,
   looks = null,
 }: {
   offices: BuildingOffice[];
@@ -59,13 +60,15 @@ export default function Edificio({
   onOpen: (index: number) => Promise<void>;
   /** Tocaron un frente de la planta baja (su lugar en la lista). */
   onFront: (index: number) => Promise<void>;
+  /** El arte ya cargó y el edificio se empieza a dibujar: la pantalla saca su «Abriendo el edificio». */
+  onReady?: () => Promise<void>;
   dom?: DOMProps;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null>(null);
-  const live = useRef({ offices, fronts, handovers, onOpen, onFront, looks });
+  const live = useRef({ offices, fronts, handovers, onOpen, onFront, onReady, looks });
   useEffect(() => {
-    live.current = { offices, fronts, handovers, onOpen, onFront, looks };
+    live.current = { offices, fronts, handovers, onOpen, onFront, onReady, looks };
   });
   // Las entregas que ya se mostraron (o eran viejas al abrir el edificio) y las que están en camino
   const shown = useRef(new Set<string>());
@@ -83,7 +86,9 @@ export default function Edificio({
   useEffect(() => {
     let alive = true;
     void Promise.all([loadBuildingArt(), loadLightArt()]).then(([building, office]) => {
-      if (alive && building) setArts({ building, office });
+      if (!alive || !building) return;
+      setArts({ building, office });
+      void live.current.onReady?.();
     });
     return () => {
       alive = false;

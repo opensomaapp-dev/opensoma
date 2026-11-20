@@ -260,11 +260,17 @@ memory, to the task and to the timeline. In the Office you see it: You takes the
 is waiting for and where the answer came from.
 
 You can also ask **from the game**: in the Office, the **Pedidos entre oficinas** button; and if you entered another
-PC's office, **Pedirle algo a esta oficina**. In the building, when a request is answered, that office's person
+PC's office, **Pedirle algo a esta oficina**. While the request is open, the two offices talk it over by **video
+call**: the meeting room screen shows the other office's You (dressed as they were dressed there) and, at the bottom
+left, the call's little window appears: on top, their camera (with «EN VIVO» and yours small in a corner; both facing
+the camera and wearing a headset, as in a meeting: they wave when connecting and talk moving their hands; the border turns green when they say something), and below what they say. It has a single button, **Enviar** (Send): if you are
+being asked, what you send is the answer and the request closes; if you asked, it is a message in the conversation. The little window can be minimized; if nobody
+answers in a couple of minutes, the call hangs up by itself and the request keeps waiting. In the building, when a request is answered, that office's person
 crosses floors through the lift with the folder, hands it over and comes back. With **Esta oficina contesta sola lo que
 ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
-what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; what it
-does not know is left for you, and the answer says nobody reviewed it. From the **phone** you do the same without
+what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; if they
+ask you **how it is going** or whether you make the date, it answers with the board (your fronts and the project's
+pace), even if that PC has no AI configured; what it does not know is left for you, and the answer says nobody reviewed it. From the **phone** you do the same without
 going back to the PC: you get a notification when an agent asks, when another office asks you for something and when
 what you asked for arrives; on the agent's question you press **Pedírselo a otra oficina**; and in Pisos you see the
 requests and can ask, answer, put on hold, withdraw and turn "answers by itself" on or off. For the notifications to
@@ -404,6 +410,7 @@ without being able to read it. There is nothing to do: it turns on by itself.
 | **«Este vínculo va cifrado: actualizá la app»** (This link is encrypted: update the app) on the phone | The PC already encrypts and the app is older: update it. If it persists, unlink the phone and link it again |
 | **«La clave de este dispositivo cambió»** (This device's key changed) | The bridge reported another key for a device already linked. It is not answered: unlink it in opensoma and link it again |
 | A board task stays **«Sin subir»** (Not uploaded) | That PC cannot reach the remote repository. It uploads by itself when the connection is back; if it does not, check that PC can `git push` to the repository |
+| When taking or creating a task it says **git has no saved account allowed to push** ("could not read Username") | That PC reaches the repository but cannot push with your account. It happens on Linux and macOS, which do not ship Git for Windows' credential manager: sign in to git on that PC (on Ubuntu, with GitHub: [Linux installer](../desktop/linux-installer.md), section 6) |
 | I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Consumo del proyecto** |
 | In **Pisos** only **Esta PC** (This PC) appears | The other PC does not have the same repository cloned (it has to be the same remote address), does not have it among its recent projects, or has an earlier opensoma |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |

@@ -1,21 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { C, G, Radius, Space } from '@/constants/theme';
-import { Appear, Badge, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
+import { Appear, Badge, Btn, Card, Empty, ErrorBox, Progress, Row, Screen, SectionTitle, Skeleton, T, ToolAvatar, Touch, type Tone } from '@/components/ui';
 import { teamTitle } from '@/lib/api';
-import { boardSummary, buildLevels, pickProject, pulseSummary, quotaText, spentText, tokensText, versionsOf, type Board, type Level } from '@/lib/floors';
-import { loadFloorSources, officeColor, officeLook, rememberOfficeLooks } from '@/lib/office-colors';
-import Edificio from '@/office/building';
-import type { BuildingFront, BuildingOffice } from '@/office/game/building';
+import { quotaText, spentText, tokensText, type Level } from '@/lib/floors';
+import { officeColor } from '@/lib/office-colors';
+import { useBuilding } from '@/lib/use-building';
 import { OfficeRequests } from '@/components/office-requests';
-import type { PersonQuestion } from '@/lib/types';
 import { useSession } from '@/lib/session';
-import type { Look } from '@/office/game/people';
-import { usePoll } from '@/lib/use-poll';
 
 /**
  * **Pisos**: el proyecto como un edificio. Cada PC vinculada a este celular que tiene el mismo proyecto es un piso,
@@ -39,88 +35,9 @@ const STATE: Record<Level['state'], { label: string; tone: Tone }> = {
 };
 
 export default function Pisos() {
-  const { api, link, links, project, switchPc } = useSession();
+  const { link, project, switchPc } = useSession();
 
-  // Cada PC vinculada: si está conectada y el resumen de sus proyectos (las que no contestan quedan con su motivo)
-  const floors = usePoll(() => loadFloorSources(links), 20_000);
-  // El tablero del proyecto (lo comparten todas las PCs por el repositorio: alcanza con leerlo de una)
-  const board = usePoll(() => api<Board>('GET', '/api/shared-board'), 30_000);
-  // Cómo vistió la persona a su equipo en esta PC (para su sala en el edificio)
-  const dressed = usePoll(() => api<{ roles?: Record<string, Partial<Look>> }>('GET', '/api/office/looks').catch(() => null), 60_000);
-  // Las consultas sin responder de esa PC: un pedido a otra oficina puede ir atado a una
-  const questions = usePoll(() => api<{ items: PersonQuestion[] }>('GET', '/api/questions'), 30_000);
-
-  const sources = floors.data ?? [];
-  const mine = pickProject(sources.find((s) => s.pc === link?.pc)?.items ?? null, project?.id ?? null);
-  const levels = link ? buildLevels(link.pc, mine, sources, board.data?.shared ? board.data.tasks : []) : [];
-  const ground = boardSummary(board.data);
-  const pulse = pulseSummary(board.data ?? null);
-  const versions = versionsOf(levels);
-  const withProject = levels.filter((l) => l.project);
-  // El color de cada oficina (el traje de su Vos, su cartel, su punto en la lista): el mismo que en las PCs
-  rememberOfficeLooks(levels);
-
-  // El edificio del juego: las PCs que tienen el proyecto, la que se mira primero y las demás por nombre (siempre en
-  // el mismo lugar), y los frentes del tablero para la planta baja (primero los que se pueden empezar)
-  // (la lista se arma de nuevo en cada lectura: para no rehacer el edificio, se mira solo lo que la cambia)
-  const changes = JSON.stringify(withProject.map((l) => [l.pc, l.name, l.team, l.state, l.sessions[0]?.id, l.sessions[0]?.status, l.sessions[0]?.working.map((w) => w.role), l.sessions[0]?.roles?.map((r) => r.id), l.tasks[0]?.id]));
-  const inBuilding = useMemo(() => {
-    const mineFirst = withProject.filter((l) => l.pc === link?.pc);
-    const rest = withProject.filter((l) => l.pc !== link?.pc).sort((a, b) => a.name.localeCompare(b.name));
-    return [...mineFirst, ...rest];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [changes, link?.pc]);
-  const offices = useMemo<BuildingOffice[]>(
-    () =>
-      inBuilding.map((l) => {
-        const session = l.sessions[0] ?? null;
-        const roles = session?.roles?.length ? session.roles : (session?.working ?? []).map((w) => ({ id: w.role, tool: w.tool }));
-        return {
-          key: l.pc,
-          name: l.name,
-          // El cartel de su Vos (su equipo por defecto, que dice qué hace) y su color
-          person: officeLook(l.pc)?.label ?? l.name,
-          hue: officeLook(l.pc)?.hue ?? null,
-          mine: l.pc === link?.pc,
-          offline: l.state === 'offline',
-          team: {
-            roles,
-            working: (session?.working ?? []).map((w) => w.role),
-            title: session?.title ?? null,
-            status: session?.status ?? null,
-            waiting: l.state === 'waiting',
-            tasksDone: session?.tasksDone ?? 0,
-            tasksTotal: session?.tasksTotal ?? 0,
-            front: session?.projectTask ?? (l.tasks[0] ? { id: l.tasks[0].id, title: l.tasks[0].title } : null),
-          },
-        };
-      }),
-    [inBuilding, link?.pc],
-  );
-  // Los pedidos entre oficinas que se respondieron: en el edificio, la persona de la oficina que respondió cruza a
-  // entregarlo (cada oficina por su nombre en el tablero; la PC que se mira, por el suyo)
-  const answered = JSON.stringify((board.data?.requests ?? []).filter((r) => r.status === 'answered' && r.answer).map((r) => [r.id, r.answer?.by.floor, r.from.floor, r.answer?.at ?? null]));
-  const handovers = useMemo(() => {
-    const myFloor = board.data?.floor ?? null;
-    const indexOf = (floor: string | null) => (floor ? offices.findIndex((o) => o.name === floor || (o.mine && floor === myFloor)) : -1);
-    return (JSON.parse(answered) as [string, string | null, string | null, string | null][])
-      .map(([key, by, from, at]) => ({ key, from: indexOf(by), to: indexOf(from), at }))
-      .filter((h) => h.from >= 0 && h.to >= 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answered, offices]);
-  const boardTasks = board.data?.shared ? board.data.tasks : null;
-  const fronts = useMemo<BuildingFront[]>(() => {
-    const rank = { ready: 0, doing: 1, blocked: 2, done: 3 } as const;
-    return (boardTasks ?? [])
-      .map((t): BuildingFront => {
-        const waitingFor = t.waitingFor ?? [];
-        return { id: t.id, title: t.title, state: t.status === 'done' ? 'done' : t.status === 'doing' ? 'doing' : waitingFor.length ? 'blocked' : 'ready', office: t.claim?.floor ?? t.assignedTo ?? null, waitingFor, deliverables: null };
-      })
-      .sort((a, b) => rank[a.state] - rank[b.state]);
-  }, [boardTasks]);
-  // El frente que se tocó en la planta baja (se muestra debajo del edificio)
-  const [front, setFront] = useState<string | null>(null);
-  const picked = front ? (fronts.find((f) => f.id === front) ?? null) : null;
+  const { floors, board, questions, mine, levels, ground, pulse, versions, withProject, offices } = useBuilding();
 
   return (
     <Screen padTop={false} onRefresh={() => (floors.reload(), board.reload())}>
@@ -153,53 +70,11 @@ export default function Pisos() {
         </Appear>
       ) : null}
 
-      {/* El edificio del juego: cada PC, una oficina; en la vereda, los frentes del proyecto */}
+      {/* El edificio del juego (cada PC, una oficina; en la vereda, los frentes): se abre a pantalla completa. Antes
+          iba acá, en un recuadro: quedaba chico y, adentro de una pantalla que se desplaza, casi no se podía mover */}
       {offices.length >= 2 ? (
         <Appear index={1}>
-          <View style={{ height: 380, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: C.glassBorder, backgroundColor: '#dcebfa' }}>
-            <Edificio
-              looks={dressed.data?.roles ?? null}
-              offices={offices}
-              fronts={fronts}
-              handovers={handovers}
-              onOpen={async (i) => {
-                const l = inBuilding[i];
-                if (!l) return;
-                if (l.pc !== link?.pc) return void switchPc(l.pc);
-                // La que se está mirando: a su Oficina
-                router.push('/office');
-              }}
-              onFront={async (i) => setFront(fronts[i]?.id ?? null)}
-              dom={{ scrollEnabled: false, bounces: false, overScrollMode: 'never', style: { flex: 1, backgroundColor: '#050b14' }, containerStyle: { flex: 1 } }}
-            />
-          </View>
-          <T kind="faint" style={{ marginTop: Space.xs }}>
-            Tocá una oficina para pasar a esa PC, o un cubo de la vereda para ver ese frente. Con dos dedos se acerca.
-          </T>
-          {picked ? (
-            <Card style={{ marginTop: Space.sm }}>
-              <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
-                <T kind="faint">{picked.id}</T>
-                <T style={{ flex: 1, fontWeight: '700' }} numberOfLines={2}>
-                  {picked.title}
-                </T>
-                <Touch onPress={() => setFront(null)} accessibilityLabel="Cerrar">
-                  <Ionicons name="close" size={18} color={C.faint} />
-                </Touch>
-              </Row>
-              <Row style={{ gap: Space.xs, marginTop: Space.xs }}>
-                <Badge
-                  label={picked.state === 'ready' ? 'Se puede empezar' : picked.state === 'doing' ? 'En curso' : picked.state === 'done' ? 'Terminado' : 'Espera a otro frente'}
-                  tone={picked.state === 'ready' ? 'brand' : picked.state === 'doing' ? 'warn' : picked.state === 'done' ? 'ok' : 'neutral'}
-                />
-                {picked.office ? <Badge label={picked.office} icon="desktop-outline" /> : null}
-              </Row>
-              {picked.state === 'blocked' && picked.waitingFor.length ? <T kind="muted" style={{ marginTop: Space.xs }}>Espera a {picked.waitingFor.join(', ')}</T> : null}
-              <T kind="faint" style={{ marginTop: Space.xs }}>
-                Las tareas del proyecto se toman y se lanzan desde la PC.
-              </T>
-            </Card>
-          ) : null}
+          <Btn title="Entrar al edificio" icon="business" onPress={() => router.push('/building')} />
         </Appear>
       ) : null}
 

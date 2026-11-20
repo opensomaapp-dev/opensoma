@@ -24,6 +24,7 @@ import { FinNivel } from "./LevelComplete";
 import { Verificacion } from "./Verification";
 import { HOLO, HOLO_BOX, HoloDialog, HoloFrame } from "./holo";
 import { PedirAOficina } from "./OfficeAsk";
+import { CallChat } from "./CallChat";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
@@ -39,7 +40,8 @@ import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
-import { boardCounts, chatDoing, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
+import { boardCounts, chatDoing, knockBusy, sayInCall, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
+import type { OfficeRequest } from "@/lib/fs/shared-board-fs";
 import { focusOn } from "@/lib/office/camera";
 import { tr, intlLocale } from "@/i18n/text";
 
@@ -79,6 +81,31 @@ const title = (order: string) => order.split("\n")[0].slice(0, 90) || tr("Sesió
  */
 /** Lo que dice la pantalla de carga mientras se aplica lo que elegiste en «Cómo seguir». */
 const APPLY_TIPS = [tr("Avisándole al equipo…"), tr("Guardando tu decisión…"), tr("El equipo retoma su trabajo…"), tr("Actualizando la oficina…")];
+
+/** Quién sos en la demo de la llamada (la ventanita necesita saber qué mensajes son tuyos). */
+const DEMO_ME = "demo-esta-oficina";
+/** La llamada de la demo como un pedido del tablero, para la ventanita. */
+function demoCall(v: NonNullable<OfficeWorld["visit"]>): OfficeRequest {
+  const mine = { account: null, floor: DEMO_ME };
+  const other = { account: null, floor: v.from };
+  return {
+    id: v.key,
+    text: v.askFull || v.asks || "",
+    from: v.dir === "out" ? mine : other,
+    to: v.dir === "out" ? v.from : DEMO_ME,
+    run: null,
+    question: null,
+    task: null,
+    role: null,
+    status: "open",
+    waitingFor: null,
+    hold: null,
+    answer: null,
+    messages: (v.chat ?? []).map((m) => ({ text: m.text, by: m.mine ? mine : other, at: null })),
+    createdAt: null,
+    updatedAt: null,
+  };
+}
 
 export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: string | null; initialPiso?: PisoElegido | null }) {
   // El piso: esta PC (null) u otra de la misma cuenta de opensoma, cuyas sesiones se miran sin cambiar nada (opensoma
@@ -301,29 +328,50 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setCards(deckWorld, roles ? Object.fromEntries(Object.entries(roles).map(([id, r]) => [id, { skills: r.skills.map((s) => ({ id: s.id, name: s.name })), mcp: r.mcp.map((m) => ({ id: m.id, name: m.title })) }])) : null);
   }, [deckWorld, cardsQ.data, demoDecks]);
 
-  // La visita de otra oficina (`setVisit`): mientras haya un pedido de otra oficina para esta sin responder, su Vos
-  // está en la sala de reuniones con el tuyo y quien lidera el equipo; al responderlo, tu Vos le da la respuesta y se va
-  const visitFrom = effective === "demo" || piso ? null : ((project.board?.requests ?? []).find((r) => r.status !== "answered" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ?? null);
-  const visitKey = visitFrom?.id ?? "";
-  const visitFloor = visitFrom?.from.floor ?? "";
-  const visitText = visitFrom?.text ?? "";
-  // (el pedido que estaba de visita: al responderse, su respuesta es lo que dice tu Vos al dársela)
-  const visiting = useRef("");
+  // La videollamada con otra oficina (`setVisit`): mientras otra oficina te pide algo (o vos le pediste algo a otra) y
+  // sigue abierto, en la sala de reuniones se ve la llamada por la pantalla, y la charla está en la ventanita
+  // (`CallChat`). La que te piden va antes que la que esperás. Al responderse, se dicen la respuesta y se corta
+  const callReq = effective === "demo" || piso
+    ? null
+    : ((project.board?.requests ?? []).find((r) => r.status === "open" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ??
+      (project.board?.requests ?? []).find((r) => r.status === "open" && r.from.floor === myFloor && r.to) ??
+      null);
+  const callKey = callReq?.id ?? "";
+  const callDir: "in" | "out" = callReq && callReq.from.floor === myFloor ? "out" : "in";
+  const callWith = callReq ? (callDir === "in" ? callReq.from.floor : callReq.to) ?? "" : "";
+  const callLast = callReq?.messages?.at(-1) ?? null;
+  const callLastText = callLast?.text ?? "";
+  // (el pedido de la llamada: al responderse, su respuesta es lo que se dicen al cortar)
+  const calling = useRef("");
   const requests = project.board?.requests;
   useEffect(() => {
     if (!world) return;
-    // (en la demo, la visita viene en la demo misma: sus eventos `office_visit`)
+    // (en la demo, la llamada viene en la demo misma: sus eventos `office_visit`)
     if (effective === "demo" || piso) return;
-    if (visitKey) {
-      visiting.current = visitKey;
-      setVisit(world, { key: visitKey, from: floorLabel(visitFloor), hue: floorHue(visitFloor), text: visitText });
+    if (callKey && callReq) {
+      calling.current = callKey;
+      setVisit(world, {
+        key: callKey,
+        from: floorLabel(callWith),
+        hue: floorHue(callWith),
+        text: callReq.text,
+        // (en la llamada que hacés vos, en la pantalla se ve a la otra oficina, de la que no se sabe la ropa)
+        look: callDir === "in" ? (callReq.look ?? null) : null,
+        dir: callDir,
+        roles: callDir === "out" && callReq.role ? [callReq.role] : undefined,
+        last: callLast ? { text: callLast.text, mine: callLast.by.floor === myFloor } : null,
+      });
     } else {
-      const answered = (requests ?? []).find((r) => r.id === visiting.current);
-      visiting.current = "";
+      const answered = (requests ?? []).find((r) => r.id === calling.current);
+      calling.current = "";
       setVisit(world, null, answered?.answer?.text ?? null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [world, effective, piso, visitKey, visitFloor]);
+  }, [world, effective, piso, callKey, callWith, callLastText]);
+  // La ventanita de la llamada: se minimiza (queda la pastilla) y vuelve a abrirse sola con una llamada nueva
+  const [callHidden, setCallHidden] = useState("");
+  // (en la demo, lo que escribís en la ventanita cambia el juego: se vuelve a dibujar)
+  const [, setDemoTyped] = useState(0);
 
   // Observabilidad de la sesión para las pantallas de la pared (la misma lectura que la pantalla de la sesión, cada
   // 15 s); en la demo, números inventados a partir de lo que pasa en la oficina
@@ -812,6 +860,43 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         {world && realRun && !showNew && <BarraComoSeguir world={world} onOpen={() => setHelp(true)} />}
         {/* La consola holográfica: la actividad, las consultas entre agentes y las devoluciones (lo de la sesión) */}
         {world && realRun && !showNew && <Consola key={realRun} runId={realRun} open={consola} onOpenChange={setConsola} />}
+        {/* En la demo: la ventanita de la llamada que trae la demo (lo que escribís queda en el juego) */}
+        {world && effective === "demo" && world.visit && world.visit.stage !== "leaving" ? (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-end">
+            {callHidden === world.visit.key ? (
+              <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.96)] px-3 text-[13px] font-medium shadow" style={{ borderColor: HOLO.line, color: HOLO.text }}>
+                <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
+                {tr("Videollamada con {pc}", { pc: world.visit.from })}
+              </button>
+            ) : (
+              <CallChat
+                request={demoCall(world.visit)}
+                hue={world.visit.hue}
+                me={DEMO_ME}
+                onClose={() => setCallHidden(world.visit?.key ?? "")}
+                demo={{
+                  send: (text, answer) => {
+                    if (answer) setVisit(world, null, text);
+                    else sayInCall(world, text, true);
+                    setDemoTyped((n) => n + 1);
+                  },
+                }}
+              />
+            )}
+          </div>
+        ) : null}
+        {world && callReq && myFloor ? (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-end">
+            {callHidden === callReq.id ? (
+              <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.96)] px-3 text-[13px] font-medium shadow" style={{ borderColor: HOLO.line, color: HOLO.text }}>
+                <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
+                {tr("Videollamada con {pc}", { pc: floorLabel(callWith) })}
+              </button>
+            ) : (
+              <CallChat request={callReq} me={myFloor} onClose={() => setCallHidden(callReq.id)} />
+            )}
+          </div>
+        ) : null}
         {world && chats.length > 0 && (
           // Los chats con los agentes (holográficos): el desplegado al costado, a la derecha, y los minimizados como
           // pastillas abajo, a su izquierda. Todos en el mismo lugar del árbol: minimizar no los reinicia (y siguen

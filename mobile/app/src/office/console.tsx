@@ -182,8 +182,8 @@ export function Consola({
 }
 
 const styles = StyleSheet.create({
-  pill: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 28, borderRadius: 14, borderWidth: 1, borderColor: HOLO.line, backgroundColor: 'rgba(4,10,16,0.75)' },
-  box: { position: 'absolute', width: '40%', maxWidth: 380, borderRadius: 12, borderWidth: 1, borderColor: HOLO.line, backgroundColor: 'rgba(4,12,18,0.62)', overflow: 'hidden' },
+  pill: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 28, borderRadius: 14, borderWidth: 1, borderColor: HOLO.line, backgroundColor: HOLO.chip },
+  box: { position: 'absolute', width: '40%', maxWidth: 380, borderRadius: 12, borderWidth: 1, borderColor: HOLO.line, backgroundColor: HOLO.panel, overflow: 'hidden' },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 4, paddingTop: 4, borderBottomWidth: 1, borderBottomColor: HOLO.soft },
   tab: { paddingHorizontal: 8, paddingVertical: 5, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   tabOn: { backgroundColor: 'rgba(47,111,237,0.12)', borderBottomWidth: 2, borderBottomColor: HOLO.cyan },

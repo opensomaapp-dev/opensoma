@@ -257,10 +257,34 @@ Necesita FUSE: en Ubuntu 22.04 `sudo apt install libfuse2`; en 24.04 `sudo apt i
    cifrar, falta `libsecret-tools`).
 5. Una sesión corta arranca y termina.
 
+**Para trabajar en varias PCs: la cuenta del repositorio en git.** El tablero del proyecto, la memoria compartida y
+las sesiones que pasan de una PC a otra se guardan en el repositorio remoto del proyecto, y para eso git tiene que
+poder **subir** con tu cuenta sin preguntar. En Windows lo resuelve el administrador de credenciales de Git; Ubuntu
+no trae uno, y sin él opensoma avisa «esta PC puede leer el repositorio remoto pero git no tiene guardada una cuenta
+con permiso para subir». Con GitHub, una sola vez en esa PC:
+
+```bash
+sudo apt install -y gh
+```
+
+```bash
+gh auth login
+```
+
+(elegí GitHub.com, HTTPS y que inicie sesión en el navegador) y después, para que git use esa sesión:
+
+```bash
+gh auth setup-git
+```
+
+Con otro servidor (GitLab, Bitbucket, uno de la empresa), lo mismo con su herramienta o una clave SSH. Para probarlo,
+`git push` desde la carpeta del proyecto tiene que andar sin pedir usuario.
+
 ## 7. Problemas frecuentes
 
 | Qué pasa | Qué hacer |
 |----------|-----------|
+| «No se pudo guardar en el tablero del proyecto … could not read Username … terminal prompts disabled» (o «git no tiene guardada una cuenta con permiso para subir») al tomar o crear una tarea | git no tiene tu cuenta del repositorio guardada en esa PC: sección 6, «Para trabajar en varias PCs» |
 | Falla al compilar `node-pty` | Faltan las herramientas de compilación: `sudo apt install -y build-essential python3` y armá de nuevo |
 | Se arma el `.AppImage` pero el `.deb` falla con `Please specify project homepage` | Falta `"homepage"` en `desktop/package.json` (versiones de antes del 10/11/2026). Ya está agregado: actualizá la copia (sección 1.1, paso 3) y armá de nuevo |
 | `Falta compilar el panel en panel/.next…` | Paso 5.1 |

@@ -2,7 +2,8 @@
 
 La Oficina es parte de opensoma: el equipo de una sesión dibujado como una oficina de día, en vista isométrica, donde
 cada agente es una persona. Cada rol está en su escritorio, se pasan la carpeta de la tarea, levantan la mano cuando
-tienen una consulta para la persona y esperan en la puerta cuando piden aprobación. También se ven el cambio de
+tienen una consulta para la persona y, cuando piden aprobación, esperan sentados en la sala de reuniones con lo hecho
+(con Vos junto a la pantalla; `openGate` les da un asiento con `room`, y si no queda lugar esperan en la puerta). También se ven el cambio de
 herramienta (el agente se va en el ascensor y vuelve), el rack y el dron de la verificación, las pantallas de consumo,
 avance y calidad, el pizarrón con una tarjeta por tarea, la cocina donde descansa el equipo y el festejo al terminar. La sala crece con el equipo y, con un equipo grande, se
 arma por zonas con una cámara que sigue la acción. La disposición se decide **al arrancar la sesión**, con el equipo, y no cambia después (`OfficeWorld.layout`): si en el medio aparecen copias en paralelo, la sala sigue igual —mismas columnas, mismo ancho, pizarrón y puerta en su lugar— y el puesto nuevo va en el lugar que sigue (antes, al pasar de 12 puestos, la oficina entera se rearmaba por zonas delante de quien la miraba).
@@ -45,7 +46,7 @@ Cómo la ve la persona: [guía · Pantallas](../guia/12-pantallas.md#la-oficina)
 | `people.ts` | Las personas que se visten y el arte de la sala: el aspecto de cada una (`Look`, `defaultLook`, `resolveLook`), cómo se arma su hoja (`personSheet`, `recolor`) y cómo se dibujan una persona y un mueble (`person`, `lightPiece`). Ver «La sala» |
 | `camera.ts` | La cámara: se acerca, se aleja y se mueve (arrastrar, rueda, flechas), sigue la acción o al agente tocado (`stepCam`, `interest`); el dibujo, los toques y las terminales la usan con `viewFor` (de `draw.ts`). El modo de seguir a un agente se llama `"robot"` (el nombre de cuando los agentes eran robots) |
 | `minimap.ts` | El minimapa: la sala en chiquito, un punto por agente y el recuadro de lo que se ve |
-| `source.ts` | Lee la sesión (en vivo, repetir o demo) y le pasa los eventos al motor. Si la sesión todavía no escribió su estado (recién lanzada), espera y vuelve a leer (`waiting`) |
+| `source.ts` | Lee la sesión (en vivo, repetir o demo) y le pasa los eventos al motor. Si la sesión todavía no escribió su estado (recién lanzada), espera y vuelve a leer (`waiting`). **En vivo va al día**: la PC lee cada 2 s y el celular cada 2,5 s (por el puente); los eventos se animan de a uno, pero si se juntan la cola se apura (`liveDelay`) y, pasados 12 en espera, los más viejos se aplican sin animar; al abrir una sesión que ya venía corriendo solo se anima lo de los últimos 8 s (la recién lanzada, desde el principio: se ve a Vos entrar con la orden). Así la oficina de otra PC, o la misma en el celular, muestra lo de ahora y no lo de hace unos segundos |
 | `stats.ts` | La observabilidad de la sesión (de `/api/observability`, solo lectura) resumida para las pantallas y el fin de nivel (`levelResult`); en la demo, números inventados |
 | `demo.ts` | La demo: una sesión inventada para mostrar opensoma sin un proyecto (`demoRun`, 7 agentes) y otra con un equipo grande (`demoBigRun`, unos 50: la cámara y el minimapa). También la usan las pruebas |
 | `art/blender/oficina_clara.py` | Los **muebles**, hechos en Blender con código (sin abrir su ventana): el escritorio con sus tres monitores, la silla, el archivador, la planta, la biblioteca, lo de la cocina, la sala de reuniones, la aspiradora y su base, y el dron. Escribe `art/blender/raw-clara/` (`<mueble>.png` y `clara.json`). Uso: `blender --background --python src/lib/office/art/blender/oficina_clara.py` desde `panel/` (`-- --solo escritorio,silla` para algunos) |
@@ -119,8 +120,10 @@ botón **Edificio** vuelve. Con un enlace a una sesión (o a otra PC) se va dere
 cambia nada. Lo de las otras PCs llega resumido y cada tanto: por eso ahí nadie camina.
 
 **La planta baja es la recepción del proyecto.** En la vereda están los **frentes del tablero del proyecto**, una
-carpeta parada por cada uno (`drawFronts`), del color de cómo está: encendida la que se puede empezar, apagada la que
-espera a otra, ámbar la que tiene una oficina y verde la terminada. Van en la **playa de los frentes**: una tarima en la vereda con un lugar marcado para cada carpeta (27; el arte dice dónde, `medidas.frentes`, y `frontSpot` las pone ahí), con las plantas en sus puntas, lejos de las carpetas. Si hay más frentes que lugares, **se apilan** (hasta tres por lugar: 81; `frontSlot`), y los primeros de la lista —los que se pueden empezar— quedan siempre arriba, a la vista y a mano; debajo van los que siguen (en curso, esperando, terminados). Todos se pueden tocar (`frontAt` responde por el que queda delante, en el orden en que se dibujan: `frontOrder`); recién pasados los 81 aparece el «+N». El que se puede empezar proyecta un haz hacia arriba, el que está en curso hace latir su lugar y el terminado lleva un tilde. Tocando uno se abre su ficha, una ventana como las demás de la Oficina (`HoloDialog`) (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
+**tótem de señalización** por cada uno (`drawFronts`; como los del lobby de un edificio moderno): un pie blanco y fino
+con una pantalla del color de cómo está y una tira de luz arriba. Encendida (y latiendo) la del que se puede empezar,
+apagada la del que espera a otro, ámbar con una barra de avance que se mueve la del que tiene una oficina, y verde con
+un tilde la del terminado. Van en la **playa de los frentes**: una tarima en la vereda con un lugar marcado para cada carpeta (27; el arte dice dónde, `medidas.frentes`, y `frontSpot` las pone ahí), con las plantas en sus puntas, lejos de las carpetas. Si hay más frentes que lugares, **se apilan** (hasta tres por lugar: 81; `frontSlot`), y los primeros de la lista —los que se pueden empezar— quedan siempre arriba, a la vista y a mano; debajo van los que siguen (en curso, esperando, terminados). Todos se pueden tocar (`frontAt` responde por el que queda delante, en el orden en que se dibujan: `frontOrder`); recién pasados los 81 aparece el «+N». El que se puede empezar proyecta un haz hacia arriba, el que está en curso hace latir su lugar y el terminado lleva un tilde. Tocando uno se abre su ficha, una ventana como las demás de la Oficina (`HoloDialog`) (cómo está, a quién espera, a quién le toca, qué entrega) con **Lanzar
 sesión** y, si hay más de un equipo, con cuál.
 
 **Lanzar desde un frente se ve.** La sesión se lanza en el momento (el mismo pedido que hace «Nueva sesión» desde una
@@ -281,7 +284,8 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   sesión», como una lista de los archivos que toca el equipo, con los choques (dos agentes cambiando el mismo archivo)
   primero y en rojo (`CodeFiles` en `OfficePage.tsx`, con `codeMap` del motor). En el edificio, quien baja a buscar un
   frente o cruza a entregar algo también lleva una carpeta (`carriedFolder`), y los **frentes de la vereda** son
-  carpetas paradas, del color de cómo están (`drawFronts`). Donde un documento viejo dice «cubo» por algo que alguien
+  tótems con su pantalla del color de cómo están (`drawFronts`; antes eran carpetas paradas, que no encajaban con
+  el edificio). Donde un documento viejo dice «cubo» por algo que alguien
   lleva, hoy es una carpeta.
 - **El pizarrón y las pantallas, de día.** El pizarrón, las tres pantallas y los carteles de la pared (el tablero de
   cada zona, el avance, las noticias) están dibujados para un vidrio oscuro. En la oficina van claros —un pizarrón
@@ -315,19 +319,36 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
     (`bossHome` devuelve ese lugar mientras `meetingOn`). Con tu respuesta (`person_answer`), Vos va junto a la pantalla, lo conversan un
     momento, se la da y recién ahí el agente se levanta (`release` → `leaveMeeting`): aunque respondas enseguida, la
     reunión se ve entera. Si no hay lugar o no puede caminar, todo sigue como antes.
-  - **La visita de otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
-    `setChatting`): mientras haya un pedido de otra oficina para esta sin responder (`project.board.requests`), su Vos
-    —de saco del color de su oficina, con su nombre— entra por tu puerta y se sienta; Vos arma la reunión con los
-    agentes que tienen que ver: quien lidera el equipo y los roles que el pedido nombra en su texto (o los que se le
-    pasen en `roles`). Al entrar saluda y, ya sentada, **charlan**: un globo por vez (`tickVisit`: la visita dice lo que vino a pedir, Vos
-    contesta —`boss.say`—, opina quien fue del equipo, y así). Al responderlo,
-    Vos va hasta su asiento y le da la respuesta en la mano (`visitOut`): la visita agradece y se va por la puerta con
-    ella, y cada uno vuelve a lo suyo. La demo trae una visita (los eventos `office_visit` y `office_visit_done`, que
-    el juego entiende para la demo y las repeticiones).
+  - **La videollamada con otra oficina** (`setVisit`, que no es un evento de la sesión: la pone la pantalla, como
+    `setChatting`). Nadie cruza de oficina: cada una se queda en la suya y lo hablan por la **pantalla de la sala de
+    reuniones**, como una reunión con cámara de los dos lados. Pasa mientras un pedido entre oficinas está abierto
+    (`project.board.requests`): el que otra oficina le hizo a esta (`dir: "in"`) o el que esta le hizo a otra y espera
+    (`dir: "out"`; uno por vez, y el que te piden va primero). Suena unos segundos («{oficina} llama» / «Llamando a…»),
+    y al atender la pantalla muestra al Vos de la otra oficina como por su cámara (`drawCallScreen`: de la cintura para
+    arriba, vestido como lo vistió la persona de esa oficina —el pedido lleva su ropa, `look`—, con el saco del color de
+    su oficina, su nombre abajo, «EN VIVO» y tu cámara chiquita en una esquina). Acá, Vos **se sienta a la mesa con
+    su notebook** en la silla de adelante más cercana a la pantalla (`callSeat`, que queda para él durante la llamada),
+    de frente a la mesa mirando su notebook y tecleando, con la pantalla de la llamada al costado (`drawCallLaptop`), y se sientan los que tienen que ver: quien lidera y los roles que el pedido nombra (o, en la que hacés vos, el rol que
+    preguntó). Lo de la otra oficina sale en un globo sobre la pantalla (`visit.say`); lo tuyo, en el de Vos. Los
+    **mensajes de verdad** van en la ventanita de la llamada (`CallChat.tsx`: arriba la cámara de la otra oficina,
+    `CallVideo`: las dos cámaras en vivo con `CamFeed`. La persona se ve **de frente, de los hombros para arriba, con
+    auriculares y micrófono**: es un arte propio de la llamada (`lib/office/call-art.ts`), hecho en Blender con el
+    mismo maniquí que se viste (`art/blender/llamada.py` → `art/call.mjs` → `art/atlas-llamada.ts`: una hoja por cada
+    silueta y prenda de arriba y una por peinado, con los colores marcadores, y tres animaciones —`escucha`, `habla`,
+    `saluda`—). El muñequito de la oficina no sirve acá: está de costado y mide 60 píxeles. Saluda con la mano al
+    conectarse, abre la boca y mueve las manos cuando habla, y cuando escucha respira, sonríe, parpadea y asiente
+    (`callFrame`); el borde se pone verde cuando habla; abajo la charla), con un solo botón: si se lo piden a la persona, lo
+    que manda es la respuesta (`answer`); si lo pidió ella, un mensaje (`say` del tablero); cada mensaje nuevo también se ve en su globo (`last`).
+    Respondido, se dicen la respuesta, se despiden y se corta (`endCall`). Si nadie responde en un rato
+    (`VISIT_WAIT_MS`, 2 min) la llamada **se corta sola**: el pedido sigue esperando su respuesta, la charla sigue en la
+    ventanita y no se vuelve a llamar por ese pedido (`visitsGone`). Antes la visita entraba caminando por tu puerta y
+    se sentaba a la mesa: se podía quedar charlando para siempre. La demo trae una llamada (los eventos `office_visit` y
+    `office_visit_done`, que el juego entiende para la demo y las repeticiones).
   El dibujo (`draw.ts`): la alfombra en el piso, la mesa por tramos (los del fondo quedan detrás y los de adelante,
   delante), una silla por asiento (`silla-sala-*`; la de adelante, de espaldas, va después de quien se sienta), los
-  sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la visita (`drawVisit`).
-  Las piezas salen de `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
+  sentados de frente con su taza (fila 12) o de espaldas (fila 2), Vos hablando (fila 13) y la llamada en la pantalla
+  (`drawCallScreen`, sobre la hoja de `pizarra_sala`). Las piezas salen de `oficina_clara.py` (`mesa_sala`,
+  `silla_sala`, `pizarra_sala`).
 - **En la sala no hay rincón de estar**: el **rato libre de Vos es en la cocina**, como el del equipo (`bossLounge`, `pickLounge` en `engine.ts`): entra, se hace un
   café y después pasa a otro lugar cualquiera (un sillón o una mesa, la consola, la heladera, las máquinas), con las
   mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera, también va a la cafetera

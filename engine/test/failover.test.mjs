@@ -141,6 +141,40 @@ test("Claude se queda sin uso a mitad de la corrida: el mismo paso sigue en Curs
   }
 });
 
+test("un límite momentáneo (rate-limited upstream) no deja al equipo esperando: el paso sigue enseguida en otra herramienta", { skip: !hasBacklog && "backlog no instalado", timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const used = [];
+    const waits = [];
+    const engine = createEngine(root, {
+      availableTools: () => ({ "claude-code": "x", cursor: "x", opencode: null }),
+      sleep: async (ms) => waits.push(ms),
+      runStep: async (step) => {
+        used.push(`${step.roleId}@${step.tool}`);
+        const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
+        if (step.roleId === "tech-lead") {
+          createBoard(root).createTask({ title: "A", description: "x", labels: [`run:${runId}`, "role:dev"] });
+          return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+        }
+        if (step.tool === "claude-code") {
+          return { ok: false, text: "", error: '{"name":"APIError","data":{"message":"[Particle AI] particle-ai/particle-1:free is temporarily rate-limited upstream. Please retry shortly"}}', costUsd: 0, durationMs: 1, exitCode: 1 };
+        }
+        writeFileSync(join(step.cwd, "a.txt"), "ok\n");
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    const state = await engine.start("x", { id: "t1" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(used, ["tech-lead@claude-code", "dev@claude-code", "dev@cursor"], "a la primera pasa a otra, sin reintentar la misma");
+    assert.equal(waits.length, 0, "no se queda esperando");
+    const events = readFileSync(join(root, ".opensoma/runs/t1/events.jsonl"), "utf8");
+    assert.doesNotMatch(events, /"type":"waiting_limit"/);
+    assert.match(events, /"type":"tool_limit"[^\n]*"next":"cursor"/);
+  } finally {
+    cleanup();
+  }
+});
+
 test("si todas las herramientas del rol están sin uso, la corrida espera y sigue sola", { skip: !hasBacklog && "backlog no instalado", timeout: 120000 }, async () => {
   const { root, cleanup } = setup();
   try {

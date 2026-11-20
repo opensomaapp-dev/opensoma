@@ -56,14 +56,14 @@ export function NuevaSesion({ onStarted, onPrevious, onDemo }: { onStarted: (id:
             </div>
           </header>
           <div className="relative z-20 p-4 sm:p-6">
-            <NewRunForm onStarted={onStarted} className="border-[rgba(47, 111, 237,0.25)] bg-[rgba(255, 255, 255,0.6)]" />
+            <NewRunForm onStarted={onStarted} className="border-[rgba(47,111,237,0.25)] bg-[rgba(255,255,255,0.6)]" />
             <div className="mt-4 flex flex-wrap items-center gap-2 text-meta">
               {onPrevious && (
-                <button type="button" onClick={onPrevious} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(47, 111, 237,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
+                <button type="button" onClick={onPrevious} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(47,111,237,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
                   <History size={13} aria-hidden /> {tr("Ver una sesión anterior")}
                 </button>
               )}
-              <button type="button" onClick={onDemo} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(47, 111, 237,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
+              <button type="button" onClick={onDemo} className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 hover:bg-[rgba(47,111,237,0.12)]" style={{ border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
                 <Play size={13} aria-hidden /> {tr("Ver la demo")}
               </button>
             </div>

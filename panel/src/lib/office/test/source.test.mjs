@@ -5,7 +5,7 @@ import { register } from "node:module";
 
 // source.ts importa el motor sin extensión: se resuelve con ts-ext.mjs
 register("./ts-ext.mjs", import.meta.url);
-const { startOffice, forgetOffices } = await import("../source.ts");
+const { startOffice, forgetOffices, liveDelay } = await import("../source.ts");
 // Cada prueba arranca sin la oficina guardada de la anterior (todas usan la sesión "r1")
 beforeEach(() => forgetOffices());
 
@@ -128,6 +128,39 @@ test("en vivo, al abrir con la sesión recién lanzada se anima lo del último m
   stop2();
   assert.equal(last.world.boss.busy, false);
   assert.deepEqual(last.world.table.cubes, ["order"]);
+});
+
+test("en vivo, una sesión que ya venía corriendo se abre al día: lo de hace más de unos segundos no se repite", async () => {
+  const now = Date.now();
+  const iso = (ago) => new Date(now - ago).toISOString();
+  // Empezó hace 10 minutos; hace 30 s un agente arrancó un paso (ya pasó: no se anima), y nada en los últimos segundos
+  const running = {
+    state: { id: "r1", order: "Alta", status: "running", tasks: {}, teamSnapshot: { roles: [{ id: "analista", tool: "codex" }], runLevel: ["analista"] } },
+    events: [
+      { type: "run_started", order: "Alta", at: iso(10 * 60_000) },
+      { type: "step_started", step: 1, role: "analista", task: null, at: iso(30_000) },
+    ],
+    next: 2,
+  };
+  let last = null;
+  const stop = startOffice({ kind: "vivo", runId: "r1" }, async (id, since) => (since === 0 ? running : { ...running, events: [] }), (u) => (last = u), { pollMs: 1000 });
+  await until(() => last?.world);
+  stop();
+  assert.equal(last.world.boss.busy, false, "Vos no vuelve a entrar con la orden");
+  assert.deepEqual(last.world.table.cubes, ["order"], "la orden ya está donde quedó");
+  assert.equal(last.world.actors.find((x) => x.role === "analista").state, "work", "el paso de hace 30 s ya está aplicado, sin esperar su animación");
+});
+
+test("en vivo, si se juntan eventos la cola se apura para mostrar lo de ahora (con pocos, va a su ritmo)", () => {
+  assert.equal(liveDelay(300, 0), 300);
+  assert.equal(liveDelay(300, 2), 300, "con uno o dos en espera se ve cada cosa");
+  assert.equal(liveDelay(300, 4), 140);
+  assert.equal(liveDelay(300, 9), 45, "con muchos, casi de corrido");
+  assert.equal(liveDelay(30, 9), 30, "nunca más lento que lo que tocaba");
+  // Una tanda de 12 eventos se pone al día en menos de un segundo y medio (con la espera fija de 300 ms eran 3,6 s)
+  let total = 0;
+  for (let n = 12; n > 0; n--) total += liveDelay(300, n);
+  assert.ok(total < 1500, String(total));
 });
 
 test("en vivo, al salir y volver la oficina sigue como estaba (cada robot donde estaba) y lee solo lo nuevo", async () => {

@@ -127,10 +127,13 @@ src/app/(tabs)/        pestañas: index (inicio: tablero de todos los proyectos,
 src/app/sessions.tsx   lista de sesiones del proyecto
 src/app/run/           detalle de una sesión, preguntas, aprobar / pedir cambios / retomar (los botones se ocultan
                        hasta que la sesión cambia de estado, con un tope de 90 s)
-src/app/consumption/   consumo de IA del proyecto o de una sesión (parámetros sesion y titulo)
+src/app/consumption/   consumo de IA del proyecto o de una sesión (parámetros sesion y titulo): lo mismo que
+                       Observabilidad en la PC, en cuatro pestañas (sus partes: components/consumption-sections.tsx)
 src/app/tools.tsx      herramientas soportadas e instaladas, con logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
 src/app/office.tsx     la Oficina (el equipo como personas en una oficina), apaisada y a pantalla completa: ver abajo
+src/app/building.tsx   el edificio del proyecto (una oficina por PC), también apaisado y a pantalla completa
+src/lib/use-building.ts  el proyecto en todas las PCs, listo para mostrar (lo usan Pisos y el edificio)
 src/office/           su escena (componente DOM), ventanas, chat y game/ (copiado del panel)
 src/components/task-detail.tsx  el detalle de una tarea (lo usan task/ y el pizarrón de la Oficina)
 src/components/charts.tsx  gráficos hechos con Views (sin librería de SVG)
@@ -139,7 +142,8 @@ src/lib/dashboard.ts   cuentas del inicio (por herramienta, por proyecto, por d�
 src/lib/session.tsx    vínculos con varias PCs (cuál se mira, sumar, cambiar, desvincular una), proyecto elegido
                        por PC; link.ts los guarda cifrados; push.ts avisos; use-poll.ts refresco (vuelve a leer al
                        cambiar de PC o de proyecto)
-src/components/pc-picker.tsx  hoja de PCs (estado de cada una, cambiar, desvincular, vincular otra)
+src/components/pc-picker.tsx  las PCs vinculadas: las fichas del encabezado de Inicio y Sesiones (PcSwitcher: todas
+                       a la vista, se cambia con un toque) y la hoja (estado, cambiar, desvincular, vincular otra)
 src/constants/         tool-icons.ts y tool-catalog.ts (generados por assets/tools/generate.mjs), theme.ts,
                        integration-icons.ts
 ```
@@ -184,11 +188,15 @@ foto trae `level` (`levelResult`, calculado en la escena) y aparece la **pantall
 ambiente, panel de consumo, tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones) llega solo con
 `game/`, con el arte de la sala (`game/people.ts`, `game/art/atlas-clara.ts`).
 
-**El edificio del proyecto en el celular** (pantalla **Pisos**, `src/app/floors.tsx`): con el proyecto en dos o más
-de las PCs vinculadas, arriba va el edificio del juego (`src/office/building.tsx`, otro componente DOM). Su lógica,
+**El edificio del proyecto en el celular** (`src/app/building.tsx`, a pantalla completa y con el celular de costado;
+se entra desde **Inicio** y desde **Pisos**, con «Entrar al edificio»): con el proyecto en dos o más de las PCs
+vinculadas, es el edificio del juego (`src/office/building.tsx`, otro componente DOM). Tocar una oficina entra a esa
+oficina (si es de otra PC, primero pasa a mirarla). Antes iba en un recuadro dentro de Pisos: quedaba chico y, adentro
+de una pantalla que se desplaza, arrastrarlo movía la pantalla y no el edificio. Mientras su visor carga se ve la
+pantalla de carga del juego (`onReady`), no un recuadro en blanco. Su lógica,
 su dibujo y su arte también se copian del panel (`building.ts`, `building-draw.ts`, `art/building-atlas-clara.ts`). Las
-oficinas y los frentes se arman del lado nativo con lo que ya lee la pantalla (el resumen de cada PC, por el puente,
-y el tablero del proyecto) y cruzan en JSON; de vuelta llega lo que se tocó. No pide nada nuevo a la PC: no hubo que
+oficinas y los frentes se arman del lado nativo (`src/lib/use-building.ts`, lo mismo que usa Pisos) con el resumen de
+cada PC, por el puente, y el tablero del proyecto, y cruzan en JSON; de vuelta llega lo que se tocó. No pide nada nuevo a la PC: no hubo que
 sumar rutas a la lista cerrada. Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
 
 **Lo que la Oficina del celular tiene igual que la del panel** (además del juego, que es el mismo código): el **mazo de

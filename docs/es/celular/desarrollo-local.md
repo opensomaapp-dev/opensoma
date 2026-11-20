@@ -311,9 +311,9 @@ La cuenta es solo de prueba: vive en el puente local y no tiene nada que ver con
 | Orden nueva | App → **Nueva** (botón central) | Se crea una sesión en opensoma, con especificación, equipo y de qué sesión parte si los elegís. **Ojo: pone a trabajar a los agentes de verdad y gasta uso de tus planes** |
 | Equipo y herramientas | App → **Más** | El equipo del proyecto y si alguna herramienta se quedó sin uso |
 | Arquitecto | App → **Más → Armar el equipo con IA** | Lista de propuestas; una nueva propuesta pone a trabajar al arquitecto (gasta uso) |
-| Vincular otra PC | App → **PCs** (al lado del nombre de la PC) → **Vincular otra PC** | Se suma a la lista; las que ya estaban siguen vinculadas y mandan avisos |
-| Cambiar de PC | App → **PCs** → elegí una | Pasa a mirar esa PC sin volver a vincular |
-| Desvincular | App → **Más → Desvincular** (la que mirás) o la **✕** en **PCs**, o opensoma → Mobile → **Desvincular** | El celular deja de ver esa PC; las otras siguen |
+| Vincular otra PC | App → Inicio → **Vincular otra PC** (al lado de las fichas de tus PCs) | Se suma a la lista; las que ya estaban siguen vinculadas y mandan avisos |
+| Cambiar de PC | App → Inicio → tocá la ficha de la PC | Pasa a mirar esa PC sin volver a vincular |
+| Desvincular | App → **Más → Desvincular** (la que mirás) o la **✕** de esa PC en **Más → Cambiar de PC**, o opensoma → Mobile → **Desvincular** | El celular deja de ver esa PC; las otras siguen |
 | Lista cerrada | — | Desde el celular no se puede abrir el Revisor, las terminales ni las claves (lo bloquea opensoma) |
 
 **Probar una consulta sin gastar uso**, simulando la pregunta de un agente. En otra terminal, con una corrida
@@ -384,7 +384,7 @@ después **Salir** (en **Elegí tu PC**).
 | La app no usa el puente local (los códigos no aparecen en "Puente") | Arrancaste Expo sin `$env:EXPO_PUBLIC_PUENTE=...`. Repetí el 4.5 tal cual |
 | Al apretar `a`: *"Activity class … HomeActivity does not exist"*, o *"System UI isn't responding"* en el emulador | El emulador quedó trabado: apagalo, prendelo en frío (`-no-snapshot-load`), esperá la pantalla de inicio y apretá `a`. Si sigue: `adb uninstall host.exp.exponent` y `a` |
 | Al apretar `a`: "no hay ningún dispositivo" | El emulador todavía está arrancando: esperá la pantalla de inicio y apretá `a` de nuevo |
-| **"La PC no está conectada"** en la app | Estás mirando una PC vieja o con opensoma cerrado: tocá **PCs** y elegí la que dice **Conectada** (la vieja la sacás con su **✕**) |
+| **"La PC no está conectada"** en la app | Estás mirando una PC vieja o con opensoma cerrado: en el Inicio, tocá la ficha de la que tiene el punto verde (la vieja la sacás con su **✕** en **Más → Cambiar de PC**) |
 | **"Pediste muchos códigos"** | Límite de 5 por hora por email: usá otro email o esperá |
 | **"El código venció"** o **"Código incorrecto"** | Usá el **último** código que apareció en "Puente" (pedir uno nuevo anula el anterior) |
 | Expo avisa *"An update for expo is available"* | Se puede ignorar. Para actualizar: `npx expo install --fix` en `mobile/app` |

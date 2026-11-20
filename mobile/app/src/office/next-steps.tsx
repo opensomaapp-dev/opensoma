@@ -43,13 +43,13 @@ export function BarraComoSeguir({ snap, onOpen }: { snap: OfficeSnap; onOpen: ()
   if (!need) return null;
   const color = need.bad ? '#d64545' : '#b7791f';
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 99, borderWidth: 1, borderColor: color, backgroundColor: 'rgba(4,10,16,0.92)', paddingLeft: 12, paddingRight: 4, paddingVertical: 4, maxWidth: '100%' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 99, borderWidth: 1, borderColor: color, backgroundColor: HOLO.chip, paddingLeft: 12, paddingRight: 4, paddingVertical: 4, maxWidth: '100%' }}>
       <Ionicons name={snap.gate ? 'hand-left' : snap.questions > 0 ? 'help-circle' : 'warning'} size={15} color={color} />
       <T style={{ color: HOLO.text, fontSize: 12, flexShrink: 1 }} numberOfLines={1}>
         {need.text}
       </T>
       <Pressable onPress={onOpen} accessibilityRole="button" style={{ borderRadius: 99, backgroundColor: color, paddingHorizontal: 10, paddingVertical: 4 }}>
-        <T style={{ color: '#14161b', fontSize: 12, fontWeight: '800' }}>{snap.gate ? 'Aprobar' : snap.questions > 0 ? 'Responder' : 'Cómo seguir'}</T>
+        <T style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{snap.gate ? 'Aprobar' : snap.questions > 0 ? 'Responder' : 'Cómo seguir'}</T>
       </Pressable>
     </View>
   );

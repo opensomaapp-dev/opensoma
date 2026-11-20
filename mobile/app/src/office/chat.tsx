@@ -213,10 +213,10 @@ export function ChatAgente({
           // Lo que respondió, arriba de su pastilla: cómo empieza y «Ver completo» (despliega el chat)
           <View
             accessibilityRole="alert"
-            style={{ position: 'absolute', bottom: 44, left: 0, width: 250, borderRadius: 10, borderWidth: 1, borderColor: '#5ef2a0', backgroundColor: 'rgba(4,10,16,0.96)', paddingHorizontal: 10, paddingVertical: 8, gap: 6 }}>
+            style={{ position: 'absolute', bottom: 44, left: 0, width: 250, borderRadius: 10, borderWidth: 1, borderColor: '#16a34a', backgroundColor: HOLO.chip, paddingHorizontal: 10, paddingVertical: 8, gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <RobotImg avatars={avatars} role={role} size={20} />
-              <T style={{ color: '#b9ffd8', fontSize: 11, fontWeight: '700', flex: 1 }} numberOfLines={1}>
+              <T style={{ color: '#15803d', fontSize: 11, fontWeight: '700', flex: 1 }} numberOfLines={1}>
                 {role} te respondió
               </T>
               <Pressable onPress={() => setHidden(answers)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
@@ -229,8 +229,8 @@ export function ChatAgente({
             <Pressable
               onPress={onRestore}
               accessibilityRole="button"
-              style={({ pressed }) => ({ alignSelf: 'flex-start', borderRadius: 6, borderWidth: 1, borderColor: 'rgba(94,242,160,0.6)', backgroundColor: pressed ? 'rgba(94,242,160,0.2)' : 'transparent', paddingHorizontal: 9, paddingVertical: 4 })}>
-              <T style={{ color: '#b9ffd8', fontSize: 11, fontWeight: '600' }}>Ver completo</T>
+              style={({ pressed }) => ({ alignSelf: 'flex-start', borderRadius: 6, borderWidth: 1, borderColor: 'rgba(22,163,74,0.6)', backgroundColor: pressed ? 'rgba(22,163,74,0.15)' : 'transparent', paddingHorizontal: 9, paddingVertical: 4 })}>
+              <T style={{ color: '#15803d', fontSize: 11, fontWeight: '600' }}>Ver completo</T>
             </Pressable>
           </View>
         ) : null}
@@ -238,7 +238,7 @@ export function ChatAgente({
           onPress={onRestore}
           accessibilityRole="button"
           accessibilityLabel={unread ? `${role} te respondió` : `Abrir el chat con ${role}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingLeft: 3, paddingRight: 12, backgroundColor: 'rgba(4,10,16,0.92)', borderWidth: 1, borderColor: unread ? '#b7791f' : failed ? '#d64545' : HOLO.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingVertical: 3, paddingLeft: 3, paddingRight: 12, backgroundColor: HOLO.chip, borderWidth: 1, borderColor: unread ? '#b7791f' : failed ? '#d64545' : HOLO.line }}>
           {unread ? <Glow /> : null}
           <RobotImg avatars={avatars} role={role} size={30} active={working} />
           <T style={{ color: HOLO.text, fontSize: 12, fontWeight: '700', maxWidth: 110 }} numberOfLines={1}>
@@ -394,7 +394,7 @@ export function ChatAgente({
             </Animated.View>
           ) : freed ? (
             <View style={{ borderWidth: 1, borderColor: 'rgba(94,242,160,0.6)', backgroundColor: 'rgba(94,242,160,0.1)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
-              <T style={{ color: '#b9ffd8', fontSize: 11 }}>{role} ya está libre: podés escribirle.</T>
+              <T style={{ color: '#15803d', fontSize: 11 }}>{role} ya está libre: podés escribirle.</T>
             </View>
           ) : null}
           {rapidos.length ? (

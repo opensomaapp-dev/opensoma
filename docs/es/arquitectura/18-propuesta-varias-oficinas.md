@@ -494,7 +494,10 @@ permiso no puede.
 >   - **El Vos que contesta solo** (`board/request-auto.mjs`): cuando a una oficina le llega un pedido y nadie lo
 >     respondió, la IA por defecto de esa PC mira los frentes de su oficina y los archivos del proyecto, en un paso de
 >     **solo lectura**, y decide: lo tiene (lo responde, con los archivos que existan), lo va a entregar un frente sin
->     terminar (lo deja en espera) o no sabe (queda para la persona). Una sola vez por pedido; se apaga por PC y por
+>     terminar (lo deja en espera) o no sabe (queda para la persona). Si pregunta **cómo viene esa oficina** (el avance,
+>     si llega con la fecha), la IA lo contesta con el tablero (los frentes de la oficina y la marcha del proyecto); y
+>     si no hay IA, falla o no sabe, igual se responde con esos números (`statusAnswer`, en castellano o en inglés según
+>     el pedido): otra oficina no queda esperando algo que el tablero ya dice. Una sola vez por pedido; se apaga por PC y por
 >     proyecto (`setAutoAnswer`, el interruptor de la sección). La respuesta queda marcada como automática.
 >   - **Desde el juego** (`OfficeAsk.tsx`): el botón «Pedidos entre oficinas» de la Oficina, o «Pedirle algo a esta
 >     oficina» cuando se entró a mirar la de otra PC, abre la charla con esa oficina y el pedido nuevo.

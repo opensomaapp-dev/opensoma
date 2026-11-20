@@ -2,7 +2,8 @@
 
 The Office is part of opensoma: a session's team drawn as a daytime office, in isometric view, where each agent is a
 person. Each role is at its desk, they pass the task's folder, raise their hand when they have a question for the
-person and wait at the door when they ask for approval. You also see the tool change (the agent leaves in the elevator
+person and, when they ask for approval, wait seated in the meeting room with the work done (with Vos by the screen;
+`openGate` gives them a seat with `room`, and if there is no room left they wait at the door). You also see the tool change (the agent leaves in the elevator
 and comes back), the rack and the verification's drone, the usage, progress and quality screens, the whiteboard with
 one card per task, the kitchen where the team rests and the celebration at the end. The room grows with the team and, with a large team, it is laid out by
 zones with a camera that follows the action. The layout is decided **when the session starts**, from the team, and does not change afterwards (`OfficeWorld.layout`): if parallel copies show up in the middle, the room stays the same — same columns, same width, board and door in place — and the new workstation takes the next spot (before, past 12 workstations the whole office was rebuilt by zones in front of whoever was watching).
@@ -47,7 +48,7 @@ even `@/…`): it is copied as is to the phone.
 | `people.ts` | The people you dress and the room's art: each one's look (`Look`, `defaultLook`, `resolveLook`), how their sheet is built (`personSheet`, `recolor`) and how a person and a piece of furniture are drawn (`person`, `lightPiece`). See «The room» |
 | `camera.ts` | The camera: it zooms in and out and moves (drag, wheel, arrows), follows the action or the touched agent (`stepCam`, `interest`); the drawing, the touches and the terminals use it with `viewFor` (from `draw.ts`). The mode that follows an agent is called `"robot"` (the name from when the agents were robots) |
 | `minimap.ts` | The minimap: the room in small, a dot per agent and the frame of what is seen |
-| `source.ts` | Reads the session (live, replay or demo) and passes the events to the engine. If the session has not written its state yet (just launched), it waits and reads again (`waiting`) |
+| `source.ts` | Reads the session (live, replay or demo) and passes the events to the engine. If the session has not written its state yet (just launched), it waits and reads again (`waiting`). **Live keeps up to date**: the PC reads every 2 s and the phone every 2.5 s (through the bridge); events are animated one at a time, but if they pile up the queue speeds up (`liveDelay`) and, past 12 waiting, the oldest are applied without animating; on opening a session that was already running only the last 8 s are animated (a just-launched one, from the start: you see You come in with the order). That way another PC's office, or the same one on the phone, shows what is happening now and not a few seconds ago |
 | `stats.ts` | The session's observability (from `/api/observability`, read-only) summarized for the screens and the end of level (`levelResult`); in the demo, invented numbers |
 | `demo.ts` | The demo: an invented session to show opensoma without a project (`demoRun`, 7 agents) and another with a large team (`demoBigRun`, about 50: the camera and the minimap). The tests use it too |
 | `art/blender/oficina_clara.py` | The **furniture**, made in Blender with code (without opening its window): the desk with its three monitors, the chair, the filing cabinet, the plant, the bookshelf, the kitchen pieces, the meeting room, the vacuum and its dock, and the drone. It writes `art/blender/raw-clara/` (`<piece>.png` and `clara.json`). Usage: `blender --background --python src/lib/office/art/blender/oficina_clara.py` from `panel/` (`-- --solo escritorio,silla` for some) |
@@ -123,7 +124,7 @@ goes straight to that office. With a single PC nothing changes. What comes from 
 arrives every so often: that is why nobody walks there.
 
 **The ground floor is the project's reception.** On the pavement are the **fronts of the project board**, one
-standing folder each (`drawFronts`), in the colour of its state: lit when it can start, dark when it waits for another, amber when an office has it and green when finished. They sit on the **fronts deck**: a platform on the pavement with a marked slot for each folder (27; the art says where, `medidas.frentes`, and `frontSpot` places them there), with the plants at its ends, away from the folders. If there are more fronts than slots they are **stacked** (up to three per slot: 81; `frontSlot`), and the first ones in the list — those that can start — always stay on top, visible and within reach; below go the rest (in progress, waiting, finished). All of them can be clicked (`frontAt` answers for the one in front, in drawing order: `frontOrder`); only past 81 does the «+N» appear. The one that can start projects a beam upwards, the one in progress makes its slot pulse and the finished one carries a tick.
+**signage totem** each (`drawFronts`; like those in a modern building's lobby): a slim white stand with a screen in the colour of its state and a light strip on top. Lit (and pulsing) when it can start, off when it waits for another, amber with a moving progress bar when an office has it, and green with a tick when finished. They sit on the **fronts deck**: a platform on the pavement with a marked slot for each folder (27; the art says where, `medidas.frentes`, and `frontSpot` places them there), with the plants at its ends, away from the folders. If there are more fronts than slots they are **stacked** (up to three per slot: 81; `frontSlot`), and the first ones in the list — those that can start — always stay on top, visible and within reach; below go the rest (in progress, waiting, finished). All of them can be clicked (`frontAt` answers for the one in front, in drawing order: `frontOrder`); only past 81 does the «+N» appear. The one that can start projects a beam upwards, the one in progress makes its slot pulse and the finished one carries a tick.
 Clicking one opens its card, a window like the others in the Office (`HoloDialog`) (status, who it waits for, who it is assigned to, what it delivers) with **Lanzar sesión**
 (Launch session) and, if there is more than one team, which one.
 
@@ -291,7 +292,7 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   are kept in the filing cabinet. The **code map** is not drawn in the room: it lives in the «La sesión» window, as a
   list of the files the team touches, with clashes (two agents changing the same file) first and in red (`CodeFiles`
   in `OfficePage.tsx`, with `codeMap` from the engine). In the building, whoever goes down for a front or crosses to
-  deliver something also carries a folder (`carriedFolder`), and the **fronts on the sidewalk** are standing folders,
+  deliver something also carries a folder (`carriedFolder`), and the **fronts on the sidewalk** are totems with a screen (they used to be standing folders, which did not fit the building),
   in the colour of their state (`drawFronts`). Wherever an older document says «cube» for something someone carries,
   today it is a folder.
 - **The board and the screens, by day.** The board, the three screens and the wall panels (each zone's board, the
@@ -326,18 +327,38 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
     (`bossHome` returns that spot while `meetingOn`). With your answer (`person_answer`), You goes by the screen, they talk for
     a moment, You hands it over and only then the agent gets up (`release` → `leaveMeeting`): even if you answer right
     away, the whole meeting shows. If there is no seat or it cannot walk, it all works as before.
-  - **Another office's visit** (`setVisit`, which is not a session event: the screen sets it, like `setChatting`):
-    while there is an unanswered request from another office to this one (`project.board.requests`), their You —in a
-    jacket of their office's colour, with their name— comes in through your door and sits down; You sets up the
-    meeting with the agents concerned: the team lead and the roles the request names in its text (or those passed in
-    `roles`). On coming in they say hello and, once seated, they **talk**: one bubble at a time (`tickVisit`: the visitor says
-    what they came to ask, You replies —`boss.say`—, whoever came from the team weighs in, and so on). When it is answered, You walks to their seat and hands the answer over (`visitOut`): the
-    visitor says thanks and leaves through the door with it, and everyone goes back to work. The demo brings a visit
-    (the `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).
+  - **The video call with another office** (`setVisit`, which is not a session event: the screen sets it, like
+    `setChatting`). Nobody crosses offices: each stays in its own and they talk through the **meeting room screen**,
+    like a meeting with a camera on both sides. It happens while a request between offices is open
+    (`project.board.requests`): the one another office made to this one (`dir: "in"`) or the one this one made to
+    another and is waiting for (`dir: "out"`; one at a time, and the one asking you goes first). It rings for a few
+    seconds («{office} llama» / «Llamando a…»), and once answered the screen shows the other office's You as through
+    their camera (`drawCallScreen`: from the waist up, dressed as the person of that office dressed them —the request
+    carries their clothes, `look`—, with the jacket in their office's colour, their name below, «EN VIVO» and your small
+    camera in a corner). Here, You **sits at the table with their laptop** in the front chair closest to the screen
+    (`callSeat`, kept for them during the call), facing the table, looking at their laptop and typing, with the call screen beside them (`drawCallLaptop`), and those
+    concerned sit down: the lead and the roles the
+    request names (or, in the one you make, the role that asked). What the other office says shows in a bubble over the
+    screen (`visit.say`); yours, in You's. The **real messages** go in the call's little window (`CallChat.tsx`: on top
+    the other office's camera, `CallVideo`: both cameras live with `CamFeed`. The person is seen **from the front, from the shoulders up, with a
+    headset and a mic**: it is the call's own art (`lib/office/call-art.ts`), made in Blender with the same dress-up
+    mannequin (`art/blender/llamada.py` → `art/call.mjs` → `art/atlas-llamada.ts`: one sheet per silhouette and top
+    and one per hairstyle, in the marker colours, and three animations —`escucha`, `habla`, `saluda`—). The office's
+    little figure does not work here: it is seen from the side and is 60 pixels tall. They wave on connecting, open
+    their mouth and move their hands when talking, and when listening they breathe, smile, blink and nod
+    (`callFrame`); the border turns green when they speak; below, the conversation), with a single
+    button: if the person is being asked, what they send is the answer (`answer`); if they asked, a message (`say` on
+    the board); each new message also shows in its
+    bubble (`last`). Once answered, they say the answer, say goodbye and hang up (`endCall`). If nobody answers for a
+    while (`VISIT_WAIT_MS`, 2 min) the call **hangs up by itself**: the request keeps waiting for its answer, the
+    conversation stays in the little window and that request does not call again (`visitsGone`). The visitor used to
+    walk in through your door and sit at the table: they could stay chatting forever. The demo brings a call (the
+    `office_visit` and `office_visit_done` events, which the game understands for the demo and replays).
   The drawing (`draw.ts`): the rug on the floor, the table in stretches (those at the back stay behind and those at
   the front, in front), a chair per seat (`silla-sala-*`; the front one, seen from behind, goes after whoever sits),
-  those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the
-  visitor (`drawVisit`). The pieces come from `oficina_clara.py` (`mesa_sala`, `silla_sala`, `pizarra_sala`).
+  those seated facing us with their cup (row 12) or with their back to us (row 2), You talking (row 13) and the call
+  on the screen (`drawCallScreen`, over the sheet of `pizarra_sala`). The pieces come from `oficina_clara.py`
+  (`mesa_sala`, `silla_sala`, `pizarra_sala`).
 - **There is no sitting corner in the room**: **You's free time is in the kitchen**, like the team's (`bossLounge`, `pickLounge` in `engine.ts`): You comes in,
   makes a coffee and then moves to any other spot (a sofa or a table, the console, the fridge, the vending machines),
   with the same animations as the agents (`kitchenFrame`). Whoever goes for a coffee while waiting also goes to the

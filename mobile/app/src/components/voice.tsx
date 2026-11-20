@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming, cancelAnimation } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { requireOptionalNativeModule } from 'expo';
 import { C } from '@/constants/theme';
 import { tap } from './ui';
 
@@ -10,6 +10,19 @@ import { tap } from './ui';
  * Micrófono de los chats: dictar en vez de escribir, con el reconocimiento de voz del celular (Android). El texto
  * aparece en la caja mientras hablás; al terminar lo revisás y lo enviás. Tocar de nuevo deja de escuchar.
  */
+
+// En Expo Go (desarrollo) el reconocimiento de voz no viene: sin él la app tiene que abrir igual, sin el micrófono.
+// Por eso no se importa arriba (rompería al cargar): se trae solo si el celular lo tiene
+const speech = requireOptionalNativeModule('ExpoSpeechRecognition')
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('expo-speech-recognition') as typeof import('expo-speech-recognition'))
+  : null;
+
+type Props = { value: string; onChange: (text: string) => void; disabled?: boolean };
+
+export function VoiceButton(props: Props) {
+  return speech ? <Mic {...props} /> : null;
+}
 
 const ERRORS: Record<string, string> = {
   'not-allowed': 'No hay permiso para usar el micrófono. Habilitalo en la configuración del celular.',
@@ -19,7 +32,8 @@ const ERRORS: Record<string, string> = {
   'language-not-supported': 'El reconocimiento de voz no tiene el idioma español instalado.',
 };
 
-export function VoiceButton({ value, onChange, disabled }: { value: string; onChange: (text: string) => void; disabled?: boolean }) {
+function Mic({ value, onChange, disabled }: Props) {
+  const { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } = speech!;
   const [listening, setListening] = useState(false);
   const active = useRef(false);
   const base = useRef('');
@@ -31,7 +45,7 @@ export function VoiceButton({ value, onChange, disabled }: { value: string; onCh
     active.current = false;
     setListening(false);
     cancelAnimation(pulse);
-    pulse.value = 1;
+    pulse.set(1);
   };
 
   useSpeechRecognitionEvent('result', (e) => {
@@ -64,7 +78,7 @@ export function VoiceButton({ value, onChange, disabled }: { value: string; onCh
     finals.current = '';
     active.current = true;
     setListening(true);
-    pulse.value = withRepeat(withTiming(1.6, { duration: 900 }), -1, false);
+    pulse.set(withRepeat(withTiming(1.6, { duration: 900 }), -1, false));
     ExpoSpeechRecognitionModule.start({ lang: 'es-AR', interimResults: true, continuous: true, addsPunctuation: true });
   }
 

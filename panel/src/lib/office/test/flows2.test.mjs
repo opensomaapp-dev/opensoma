@@ -3,7 +3,7 @@
 // indicaciones y tomar el control. "Llega este evento → los robots (y Vos) hacen esto".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ambientOf, applyEvent, cardOfActivity, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
+import { ambientOf, applyEvent, cardOfActivity, meetingRoomOf, setVisit, VISIT_WAIT_MS, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
 
 const world = (extra = {}) =>
   createWorld({
@@ -166,14 +166,16 @@ test("F10: la consulta va a tu puerta; tu respuesta la lleva Vos y el robot baja
   assert.equal(w.boss.carrying, null);
 });
 
-test("F16: espera en tu puerta con el paquete; aprobás (pulgar) o pedís cambios (vuelve con el cubo naranja)", () => {
+test("F16: te espera en la sala de reuniones con el paquete; aprobás (pulgar) o pedís cambios (vuelve con el cubo naranja)", () => {
   const w = world();
   ev(w, { type: "gate", key: "final", message: "Revisá la entrega" });
   const who = w.actors.find((a) => a.state === "door");
   assert.ok(who);
   assert.equal(who.role, "publicador", "sin un rol en la clave, la espera quien entrega");
   assert.equal(who.carryKind, "package");
-  until(w, () => near(who, w.room.door));
+  until(w, () => who.room && near(who, who.room));
+  // (Vos va junto a la pantalla)
+  until(w, () => near(w.boss, meetingRoomOf(w).host));
   ev(w, { type: "gate_resolved", key: "final", decision: "rejected", feedback: "Falta el manual" });
   until(w, () => w.boss.anim === 6);
   assert.equal(who.carryKind, "back");
@@ -660,4 +662,44 @@ test("cartas: una skill o una integración en la actividad muestra su carta sobr
   applyEvent(w2, { type: "step_started", step: 1, role: "dev", tool: "codex", task: null }, { instant: true });
   applyEvent(w2, { type: "activity", step: 1, role: "dev", task: null, kind: "tool", text: "Skill code-review" }, { instant: true });
   assert.equal(actor(w2, "dev").cardFx ?? null, null);
+});
+
+test("la videollamada con otra oficina: suena, se ve su Vos en la pantalla de la sala, y si nadie responde en un rato se corta (sin volver a llamar por el mismo pedido)", () => {
+  const w = world();
+  const look = { body: "a", hair: "corto", topColor: "#112233" };
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look });
+  assert.deepEqual(w.visit.look, look, "vestido como lo vistieron allá");
+  assert.equal(w.visit.stage, "ringing");
+  assert.equal(w.visit.dir, "in");
+  assert.ok(w.visit.with.length >= 1, "a la sala va quien lidera");
+  until(w, () => w.visit?.stage === "seated");
+  assert.match(w.visit.say.text, /Te hablo desde PC-A/);
+  // Un mensaje nuevo de la charla: se ve en su globo (lo de la otra oficina, sobre la pantalla; lo tuyo, en tu Vos)
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look, last: { text: "¿Y la fecha?", mine: false } });
+  assert.equal(w.visit.say.text, "¿Y la fecha?");
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look, last: { text: "La vemos hoy", mine: true } });
+  assert.equal(w.boss.say.text, "La vemos hoy");
+  // Nadie respondió: se corta, y el pedido sigue esperando
+  until(w, () => w.visit?.stage === "leaving", VISIT_WAIT_MS + 20000);
+  assert.match(w.visit.say.text, /Les dejo el pedido/);
+  until(w, () => w.visit === null);
+  assert.ok(w.actors.every((a) => !a.room), "cada uno vuelve a lo suyo");
+  // El mismo pedido, todavía sin responder (la pantalla lo vuelve a poner en cada lectura): no vuelve a llamar
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?", look });
+  assert.equal(w.visit, null);
+  // Una llamada que hacés vos, y se responde: se dicen la respuesta y se corta
+  setVisit(w, { key: "R-2", from: "PC-B", hue: 100, text: "El contrato", dir: "out" });
+  assert.equal(w.visit.dir, "out");
+  assert.equal(w.visit.look, null);
+  until(w, () => w.visit?.stage === "seated");
+  setVisit(w, null, "Está en docs/api.md");
+  assert.equal(w.visit.stage, "answered");
+  assert.match(w.visit.say.text, /Acá va: Está en docs\/api.md/);
+  until(w, () => w.visit === null);
+  // Te piden algo mientras esperás otra respuesta: la que te piden va primero
+  setVisit(w, { key: "R-3", from: "PC-B", hue: 100, text: "Otra cosa", dir: "out" });
+  setVisit(w, { key: "R-4", from: "PC-A", hue: 200, text: "Urgente", dir: "in" });
+  assert.equal(w.visit.key, "R-4");
+  setVisit(w, { key: "R-3", from: "PC-B", hue: 100, text: "Otra cosa", dir: "out" });
+  assert.equal(w.visit.key, "R-4", "no la pisa la que esperás");
 });

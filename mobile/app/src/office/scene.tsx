@@ -58,7 +58,7 @@ export default function Escena({
   /** El Vos de esta oficina cuando el proyecto está en varias PCs: el color de su traje y su cartel (los mismos que en el edificio). */
   vos?: VosLook | null;
   /** La visita de otra oficina (un pedido para esta PC sin responder), o `null` si no hay; sin decirlo (la demo), no se toca. Y con qué se le respondió. */
-  visit?: { key: string; from: string; text?: string | null } | null;
+  visit?: { key: string; from: string; text?: string | null; look?: Record<string, string | null> | null; dir?: 'in' | 'out'; roles?: string[]; last?: { text: string; mine: boolean } | null } | null;
   visitAnswer?: string | null;
   /** Cómo vistió la persona a cada rol. */
   looks?: Record<string, Partial<Look>> | null;
@@ -123,8 +123,8 @@ export default function Escena({
         else if (!state.current.world && u.world) void live.current.onError(null);
         state.current = { world: u.world, finished: u.finished, dirty: true };
       },
-      // Por el puente, cada 4 s (como la pantalla de la sesión): cada lectura es un pedido a la PC
-      { pollMs: 4000 },
+      // Por el puente, cada 2,5 s: cada lectura es un pedido a la PC, pero más espaciado la oficina se ve atrasada
+      { pollMs: 2500 },
     );
     // `key` resume la fuente (el objeto llega nuevo en cada render)
     // eslint-disable-next-line react-hooks/exhaustive-deps

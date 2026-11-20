@@ -3,7 +3,7 @@
 // Node carga el .ts sin compilar (solo saca los tipos).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, boardCounts, chatDoing, chatExcerpt, columnOf, createWorld, layoutRoom, pendingLinks, setChatting, tidyActivity, replayDelay, route, settle, syncRun, tick, shownStatus, zoneBoards, zoneOfDesk, zoneTasks } from "../engine.ts";
+import { applyEvent, boardCounts, chatDoing, meetingOn, chatExcerpt, columnOf, createWorld, layoutRoom, pendingLinks, setChatting, tidyActivity, replayDelay, route, settle, syncRun, tick, shownStatus, zoneBoards, zoneOfDesk, zoneTasks } from "../engine.ts";
 import { demoBigRun, demoRun } from "../demo.ts";
 
 const run = () =>
@@ -238,7 +238,7 @@ test("equipo grande: un pase a otra zona va por el tubo de luz, no caminando", (
   }
 });
 
-test("consultas y aprobación: levanta la mano, va a tu puerta y vuelve al aprobar", () => {
+test("consultas y aprobación: levanta la mano, te espera en la sala de reuniones y vuelve al aprobar", () => {
   const w = run();
   applyEvent(w, { type: "person_question", id: "q", from: "dev", task: "TASK-1", text: "¿Pasaporte?" });
   const dev = w.actors[1];
@@ -252,9 +252,12 @@ test("consultas y aprobación: levanta la mano, va a tu puerta y vuelve al aprob
   const tester = w.actors[2];
   assert.equal(w.gate.role, "tester");
   assert.equal(tester.state, "door");
-  assert.deepEqual({ x: tester.x, y: tester.y }, w.room.door, "en tu puerta");
+  assert.ok(tester.room, "te espera en la sala de reuniones");
+  assert.deepEqual({ x: tester.x, y: tester.y }, tester.room, "sentado en la sala");
+  assert.equal(meetingOn(w), true, "Vos va junto a la pantalla");
   applyEvent(w, { type: "gate_resolved", key: "tester", decision: "approved" }, { instant: true });
   assert.equal(w.gate, null);
+  assert.equal(tester.room, null, "se levanta de la sala");
   assert.deepEqual({ x: tester.x, y: tester.y }, w.desks[tester.desk].seat);
 });
 

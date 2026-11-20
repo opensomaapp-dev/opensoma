@@ -130,7 +130,7 @@ export function SplitBar({ parts, height = 10 }: { parts: { value: number; color
   const total = parts.reduce((a, p) => a + p.value, 0);
   return (
     <View style={{ height, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', backgroundColor: C.glass }}>
-      {total ? parts.filter((p) => p.value > 0).map((p, i) => <View key={i} style={{ flex: p.value, backgroundColor: p.color }} />) : null}
+      {total ? parts.filter((p) => p.value > 0).map(({ value: flex, color }, i) => <View key={i} style={{ flex, backgroundColor: color }} />) : null}
     </View>
   );
 }

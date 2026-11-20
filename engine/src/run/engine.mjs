@@ -655,7 +655,6 @@ export function createEngine(projectRootIn, deps = {}) {
       log(`⚠ ${role.id}: ${why} → sigue en ${chain[1]}`);
       chain = chain.slice(1);
     }
-    let transientRetries = 0;
     // Herramientas que se colgaron en este paso (el vigilante las cortó): el paso sigue en otra de la cadena
     const hung = new Set();
     let lastHung = null;
@@ -837,15 +836,11 @@ export function createEngine(projectRootIn, deps = {}) {
         if (next) continue;
         return { ...res, toolFailed: true };
       }
-      // Límite momentáneo del proveedor: se espera un par de minutos y se reintenta con el mismo (hasta 2 veces),
-      // en vez de pasar enseguida a otra herramienta (que puede ser paga)
-      if (lim.transient && transientRetries < 2) {
-        transientRetries++;
-        emit(state, { type: "waiting_limit", role: role.id, task: taskId ?? null, tools: [tool], model: modelFor(tool), until: new Date(lim.until).toISOString(), retry: transientRetries, message: lim.message });
-        log(`⏳ ${tool} (${modelFor(tool) ?? "su modelo"}): límite momentáneo; se reintenta a las ${new Date(lim.until).toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}`);
-        await sleepMs(Math.max(1000, lim.until - Date.now()));
-        continue;
-      }
+      // Límite del proveedor, también el momentáneo («rate-limited upstream», un 429): **la sesión no se queda
+      // esperando** si hay otra herramienta que pueda trabajar ya. Esa herramienta (con ese modelo) queda sin uso solo
+      // hasta que se renueve —un par de minutos si es momentáneo— y el paso sigue enseguida en la siguiente de la cadena
+      // o, si no quedan, en una de rescate. Se espera únicamente si no hay ninguna; ahí se reintenta con la misma.
+      // (Antes un límite momentáneo esperaba y reintentaba la misma dos veces: el equipo quedaba parado minutos.)
       markExhausted(keyOf(tool), lim.until, lim.message);
       const next = chain.find((t) => t !== tool && !broken.has(t) && !hung.has(t) && !exhaustedTools()[keyOf(t)]) ?? rescue(`${tool} se quedó sin uso`);
       emit(state, {

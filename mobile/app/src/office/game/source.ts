@@ -47,12 +47,26 @@ export type OfficeUpdate = { world: OfficeWorld | null; error: string | null; fi
 
 const POLL_MS = 2000;
 /** En vivo, si llegan muchos eventos juntos, los más viejos se aplican sin animar (que no se atrase la oficina). */
-const MAX_QUEUE = 25;
+const MAX_QUEUE = 12;
 /**
- * Al abrir en vivo, lo que pasó hace menos de esto se anima (no se aplica de una): así, si abrís la oficina con la
- * sesión recién lanzada, ves a Vos entrar con la orden, la planificación, etc., en vez de encontrarlo ya hecho.
+ * Al abrir en vivo una sesión **recién lanzada** (empezó hace menos de esto), lo que pasó se anima en vez de aplicarse
+ * de una: ves a Vos entrar con la orden, la planificación, etc., en vez de encontrarlo ya hecho.
  */
 const RECENT_MS = 60_000;
+/**
+ * Al abrir en vivo una sesión que ya venía corriendo, solo se anima lo de los últimos segundos: si se repitiera el
+ * último minuto, la oficina arrancaría mirando el pasado (se nota al mirar la de otra PC, o la misma en el celular).
+ */
+const JUST_NOW_MS = 8_000;
+
+/**
+ * En vivo, cuánto se espera antes de animar el próximo evento según cuántos hay en espera: con pocos, su ritmo de
+ * siempre (se ve cada cosa); si se juntan, más rápido, para que la oficina muestre lo que pasa **ahora** y no lo de
+ * hace unos segundos. (Con una espera fija, cada tanda de eventos dejaba la oficina un poco más atrasada.)
+ */
+export function liveDelay(delay: number, waiting: number): number {
+  return waiting <= 2 ? delay : waiting <= 5 ? Math.min(delay, 140) : Math.min(delay, 45);
+}
 
 function toInput(read: RunRead, fresh: boolean): OfficeRunInput | null {
   const s = read.state;
@@ -150,10 +164,16 @@ export function startOffice(source: OfficeSource, read: RunReader, onUpdate: (u:
     // eventos
     const sync = fresh ? { id: fresh.id, tasks: fresh.tasks, stages: fresh.stages } : undefined;
     // (También si todavía quedan eventos de antes por animar: el estado nuevo va detrás de ellos)
-    if (r.events.length || queue.length) enqueue([...r.events.map((ev) => ({ ev, delay: 300 })), { ev: null, delay: 0, sync }]);
+    const tail = queue[queue.length - 1];
+    // Sin eventos nuevos y con la cola terminando en un estado: ese estado se cambia por el más nuevo (no se suma otro:
+    // con lecturas seguidas la cola se llenaba de estados y parecía atrasada sin estarlo)
+    if (!r.events.length && tail && !tail.ev) tail.sync = sync;
+    else if (r.events.length || queue.length) enqueue([...r.events.map((ev) => ({ ev, delay: 300 })), { ev: null, delay: 0, sync }]);
     else if (sync && world) syncRun(world, sync);
     publish();
   };
+  /** Cuántos eventos esperan su animación (los estados que van entre ellos no cuentan). */
+  const waiting = () => queue.reduce((n, it) => n + (it.ev ? 1 : 0), 0);
   const pump = () => {
     if (!world) return;
     const item = queue.shift();
@@ -166,15 +186,16 @@ export function startOffice(source: OfficeSource, read: RunReader, onUpdate: (u:
     if (item.ev) applyEvent(world, item.ev);
     if (item.sync) syncRun(world, item.sync);
     publish();
-    later(pump, queue[0]?.delay ?? 0);
+    const delay = queue[0]?.delay ?? 0;
+    later(pump, source.kind === "vivo" ? liveDelay(delay, waiting()) : delay);
   };
   const enqueue = (items: { ev: OfficeEvent | null; delay: number; sync?: OfficeRunInput }[], trim = true) => {
     queue.push(...items);
-    if (trim && source.kind === "vivo" && queue.length > MAX_QUEUE && world) {
-      for (const it of queue.splice(0, queue.length - MAX_QUEUE)) {
-        if (it.ev) applyEvent(world, it.ev, { instant: true });
-        if (it.sync) syncRun(world, it.sync);
-      }
+    // Demasiados eventos en espera: los más viejos se aplican sin animar, hasta dejar `MAX_QUEUE` por animar
+    while (trim && source.kind === "vivo" && world && waiting() > MAX_QUEUE) {
+      const it = queue.shift()!;
+      if (it.ev) applyEvent(world, it.ev, { instant: true });
+      if (it.sync) syncRun(world, it.sync);
     }
     if (!pumping && queue.length) {
       pumping = true;
@@ -253,9 +274,12 @@ export function startOffice(source: OfficeSource, read: RunReader, onUpdate: (u:
             // Lo que ya pasó se aplica de una (la oficina queda como está la sesión ahora), menos lo del último minuto, que
             // se anima: la sesión recién lanzada arranca con Vos entrando con la orden
             const now = Date.now();
+            // (recién lanzada: se anima desde el principio; si ya venía corriendo, solo lo de recién)
+            const began = Date.parse(String(first.events[0]?.at ?? ""));
+            const window = Number.isFinite(began) && now - began < RECENT_MS ? RECENT_MS : JUST_NOW_MS;
             const cut = first.events.findIndex((ev) => {
               const at = Date.parse(String(ev.at ?? ""));
-              return Number.isFinite(at) && now - at < RECENT_MS;
+              return Number.isFinite(at) && now - at < window;
             });
             const old = cut < 0 ? first.events : first.events.slice(0, cut);
             const recent = cut < 0 ? [] : first.events.slice(cut);

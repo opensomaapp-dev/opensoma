@@ -512,7 +512,10 @@ without permission cannot.
 >   - **The You that answers by itself** (`board/request-auto.mjs`): when a request reaches an office and nobody
 >     answered it, that PC's default AI looks at its office's fronts and the project files, in a **read-only** step,
 >     and decides: it has it (it answers, with the files that exist), an unfinished front will deliver it (it puts it
->     on hold) or it does not know (left for the person). Once per request; it is turned off per PC and per project
+>     on hold) or it does not know (left for the person). If it asks **how that office is doing** (progress, whether
+>     it makes the date), the AI answers it with the board (the office's fronts and the project's pace); and if there
+>     is no AI, it fails or does not know, it is answered anyway with those numbers (`statusAnswer`, in Spanish or
+>     English depending on the request): another office is not left waiting for something the board already says. Once per request; it is turned off per PC and per project
 >     (`setAutoAnswer`, the switch in the section). The answer is marked as automatic.
 >   - **From the game** (`OfficeAsk.tsx`): the "Pedidos entre oficinas" button in the Office, or "Pedirle algo a
 >     esta oficina" when you entered another PC's office, opens the conversation with that office and the new request.
