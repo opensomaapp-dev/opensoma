@@ -10,6 +10,9 @@
  *   carpeta del proyecto no se toca, así se puede integrar aunque haya una sesión trabajando.
  * - **Si dos frentes chocan**, no se resuelve acá (lo arregla quien conoce ese frente): la integración se frena, no
  *   queda ninguna rama a medias, y el choque vuelve al tablero como una tarea para la PC dueña del frente.
+ * - **Las fuentes de las especificaciones no chocan.** `specs/fuentes/` guarda de dónde salió cada especificación (el
+ *   link, el mapeo): cada frente anota lo suyo en el mismo archivo y no es código. Si lo único que choca está ahí, se
+ *   juntan las anotaciones de los dos (`joinSources`) y la integración sigue; con cualquier otro archivo, se frena.
  * - **Contratos.** Los archivos que cada frente dijo que entregaba (los que nombra en «qué entrega») tienen que estar
  *   en lo integrado: los que falten se informan. Y se mira su **contenido**: si un frente que depende de otro trabajó
  *   sin tener ese contrato, con una versión que no es la final, o lo cambió, también se informa (`contractIssues`).
@@ -165,6 +168,41 @@ function contractIssues(dir, fronts, tips) {
   return out;
 }
 
+/** Las fuentes crudas de las especificaciones: anotaciones de cada frente (de dónde salió lo que especificó), no código. */
+const SOURCE_NOTES = /^specs\/fuentes\//;
+
+/**
+ * Un merge que quedó en choque **solo** por las fuentes de las especificaciones: en cada archivo quedan las anotaciones
+ * de los dos lados (lo que es igual, una sola vez) y el merge se cierra. Cada frente escribe ahí de dónde salió lo suyo
+ * (`specs/fuentes/origen.md`), así que integrar dos frentes chocaba siempre en ese archivo, y se frenaba todo por algo
+ * que nadie tiene que decidir.
+ * @returns {boolean}  `false` si no se pudo (queda el choque como estaba, para frenarlo como cualquier otro)
+ */
+function joinSources(projectRoot, dir, files, message) {
+  const tmp = mkdtempSync(join(tmpdir(), "opensoma-fuentes-"));
+  try {
+    for (const file of files) {
+      // (lo que hay de cada lado: 1 de dónde partieron, 2 lo ya integrado, 3 lo del frente; si un lado no lo tiene, vacío)
+      const side = (n) => {
+        const r = g(dir, ["cat-file", "blob", `:${n}:${file}`], { allowFail: true });
+        const path = join(tmp, `lado-${n}`);
+        writeFileSync(path, r.ok && r.out ? `${r.out}\n` : "");
+        return path;
+      };
+      const [base, ours, theirs] = [side(1), side(2), side(3)];
+      const joined = g(dir, ["merge-file", "-p", "--union", ours, base, theirs], { allowFail: true });
+      if (!joined.ok) return false;
+      writeFileSync(join(dir, file), `${joined.out}\n`);
+      g(dir, ["add", "--", file]);
+    }
+    return g(dir, [...identityArgs(projectRoot), "commit", "--no-edit", "-m", message], { allowFail: true }).ok;
+  } catch {
+    return false;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
 function saveLast(projectRoot, result) {
   try {
     const file = join(projectRoot, LAST_FILE);
@@ -248,9 +286,15 @@ export function integrate(projectRoot, { by = {}, onto = null } = {}) {
         merged.push({ front: f.id, title: f.title, branch: f.branch, by: f.by, already: true, via: carrier.id });
         continue;
       }
-      const m = g(dir, [...identityArgs(projectRoot), "merge", "--no-ff", "--no-edit", "-m", `Integración: ${f.id} ${f.title}`, tip], { allowFail: true });
+      const message = `Integración: ${f.id} ${f.title}`;
+      const m = g(dir, [...identityArgs(projectRoot), "merge", "--no-ff", "--no-edit", "-m", message, tip], { allowFail: true });
+      const files = m.ok ? [] : g(dir, ["diff", "--name-only", "--diff-filter=U"], { allowFail: true }).out.split(/\r?\n/).filter(Boolean);
+      // Solo chocaron las fuentes de las especificaciones: se juntan las anotaciones de los dos y sigue
+      if (!m.ok && files.length && files.every((x) => SOURCE_NOTES.test(x)) && joinSources(projectRoot, dir, files, message)) {
+        merged.push({ front: f.id, title: f.title, branch: f.branch, by: f.by, already: false, joined: files });
+        continue;
+      }
       if (!m.ok) {
-        const files = g(dir, ["diff", "--name-only", "--diff-filter=U"], { allowFail: true }).out.split(/\r?\n/).filter(Boolean);
         g(dir, ["merge", "--abort"], { allowFail: true });
         cleanup(false);
         // El choque vuelve al frente dueño, como una tarea para su PC
@@ -296,7 +340,7 @@ export function integrate(projectRoot, { by = {}, onto = null } = {}) {
       "",
       "## Qué se juntó, en este orden",
       "",
-      ...merged.map((m, i) => `${i + 1}. **${m.front} ${m.title}** — \`${m.branch}\`, de ${m.by}${m.via ? ` (entró con ${m.via}, que partió de él)` : m.already ? " (ya estaba incluido)" : ""}`),
+      ...merged.map((m, i) => `${i + 1}. **${m.front} ${m.title}** — \`${m.branch}\`, de ${m.by}${m.via ? ` (entró con ${m.via}, que partió de él)` : m.already ? " (ya estaba incluido)" : ""}${m.joined?.length ? ` (se juntaron las fuentes de las especificaciones: ${m.joined.map((x) => `\`${x}\``).join(", ")})` : ""}`),
       "",
       ...(skipped.length ? ["## Qué quedó afuera", "", ...skipped.map((s) => `- **${s.front} ${s.title}** — ${{ pending: "todavía no terminó", none: "se terminó sin una sesión: no tiene rama", unpublished: `${s.by} no publicó su sesión` }[s.why] ?? s.why}`), ""] : []),
       ...(missingContracts.length ? ["## Archivos que faltan", "", "Los frentes dijeron que los entregaban y no están en lo integrado:", "", ...missingContracts.map((c) => `- \`${c.file}\` (${c.front})`), ""] : []),

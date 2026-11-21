@@ -7,6 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 import { BatteryWarning, Check, CloudUpload, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pager, usePaged } from "@/components/ui/pager";
@@ -174,9 +175,16 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
 
       <Proposal offline={data.offline} />
 
-      {draft ? (
-        <form className="flex flex-col gap-3 border-b border-line px-4 py-3" onSubmit={save}>
-          {draft.id ? <p className="text-meta font-medium text-ink">{tr("Editar {id}", { id: draft.id })}</p> : null}
+      {/* Tarea nueva o editar una: en una ventana. (Antes el formulario aparecía arriba del tablero, y al editar desde
+          la ventana de una tarea quedaba tapado por ella: parecía que el botón no hacía nada) */}
+      <Dialog open={Boolean(draft)} onOpenChange={(o) => !o && setDraft(null)}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto border border-line sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{draft?.id ? tr("Editar {id}", { id: draft.id }) : tr("Nueva tarea")}</DialogTitle>
+            <DialogDescription>{tr("Cada tarea es un frente: decí de cuáles depende y a qué PC le toca.")}</DialogDescription>
+          </DialogHeader>
+          {draft ? (
+        <form className="flex flex-col gap-3" onSubmit={save}>
           <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder={tr("Qué hay que hacer (ej. Backend de turnos)")} maxLength={200} autoFocus aria-label={tr("Título de la tarea")} />
           <Textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder={tr("Detalle, si hace falta: alcance, de qué depende, dónde está la especificación")} rows={3} maxLength={8000} aria-label={tr("Detalle de la tarea")} />
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -235,13 +243,15 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
             </Button>
           </div>
         </form>
-      ) : null}
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {!tasks.length ? <p className="px-4 py-4 text-ui text-ink-muted">{tr("Todavía no hay tareas. Creá las grandes (una por parte del proyecto) y repartilas entre las PCs.")}</p> : null}
 
       {tasks.length ? (
-        <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-3">
-          <Column title={tr("Por hacer")} count={todo.length}>
+        <div className="grid grid-cols-1 gap-3 border-t border-line bg-surface-sunk p-3 lg:grid-cols-3">
+          <Column title={tr("Por hacer")} count={todo.length} dot="bg-ink-faint">
             {todoPaged.rows.map((t) => {
               const waiting = t.waitingFor ?? [];
               const forOther = Boolean(t.assignedTo && t.assignedTo !== data.floor);
@@ -265,9 +275,8 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
                 </TaskRow>
               );
             })}
-            <Pager {...todoPaged.pager} label={tr("Páginas de tareas por hacer")} className="px-3 py-2" />
           </Column>
-          <Column title={tr("En curso")} count={doing.length}>
+          <Column title={tr("En curso")} count={doing.length} dot="bg-accent">
             {doing.map((t) => {
               const mine = Boolean(t.claim?.floor && t.claim.floor === data.floor);
               return (
@@ -308,7 +317,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
               );
             })}
           </Column>
-          <Column title={tr("Terminadas")} count={done.length}>
+          <Column title={tr("Terminadas")} count={done.length} dot="bg-ok">
             {donePaged.rows.map((t) => (
               <TaskRow key={t.id} task={t} mine={data.floor} detail={`${who(t.doneBy)}${ago(t.doneAt) ? ` · ${ago(t.doneAt)}` : ""}`} muted>
                 <IconAction label={tr("Volver a abrirla")} disabled={off} onClick={() => void run("reopen", { id: t.id })}>
@@ -316,8 +325,24 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
                 </IconAction>
               </TaskRow>
             ))}
-            <Pager {...donePaged.pager} label={tr("Páginas de tareas terminadas")} className="px-3 py-2" />
           </Column>
+          {/* Los paginadores, al pie y en el centro del tablero (no debajo de su columna, que quedaban a un costado) */}
+          {todoPaged.pager.pages > 1 || donePaged.pager.pages > 1 ? (
+            <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2 border-t border-line pt-3 lg:col-span-3">
+              {todoPaged.pager.pages > 1 ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-meta font-medium text-ink-muted">{tr("Por hacer")}</span>
+                  <Pager {...todoPaged.pager} label={tr("Páginas de tareas por hacer")} className="[&>span:first-child]:mr-2" />
+                </div>
+              ) : null}
+              {donePaged.pager.pages > 1 ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-meta font-medium text-ink-muted">{tr("Terminadas")}</span>
+                  <Pager {...donePaged.pager} label={tr("Páginas de tareas terminadas")} className="[&>span:first-child]:mr-2" />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>
@@ -404,110 +429,158 @@ function Proposal({ offline }: { offline: boolean }) {
   );
 }
 
-function Column({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+function Column({ title, count, dot, children }: { title: string; count: number; /** el color del punto de la columna */ dot: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col bg-panel">
-      <h3 className="flex items-center gap-2 px-4 pb-1 pt-3 text-meta font-medium text-ink-muted">
-        {title} <span className="rounded-full bg-surface-sunk px-1.5 tabular-nums text-ink-faint">{count}</span>
+    <div className="flex min-w-0 flex-col gap-2">
+      <h3 className="flex items-center gap-2 px-1 text-meta font-semibold uppercase tracking-wide text-ink-muted">
+        <span className={cn("size-2 rounded-full", dot)} aria-hidden />
+        {title} <span className="rounded-full bg-panel px-1.5 font-medium tabular-nums text-ink-faint">{count}</span>
       </h3>
-      <ul className="flex flex-col">{children}</ul>
+      <ul className="flex flex-col gap-2">{children}</ul>
     </div>
   );
 }
 
-function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTask; /** el nombre de esta PC */ mine: string; detail?: string; tone?: "accent"; muted?: boolean; children: React.ReactNode }) {
-  // El detalle puede ser largo (se pega de una especificación): recortado, y entero al tocar «Ver todo»
-  const [open, setOpen] = useState(false);
-  const long = (task.description?.length ?? 0) > 180 || (task.description?.split("\n").length ?? 0) > 3;
+/** Las etiquetas de una tarea: a qué espera, a quién le toca, a qué bloquea, lo que consumió y si quedó sin cupo. */
+function TaskChips({ task, mine }: { task: SharedTask; mine: string }) {
   const waiting = task.waitingFor ?? [];
   const blocks = task.blocks ?? [];
   return (
-    <li className="flex flex-col gap-1.5 border-t border-line px-4 py-2.5">
-      <div className="flex items-start gap-2">
-        <span className="mt-0.5 shrink-0 font-mono text-[11px] text-ink-faint">{task.id}</span>
-        <div className="min-w-0 flex-1">
-          <p className={cn("text-ui", muted ? "text-ink-muted" : "text-ink")}>{task.title}</p>
+    <>
+    {/* El programa: a qué espera, a quién le toca y a qué bloquea */}
+    {task.status !== "done" && (waiting.length || task.assignedTo || blocks.length) ? (
+      <span className="flex flex-wrap gap-1.5 text-[11px]">
+        {waiting.length ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={tr("No se puede tomar hasta que terminen")}>
+            <Hourglass size={11} aria-hidden /> {tr("Espera a {ids}", { ids: waiting.join(", ") })}
+          </span>
+        ) : null}
+        {task.assignedTo ? (
+          <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5", task.assignedTo === mine ? "border-accent text-accent-text" : "border-line text-ink-muted")}>
+            <MonitorSmartphone size={11} aria-hidden /> {task.assignedTo === mine ? tr("Le toca a esta PC") : tr("Le toca a {pc}", { pc: task.assignedTo })}
+          </span>
+        ) : null}
+        {blocks.length ? <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-ink-muted">{tr("Bloquea a {ids}", { ids: blocks.join(", ") })}</span> : null}
+      </span>
+    ) : null}
+    {/* Costos: lo gastado contra su tope, y si su sesión se quedó sin cupo */}
+    {task.spent?.usd || task.spent?.tokens || task.budgetUsd || task.budgetTokens || task.stalled || task.pending ? (
+      <span className="flex flex-wrap gap-1.5 text-[11px]">
+        {task.pending ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-warn px-2 py-0.5 text-warn" title={tr("Tiene un cambio de esta PC hecho sin conexión: sube solo cuando vuelva")}>
+            <CloudUpload size={11} aria-hidden /> {tr("Sin subir")}
+          </span>
+        ) : null}
+        {/* En tokens (lo que informan casi todas las herramientas) */}
+        {task.spent?.tokens || task.budgetTokens ? (
+          <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetTokens && (task.spent?.tokens ?? 0) >= task.budgetTokens ? "border-danger text-danger" : "border-line text-ink-muted")}>
+            {!task.spent?.tokens
+              ? tr("Tope {cap} tokens", { cap: tok(task.budgetTokens ?? 0) })
+              : task.budgetTokens
+                ? tr("Usó {spent} de {cap} tokens", { spent: tok(task.spent.tokens), cap: tok(task.budgetTokens) })
+                : tr("Usó {spent} tokens", { spent: tok(task.spent.tokens) })}
+          </span>
+        ) : null}
+        {/* En dólares: solo si alguna herramienta lo informó, o si tiene un tope en dólares de antes */}
+        {task.spent?.usd || task.budgetUsd ? (
+          <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetUsd && (task.spent?.usd ?? 0) >= task.budgetUsd ? "border-danger text-danger" : "border-line text-ink-muted")}>
+            {!task.spent?.usd ? tr("Tope {cap}", { cap: usd(task.budgetUsd ?? 0) }) : task.budgetUsd ? tr("Gastó {spent} de {cap}", { spent: usd(task.spent.usd), cap: usd(task.budgetUsd) }) : tr("Gastó {spent}", { spent: usd(task.spent.usd) })}
+          </span>
+        ) : null}
+        {task.stalled ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={task.stalled.tool ?? undefined}>
+            <BatteryWarning size={11} aria-hidden /> {task.stalled.text ?? tr("Sin cupo")}
+          </span>
+        ) : null}
+      </span>
+    ) : null}
+    </>
+  );
+}
+
+/**
+ * Una tarea del tablero, como tarjeta: su número, el título, dos renglones del detalle y sus etiquetas; abajo, lo que
+ * se puede hacer con ella. **Tocar la tarjeta abre la tarea entera** en una ventana (el detalle completo, qué entrega,
+ * qué contratos tiene que respetar, quién la tiene), con las mismas acciones. Antes cada tarea mostraba todo en la
+ * columna y el tablero se hacía larguísimo.
+ */
+function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTask; /** el nombre de esta PC */ mine: string; detail?: string; tone?: "accent"; muted?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  // En la tarjeta, el detalle va en texto corrido (sin los títulos ni las listas del texto pegado de una especificación)
+  const summary = (task.description ?? "").replace(/[#*`>_]/g, "").replace(/\s+/g, " ").trim();
+  const expects =
+    task.status !== "done" && task.expects?.length ? (
+      <p className="text-meta text-ink-muted">
+        {task.expects.map((c, i) => (
+          <span key={`${c.from}-${c.file}`}>
+            {i ? " · " : ""}
+            <span className="font-mono text-[11px]">{c.file}</span> <span className="text-ink-faint">({c.from})</span>
+          </span>
+        ))}
+      </p>
+    ) : null;
+  return (
+    <li className={cn("flex flex-col rounded-container border bg-panel transition-colors hover:border-line-strong", tone === "accent" ? "border-accent/50" : "border-line")}>
+      <button type="button" onClick={() => setOpen(true)} aria-label={tr("Abrir la tarea {id}", { id: task.id })} className="flex flex-col gap-1.5 rounded-t-container px-3 pb-2 pt-2.5 text-left hover:bg-surface-hover">
+        <span className="flex items-center gap-2">
+          <span className="rounded bg-surface-sunk px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">{task.id}</span>
+          {detail ? <span className={cn("ml-auto truncate text-[11px]", tone === "accent" ? "font-medium text-accent-text" : "text-ink-faint")}>{detail}</span> : null}
+        </span>
+        <span className={cn("line-clamp-2 text-ui font-medium", muted ? "text-ink-muted" : "text-ink")}>{task.title}</span>
+        {summary ? <span className="line-clamp-2 text-meta text-ink-muted">{summary}</span> : null}
+        <TaskChips task={task} mine={mine} />
+      </button>
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-2 py-1.5 empty:hidden">{children}</div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto border border-line sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-start gap-2">
+              <span className="mt-0.5 shrink-0 rounded bg-surface-sunk px-1.5 py-0.5 font-mono text-meta font-normal text-ink-muted">{task.id}</span>
+              <span>{task.title}</span>
+            </DialogTitle>
+            <DialogDescription>
+              {task.status === "done" ? tr("Terminadas") : task.status === "doing" ? tr("En curso") : tr("Por hacer")}
+              {detail ? ` · ${detail}` : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-1.5 empty:hidden">
+            <TaskChips task={task} mine={mine} />
+          </div>
           {task.description ? (
-            <div className="mt-0.5 text-meta text-ink-muted">
-              <div className={cn("[&_p]:my-0.5 [&_p]:text-meta", !open && long && "max-h-14 overflow-hidden")}>
+            <section className="flex flex-col gap-1">
+              <h4 className="text-meta font-medium text-ink">{tr("Descripción")}</h4>
+              <div className="break-words text-ui text-ink-muted [&_a]:break-all">
                 <Markdown text={task.description} />
               </div>
-              {long ? (
-                <button type="button" className="mt-0.5 text-accent hover:underline" onClick={() => setOpen((v) => !v)}>
-                  {open ? tr("Ver menos") : tr("Ver todo")}
-                </button>
-              ) : null}
-            </div>
+            </section>
           ) : null}
           {task.deliverables ? (
-            <p className="mt-0.5 text-meta text-ink-muted">
-              <span className="font-medium text-ink">{tr("Entrega:")}</span> {task.deliverables}
-            </p>
+            <section className="flex flex-col gap-1">
+              <h4 className="text-meta font-medium text-ink">{tr("Entrega:")}</h4>
+              <p className="break-words text-ui text-ink-muted">{task.deliverables}</p>
+            </section>
           ) : null}
           {/* Los contratos de los frentes de los que depende: lo que tiene que respetar */}
-          {task.status !== "done" && task.expects?.length ? (
-            <p className="mt-0.5 text-meta text-ink-muted">
-              <span className="font-medium text-ink">{tr("Tiene que respetar:")}</span>{" "}
-              {task.expects.map((c, i) => (
-                <span key={`${c.from}-${c.file}`}>
-                  {i ? " · " : ""}
-                  <span className="font-mono text-[11px]">{c.file}</span> <span className="text-ink-faint">({c.from})</span>
-                </span>
-              ))}
-            </p>
+          {expects ? (
+            <section className="flex flex-col gap-1">
+              <h4 className="text-meta font-medium text-ink">{tr("Tiene que respetar:")}</h4>
+              {expects}
+            </section>
           ) : null}
-          {/* El programa: a qué espera, a quién le toca y a qué bloquea */}
-          {task.status !== "done" && (waiting.length || task.assignedTo || blocks.length) ? (
-            <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
-              {waiting.length ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={tr("No se puede tomar hasta que terminen")}>
-                  <Hourglass size={11} aria-hidden /> {tr("Espera a {ids}", { ids: waiting.join(", ") })}
-                </span>
-              ) : null}
-              {task.assignedTo ? (
-                <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5", task.assignedTo === mine ? "border-accent text-accent-text" : "border-line text-ink-muted")}>
-                  <MonitorSmartphone size={11} aria-hidden /> {task.assignedTo === mine ? tr("Le toca a esta PC") : tr("Le toca a {pc}", { pc: task.assignedTo })}
-                </span>
-              ) : null}
-              {blocks.length ? <span className="inline-flex items-center rounded-full border border-line px-2 py-0.5 text-ink-muted">{tr("Bloquea a {ids}", { ids: blocks.join(", ") })}</span> : null}
-            </p>
-          ) : null}
-          {/* Costos: lo gastado contra su tope, y si su sesión se quedó sin cupo */}
-          {task.spent?.usd || task.spent?.tokens || task.budgetUsd || task.budgetTokens || task.stalled || task.pending ? (
-            <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
-              {task.pending ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-warn px-2 py-0.5 text-warn" title={tr("Tiene un cambio de esta PC hecho sin conexión: sube solo cuando vuelva")}>
-                  <CloudUpload size={11} aria-hidden /> {tr("Sin subir")}
-                </span>
-              ) : null}
-              {/* En tokens (lo que informan casi todas las herramientas) */}
-              {task.spent?.tokens || task.budgetTokens ? (
-                <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetTokens && (task.spent?.tokens ?? 0) >= task.budgetTokens ? "border-danger text-danger" : "border-line text-ink-muted")}>
-                  {!task.spent?.tokens
-                    ? tr("Tope {cap} tokens", { cap: tok(task.budgetTokens ?? 0) })
-                    : task.budgetTokens
-                      ? tr("Usó {spent} de {cap} tokens", { spent: tok(task.spent.tokens), cap: tok(task.budgetTokens) })
-                      : tr("Usó {spent} tokens", { spent: tok(task.spent.tokens) })}
-                </span>
-              ) : null}
-              {/* En dólares: solo si alguna herramienta lo informó, o si tiene un tope en dólares de antes */}
-              {task.spent?.usd || task.budgetUsd ? (
-                <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 tabular-nums", task.budgetUsd && (task.spent?.usd ?? 0) >= task.budgetUsd ? "border-danger text-danger" : "border-line text-ink-muted")}>
-                  {!task.spent?.usd ? tr("Tope {cap}", { cap: usd(task.budgetUsd ?? 0) }) : task.budgetUsd ? tr("Gastó {spent} de {cap}", { spent: usd(task.spent.usd), cap: usd(task.budgetUsd) }) : tr("Gastó {spent}", { spent: usd(task.spent.usd) })}
-                </span>
-              ) : null}
-              {task.stalled ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={task.stalled.tool ?? undefined}>
-                  <BatteryWarning size={11} aria-hidden /> {task.stalled.text ?? tr("Sin cupo")}
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-          {detail ? <p className={cn("mt-0.5 text-meta", tone === "accent" ? "text-accent-text" : "text-ink-faint")}>{detail}</p> : null}
-          {task.note ? <p className="mt-0.5 text-meta text-ink-muted">{task.note}</p> : null}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 pl-8">{children}</div>
+          {task.note ? <p className="break-words text-meta text-ink-muted">{task.note}</p> : null}
+          {/* Lo mismo que se puede hacer desde la tarjeta */}
+          <div
+            className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3 empty:hidden"
+            onClick={(e) => {
+              // (el selector de «Pasar a otra PC» no: se elige adentro)
+              if ((e.target as HTMLElement).closest("button, a")) setOpen(false);
+            }}
+          >
+            {children}
+          </div>
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }

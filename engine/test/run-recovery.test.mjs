@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEngine } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
+import { editTask } from "../src/board/store.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
 
 // Lo que pasó en una corrida real: dos devs a la vez tocan el mismo archivo (conflicto al integrar)
@@ -213,6 +214,60 @@ test("una corrida vieja que terminó 'done' con tareas pendientes se puede retom
     assert.equal(state.status, "done", state.reason);
     assert.equal(Object.values(state.tasks)[0].status, "done");
     assert.equal(closed.length, 1, "el cierre se rehace sobre el trabajo completo");
+  } finally {
+    cleanup();
+  }
+});
+
+test("una tarea que depende de otra que esta etapa no va a correr (la del cierre) no frena la sesión para siempre", opts, async () => {
+  const { root, cleanup } = setup(TEAM());
+  try {
+    const fakeRunStep = async (step) => {
+      const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
+      const taskId = step.prompt.match(/## Tu tarea: (TASK-\d+)/)?.[1];
+      if (step.roleId === "tech-lead") {
+        const b = createBoard(root);
+        // El tablero quedó al revés: el trabajo depende de la tarea del documentador (que corre al final) y de una sin rol
+        const docs = b.createTask({ title: "Documentar", description: "x", labels: [`run:${runId}`, "role:documentador"] });
+        const loose = b.createTask({ title: "Sin rol", description: "x", labels: [`run:${runId}`] });
+        const t = b.createTask({ title: "Ingesta", description: "x", labels: [`run:${runId}`, "role:dev"], dependsOn: [docs, loose] });
+        b.createTask({ title: "API", description: "x", labels: [`run:${runId}`, "role:dev"], dependsOn: [t] });
+      } else if (step.roleId === "dev") writeFileSync(join(step.cwd, `${taskId}.txt`), "ok\n");
+      return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 };
+    };
+    const engine = createEngine(root, { runStep: fakeRunStep });
+    const state = await engine.start("ingesta", { id: "d1" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(Object.values(state.tasks).map((t) => [t.title, t.status]), [["Ingesta", "done"], ["API", "done"]]);
+    // Queda avisado qué dependencias no se esperaron (y la que sí era de esta etapa se respetó: API fue después)
+    const events = readFileSync(join(root, ".opensoma", "runs", "d1", "events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const ignored = events.filter((e) => e.type === "task_deps_ignored");
+    assert.deepEqual(ignored.map((e) => [e.task, e.deps]), [["TASK-3", ["TASK-1", "TASK-2"]]]);
+    const started = events.filter((e) => e.type === "task" && e.status === "running").map((e) => e.task);
+    assert.deepEqual(started, ["TASK-3", "TASK-4"]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("dos tareas que se esperan entre sí: se suelta la primera en vez de quedar frenadas", opts, async () => {
+  const { root, cleanup } = setup(TEAM());
+  try {
+    const fakeRunStep = async (step) => {
+      const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
+      const taskId = step.prompt.match(/## Tu tarea: (TASK-\d+)/)?.[1];
+      if (step.roleId === "tech-lead") {
+        const b = createBoard(root);
+        const a = b.createTask({ title: "A", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        const c = b.createTask({ title: "B", description: "x", labels: [`run:${runId}`, "role:dev"], dependsOn: [a] });
+        editTask(root, a, { dependsOn: [c] });
+      } else if (step.roleId === "dev") writeFileSync(join(step.cwd, `${taskId}.txt`), "ok\n");
+      return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 };
+    };
+    const engine = createEngine(root, { runStep: fakeRunStep });
+    const state = await engine.start("ronda", { id: "d2" });
+    assert.equal(state.status, "done", state.reason);
+    assert.ok(Object.values(state.tasks).every((t) => t.status === "done"));
   } finally {
     cleanup();
   }

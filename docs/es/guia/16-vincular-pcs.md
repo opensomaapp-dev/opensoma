@@ -159,7 +159,9 @@ avanzó y qué tarea del proyecto tiene tomada. Tocá un piso para entrar a su s
 proyecto.
 
 **Repartir el trabajo entre las PCs.** En **Pisos**, la sección **El trabajo del proyecto** es un tablero que ven todas
-las PCs con este repositorio. Creá ahí las tareas grandes (una por parte del proyecto). Antes de empezar una, apretá
+las PCs con este repositorio: tres columnas (Por hacer, En curso, Terminadas) con una tarjeta por tarea, que muestra
+lo justo; **tocá una tarjeta para abrir la tarea entera** (el detalle, qué entrega, qué tiene que respetar), con las
+mismas acciones. Creá ahí las tareas grandes (una por parte del proyecto). Antes de empezar una, apretá
 **Tomar**: queda a nombre de esa PC y las demás la ven «en curso», así nadie hace lo mismo. Al terminar, **Terminar**.
 Si dos PCs la toman al mismo tiempo, gana la primera y la otra recibe el aviso. Cuando una PC cambia algo, las otras
 lo ven enseguida (les avisa por el puente); si no, a los 30 segundos.
@@ -192,7 +194,8 @@ tiene que **publicar** su sesión. Apretá **Integrar**: opensoma junta las rama
 del proyecto, y la deja como una sesión terminada. Desde ahí lanzá una sesión de pruebas o de entrega que parta de ella
 para verificar todo junto. Si dos frentes chocan, no queda nada a medias: en el tablero aparece una tarea para la PC
 que hizo ese frente, con los archivos en conflicto; cuando la resuelva (con una sesión lanzada desde esa tarea, que
-parta de la suya), integrá de nuevo.
+parta de la suya), integrá de nuevo. Las anotaciones de dónde salió cada especificación (`specs/fuentes/`) no cuentan
+como choque: se juntan solas.
 
 **Los contratos entre frentes.** Si en «qué entrega» nombrás un archivo del proyecto (por ejemplo
 `specs/turnos/api.md`), ese archivo es el contrato del frente. Los frentes que dependen de él muestran «Tiene que
@@ -244,15 +247,26 @@ se contesta sola y la sesión sigue; queda anotado en la memoria del proyecto, e
 En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y de dónde llegó.
 
 También se pide **desde el juego**: en la Oficina, el botón **Pedidos entre oficinas**; y si entraste a mirar la
-oficina de otra PC, **Pedirle algo a esta oficina**. Mientras el pedido está abierto, las dos oficinas lo hablan
-por **videollamada**: en la pantalla de la sala de reuniones se ve al Vos de la otra oficina (vestido como lo
-vistieron allá) y, abajo a la izquierda, aparece la ventanita de la llamada: arriba, su cámara (con «EN VIVO» y la
-tuya chiquita en una esquina; los dos de frente y con auriculares, como en una reunión: saludan al conectarse y hablan moviendo las manos; el borde se
-pone verde cuando te dice algo), y abajo lo que se dicen. Tiene un solo
-botón, **Enviar**: si te lo piden a vos, lo que mandás es la respuesta y se cierra el pedido; si lo pediste vos, es un
-mensaje de la charla. La ventanita se
-minimiza; si nadie responde en un par de minutos, la llamada se corta sola y el pedido sigue esperando. En el edificio, cuando un pedido se responde, la persona de esa
-oficina cruza de piso por el ascensor con la carpeta, lo entrega y vuelve. Con **Esta oficina contesta sola lo que ya
+oficina de otra PC, **Pedirle algo a esta oficina**.
+
+**Videollamada con otra oficina.** En la Oficina, el botón **Videollamada** abre la pantallita de inicio: tu cámara y
+la lista de las otras oficinas. Elegís a quién llamás y apretás **Llamar**; no hace falta escribir nada. Queda
+«Llamando…» hasta que del otro lado atienden. En la otra PC aparece, arriba del juego, el aviso de **llamada
+entrante** con la cámara y el nombre de quien llama, y dos botones:
+
+- **Atender**: su Vos va a sentarse a la sala de reuniones y a los dos se les abre la ventanita de la charla (abajo a
+  la izquierda): arriba la cámara del otro (con «EN VIVO» y la tuya chiquita en una esquina) y abajo lo que se
+  escriben. Recién ahí se pueden escribir.
+- **Cortar** (el rojo): no atiende. A quien llamó le avisa que no pudieron atender y que intente más tarde.
+
+Si nadie atiende en un rato, la llamada se corta sola y avisa que no atendieron. Una vez atendida, la llamada **no
+se corta sola**: dura hasta que alguno de los dos aprieta **Cortar** en la ventanita de la charla; mientras tanto, Vos
+no deja la sala. La ventanita se puede minimizar.
+
+Un pedido hecho desde **Pedidos entre oficinas** que espera la consulta de un agente sigue como siempre: quien lo
+recibe escribe la respuesta, y eso lo cierra.
+
+Con **Esta oficina contesta sola lo que ya
 tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
 los pedidos que le llegan, sin esperar a una persona; si te preguntan **cómo vienen** o si llegan con el tiempo, lo
 contesta con el tablero (tus frentes y la marcha del proyecto), aunque esa PC no tenga una IA configurada; lo que no

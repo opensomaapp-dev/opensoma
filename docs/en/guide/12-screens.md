@@ -132,8 +132,9 @@ with the controls in a bar at the top.
   (each one flies like a spark to the whiteboard's «Hechas» column), jumps happily and goes back to sleep.
 - Those bits of paper are **data fragments**: small colored plates that fall spinning, stay glowing on the floor
   and, when the vacuum sweeps them, spiral toward it before leaving as a spark to the whiteboard.
-- When a card reaches «Hechas» or «Trabadas» (Stuck), **Vos** (You) comes in, goes to the whiteboard, reads it for a
-  moment (a bubble with lines that load, as if reading) and leaves.
+- **Vos** (You) is always in the office: it comes in once and stays. With nothing for you, it hangs out in the kitchen
+  (a coffee, a sofa, the console). When a card reaches «Trabadas» (Stuck) it goes to the whiteboard and reads it for a
+  moment (a bubble with lines that load, as if reading); with a «Hecha» (Done) one it no longer goes.
 - If a role works on two tasks at once, a copy of it appears, arriving through the **elevator** (the elevator door
   in the back wall, next to the rack: it opens while the copy arrives) and fading out when done (its workstation goes
   dark). An agent that carries on with a fallback tool, or whose tool you changed, walks to the elevator: the door

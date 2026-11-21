@@ -209,9 +209,9 @@ with PRs that have pending reviews).
    title appears in a sign over the cabinet for a few seconds.
 3. If it comes with a **specification**, or **continues from another session** (`continuesFrom`), or brings **PR
    reviews** (`pr_review_loaded`), each one is one more folder filed with the order (inside: they are not seen).
-4. You walk to your door, **go out crossing the frame and close it** (or stay, see ❓). You never appear or disappear in
-   the middle of the room: you always come in and go out through your door. When they need you (approval, questions,
-   chat) you also come in through it and wait inside; when it is solved, you go out and close it.
+4. You **stay in the office**: You come in through your door only once (open it, cross the frame and close it) and
+   never leave. You used to go out every time you were not needed and come back in again and again. When they need
+   you (approval, questions, chat) You wait in your place; when not, You hang out in the kitchen (see "Your free time").
 
 ❓ **Decide — does You stay in the office the whole session?**
 - [YES] A. No: You appear only when doing something (giving the order, approving, answering, chatting). *My
@@ -558,10 +558,11 @@ oficinas); if it is not ready yet, the request waits for the front that delivers
 pido a …" (I'll ask … for it); the workstation shows "Pedido a …". If it is put on hold, the workstation says "Espera a
 P-3 (PC-B)". When it arrives, it says "Llegó de …" and the hand-over is F10's (`person_answer`, which comes right after).
 Everything is in the Diary.
-**In the building ✅:** the person of the office that answered leaves its room with the folder, crosses the hall, goes
-up or down its lift shaft on a platform of light, enters the other office (its wing flashes green on receiving it)
-and goes back to its own (`deliveryPose`). It is shown once per request and only if it was answered recently.
+**In the building:** nobody is shown crossing from one office to another. It used to be shown (the person of the office that answered went to the other one and came back) and was removed: each PC started that walk when it **found out** about the answer —on fetching the board from the repository, each at its own time— and ran it on its own clock, so on one PC it was seen earlier, later or not at all; it showed something that was not happening the same way in the other office. What happened with the request is seen where it is true for everyone: in the video call, in the requests list and in the Diary.
 **Asking from the game ✅:** the "Pedidos entre oficinas" button (or "Pedirle algo a esta oficina", watching another PC's).
+**Making a call ✅:** the "Videollamada" (Meet) button in the game's bar opens the start screen (`StartCall.tsx`): your camera and who you call (nothing is typed). Pressing "Llamar" (Call) leaves "Llamando a …" (Calling) with the other office's camera and the red button to hang up, until the other office really answers; only then the chat opens and you can write. If they do not answer in 45 seconds, it hangs up and says so. In the demo you can call Frontend, Diseño or QA.
+**Answering and hanging up ✅:** on pressing **Atender** (Answer), You drop what You were doing, go **sit in the meeting room** and the chat opens (`CallChat`). From there it is a call between people (`held`): both write messages, there is no filler talk and no time-out, and You **do not leave the room** (whatever You had to do —read a stuck card, leave a note— waits until they hang up: `boss.later`). The call ends **only** when someone presses **Cortar** (Hang up) in the chat, on either side (`closeCall`): it travels as an `ended` message, which also closes the request if it was only the call (`hungUp`); in the other office they say goodbye and it says "hung up". A request waited for by a session's question works as before: what the receiver sends is the answer.
+**Incoming call ✅:** when another office's You writes to you, the notice (`IncomingCall.tsx`) shows up above the game with their camera, their name and what it is about, and it rings until the person **answers** (the call starts in the room and the chat opens) or **hangs up** (it hangs up; the other office is told you couldn't take it and to try later —a `busy` message in the request's chat, with which their game ends the call and says so—; the request stays waiting and is answered later from the chat). If nobody does anything in 25 seconds, it becomes a missed call. The demo shows it with its call from "Frontend", and the reverse case with a call to "QA" that is not answered.
 **Another office comes to ask ✅:** its You (with clothes in its office's color and its sign) comes in through your
 door and sits in the meeting room; You set up the meeting with whoever leads and the roles the request names, they
 talk, and when it is answered You hand it the answer and the visit leaves through your door (section 7).
@@ -617,10 +618,10 @@ needed. The furniture and the people are art made in Blender (see [16 · The Off
 - F12: with the final verification the agents do not turn towards the rack (only the drone does the lap).
 - F16: if the approval's key does not say which role it is from (the final one), the delivering role waits at your
   door.
-- F18: You celebrate with the team for a few seconds and leave (you decided You appear only when doing something).
-- F14 (added when testing): when a card reaches «Hechas» or «Trabadas», You come in, read it for a moment in front of the
-  whiteboard (a bubble with glowing «skeleton» lines) and leave; if several arrive in a row, You read them in the same
-  visit.
+- F18: You celebrate with the team for a few seconds and go back to your own thing (You no longer leave the office).
+- F14: when a card reaches «Trabadas» (Stuck), You go to the whiteboard, read it for a moment (a bubble with glowing
+  «skeleton» lines) and come back; if several arrive in a row, You read them in the same trip. With a «Hecha» (Done)
+  one You **no longer go** (You crossed the office once per delivered task): the card glows and the cleaner comes out.
 - When leaving the Office and coming back, it continues as you left it (each agent where it was): the session's world
   is saved.
 - Live, the session's state is applied **after** animating its events (before, it was applied first and, in a real
@@ -735,17 +736,14 @@ and a couch to play. Whoever is without work for a while goes there, to its spot
 table, on the couch or playing in front of the TV (which turns on while someone plays); if it has someone next to it,
 they chat. Every now and then it moves to another free spot.
 
-**Your free time** (`bossLounge`): while the session works and there's nothing for you (approvals, questions, chats),
-**every now and then** You come in through your door, go to the kitchen, make a coffee and then move to any other spot
-(sit down, play the console, take something from the fridge or the machines), for 30 to 45 seconds. The first time,
-not before 40 seconds into the session; after that, every two or three minutes at most.
+**Your free time** (`bossLounge`): You are always inside. With nothing for you (approvals, questions, chats), You
+hang out in the kitchen **from one spot to another**: make a coffee, sit on a sofa or at a table, play the console,
+take something from the fridge or the machines. Each stay lasts 30 to 55 seconds and then You pick another free spot.
+Without a kitchen, You stay in your place.
 
-- **If an agent delivers a task while You're in the kitchen** (F14), You get up and go to the whiteboard **from there**
-  (not through the door again), read it and, if there's free time left, go back to the kitchen.
-- **If you're needed** (F10, F16, F20), You finish your break and then go to your place (by the door, or in the
-  meeting room if there is a question). While you're being waited on, You don't come into the kitchen: You come in to
-  wait.
-- When the break is over You get up and leave through your door.
+- **If an agent delivers a task**, You carry on: You no longer go to the whiteboard for every finished task.
+- **If you're needed** (F10, F16, F20), You finish your stay and go to your place (by the door, or in the meeting room
+  if there is a question), without going out and coming back in.
 
 ### Coffee while waiting (F10, F11) ✅
 

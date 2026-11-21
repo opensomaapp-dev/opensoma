@@ -343,8 +343,8 @@ function cleanRequests(v) {
       messages: (Array.isArray(r.messages) ? r.messages : [])
         .filter((m) => m && typeof m === "object" && text(m.text, 1000))
         .slice(-MAX_MESSAGES)
-        .map((m) => ({ text: text(m.text, 1000), by: person(m.by), at: text(m.at, 40) })),
-      answer: a ? { text: text(a.text, 4000), files: cleanPaths(a.files, 20), by: person(a.by), at: text(a.at, 40), front: TASK_ID.test(String(a.front ?? "")) ? String(a.front) : null, auto: Boolean(a.auto) } : null,
+        .map((m) => ({ text: text(m.text, 1000), by: person(m.by), at: text(m.at, 40), ...(m.busy === true ? { busy: true } : {}), ...(m.accepted === true ? { accepted: true } : {}), ...(m.ended === true ? { ended: true } : {}) })),
+      answer: a ? { text: text(a.text, 4000), files: cleanPaths(a.files, 20), by: person(a.by), at: text(a.at, 40), front: TASK_ID.test(String(a.front ?? "")) ? String(a.front) : null, auto: Boolean(a.auto), ...(a.hungUp === true ? { hungUp: true } : {}) } : null,
       createdAt: text(r.createdAt, 40),
       updatedAt: text(r.updatedAt, 40),
     });
@@ -810,7 +810,7 @@ const OPS = {
    * Un mensaje en la charla de un pedido (la videollamada entre las dos oficinas): una aclaración, una pregunta de
    * vuelta, «ya casi». Lo dicen la oficina que pidió y la que lo resuelve; la respuesta sigue siendo `answer`.
    */
-  say(doc, { id, text: body, by = {} }) {
+  say(doc, { id, text: body, by = {}, busy = false, accepted = false, ended = false }) {
     const me = person(by);
     if (!me.floor) throw new BoardError("No se sabe qué PC lo dice");
     const r = findRequest(doc, id);
@@ -818,7 +818,15 @@ const OPS = {
     if (!sameFloor(r.from, me) && r.to && r.to !== me.floor) throw new BoardError(`${id} es entre ${whoText(r.from)} y ${r.to}`);
     const t = text(body, 1000);
     if (!t) throw new BoardError("Escribí el mensaje");
-    r.messages = [...(r.messages ?? []), { text: t, by: me, at: now() }].slice(-MAX_MESSAGES);
+    // `accepted`: quien recibía la llamada la atendió (recién ahí, en el juego de quien llamó, empieza la llamada)
+    // `busy`: quien recibía la llamada la cortó («ahora no puedo: intentá más tarde»); el juego de quien llamó la corta
+    r.messages = [...(r.messages ?? []), { text: t, by: me, at: now(), ...(busy === true ? { busy: true } : {}), ...(accepted === true ? { accepted: true } : {}), ...(ended === true ? { ended: true } : {}) }].slice(-MAX_MESSAGES);
+    // `ended`: alguien cortó la llamada con el botón. Si el pedido era solo la llamada (no lo espera la consulta de
+    // ninguna sesión), con eso queda cerrado; si lo espera una sesión, sigue abierto hasta su respuesta de verdad
+    if (ended === true && !r.run && !r.question) {
+      r.status = "answered";
+      r.answer = { text: t, files: [], by: me, at: now(), front: null, hungUp: true };
+    }
     r.updatedAt = now();
     return { id, messages: r.messages.length };
   },
@@ -1184,8 +1192,8 @@ export function holdRequest(projectRoot, id, { front, text: body = null, by = {}
 
 /** La respuesta a un pedido de otra oficina. `auto`: la dio la oficina sola, sin una persona (`board/request-auto.mjs`). */
 /** Un mensaje en la charla de un pedido (la videollamada entre las dos oficinas). */
-export function sayInRequest(projectRoot, id, { text: body, by = {} } = {}, hooks) {
-  return change(projectRoot, "say", { id, text: body, by }, hooks);
+export function sayInRequest(projectRoot, id, { text: body, by = {}, busy = false, accepted = false, ended = false } = {}, hooks) {
+  return change(projectRoot, "say", { id, text: body, by, busy: busy === true, accepted: accepted === true, ended: ended === true }, hooks);
 }
 
 export function answerRequest(projectRoot, id, { text: body, files = [], by = {}, auto = false } = {}, hooks) {

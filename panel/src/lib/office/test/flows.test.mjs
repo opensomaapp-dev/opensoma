@@ -168,7 +168,7 @@ test("F14: la tarea hecha la lleva al pizarrón el último que la tuvo (la tarje
   until(w, () => /¡TASK-1 hecha!/.test(tester.bubble?.text ?? ""));
 });
 
-test("F14: con la tarjeta en «Hechas» o «Trabadas», Vos entra, la lee un ratito (globito «cargando») y se va", () => {
+test("F14: con una tarjeta en «Hechas», Vos ya no va al pizarrón; a una «Trabada» sí: la lee un ratito (globito «cargando»)", () => {
   const w = world();
   const id = withTask(w);
   ev(w, { type: "task", task: id, status: "running" });
@@ -176,22 +176,26 @@ test("F14: con la tarjeta en «Hechas» o «Trabadas», Vos entra, la lee un rat
   settleAll(w);
   ev(w, { type: "step_finished", step: 1, role: "dev", task: id, ok: true });
   ev(w, { type: "task", task: id, status: "done" });
-  assert.equal(w.boss.busy, false, "todavía no: la tarjeta no llegó");
   until(w, () => shownStatus(w, id) === "done");
-  assert.equal(w.boss.busy, true, "entra");
-  until(w, () => w.boss.reading);
-  assert.equal(w.boss.reading.task, id);
-  assert.ok(Math.abs(w.boss.y - w.room.board.y) < 1, "frente al pizarrón");
-  until(w, () => !w.boss.busy);
-  assert.equal(w.boss.reading, null, "se fue");
+  // Hecha: la tarjeta llega y brilla, pero Vos no cruza la oficina por cada tarea
+  let read = false;
+  for (let t = 0; t < 15000; t += 50) {
+    tick(w, 50, () => 0.5);
+    read ||= Boolean(w.boss.reading) || w.boss.plan.some((p) => p.kind === "read");
+  }
+  assert.equal(read, false, "no fue a leerla");
 
-  // Trabada: también la viene a leer
+  // Trabada: a esa sí la viene a leer
   const id2 = "TASK-2";
   ev(w, { type: "task", task: id2, title: "Otra", status: "pending", role: "dev" });
   settleAll(w);
   ev(w, { type: "task", task: id2, status: "blocked", reason: "no compila" });
   until(w, () => w.boss.reading?.task === id2);
   assert.equal(w.boss.reading.status, "blocked");
+  assert.ok(Math.abs(w.boss.y - w.room.board.y) < 1, "frente al pizarrón");
+  until(w, () => !w.boss.busy);
+  assert.equal(w.boss.reading, null);
+  assert.ok(w.boss.inside, "y sigue adentro");
 });
 
 test("F14: trabada → la tarjeta en rojo y quien la tenía con su «!» diciendo por qué; salteada → gris", () => {
@@ -255,14 +259,14 @@ test("aplicado de una (al abrir una sesión con historia): nada camina y las cop
   assert.equal(w.taskInfo["TASK-1"].returns, 1, "las vueltas se cuentan igual");
 });
 
-test("Café: con la sesión trabajando, Vos entra de tanto en tanto a la cocina y se hace un café; si entregan una tarea, va al pizarrón desde ahí y vuelve", () => {
+test("Rato libre: sin nada para él, Vos pasa el rato en la cocina, de un lugar a otro, y no sale de la oficina aunque entreguen una tarea", () => {
   const w = world();
   // (su rato libre es en la cocina)
   setKitchen(w, true);
   const id = withTask(w);
   ev(w, { type: "task", task: id, status: "running" });
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: id });
-  // Con un azar que siempre dice «sí»: apenas puede, entra a tomarse un café
+  // (con un azar que siempre dice «sí»: lo primero es un café)
   const go = (done, ms = 120000) => {
     for (let t = 0; t < ms; t += 50) {
       if (done()) return;
@@ -271,27 +275,29 @@ test("Café: con la sesión trabajando, Vos entra de tanto en tanto a la cocina 
     assert.fail("no llegó a tiempo");
   };
   go(() => w.boss.inside);
-  assert.ok(w.t >= 40000, "no entra apenas empieza la sesión");
+  assert.ok(w.t < 5000, "entra apenas empieza: ya no espera afuera");
   go(() => w.boss.lounge?.seated);
   assert.ok(w.boss.cup, "se hizo un café");
   const seat = sofaSeat(w);
   assert.ok(Math.abs(w.boss.x - seat.x) < 0.01 && Math.abs(w.boss.y - seat.y) < 0.01, "en su lugar de la cocina");
 
-  // Un agente entrega la tarea: Vos se levanta desde el sillón (no vuelve a entrar por la puerta) y la lee
+  // Un agente entrega la tarea: Vos sigue con lo suyo (no va al pizarrón)
   settleAll(w);
   ev(w, { type: "step_finished", step: 1, role: "dev", task: id, ok: true });
   ev(w, { type: "task", task: id, status: "done" });
-  go(() => w.boss.busy);
-  const front = sofaFront(w);
-  assert.ok(Math.hypot(w.boss.x - front.x, w.boss.y - front.y) < 1.5, "sale desde la cocina");
-  assert.ok(w.boss.inside, "no salió de la oficina");
-  go(() => w.boss.reading?.task === id);
-  assert.ok(w.boss.cup, "con el café en la mano");
-  // Le queda tiempo de café: vuelve a sentarse; cuando se le termina, se va por su puerta
-  go(() => !w.boss.busy && w.boss.lounge?.seated);
-  go(() => !w.boss.inside, 200000);
-  assert.equal(w.boss.cup, false, "se llevó la taza");
-  assert.equal(w.boss.lounge, null);
+  // Pasan varios minutos: cambia de lugar varias veces y nunca sale
+  const spots = new Set();
+  let left = false;
+  let read = false;
+  for (let t = 0; t < 300000; t += 50) {
+    tick(w, 50, () => (t % 7) / 7);
+    if (w.boss.lounge?.spot !== undefined) spots.add(w.boss.lounge.spot);
+    left ||= !w.boss.inside;
+    read ||= Boolean(w.boss.reading);
+  }
+  assert.equal(left, false, "no salió de la oficina");
+  assert.equal(read, false, "ni fue al pizarrón por la tarea hecha");
+  assert.ok(spots.size >= 3, `anduvo por varios lugares de la cocina (${spots.size})`);
 });
 
 test("Café: si lo necesitan (una aprobación), entra a esperar, no a tomar café", () => {

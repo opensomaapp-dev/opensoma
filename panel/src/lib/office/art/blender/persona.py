@@ -23,6 +23,9 @@ la heladera, el microondas) · 15 juega a la consola: sentada de espaldas, miran
 manos (corrido a su derecha para que asome). La taza, lo que come y el joystick van con colores sin
 tinte (el juego no los cambia).
 
+Fila 16, la del **rack** (mientras se verifica o se integra): parada de espaldas, con los pies quietos, toca los
+equipos: aprieta algo arriba, revisa con la otra mano a media altura y se inclina a mirar uno de más abajo.
+
 Filas: 1 parada · 2 trabajando sentada, de espaldas y de tres cuartos (tecleando) · 3 y 4 caminando de frente y de
 espaldas · 5 llevando algo con las dos manos adelante · 6 consulta (levanta la mano) · 7 festeja · 8 descansa (cuadros
 1 y 2: cabecea; 3 y 4: se estira) · 9 error (las manos en la cabeza).
@@ -41,7 +44,8 @@ sys.path.insert(0, AQUI)
 import robot as R  # noqa: E402  (las piezas y los materiales)
 
 SALIDA = os.path.join(AQUI, "raw-personas")
-TMP = os.path.join(AQUI, "tmp-personas")
+# (`PERSONAS_TMP`: un sufijo para la carpeta temporal, así se pueden sacar varias tandas `--solo` a la vez sin pisarse)
+TMP = os.path.join(AQUI, "tmp-personas" + os.environ.get("PERSONAS_TMP", ""))
 # El cuadro: 96 × 128 píxeles en el atlas (48 × 64 del juego), sacado a 4 veces esa medida
 ANCHO, ALTO = 384, 512
 ALTO_VISTA = 3.37  # unidades de Blender que entran a lo alto
@@ -331,6 +335,14 @@ def filas():
         dict(brazo_der=(50, 28, 92), brazo_izq=(44, -8, 78), inclina=10, ladea=5, cabeza_ladea=4, **jugando),
         dict(brazo_der=(44, 26, 86), brazo_izq=(40, -8, 72), inclina=6, cabeza_baja=-4, **jugando),
         dict(brazo_der=(52, 30, 94), brazo_izq=(46, -8, 80), inclina=10, ladea=-5, cabeza_ladea=-4, cara="feliz", **jugando),
+    ]
+    # 16 · En el rack (verificando o integrando): de espaldas, con los pies quietos, tocando los equipos. Aprieta algo
+    # arriba, lo suelta, revisa con la otra mano a media altura y se inclina a mirar un equipo de más abajo
+    f[16] = [
+        dict(giro=180, brazo_der=(92, 6, 14), brazo_izq=(38, 4, 72), cabeza_baja=-10),
+        dict(giro=180, brazo_der=(80, 6, 34), brazo_izq=(38, 4, 72), cabeza_baja=-6, cabeza_ladea=4),
+        dict(giro=180, brazo_der=(46, 4, 66), brazo_izq=(70, 4, 24), cabeza_baja=4, cabeza_ladea=-4),
+        dict(giro=180, agacha=-0.07, pierna_izq=(12, 24), pierna_der=(12, 24), inclina=10, brazo_izq=(52, 4, 34), brazo_der=(48, 6, 44), cabeza_baja=12),
     ]
     return f
 

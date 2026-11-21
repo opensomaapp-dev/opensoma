@@ -336,6 +336,10 @@ which.
 >   main branch. The project folder is not touched: you can integrate with a session working.
 > - **If two fronts conflict**, it is not resolved there: the integration stops, no half-done branch is left, and the
 >   conflict goes back to the board as a task assigned to the PC that did that front, with the conflicting files.
+> - **Spec sources do not conflict.** In `specs/fuentes/` each front notes where what it specified came from (the
+>   link, the mapping), all in the same file: integrating two fronts always conflicted there. If the only conflict is in
+>   that folder, both sets of notes are joined (`joinSources`: what is equal, only once) and the integration goes on;
+>   the report says so. With any other conflicting file, it stops as always.
 > - **Contracts:** the files each front named in "what it delivers" must be in the integrated result; the missing
 >   ones are reported (they do not stop it).
 > - **The integrated result stays as a finished session** (no steps: opensoma built it), with its report: it shows in
@@ -519,9 +523,7 @@ without permission cannot.
 >     (`setAutoAnswer`, the switch in the section). The answer is marked as automatic.
 >   - **From the game** (`OfficeAsk.tsx`): the "Pedidos entre oficinas" button in the Office, or "Pedirle algo a
 >     esta oficina" when you entered another PC's office, opens the conversation with that office and the new request.
->   - **The delivery in the building** (`Delivery`, `deliveryPose` in `building.ts`): when a request is answered, the
->     person of the office that answered leaves with the cube, crosses through its lift shaft to the other's floor,
->     hands it over and comes back. It is a path derived from time: it does not use the cabins and cannot jam a lift.
+>   - **In the building** nobody is shown crossing from one office to another. It used to be shown (the person of the office that answered went to the other one and came back) and was removed: each PC started that walk when it **found out** about the answer —on fetching the board from the repository, each at its own time— and ran it on its own clock, so on one PC it was seen earlier, later or not at all; it showed something that was not happening the same way in the other office. What happened with the request is seen where it is true for everyone: in the video call, in the requests list and in the Diary.
 >   - **From the phone, without going back to the PC**: in Pisos (`office-requests.tsx`) you see the requests and
 >     ask, answer, put on hold, withdraw and turn "answers by itself" on or off; and on the **agent's question**
 >     (`question-card.tsx`) there is a "Pedírselo a otra oficina" button that creates the request tied to that

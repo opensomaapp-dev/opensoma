@@ -155,6 +155,8 @@ export type Boss = {
   cup?: boolean;
   /** Desde cuándo puede volver a entrar a tomarse un café (así no entra a cada rato). */
   loungeNext?: number;
+  /** Lo que Vos tenía que hacer mientras estaba en una llamada entre personas: lo hace cuando cortan. */
+  later?: { steps: PlanStep[]; stay: boolean }[];
 };
 
 /**
@@ -515,6 +517,11 @@ export type OfficeWorld = {
   cabinet?: { by: string; since: number; until: number } | null;
   /** La visita de otra oficina que vino a pedir algo (`setVisit`); `null` o nada si no hay. */
   visit?: Visit | null;
+  /**
+   * La pantalla muestra el aviso de **llamada entrante** y espera a que la persona atienda (`acceptCall`) o la deje
+   * para después (`declineCall`). Sin esto (una pantalla que no tiene el aviso), la llamada se atiende sola.
+   */
+  callsAsk?: boolean;
   /** Los pedidos cuya visita ya se fue sin respuesta (para no volver a entrar por el mismo pedido). */
   visitsGone?: string[];
   /**
@@ -1492,13 +1499,18 @@ function glowCard(world: OfficeWorld, id: string, status: string) {
 const READ_MS = 4000;
 
 /**
- * Una tarjeta llegó a «Hechas» o «Trabadas»: brilla y Vos entra, va al pizarrón, la lee un ratito (globito con el
- * texto «cargando») y se va. Si ya iba a leer otra, lee las dos en la misma visita (no entra una vez por tarjeta).
+ * Una tarjeta llegó a «Hechas» o «Trabadas»: brilla. Si quedó **trabada**, Vos va al pizarrón, la lee un ratito
+ * (globito con el texto «cargando») y vuelve a lo suyo; si ya iba a leer otra, lee las dos en la misma ida. Con una
+ * **hecha** ya no va.
  */
 function cardSettled(world: OfficeWorld, task: string, status: "done" | "blocked") {
   glowCard(world, task, status);
-  // Tarea cerrada: quedan papelitos en el piso y sale el robot de limpieza
-  if (status === "done") litter(world, task);
+  // Tarea cerrada: quedan papelitos en el piso y sale el robot de limpieza. Vos ya no va al pizarrón por cada tarea
+  // hecha (cruzaba la oficina una vez por tarjeta); a una trabada sí: esa necesita que la miren
+  if (status === "done") {
+    litter(world, task);
+    return;
+  }
   const b = world.boss;
   // Tomaste el control de un paso: Vos está en ese puesto, no se levanta
   if (b.at) return;
@@ -1509,7 +1521,7 @@ function cardSettled(world: OfficeWorld, task: string, status: "done" | "blocked
     return;
   }
   const board = world.room.board;
-  bossDo(world, [{ kind: "go", to: { x: board.x + (status === "done" ? 0.9 : 1.7), y: board.y + 0.4 } }, { kind: "read", task, status, ms: READ_MS }]);
+  bossDo(world, [{ kind: "go", to: { x: board.x + 1.7, y: board.y + 0.4 } }, { kind: "read", task, status, ms: READ_MS }]);
 }
 
 /** Delante del pizarrón: cada robot en su lugar (así no se encimen si van varios a la vez). */
@@ -1774,7 +1786,15 @@ export function meetingOn(world: OfficeWorld): boolean {
 
 /** ¿Hay una videollamada con otra oficina (sonando o en curso)? */
 export function onCall(world: OfficeWorld): boolean {
-  return Boolean(world.visit && world.visit.stage !== "leaving");
+  const v = world.visit;
+  // (una entrante que todavía suena esperando a la persona no es una llamada en curso: Vos va a la sala al atender)
+  return Boolean(v && v.stage !== "leaving" && !(v.stage === "ringing" && v.ask));
+}
+
+/** ¿Vos está en una llamada entre personas (atendida, hasta que alguien corte)? Mientras tanto no deja la sala. */
+function heldCall(world: OfficeWorld): boolean {
+  const v = world.visit;
+  return Boolean(v && v.held && v.stage === "seated");
 }
 
 /**
@@ -1849,9 +1869,25 @@ export type Visit = {
   talk?: number;
   /** El último mensaje de la charla que ya se mostró (para mostrar solo los nuevos). */
   heard?: string;
+  /** Espera a que la persona atienda (el aviso de llamada entrante en la pantalla): no se atiende sola. */
+  ask?: boolean;
+  /** Una llamada tuya que espera a que la otra oficina atienda de verdad (su mensaje `accepted`): no se da por atendida sola. */
+  wait?: boolean;
+  /**
+   * Una llamada **entre personas** (la atendió la persona, o la hizo ella): dura hasta que alguien corta con el botón
+   * (`closeCall`). No se corta sola por tiempo, no trae la charla de relleno y Vos no deja la sala mientras tanto.
+   */
+  held?: boolean;
+  /** Quién la cortó con el botón: esta oficina (`me`) o la otra (`them`). */
+  endedBy?: "me" | "them";
+  /**
+   * Cómo terminó sin atenderse: nadie atendió a tiempo (`missed`), la persona la cortó (`declined`) o, en una que
+   * hiciste vos, la otra oficina no pudo atender (`busy`: «intentá más tarde»).
+   */
+  unanswered?: "missed" | "declined" | "busy";
   /** El pedido entero y la charla de la llamada (`mine`: lo dijo esta oficina), para la ventanita de la demo. */
   askFull?: string;
-  chat?: { text: string; mine: boolean }[];
+  chat?: { text: string; mine: boolean; busy?: boolean; accepted?: boolean; ended?: boolean }[];
 };
 
 /**
@@ -1876,7 +1912,7 @@ const BYE_MS = 3200;
  */
 export function setVisit(
   world: OfficeWorld,
-  v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null; look?: Record<string, string | null> | null; dir?: "in" | "out"; last?: { text: string; mine: boolean } | null } | null,
+  v: { key: string; from: string; hue?: number | null; roles?: string[]; text?: string | null; look?: Record<string, string | null> | null; dir?: "in" | "out"; wait?: boolean; hold?: boolean; last?: { text: string; mine: boolean; busy?: boolean; accepted?: boolean; ended?: boolean } | null } | null,
   answer: string | null = null,
 ) {
   const now = world.visit ?? null;
@@ -1902,6 +1938,23 @@ export function setVisit(
   if (now && now.key === v.key && now.stage !== "leaving") {
     // La misma llamada: si llegó un mensaje nuevo de la charla, se ve en su globo
     const last = v.last ?? null;
+    // (la otra oficina cortó: no pudo atender)
+    if (last?.busy && !last.mine && now.dir === "out") {
+      callBusy(world);
+      return;
+    }
+    // La otra oficina cortó la llamada
+    if (last?.ended && !last.mine) {
+      closeCall(world, false);
+      return;
+    }
+    // La otra oficina atendió (o ya te escribió): recién ahí empieza la llamada
+    if (last && !last.mine && now.dir === "out" && now.stage === "ringing") pickUp(world, now);
+    // (el aviso de «atendí» no es algo que se dijo: no va a un globo)
+    if (last?.accepted) {
+      now.heard = last.text;
+      return;
+    }
     if (last && last.text !== now.heard) {
       now.heard = last.text;
       now.chat = [...(now.chat ?? []), { text: last.text, mine: last.mine }].slice(-40);
@@ -1914,11 +1967,16 @@ export function setVisit(
   }
   // (ya se habló de este pedido y se cortó sin respuesta: no vuelve a llamar por el mismo)
   if (world.visitsGone?.includes(v.key)) return;
+  // (lo último que se sabe del pedido es que la otra oficina no pudo atender: no se la vuelve a llamar sola)
+  if (v.last?.busy && !v.last.mine && (v.dir ?? "in") === "out") {
+    world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+    return;
+  }
   // Una llamada por vez: la que te piden algo va antes que la que esperás
   if (now && now.stage !== "leaving" && now.dir === "in" && v.dir === "out") return;
   if (now && now.stage !== "leaving") endCall(world, false);
   const dir = v.dir ?? "in";
-  const call: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, look: v.look ?? null, dir, with: [], stage: "ringing", since: world.t, heard: v.last?.text, askFull: v.text ?? "", chat: v.last ? [{ text: v.last.text, mine: v.last.mine }] : [] };
+  const call: Visit = { key: v.key, from: v.from, hue: v.hue ?? null, look: v.look ?? null, dir, ask: dir === "in" && Boolean(world.callsAsk), wait: dir === "out" && Boolean(v.wait) && !(v.last && !v.last.mine), held: Boolean(v.hold), with: [], stage: "ringing", since: world.t, heard: v.last?.text, askFull: v.text ?? "", chat: v.last ? [{ text: v.last.text, mine: v.last.mine }] : [] };
   world.visit = call;
   call.asks = v.text ? short(firstLine(v.text) ?? "", 60) : "";
   // A la sala van los que tienen que ver: los roles que se indican o, si no, los que el pedido nombra en su texto
@@ -1937,18 +1995,139 @@ export function setVisit(
   world.version++;
 }
 
+/** Se atiende la llamada: empieza la reunión por la pantalla de la sala. */
+function pickUp(world: OfficeWorld, v: Visit) {
+  // (la que esperaba a la otra oficina es entre personas: dura hasta que alguien corte)
+  if (v.wait) v.held = true;
+  // Vos deja lo que estaba haciendo en la cocina y va a sentarse a la sala
+  const b = world.boss;
+  if (b.lounge) {
+    b.lounge = null;
+    b.cup = false;
+    if (!b.busy) {
+      b.plan = [];
+      b.path = [];
+      b.wait = 0;
+    }
+  }
+  v.stage = "seated";
+  v.since = world.t;
+  v.seatedAt = world.t;
+  v.talk = 0;
+  v.say = { text: L`¡Hola! Te hablo desde ${v.from}`, until: world.t + 4200, tone: "info" };
+  world.version++;
+}
+
+/** Cuánto suena una llamada entrante esperando a la persona antes de quedar como perdida. */
+export const RING_IN_MS = 25_000;
+/** Cuánto suena una llamada tuya esperando a que la otra oficina atienda (un poco más: el aviso tarda en llegarle). */
+export const RING_OUT_MS = 45_000;
+
+/** La pantalla tiene (o deja de tener) el aviso de llamada entrante: con él, las llamadas esperan a la persona. */
+export function askOnCalls(world: OfficeWorld, on: boolean) {
+  world.callsAsk = on;
+}
+
+/** La persona atiende la llamada entrante que está sonando. `false` si no había ninguna sonando. */
+export function acceptCall(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.stage !== "ringing") return false;
+  v.held = true;
+  pickUp(world, v);
+  return true;
+}
+
+/**
+ * Alguien **corta la llamada con el botón** (`mine`: fue en esta oficina): se despiden y cada uno vuelve a lo suyo. Es
+ * la única forma de terminar una llamada entre personas. `false` si no había ninguna en curso.
+ */
+export function closeCall(world: OfficeWorld, mine: boolean): boolean {
+  const v = world.visit;
+  if (!v || v.stage === "leaving") return false;
+  v.endedBy = mine ? "me" : "them";
+  v.stage = "leaving";
+  v.since = world.t;
+  if (mine) {
+    world.boss.say = { text: L`Corto. ¡Gracias!`, until: world.t + BYE_MS, tone: "info" };
+    v.say = { text: L`¡Chau!`, until: world.t + BYE_MS, tone: "info" };
+  } else {
+    v.say = { text: L`Corto. ¡Gracias!`, until: world.t + BYE_MS, tone: "info" };
+    world.boss.say = { text: L`¡Chau!`, until: world.t + BYE_MS, tone: "info" };
+  }
+  world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
+  world.version++;
+  return true;
+}
+
+/**
+ * En una llamada que hiciste vos: la otra oficina **no pudo atender** (su persona cortó). Se ve en la pantalla de la
+ * sala («No pueden atender ahora: intentá más tarde»), se corta y no se la vuelve a llamar sola por el mismo pedido.
+ * `false` si no había una llamada tuya en curso.
+ */
+export function callBusy(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.dir !== "out" || v.stage === "leaving") return false;
+  v.unanswered = "busy";
+  v.stage = "leaving";
+  v.since = world.t;
+  v.say = { text: L`No pueden atender ahora: intentá más tarde`, until: world.t + BYE_MS, tone: "warn" };
+  world.boss.say = { text: L`Dale, pruebo más tarde`, until: world.t + BYE_MS, tone: "info" };
+  world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
+  world.version++;
+  return true;
+}
+
+/**
+ * Quien llamó corta antes de que atiendan (o en medio de la llamada): se corta sin despedida y no se vuelve a llamar
+ * sola por ese pedido. `false` si no había una llamada tuya en curso.
+ */
+export function hangUpCall(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.dir !== "out" || v.stage === "leaving") return false;
+  v.stage = "leaving";
+  v.since = world.t;
+  v.say = null;
+  world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
+  world.version++;
+  return true;
+}
+
+/** La persona corta la llamada entrante: se corta, a la otra oficina se le avisa que intente más tarde y el pedido sigue esperando. */
+export function declineCall(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.stage !== "ringing") return false;
+  v.unanswered = "declined";
+  endCall(world, false);
+  return true;
+}
+
 /** La llamada: suena, atienden y charlan; si nadie responde en un rato, se corta y el pedido sigue esperando. */
 function tickVisit(world: OfficeWorld, step: number) {
   void step;
   const v = world.visit;
   if (!v) return;
+  // Una llamada entrante que espera a la persona: suena hasta que atiende o la deja; si no hace nada, queda perdida
+  if (v.stage === "ringing" && v.ask) {
+    if (world.t - v.since > RING_IN_MS) {
+      v.unanswered = "missed";
+      endCall(world, false);
+    }
+    return;
+  }
+  // Una llamada tuya que espera a la otra oficina: suena hasta que atienden (`setVisit` con su `accepted`); si no
+  // atienden en un rato, se corta y el pedido sigue abierto
+  if (v.stage === "ringing" && v.wait) {
+    if (world.t - v.since > RING_OUT_MS) {
+      v.unanswered = "missed";
+      endCall(world, false);
+    }
+    return;
+  }
   if (v.stage === "ringing" && world.t - v.since > RING_MS) {
-    v.stage = "seated";
-    v.since = world.t;
-    v.seatedAt = world.t;
-    v.talk = 0;
-    v.say = { text: L`¡Hola! Te hablo desde ${v.from}`, until: world.t + 4200, tone: "info" };
-    world.version++;
+    pickUp(world, v);
     return;
   }
   if (v.stage === "seated" && v.seatedAt !== undefined) {
@@ -1967,6 +2146,8 @@ function tickVisit(world: OfficeWorld, step: number) {
             () => (v.say = { text: L`Dale, lo vemos con el equipo`, until: world.t + 4600, tone: "info" }),
             () => lead && say(world, lead, L`Lo necesitamos para seguir`, "info", 4200),
           ];
+    // Entre personas: sin charla de relleno ni corte por tiempo. Se termina cuando alguien corta (`closeCall`)
+    if (v.held) return;
     const due = Math.floor((world.t - v.seatedAt) / 5200);
     if (!v.heard && (v.talk ?? 0) <= due && (v.talk ?? 0) < lines.length) {
       lines[v.talk ?? 0]();
@@ -1996,7 +2177,17 @@ function endCall(world: OfficeWorld, answered = true) {
   if (!v || v.stage === "leaving") return;
   v.stage = "leaving";
   v.since = world.t;
-  if (!answered) {
+  if (!answered && v.unanswered === "declined") {
+    // La persona cortó: a la otra oficina se le avisa que intente más tarde
+    world.boss.say = { text: L`Ahora no puedo atender`, until: world.t + BYE_MS, tone: "warn" };
+    v.say = { text: L`Dale, intento más tarde`, until: world.t + BYE_MS, tone: "info" };
+    world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  } else if (!answered && v.unanswered === "missed" && v.dir === "out") {
+    // Llamaste y no atendieron
+    v.say = null;
+    world.boss.say = { text: L`No atienden: pruebo más tarde`, until: world.t + BYE_MS, tone: "warn" };
+    world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  } else if (!answered) {
     v.say = v.dir === "in" ? { text: L`Les dejo el pedido: me avisan cuando lo tengan`, until: world.t + BYE_MS, tone: "info" } : { text: L`Lo vemos y te avisamos`, until: world.t + BYE_MS, tone: "info" };
     world.boss.say = v.dir === "in" ? { text: L`Te lo mandamos apenas esté`, until: world.t + BYE_MS, tone: "info" } : { text: L`Quedo atento`, until: world.t + BYE_MS, tone: "info" };
     world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
@@ -2048,8 +2239,8 @@ export const sofaSeat = sofaFront;
 /** Lo que tarda la puerta en abrirse antes de que Vos cruce (y en cerrarse después). */
 const DOOR_MS = 350;
 
-/** Entrar: abre la puerta, aparece en el marco y camina hasta su lugar. */
-const ENTER: PlanStep[] = [{ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "home" }];
+/** Entrar: abre la puerta, aparece en el marco, la cierra y camina hasta su lugar. Pasa una sola vez: después no sale. */
+const ENTER: PlanStep[] = [{ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "wait", ms: DOOR_MS }, { kind: "door", open: false }, { kind: "home" }];
 
 /** ¿Vos tiene que quedarse en la oficina aunque no esté haciendo nada? (Te esperan: aprobación, consultas, chat.) */
 function bossStays(world: OfficeWorld): boolean {
@@ -2137,6 +2328,11 @@ function go(a: Actor, ...steps: PlanStep[]) {
  */
 function bossDo(world: OfficeWorld, steps: PlanStep[], stay = false) {
   const b = world.boss;
+  // En una llamada entre personas Vos no deja la sala: lo que tenía que hacer queda para cuando corten
+  if (heldCall(world)) {
+    b.later = [...(b.later ?? []), { steps, stay }].slice(-12);
+    return;
+  }
   // Estaba tomando café en el sillón: se levanta y va desde ahí (si le queda tiempo de café, después vuelve)
   if (b.lounge?.seated) b.lounge.seated = false;
   if (!b.busy) {
@@ -2555,7 +2751,14 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
     case "office_visit_msg": {
       // Un mensaje de la charla de la videollamada (para la demo y las repeticiones)
       const v = world.visit;
-      if (!instant && v && v.key === (str(ev.id) ?? "visita")) sayInCall(world, str(ev.text) ?? "", ev.mine === true);
+      // (en una llamada que atendió la persona, lo de esta oficina lo escribe ella: el guion no habla por ella)
+      if (!instant && v && v.key === (str(ev.id) ?? "visita") && !(v.held && ev.mine === true)) sayInCall(world, str(ev.text) ?? "", ev.mine === true);
+      break;
+    }
+    case "office_visit_busy": {
+      // La oficina a la que llamaste no pudo atender (para la demo y las repeticiones)
+      if (!instant && world.visit?.key === (str(ev.id) ?? "visita")) callBusy(world);
+      log(world, ev, L`${str(ev.from) ?? L`Otra oficina`} no pudo atender: intentá más tarde`, "warn");
       break;
     }
     case "office_visit":
@@ -2564,12 +2767,15 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       // la sala (`setVisit`). En una sesión de verdad lo pone la pantalla con los pedidos del tablero; estos eventos
       // son para la demo y las repeticiones
       const from = str(ev.from) ?? L`otra oficina`;
+      // Una llamada que atendió la persona solo se termina con el botón Cortar: el guion de la demo no la cierra
+      if (ev.type === "office_visit_done" && world.visit?.held && world.visit.key === (str(ev.id) ?? "visita")) break;
       if (ev.type === "office_visit") {
         log(world, ev, ev.dir === "out" ? L`Le pediste a ${from}: ${short(str(ev.text) ?? "", 90)}` : L`${from} vino a pedir: ${short(str(ev.text) ?? "", 90)}`, "warn");
         if (!instant) setVisit(world, { key: str(ev.id) ?? "visita", from, hue: typeof ev.hue === "number" ? ev.hue : 0, roles: Array.isArray(ev.roles) ? ev.roles.map(String) : undefined, text: str(ev.text), dir: ev.dir === "out" ? "out" : "in" });
       } else {
         log(world, ev, world.visit?.dir === "out" ? L`${from} te respondió: ${short(str(ev.text) ?? "", 90)}` : L`Se le respondió a ${from}: ${short(str(ev.text) ?? "", 90)}`, "ok");
-        if (!instant) setVisit(world, null, str(ev.text));
+        // (solo la llamada de ese pedido: la respuesta de otro no corta la que está en curso)
+        if (!instant && world.visit?.key === (str(ev.id) ?? "visita")) setVisit(world, null, str(ev.text));
       }
       break;
     }
@@ -2878,9 +3084,9 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
           Object.assign(a, homePoint(world, a));
           world.boss.busy = false;
           world.boss.plan = [];
-          world.boss.inside = bossStays(world);
-          world.boss.doorOpen = world.boss.inside;
-          Object.assign(world.boss, world.boss.inside ? bossHome(world) : bossDoorway(world));
+          world.boss.inside = true;
+          world.boss.doorOpen = false;
+          Object.assign(world.boss, bossHome(world));
         } else {
           // Deja de escribir en el puesto (también si todavía no había empezado) y se va
           world.boss.anim = null;
@@ -3012,7 +3218,7 @@ function isPlannerNow(world: OfficeWorld, a: Actor): boolean {
 }
 
 /** ¿Está en el rack (verificando o integrando)? */
-function isAtRack(world: OfficeWorld, a: Actor): boolean {
+export function isAtRack(world: OfficeWorld, a: Actor): boolean {
   return Boolean(a.meeting && Math.abs(a.meeting.x - rackSpot(world).x) < 0.01 && Math.abs(a.meeting.y - rackSpot(world).y) < 0.01);
 }
 
@@ -3290,9 +3496,10 @@ export function settle(world: OfficeWorld) {
   b.cup = false;
   const at = b.at ? world.actors.find((x) => x.key === b.at) : null;
   b.busy = Boolean(at);
-  b.inside = b.busy || bossStays(world);
-  b.doorOpen = b.inside;
-  Object.assign(b, at ? world.desks[at.desk].seat : b.inside ? bossHome(world) : bossDoorway(world));
+  // (ya entró: está adentro, en su lugar)
+  b.inside = true;
+  b.doorOpen = false;
+  Object.assign(b, at ? world.desks[at.desk].seat : bossHome(world));
   if (at) b.anim = 4;
   if (at) b.animUntil = Number.POSITIVE_INFINITY;
 }
@@ -3342,27 +3549,19 @@ function runShared(world: OfficeWorld, p: PlanStep, who: string) {
 }
 
 /** Cuándo puede entrar Vos por primera vez a tomarse un café, cada cuánto como mucho y cuánto se queda. */
-const LOUNGE_FIRST_MS = 40000;
-const LOUNGE_EVERY_MS = 120000;
 const LOUNGE_MS = 30000;
 
-/**
- * ¿Vos entra a tomarse un café? Solo con la sesión trabajando, sin nada para él (aprobaciones, consultas, chats) y
- * de tanto en tanto: así el sillón no queda vacío, pero no está siempre ahí.
- */
-function wantsCoffee(world: OfficeWorld, step: number, rand: () => number): boolean {
-  const b = world.boss;
-  // (el rato libre es en la cocina: sin cocina, no hay)
-  if (!world.kitchen || world.status !== "running" || b.at || bossStays(world)) return false;
-  if (world.t < (b.loungeNext ?? LOUNGE_FIRST_MS)) return false;
-  return rand() < step / 8000;
-}
-
-/** Vos camina, hace sus animaciones y se va (como los robots, pero con sus pasos). */
+/** Vos camina y hace sus animaciones (como los robots, pero con sus pasos). Una vez que entró, no sale de la oficina. */
 function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.random) {
   const b = world.boss;
   if (b.anim !== null && b.animUntil <= world.t) b.anim = null;
   if (b.reading && b.reading.until <= world.t) b.reading = null;
+  // Lo que quedó para después de la llamada
+  if (b.later?.length && !heldCall(world) && !b.busy) {
+    const later = b.later;
+    b.later = [];
+    for (const l of later) bossDo(world, l.steps, l.stay);
+  }
   if (!b.busy && !b.plan.length && !b.path.length && b.wait <= 0) {
     const stays = bossStays(world);
     // El rato de café: sentado, mira trabajar al equipo; si se levantó para algo y le queda tiempo, vuelve al sillón
@@ -3386,22 +3585,17 @@ function tickBoss(world: OfficeWorld, step: number, rand: () => number = Math.ra
     if (b.plan.length) {
       /* ya tiene a dónde ir */
     }
-    // Te necesitan: entra por su puerta y espera en su lugar
-    else if (stays && !b.inside) b.plan.push(...ENTER);
+    // Todavía no entró: entra por su puerta. Una vez adentro **ya no sale**: antes salía cada vez que no lo
+    // necesitaban y volvía a entrar a cada rato, y la oficina parecía una puerta giratoria
+    else if (!b.inside) b.plan.push(...ENTER);
     // (su lugar cambió: lo esperan en la sala de reuniones, o ya terminó ahí)
     else if (stays && b.inside && !b.lounge && !b.at && Math.hypot(b.x - bossHome(world).x, b.y - bossHome(world).y) > 0.2) b.plan.push({ kind: "home" });
-    // Ya nadie lo necesita: sale por su puerta y la cierra
-    else if (!stays && b.inside) b.plan.push({ kind: "go", to: bossDoorway(world) }, { kind: "leave" }, { kind: "wait", ms: DOOR_MS }, { kind: "door", open: false });
-    // Afuera: de tanto en tanto entra a tomarse un café en el sillón; si no, espera (sin verse) del otro lado de su
-    // puerta (la sala pudo crecer)
-    else if (!b.inside && wantsCoffee(world, step, rand)) {
-      b.lounge = { until: world.t + LOUNGE_MS + rand() * 15000, seated: false, spot: pickLounge(world, rand, true) };
-      b.loungeNext = world.t + LOUNGE_EVERY_MS + rand() * 60000;
-      b.plan.push({ kind: "door", open: true }, { kind: "wait", ms: DOOR_MS }, { kind: "enter" }, { kind: "go", to: sofaFront(world) }, { kind: "sit" });
-    } else if (!b.inside) {
-      Object.assign(b, bossDoorway(world));
-      return;
-    }
+    // Nadie lo necesita: pasa el rato en la cocina, de un lugar a otro (un café, un sillón, una mesa, la consola, la
+    // heladera…), como el equipo cuando descansa. Sin cocina, se queda en su lugar
+    else if (!stays && b.inside && !b.at && world.kitchen) {
+      b.lounge = { until: world.t + LOUNGE_MS + rand() * 25000, seated: false, spot: pickLounge(world, rand, rand() < 0.35) };
+      b.plan.push({ kind: "go", to: sofaFront(world) }, { kind: "sit" });
+    } else if (!stays && b.inside && !b.at && Math.hypot(b.x - bossHome(world).x, b.y - bossHome(world).y) > 0.2) b.plan.push({ kind: "home" });
   }
   if (b.wait > 0) {
     b.wait -= step;
@@ -3809,6 +4003,9 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
         continue;
       }
       if (a.state === "idle" && seated && restless && (world.status === "running" || world.status === "waiting_approval")) {
+        // Lo que tenía en las manos queda en su puesto: a descansar va con las manos libres (antes cruzaba la oficina y
+        // se quedaba en la cocina con la carpeta flotando al lado)
+        a.carrying = null;
         go(a, { kind: "go", to: chargerOf(world, a) });
         a.idleSince = Number.POSITIVE_INFINITY;
       }
@@ -4053,6 +4250,15 @@ const EN: Record<string, string> = {
   "EN VIVO": "LIVE",
   "Les dejo el pedido: me avisan cuando lo tengan": "I'll leave the request with you: let me know when you have it",
   "Te lo mandamos apenas esté": "We'll send it as soon as it's ready",
+  "Otra oficina": "Another office",
+  "Corto. ¡Gracias!": "Hanging up. Thanks!",
+  "¡Chau!": "Bye!",
+  "No atienden: pruebo más tarde": "No answer: I'll try later",
+  "Ahora no puedo atender": "I can't take it right now",
+  "Dale, intento más tarde": "OK, I'll try later",
+  "No pueden atender ahora: intentá más tarde": "They can't take it right now: try later",
+  "Dale, pruebo más tarde": "OK, I'll try later on",
+  "{} no pudo atender: intentá más tarde": "{} couldn't take the call: try later",
   // ── La cámara ──
   "{} espera tu aprobación": "{} is waiting for your approval",
   "{} te consulta": "{} is asking you",

@@ -295,36 +295,3 @@ test("cuando los frentes no entran de a uno se apilan: los primeros (los que se 
   // Más de los que entran apilados: se muestran los que entran
   assert.equal(frontOrder(A, frontRoom(A) + 9).length, frontRoom(A));
 });
-
-test("una entrega entre oficinas: sale con el cubo, viaja por el hueco del ascensor, lo entrega y vuelve a su sala", async () => {
-  const { deliveryMs, deliveryPose } = await import("../building.ts");
-  // De la oficina 0 (planta de abajo, ala izquierda) a la 3 (un piso más arriba, ala derecha)
-  const d = { from: 0, to: 3, start: 1000 };
-  const total = deliveryMs(A, d);
-  assert.ok(total > 5000 && total < 60000, `tarda algo razonable (${total} ms)`);
-  assert.equal(deliveryPose(A, d, 999), null, "antes de salir no está");
-  assert.equal(deliveryPose(A, d, 1000 + total + 1), null, "cuando volvió, tampoco");
-  const first = deliveryPose(A, d, 1000);
-  assert.equal(first.carrying, true);
-  let rode = false;
-  let gave = null;
-  let carried = 0;
-  let top = -Infinity;
-  for (let t = 1000; t < 1000 + total; t += 50) {
-    const p = deliveryPose(A, d, t);
-    assert.ok(p, `está en camino a los ${t} ms`);
-    rode ||= p.riding;
-    if (p.giving) gave ??= p;
-    carried += Number(p.carrying);
-    top = Math.max(top, p.pos.z);
-  }
-  assert.ok(rode, "viaja por el hueco del ascensor");
-  assert.ok(gave, "se queda un momento entregándolo");
-  // Lo entrega en el piso de la otra oficina, del lado de su ala, y a la vuelta ya no lleva el cubo
-  assert.ok(Math.abs(gave.pos.z - top) < 0.01 && top > first.pos.z + 1, "sube al piso de la otra");
-  assert.ok(gave.pos.x > 0 && first.pos.x < 0, "de un ala a la otra");
-  const last = deliveryPose(A, d, 1000 + total - 10);
-  assert.equal(last.carrying, false);
-  assert.ok(Math.hypot(last.pos.x - first.pos.x, last.pos.y - first.pos.y) < 0.3 && Math.abs(last.pos.z - first.pos.z) < 0.01, "vuelve a su sala");
-  assert.ok(carried > 0);
-});

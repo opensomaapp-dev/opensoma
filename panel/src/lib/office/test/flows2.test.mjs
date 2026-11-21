@@ -3,7 +3,7 @@
 // indicaciones y tomar el control. "Llega este evento → los robots (y Vos) hacen esto".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ambientOf, applyEvent, cardOfActivity, meetingRoomOf, setVisit, VISIT_WAIT_MS, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
+import { setKitchen, acceptCall, callBusy, callSeat, closeCall, declineCall, hangUpCall, onCall, RING_IN_MS, RING_OUT_MS, ambientOf, applyEvent, cardOfActivity, meetingRoomOf, setVisit, VISIT_WAIT_MS, setCards, CARD_FX_MS, cleanerOf, codeMap, coffeeOf, COFFEE_AFTER_MS, createWorld, dockOf, portalOf, fileOfActivity, FILE_LIT_MS, settle, shownStatus, tick, TERM_MAX, toolOut } from "../engine.ts";
 
 const world = (extra = {}) =>
   createWorld({
@@ -39,7 +39,7 @@ const run = (w, ms) => {
 const actor = (w, key) => w.actors.find((a) => a.key === key);
 const near = (a, p, d = 0.05) => Math.abs(a.x - p.x) < d && Math.abs(a.y - p.y) < d;
 
-test("F1: Vos entra saludando, deja la orden (con especificación y lo anterior) en la mesa y se va", () => {
+test("F1: Vos entra saludando, deja la orden (con especificación y lo anterior) en la mesa y se queda adentro", () => {
   const w = world();
   ev(w, { type: "run_started", order: "Alta de clientes\nmás detalle", spec: { kind: "notion" }, continuesFrom: { id: "x" } });
   assert.equal(w.boss.busy, true);
@@ -50,14 +50,15 @@ test("F1: Vos entra saludando, deja la orden (con especificación y lo anterior)
   assert.deepEqual(w.table.cubes, ["order", "spec", "prev"]);
   assert.ok(w.table.titleUntil > w.t, "el título de la orden flota sobre la mesa");
   until(w, () => !w.boss.busy);
-  until(w, () => !w.boss.doorOpen);
-  assert.equal(w.boss.inside, false, "salió y cerró la puerta");
+  run(w, 20000);
+  assert.equal(w.boss.inside, true, "no se va: se queda en la oficina");
+  assert.equal(w.boss.doorOpen, false, "con la puerta cerrada");
   // Las revisiones de PRs también van a la mesa
   ev(w, { type: "pr_review_loaded", prs: [2] });
   assert.ok(w.table.cubes.includes("prs"));
 });
 
-test("Vos entra y sale por su puerta: la abre, cruza el marco, la deja abierta mientras está y la cierra al irse", () => {
+test("Vos entra por su puerta una sola vez: la abre, cruza el marco, la cierra y ya no sale", () => {
   const w = world();
   const doorway = { x: w.room.door.x, y: 0.35 };
   assert.ok(!w.boss.inside && !w.boss.doorOpen, "al empezar: afuera, puerta cerrada");
@@ -66,31 +67,29 @@ test("Vos entra y sale por su puerta: la abre, cruza el marco, la deja abierta m
   assert.ok(w.boss.doorOpen && !w.boss.inside, "primero se abre la puerta, todavía no se lo ve");
   until(w, () => w.boss.inside);
   assert.ok(near(w.boss, doorway, 0.3), "aparece en el marco de la puerta, no en el medio de la sala");
-  let alwaysOpen = true;
-  until(w, () => {
-    if (w.boss.inside && !w.boss.doorOpen) alwaysOpen = false;
-    return !w.boss.busy;
-  });
-  assert.ok(alwaysOpen, "la puerta queda abierta mientras está adentro");
-  let lastInside = null;
-  until(w, () => {
-    if (w.boss.inside) lastInside = { x: w.boss.x, y: w.boss.y };
-    return !w.boss.inside;
-  });
-  assert.ok(near(lastInside, doorway), "sale cruzando el marco");
-  assert.ok(w.boss.doorOpen, "la cierra un momento después de cruzar");
   until(w, () => !w.boss.doorOpen);
+  // De ahí en más está siempre adentro, haga lo que haga, y la puerta no se vuelve a abrir
+  let left = false;
+  let opened = false;
+  for (let t = 0; t < 240000; t += 50) {
+    tick(w, 50, () => (t % 5) / 5);
+    left ||= !w.boss.inside;
+    opened ||= w.boss.doorOpen;
+  }
+  assert.equal(left, false, "no salió");
+  assert.equal(opened, false, "la puerta no se volvió a abrir");
 });
 
-test("Vos entra por la puerta cuando te necesitan (una consulta) y se queda hasta que respondés", () => {
+test("Con una consulta, Vos espera en su lugar; al responderla sigue adentro (ya no se va)", () => {
   const w = world();
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: null });
   w.questions = 1;
   until(w, () => w.boss.inside);
   run(w, 8000);
-  assert.ok(w.boss.inside && w.boss.doorOpen, "espera adentro, con la puerta abierta");
+  assert.ok(w.boss.inside, "espera adentro");
   w.questions = 0;
-  until(w, () => !w.boss.inside && !w.boss.doorOpen);
+  run(w, 30000);
+  assert.ok(w.boss.inside, "respondida la consulta, sigue en la oficina");
 });
 
 test("F2: quien planifica trabaja en su computadora (la mesa es solo de Vos)", () => {
@@ -702,4 +701,214 @@ test("la videollamada con otra oficina: suena, se ve su Vos en la pantalla de la
   assert.equal(w.visit.key, "R-4");
   setVisit(w, { key: "R-3", from: "PC-B", hue: 100, text: "Otra cosa", dir: "out" });
   assert.equal(w.visit.key, "R-4", "no la pisa la que esperás");
+});
+
+test("llamada entrante con aviso en la pantalla: suena hasta que la persona atiende; si la deja o no hace nada, se corta y el pedido sigue esperando", () => {
+  // La pantalla tiene el aviso de llamada entrante: la llamada no se atiende sola
+  const w = world();
+  w.callsAsk = true;
+  setVisit(w, { key: "R-1", from: "PC-A", hue: 200, text: "¿Cómo vienen?" });
+  assert.equal(w.visit.ask, true);
+  run(w, 6000);
+  assert.equal(w.visit.stage, "ringing", "sigue sonando: nadie atendió");
+  assert.equal(acceptCall(w), true);
+  assert.equal(w.visit.stage, "seated");
+  assert.match(w.visit.say.text, /Te hablo desde PC-A/);
+  assert.equal(acceptCall(w), false, "ya está atendida");
+  setVisit(w, null, "Vamos bien");
+  until(w, () => w.visit === null);
+  // La deja para después: se corta y no vuelve a sonar por el mismo pedido
+  setVisit(w, { key: "R-2", from: "PC-A", hue: 200, text: "Otra" });
+  assert.equal(declineCall(w), true);
+  assert.deepEqual([w.visit.stage, w.visit.unanswered], ["leaving", "declined"]);
+  // …y se despide avisando: a la otra oficina se le dice que intente más tarde
+  assert.match(w.boss.say.text, /Ahora no puedo atender/);
+  assert.match(w.visit.say.text, /intento más tarde/);
+  until(w, () => w.visit === null);
+  setVisit(w, { key: "R-2", from: "PC-A", hue: 200, text: "Otra" });
+  assert.equal(w.visit, null);
+  // Nadie hace nada: queda como perdida
+  setVisit(w, { key: "R-3", from: "PC-B", hue: 100, text: "Una más" });
+  until(w, () => w.visit?.stage === "leaving", RING_IN_MS + 5000);
+  assert.equal(w.visit.unanswered, "missed");
+  // La que hacés vos no espera a nadie de esta pantalla: la atiende la otra oficina
+  until(w, () => w.visit === null);
+  setVisit(w, { key: "R-4", from: "PC-B", hue: 100, text: "El contrato", dir: "out" });
+  assert.equal(Boolean(w.visit.ask), false);
+  until(w, () => w.visit?.stage === "seated");
+});
+
+
+test("la otra oficina corta una llamada tuya: acá se avisa que intentes más tarde, se corta y no se la vuelve a llamar sola", () => {
+  const w = world();
+  w.callsAsk = true;
+  setVisit(w, { key: "R-9", from: "QA", hue: 150, text: "¿Nos pasan los datos?", dir: "out" });
+  until(w, () => w.visit?.stage === "seated");
+  // Llega, en la charla del pedido, que no pudieron atender (el mensaje `busy` que deja quien corta)
+  setVisit(w, { key: "R-9", from: "QA", hue: 150, text: "¿Nos pasan los datos?", dir: "out", last: { text: "Ahora no puedo atender: intentá más tarde.", mine: false, busy: true } });
+  assert.deepEqual([w.visit.stage, w.visit.unanswered], ["leaving", "busy"]);
+  assert.match(w.visit.say.text, /No pueden atender ahora: intentá más tarde/);
+  assert.match(w.boss.say.text, /pruebo más tarde/);
+  until(w, () => w.visit === null);
+  assert.ok(w.actors.every((a) => !a.room), "los que estaban en la sala vuelven a lo suyo");
+  // El pedido sigue abierto (la pantalla lo vuelve a poner en cada lectura): no se la vuelve a llamar
+  setVisit(w, { key: "R-9", from: "QA", hue: 150, text: "¿Nos pasan los datos?", dir: "out", last: { text: "Ahora no puedo atender: intentá más tarde.", mine: false, busy: true } });
+  assert.equal(w.visit, null);
+  // Uno que ya estaba cortado cuando se abrió la pantalla: tampoco suena
+  const w2 = world();
+  setVisit(w2, { key: "R-8", from: "QA", hue: 150, text: "Otra", dir: "out", last: { text: "Ahora no puedo", mine: false, busy: true } });
+  assert.equal(w2.visit ?? null, null);
+  // Sin una llamada tuya en curso, no hace nada (ni corta una que te hacen a vos)
+  assert.equal(callBusy(w2), false);
+  setVisit(w2, { key: "R-7", from: "PC-A", hue: 200, text: "Hola" });
+  assert.equal(callBusy(w2), false);
+  assert.equal(w2.visit.stage, "ringing");
+  // En la demo y en las repeticiones llega como evento
+  const w3 = world();
+  setVisit(w3, { key: "v3", from: "QA", hue: 150, text: "Datos", dir: "out" });
+  applyEvent(w3, { type: "office_visit_busy", id: "v3", from: "QA", at: "2026-11-21T10:00:00Z" });
+  assert.equal(w3.visit.unanswered, "busy");
+});
+
+test("quien llama corta antes de que atiendan: la llamada se corta sin despedida y no vuelve a sonar sola por ese pedido", () => {
+  const w = world();
+  setVisit(w, { key: "R-5", from: "Diseño", hue: 300, text: "¿Tienen el logo?", dir: "out" });
+  assert.equal(w.visit.stage, "ringing");
+  assert.equal(hangUpCall(w), true);
+  assert.equal(w.visit.stage, "leaving");
+  assert.equal(w.visit.say, null, "sin despedida: no llegaron a hablar");
+  until(w, () => w.visit === null);
+  assert.ok(w.actors.every((a) => !a.room), "los que iban a la sala vuelven a lo suyo");
+  setVisit(w, { key: "R-5", from: "Diseño", hue: 300, text: "¿Tienen el logo?", dir: "out" });
+  assert.equal(w.visit, null);
+  // No corta una llamada que te hacen a vos (esa se corta con el botón del aviso), ni hace nada sin llamada
+  assert.equal(hangUpCall(w), false);
+  setVisit(w, { key: "R-6", from: "PC-A", hue: 200, text: "Hola" });
+  assert.equal(hangUpCall(w), false);
+  assert.equal(w.visit.stage, "ringing");
+});
+
+test("una llamada tuya suena hasta que la otra oficina atiende de verdad; si no atienden, se corta y el pedido sigue abierto", () => {
+  const w = world();
+  const call = { key: "R-10", from: "PC-B", hue: 100, text: "Quiere hablar por videollamada.", dir: "out", wait: true };
+  setVisit(w, call);
+  assert.equal(w.visit.wait, true);
+  run(w, 10000);
+  assert.equal(w.visit.stage, "ringing", "todavía no atendieron: sigue llamando");
+  // Llega que atendieron (el mensaje `accepted` que deja quien aprieta Atender): recién ahí empieza
+  setVisit(w, { ...call, last: { text: "Atendí la llamada.", mine: false, accepted: true } });
+  assert.equal(w.visit.stage, "seated");
+  assert.match(w.visit.say.text, /Te hablo desde PC-B/, "el aviso de «atendí» no va a un globo");
+  // Y después la charla sigue como siempre
+  setVisit(w, { ...call, last: { text: "Decime", mine: false } });
+  assert.equal(w.visit.say.text, "Decime");
+  setVisit(w, null, "Listo");
+  until(w, () => w.visit === null);
+  // Nadie atiende: se corta sola y no se vuelve a llamar por ese pedido
+  const w2 = world();
+  const call2 = { ...call, key: "R-11" };
+  setVisit(w2, call2);
+  until(w2, () => w2.visit?.stage === "leaving", RING_OUT_MS + 5000);
+  assert.equal(w2.visit.unanswered, "missed");
+  assert.match(w2.boss.say.text, /No atienden/);
+  until(w2, () => w2.visit === null);
+  setVisit(w2, call2);
+  assert.equal(w2.visit, null);
+  // Si al abrir la pantalla la otra oficina ya había atendido o escrito, no se queda esperando
+  const w3 = world();
+  setVisit(w3, { ...call, key: "R-12", last: { text: "Atendí la llamada.", mine: false, accepted: true } });
+  assert.equal(Boolean(w3.visit.wait), false);
+  until(w3, () => w3.visit?.stage === "seated");
+  // En la demo (sin `wait`) la otra oficina atiende sola, como antes
+  const w4 = world();
+  setVisit(w4, { key: "D-1", from: "Diseño", hue: 300, text: "Hola", dir: "out" });
+  until(w4, () => w4.visit?.stage === "seated");
+});
+
+test("atender la llamada: Vos va a sentarse a la sala y no la deja hasta que alguien corta con el botón (ni por tiempo, ni por otra cosa que hacer)", () => {
+  const w = world();
+  setKitchen(w, true);
+  w.callsAsk = true;
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: null });
+  // Vos anda por la cocina, en su rato libre
+  until(w, () => w.boss.inside && w.boss.lounge);
+  setVisit(w, { key: "R-20", from: "PC-A", hue: 200, text: "Quiere hablar por videollamada." });
+  // Mientras suena, sigue en lo suyo: todavía no hay llamada en curso
+  run(w, 3000);
+  assert.equal(onCall(w), false);
+  assert.ok(Math.hypot(w.boss.x - callSeat(w).x, w.boss.y - callSeat(w).y) > 1, "no fue a la sala: nadie atendió");
+  // Atiende: deja la cocina y va a sentarse
+  assert.equal(acceptCall(w), true);
+  assert.equal(w.visit.held, true);
+  assert.equal(w.boss.lounge, null);
+  const seated = () => !w.boss.path.length && Math.hypot(w.boss.x - callSeat(w).x, w.boss.y - callSeat(w).y) < 0.05;
+  until(w, seated);
+  // Pasa mucho más que lo que duraba una llamada sin respuesta: sigue ahí, sin charla de relleno
+  const said = w.visit.say?.text;
+  run(w, VISIT_WAIT_MS + 60000);
+  assert.equal(w.visit.stage, "seated", "no se cortó sola");
+  assert.ok(seated(), "sigue sentado en la sala");
+  assert.ok(!w.visit.say || w.visit.say.text === said, "nadie dijo nada que no se haya escrito");
+  // Algo que lo sacaría de la sala (una tarea trabada, que antes iba a leer al pizarrón): queda para después
+  ev(w, { type: "task", task: "TASK-9", title: "Otra", status: "pending", role: "dev" });
+  ev(w, { type: "task", task: "TASK-9", status: "blocked", reason: "no compila" });
+  run(w, 20000);
+  assert.ok(seated(), "no dejó la sala");
+  assert.equal(w.boss.reading, null);
+  assert.ok(w.boss.later?.length, "lo tiene anotado para después");
+  // La otra oficina corta: se despiden, y recién ahí va a leer la tarjeta
+  assert.equal(closeCall(w, false), true);
+  assert.deepEqual([w.visit.stage, w.visit.endedBy], ["leaving", "them"]);
+  assert.match(w.visit.say.text, /Corto/);
+  until(w, () => w.visit === null);
+  until(w, () => w.boss.reading?.task === "TASK-9");
+  // No vuelve a sonar sola por el mismo pedido
+  setVisit(w, { key: "R-20", from: "PC-A", hue: 200, text: "Quiere hablar por videollamada." });
+  assert.equal(w.visit, null);
+});
+
+test("cortar la llamada: la corta quien aprieta el botón, de cualquiera de los dos lados, y si llega que la otra oficina cortó también termina", () => {
+  // La cortás vos
+  const w = world();
+  w.callsAsk = true;
+  setVisit(w, { key: "R-30", from: "PC-A", hue: 200, text: "Hola" });
+  acceptCall(w);
+  assert.equal(closeCall(w, true), true);
+  assert.equal(w.visit.endedBy, "me");
+  assert.match(w.boss.say.text, /Corto/);
+  assert.equal(closeCall(w, true), false, "ya estaba cortada");
+  // En una que hiciste vos, llega el mensaje de que la otra oficina cortó
+  const w2 = world();
+  const call = { key: "R-31", from: "PC-B", hue: 100, text: "Hola", dir: "out", wait: true };
+  setVisit(w2, call);
+  setVisit(w2, { ...call, last: { text: "Atendí la llamada.", mine: false, accepted: true } });
+  assert.deepEqual([w2.visit.stage, w2.visit.held], ["seated", true]);
+  run(w2, VISIT_WAIT_MS + 30000);
+  assert.equal(w2.visit.stage, "seated", "tampoco se corta sola la que hiciste vos");
+  setVisit(w2, { ...call, last: { text: "Corté la llamada.", mine: false, ended: true } });
+  assert.deepEqual([w2.visit.stage, w2.visit.endedBy], ["leaving", "them"]);
+  // Una llamada que no es entre personas (nadie apretó Atender: una pantalla sin el aviso) se sigue cortando por tiempo
+  const w3 = world();
+  setVisit(w3, { key: "R-32", from: "PC-A", hue: 200, text: "Hola" });
+  until(w3, () => w3.visit?.stage === "seated");
+  assert.equal(Boolean(w3.visit.held), false);
+  until(w3, () => w3.visit?.stage === "leaving", VISIT_WAIT_MS + 20000);
+});
+
+test("la respuesta de otro pedido no corta la llamada en curso, y el guion de la demo no cierra ni habla por una llamada que atendió la persona", () => {
+  const w = world();
+  w.callsAsk = true;
+  ev(w, { type: "office_visit", id: "v1", from: "Frontend", text: "Hola" });
+  acceptCall(w);
+  // Se responde otro pedido (uno que ni llegó a sonar): la llamada sigue
+  ev(w, { type: "office_visit_done", id: "v2", from: "Diseño", text: "Listo" });
+  assert.deepEqual([w.visit.key, w.visit.stage], ["v1", "seated"]);
+  // El guion de la demo: lo de esta oficina no lo dice por la persona, y su «respondido» no la corta
+  ev(w, { type: "office_visit_msg", id: "v1", text: "Lo vemos y te digo", mine: true });
+  assert.ok(!w.visit.chat?.some((m) => m.mine), "nadie habló por la persona");
+  ev(w, { type: "office_visit_msg", id: "v1", text: "Es para el formulario", mine: false });
+  assert.equal(w.visit.chat.at(-1).text, "Es para el formulario");
+  ev(w, { type: "office_visit_done", id: "v1", from: "Frontend", text: "Un 409" });
+  assert.equal(w.visit.stage, "seated", "sigue hasta que alguien corte");
+  assert.equal(closeCall(w, true), true);
 });

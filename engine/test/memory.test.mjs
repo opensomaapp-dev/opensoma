@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { formatMemory, listMemory, remember } from "../src/memory/store.mjs";
+import { formatMemory, listMemory, pickMemory, remember } from "../src/memory/store.mjs";
 import { handleMessage } from "../src/board/mcp-server.mjs";
 import { knownBlock, taskPrompt } from "../src/run/prompts.mjs";
 
@@ -74,6 +74,39 @@ test("la tarea trae el índice de su especificación y quien revisa, cómo hacer
     // Quien hace la tarea por primera vez (sin cambios todavía) no recibe la guía de revisión; sin specs nombradas, sin índice
     const dev = taskPrompt({ ...base, role: { id: "dev", tool: "codex" }, taskText: "Alta", diff: "" });
     assert.doesNotMatch(dev, /Cómo trabajar sin gastar|Índice de la especificación/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("pickMemory: las decisiones llegan siempre, aunque sean lo más viejo; después lo de la tarea y después lo nuevo", () => {
+  // Como en un proyecto real: primero se decidió la arquitectura y después se juntaron decenas de trampas del día
+  const items = [];
+  for (let n = 40; n >= 1; n--) items.push({ texto: `Trampa ${n} del entorno: ${"detalle largo del problema ".repeat(6)}`, tipo: "trampa", rol: "dev", at: `2026-11-21T10:${String(n).padStart(2, "0")}:00Z` });
+  items.push({ texto: "El servicio de turnos guarda sus eventos en la tabla outbox_turnos", tipo: "dato", rol: "dev", at: "2026-11-21T02:00:00Z" });
+  items.push({ texto: "Una sola cola de errores: no se crean colas de reintento porque reordenan los mensajes", tipo: "decision", rol: "arquitecto", at: "2026-11-21T01:00:00Z" });
+  // Solo «lo último» las dejaba afuera
+  assert.doesNotMatch(formatMemory(items, 3000).join("\n"), /decisión|outbox_turnos/);
+  const { lines, left } = pickMemory(items, { max: 3000, about: "Agregar el reintento del servicio de turnos (outbox_turnos)" });
+  assert.match(lines[0], /^- \[decisión\] Una sola cola de errores/, "la decisión, primera");
+  assert.match(lines[1], /outbox_turnos/, "después, lo que habla de lo mismo que la tarea");
+  assert.match(lines[2], /Trampa 40/, "y después lo más nuevo");
+  assert.ok(lines.join("\n").length <= 3000 && left === items.length - lines.length && left > 0);
+  // Sin tema: decisiones y lo más nuevo. Pocas notas: entran todas
+  assert.match(pickMemory(items, { max: 3000 }).lines[1], /Trampa 40/);
+  assert.deepEqual(pickMemory(items.slice(-2)).left, 0);
+});
+
+test("knownBlock: avisa que las decisiones se respetan y que hay más notas para buscar", () => {
+  const root = mkdtempSync(join(tmpdir(), "opensoma-memoria-elige-"));
+  try {
+    mkdirSync(join(root, ".opensoma"), { recursive: true });
+    remember(root, { texto: "Los identificadores son UUID versión 7, nunca autoincrementales", tipo: "decision", rol: "arquitecto" });
+    for (let n = 1; n <= 30; n++) remember(root, { texto: `Trampa número ${n}: ${"algo que pasa en el entorno local ".repeat(8)}`, tipo: "trampa", rol: "dev" });
+    const text = knownBlock({ projectRoot: root }, "cualquier tarea").join("\n");
+    assert.match(text, /\*\*decisiones\*\* ya están tomadas: respetalas/);
+    assert.match(text, /\[decisión\] Los identificadores son UUID versión 7/);
+    assert.match(text, /Hay \d+ nota\(s\) más: .*herramienta `memoria`/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -158,9 +158,9 @@ export type OfficeRequest = {
   status: "open" | "waiting" | "answered";
   waitingFor: string | null;
   hold: { text: string | null; by: SharedPerson; at: string | null } | null;
-  answer: { text: string; files: string[]; by: SharedPerson; at: string | null; front: string | null; auto: boolean } | null;
+  answer: { text: string; files: string[]; by: SharedPerson; at: string | null; front: string | null; auto: boolean; /** Se cerró porque alguien cortó la llamada (no es una respuesta). */ hungUp?: boolean } | null;
   /** La charla de la videollamada entre las dos oficinas (un opensoma anterior no la manda) */
-  messages?: { text: string; by: SharedPerson; at: string | null }[];
+  messages?: { text: string; by: SharedPerson; at: string | null; /** No pudo atender la llamada: «intentá más tarde». */ busy?: boolean; /** Atendió la llamada. */ accepted?: boolean; /** Cortó la llamada. */ ended?: boolean }[];
   createdAt: string | null;
   updatedAt: string | null;
 };
@@ -262,7 +262,7 @@ export async function officeRequestOp(
     | { op: "hold"; request: string; front: string; text?: string | null }
     | { op: "answer"; request: string; text: string; files?: string[] }
     | { op: "cancel"; request: string }
-    | { op: "say"; request: string; text: string }
+    | { op: "say"; request: string; text: string; busy?: boolean; accepted?: boolean; ended?: boolean }
     | { op: "auto"; on: boolean },
   who: Who,
 ) {
@@ -272,7 +272,7 @@ export async function officeRequestOp(
     if (input.op === "ask") return await engineCall("board/requests.mjs", "requestFromOffice", [root, { text: input.text, to: input.to ?? null, by, run: input.run ?? null, question: input.question ?? null }], { timeoutMs: NETWORK_MS });
     if (input.op === "auto") return await engineCall("board/request-auto.mjs", "setAutoAnswer", [root, input.on]);
     if (input.op === "hold") return await engineCall("board/shared.mjs", "holdRequest", [root, input.request, { front: input.front, text: input.text ?? null, by }], { timeoutMs: NETWORK_MS });
-    if (input.op === "say") return await engineCall("board/shared.mjs", "sayInRequest", [root, input.request, { text: input.text, by }], { timeoutMs: NETWORK_MS });
+    if (input.op === "say") return await engineCall("board/shared.mjs", "sayInRequest", [root, input.request, { text: input.text, busy: input.busy === true, accepted: input.accepted === true, ended: input.ended === true, by }], { timeoutMs: NETWORK_MS });
     if (input.op === "answer") return await engineCall("board/shared.mjs", "answerRequest", [root, input.request, { text: input.text, files: input.files ?? [], by }], { timeoutMs: NETWORK_MS });
     return await engineCall("board/shared.mjs", "cancelRequest", [root, input.request, { by }], { timeoutMs: NETWORK_MS });
   } catch (err) {

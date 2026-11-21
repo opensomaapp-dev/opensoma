@@ -102,7 +102,7 @@ pantalla, en vez de una torre). En cada ala se ve **su oficina de verdad** (la m
 puestos, su pizarrón y su equipo trabajando, a la mitad de tamaño), y por el frente suben y bajan tres ascensores con
 la persona de cada oficina, con su cartel. **Cada oficina tiene su color**: el Vos de cada una lleva el saco de ese
 color y su cartel dice su equipo por defecto («Backend Java»; sin equipo, el nombre de su PC), en el edificio (cuando
-camina, viaja en el ascensor o cruza a entregar un pedido) y **dentro de su sala**, donde además lleva un aro de ese
+camina o viaja en el ascensor) y **dentro de su sala**, donde además lleva un aro de ese
 color a los pies; así se sabe de quién es cada Vos, que si no son todos iguales. El color sale del nombre de la PC
 (`officeHues` en `building.ts`), por eso es el mismo en todas las PCs y en el celular sin ponerse de acuerdo; solo
 cambia el color de la prenda de arriba (`vosLook` en `draw.ts`: lo demás queda como lo vistió la persona). Con una sola oficina
@@ -129,7 +129,7 @@ sesión** y, si hay más de un equipo, con cuál.
 **Lanzar desde un frente se ve.** La sesión se lanza en el momento (el mismo pedido que hace «Nueva sesión» desde una
 tarea del proyecto, con la orden que arma `lib/project-task-order.ts`) y, mientras arranca, la persona de esta PC hace
 el **mandado** (`Errand` en `building.ts`): si estaba arriba baja por el ascensor, sale a la vereda, se para delante
-de la carpeta, la levanta, vuelve a la cabina con la carpeta en alto (`carriedFolder`), sube a su piso y entra a su
+del tótem, se lleva su tableta, vuelve a la cabina con la tableta en la mano (`carriedTablet`), sube a su piso y entra a su
 ala. Cuando llegó **y** la sesión ya tiene su id, la Oficina entra sola a la oficina de esta PC con esa sesión en vivo.
 Si el lanzamiento falla (otra PC tomó el frente antes, no hay conexión), el mandado se cancela (`cancelErrand`), la
 carpeta queda en su lugar y arriba se dice por qué. Es la única vez que alguien se ve en la planta baja: el resto del
@@ -190,7 +190,7 @@ un solo lugar (`CLAROS` en `edificio.py`: blanco, vidrio celeste, sin contornos,
 Es **hondo** (cada sala trae su cocina adelante: `SALA` mide 25,5 baldosas de fondo) y **alto** (si no, la losa de
 arriba solo dejaría ver la cocina). `building.mjs` arma `art/building-atlas-clara.ts`. El dibujo (`building-draw.ts`)
 pone el piso del hall con las baldosas claras, un vidrio que vela (en vez de oscurecer) la oficina de otra PC, los
-carteles blancos, y a quien viaja en el ascensor o cruza a entregar algo como **una persona de saco** del color de su
+carteles blancos, y a quien viaja en el ascensor como **una persona de saco** del color de su
 oficina (`vosLook`), igual que en su sala: camina mirando hacia donde va (las filas de la hoja de las personas). La
 pantalla le enciende la cocina a cada sala (`setKitchen`) y pone el cielo de fondo.
 
@@ -283,7 +283,7 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   la orden se guardan en el archivador. El **mapa del código** no se dibuja en la sala: está en la ventana «La
   sesión», como una lista de los archivos que toca el equipo, con los choques (dos agentes cambiando el mismo archivo)
   primero y en rojo (`CodeFiles` en `OfficePage.tsx`, con `codeMap` del motor). En el edificio, quien baja a buscar un
-  frente o cruza a entregar algo también lleva una carpeta (`carriedFolder`), y los **frentes de la vereda** son
+  frente lleva una tableta en la mano, con la pantalla encendida (`carriedTablet`; antes era una carpeta ámbar flotando sobre la cabeza, que parecía un cartel pegado), y los **frentes de la vereda** son
   tótems con su pantalla del color de cómo están (`drawFronts`; antes eran carpetas paradas, que no encajaban con
   el edificio). Donde un documento viejo dice «cubo» por algo que alguien
   lleva, hoy es una carpeta.
@@ -367,7 +367,10 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   caminando de espaldas, se cierra, la flecha del indicador baja y después sube, se abre, sale caminando de frente y
   se cierra. Con una copia en paralelo que llega o se va, la puerta queda abierta mientras aparece o se desvanece.
 - **El rack de la verificación** es un rack dibujado con código, con sus leds y su barra de estado (`drawRack`), en
-  gabinetes blancos con la puerta de vidrio oscuro. La **biblioteca** queda de adorno: un mueble bajo contra la pared
+  gabinetes blancos con la puerta de vidrio oscuro. Quien verifica o integra se para delante, de espaldas y con los
+  pies quietos, y **toca los equipos** (aprieta algo arriba, revisa a media altura, se inclina a mirar uno de abajo): es
+  la fila 16 de `persona.py`, que `drawAgentBody` usa mientras `isAtRack`; ahí no lleva nada en las manos (antes
+  «caminaba» en el lugar sosteniendo la carpeta). La **biblioteca** queda de adorno: un mueble bajo contra la pared
   izquierda, debajo de las pantallas.
 - **La aspiradora y el dron** (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`, `dock-limpieza` y `dron` en
   `oficina_clara.py`): una aspiradora robot blanca con su aro de luz azul y su pantallita con ojos, que barre los

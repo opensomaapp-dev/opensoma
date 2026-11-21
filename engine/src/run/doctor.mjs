@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { spawnSafeSync } from "../lib/spawn-safe.mjs";
@@ -10,7 +10,7 @@ import { oauthStatus } from "../lib/mcp-oauth.mjs";
 import { loginStatus } from "../lib/mcp-tool-login.mjs";
 import { projectChanges } from "./workspace/index.mjs";
 import { chooseKind } from "./workspace/index.mjs";
-import { authFailures, exhaustedTools } from "./limits.mjs";
+import { authFailures, clearAuthFailure, exhaustedTools } from "./limits.mjs";
 import { noteAccount } from "./accounts.mjs";
 import { claudeLogin, codexLogin, copilotLogin, cursorLogin, detectTools, findExecutable, kiroLogin, ollamaStatus, ollamaUrl } from "./runners.mjs";
 import { usageWarnings } from "./usage.mjs";
@@ -340,6 +340,22 @@ export function catalogAccount(t, exe, { fresh = false } = {}) {
   return null;
 }
 
+/** Dónde guarda su sesión cada herramienta (las que la guardan en un archivo): solo se mira cuándo cambió. */
+const CREDENTIALS = {
+  "claude-code": () => join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"), ".credentials.json"),
+  codex: () => join(process.env.CODEX_HOME || join(homedir(), ".codex"), "auth.json"),
+};
+
+/** ¿La herramienta guardó su sesión después de ese momento? (sin archivo —p. ej. en el llavero del sistema—: no se sabe) */
+export function signedInSince(tool, at) {
+  try {
+    const file = CREDENTIALS[tool]?.();
+    return Boolean(file) && statSync(file).mtimeMs > Number(at);
+  } catch {
+    return false;
+  }
+}
+
 function nativeOverview(id, installed) {
   const path = installed[id] ?? null;
   const inPath = Boolean(path) && COMMANDS[id].some((c) => findExecutable(c));
@@ -355,7 +371,14 @@ function nativeOverview(id, installed) {
   // Otra cuenta: lo anotado de la anterior (sesión vencida, sin uso, créditos del mes) ya no vale
   noteAccount(id, account);
   // Dice que tiene sesión, pero el último paso falló por sesión vencida: hay que volver a iniciarla
-  const failed = s.ok ? authFailures()[id] : null;
+  let failed = s.ok ? authFailures()[id] : null;
+  // …salvo que después de esa falla la herramienta haya guardado credenciales nuevas: la persona volvió a iniciar
+  // sesión (o la sesión se renovó sola). Sin esto, quien iniciaba sesión de nuevo con la misma cuenta seguía viendo
+  // «sin sesión» hasta que un paso de esa herramienta terminara bien.
+  if (failed && signedInSince(id, failed.at)) {
+    clearAuthFailure(id);
+    failed = null;
+  }
   if (failed) {
     const when = new Date(failed.at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", hourCycle: "h23" });
     return { ...base, status: "sin-sesion", detail: `La sesión venció (lo vio una corrida el ${when}): iniciala de nuevo`, login, account };

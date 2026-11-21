@@ -326,6 +326,10 @@ cortada cada una sigue y se pone al día al volver.
 >   rama principal del remoto. La carpeta del proyecto no se toca: se puede integrar con una sesión trabajando.
 > - **Si dos frentes chocan**, no se resuelve ahí: la integración se frena, no queda ninguna rama a medias, y el
 >   choque vuelve al tablero como una tarea asignada a la PC que hizo ese frente, con los archivos en conflicto.
+> - **Las fuentes de las especificaciones no chocan.** En `specs/fuentes/` cada frente anota de dónde salió lo que
+>   especificó (el link, el mapeo), todos en el mismo archivo: integrar dos frentes chocaba siempre ahí. Si lo único
+>   que choca está en esa carpeta, se juntan las anotaciones de los dos (`joinSources`: lo que es igual, una sola vez)
+>   y la integración sigue; el informe lo dice. Con cualquier otro archivo en choque, se frena como siempre.
 > - **Contratos:** los archivos que cada frente nombró en «qué entrega» tienen que estar en lo integrado; los que
 >   falten se informan (no frenan).
 > - **Lo integrado queda como una sesión terminada** (sin pasos: la armó opensoma), con su informe: se ve en
@@ -501,9 +505,7 @@ permiso no puede.
 >     proyecto (`setAutoAnswer`, el interruptor de la sección). La respuesta queda marcada como automática.
 >   - **Desde el juego** (`OfficeAsk.tsx`): el botón «Pedidos entre oficinas» de la Oficina, o «Pedirle algo a esta
 >     oficina» cuando se entró a mirar la de otra PC, abre la charla con esa oficina y el pedido nuevo.
->   - **La entrega en el edificio** (`Delivery`, `deliveryPose` en `building.ts`): al responderse un pedido, la persona
->     de la oficina que respondió sale con el cubo, cruza por el hueco de su ascensor al piso de la otra, se lo entrega
->     y vuelve. Es un recorrido que sale del tiempo: no usa las cabinas ni puede trabar un ascensor.
+>   - **En el edificio** no se muestra a nadie cruzando de una oficina a otra. Se mostraba (la persona de la oficina que respondió iba hasta la otra y volvía) y se sacó: cada PC arrancaba esa caminata cuando **se enteraba** de la respuesta —al traer el tablero del repositorio, cada una a su tiempo— y la corría con su propio reloj, así que en una PC se la veía antes, después o directamente no se la veía; mostraba algo que no estaba pasando igual en la otra oficina. Lo que pasó con el pedido se ve donde es cierto para todos: en la videollamada, en la lista de pedidos y en el Diario.
 >   - **Desde el celular, sin volver a la PC**: en Pisos (`office-requests.tsx`) se ven los pedidos y se pide, se
 >     responde, se deja en espera, se retira y se prende o apaga «contesta sola»; y en la **consulta del agente**
 >     (`question-card.tsx`) hay un botón «Pedírselo a otra oficina» que arma el pedido atado a esa consulta. Es lo

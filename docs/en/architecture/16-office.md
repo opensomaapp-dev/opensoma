@@ -131,7 +131,7 @@ Clicking one opens its card, a window like the others in the Office (`HoloDialog
 **Launching from a front is shown.** The session is launched right away (the same request «Nueva sesión» (New session)
 makes from a project task, with the order built by `lib/project-task-order.ts`) and, while it starts, this PC's person
 runs the **errand** (`Errand` in `building.ts`): if it was upstairs it comes down in the elevator, walks out to the
-pavement, stops in front of the folder, picks it up, goes back to the cabin holding the folder up (`carriedFolder`),
+pavement, stops in front of the totem, takes its tablet, goes back to the cabin with the tablet in hand (`carriedTablet`),
 rides to its floor and walks into its wing. When it has arrived **and** the session already has its id, the Office
 enters this PC's office on its own with that session live. If the launch fails (another PC took the front first, there
 is no connection), the errand is cancelled (`cancelErrand`), the folder stays in its place and the reason is shown at
@@ -194,7 +194,7 @@ daytime ones in a single place (`CLAROS` in `edificio.py`: white, light-blue gla
 `oficina_clara.py`). It is **deep** (each room brings its kitchen at the front: `SALA` is 25.5 tiles deep) and **tall**
 (otherwise the slab above would only let the kitchen show). `building.mjs` builds `art/building-atlas-clara.ts`. The
 drawing (`building-draw.ts`) puts the hall floor with the light tiles, a glass that veils (instead of darkening)
-another PC's office, white labels, and whoever rides the lift or crosses to deliver something as **a person in a
+another PC's office, white labels, and whoever rides the lift as **a person in a
 jacket** in their office's colour (`vosLook`), the same as in their room: they walk facing where they go (the rows of
 the people sheet). The screen turns on each room's kitchen (`setKitchen`) and puts
 the sky behind.
@@ -291,8 +291,8 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   and `heldFolder` in `draw.ts`; in the engine it is `carrying`, with its colour in `CARRY_COLOR`). The order's folders
   are kept in the filing cabinet. The **code map** is not drawn in the room: it lives in the «La sesión» window, as a
   list of the files the team touches, with clashes (two agents changing the same file) first and in red (`CodeFiles`
-  in `OfficePage.tsx`, with `codeMap` from the engine). In the building, whoever goes down for a front or crosses to
-  deliver something also carries a folder (`carriedFolder`), and the **fronts on the sidewalk** are totems with a screen (they used to be standing folders, which did not fit the building),
+  in `OfficePage.tsx`, with `codeMap` from the engine). In the building, whoever goes down for a front
+  carries a tablet in hand, with its screen lit (`carriedTablet`; it used to be an amber folder floating over the head, which looked like a stuck-on sign), and the **fronts on the sidewalk** are totems with a screen (they used to be standing folders, which did not fit the building),
   in the colour of their state (`drawFronts`). Wherever an older document says «cube» for something someone carries,
   today it is a folder.
 - **The board and the screens, by day.** The board, the three screens and the wall panels (each zone's board, the
@@ -378,7 +378,10 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   walk out facing us and it closes. With a parallel copy arriving or leaving, the door stays open while it appears or
   fades.
 - **The verification rack** is a rack drawn with code, with its LEDs and its status bar (`drawRack`), as white
-  cabinets with a dark glass door. The **bookshelf** stays as decoration: a low unit against the left wall, under the
+  cabinets with a dark glass door. Whoever verifies or integrates stands in front of it, back to the camera and feet
+  still, and **works on the equipment** (presses something up high, checks at mid height, leans to look at a lower
+  unit): row 16 of `persona.py`, which `drawAgentBody` uses while `isAtRack`; there they hold nothing (they used to
+  "walk" in place holding the folder). The **bookshelf** stays as decoration: a low unit against the left wall, under the
   screens.
 - **The vacuum and the drone** (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`, `dock-limpieza` and `dron` in
   `oficina_clara.py`): a white robot vacuum with its blue light ring and a little screen with eyes, which sweeps up

@@ -84,6 +84,11 @@ export function limitKey(tool, model) {
 const AUTH_TEXT =
   /failed to authenticate|oauth (session|token) (has )?expired|session expired|could not be refreshed|not logged in|not authenticated|unauthenticated|please (run |use )?\/?log ?in|log ?in (again|required)|re-?authenticate|authentication (failed|required|error)|invalid (api key|credentials|token)|no auth type is selected|configure an auth type|\b401\b/i;
 
+// Un renglón que habla de otro servicio (git y sus servidores, la CLI de GitHub, un MCP, un registro de paquetes o de
+// imágenes): su error de credenciales no es el de la herramienta de IA
+const OTHER_SERVICE =
+  /github|gitlab|bitbucket|dev\.azure|\bgh (auth|api|pr|repo|run)\b|\bgit (push|pull|fetch|clone|ls-remote)\b|^\s*(fatal|remote):|\bmcp\b|notion|\b(npm|pnpm|yarn|maven|gradle|docker|podman|kubectl|helm|aws|gcloud|az)\b|registry|nexus|artifactory|sonar/i;
+
 /**
  * ¿El paso falló porque la herramienta perdió la sesión (login vencido)? Como con los límites,
  * solo se mira cuando el paso falló. No se arregla reintentando: hay que volver a iniciar sesión.
@@ -95,9 +100,12 @@ export function detectAuthFailure(res) {
   const text = failureText(res);
   // Si además es un cupo agotado ("monthly usage limit"), lo maneja el límite: no es la sesión
   if (LIMIT_TEXT.test(text) && !/not logged in|session expired|failed to authenticate|re-?authenticate/i.test(text)) return null;
-  if (!AUTH_TEXT.test(text)) return null;
-  const line = text.split(/\r?\n/).find((l) => AUTH_TEXT.test(l))?.trim() ?? "sin sesión";
-  return { message: line.slice(0, 300) };
+  // Solo cuenta lo que dice **la herramienta** de su propia sesión. Un agente que hace push, usa `gh` o llama a un MCP
+  // también recibe «Authentication failed», «401» o «not logged in»… de GitHub o de ese servicio: eso no es la sesión
+  // de la herramienta (Claude Code quedaba «sin sesión» en Inicio por un push rechazado, con su sesión en regla).
+  const line = text.split(/\r?\n/).find((l) => AUTH_TEXT.test(l) && !OTHER_SERVICE.test(l));
+  if (!line) return null;
+  return { message: line.trim().slice(0, 300) };
 }
 
 // La herramienta avisa que el pedido no puede andar así (modelo sin herramientas, modelo inexistente, pedido inválido):

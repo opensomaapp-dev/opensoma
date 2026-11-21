@@ -198,6 +198,9 @@ export function demoRun(start = Date.parse("2026-01-01T10:00:00Z")): { run: Offi
   ev(8, { type: "office_visit_msg", id: "v2", text: "¿En SVG o PNG?", mine: false });
   ev(5, { type: "office_visit_msg", id: "v2", text: "SVG, de 24 px", mine: true });
   ev(7, { type: "office_visit_done", id: "v2", from: "Diseño", text: "Está en assets/iconos/pasaporte.svg" });
+  // Y una que no atienden: el backend llama a QA, QA corta, y acá se avisa que intente más tarde
+  ev(6, { type: "office_visit", id: "v3", from: "QA", hue: 150, dir: "out", roles: ["dev-backend"], text: "¿Nos pasan los datos de prueba del alta?" });
+  ev(7, { type: "office_visit_busy", id: "v3", from: "QA" });
   // F21: tomás el control del paso del backend un rato
   const r2 = ++n;
   ev(3, { type: "step_started", step: r2, role: "dev-backend", tool: "claude-code", task: "TASK-1", label: "TASK-1" });

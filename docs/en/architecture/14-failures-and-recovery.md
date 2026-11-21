@@ -13,7 +13,7 @@ team, a law firm, a marketing agency or any other area.
 |-----------|----------|-------|
 | The tool ran out of plan | Passes the same step to the role's next tool; if they are all exhausted, waits for it to renew | `engine.mjs` → `tool_limit`, `waiting_limit` |
 | The provider's momentary limit (a 429, a free model "rate-limited upstream") | Does not wait: that tool (with that model) is out of use for a couple of minutes and the step continues **right away** on the role's next tool or, if none is left, on a rescue one. Only if there is no other does it wait those minutes and retry with the same one | `limits.mjs` → `detectUsageLimit`, `engine.mjs` → `tool_limit` |
-| The tool's session expired or never started (e.g. Qwen without `/auth`: "No auth type is selected") | Does not use it again in this session and continues with the fallback, without retrying; the notice says how to sign in (`LOGIN_HINT`, which takes the catalog's `login` for the experimental ones) | `limits.mjs` → `detectAuthFailure`, `tool_no_session` |
+| The tool's session expired or never started (e.g. Qwen without `/auth`: "No auth type is selected") | Does not use it again in this session and continues with the fallback, without retrying; the notice says how to sign in (`LOGIN_HINT`, which takes the catalog's `login` for the experimental ones). Only what the tool says about **its own** session counts: another service's credentials error (a push GitHub rejects, `gh` without a session, an MCP, a package registry) does not mark it as expired (`OTHER_SERVICE`). The mark (`~/.opensoma/auth.json`, what Inicio shows as "sin sesión") is cleared when a step of that tool ends well, when its account changes, or when the tool saved credentials after the failure (`signedInSince` in `doctor.mjs`: the person signed in again) | `limits.mjs` → `detectAuthFailure`, `tool_no_session` |
 | Hung (without activity), too slow or opening console windows | Cuts it and continues with the fallback; in the role's next steps it goes last | `tool_idle`, `tool_slow`, `console_storm` |
 | An error that is not fixed by retrying (model without tools, nonexistent model, permission rejected) | Continues with the fallback without repeating the same error. OpenCode and Kilo hide it in an `"Unexpected server error … ref"`: they run with `--print-logs` and the cause is read from that line (e.g. a free model OpenRouter withdrew) | `limits.mjs` → `detectConfigFailure`, `runners.mjs` → `opencodeCause`, `tool_failed` |
 | The tool's failure without a known cause (it crashed, internal error) | Retries once with the same one; if it repeats, continues with the fallback | `engine.mjs` → `tool_failed` |
@@ -49,6 +49,15 @@ and the session's log (`cli.log`).
 | (no `kind` of its own) | A session launched from a front of the project's board reached the usage cap of the front or of its PC (tokens, or dollars in the older ones): it stops before the next step and the reason says so | Raise the cap on the project's board (Pisos, Floors) and resume, or consider it finished |
 | `detenida` (stopped) | The person stopped it (or it was left ready to run again from a role) | Resume · hint · another tool |
 | `interno` (internal) | opensoma failed, not an agent | Resume |
+
+**Dependencies that cannot be met.** A task waits only for the tasks **this stage is going to run** (`syncTasks` in
+`run/engine.mjs`). Whoever builds the board sometimes makes a task depend on one that will never finish here: the task
+of a closing role (DevOps, the documenter), one without a role, one from another session or a number that does not
+exist. For the board that task stays "not ready" forever, and the session stopped with "depends on a task that did
+not finish", without saying which one and with no way out: resuming came back to the same place. Those dependencies
+are not waited for (the `task_deps_ignored` event records which). And if two tasks wait for each other, with nothing
+running or blocked that could release them, the one with the lowest number is released (`releaseDeadlock`). When a
+task does stay waiting for another one that got blocked, the reason says which ("espera a TASK-3, que no terminó").
 | `cortada` (cut) | The process was cut (opensoma was closed, the PC was turned off) | Resume |
 
 ### The actions
