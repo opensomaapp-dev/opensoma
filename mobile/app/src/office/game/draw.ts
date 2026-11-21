@@ -10,7 +10,7 @@
  * pantallas, luces, lo que muestran los monitores, las carpetas) siempre va con código encima. Mientras el arte carga
  * (o si no se pudo cargar) se ve la sala vacía: el piso y las paredes.
  */
-import { L, gameLocale, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
+import { L, gameLocale, isAtRack, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
 import { bossRow, frameOf, myVos, type Art } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, portrait, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
@@ -2932,14 +2932,21 @@ function drawAgentBody(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated
   // En el archivador, con un cajón abierto: de espaldas, estirando las manos
   if (!force && world.cabinet && world.cabinet.by === a.key && world.cabinet.until > t && !a.path.length && light.atlas.personas.filas.includes(14) && Math.hypot(a.x - cabinetOf(world).spot.x, a.y - cabinetOf(world).spot.y) < 0.2)
     force = { row: 14, col: Math.floor((t - world.cabinet.since) / 350) % 4, flip: true };
+  // En el rack (verificando o integrando): de espaldas, con los pies quietos, tocando los equipos. Lo que traía ya está
+  // adentro del rack: no lo sigue sosteniendo (antes «caminaba» en el lugar con la carpeta en las manos)
+  const racking = !force && !kf && !a.path.length && isAtRack(world, a) && Math.hypot(a.x - a.meeting!.x, a.y - a.meeting!.y) < 0.2 && light.atlas.personas.filas.includes(16);
+  if (racking) force = { row: 16, col: Math.floor((t + hash(a.key) * 53) / 520) % 4, flip: false };
   const meet = force || kf ? null : meetingSeatAt(world, a);
   const mf = meet ? { row: meet.side === "far" && light.atlas.personas.filas.includes(12) ? 12 : 2, col: Math.floor((t + hash(a.key) * 37) / 700) % 4, flip: false } : null;
   const f = force ?? kf ?? mf ?? frameOf(a, t, seated, light.atlas.personas.filas);
   if (f) person(ctx, light, lookFor(world, a.role), f, p.x, p.y - (kf?.lift ?? 0));
   if (rest && mate && (Math.floor(t / 2600) + (rest.index < rest.spot.mate! ? 0 : 1)) % 2 === 0) chatDots(ctx, p.x + (kf?.flip ? -7 : 7), p.y - 50 - (kf?.lift ?? 0), t);
-  if (a.carrying && f?.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, a.carryKind, t);
+  if (racking) {
+    // (nada en las manos)
+  } else if (a.carrying && f?.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, a.carryKind, t);
   else if (a.carrying && seated) drawFolder(ctx, p.x + 14, p.y - 1, a.carryKind, t);
-  else if (a.carrying) drawFolder(ctx, p.x + 10, p.y - 20, a.carryKind, t);
+  // (parado sin la pose de llevarla —en la cocina, en una reunión, en el archivador—: no se dibuja; una carpeta
+  // flotando al lado del cuerpo se veía como un cartel pegado)
   else if (a.cup && a.cup > t) drawCup(ctx, p.x + 8, p.y - 20, t);
   if (a.cardFx && t - a.cardFx.t < CARD_FX_MS && t >= a.cardFx.t) drawCardFx(ctx, p.x + CARD_AT.x, p.y + CARD_AT.y, a.cardFx.kind, (t - a.cardFx.t) / CARD_FX_MS, t);
 }

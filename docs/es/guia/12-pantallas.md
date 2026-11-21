@@ -126,8 +126,9 @@ pantalla, con los controles en una barra arriba.
   «Hechas» del pizarrón), salta contenta y vuelve a dormir.
 - Esos papelitos son **fragmentos de datos**: plaquitas de colores que caen girando, quedan brillando en el piso y,
   cuando la aspiradora las barre, dan una vuelta en espiral hacia ella antes de salir como chispa al pizarrón.
-- Cuando una tarjeta llega a «Hechas» o «Trabadas», **Vos** entra, va al pizarrón, la lee un ratito (un globito con
-  renglones que se cargan, como si leyera) y se va.
+- **Vos** está siempre en la oficina: entra una vez y se queda. Sin nada para vos, pasa el rato en la cocina (un café,
+  un sillón, la consola). Cuando una tarjeta llega a «Trabadas» va al pizarrón y la lee un ratito (un globito con
+  renglones que se cargan, como si leyera); con una «Hecha» ya no va.
 - Si un rol trabaja en dos tareas a la vez, aparece una copia suya, que llega por el **ascensor** (la puerta de
   ascensor en la pared del fondo, al lado del rack: se abre mientras llega) y se desvanece al terminar (su puesto queda
   apagado). Un agente que sigue con una herramienta de respaldo, o al que le cambiaste la herramienta, va hasta el
@@ -306,7 +307,7 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
 - **Con el proyecto en dos o más PCs**, la Oficina arranca en ese edificio con las oficinas de verdad, una por PC,
   y los frentes del proyecto en la vereda para lanzarlos desde ahí. Cada oficina tiene **su color**: su Vos lleva el
   saco de ese color y un cartel con su equipo («Backend Java»), en el edificio y dentro de su oficina, así sabés de
-  quién es el que cruza a entregar un pedido; el mismo color marca su piso en Pisos y se ve igual en el celular. Está explicado en
+  quién es cada uno; el mismo color marca su piso en Pisos y se ve igual en el celular. Está explicado en
   [16 · Vincular tus PCs](16-vincular-pcs.md).
 
 ### Ventanas

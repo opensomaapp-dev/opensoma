@@ -165,7 +165,9 @@ in amber, it is waiting for a person; if it is dark, that PC is not connected. O
 it got and which project task it has taken. Click a floor to enter its session. The ground floor is the project board.
 
 **Split the work between the PCs.** In **Pisos**, the **El trabajo del proyecto** (The project's work) section is a
-board every PC with this repository sees. Create the big tasks there (one per part of the project). Before starting
+board every PC with this repository sees: three columns (Por hacer, En curso, Terminadas: to do, in progress, done)
+with one card per task, showing just enough; **click a card to open the whole task** (the detail, what it delivers,
+what it must respect), with the same actions. Create the big tasks there (one per part of the project). Before starting
 one, press **Tomar** (Take): it stays under that PC and the others see it "in progress", so nobody does the same. When
 done, **Terminar** (Finish). If two PCs take it at the same time, the first wins and the other gets the notice.
 When a PC changes something, the others see it right away (it tells them through the bridge); otherwise, within 30
@@ -203,7 +205,8 @@ get in, that PC must **publish** its session. Press **Integrar** (Integrate): op
 branch, without touching the project folder, and leaves it as a finished session. From there launch a testing or
 delivery session that starts from it to verify everything together. If two fronts conflict, nothing is left half-done:
 the board gets a task for the PC that did that front, with the conflicting files; once it is resolved (with a session launched from
-that task, starting from its own session), integrate again.
+that task, starting from its own session), integrate again. The notes on where each spec came from (`specs/fuentes/`)
+do not count as a conflict: they are joined automatically.
 
 **Contracts between fronts.** If "what it delivers" names a project file (for example `specs/turnos/api.md`), that
 file is the front's contract. The fronts that depend on it show "Must honor: …" and their session is told not to
@@ -260,13 +263,26 @@ memory, to the task and to the timeline. In the Office you see it: You takes the
 is waiting for and where the answer came from.
 
 You can also ask **from the game**: in the Office, the **Pedidos entre oficinas** button; and if you entered another
-PC's office, **Pedirle algo a esta oficina**. While the request is open, the two offices talk it over by **video
-call**: the meeting room screen shows the other office's You (dressed as they were dressed there) and, at the bottom
-left, the call's little window appears: on top, their camera (with «EN VIVO» and yours small in a corner; both facing
-the camera and wearing a headset, as in a meeting: they wave when connecting and talk moving their hands; the border turns green when they say something), and below what they say. It has a single button, **Enviar** (Send): if you are
-being asked, what you send is the answer and the request closes; if you asked, it is a message in the conversation. The little window can be minimized; if nobody
-answers in a couple of minutes, the call hangs up by itself and the request keeps waiting. In the building, when a request is answered, that office's person
-crosses floors through the lift with the folder, hands it over and comes back. With **Esta oficina contesta sola lo que
+PC's office, **Pedirle algo a esta oficina**.
+
+**Video call with another office.** In the Office, the **Videollamada** button (**Meet** in English) opens the small
+start screen: your camera and the list of the other offices. You pick who to call and press **Llamar** (Call); there
+is no need to type anything. It stays on "Llamando…" (Calling) until they answer on the other side. On the other PC
+the **incoming call** notice shows up above the game, with the caller's camera and name, and two buttons:
+
+- **Atender** (Answer): their You goes to sit in the meeting room and both get the chat's little window (bottom left):
+  on top the other's camera (with «EN VIVO» and yours small in a corner) and below what you write to each other. Only
+  then can you write.
+- **Cortar** (Hang up, the red one): they do not answer. The caller is told they could not take it and to try later.
+
+If nobody answers for a while, the call hangs up by itself and says they did not answer. Once answered, the call
+**does not hang up by itself**: it lasts until either of the two presses **Cortar** in the chat's little window;
+meanwhile, You do not leave the room. The little window can be minimized.
+
+A request made from **Pedidos entre oficinas** that a session's question is waiting for works as always: whoever
+receives it writes the answer, and that closes it.
+
+With **Esta oficina contesta sola lo que
 ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
 what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; if they
 ask you **how it is going** or whether you make the date, it answers with the board (your fronts and the project's

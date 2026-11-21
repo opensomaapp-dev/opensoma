@@ -122,7 +122,7 @@ function Fila({ world, v, open }: { world: OfficeWorld; v: Verif; open: boolean 
       <div className="flex flex-col gap-2 px-3 pb-3">
         {v.command && <Comando text={v.command} />}
         {v.output ? (
-          <pre className="oficina-holo-scroll max-h-56 overflow-auto rounded p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap" style={{ background: "rgba(0,0,0,0.45)", border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
+          <pre className="oficina-holo-scroll max-h-56 overflow-auto rounded p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap" style={{ background: "rgba(28, 37, 64, 0.06)", border: `1px solid ${HOLO.soft}`, color: HOLO.text }}>
             {v.output}
           </pre>
         ) : (
@@ -142,7 +142,7 @@ function Estado({ ok, size }: { ok: boolean | null; size: number }) {
 
 function Comando({ text }: { text: string }) {
   return (
-    <code className="mt-1 block truncate rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(0,0,0,0.4)", color: HOLO.text }} title={text}>
+    <code className="mt-1 block truncate rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: "rgba(28, 37, 64, 0.08)", color: HOLO.text }} title={text}>
       $ {text}
     </code>
   );

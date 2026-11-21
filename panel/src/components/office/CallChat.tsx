@@ -8,7 +8,7 @@ import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { floorHue } from "@/lib/floor-names";
 import { hueRgb } from "@/lib/office/building";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Minus, Send, Video } from "lucide-react";
+import { Minus, PhoneOff, Send, Video } from "lucide-react";
 import { toast } from "sonner";
 import { call } from "@/components/floors/SharedBoard";
 import { announceFloorNews } from "@/lib/floor-news";
@@ -39,7 +39,7 @@ export function CallChat({
   me: string;
   onClose: () => void;
   /** En la demo: lo que escribís queda en la llamada del juego (no va a ningún tablero). */
-  demo?: { send: (text: string, answer: boolean) => void };
+  demo?: { send: (text: string, answer: boolean) => void; hangUp?: () => void };
   /** El color de la otra oficina (si no, sale de su nombre). */
   hue?: number | null;
 }) {
@@ -49,6 +49,10 @@ export function CallChat({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const incoming = request.from.floor !== me;
+  // Una llamada entre personas (no la espera la consulta de ninguna sesión): los dos escriben mensajes y dura hasta
+  // que alguien corta. Si la espera una sesión, lo que manda quien la recibe es la respuesta, como siempre
+  const plain = !request.run && !request.question;
+  const answers = incoming && !plain;
   const other = incoming ? request.from.floor : request.to;
   const otherName = other ? floorLabel(other) : tr("otra oficina");
   const suit = hueProp !== undefined ? hueProp : floorHue(other);
@@ -77,6 +81,22 @@ export function CallChat({
     }
   }
 
+  async function hangUp() {
+    if (demo) {
+      demo.hangUp?.();
+      return;
+    }
+    setBusy(true);
+    try {
+      queryClient.setQueryData(["pisos", "tablero"], await call({ op: "say", request: request.id, text: tr("Corté la llamada."), ended: true }));
+      announceFloorNews("tablero");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="oficina-dia oficina-holo pointer-events-auto flex max-h-[min(440px,60vh)] w-[min(340px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-[rgba(255,255,255,0.96)] shadow-lg" style={{ borderColor: HOLO.line, color: HOLO.text }} aria-label={tr("Videollamada con {pc}", { pc: otherName })}>
       <header className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: HOLO.soft }}>
@@ -85,6 +105,16 @@ export function CallChat({
         <h3 className="min-w-0 flex-1 truncate text-ui font-semibold">{tr("Videollamada con {pc}", { pc: otherName })}</h3>
         <button type="button" onClick={onClose} className="rounded p-1 hover:bg-[rgba(47,111,237,0.08)]" aria-label={tr("Minimizar la llamada")} title={tr("Minimizar la llamada")}>
           <Minus size={14} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => void hangUp()}
+          disabled={busy}
+          className="inline-flex h-7 items-center gap-1 rounded-full bg-[#e0563f] px-2.5 text-[12px] font-semibold text-white hover:brightness-110 disabled:opacity-50"
+          aria-label={tr("Cortar la llamada")}
+          title={tr("Cortar la llamada: es la única forma de terminarla")}
+        >
+          <PhoneOff size={12} aria-hidden /> {tr("Cortar")}
         </button>
       </header>
       <CallVideo name={otherName} suit={suit} look={incoming ? (request.look ?? null) : null} talking={messages.filter((m) => m.by.floor !== me).length} mine={messages.filter((m) => m.by.floor === me).length} />
@@ -115,7 +145,7 @@ export function CallChat({
         })}
         {!messages.length ? (
           <li className="text-center text-meta" style={{ color: HOLO.muted }}>
-            {incoming ? tr("Contale lo que necesita: tu respuesta cierra el pedido.") : tr("Esperando que {pc} responda. Podés escribirle mientras.", { pc: otherName })}
+            {plain ? tr("Ya están en la llamada: escribile a {pc}.", { pc: otherName }) : incoming ? tr("Contale lo que necesita: tu respuesta cierra el pedido.") : tr("Esperando que {pc} responda. Podés escribirle mientras.", { pc: otherName })}
           </li>
         ) : null}
       </ul>
@@ -124,7 +154,7 @@ export function CallChat({
         style={{ borderColor: HOLO.soft }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (text.trim()) void send(incoming ? "answer" : "say");
+          if (text.trim()) void send(answers ? "answer" : "say");
         }}
       >
         <textarea
@@ -136,15 +166,15 @@ export function CallChat({
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              if (text.trim() && !busy) void send(incoming ? "answer" : "say");
+              if (text.trim() && !busy) void send(answers ? "answer" : "say");
             }
           }}
-          placeholder={incoming ? tr("Escribí la respuesta…") : tr("Escribí un mensaje…")}
+          placeholder={answers ? tr("Escribí la respuesta…") : tr("Escribí un mensaje…")}
           aria-label={tr("Mensaje para {pc}", { pc: otherName })}
         />
         <div className="flex items-center justify-end gap-2">
           <span className="mr-auto text-[11px]" style={{ color: HOLO.muted }}>
-            {incoming ? tr("Lo que mandás es la respuesta") : null}
+            {answers ? tr("Lo que mandás es la respuesta") : plain ? tr("La llamada sigue hasta que alguien corte") : null}
           </span>
           <button type="submit" disabled={busy || !text.trim()} className="inline-flex h-8 items-center gap-1.5 rounded px-3 text-[13px] font-semibold disabled:opacity-50" style={{ border: "1px solid rgba(47,111,237,0.45)", background: "rgba(47,111,237,0.1)", color: "#2f6fed" }}>
             <Send size={13} aria-hidden /> {tr("Enviar")}
@@ -193,7 +223,7 @@ function CallVideo({ name, suit, look, talking, mine }: { name: string; suit: nu
  * quien está en esta cámara. `other`: es la otra oficina (si no se sabe cómo la vistieron, una persona distinta de tu
  * Vos, con el saco del color de su oficina).
  */
-function CamFeed({ look, suit, talks, label, className, other = false }: { look: Record<string, string | null> | null; suit: number | null; talks: number; label: string; className?: string; other?: boolean }) {
+export function CamFeed({ look, suit, talks, label, className, other = false }: { look: Record<string, string | null> | null; suit: number | null; talks: number; label: string; className?: string; other?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const talkAt = useRef<number | null>(null);
   const lastTalks = useRef(talks);

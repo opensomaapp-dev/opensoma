@@ -239,6 +239,18 @@ test("la charla de la videollamada: las dos oficinas se escriben mensajes en el 
     const msgs = sharedBoard(a).requests[0].messages;
     assert.deepEqual(msgs.map((m) => [m.by.floor, m.text]), [["PC-B", "¿Para qué versión de la API?"], ["PC-A", "La 2"]]);
     assert.ok(msgs.every((m) => m.at), "con la hora");
+    assert.ok(msgs.every((m) => !("busy" in m)), "un mensaje común no lleva la marca");
+    // Quien recibía la llamada la cortó: su mensaje lleva la marca, y a la otra oficina le llega (su juego corta la llamada)
+    sayInRequest(b, r.id, { text: "Ahora no puedo atender: intentá más tarde.", by: B, busy: true });
+    assert.deepEqual(sharedBoard(a).requests[0].messages.at(-1).busy, true);
+    // Y la de «atendí la llamada»: con ella, en el juego de quien llamó empieza la llamada
+    sayInRequest(b, r.id, { text: "Atendí la llamada.", by: B, accepted: true });
+    assert.deepEqual([sharedBoard(a).requests[0].messages.at(-1).accepted, "busy" in sharedBoard(a).requests[0].messages.at(-1)], [true, false]);
+    // Cortar la llamada: si el pedido era solo la llamada, con eso queda cerrado (y se sabe que se cortó, no que se respondió)
+    const hung = requestFromOffice(a, { text: "Quiere hablar por videollamada.", to: "PC-B", by: A });
+    sayInRequest(b, hung.id, { text: "Corté la llamada.", by: B, ended: true });
+    const closed = sharedBoard(a).requests.find((x) => x.id === hung.id);
+    assert.deepEqual([closed.status, closed.answer.hungUp, closed.answer.by.floor, closed.messages.at(-1).ended], ["answered", true, "PC-B", true]);
     // Una tercera oficina no se mete en un pedido que es entre otras dos
     assert.throws(() => sayInRequest(b, r.id, { text: "hola", by: { account: null, floor: "PC-C" } }), /es entre/);
     assert.throws(() => sayInRequest(b, r.id, { text: "   ", by: B }), /Escribí el mensaje/);

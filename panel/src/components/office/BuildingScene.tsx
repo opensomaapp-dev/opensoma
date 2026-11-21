@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus, Scan } from "lucide-react";
-import { cancelErrand, createBuilding, deliveryMs, type Delivery, frontAt, frontRoom, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, startErrand, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
+import { cancelErrand, createBuilding, frontAt, frontRoom, frontSpot, officeAt, project, scatterTeam, sceneBounds, seeded, slotOf, startErrand, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from "@/lib/office/building";
 import { drawBuilding, loadBuildingArt, officeAnchor, renderRoom, type BuildingArt, type RoomShot } from "@/lib/office/building-draw";
 import { demoRun } from "@/lib/office/demo";
 import { applyEvent, createWorld, setKitchen, settle, type OfficeWorld } from "@/lib/office/engine";
@@ -38,8 +38,6 @@ type FloorInfo = { status: string; working: number; waiting: boolean; title: str
 
 /** Cada cuánto se redibuja una sala (de a una por vez, en ronda): con nueve oficinas, cada una unas 2 veces por segundo. */
 const ROOM_EVERY_MS = 55;
-/** Hasta cuánto después de respondido un pedido se muestra su entrega en el edificio (lo anterior ya pasó). */
-const HANDOVER_FRESH_MS = 3 * 60_000;
 
 /** Una oficina de muestra: la sesión de la demo en un momento dado (su pizarrón, sus pantallas), con el equipo quieto y repartido por la sala. */
 /**
@@ -92,7 +90,6 @@ export function BuildingScene({
   onFront,
   errand = null,
   onErrandDone,
-  handovers = [],
 }: {
   offices: BuildingOffice[];
   onOpen: (index: number) => void;
@@ -113,7 +110,6 @@ export function BuildingScene({
    * pidió (cruza por el hueco de su ascensor, lo entrega y vuelve). `at`: cuándo se respondió. Se ve una vez por
    * pedido, y solo los recientes: lo viejo no se vuelve a pasar cada vez que se abre el edificio.
    */
-  handovers?: { key: string; from: number; to: number; at: string | null }[];
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -132,10 +128,7 @@ export function BuildingScene({
   // Dónde quedó el edificio en la pantalla (para los carteles de los pisos, que son botones de verdad)
   const [fit, setFit] = useState<Fit | null>(null);
   const [info, setInfo] = useState<(FloorInfo | null)[]>([]);
-  const live = useRef({ offices, hover, fronts, hoverFront, handovers });
-  // Las entregas que ya se mostraron (o que eran viejas al abrir el edificio) y las que están en camino
-  const shown = useRef(new Set<string>());
-  const deliveries = useRef<(Delivery & { key: string })[]>([]);
+  const live = useRef({ offices, hover, fronts, hoverFront });
   // El azar de esta vez que se abrió el edificio: mientras dure, cada agente queda en su lugar aunque lleguen datos nuevos
   const [seed] = useState(() => Math.floor(Math.random() * 1e9));
   const state = useRef<BuildingState | null>(null);
@@ -167,8 +160,8 @@ export function BuildingScene({
   }, [errandKey, arts]);
 
   useEffect(() => {
-    live.current = { offices, hover, fronts, hoverFront, handovers };
-  }, [offices, hover, fronts, hoverFront, handovers]);
+    live.current = { offices, hover, fronts, hoverFront };
+  }, [offices, hover, fronts, hoverFront]);
 
   useEffect(() => {
     let alive = true;
@@ -271,14 +264,6 @@ export function BuildingScene({
         errandTold.current = true;
         errandDone.current?.();
       }
-      // Las entregas entre oficinas: sale la que se respondió hace poco y todavía no se mostró; la que volvió, se va
-      for (const h of live.current.handovers) {
-        if (shown.current.has(h.key)) continue;
-        shown.current.add(h.key);
-        const age = h.at ? Date.now() - Date.parse(h.at) : Infinity;
-        if (age < HANDOVER_FRESH_MS && h.from !== h.to && live.current.offices[h.from] && live.current.offices[h.to]) deliveries.current.push({ key: h.key, from: h.from, to: h.to, start: now });
-      }
-      deliveries.current = deliveries.current.filter((d) => now - d.start < deliveryMs(a, d));
       const dpr = window.devicePixelRatio || 1;
       // La oficina de cada piso, dibujada a la medida en que se va a ver
       const px = Math.min(3, Math.max(0.5, a.medidas.sala[2] * f.scale * dpr));
@@ -308,7 +293,7 @@ export function BuildingScene({
       ctx.setTransform(f.scale * dpr, 0, 0, f.scale * dpr, f.dx * dpr, f.dy * dpr);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "medium";
-      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: live.current.hover, waiting, fronts: live.current.fronts, hoverFront: live.current.hoverFront, deliveries: deliveries.current });
+      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: live.current.hover, waiting, fronts: live.current.fronts, hoverFront: live.current.hoverFront });
     };
     raf = requestAnimationFrame(frame);
     return () => {

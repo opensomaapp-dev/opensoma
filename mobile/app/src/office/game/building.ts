@@ -42,7 +42,7 @@ export type BuildingAtlas = {
 
 // ── El color de cada oficina ───────────────────────────────────────────────────────────────────────────────────
 // Con varias oficinas en un proyecto, cada una tiene su color: el traje de su Vos (en su sala y en el edificio), su
-// cartel y su punto en las listas. Así se sabe de quién es el Vos que cruza a entregar un pedido.
+// cartel y su punto en las listas. Así se sabe de quién es cada Vos.
 
 /** Los tonos de traje que se reparten entre las oficinas de un proyecto (el primero es el azul de siempre). */
 export const OFFICE_HUES = [218, 0, 135, 280, 42, 175, 322, 20];
@@ -690,73 +690,4 @@ export function stepBuilding(a: BuildingAtlas, s: BuildingState, dt: number): Bu
     } else c.z += Math.sign(d) * step;
   }
   return s;
-}
-
-/**
- * Una **entrega entre oficinas**: la persona de la oficina `from` le lleva a la de `to` lo que le pidió (un pedido
- * entre oficinas que se respondió: `board/requests.mjs` del motor). Sale de su sala con el cubo, cruza el hall, viaja
- * por el hueco de su ascensor hasta el piso de la otra, entra a su sala, se lo entrega y vuelve por el mismo camino.
- * `start`: cuándo salió, en el mismo reloj que el dibujo (milisegundos).
- *
- * No usa las cabinas de verdad ni a las personas del edificio (que siguen con lo suyo): es un recorrido fijo que sale
- * del tiempo, así se ve igual en el panel y en el celular y no puede trabar un ascensor.
- */
-export type Delivery = { from: number; to: number; start: number };
-
-/** Dónde se para alguien de la oficina `office` (su sala, la puerta del hall y el hueco del ascensor `shaft`). */
-function officeStops(a: BuildingAtlas, office: number, shaft: number) {
-  const m = a.medidas;
-  const { floor, wing } = slotOf(office);
-  const z = floorZ(a, floor) + m.losa;
-  const depth = -m.fondo / 2 + 1.5;
-  const [cx, cy] = m.cabinas[shaft % m.cabinas.length];
-  return { seat: { x: (wing === 0 ? -1 : 1) * (m.hall / 2 + 0.4), y: depth + 0.9, z }, door: { x: cx, y: depth, z }, lift: { x: cx, y: cy, z } };
-}
-
-const DELIVERY_WALK = WALK_SPEED * 1.5;
-const DELIVERY_RIDE = CABIN_SPEED * 1.2;
-const DELIVERY_HANDOVER = 1.6; // segundos entregando
-
-/** El recorrido de una entrega: cada tramo con a dónde va, cuánto tarda (segundos) y cómo se lo dibuja. */
-function deliveryLegs(a: BuildingAtlas, d: Delivery) {
-  const A = officeStops(a, d.from, d.from);
-  const B = officeStops(a, d.to, d.from);
-  const walk = (from: Vec3, to: Vec3) => ({ from, to, secs: Math.max(0.2, Math.hypot(to.x - from.x, to.y - from.y) / DELIVERY_WALK), kind: "walk" as const });
-  const ride = (from: Vec3, to: Vec3) => ({ from, to, secs: Math.max(0.4, Math.abs(to.z - from.z) / DELIVERY_RIDE), kind: "ride" as const });
-  const stay = (at: Vec3) => ({ from: at, to: at, secs: DELIVERY_HANDOVER, kind: "give" as const });
-  const go = [walk(A.seat, A.door), walk(A.door, A.lift), ride(A.lift, B.lift), walk(B.lift, B.door), walk(B.door, B.seat)];
-  const back = [walk(B.seat, B.door), walk(B.door, B.lift), ride(B.lift, A.lift), walk(A.lift, A.door), walk(A.door, A.seat)];
-  return { go, give: stay(B.seat), back };
-}
-
-/** Cuánto dura una entrega entera, ida y vuelta (milisegundos). */
-export function deliveryMs(a: BuildingAtlas, d: Delivery): number {
-  const { go, give, back } = deliveryLegs(a, d);
-  return [...go, give, ...back].reduce((n, l) => n + l.secs, 0) * 1000;
-}
-
-/**
- * Dónde está y cómo se dibuja quien hace una entrega en el momento `t` (null: todavía no salió o ya volvió).
- * `carrying`: todavía lleva el cubo (a la ida) · `riding`: va por el hueco del ascensor · `giving`: lo está entregando.
- */
-export function deliveryPose(a: BuildingAtlas, d: Delivery, t: number): { pos: Vec3; walking: boolean; flip: boolean; back: boolean; carrying: boolean; riding: boolean; giving: boolean } | null {
-  let left = (t - d.start) / 1000;
-  if (left < 0) return null;
-  const { go, give, back } = deliveryLegs(a, d);
-  const legs = [...go.map((l) => ({ ...l, carrying: true })), { ...give, carrying: true }, ...back.map((l) => ({ ...l, carrying: false }))];
-  for (const l of legs) {
-    if (left > l.secs) {
-      left -= l.secs;
-      continue;
-    }
-    const u = l.secs ? left / l.secs : 1;
-    const pos = { x: l.from.x + (l.to.x - l.from.x) * u, y: l.from.y + (l.to.y - l.from.y) * u, z: l.from.z + (l.to.z - l.from.z) * u };
-    const dx = l.to.x - l.from.x;
-    const dy = l.to.y - l.from.y;
-    // En pantalla: hacia dónde va (como `walk`)
-    const sx = dx * a.ejes.x[0] + dy * a.ejes.y[0];
-    const sy = dx * a.ejes.x[1] + dy * a.ejes.y[1];
-    return { pos, walking: l.kind === "walk", flip: sx > 0, back: sy < 0, carrying: l.carrying, riding: l.kind === "ride", giving: l.kind === "give" };
-  }
-  return null;
 }

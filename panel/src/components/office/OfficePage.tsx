@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Shirt, ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { call as boardCall } from "@/components/floors/SharedBoard";
+import { Shirt, ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users, Video } from "lucide-react";
 import { studioPisos } from "@/lib/studio";
 import { leerPiso, type PisoElegido } from "@/lib/floors";
 import { DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +25,8 @@ import { Terminal } from "./Terminal";
 import { FinNivel } from "./LevelComplete";
 import { Verificacion } from "./Verification";
 import { HOLO, HOLO_BOX, HoloDialog, HoloFrame } from "./holo";
+import { IncomingCall } from "./IncomingCall";
+import { StartCall, type CallTarget } from "./StartCall";
 import { PedirAOficina } from "./OfficeAsk";
 import { CallChat } from "./CallChat";
 import { StopButton } from "@/components/runs/RunLive";
@@ -40,7 +44,7 @@ import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
-import { boardCounts, chatDoing, knockBusy, sayInCall, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
+import { boardCounts, chatDoing, closeCall, knockBusy, sayInCall, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
 import type { OfficeRequest } from "@/lib/fs/shared-board-fs";
 import { focusOn } from "@/lib/office/camera";
 import { tr, intlLocale } from "@/i18n/text";
@@ -84,6 +88,12 @@ const APPLY_TIPS = [tr("Avisándole al equipo…"), tr("Guardando tu decisión�
 
 /** Quién sos en la demo de la llamada (la ventanita necesita saber qué mensajes son tuyos). */
 const DEMO_ME = "demo-esta-oficina";
+/** Las oficinas a las que se puede llamar en la demo (las mismas que aparecen en sus llamadas). */
+const DEMO_CALL_TARGETS: CallTarget[] = [
+  { name: "Frontend", label: "Frontend", hue: 0 },
+  { name: "Diseño", label: "Diseño", hue: 300 },
+  { name: "QA", label: "QA", hue: 150 },
+];
 /** La llamada de la demo como un pedido del tablero, para la ventanita. */
 function demoCall(v: NonNullable<OfficeWorld["visit"]>): OfficeRequest {
   const mine = { account: null, floor: DEMO_ME };
@@ -211,15 +221,14 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       .map((f): BuildingFront => ({ id: f.id, title: f.title, state: f.state, office: f.office, waitingFor: f.waitingFor, deliverables: f.deliverables }));
   }, [project.tasks]);
   const frontTask = frontOpen ? (project.tasks.find((t) => t.id === frontOpen) ?? null) : null;
-  // Los pedidos entre oficinas que se respondieron: en el edificio, la persona de la oficina que respondió cruza a
-  // entregarlo (cada oficina por su nombre en el tablero; la de esta PC, por el suyo)
-  const handovers = useMemo(() => {
-    const indexOf = (floor: string | null | undefined) => (floor ? realOffices.findIndex((o) => o.name === floor || (o.mine && floor === project.myFloor)) : -1);
-    return (project.board?.requests ?? [])
-      .filter((r) => r.status === "answered" && r.answer)
-      .map((r) => ({ key: r.id, from: indexOf(r.answer?.by.floor), to: indexOf(r.from.floor), at: r.answer?.at ?? null }))
-      .filter((h) => h.from >= 0 && h.to >= 0);
-  }, [project.board?.requests, project.myFloor, realOffices]);
+  // A quién se puede llamar: las otras oficinas del proyecto (en la demo, las de la demo)
+  const callTargets = useMemo<CallTarget[]>(
+    () =>
+      effective === "demo"
+        ? DEMO_CALL_TARGETS
+        : realOffices.filter((o) => !o.mine).map((o) => ({ name: o.name, label: floorLabel(o.name), hue: o.hue ?? null, offline: o.offline })),
+    [effective, realOffices],
+  );
   // Lanzar una sesión desde un cubo: la persona de esta PC baja a buscarlo y lo sube a su piso (el «mandado» del
   // edificio); la sesión se lanza en el momento, y cuando llegó con el cubo se entra a su oficina con esa sesión
   const teamsQ = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, enabled: Boolean(frontOpen), staleTime: 10_000 });
@@ -358,18 +367,24 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         // (en la llamada que hacés vos, en la pantalla se ve a la otra oficina, de la que no se sabe la ropa)
         look: callDir === "in" ? (callReq.look ?? null) : null,
         dir: callDir,
+        // (la que hacés vos suena hasta que la otra oficina atiende de verdad)
+        wait: callDir === "out",
         roles: callDir === "out" && callReq.role ? [callReq.role] : undefined,
-        last: callLast ? { text: callLast.text, mine: callLast.by.floor === myFloor } : null,
+        last: callLast ? { text: callLast.text, mine: callLast.by.floor === myFloor, busy: callLast.busy === true, accepted: callLast.accepted === true, ended: callLast.ended === true } : null,
       });
     } else {
       const answered = (requests ?? []).find((r) => r.id === calling.current);
+      const was = calling.current;
       calling.current = "";
-      setVisit(world, null, answered?.answer?.text ?? null);
+      // Se cortó con el botón (o el pedido se retiró): se despiden. Si fue una respuesta de verdad, se la dicen
+      if (was && (!answered || answered.answer?.hungUp)) closeCall(world, answered?.answer?.by.floor === myFloor);
+      else setVisit(world, null, answered?.answer?.text ?? null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, effective, piso, callKey, callWith, callLastText]);
   // La ventanita de la llamada: se minimiza (queda la pastilla) y vuelve a abrirse sola con una llamada nueva
   const [callHidden, setCallHidden] = useState("");
+  const queryClient = useQueryClient();
   // (en la demo, lo que escribís en la ventanita cambia el juego: se vuelve a dibujar)
   const [, setDemoTyped] = useState(0);
 
@@ -411,6 +426,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const [diary, setDiary] = useState(false);
   // Pedirle algo a otra oficina (a la que estás mirando, o a la que elijas)
   const [asking, setAsking] = useState(false);
+  // La pantallita de inicio de una videollamada (el botón «Videollamada»)
+  const [calling2, setCalling2] = useState(false);
   // FR · «Cómo seguir» (aprobar, responder, destrabar, retomar) y el informe final (la mesa)
   const [help, setHelp] = useState(false);
   const [consola, setConsola] = useState(true);
@@ -564,6 +581,16 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             <Eye size={12} aria-hidden /> {tr("Solo mirar")}{pisoActual ? ` · ${pisoActual.nombre}` : ""}
           </span>
         )}
+        {!piso ? (
+          <button
+            type="button"
+            onClick={() => setCalling2(true)}
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-[#2fa36b] bg-[rgba(47,163,107,0.12)] px-2.5 text-meta font-medium text-ink hover:brightness-110"
+            title={tr("Llamar al Vos de otra oficina: elegís a quién y, cuando atiende, le escribís")}
+          >
+            <Video size={12} aria-hidden /> {tr("Videollamada")}
+          </button>
+        ) : null}
         {mode !== "demo" ? (
           <button
             type="button"
@@ -767,7 +794,6 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             onFront={(i) => !errand && setFrontOpen(fronts[i]?.id ?? null)}
             errand={errand}
             onErrandDone={onErrandDone}
-            handovers={handovers}
             onOpen={(i) => {
               const l = realLevels[i];
               if (!l) return;
@@ -860,8 +886,47 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         {world && realRun && !showNew && <BarraComoSeguir world={world} onOpen={() => setHelp(true)} />}
         {/* La consola holográfica: la actividad, las consultas entre agentes y las devoluciones (lo de la sesión) */}
         {world && realRun && !showNew && <Consola key={realRun} runId={realRun} open={consola} onOpenChange={setConsola} />}
+        {/* La llamada entrante de otra oficina: el aviso con su cámara y su nombre, hasta que atendés o la dejás.
+            Al atender se abre la charla; si la dejás, queda la pastilla para responder después */}
+        {world && !piso ? (
+          <IncomingCall
+            world={world}
+            onAccept={(key) => {
+              setCallHidden("");
+              setDemoTyped((n) => n + 1);
+              // A la otra oficina le llega que atendiste: recién ahí empieza la llamada en su juego y puede escribirte
+              if (effective !== "demo" && callReq?.id === key)
+                void boardCall({ op: "say", request: key, text: tr("Atendí la llamada."), accepted: true })
+                  .then((b) => queryClient.setQueryData(["pisos", "tablero"], b))
+                  .catch(() => toast.error(tr("No se le pudo avisar a la otra oficina: escribile desde la charla.")));
+            }}
+            onDecline={(key) => {
+              setCallHidden(key);
+              setDemoTyped((n) => n + 1);
+              // A la otra oficina le llega, en la charla del pedido, que no pudiste atender (su juego corta la llamada)
+              if (effective !== "demo" && callReq?.id === key)
+                void boardCall({ op: "say", request: key, text: tr("Ahora no puedo atender: intentá más tarde."), busy: true })
+                  .then((b) => queryClient.setQueryData(["pisos", "tablero"], b))
+                  .catch(() => toast.error(tr("No se le pudo avisar a la otra oficina: escribile desde la charla.")));
+            }}
+          />
+        ) : null}
+        {/* Empezar una videollamada: a quién y de qué se trata; después, «Llamando…» hasta que atienden */}
+        {world && !piso ? (
+          <StartCall
+            world={world}
+            open={calling2}
+            onOpenChange={(o) => {
+              setCalling2(o);
+              setCallHidden("");
+              setDemoTyped((n) => n + 1);
+            }}
+            targets={callTargets}
+            demo={effective === "demo"}
+          />
+        ) : null}
         {/* En la demo: la ventanita de la llamada que trae la demo (lo que escribís queda en el juego) */}
-        {world && effective === "demo" && world.visit && world.visit.stage !== "leaving" ? (
+        {world && effective === "demo" && !calling2 && world.visit && world.visit.stage !== "leaving" && world.visit.stage !== "ringing" ? (
           <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-end">
             {callHidden === world.visit.key ? (
               <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.96)] px-3 text-[13px] font-medium shadow" style={{ borderColor: HOLO.line, color: HOLO.text }}>
@@ -880,12 +945,16 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                     else sayInCall(world, text, true);
                     setDemoTyped((n) => n + 1);
                   },
+                  hangUp: () => {
+                    closeCall(world, true);
+                    setDemoTyped((n) => n + 1);
+                  },
                 }}
               />
             )}
           </div>
         ) : null}
-        {world && callReq && myFloor ? (
+        {world && callReq && myFloor && !calling2 && !(world.visit?.key === callReq.id && world.visit.stage === "ringing") ? (
           <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-end">
             {callHidden === callReq.id ? (
               <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.96)] px-3 text-[13px] font-medium shadow" style={{ borderColor: HOLO.line, color: HOLO.text }}>
@@ -1102,7 +1171,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                     </dl>
                   ) : null}
                   {frontTask.description ? (
-                    <p className="oficina-holo-item oficina-holo-scroll max-h-44 overflow-auto rounded-md p-3 text-meta leading-relaxed break-words whitespace-pre-wrap" style={{ background: "rgba(0,0,0,0.4)", border: `1px solid ${HOLO.soft}`, color: HOLO.muted, animationDelay: "120ms" }}>
+                    <p className="oficina-holo-item oficina-holo-scroll max-h-44 overflow-auto rounded-md p-3 text-meta leading-relaxed break-words whitespace-pre-wrap" style={{ ...HOLO_BOX, color: HOLO.text, animationDelay: "120ms" }}>
                       {frontTask.description}
                     </p>
                   ) : null}
@@ -1113,7 +1182,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                         aria-label={tr("Equipo")}
                         title={tr("Con qué equipo se lanza")}
                         className="h-control max-w-56 rounded px-2 text-[13px] outline-none"
-                        style={{ border: `1px solid ${HOLO.soft}`, background: "rgba(2,8,12,0.9)", color: HOLO.text }}
+                        style={{ border: `1px solid ${HOLO.line}`, background: "#ffffff", color: HOLO.text }}
                         value={frontTeam}
                         onChange={(e) => setFrontTeam(e.target.value)}
                       >
@@ -1131,7 +1200,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
                         onClick={launchOpenFront}
                         title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
                         className="oficina-holo-glow inline-flex h-control items-center gap-1.5 rounded px-4 text-[13px] font-semibold tracking-wide transition-[filter,transform] hover:brightness-125 active:scale-[0.98]"
-                        style={{ border: "1px solid #2f6fed", background: "linear-gradient(180deg, rgba(47, 111, 237,0.28), rgba(47, 111, 237,0.1))", color: "#eaffff", boxShadow: "0 0 18px rgba(47, 111, 237,.45), inset 0 0 12px rgba(47, 111, 237,.2)" }}
+                        style={{ border: "1px solid #2f6fed", background: "#2f6fed", color: "#ffffff", boxShadow: "0 2px 10px rgba(47, 111, 237,.3)" }}
                       >
                         <Play size={14} aria-hidden /> {tr("Lanzar sesión")}
                       </button>

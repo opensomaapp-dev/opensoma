@@ -203,9 +203,9 @@ que tienen revisiones pendientes).
    orden aparece en un cartel sobre el archivador unos segundos.
 3. Si viene con **especificación**, o **sigue de otra sesión** (`continuesFrom`), o trae **revisiones de PRs**
    (`pr_review_loaded`), cada cosa es una carpeta más que queda guardada con la orden (adentro: no se ven).
-4. Vos camina hasta su puerta, **sale cruzando el marco y la cierra** (o se queda, ver ❓). Nunca aparece ni
-   desaparece en el medio de la sala: siempre entra y sale por su puerta. Cuando te necesitan (aprobación,
-   consultas, chat) también entra por ella y espera adentro; al resolverse, sale y la cierra.
+4. Vos **se queda en la oficina**: entra por su puerta una sola vez (la abre, cruza el marco y la cierra) y ya no
+   sale. Antes salía cada vez que no lo necesitaban y volvía a entrar a cada rato. Cuando te necesitan (aprobación,
+   consultas, chat) espera en su lugar; cuando no, pasa el rato en la cocina (ver «El rato libre de Vos»).
 
 ❓ **Decidí — ¿Vos se queda en la oficina toda la sesión?**
 - [SI] A. No: aparece solo cuando hace algo (dar la orden, aprobar, responder, chatear). *Mi recomendación: se entiende mejor quién mueve qué.*
@@ -530,10 +530,11 @@ si todavía no está, el pedido espera al frente que lo entrega y la respuesta l
 **Hoy ✅:** al pedir, Vos va al puesto del agente, se lleva el pedido (una carpetita de nota) y dice «Se lo pido a …»;
 el puesto muestra «Pedido a …». Si queda en espera, el puesto dice «Espera a P-3 (PC-B)». Cuando llega, dice «Llegó
 de …» y la entrega en mano es la de F10 (`person_answer`, que viene enseguida). Todo queda en el Diario.
-**En el edificio ✅:** la persona de la oficina que respondió sale de su sala con la carpeta, cruza el hall, sube o
-baja por el hueco de su ascensor sobre una plataforma de luz, entra a la otra oficina (su ala destella en verde al
-recibirlo) y vuelve a la suya (`deliveryPose`). Se ve una vez por pedido y solo si se respondió hace poco.
+**En el edificio:** no se muestra a nadie cruzando de una oficina a otra. Se mostraba (la persona de la oficina que respondió iba hasta la otra y volvía) y se sacó: cada PC arrancaba esa caminata cuando **se enteraba** de la respuesta —al traer el tablero del repositorio, cada una a su tiempo— y la corría con su propio reloj, así que en una PC se la veía antes, después o directamente no se la veía; mostraba algo que no estaba pasando igual en la otra oficina. Lo que pasó con el pedido se ve donde es cierto para todos: en la videollamada, en la lista de pedidos y en el Diario.
 **Pedir desde el juego ✅:** el botón «Pedidos entre oficinas» (o «Pedirle algo a esta oficina», mirando la de otra PC).
+**Hacer una llamada ✅:** el botón «Videollamada» de la barra del juego abre la pantallita de inicio (`StartCall.tsx`): tu cámara y a quién llamás (sin escribir nada). Al apretar «Llamar» queda «Llamando a …» con la cámara de la otra oficina y el botón rojo para cortar, hasta que la otra oficina atiende de verdad; recién ahí se abre la charla y se le puede escribir. Si no atienden en 45 segundos, se corta y avisa. En la demo se puede llamar a Frontend, Diseño o QA.
+**Atender y cortar ✅:** al apretar **Atender**, Vos deja lo que estaba haciendo, va a **sentarse a la sala de reuniones** y se abre la charla (`CallChat`). Desde ahí es una llamada entre personas (`held`): los dos se escriben mensajes, no hay charla de relleno ni corte por tiempo, y Vos **no deja la sala** (lo que tuviera que hacer —leer una tarjeta trabada, dejar una nota— queda para cuando corten: `boss.later`). La llamada termina **solo** cuando alguien aprieta **Cortar** en la charla, de cualquiera de los dos lados (`closeCall`): viaja como un mensaje `ended`, que además cierra el pedido si era solo la llamada (`hungUp`); en la otra oficina se despiden y avisa «cortó la llamada». Un pedido que espera la consulta de una sesión sigue como antes: lo que manda quien lo recibe es la respuesta.
+**Llamada entrante ✅:** cuando el Vos de otra oficina te escribe, arriba del juego aparece el aviso (`IncomingCall.tsx`) con su cámara, su nombre y de qué se trata, y suena hasta que la persona **atiende** (empieza la llamada en la sala y se abre la charla) o **corta** (se corta; a la otra oficina se le avisa que no pudiste atender y que intente más tarde —un mensaje `busy` en la charla del pedido, con el que su juego corta la llamada y lo avisa—; el pedido sigue esperando y se responde después desde la charla). Si nadie hace nada en 25 segundos, queda como llamada perdida. La demo lo muestra con su llamada de «Frontend», y el caso inverso con una llamada a «QA» que no atienden.
 **Otra oficina viene a pedir ✅:** su Vos (con la ropa del color de su oficina y su cartel) entra por tu puerta y se
 sienta en la sala de reuniones; Vos arma la reunión con quien lidera y los roles que nombra el pedido, conversan, y
 cuando se le responde Vos le da la respuesta en la mano y la visita se va por tu puerta (sección 7).
@@ -589,9 +590,10 @@ haga falta. Los muebles y las personas son arte hecho en Blender (ver [16 · La 
 - F9: en un arbitraje nadie camina: el líder decide en su puesto (globito «Decido: …»).
 - F12: con la verificación final los agentes no giran hacia el rack (solo el dron da la vuelta).
 - F16: si la clave de la aprobación no dice de qué rol es (la final), espera en tu puerta el rol que entrega.
-- F18: Vos festeja con el equipo unos segundos y se va (decidiste que aparece solo cuando hace algo).
-- F14 (sumado al probar): cuando una tarjeta llega a «Hechas» o «Trabadas», Vos entra, la lee un ratito frente al
-  pizarrón (globito con renglones «esqueleto» que brillan) y se va; si llegan varias seguidas, lee en la misma visita.
+- F18: Vos festeja con el equipo unos segundos y vuelve a lo suyo (ya no sale de la oficina).
+- F14: cuando una tarjeta llega a «Trabadas», Vos va al pizarrón, la lee un ratito (globito con renglones
+  «esqueleto» que brillan) y vuelve; si llegan varias seguidas, las lee en la misma ida. Con una «Hecha» **ya no va**
+  (cruzaba la oficina una vez por cada tarea entregada): la tarjeta brilla y sale la limpieza.
 - Al salir de la Oficina y volver, sigue como la dejaste (cada agente donde estaba): se guarda el mundo de la sesión.
 - En vivo, el estado de la sesión se aplica **después** de animar sus eventos (antes se aplicaba primero y, en una
   sesión real, el pizarrón ya estaba al día cuando llegaba el evento: no había nada que animar).
@@ -703,16 +705,14 @@ y sillón para jugar. Quien se queda sin trabajo un rato va ahí, a su lugar, y 
 sillón o jugando frente a la tele (que se prende mientras alguien juega); si tiene a alguien al lado, charlan. Cada
 tanto pasa a otro lugar libre.
 
-**El rato libre de Vos** (`bossLounge`): con la sesión trabajando y sin nada para vos (aprobaciones, consultas,
-chats), **de tanto en tanto** Vos entra por su puerta, va a la cocina, se hace un café y después pasa a otro lugar
-cualquiera (se sienta, juega a la consola, saca algo de la heladera o de las máquinas), entre 30 y 45 segundos. La
-primera vez, no antes de los 40 segundos de sesión; después, cada dos o tres minutos como mucho.
+**El rato libre de Vos** (`bossLounge`): Vos está siempre adentro. Sin nada para vos (aprobaciones, consultas,
+chats), pasa el rato en la cocina **de un lugar a otro**: se hace un café, se sienta en un sillón o a una mesa, juega
+a la consola, saca algo de la heladera o de las máquinas. Cada rato dura entre 30 y 55 segundos y después elige otro
+lugar libre. Sin cocina, se queda en su lugar.
 
-- **Si mientras está en la cocina un agente entrega una tarea** (F14), se levanta y va al pizarrón **desde ahí** (no
-  vuelve a entrar por la puerta), la lee y, si le queda tiempo libre, vuelve a la cocina.
-- **Si lo necesitan** (F10, F16, F20), espera a terminar su rato y después va a su lugar (junto a la puerta, o en la
-  sala de reuniones si hay una consulta). Mientras te esperan, no entra a la cocina: entra a esperar.
-- Al terminar se levanta y sale por su puerta.
+- **Si un agente entrega una tarea**, sigue con lo suyo: ya no va al pizarrón por cada tarea hecha.
+- **Si lo necesitan** (F10, F16, F20), termina su rato y va a su lugar (junto a la puerta, o en la sala de reuniones
+  si hay una consulta), sin salir ni volver a entrar.
 
 ### Café mientras se espera (F10, F11) ✅
 

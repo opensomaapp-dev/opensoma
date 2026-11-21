@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { DOMProps } from 'expo/dom';
-import { createBuilding, deliveryMs, type Delivery, frontAt, officeAt, scatterTeam, sceneBounds, seeded, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from './game/building';
+import { createBuilding, frontAt, officeAt, scatterTeam, sceneBounds, seeded, stepBuilding, type BuildingFront, type BuildingOffice, type BuildingState } from './game/building';
 import { drawBuilding, loadBuildingArt, renderRoom, type BuildingArt, type RoomShot } from './game/building-draw';
 import { createWorld, setKitchen, settle, type OfficeWorld } from './game/engine';
 import { loadLightArt, type Art } from './game/sprites';
@@ -41,7 +41,6 @@ const teamKey = (o: BuildingOffice) =>
 export default function Edificio({
   offices,
   fronts,
-  handovers = [],
   onOpen,
   onFront,
   onReady,
@@ -55,7 +54,6 @@ export default function Edificio({
    * Los pedidos entre oficinas que se respondieron: la persona de la oficina `from` cruza por el hueco de su ascensor
    * a entregárselo a la de `to` y vuelve (lo mismo que en la PC). Una vez por pedido, y solo los recientes.
    */
-  handovers?: { key: string; from: number; to: number; at: string | null }[];
   /** Tocaron una oficina (su lugar en la lista). */
   onOpen: (index: number) => Promise<void>;
   /** Tocaron un frente de la planta baja (su lugar en la lista). */
@@ -66,13 +64,10 @@ export default function Edificio({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [arts, setArts] = useState<{ building: BuildingArt; office: Art | null } | null>(null);
-  const live = useRef({ offices, fronts, handovers, onOpen, onFront, onReady, looks });
+  const live = useRef({ offices, fronts, onOpen, onFront, onReady, looks });
   useEffect(() => {
-    live.current = { offices, fronts, handovers, onOpen, onFront, onReady, looks };
+    live.current = { offices, fronts, onOpen, onFront, onReady, looks };
   });
-  // Las entregas que ya se mostraron (o eran viejas al abrir el edificio) y las que están en camino
-  const shown = useRef(new Set<string>());
-  const deliveries = useRef<(Delivery & { key: string })[]>([]);
   const worlds = useRef<(OfficeWorld | null)[]>([]);
   const built = useRef<string[]>([]);
   const state = useRef<BuildingState | null>(null);
@@ -210,14 +205,6 @@ export default function Edificio({
       const ms = Math.min(100, now - last);
       last = now;
       stepBuilding(a, state.current, ms / 1000);
-      // Las entregas entre oficinas: sale la que se respondió hace poco y todavía no se mostró; la que volvió, se va
-      for (const h of live.current.handovers) {
-        if (shown.current.has(h.key)) continue;
-        shown.current.add(h.key);
-        const age = h.at ? Date.now() - Date.parse(h.at) : Infinity;
-        if (age < 3 * 60_000 && h.from !== h.to && live.current.offices[h.from] && live.current.offices[h.to]) deliveries.current.push({ key: h.key, from: h.from, to: h.to, start: now });
-      }
-      deliveries.current = deliveries.current.filter((d) => now - d.start < deliveryMs(a, d));
       const dpr = dprOf();
       const px = Math.min(2.5, Math.max(0.4, a.medidas.sala[2] * f.scale * dpr));
       const waiting: boolean[] = [];
@@ -246,7 +233,7 @@ export default function Edificio({
       ctx.setTransform(f.scale * dpr, 0, 0, f.scale * dpr, f.dx * dpr, f.dy * dpr);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'medium';
-      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: null, waiting, fronts: live.current.fronts, hoverFront: null, labels: true, deliveries: deliveries.current });
+      drawBuilding(ctx, arts.building, arts.office, live.current.offices, shots, state.current, now, { hover: null, waiting, fronts: live.current.fronts, hoverFront: null, labels: true });
     };
     raf = requestAnimationFrame(frame);
     return () => {

@@ -23,7 +23,7 @@ import { Cargando } from '@/office/loading';
 export default function Building() {
   const insets = useSafeAreaInsets();
   const { link, switchPc } = useSession();
-  const { floors, dressed, inBuilding, offices, fronts, handovers } = useBuilding();
+  const { floors, dressed, inBuilding, offices, fronts } = useBuilding();
   const [ready, setReady] = useState(false);
   const [front, setFront] = useState<string | null>(null);
   const picked = front ? (fronts.find((f) => f.id === front) ?? null) : null;
@@ -37,7 +37,6 @@ export default function Building() {
           looks={dressed.data?.roles ?? null}
           offices={offices}
           fronts={fronts}
-          handovers={handovers}
           onOpen={async (i) => {
             const l = inBuilding[i];
             if (!l) return;

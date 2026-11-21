@@ -6,7 +6,7 @@
  * píxeles del juego, con el origen del modelo en (0, 0): quien llama ya dejó el lienzo corrido y a escala
  * (`BuildingScene.tsx`).
  */
-import { deliveryPose, hueRgb, type Delivery, type VosLook, boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
+import { hueRgb, type VosLook, boxOutline, floorsFor, floorZ, FRONT_SIZE, frontCapacity, frontOrder, frontRoom, frontSlot, frontSpot, groundZ, officeFaces, onSidewalk, project, riderAlpha, roomPlace, slotOf, wingX, type BuildingAtlas, type BuildingFront, type BuildingOffice, type BuildingState, type Point, type Vec3 } from "./building";
 import { drawOffice, roomBounds, viewFor, vosLook } from "./draw";
 import type { OfficeWorld } from "./engine";
 import { person, type Look } from "./people";
@@ -522,33 +522,44 @@ function drawFronts(ctx: Ctx, a: BuildingAtlas, fronts: BuildingFront[], hover: 
   if (fronts.length > shown) tag(ctx, `+${fronts.length - shown}`, project(a, { ...frontSpot(a, frontCapacity(a) - 1), z: groundZ(a) + FRONT_SIZE * 3 + 1.2 }), `rgba(${CYAN}, 0.8)`);
 }
 
-/** Lo que alguien lleva en alto (el frente que fue a buscar, lo que le entrega a otra oficina): una carpeta ámbar; su base está en `p` (en pantalla). */
-function carriedFolder(ctx: Ctx, a: BuildingAtlas, p: Point, t: number) {
-  void a;
-  const bob = Math.sin(t / 180) * 0.5;
-  const [w, h] = [6.4, 4.6];
+/**
+ * Lo que alguien lleva (el frente que fue a buscar): una **tableta en la mano**, a la
+ * altura de la cadera, con la pantalla encendida como la de los tótems de donde sale. `feet` son sus pies en pantalla.
+ * Antes era una carpeta ámbar flotando sobre la cabeza: se veía como un cartel pegado, no como algo que lleva.
+ */
+function carriedTablet(ctx: Ctx, feet: Point, small: number, flip: boolean, t: number) {
+  const side = flip ? -1 : 1;
+  const [w, h] = [5.4 * small, 7.4 * small];
+  const r = 0.9 * small;
   ctx.save();
-  ctx.translate(p.x, p.y + bob);
-  ctx.lineWidth = 0.35;
-  ctx.strokeStyle = "rgba(28, 40, 72, 0.5)";
-  ctx.fillStyle = "#c98f1c";
-  ctx.beginPath();
-  ctx.moveTo(-w / 2, 0);
-  ctx.lineTo(-w / 2, -h - 1.1);
-  ctx.lineTo(-w / 2 + w * 0.4, -h - 1.1);
-  ctx.lineTo(-w / 2 + w * 0.5, -h - 0.1);
-  ctx.lineTo(w / 2, -h - 0.1);
-  ctx.lineTo(w / 2, 0);
-  ctx.closePath();
+  // (acompaña el paso, y va apenas de perfil, como la lleva alguien que camina)
+  ctx.translate(feet.x + side * 6.2 * small, feet.y - 9.5 * small + Math.sin(t / 140) * 0.35);
+  ctx.transform(1, side * 0.22, 0, 1, 0, 0);
+  const round = (x: number, y: number, ww: number, hh: number, rr: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + ww, y, x + ww, y + hh, rr);
+    ctx.arcTo(x + ww, y + hh, x, y + hh, rr);
+    ctx.arcTo(x, y + hh, x, y, rr);
+    ctx.arcTo(x, y, x + ww, y, rr);
+    ctx.closePath();
+  };
+  ctx.shadowColor = "rgba(90, 162, 255, 0.85)";
+  ctx.shadowBlur = 5;
+  round(-w / 2, -h, w, h, r);
+  ctx.fillStyle = "#1c2540";
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(-w / 2 + 0.8, -h + 0.3, w - 1.6, h - 1);
-  ctx.fillStyle = "#f2b53a";
-  ctx.fillRect(-w / 2, -h + 1.3, w, h - 1.3);
-  ctx.strokeRect(-w / 2, -h + 1.3, w, h - 1.3);
+  ctx.shadowBlur = 0;
+  const m = 0.7 * small;
+  round(-w / 2 + m, -h + m, w - 2 * m, h - 2 * m, r * 0.5);
+  const screen = ctx.createLinearGradient(0, -h, 0, 0);
+  screen.addColorStop(0, "#8fc2ff");
+  screen.addColorStop(1, "#2f6fed");
+  ctx.fillStyle = screen;
+  ctx.fill();
   ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-  ctx.fillRect(-w / 2 + 0.9, -h + 2.3, w * 0.45, 0.8);
+  ctx.fillRect(-w / 2 + m * 1.9, -h + m * 2.2, (w - m * 3.8) * 0.7, 0.55 * small);
+  ctx.fillRect(-w / 2 + m * 1.9, -h + m * 2.2 + 1.3 * small, w - m * 3.8, 0.55 * small);
   ctx.restore();
 }
 
@@ -562,8 +573,6 @@ export type BuildingView = {
   hoverFront?: number | null;
   /** Escribir el nombre de cada oficina sobre su ala (el celular: ahí no hay puntero para pasar por encima). */
   labels?: boolean;
-  /** Las entregas entre oficinas en curso: alguien le lleva a otra oficina lo que le pidió (`deliveryPose`). */
-  deliveries?: Delivery[];
 };
 
 /**
@@ -586,7 +595,6 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
   // Quien fue a buscar el cubo de un frente (un mandado): lo lleva en alto desde que lo levanta
   const job = state.errand ?? null;
   // A qué altura de la persona va el cubo que lleva (píxeles del juego sobre sus pies)
-  const overHead = 36 * small;
   // Cada oficina, con su color: el traje de su Vos y su cartel (sin color, el azul y el ámbar de siempre)
   const suitOf = (i: number) => offices[i]?.hue ?? null;
   const colorOf = (i: number, alpha: number) => `rgba(${suitOf(i) === null ? AMBER : hueRgb(suitOf(i)!)}, ${alpha})`;
@@ -600,7 +608,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     const flip = p.walking ? (p.back ? !p.flip : p.flip) : false;
     // (solo el traje, del color de su oficina: girar todos los tonos de una persona le deja la piel verde)
     sprite(ctx, art, { row, col, flip }, at, small, suitOf(i));
-    if (job?.office === i && job.carrying && !job.done) carriedFolder(ctx, a, { x: at.x, y: at.y - overHead }, t);
+    if (job?.office === i && job.carrying && !job.done) carriedTablet(ctx, at, small, flip, t);
   };
 
   // La vereda: los cubos de los frentes y, entre sus filas, quien salió a buscar uno
@@ -682,25 +690,8 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
 
   // Los ascensores, por delante de todo: la cabina, quien viaja, y su vidrio
   const [cw, cd, ch] = m.cabina;
-  state.cabins.forEach((c, ci) => {
+  state.cabins.forEach((c) => {
     const base = { x: c.x, y: c.y, z: c.z };
-    // La luz que recorre el hueco, de la planta baja a la terraza
-    const foot = project(a, { x: c.x, y: -m.fondo / 2 - 0.12, z: groundZ(a) });
-    const head = project(a, { x: c.x, y: -m.fondo / 2 - 0.12, z: floorZ(a, floors) });
-    const g = ctx.createLinearGradient(0, head.y, 0, foot.y);
-    const run = (t / 1800 + ci * 0.33) % 1;
-    g.addColorStop(0, `rgba(${CYAN}, 0)`);
-    g.addColorStop(Math.max(0.01, 1 - run - 0.08), `rgba(${CYAN}, 0)`);
-    g.addColorStop(1 - run, `rgba(${CYAN}, 0.55)`);
-    g.addColorStop(Math.min(0.99, 1 - run + 0.08), `rgba(${CYAN}, 0)`);
-    g.addColorStop(1, `rgba(${CYAN}, 0)`);
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(foot.x, foot.y);
-    ctx.lineTo(head.x, head.y);
-    ctx.stroke();
-
     piece(ctx, b, "cabina", { x: c.x - m.cabinas[0][0], y: c.y - m.cabinas[0][1], z: c.z });
     cabinDoor(ctx, a, c);
     // Quien viaja, parado en el piso de la cabina. En la planta baja entra y sale por dentro: aparece y se va adentro
@@ -709,7 +700,7 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
       ctx.globalAlpha = seen;
       const feet = project(a, { ...base, z: c.z + 0.1 });
       sprite(ctx, art, { row: 1, col: Math.floor(t / 500) % 4, flip: false }, feet, small, suitOf(c.rider));
-      if (job?.office === c.rider && job.carrying && !job.done) carriedFolder(ctx, a, { x: feet.x, y: feet.y - overHead }, t);
+      if (job?.office === c.rider && job.carrying && !job.done) carriedTablet(ctx, feet, small, false, t);
       ctx.globalAlpha = 1;
     }
     const q = (dx: number, dy: number, dz: number) => project(a, { x: base.x + dx, y: base.y + dy, z: base.z + dz });
@@ -727,45 +718,6 @@ export function drawBuilding(ctx: Ctx, b: BuildingArt, art: Art | null, offices:
     }
     if (c.rider !== null && offices[c.rider] && seen > 0.5) tag(ctx, offices[c.rider].person, q(0, 0, ch + 0.6), colorOf(c.rider, 0.9));
   });
-
-  // Las entregas entre oficinas: quien le lleva a otra oficina lo que le pidió. Va con el cubo en alto (a la ida), por
-  // el hueco del ascensor sobre una plataforma de luz, y con su nombre para que se sepa de qué oficina sale
-  for (const d of view.deliveries ?? []) {
-    const pose = art ? deliveryPose(a, d, t) : null;
-    if (!pose || !art) continue;
-    const at = project(a, { ...pose.pos, z: pose.pos.z + (pose.riding ? 0.1 : 0) });
-    if (pose.riding) {
-      // La plataforma: un rombo de luz bajo los pies y su haz hacia abajo
-      const r = 0.55;
-      const corners = [
-        [-r, -r],
-        [r, -r],
-        [r, r],
-        [-r, r],
-      ].map(([dx, dy]) => project(a, { x: pose.pos.x + dx, y: pose.pos.y + dy, z: pose.pos.z + 0.05 }));
-      path(ctx, corners);
-      ctx.fillStyle = colorOf(d.from, 0.35);
-      ctx.fill();
-      ctx.strokeStyle = colorOf(d.from, 0.95);
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-    } else shadow(ctx, at, 6 * small);
-    const row = pose.walking ? (pose.back ? 3 : 2) : pose.giving ? 4 : 1;
-    const col = pose.walking ? Math.floor(t / 110) % 4 : Math.floor(t / 400) % 4;
-    sprite(ctx, art, { row, col, flip: pose.walking ? (pose.back ? !pose.flip : pose.flip) : false }, at, small, suitOf(d.from));
-    if (pose.carrying) carriedFolder(ctx, a, { x: at.x, y: at.y - overHead }, t);
-    if (offices[d.from]) tag(ctx, offices[d.from].person, project(a, { ...pose.pos, z: pose.pos.z + 2.6 }), colorOf(d.from, 0.95));
-    // Al entregar: un destello en el ala que lo recibe
-    if (pose.giving) {
-      for (const f of officeFaces(a, d.to)) {
-        path(ctx, f);
-        ctx.strokeStyle = `rgba(74, 222, 128, ${0.5 + 0.4 * Math.sin(t / 120)})`;
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-      }
-    }
-  }
-
 
   // El nombre de cada oficina, arriba de su ala, del lado de afuera
   if (view.labels) {
