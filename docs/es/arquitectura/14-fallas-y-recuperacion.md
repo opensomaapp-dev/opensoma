@@ -13,7 +13,7 @@ estudio jurídico, una agencia de marketing o cualquier otra área.
 |-----------|----------|-------|
 | La herramienta se quedó sin plan | Pasa el mismo paso a la siguiente herramienta del rol; si todas están agotadas, espera a que se renueve | `engine.mjs` → `tool_limit`, `waiting_limit` |
 | Límite momentáneo del proveedor (un 429, «rate-limited upstream» de un modelo gratis) | No espera: esa herramienta (con ese modelo) queda sin uso un par de minutos y el paso sigue **enseguida** en la siguiente del rol o, si no quedan, en una de rescate. Solo si no hay ninguna otra espera esos minutos y reintenta con la misma | `limits.mjs` → `detectUsageLimit`, `engine.mjs` → `tool_limit` |
-| Sesión de la herramienta vencida o nunca iniciada (ej. Qwen sin `/auth`: "No auth type is selected") | No la usa más en esta sesión y sigue con el respaldo, sin reintentar; el aviso dice cómo iniciar sesión (`LOGIN_HINT`, que toma el `login` del catálogo para las experimentales) | `limits.mjs` → `detectAuthFailure`, `tool_no_session` |
+| Sesión de la herramienta vencida o nunca iniciada (ej. Qwen sin `/auth`: "No auth type is selected") | No la usa más en esta sesión y sigue con el respaldo, sin reintentar; el aviso dice cómo iniciar sesión (`LOGIN_HINT`, que toma el `login` del catálogo para las experimentales). Solo cuenta lo que la herramienta dice de **su** sesión: el error de credenciales de otro servicio (un push que GitHub rechaza, `gh` sin sesión, un MCP, un registro de paquetes) no la marca como vencida (`OTHER_SERVICE`). La marca (`~/.opensoma/auth.json`, lo que Inicio muestra como «sin sesión») se borra cuando un paso de esa herramienta termina bien, cuando cambia de cuenta o cuando la herramienta guardó credenciales después de la falla (`signedInSince` en `doctor.mjs`: la persona volvió a iniciar sesión) | `limits.mjs` → `detectAuthFailure`, `tool_no_session` |
 | Colgada (sin actividad), demasiado lenta o abriendo ventanas de consola | La corta y sigue con el respaldo; en los próximos pasos del rol va al final | `tool_idle`, `tool_slow`, `console_storm` |
 | Error que no se arregla reintentando (modelo sin herramientas, modelo inexistente, permiso rechazado) | Sigue con el respaldo sin repetir el mismo error. OpenCode y Kilo lo esconden en un `"Unexpected server error … ref"`: corren con `--print-logs` y la causa se lee de esa línea (ej. un modelo gratis que OpenRouter retiró) | `limits.mjs` → `detectConfigFailure`, `runners.mjs` → `opencodeCause`, `tool_failed` |
 | Falla de la herramienta sin causa conocida (se cayó, error interno) | Reintenta una vez con la misma; si se repite, sigue con el respaldo | `engine.mjs` → `tool_failed` |
@@ -48,6 +48,15 @@ cierre o entrega) y **qué acciones** la destraban. Lo muestran la app (la sesi�
 | (sin `kind` propio) | Una sesión lanzada desde un frente del tablero del proyecto llegó al tope de consumo del frente o de su PC (tokens, o dólares en los de antes): se detiene antes del paso siguiente y el motivo lo dice | Subir el tope en el tablero del proyecto (Pisos) y retomar, o darla por terminada |
 | `detenida` | La detuvo la persona (o quedó lista para volver a correr desde un rol) | Retomar · indicación · otra herramienta |
 | `interno` | Falló opensoma, no un agente | Retomar |
+
+**Dependencias que no se pueden cumplir.** Una tarea espera solo a las tareas que **esta etapa va a correr**
+(`syncTasks` en `run/engine.mjs`). Quien arma el tablero a veces hace depender una tarea de otra que acá no se va a
+terminar nunca: la de un rol de cierre (DevOps, el documentador), una sin rol, una de otra sesión o un número que no
+existe. Para el tablero esa tarea queda «no lista» para siempre, y la sesión se frenaba con «depende de una tarea que
+no terminó», sin decir cuál y sin salida: retomar volvía al mismo lugar. Esas dependencias no se esperan (queda el
+evento `task_deps_ignored` con cuáles). Y si dos tareas se esperan entre sí, sin nada corriendo ni bloqueado que las
+destrabe, se suelta la de número más bajo (`releaseDeadlock`). Cuando una tarea sí queda esperando a otra que se
+bloqueó, el motivo dice a cuál («espera a TASK-3, que no terminó»).
 | `cortada` | El proceso se cortó (se cerró opensoma, se apagó la PC) | Retomar |
 
 ### Las acciones

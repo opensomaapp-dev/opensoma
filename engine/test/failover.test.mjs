@@ -449,6 +449,20 @@ test("Kiro sin cupo mensual con un texto que habla de 401: es plan agotado (un d
   assert.ok(detectAuthFailure({ ok: false, error: "", text: "Not logged in · Please run /login" }));
   // Un 401 real de la herramienta sigue siendo sesión
   assert.ok(detectAuthFailure({ ok: false, error: "API Error: 401 Unauthorized", text: "" }));
+  // El error de credenciales de **otro servicio** (un push rechazado, `gh` sin sesión, un MCP) no es la sesión de la
+  // herramienta: Claude Code quedaba «sin sesión» en Inicio por un push que GitHub no aceptó
+  for (const other of [
+    "fatal: Authentication failed for 'https://github.com/x/y.git/'",
+    "HTTP 401: Bad credentials (https://api.github.com/graphql)",
+    "You are not logged in to any GitHub hosts. Run gh auth login to authenticate.",
+    "El MCP de Notion respondió 401 Unauthorized: token expired",
+    "npm ERR! code E401\nnpm ERR! 401 Unauthorized - GET https://registry.npmjs.org/x",
+    "docker: unauthorized: authentication required",
+  ]) {
+    assert.equal(detectAuthFailure({ ok: false, error: other, text: "" }), null, other);
+  }
+  // …pero si en la misma salida la herramienta dice que perdió la suya, sí
+  assert.match(detectAuthFailure({ ok: false, error: "fatal: Authentication failed for 'https://github.com/x/y.git/'\nOAuth token has expired. Please run /login", text: "" }).message, /OAuth token has expired/);
   // Qwen sin /auth hecho: es la sesión, no se reintenta
   assert.ok(detectAuthFailure({ ok: false, error: "No auth type is selected. Please configure an auth type (e.g. via settings or `--auth-type`) before running in non-interactive mode.", text: "" }));
   const { LOGIN_HINT } = await import("../src/run/limits.mjs");

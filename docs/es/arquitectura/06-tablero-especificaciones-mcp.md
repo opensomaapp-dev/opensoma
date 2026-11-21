@@ -86,9 +86,26 @@ En el protocolo de todos los agentes, sin importar el área:
 - **No volcar salidas largas**: cualquier comando o herramienta que devuelva mucho texto (compilaciones, pruebas, logs,
   exportaciones, documentos convertidos, búsquedas amplias) va a un archivo o filtrado, y se mira el resumen y los
   errores. Lo mide la tarjeta Salidas gigantes de Observabilidad ([10](10-observabilidad.md)).
-- **Skills**: las que tienen su checklist a la vista ("Lo esencial de tus skills") ya no se mandan a "cargar antes de
-  trabajar"; se abren completas solo si la tarea necesita un detalle, una vez por paso. Antes cada agente abría ~2,5
-  `SKILL.md` por paso. Las skills sin checklist se siguen cargando como antes.
+- **Las skills se abren siempre, todas y enteras, al empezar cada paso.** Las instrucciones de cada rol las listan en
+  «Tus skills: abrilas todas, enteras, antes de empezar (siempre)», con la primera marcada como **la principal** (su
+  forma de trabajo: en qué orden se hace, con qué plantillas y qué se entrega), y cada paso lo repite arriba de todo
+  («Antes de empezar: tus skills», `skillsFirstBlock` en `run/prompts.mjs`). El checklist de cada skill sigue a la
+  vista («Lo que tiene que quedar cumplido»), pero como repaso final, **no como reemplazo**. Se probó lo contrario
+  para ahorrar —dejar solo el checklist y abrir la skill «si hace falta»— y los agentes dejaron de abrirlas: un
+  documentador entregó un README y nada más de lo que pedía su skill, y el código salía sin el formato de la skill de
+  estilo. Lo que se ahorra, se ahorra con la memoria y el mapa, no salteando las skills. (La herramienta que las
+  precarga —Claude Code— ya las tiene enteras en su contexto; en el modo liviano de los modelos locales van como una
+  lista corta.)
+- **Skills de un tema.** Una skill que solo sirve para una clase de trabajo lo dice en su encabezado
+  (`metadata: only-when: la tarea es de…`; `skillOnlyWhen` en `team/render.mjs`). Esas no van en cada paso: se listan
+  aparte («Skills de un tema: abrilas cuando tu trabajo sea de ese tema»), con cuándo aplica cada una, y ahí son tan
+  obligatorias como las demás. Sirve para un rol que hace varias clases de componente, que si no abriría en cada paso
+  las skills de todas. La primera skill de un rol (la principal) nunca es de un tema.
+- **En el cierre, cada rol rinde cuentas de lo que entrega** (`deliverablesBlock` en `run/prompts.mjs`): su entrega es
+  todo lo que pide su skill principal; la lista de archivos que cambió la sesión es por dónde empezar, no el límite de
+  lo que tiene que producir; y antes de la línea de resultado pone una sección `## Entregables` con cada ítem del
+  checklist y, al lado, el archivo que lo cumple, `no aplica` con el motivo, o `pendiente` con qué falta. Así lo que
+  no se hizo queda a la vista en vez de taparse con un `ok`.
 
 ## Memoria del proyecto ([`src/memory/store.mjs`](../../../engine/src/memory/store.mjs))
 
@@ -102,8 +119,14 @@ decisión): se anota con `recordar` (tipo `dato`, `decision`, `trampa` o `comand
   queda anotado en `forgotten` de `memoria.json` (`forget`, las últimas 300) para que no vuelva desde otra PC; si
   alguien lo anota de nuevo, vuelve. Detalle en [18](18-propuesta-varias-oficinas.md).
 - **Lo que ya se sabe del proyecto** (`knownBlock` en `prompts.mjs`): los pasos de planificación, de tarea y de cierre
-  reciben `project.yaml` (si no es enorme) y lo más reciente de la memoria (hasta ~3.000 caracteres), para no salir a
-  buscarlos. En Meridian, `project.yaml` se había leído 187 veces en 16 sesiones.
+  reciben `project.yaml` (si no es enorme) y la memoria **elegida** (`pickMemory` en `memory/store.mjs`, hasta ~6.000
+  caracteres), para no salir a buscarlos. En Meridian, `project.yaml` se había leído 187 veces en 16 sesiones.
+  La memoria no es «lo último»: van primero las **decisiones** (todas las que entren en dos tercios del tope), después
+  las notas que hablan de lo mismo que la tarea (comparten nombres con su texto: un componente, una carpeta, una clase)
+  y después lo más reciente. Con solo lo último, en un proyecto con 53 notas llegaban las 12 del día y **ninguna** de
+  las 8 decisiones de arquitectura: un agente sin las decisiones las vuelve a tomar por su cuenta, distinto. El bloque
+  dice que las decisiones se respetan (si la tarea necesita cambiar una, se avisa, no se cambia) y, si quedaron notas
+  afuera, cuántas y que se buscan con la herramienta `memoria`.
 - Panel → **Memoria** (`/memory`, `api/memory`): ver, buscar y borrar notas viejas o equivocadas.
 - Panel → **Memoria → Cerebro** (`api/memory/brain`, [`src/map/brain.mjs`](../../../engine/src/map/brain.mjs)): el mapa y la
   memoria como grafo. `brainGraph` agrupa los archivos del mapa en **áreas** (`areasOf`: la subcarpeta de dos niveles si

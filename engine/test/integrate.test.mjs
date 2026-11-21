@@ -134,6 +134,47 @@ test("si dos frentes chocan, no queda ninguna rama y el choque vuelve al tablero
   }
 });
 
+test("las fuentes de las especificaciones no frenan la integración: quedan las anotaciones de los dos frentes", () => {
+  const { base, a, b } = twoOffices();
+  try {
+    // Cada frente anota en el mismo archivo de dónde salió lo suyo (y hace su código, que no choca)
+    session(a, "20261121-aaaa", { "specs/fuentes/origen.md": "# Origen\n\n- Eventos: https://notas.test/eventos\n", "eventos/A.java": "class A {}\n" });
+    session(b, "20261121-bbbb", { "specs/fuentes/origen.md": "# Origen\n\n- Usuarios: https://notas.test/usuarios\n", "usuarios/B.java": "class B {}\n" }, { push: true });
+    front(a, { title: "Eventos" }, A, "20261121-aaaa");
+    front(b, { title: "Usuarios" }, B, "20261121-bbbb");
+    const r = integrate(a, { by: A });
+    assert.equal(r.ok, true, JSON.stringify(r.conflict));
+    assert.deepEqual(r.merged.map((m) => [m.front, m.joined ?? null]), [["P-1", null], ["P-2", ["specs/fuentes/origen.md"]]]);
+    const origen = git(a, "show", `${r.branch}:specs/fuentes/origen.md`);
+    assert.match(origen, /eventos/);
+    assert.match(origen, /usuarios/);
+    assert.doesNotMatch(origen, /<<<<<<<|>>>>>>>|=======/, "sin marcas de choque");
+    assert.equal(origen.match(/# Origen/g).length, 1, "lo que es igual, una sola vez");
+    assert.equal(git(a, "show", `${r.branch}:usuarios/B.java`), "class B {}");
+    assert.equal(git(a, "worktree", "list").split("\n").length, 1);
+    assert.match(readFileSync(join(a, ".opensoma", "runs", r.run, "ENTREGA.md"), "utf8"), /se juntaron las fuentes/);
+    assert.equal(sharedBoard(a).tasks.length, 2, "no se creó ninguna tarea de choque");
+  } finally {
+    clean(base);
+  }
+});
+
+test("si además de las fuentes choca otro archivo, se frena como siempre", () => {
+  const { base, a, b } = twoOffices();
+  try {
+    session(a, "20261121-cccc", { "specs/fuentes/origen.md": "- Eventos\n", "config.json": "1\n" });
+    session(b, "20261121-dddd", { "specs/fuentes/origen.md": "- Usuarios\n", "config.json": "2\n" }, { push: true });
+    front(a, { title: "Eventos" }, A, "20261121-cccc");
+    front(b, { title: "Usuarios" }, B, "20261121-dddd");
+    const r = integrate(a, { by: A });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.conflict.files.sort(), ["config.json", "specs/fuentes/origen.md"]);
+    assert.equal(git(a, "worktree", "list").split("\n").length, 1);
+  } finally {
+    clean(base);
+  }
+});
+
 test("sin nada terminado con su sesión, o sin remoto, lo dice claro", () => {
   const { base, a } = twoOffices();
   try {

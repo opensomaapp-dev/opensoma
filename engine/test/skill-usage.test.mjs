@@ -99,7 +99,7 @@ test("skillUsage: por rol, leídas y nunca leídas; solo pasos que terminaron bi
 });
 
 test("instrucciones del agente: el checklist de cada skill va siempre a la vista (no en modo liviano)", async () => {
-  const { renderRoleInstructions, skillChecklist } = await import("../src/team/render.mjs");
+  const { renderRoleInstructions, skillChecklist, skillOnlyWhen } = await import("../src/team/render.mjs");
   const skill = [
     "---",
     "name: error-contract",
@@ -120,15 +120,40 @@ test("instrucciones del agente: el checklist de cada skill va siempre a la vista
 
   const team = { name: "t", flow: [], gates: [] };
   const role = { id: "dev", consumes: [], produces: [], access: "write", prompt: "" };
-  const ctx = { skills: ["error-contract", "otra"], rules: [], skillRef: (s) => s, skillChecklist: (s) => (s === "error-contract" ? skill : "# nada") };
+  // La primera es la skill principal del rol (su forma de trabajo); las otras son temas
+  const ctx = { skills: ["principal", "error-contract", "otra"], rules: [], skillRef: (s) => s, skillChecklist: (s) => (s === "otra" ? "# nada" : skill) };
   const body = renderRoleInstructions(team, role, ctx);
-  assert.match(body, /## Lo esencial de tus skills[\s\S]*### error-contract \(error-contract\)\n\n- \[ \] Un solo formato de error\n- \[ \] Sin stacktrace/);
-  assert.doesNotMatch(body, /### otra/);
-  // La que tiene su checklist a la vista no se manda a cargar (los agentes abrían todas en cada paso); la otra, sí
-  assert.match(body, /Antes de trabajar, cargá y seguí estas skills:\n\n- otra\n\n/);
-  assert.match(body, /Ya lo tenés acá: no hace falta abrir la skill/);
+  // Todas las skills se mandan a abrir, enteras y siempre (con el checklist solo a la vista dejaron de abrirlas: un
+  // documentador entregó un README y nada más; el código salía sin el formato de la skill de estilo)
+  assert.match(body, /## Tus skills: abrilas todas, enteras, antes de empezar \(siempre\)\n\n[\s\S]*obligatorio en cada paso[\s\S]*\n- principal — \*\*la principal\*\*[^\n]*todo lo que tenés que entregar[^\n]*\n- error-contract\n- otra\n/);
+  assert.doesNotMatch(body, /no hace falta abrir la skill/);
+  // El checklist de cada una sigue a la vista, como lo que tiene que quedar cumplido (no como reemplazo)
+  assert.match(body, /## Lo que tiene que quedar cumplido[\s\S]*no reemplaza leer la skill[\s\S]*### principal \(la principal\)\n\n- \[ \] Un solo formato de error[\s\S]*### error-contract\n\n- \[ \] Un solo formato de error\n- \[ \] Sin stacktrace/);
+  assert.doesNotMatch(body, /### otra/, "sin checklist no tiene sección, pero igual se manda a abrir");
+  assert.ok(body.indexOf("Tus skills: abrilas") < body.indexOf("Lo que tiene que quedar cumplido"), "primero abrirlas");
+  // Una sola skill: no hace falta decir cuál es la principal
+  const solo = renderRoleInstructions(team, role, { ...ctx, skills: ["principal"] });
+  assert.match(solo, /\n- principal\n/);
+  // Sin ningún checklist: se mandan a abrir igual, sin la sección de checklists
+  const plain = renderRoleInstructions(team, role, { ...ctx, skills: ["otra"] });
+  assert.match(plain, /## Tus skills: abrilas todas[\s\S]*\n- otra\n/);
+  assert.doesNotMatch(plain, /Lo que tiene que quedar cumplido/);
+  // Una skill de un tema (lo dice su encabezado, `only-when`) no se abre en cada paso: va aparte, con cuándo aplica
+  const temaSkill = "---\nname: pagos\nmetadata:\n  only-when: la tarea es del módulo de pagos\n---\n# Pagos\n\n## Checklist\n\n- [ ] Idempotencia\n";
+  assert.equal(skillOnlyWhen(temaSkill), "la tarea es del módulo de pagos");
+  assert.equal(skillOnlyWhen(skill), null);
+  const tema = renderRoleInstructions(team, role, { ...ctx, skills: ["principal", "error-contract", "pagos"], skillChecklist: (s) => (s === "pagos" ? temaSkill : skill) });
+  assert.match(tema, /abrilas todas, enteras[\s\S]*\n- principal[^\n]*\n- error-contract\n\nSi no podés abrir/);
+  assert.match(tema, /## Skills de un tema: abrilas cuando tu trabajo sea de ese tema\n\n[\s\S]*Ante la duda, abrila\.\n\n- pagos — cuando la tarea es del módulo de pagos\n/);
+  assert.match(tema, /### pagos \(solo cuando la tarea es del módulo de pagos\)\n\n- \[ \] Idempotencia/);
+  // (la principal nunca es «de un tema», aunque lo diga)
+  assert.doesNotMatch(renderRoleInstructions(team, role, { ...ctx, skills: ["pagos"], skillChecklist: () => temaSkill }), /Skills de un tema/);
+  // La herramienta que precarga las skills (ya las tiene enteras) queda como estaba
+  const preloaded = renderRoleInstructions(team, role, { ...ctx, skillChecklist: undefined });
+  assert.match(preloaded, /Antes de trabajar, cargá y seguí estas skills:\n\n- principal\n- error-contract\n- otra\n/);
+  assert.doesNotMatch(preloaded, /abrilas todas/);
   assert.match(body, /No vuelques salidas largas/);
-  assert.doesNotMatch(renderRoleInstructions(team, role, { ...ctx, rulesAsPaths: true }), /Lo esencial de tus skills/, "modelos locales: instrucciones cortas");
+  assert.doesNotMatch(renderRoleInstructions(team, role, { ...ctx, rulesAsPaths: true }), /Lo que tiene que quedar cumplido/, "modelos locales: instrucciones cortas");
 });
 
 test("skillUsage: en Claude Code las skills del agente vienen precargadas (cuentan como leídas)", () => {
@@ -137,4 +162,17 @@ test("skillUsage: en Claude Code las skills del agente vienen precargadas (cuent
   assert.equal(u[0].pct, 100);
   assert.equal(u[0].preloaded, 1);
   assert.match(skillUsageMarkdown(u).join("\n"), /\| dev-backend \| 1 \(1 en Claude Code\) \| 2 de 2 \(100%\)/);
+});
+
+test("cierre: el rol tiene que rendir cuentas de cada entregable de su skill principal (no alcanza con una parte)", async () => {
+  const { closePrompt } = await import("../src/run/prompts.mjs");
+  const base = { run: { id: "r1", order: "x", mode: "project" }, role: { id: "documentador", produces: ["docs"], tool: "opencode" }, cwd: "C:/p", feedback: [], outcomes: [], askable: [], tasks: [], verify: null };
+  const p = closePrompt({ ...base, changed: ["src/A.java"] });
+  assert.match(p, /## Qué tenés que entregar/);
+  assert.match(p, /\*\*todo\*\* lo que pide tu skill principal/);
+  // Lo que cambió la sesión es por dónde empezar, no el límite de lo que hay que producir
+  assert.match(p, /\*\*no\*\* es el límite de lo que[\s\S]*crealo/);
+  assert.match(p, /`## Entregables` con \*\*cada ítem del checklist/);
+  assert.match(p, /no puede quedar `pendiente`/);
+  assert.ok(p.indexOf("Qué tenés que entregar") < p.indexOf("Cierre obligatorio"), "antes de la línea de resultado");
 });

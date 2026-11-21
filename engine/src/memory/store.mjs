@@ -96,6 +96,46 @@ export function replaceMemory(root, items, forgotten = {}) {
 
 const LABEL = { dato: "dato", decision: "decisión", trampa: "ojo", comando: "comando" };
 
+const line = (i) => `- [${LABEL[i.tipo] ?? i.tipo}] ${i.texto}${i.rol ? ` (${i.rol})` : ""}`;
+const words = (t) => new Set(norm(t).split(/[^a-z0-9áéíóúñ_-]+/).filter((w) => w.length >= 5));
+
+/**
+ * La memoria que le llega a un paso, **elegida** y no solo «lo último»: con el tope por tamaño y lo más nuevo
+ * primero, en un proyecto con 53 notas llegaban las 12 últimas (trampas del día) y **ninguna** de las 8 decisiones de
+ * arquitectura, que eran las primeras que se habían anotado. Un agente sin las decisiones las vuelve a tomar por su
+ * cuenta —distinto—, que es como empieza a inventar.
+ *
+ * Orden: 1) las **decisiones** (todas las que entren en dos tercios del tope: son lo que no se puede contradecir);
+ * 2) lo que habla de **lo mismo que la tarea** (`about`: comparte nombres con su texto —un componente, una carpeta,
+ * una clase—); 3) lo más reciente. Dentro de cada grupo, lo más nuevo primero.
+ * @param {{ texto: string, tipo: string, rol?: string|null, at?: string }[]} items  la más nueva primero
+ * @param {{ max?: number, about?: string }} [opts]
+ * @returns {{ lines: string[], left: number }}  `left`: cuántas notas quedaron afuera
+ */
+export function pickMemory(items, { max = 6000, about = "" } = {}) {
+  const taken = new Set();
+  const lines = [];
+  let size = 0;
+  const take = (list, limit) => {
+    for (const i of list) {
+      if (taken.has(i)) continue;
+      const l = line(i);
+      if (size + l.length > limit) continue;
+      taken.add(i);
+      lines.push(l);
+      size += l.length + 1;
+    }
+  };
+  take(items.filter((i) => i.tipo === "decision"), Math.floor((max * 2) / 3));
+  const topic = words(about);
+  if (topic.size) {
+    const score = (i) => [...words(i.texto)].filter((w) => topic.has(w)).length;
+    take(items.map((i) => ({ i, n: score(i) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.i), max);
+  }
+  take(items, max);
+  return { lines, left: items.length - taken.size };
+}
+
 /** La memoria como texto para un agente (las más recientes primero, hasta `max` caracteres). */
 export function formatMemory(items, max = 3000) {
   const out = [];

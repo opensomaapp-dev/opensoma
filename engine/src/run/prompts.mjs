@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { agentName } from "../team/render.mjs";
-import { formatMemory, listMemory } from "../memory/store.mjs";
+import { listMemory, pickMemory } from "../memory/store.mjs";
 import { extractSymbols } from "../map/index.mjs";
 
 export const RESULT_OK = "ok";
@@ -284,7 +284,7 @@ export function specsWrittenInRun(run) {
  * en Meridian se leyó 187 veces en 16 sesiones) y lo que el equipo anotó en la memoria. Con tope de tamaño: si
  * project.yaml es grande, solo se indica dónde está.
  */
-export function knownBlock(run) {
+export function knownBlock(run, about = "") {
   const root = run?.projectRoot;
   if (!root) return [];
   const lines = [];
@@ -295,8 +295,19 @@ export function knownBlock(run) {
   } catch {
     /* sin project.yaml */
   }
-  const memory = formatMemory(listMemory(root), 3000);
-  if (memory.length) lines.push("Lo que el equipo anotó en la memoria del proyecto (lo más reciente primero):", "", ...memory, "");
+  // Las decisiones primero, después lo que habla de lo mismo que la tarea y después lo más nuevo (`pickMemory`)
+  const memory = pickMemory(listMemory(root), { max: 6000, about: `${about} ${run?.order ?? ""}` });
+  if (memory.lines.length)
+    lines.push(
+      "Lo que el equipo anotó en la memoria del proyecto. Las **decisiones** ya están tomadas: respetalas; si tu tarea " +
+        "necesita cambiar una, no la cambies por tu cuenta: decilo en tu respuesta.",
+      "",
+      ...memory.lines,
+      "",
+      ...(memory.left
+        ? [`(Hay ${memory.left} nota(s) más: si te falta saber algo de un componente o de un tema, buscalo con la herramienta \`memoria\` del MCP \`opensoma\` antes de suponerlo.)`, ""]
+        : []),
+    );
   return lines.length ? ["## Lo que ya se sabe del proyecto", "", ...lines] : [];
 }
 
@@ -409,9 +420,26 @@ function workdir(cwd, what) {
  * carpetas del ejemplo de su pack. Lo propio del proyecto sale de la orden, de la especificación y de lo que ya hay;
  * lo que falte se pregunta acá, antes de que el equipo ejecute, y no a mitad del trabajo.
  */
+/**
+ * En cada paso, antes que nada: abrir las skills. Está también en las instrucciones del rol, pero ahí queda lejos del
+ * pedido; los agentes arrancaban a trabajar sin abrirlas (código sin el formato de la skill de estilo, documentación a
+ * medias). Va con los datos del proyecto porque ese bloque está en todos los pasos de trabajo.
+ */
+function skillsFirstBlock() {
+  return [
+    "## Antes de empezar: tus skills",
+    "",
+    "Abrí y leé **enteras todas las skills** que nombran tus instrucciones, ahora, antes de tocar nada, y trabajá como " +
+      "dicen (el orden, el formato del código, lo que se entrega). Es obligatorio en cada paso, aunque ya las hayas leído " +
+      "en otro. Lo que ahorra tiempo es la memoria y el mapa del proyecto, no saltear las skills.",
+    "",
+  ];
+}
+
 function projectFactsBlock(askable = []) {
   const person = askable.some((r) => (typeof r === "string" ? r : r.id) === "persona");
   return [
+    ...skillsFirstBlock(),
     "## Los datos del proyecto",
     "",
     "Todo lo que es propio de este proyecto (nombres, lugares donde va cada cosa, convenciones, reglas, con quién o con qué " +
@@ -565,7 +593,7 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
     "```",
     "",
     ...specIndexBlock(run.projectRoot, taskText),
-    ...knownBlock(run),
+    ...knownBlock(run, taskText),
     ...workdir(cwd, cwd === run.projectRoot ? "el proyecto, rama actual" : `copia de trabajo propia de ${task.id}; se integra al proyecto cuando se aprueba`),
     "Trabajá solo en lo que esta tarea necesita. No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
     "",
@@ -610,6 +638,27 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
   return lines.join("\n");
 }
 
+/**
+ * En el cierre, lo que se entrega es el trabajo: el rol repasa lo que pide su skill principal y rinde cuentas ítem por
+ * ítem. Sin esto un agente hacía una parte (un README), no nombraba lo que faltaba y daba `ok`: nadie se enteraba de
+ * que la entrega estaba incompleta. La lista de archivos que cambió la sesión es por dónde empezar, no el alcance.
+ */
+function deliverablesBlock() {
+  return [
+    "## Qué tenés que entregar",
+    "",
+    "Tu entrega es **todo** lo que pide tu skill principal (la primera de tus skills: en tus instrucciones, «la principal»), no solo lo más " +
+      "visible. La lista de archivos que cambió la sesión te dice por dónde empezar a mirar; **no** es el límite de lo que " +
+      "tenés que producir: si tu skill pide un archivo o una carpeta que todavía no existe, crealo.",
+    "",
+    "Antes de la línea de resultado, poné en tu respuesta una sección `## Entregables` con **cada ítem del checklist de tu " +
+      "skill principal**, uno por renglón, y al lado: el archivo (o los archivos) que lo cumple; o `no aplica` con el motivo " +
+      "(solo si de verdad no corresponde a este proyecto); o `pendiente` con qué falta. Un ítem que aplica y que podés hacer " +
+      "no puede quedar `pendiente`: hacelo antes de terminar.",
+    "",
+  ];
+}
+
 /** Paso de cierre (DevOps, documentación…): todo el trabajo ya está integrado. */
 export function closePrompt({ run, role, cwd, feedback, outcomes, askable, tasks, verify, task = null, changed = [] }) {
   const lines = [
@@ -635,6 +684,7 @@ export function closePrompt({ run, role, cwd, feedback, outcomes, askable, tasks
     "",
     "Si te falta una herramienta del entorno solo para **verificar** (un programa sin acceso, una herramienta sin instalar, sin red, un servicio externo), **no es un bloqueo**: validá lo que se pueda sin ella (sintaxis, `config`, tests), dejá anotado qué quedó sin verificar y con qué comando, y terminá con `ok`.",
     "",
+    ...deliverablesBlock(),
     ...(task
       ? [
           `## Tu tarea: ${task.id}`,

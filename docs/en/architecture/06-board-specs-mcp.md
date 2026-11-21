@@ -88,9 +88,26 @@ In all the agents' protocol, whatever the area:
 - **Do not dump long outputs**: any command or tool that returns a lot of text (builds, tests, logs, exports, converted
   documents, broad searches) goes to a file or filtered, and the summary and the errors are looked at. Observability's
   Giant outputs card measures it ([10](10-observability.md)).
-- **Skills**: the ones whose checklist is in view ("Lo esencial de tus skills", The essentials of your skills) are no
-  longer sent to "load before working"; they are opened whole only if the task needs a detail, once per step. Before,
-  each agent opened ~2.5 `SKILL.md` per step. Skills without a checklist are still loaded as before.
+- **Skills are always opened, all of them and whole, at the start of every step.** Each role's instructions list
+  them under "Tus skills: abrilas todas, enteras, antes de empezar (siempre)" (Your skills: open them all, whole,
+  before starting, always), with the first one marked as **the main one** (its way of working: in what order, with
+  which templates and what is delivered), and every step repeats it at the very top ("Antes de empezar: tus skills",
+  `skillsFirstBlock` in `run/prompts.mjs`). Each skill's checklist stays in view ("Lo que tiene que quedar
+  cumplido"), but as a final review, **not as a replacement**. The opposite was tried to save tokens —leaving only the
+  checklist and opening the skill "if needed"— and agents stopped opening them: a documenter delivered a README and
+  nothing else of what its skill asked for, and code came out without the style skill's formatting. Savings come from
+  memory and the map, not from skipping skills. (The tool that preloads them —Claude Code— already has them whole in
+  its context; in the light mode of local models they go as a short list.)
+- **Topic skills.** A skill that only serves one kind of work says so in its header
+  (`metadata: only-when: la tarea es de…`; `skillOnlyWhen` in `team/render.mjs`). Those do not go in every step: they
+  are listed apart ("Skills de un tema: abrilas cuando tu trabajo sea de ese tema"), each with when it applies, and
+  there they are as mandatory as the rest. It is for a role that does several kinds of component, which would
+  otherwise open the skills of all of them in every step. A role's first skill (the main one) is never a topic skill.
+- **At closing, each role accounts for what it delivers** (`deliverablesBlock` in `run/prompts.mjs`): its delivery is
+  everything its main skill asks for; the list of files the session changed is where to start, not the limit of what
+  it must produce; and before the result line it writes a `## Entregables` (Deliverables) section with each checklist
+  item and, next to it, the file that fulfils it, `no aplica` with the reason, or `pendiente` with what is missing.
+  That way what was not done is in view instead of being covered by an `ok`.
 
 ## Project memory ([`src/memory/store.mjs`](../../../engine/src/memory/store.mjs))
 
@@ -106,8 +123,14 @@ command) and queried with `memoria`.
   panel is noted in `forgotten` of `memoria.json` (`forget`, the last 300) so it does not come back from another PC; if
   someone notes it again, it comes back. Detail in [18](18-multi-office-proposal.md).
 - **What is already known about the project** (`knownBlock` in `prompts.mjs`): the planning, task and closing steps
-  receive `project.yaml` (if it is not huge) and the most recent memory (up to ~3,000 characters), so they do not go
-  out looking for them. In Meridian, `project.yaml` had been read 187 times in 16 sessions.
+  receive `project.yaml` (if it is not huge) and the **chosen** memory (`pickMemory` in `memory/store.mjs`, up to
+  ~6,000 characters), so they do not go out looking for them. In Meridian, `project.yaml` had been read 187 times in
+  16 sessions. Memory is not "the latest": **decisions** go first (all that fit in two thirds of the limit), then the
+  notes about the same thing as the task (they share names with its text: a component, a folder, a class) and then
+  the most recent. With only the latest, in a project with 53 notes the day's 12 arrived and **none** of the 8
+  architecture decisions: an agent without the decisions takes them again on its own, differently. The block says
+  decisions are to be respected (if the task needs to change one, it is reported, not changed) and, if notes were
+  left out, how many and that they can be searched with the `memoria` tool.
 - Panel → **Memoria** (`/memory`, `api/memory`): see, search and delete old or wrong notes.
 - Panel → **Memoria → Cerebro** (Memory → Brain; `api/memory/brain`, [`src/map/brain.mjs`](../../../engine/src/map/brain.mjs)):
   the map and the memory as a graph. `brainGraph` groups the map's files into **areas** (`areasOf`: the two-level

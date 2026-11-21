@@ -1188,7 +1188,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       for (;;) {
         syncTasks(state, plan, team);
         registerCloseTasks(state, [...plan.close, ...plan.publish]);
-        const ready = readyTasks(state);
+        let ready = readyTasks(state);
+        if (!ready.length && !pool.size && releaseDeadlock(state)) ready = readyTasks(state);
         for (const t of ready) {
           if (pool.size >= parallel || state.status !== "running") break;
           const role = t.role ?? plan.taskRole;
@@ -1216,7 +1217,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const lines = unfinished.map((t) =>
           t.status === "blocked"
             ? `  · ${t.id} ${t.title} — bloqueada: ${firstLine(t.reason)}`
-            : `  · ${t.id} ${t.title} — sin empezar: depende de una tarea que no terminó`,
+            : `  · ${t.id} ${t.title} — sin empezar: espera a ${t.waitingFor?.length ? t.waitingFor.join(", ") : "una tarea"}, que no terminó`,
         );
         return stop(
           state,
@@ -1649,8 +1650,11 @@ Respuesta: ${got.answer.slice(0, 600)}`);
   }
 
   function syncTasks(state, plan, team) {
+    const deps = new Map();
+    const known = new Map();
     // Solo tareas etiquetadas para un rol por tarea del equipo: si un agente crea otras por error, no se cuelan.
     for (const t of board.listRunTasks(state.id)) {
+      known.set(t.id, t.status);
       // Pedido de la persona con su ruta (decidida por el despachador o elegida por ella): cualquier rol del equipo
       const route = state.tasks[t.id]?.route ?? routeOf(t, team);
       let role = route ? route[0] : plan.taskRoles.find((r) => t.labels?.includes(`role:${r}`));
@@ -1683,8 +1687,44 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       }
       state.tasks[t.id].boardReady = t.isReady !== false;
       state.tasks[t.id].boardStatus = t.status;
+      if (Array.isArray(t.dependsOn)) deps.set(t.id, t.dependsOn);
+      known.set(t.id, t.status);
+    }
+    // De qué depende cada tarea **de verdad**: solo de las tareas que esta etapa va a correr. Quien arma el tablero a
+    // veces hace depender una tarea de otra que acá no se va a terminar nunca —la de un rol de cierre (DevOps, el
+    // documentador), una sin rol, una de otra sesión, un número que no existe—: el tablero la da por «no lista» para
+    // siempre y la sesión quedaba frenada con «depende de una tarea que no terminó», sin decir cuál y sin salida
+    // (retomar volvía al mismo lugar). Esas dependencias no se esperan; queda avisado una vez.
+    for (const [id, list] of deps) {
+      const task = state.tasks[id];
+      const waiting = list.filter((d) => state.tasks[d] && state.tasks[d].status !== "done");
+      const ignored = list.filter((d) => !state.tasks[d] && known.get(d) !== "done");
+      task.waitingFor = waiting;
+      task.boardReady = waiting.length === 0;
+      if (ignored.length && task.ignoredDeps?.join() !== ignored.join()) {
+        task.ignoredDeps = ignored;
+        emit(state, { type: "task_deps_ignored", task: id, deps: ignored, reason: "no son tareas de esta etapa" });
+      }
     }
     save(state);
+  }
+
+  /**
+   * Tareas que se esperan entre sí en ronda (A espera a B y B a A): ninguna está lista y no hay nada corriendo ni
+   * bloqueado que las vaya a destrabar. Se suelta la primera (por número), que es la que el tablero pensó antes.
+   * @returns {boolean}  si soltó alguna
+   */
+  function releaseDeadlock(state) {
+    const all = Object.values(state.tasks);
+    if (all.some((t) => t.status === "running" || t.status === "blocked")) return false;
+    const stuck = all.filter((t) => t.status === "pending" && !t.boardReady);
+    if (!stuck.length) return false;
+    const first = stuck.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))[0];
+    first.boardReady = true;
+    emit(state, { type: "task_deps_ignored", task: first.id, deps: first.waitingFor ?? [], reason: "las tareas se esperaban entre sí" });
+    first.waitingFor = [];
+    save(state);
+    return true;
   }
 
   /** Tareas del tablero de esta corrida para un rol por tarea que el motor todavía no tomó (ej. correcciones de una revisión). */

@@ -55,6 +55,20 @@ export function teamBase(body) {
  * @param {string|null|undefined} content
  * @returns {string[]}
  */
+/**
+ * ¿La skill es de **un tema** y no de siempre? Lo dice ella misma en su encabezado, con `only-when:` y para qué
+ * trabajo es («la tarea es del gateway del proveedor de mensajería»). Esas no se abren en cada paso: solo cuando el
+ * trabajo es de ese tema —y entonces sí, entera y obligatoria—. Sin esto un rol que hace tres clases de componente
+ * abría en cada paso las skills de las tres.
+ * @param {string|null|undefined} content  el SKILL.md
+ * @returns {string|null}  cuándo aplica, o null si es de siempre
+ */
+export function skillOnlyWhen(content) {
+  const head = String(content ?? "").match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "";
+  const when = head.match(/^\s*only-when:\s*["']?(.+?)["']?\s*$/m)?.[1]?.trim();
+  return when || null;
+}
+
 export function skillChecklist(content) {
   if (!content) return [];
   const text = String(content).replace(/\r\n/g, "\n");
@@ -87,25 +101,61 @@ export function renderRoleInstructions(team, role, ctx) {
     const essentials = ctx.rulesAsPaths
       ? []
       : ctx.skills.map((s) => ({ s, items: skillChecklist(ctx.skillChecklist?.(s)) })).filter((x) => x.items.length);
-    const summarized = new Set(essentials.map((x) => x.s));
-    const toLoad = ctx.skills.filter((s) => !summarized.has(s));
-    // Con "cargá estas skills" los agentes abrían todas en cada paso (~2,5 SKILL.md de 5 KB por paso, que además se
-    // reenvían en cada vuelta): las que tienen su checklist a la vista se abren solo si hace falta el detalle
-    if (toLoad.length) {
-      lines.push("## Skills", "", "Antes de trabajar, cargá y seguí estas skills:", "");
-      for (const s of toLoad) lines.push(`- ${ctx.skillRef(s)}`);
-      lines.push("");
-    }
-    if (essentials.length) {
+    // **Todas las skills se abren siempre, enteras, al empezar cada paso.** Probamos dejar a la vista solo el checklist
+    // de cada una para ahorrar («no hace falta abrir la skill»): los agentes dejaron de abrirlas y el trabajo salió
+    // peor —un documentador entregó un README y nada más de lo que pedía su skill; el código salía sin el formato de
+    // la skill de estilo—. El checklist sigue a la vista, pero como lo que tiene que quedar cumplido, no como
+    // reemplazo. Lo que se ahorra, se ahorra con la memoria y el mapa, no salteando las skills.
+    // La primera es la **principal**: la forma de trabajo del rol (en qué orden, con qué plantillas, qué se entrega).
+    // (La herramienta que las precarga —Claude Code, sin `skillChecklist`— ya las tiene enteras en su contexto.)
+    const primary = ctx.skills[0];
+    const strict = Boolean(ctx.skillChecklist) && !ctx.rulesAsPaths;
+    // Las de un tema (`only-when` en su encabezado) van aparte: se abren cuando el trabajo es de ese tema
+    const topical = strict ? ctx.skills.slice(1).map((s) => ({ s, when: skillOnlyWhen(ctx.skillChecklist(s)) })).filter((x) => x.when) : [];
+    const always = ctx.skills.filter((s) => !topical.some((x) => x.s === s));
+    if (strict) {
       lines.push(
-        "## Lo esencial de tus skills (vale siempre)",
+        "## Tus skills: abrilas todas, enteras, antes de empezar (siempre)",
         "",
-        "El checklist obligatorio de cada skill. **Ya lo tenés acá: no hace falta abrir la skill para cumplirlo.** " +
-          "Abrí la skill completa solo si tu tarea toca ese tema y necesitás un detalle o un ejemplo que no está acá, " +
-          "y una sola vez por paso.",
+        "Es **obligatorio en cada paso**, antes de escribir, revisar o entregar nada: abrí y leé completa cada una de " +
+          "estas skills, y trabajá como dicen. No alcanza con acordarte de otra vez ni con el checklist de más abajo: " +
+          "el detalle (el orden, las plantillas, el formato del código, los ejemplos, lo que se entrega) está en la skill.",
         "",
       );
-      for (const { s, items } of essentials) lines.push(`### ${s} (${ctx.skillRef(s)})`, "", ...items, "");
+      for (const s of always)
+        lines.push(`- ${ctx.skillRef(s)}${s === primary && ctx.skills.length > 1 ? " — **la principal**: tu forma de trabajo y **todo lo que tenés que entregar**" : ""}`);
+      lines.push(
+        "",
+        "Si no podés abrir alguna (no está, da error), decilo en tu respuesta con su nombre: no sigas como si la hubieras leído.",
+        "",
+      );
+      if (topical.length) {
+        lines.push(
+          "## Skills de un tema: abrilas cuando tu trabajo sea de ese tema",
+          "",
+          "No van en cada paso. Pero si tu tarea es de ese tema (lo dice la tarea, o lo ves por lo que te toca hacer), " +
+            "abrila **entera antes de empezar**: ahí es tan obligatoria como las de arriba. Ante la duda, abrila.",
+          "",
+        );
+        for (const { s, when } of topical) lines.push(`- ${ctx.skillRef(s)} — cuando ${when}`);
+        lines.push("");
+      }
+      if (essentials.length) {
+        lines.push(
+          "## Lo que tiene que quedar cumplido (el checklist de cada skill)",
+          "",
+          "Es un recordatorio para repasar al terminar, **no reemplaza leer la skill**.",
+          "",
+        );
+        for (const { s, items } of essentials) {
+          const when = topical.find((x) => x.s === s)?.when;
+          lines.push(`### ${s}${s === primary ? " (la principal)" : when ? ` (solo cuando ${when})` : ""}`, "", ...items, "");
+        }
+      }
+    } else {
+      lines.push("## Skills", "", "Antes de trabajar, cargá y seguí estas skills:", "");
+      for (const s of ctx.skills) lines.push(`- ${ctx.skillRef(s)}`);
+      lines.push("");
     }
   }
 
