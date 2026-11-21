@@ -41,7 +41,7 @@ no CLI for the person and no web version.
 | Internal runner | `engine/bin/opensoma.mjs`, `engine/src/runner/` | Node | What has to run in a separate process: the sessions (they continue even if opensoma closes), the architect, preparing a project and the MCP servers the agents use. It is not for the person |
 | Panel | `panel/` | Next.js 16 (App Router), React, Tailwind | The whole interface: sessions, tasks, editor, chat, Office, observability, settings. It runs inside opensoma |
 | opensoma | `desktop/` | Electron (CommonJS `.cjs`) | The desktop app: opens projects, starts the panel, terminals, dictation, connection with the phone and with the other PCs |
-| Phone app | `mobile/app/` | Expo / React Native | See sessions (and the Office), approve, answer, chat with an agent, give orders |
+| Phone app | `mobile/app/` | Expo / React Native | See sessions, approve, answer, chat with an agent, talk to the project's other offices (Meet), give orders |
 | Bridge | `mobile/bridge/` | Cloudflare Worker + Durable Objects | Connects the phone and the account's other PCs with opensoma, without opening ports |
 | Framework pack | `engine/pack/` | Markdown | Templates copied to each project when preparing it (the agents, skills and rules arrive with the packs) |
 | Tests | `engine/test/`, `desktop/test/`, `panel/src/lib/office/test/`, `mobile/bridge/test/` | `node:test` | Of the engine, opensoma, the Office and the bridge |

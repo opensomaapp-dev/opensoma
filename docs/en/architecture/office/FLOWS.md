@@ -2,7 +2,9 @@
 
 > **How each thing that happens in a session looks in the Office**, end to end. It started as a draft to decide (the
 > **❓ Decide** boxes were left marked with what you chose) and today **everything in this document is done**, in the
-> panel and on the phone. In each flow, «Today» and «Proposal» stayed as they were designed, but told as they look in
+> panel. The game was also on the phone and was later removed from the app: where a flow says "on the phone", it
+> is from when it was there (today, from the phone, the session is followed on its screen and you talk to the other
+> offices through Meet). In each flow, «Today» and «Proposal» stayed as they were designed, but told as they look in
 > today's room (the daytime office, with people); the differences from the design are in **section 6**. What was added
 > to the game after the design (each agent's terminal, the ambient lights, the end of level, the usage panel, the
 > light tubes, the vacuum cleaner, the elevator, the kitchen, the meeting room…) is in **section 7**. When something is
@@ -27,9 +29,9 @@
    appears (`dev·2`).
 4. **It is understood at a glance.** One bubble per agent at a time (the most important wins); what happens very fast
    is summarized. Everything stays in the **Diary** and in each task's history.
-5. **The same game on the PC and on the phone.** Everything in this document applies to both: the engine, the drawing
-   and the art are the same (they are copied to the phone). Only how the windows open changes, because of the screen
-   size (see section 7).
+5. **The game is only on the PC.** It was designed the same for the PC and the phone (the engine, the drawing and
+   the art were copied to the app); later the game was removed from the phone, and what this document says about the
+   phone stayed as design history.
 6. **Three ways of watching:** *Live* (what already happened appears at once, without animation, and the new is
    animated), *Replay* (the session from the beginning, with its pace compressed, ×1 or ×3) and *Demo* (an invented
    session that has to go through **all** the flows in this document, so it is useful to show opensoma).
@@ -138,7 +140,7 @@ the team goes to their workstations, and You come in through your door with the 
 continues live.
 
 **Sessions and Office, back and forth:** the panel's session detail adds a **«Ver en la Oficina»** (See in the Office)
-button (the phone already has it); in the Office, «Ir a la sesión» (Go to the session) takes you to the detail (as
+button (the phone had it, when the game was in the app); in the Office, «Ir a la sesión» (Go to the session) takes you to the detail (as
 today).
 
 ❓ **Decide — if the last session finished well recently, on entering:**
@@ -173,8 +175,7 @@ the loading screen («Aplicando tu decisión», Applying your decision) until **
 changes** (it started, it moved to another approval; an event arriving is not enough: "resumed the session" is
 recorded at once and the team starts seconds later. After 40 s it is removed anyway). Meanwhile nothing can be
 pressed: the Retomar button stays disabled and the server rejects a second "resume" of the same session during those
-seconds (`launchCli` in `runs-fs.ts`). The same on the session screen (`acted` and `Applying` in `RunLive.tsx`) and
-in the phone's Office. Only what changes the course of the session blocks (approve, ask for changes, resume, stop, an
+seconds (`launchCli` in `runs-fs.ts`). The same on the session screen (`acted` and `Applying` in `RunLive.tsx`). Only what changes the course of the session blocks (approve, ask for changes, resume, stop, an
 instruction that resumes): skipping a task does not, because resuming is still needed. Then:
 - **Resume:** the pause goes away and the lights turn on again, each one continues where it was (F18, «You resumed it»).
 - **Approve / Ask for changes:** F16's animations.
@@ -604,12 +605,12 @@ needed. The furniture and the people are art made in Blender (see [16 · The Off
    give, wait, look), with tests per flow (`test/flows.test.mjs`: "this event arrives → the agent does this").
 2. **Then the drawing** (`draw.ts`): colored folders, tool plate, signs, the report.
 3. **The demo** (`demo.ts`) goes through all the flows, so everything can be seen without a project.
-4. It is copied to the phone (`scripts/copy-office.mjs`) and tested on both.
+4. It is tested in the panel (it used to be copied to the phone too; the game is no longer in the app).
 5. In parts, in this order (each part can be seen and adjusted before the next):
    - **Part 1 ✅ done:** F5, F7, F8, F14 (a task's cycle: take, pass, send back, finish) + whiteboard. F5's
      integration part was left for later (F13, part 5). «Vuelta N» shows the round number, without "de 3" (of 3): the
      real cap depends on the team (`max_attempts_per_task`) and the office does not invent it.
-   - **Parts 2 to 5 ✅ done** (FA, FR, F0 to F21), in the panel and on the phone.
+   - **Parts 2 to 5 ✅ done** (FA, FR, F0 to F21).
 
 **What ended up different from what is written above (so you know when testing):**
 - F6 / F11: the plate shows the tool's **name** with its color (not a logo: the logos are not in the game's art); the
@@ -634,7 +635,8 @@ needed. The furniture and the people are art made in Blender (see [16 · The Off
 ## 7. What was added to the game after the design
 
 Everything comes from what already happens in the session (rule 1): none of this invents data. What is drawn in the
-scene comes with the engine and works the same on the phone; what is a window has its version for each one.
+scene comes with the engine. The "On the phone" column of the tables is from when the game was in the app: it does not
+apply today.
 
 ### Touching the scene's things (windows)
 

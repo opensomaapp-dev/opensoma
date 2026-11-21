@@ -1,16 +1,48 @@
 import { pcStatus, request, teamTitle } from './api';
 import type { ProjectOverview } from './dashboard';
-import { buildLevels, pickProject, type FloorSource, type Level } from './floors';
+import type { FloorSource, Level } from './floors';
 import type { Link } from './link';
-import { hueRgb, officeHues, type VosLook } from '../office/game/building';
+
+/** El tono de una oficina y lo que dice su cartel (su equipo por defecto, o el nombre de su PC). */
+export type VosLook = { hue: number | null; label?: string | null };
+
+// Estas tres cosas son las mismas que en las PCs (`panel/src/lib/office/building.ts`): si cambian allá, cambian acá,
+// o el celular le pone a cada oficina otro color que su PC.
+/** Los tonos que se reparten entre las oficinas de un proyecto (el primero es el azul de siempre). */
+const OFFICE_HUES = [218, 0, 135, 280, 42, 175, 322, 20];
+
+/** Qué tono le toca a cada oficina, por su nombre (el de su PC): sale del nombre, así cada PC y el celular llegan al mismo. */
+export function officeHues(names: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const used = new Set<number>();
+  const n = OFFICE_HUES.length;
+  for (const name of [...new Set(names)].sort()) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    let k = h % n;
+    if (used.size < n) while (used.has(k)) k = (k + 1) % n;
+    used.add(k);
+    out.set(name, OFFICE_HUES[k]);
+  }
+  return out;
+}
+
+/** El color de un tono, como `r, g, b` suelto (para armar un `rgb(…)`). */
+export function hueRgb(hue: number): string {
+  const c = 0.72;
+  const l = 0.62;
+  const k = (1 - Math.abs(2 * l - 1)) * c;
+  const x = k * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = l - k / 2;
+  const [r, g, b] = hue < 60 ? [k, x, 0] : hue < 120 ? [x, k, 0] : hue < 180 ? [0, k, x] : hue < 240 ? [0, x, k] : hue < 300 ? [x, 0, k] : [k, 0, x];
+  return [r, g, b].map((v) => Math.round((v + m) * 255)).join(', ');
+}
 
 /**
- * **El color de cada oficina** en el celular. Con el proyecto en dos o más PCs, cada una tiene su color: el traje de
- * su Vos (en su oficina y en el edificio), su cartel y su punto en Pisos. Sale del nombre de cada PC (`officeHues`,
- * del juego), así es el mismo color acá y en las PCs. Es la versión del celular de `panel/src/lib/floor-names.ts`.
+ * **El color de cada oficina** en el celular. Con el proyecto en dos o más PCs, cada una tiene su color: su punto en
+ * Pisos y su círculo en Meet. Sale del nombre de cada PC (`officeHues`), así es el mismo color acá y en las PCs. Es la versión del celular de `panel/src/lib/floor-names.ts`.
  *
- * Pisos ya lee todas las PCs y lo anota (`rememberOfficeLooks`); la Oficina, si se abre sin haber pasado por Pisos,
- * las lee una vez (`loadFloorSources`).
+ * Pisos y Meet leen todas las PCs y lo anotan (`rememberOfficeLooks`).
  */
 const looks = new Map<string, VosLook>();
 
@@ -57,11 +89,4 @@ export function officeLook(pc: string | null | undefined): VosLook | null {
 export function officeColor(pc: string | null | undefined): string | null {
   const hue = officeLook(pc)?.hue ?? null;
   return hue === null ? null : `rgb(${hueRgb(hue)})`;
-}
-
-/** Lee las PCs y anota el Vos de cada oficina del proyecto que se mira (para la Oficina, si Pisos no lo hizo antes). */
-export async function loadOfficeLooks(links: Link[], activePc: string, projectId: string | null): Promise<void> {
-  const sources = await loadFloorSources(links);
-  const mine = pickProject(sources.find((s) => s.pc === activePc)?.items ?? null, projectId);
-  rememberOfficeLooks(buildLevels(activePc, mine, sources, []));
 }

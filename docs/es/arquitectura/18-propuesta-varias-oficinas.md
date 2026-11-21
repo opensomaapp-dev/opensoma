@@ -122,7 +122,7 @@ Solo lectura: no cambia nada de seguridad.
 >
 > **Hecho después: el edificio del juego.** La Oficina, con el proyecto en dos o más PCs, arranca en un edificio hecho
 > con el arte del juego: una oficina por PC (dos por piso), con su equipo adentro, y los frentes del tablero como
-> cubos en la vereda de la planta baja, que se lanzan desde ahí. Está también en la pantalla Pisos del celular.
+> cubos en la vereda de la planta baja, que se lanzan desde ahí. (Estuvo también en la pantalla Pisos del celular; después el juego se sacó de la app.)
 > Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
 >
 > **Hecho: en el celular.** La pantalla **Pisos** de la app (`mobile/app/src/app/floors.tsx`, con la cuenta en
@@ -510,7 +510,8 @@ permiso no puede.
 >     responde, se deja en espera, se retira y se prende o apaga «contesta sola»; y en la **consulta del agente**
 >     (`question-card.tsx`) hay un botón «Pedírselo a otra oficina» que arma el pedido atado a esa consulta. Es lo
 >     único del tablero que el celular puede cambiar (`REQUEST_OPS` en la lista cerrada `allowed()`, con su prueba).
->     El edificio del celular muestra la entrega cruzando de piso, igual que la PC.
+>     Después se sumó **Meet** (`mobile/app/src/app/meet/`): una conversación con el Vos de cada oficina, armada con
+>     estos mismos pedidos.
 >   - **Los avisos, aunque nadie mire la pantalla** (`desktop/lib/board-watch.cjs`, `watchBoard` en `main.cjs`):
 >     cada minuto opensoma le pide el tablero al panel del proyecto abierto. Con eso el panel entrega las respuestas
 >     que llegaron y contesta solo lo que puede, y lo nuevo se avisa en la PC y en el celular: otra oficina le pide

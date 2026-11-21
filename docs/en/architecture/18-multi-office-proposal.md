@@ -123,7 +123,7 @@ Read-only: no security change.
 >
 > **Done later: the game's building.** The Office, with the project on two or more PCs, starts in a building made with
 > the game's art: one office per PC (two per floor), with its team inside, and the board's fronts as cubes on the
-> ground-floor pavement, launched from there. It is also on the phone's Pisos screen. Detail:
+> ground-floor pavement, launched from there. (It was also on the phone's Pisos screen; later the game was removed from the app.) Detail:
 > [16 · The Office](16-office.md), "The building".
 >
 > **Done: on the phone.** The app's **Pisos** screen (`mobile/app/src/app/floors.tsx`, with the math in
@@ -528,7 +528,8 @@ without permission cannot.
 >     ask, answer, put on hold, withdraw and turn "answers by itself" on or off; and on the **agent's question**
 >     (`question-card.tsx`) there is a "Pedírselo a otra oficina" button that creates the request tied to that
 >     question. It is the only thing on the board the phone can change (`REQUEST_OPS` in the `allowed()` closed
->     list, with its test). The phone's building shows the delivery crossing floors, like the PC.
+>     list, with its test). Later **Meet** was added (`mobile/app/src/app/meet/`): a
+>     conversation with each office's You, built from these same requests.
 >   - **Notifications, even when nobody is watching the screen** (`desktop/lib/board-watch.cjs`, `watchBoard` in
 >     `main.cjs`): every minute opensoma asks the open project's panel for the board. With that the panel delivers
 >     the answers that arrived and answers by itself what it can, and what is new is notified on the PC and on the

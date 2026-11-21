@@ -42,10 +42,10 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   `projects-overview.mjs`), el consumo (`GET /api/observability` solo con `pagina`) y las herramientas; actuar
   sobre sesiones (aprobar, pedir cambios, retomar, detener, nueva orden y destrabarla: indicación, saltear una tarea,
   otra herramienta para un rol); el chat con un agente de una sesión (el de la
-  Oficina: `GET`/`POST /api/runs/<id>/chat` y `/chat/<chat>` solo con `send` o `retry`, sin borrar); y las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`: su herramienta, sus skills y sus integraciones, sin claves; solo leerlas). **No** se permite Revisor/editor, archivos,
+  Oficina de la PC: `GET`/`POST /api/runs/<id>/chat` y `/chat/<chat>` solo con `send` o `retry`, sin borrar); y las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`: su herramienta, sus skills y sus integraciones, sin claves; solo leerlas). **No** se permite Revisor/editor, archivos,
   claves ni terminales. Adjuntos solo achicados (`?ancho=N`). También: la lista de proyectos y crear uno nuevo
   (`GET`/`POST /api/mobile/projects`, solo el nombre); ver el tablero del proyecto (`GET /api/shared-board`) y,
-  de él, cambiar **solo los pedidos entre oficinas** (`POST` con `op` `ask`, `hold`, `answer`, `cancel` o `auto`: los
+  de él, cambiar **solo los pedidos entre oficinas** (`POST` con `op` `ask`, `hold`, `answer`, `cancel`, `say` o `auto`: los
   frentes siguen siendo de la PC), y cambiarle la herramienta a un agente de una sesión (`action: "role"`, desde su ficha); ver las integraciones y los flujos (`GET /api/tools`, `/api/tools/flows`); subir un adjunto de un chat en
   partes (`POST /api/attachments`); eliminar una sesión (sin borrar su rama: `?rama=` se rechaza) y eliminar un chat con
   una herramienta. No se puede: buscar ni traer sesiones de otras PCs (`/api/runs/published`) ni lanzar una sesión
@@ -77,8 +77,9 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente). Y cada oficina
   del proyecto tiene **su color** (el traje y el cartel de su Vos en el juego, y un punto en Pisos): sale del nombre
   de la PC, así es el mismo en las PCs y en el celular (`lib/office-colors.ts` en la app; ver
-  [16 · La Oficina](16-oficina.md)). En el celular la Oficina es la misma que en la PC (de día, con personas): cómo está vestido cada agente se **lee** de la PC
-  (`GET /api/office/looks`, en la lista cerrada; vestirlos, solo en la PC).
+  [16 · La Oficina](16-oficina.md)). En el celular ese color es el punto de
+  cada oficina en Pisos y su círculo en Meet; el juego no está en la app (`GET /api/office/looks` sigue en la lista
+  cerrada, pero la app ya no lo pide).
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado
@@ -131,11 +132,11 @@ src/app/consumption/   consumo de IA del proyecto o de una sesión (parámetros 
                        Observabilidad en la PC, en cuatro pestañas (sus partes: components/consumption-sections.tsx)
 src/app/tools.tsx      herramientas soportadas e instaladas, con logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
-src/app/office.tsx     la Oficina (el equipo como personas en una oficina), apaisada y a pantalla completa: ver abajo
-src/app/building.tsx   el edificio del proyecto (una oficina por PC), también apaisado y a pantalla completa
-src/lib/use-building.ts  el proyecto en todas las PCs, listo para mostrar (lo usan Pisos y el edificio)
-src/office/           su escena (componente DOM), ventanas, chat y game/ (copiado del panel)
-src/components/task-detail.tsx  el detalle de una tarea (lo usan task/ y el pizarrón de la Oficina)
+src/app/meet/          Meet: index (lo que te necesitan y las otras oficinas del proyecto) y [office] (la
+                       conversación con el Vos de una oficina): ver abajo
+src/lib/meet.ts        los pedidos del tablero del proyecto, vueltos una conversación por oficina
+src/lib/use-floors.ts  el proyecto en todas las PCs, listo para mostrar (lo usan Pisos y Meet)
+src/components/task-detail.tsx  el detalle de una tarea (lo usa task/)
 src/components/charts.tsx  gráficos hechos con Views (sin librería de SVG)
 src/lib/api.ts         pedidos al puente (siempre /celular/pedido con la ruta del panel)
 src/lib/dashboard.ts   cuentas del inicio (por herramienta, por proyecto, por día)
@@ -155,59 +156,32 @@ registra el token de avisos en todas. opensoma manda en cada aviso `datos.pc` (s
 empieza con el nombre de la PC: al tocarlo, la app pasa a esa PC (`switchPc`) antes de abrir la corrida. Vincular de
 nuevo una PC que ya estaba reemplaza su token y borra el viejo en el puente. Desvincular borra solo esa PC.
 
-**La Oficina en el celular:** el mismo juego del panel (`panel/src/lib/office/`, ver [16 · La Oficina](16-oficina.md)). El motor, el dibujo, el
-arte y la lectura de la sesión (`source.ts`) se **copian** a `src/office/game/` con `scripts/copy-office.mjs`
-(correrlo cuando cambie la Oficina del panel o su arte): la app se arma sola, sin importar de otra carpeta. La escena
-(`src/office/scene.tsx`) es un **componente DOM de Expo** (`'use dom'`): corre en su propio WebView y dibuja con el
-mismo Canvas 2D, así se ve igual que en la PC; en la web de Expo se muestra en la página. No tiene red propia: la
-pantalla le pasa `read` (lee la sesión por el puente, cada 4 s en vivo), el consumo (`/api/observability`, primera
-página) y con quién chateás; la escena le devuelve, siempre en JSON, una foto del mundo para las ventanas
-(`OfficeSnap`, en `src/office/types.ts`, a lo sumo dos veces por segundo), lo que se tocó y el retrato de cada agente
-y de Vos como PNG (`avatarsOf`: la persona, vestida como en esa oficina). Con un equipo grande usa la misma cámara del panel
-(`game/camera.ts`, con el umbral `LEGIBLE_MOVIL`: el tamaño con el que se ve un equipo de 12 en el teléfono
-apaisado): un dedo arrastra (`panBy`), dos pellizcan (`zoomAt` alrededor del punto medio), y el minimapa, «Seguir la
-acción» y los avisos al borde son HTML dentro del componente DOM, ubicados con `pad` (lo que tapan la barra y los
-bordes del teléfono). «Ver en la oficina» de la ficha manda `locate` y la escena llama a `focusOn`. La foto (`OfficeSnap.zones`) lleva las
-tareas de cada zona (`zoneTasks`): tocar el tablero de una zona (en la pared) da `{ kind: 'board', zone }` y el pizarrón se abre con solo esas. Las ventanas (pizarrón, ficha del agente,
-observabilidad, puerta, rack, la sesión y el diario) y el chat son nativas, con el estilo de
-`src/office/holo.tsx` (paneles claros, con los colores del juego, no los de `theme.ts`). La pantalla va apaisada (`orientation:
-'landscape'` en su `Stack.Screen`; el resto de la app queda vertical con `orientation: 'portrait'`, y `app.json` deja
-las dos) y los `Modal` de encima declaran `supportedOrientations` (si no, iOS gira la pantalla al abrirlos). El chat es
-el de la sesión (`/api/runs/<id>/chat`): opensoma lo deja leer, empezar, mandar y reintentar, nada más. Al entrar se
-pone en el estado de la sesión, como la del panel; sin ninguna en marcha muestra «Nueva sesión» (el formulario de la
-pestaña Nueva, `components/new-run-form.tsx`) y, frenada o esperándote, la barra y la ventana de **Cómo seguir**
-(`src/office/next-steps.tsx`: aprobar o pedir cambios, consultas con `QuestionCard`, retomar, detener y el
-diagnóstico de `?view=recovery` con indicación, saltear y otra herramienta: opensoma permite `guide`, `skip` y `role`
-desde el celular). La consola (`src/office/console.tsx`) lee los eventos de la sesión de a poco (`?since=N`, cada 4 s) y los muestra con `describe`, como la pantalla de la sesión, más las consultas entre agentes y las devoluciones.
-Tocar un agente abre su **terminal** (`src/office/terminal.tsx`): un panel de vidrio al costado, del lado contrario al
-agente (la escena manda con lo tocado dónde fue, `onHit(hit, x)`), con las últimas líneas de `Actor.term` que viajan en
-la foto (`actors[].term`, hasta 40); desde ella se abre la ficha. En la PC pueden ser tres y siguen al agente; en el
-celular, una y fija (la foto llega dos veces por segundo, no alcanza para seguirlo). Cuando la sesión termina bien, la
-foto trae `level` (`levelResult`, calculado en la escena) y aparece la **pantalla de fin de nivel**
-(`src/office/level-complete.tsx`) si la viste terminar; después, con «Resultado». Lo que se dibuja en la escena (luces de
-ambiente, panel de consumo, tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones) llega solo con
-`game/`, con el arte de la sala (`game/people.ts`, `game/art/atlas-clara.ts`).
+**Meet (hablar con las oficinas desde el celular):** con el proyecto en dos o más PCs, desde el celular se habla con
+el **Vos** de cada oficina: para preguntarle cómo viene y para responder lo que necesite cuando no estás en la PC. Se
+entra desde **Inicio** (la tarjeta **Meet**), desde **Más** y desde **Pisos** («Meet: hablar con las oficinas»). Son
+dos pantallas:
 
-**El edificio del proyecto en el celular** (`src/app/building.tsx`, a pantalla completa y con el celular de costado;
-se entra desde **Inicio** y desde **Pisos**, con «Entrar al edificio»): con el proyecto en dos o más de las PCs
-vinculadas, es el edificio del juego (`src/office/building.tsx`, otro componente DOM). Tocar una oficina entra a esa
-oficina (si es de otra PC, primero pasa a mirarla). Antes iba en un recuadro dentro de Pisos: quedaba chico y, adentro
-de una pantalla que se desplaza, arrastrarlo movía la pantalla y no el edificio. Mientras su visor carga se ve la
-pantalla de carga del juego (`onReady`), no un recuadro en blanco. Su lógica,
-su dibujo y su arte también se copian del panel (`building.ts`, `building-draw.ts`, `art/building-atlas-clara.ts`). Las
-oficinas y los frentes se arman del lado nativo (`src/lib/use-building.ts`, lo mismo que usa Pisos) con el resumen de
-cada PC, por el puente, y el tablero del proyecto, y cruzan en JSON; de vuelta llega lo que se tocó. No pide nada nuevo a la PC: no hubo que
-sumar rutas a la lista cerrada. Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
+- `src/app/meet/index.tsx`: arriba, **Te necesitan** (las consultas de tus agentes que siguen sin responder, que llevan
+  a la pestaña Consultas, y lo que otra oficina te pidió y sigue sin respuesta); abajo, las otras oficinas del proyecto
+  (una por PC que lo tiene), cada una con su color, su estado y lo último que se dijo. Tocar una abre su conversación.
+- `src/app/meet/[office].tsx`: la conversación con el Vos de esa oficina, en globos de chat: todo lo que se dijo
+  (pedidos, mensajes y respuestas; la que la oficina dio sola lo dice), un campo de texto y preguntas de un toque
+  («¿Cómo vienen?», «¿Llegan con la fecha?», «¿En qué está cada frente?»).
 
-**Lo que la Oficina del celular tiene igual que la del panel** (además del juego, que es el mismo código): el **mazo de
-cartas** de cada agente en su ficha y los **logros** al terminar (`src/office/cards.tsx`; las cartas las pide cada 15 s a
-`GET /api/runs/<id>/cards` y los logros salen de la foto del mundo, `OfficeSnap.achievements`), y el **chat como parte
-del juego** (`src/office/chat.tsx`): mientras el agente responde se ve lo que va haciendo y cuánto lleva (la actividad
-posterior a tu mensaje, con `tidyActivity`), hay **pedidos rápidos** arriba de donde escribís, y la pantalla le pasa a la
-escena (`chatSay`) lo que va haciendo y lo que respondió, para que su agente lo diga (`chatDoing`, `setChatting(…,
-answer)`). Con el chat minimizado, la respuesta aparece en un globo **sobre su pastilla** con «Ver completo» (en el
-panel el globo va sobre el agente: en el celular la escena es un componente aparte y la pastilla es nativa). Los puestos
-(el escritorio con sus monitores, la videollamada entre agentes) y todo el arte vienen con el juego copiado.
+Qué hace **Enviar** depende de cómo está la charla: si esa oficina te pidió algo y sigue sin respuesta, lo que mandás
+es la **respuesta** (`op: "answer"`); si tenés algo abierto con ella, es un **mensaje** más (`say`); si no, es una
+**pregunta nueva** (`ask`), que el Vos de esa oficina contesta solo si ya lo sabe (cómo viene, por el tablero) o queda
+para la persona de esa PC. Lo que pediste también se puede retirar (`cancel`).
+
+La conversación no se guarda aparte: sale de los pedidos entre oficinas del tablero del proyecto. `src/lib/meet.ts`
+son funciones puras que los pasan a una conversación por oficina (`otherOffices`, `threadWith`, `meetLines`,
+`waitingForMe`, `openWith`, `lastLine`), y `src/lib/use-floors.ts` lee el proyecto en todas las PCs vinculadas (los
+pisos y el tablero; lo usan Pisos y Meet, para que digan lo mismo). El celular actúa en nombre de la PC que está
+mirando. Usa las rutas de siempre (`GET`/`POST /api/shared-board`, `GET /api/questions`): no hubo que sumar nada a la
+lista cerrada.
+
+**El juego no está en el celular:** la Oficina y el edificio se sacaron de la app (con su copia del juego del panel);
+el juego está solo en el panel, o sea en la PC ([16 · La Oficina](16-oficina.md)).
 
 **Armar el APK (EAS):** EAS sube el repo desde la raíz de git y solo lee el `.easignore` de la raíz: ese archivo
 deja pasar solo `mobile/app` (sin `node_modules`, `.expo`, `android`, `ios`) e incluye `google-services.json` (~1 MB

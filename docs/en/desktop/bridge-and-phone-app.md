@@ -30,7 +30,7 @@ Everything is done in PowerShell, on **a single PC** (the one with the repositor
 |-------|------|------------------|----------------------------|
 | 1 | **The bridge** | Deployed on Cloudflare, a single one for all PCs and phones | When the code in `mobile\bridge` changes |
 | 2 | **The opensoma installer** | An `.exe` (or `.deb` / `.AppImage`) installed on each PC | When the engine, the panel or `desktop` changes |
-| 3 | **The app's APK** | An Expo link to install it on each phone | When `mobile\app` or the Office changes |
+| 3 | **The app's APK** | An Expo link to install it on each phone | When `mobile\app` changes |
 
 **The bridge first.** The new opensoma and app ask it for things an old bridge does not know (for example
 end-to-end encryption, the organization or the notices that the board changed): with the bridge not updated, those
@@ -218,25 +218,15 @@ It is built on Expo's servers (EAS), in 10 to 20 minutes. Android Studio is not 
 
 ### 6.1 Before building
 
-1. **Copy the Office** (the game is the same as opensoma's and is copied into the app):
+1. **Check that `google-services.json` is there** in `mobile\app` (section 2). Without that file the build fails.
 
-   ```powershell
-   cd D:\Workspaces\opensoma\mobile\app
-   ```
-
-   ```powershell
-   node scripts/copy-office.mjs
-   ```
-
-2. **Check that `google-services.json` is there** in `mobile\app` (section 2). Without that file the build fails.
-
-3. **Check the types:**
+2. **Check the types**, from `mobile\app`:
 
    ```powershell
    npx tsc --noEmit
    ```
 
-4. **Bump the version**, if it is a new version: `expo.version` in `mobile\app\app.json`.
+3. **Bump the version**, if it is a new version: `expo.version` in `mobile\app\app.json`.
 
 EAS uploads what is **in the folder** (not what is in git), but it needs the repository to be a git one, and it only
 lets `mobile\app` through (the root `.easignore`). You do not need to commit or push to build.
@@ -306,5 +296,4 @@ Push notifications also need the Firebase key loaded in Expo (only once):
 | The phone says it cannot request unencrypted, or that the key changed | Unlink that PC in the app and link it again with the QR |
 | The APK build fails with something about `google-services.json` | The file is not in `mobile\app` (section 2) |
 | The build fails with `Entity not authorized` or asks to create another project | You logged in to Expo with another account: `npx eas-cli@latest whoami` |
-| The phone's Office looks old | `node scripts/copy-office.mjs` was missing before building (6.1) |
 | The APK does not install over the previous one | It was built with another signature (another Expo account): uninstall the previous one and link again |

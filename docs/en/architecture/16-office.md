@@ -8,8 +8,7 @@ and comes back), the rack and the verification's drone, the usage, progress and 
 one card per task, the kitchen where the team rests and the celebration at the end. The room grows with the team and, with a large team, it is laid out by
 zones with a camera that follows the action. The layout is decided **when the session starts**, from the team, and does not change afterwards (`OfficeWorld.layout`): if parallel copies show up in the middle, the room stays the same — same columns, same width, board and door in place — and the new workstation takes the next spot (before, past 12 workstations the whole office was rebuilt by zones in front of whoever was watching).
 
-How the person sees it: [guide · Screens](../guide/12-screens.md#the-office) and, on the phone,
-[guide · The app](../guide/09-mobile-app.md). How each thing that happens in a session looks:
+How the person sees it: [guide · Screens](../guide/12-screens.md#the-office). How each thing that happens in a session looks:
 [`office/FLOWS.md`](office/FLOWS.md). The design for large teams (zones, camera, minimap):
 [`office/BIG-MAP.md`](office/BIG-MAP.md).
 
@@ -27,7 +26,8 @@ How the person sees it: [guide · Screens](../guide/12-screens.md#the-office) an
   (`AppShell.tsx`), the small window that appears on its own when a session starts (`OficinaFlotante`, in
   `AppShell.tsx`) and the «Ver en la Oficina» (See in the Office) button on a session's screen (`VerEnLaOficina`, in
   `RunLive.tsx`) use it like any other screen.
-- **On the phone**: the same game (see below), with its own windows.
+- **On the phone** it is not there: the game is only on the PC. From the phone you talk to each office through **Meet**
+  (see below).
 - **Other PCs (the floors)**: with opensoma and the opensoma account signed in, the **Piso** (Floor) selector watches the
   office of another PC of the account. `useOffice(source, floor)` reads the session with `leerPiso`
   (`src/lib/floors.ts`, which asks through `window.studio.pisos`), and that PC's list of sessions, usage and projects
@@ -38,7 +38,7 @@ How the person sees it: [guide · Screens](../guide/12-screens.md#the-office) an
 ## Where each thing is
 
 **The game** — [`panel/src/lib/office/`](../../../panel/src/lib/office/). Without React or anything from the panel (not
-even `@/…`): it is copied as is to the phone.
+even `@/…`).
 
 | File | What it does |
 |---------|----------|
@@ -48,13 +48,13 @@ even `@/…`): it is copied as is to the phone.
 | `people.ts` | The people you dress and the room's art: each one's look (`Look`, `defaultLook`, `resolveLook`), how their sheet is built (`personSheet`, `recolor`) and how a person and a piece of furniture are drawn (`person`, `lightPiece`). See «The room» |
 | `camera.ts` | The camera: it zooms in and out and moves (drag, wheel, arrows), follows the action or the touched agent (`stepCam`, `interest`); the drawing, the touches and the terminals use it with `viewFor` (from `draw.ts`). The mode that follows an agent is called `"robot"` (the name from when the agents were robots) |
 | `minimap.ts` | The minimap: the room in small, a dot per agent and the frame of what is seen |
-| `source.ts` | Reads the session (live, replay or demo) and passes the events to the engine. If the session has not written its state yet (just launched), it waits and reads again (`waiting`). **Live keeps up to date**: the PC reads every 2 s and the phone every 2.5 s (through the bridge); events are animated one at a time, but if they pile up the queue speeds up (`liveDelay`) and, past 12 waiting, the oldest are applied without animating; on opening a session that was already running only the last 8 s are animated (a just-launched one, from the start: you see You come in with the order). That way another PC's office, or the same one on the phone, shows what is happening now and not a few seconds ago |
+| `source.ts` | Reads the session (live, replay or demo) and passes the events to the engine. If the session has not written its state yet (just launched), it waits and reads again (`waiting`). **Live keeps up to date**: the PC reads every 2 s; events are animated one at a time, but if they pile up the queue speeds up (`liveDelay`) and, past 12 waiting, the oldest are applied without animating; on opening a session that was already running only the last 8 s are animated (a just-launched one, from the start: you see You come in with the order). That way another PC's office, or the same one on the phone, shows what is happening now and not a few seconds ago |
 | `stats.ts` | The session's observability (from `/api/observability`, read-only) summarized for the screens and the end of level (`levelResult`); in the demo, invented numbers |
 | `demo.ts` | The demo: an invented session to show opensoma without a project (`demoRun`, 7 agents) and another with a large team (`demoBigRun`, about 50: the camera and the minimap). The tests use it too |
 | `art/blender/oficina_clara.py` | The **furniture**, made in Blender with code (without opening its window): the desk with its three monitors, the chair, the filing cabinet, the plant, the bookshelf, the kitchen pieces, the meeting room, the vacuum and its dock, and the drone. It writes `art/blender/raw-clara/` (`<piece>.png` and `clara.json`). Usage: `blender --background --python src/lib/office/art/blender/oficina_clara.py` from `panel/` (`-- --solo escritorio,silla` for some) |
 | `art/blender/persona.py` | The **people**: the mannequin that gets dressed, one strip per dressed body and one per hairstyle, in marker colours. It writes `art/blender/raw-personas/` (not in git: it is regenerated). Usage: `blender --background --python src/lib/office/art/blender/persona.py` from `panel/` |
 | `art/blender/robot.py` | The **base parts** imported by `oficina_clara.py`, `persona.py` and `edificio.py`: the scene (the game's camera and light), the materials and the shapes (`caja`, `esfera`, `cono`, `vacio`, `texto`). It keeps that name because the first Office's robots were built there; it no longer builds any |
-| `art/light.mjs` | Builds `art/atlas-clara.ts` from what `oficina_clara.py` and `persona.py` leave: `node src/lib/office/art/light.mjs` from `panel/`. Then `node scripts/copy-office.mjs` from `mobile/app/` passes it to the phone |
+| `art/light.mjs` | Builds `art/atlas-clara.ts` from what `oficina_clara.py` and `persona.py` leave: `node src/lib/office/art/light.mjs` from `panel/`. |
 | `art/atlas-clara.ts` | Generated: the furniture (cropped, with the floor point it is placed by and, for the desk, the corners of its monitors' screens) and one sheet per dressed body and per hairstyle |
 | `test/` | The tests: engine, flows («this event arrives → the agents do this»), kitchen, people, camera, session reading, observability, what You does (`sprites.test.mjs`), office colours, achievements, the building and the game's language (`ts-ext.mjs` resolves their imports without extension) |
 
@@ -64,7 +64,7 @@ even `@/…`): it is copied as is to the phone.
 |---------|----------|
 | `OfficePage.tsx` | The **Oficina** (Office) screen: the game full screen with a bar at the top (session; live, replay or demo); what you touch, the session and the diary open in windows on top |
 | `OfficeCanvas.tsx` | The animated canvas |
-| `Loading.tsx` | The loading screen, like a game's and daytime like the scene: the team (the same people) on a light floor, a moving bar and office messages («Making the coffee…»); if the session was just launched, it says it is starting. The phone's is `mobile/app/src/office/loading.tsx`, with simple figures |
+| `Loading.tsx` | The loading screen, like a game's and daytime like the scene: the team (the same people) on a light floor, a moving bar and office messages («Making the coffee…»); if the session was just launched, it says it is starting. |
 | `NewSession.tsx` | The «Nueva sesión» (New session) screen (on its own if the project has no sessions; otherwise, with ＋ Nueva sesión): Sessions' form (`NewRunForm`), with the team resting behind |
 | `NextSteps.tsx` | The «Cómo seguir» bar and window and the final report: the same components as the session's screen |
 | `Console.tsx` | The Office's console: the live activity, the questions between agents and the send-backs (`ActivityFeed`, `ExchangesList`); it minimizes to a pill |
@@ -72,7 +72,7 @@ even `@/…`): it is copied as is to the phone.
 | `Terminal.tsx` | An agent's terminal: what it does live; it follows it while it walks. Up to three open |
 | `AgentCard.tsx` | An agent's card, with the Chat button |
 | `Cards.tsx` | An agent's deck inside its card (`Mazo`): cards for class (its role), weapon (tool and model), backup, powers (skills) and items (integrations); they flip when tapped and use the pager. The data comes from `/api/runs/<id>/cards`; in another PC's session only the weapon is shown, and in the demo the decks are made up (`demoCards`). Also the **achievement** cards with their rarity (`achievements` in `stats.ts`): first in the deck and revealed one by one at the end of the level (`Logros`) |
-| `AgentChat.tsx` | The chat with an agent (the same as the session's), with attachments; one per agent, minimizable. It is part of the game: while answering it shows what the tool is doing and for how long (the chat activity after your message, tidied with `tidyActivity`) and the agent says it in the scene (`chatDoing`); when done, the agent says how the answer starts (`setChatting(…, answer)`, `chatExcerpt`) and, with the chat minimized, the answer shows up in a bubble over the agent (`GloboRespuesta`, it follows it with `actorScreen`) with «Ver completo»; above the text box there are **quick requests** (`RAPIDOS`) sent with one tap. On the phone (`mobile/app/src/office/chat.tsx`): the live activity and the quick requests |
+| `AgentChat.tsx` | The chat with an agent (the same as the session's), with attachments; one per agent, minimizable. It is part of the game: while answering it shows what the tool is doing and for how long (the chat activity after your message, tidied with `tidyActivity`) and the agent says it in the scene (`chatDoing`); when done, the agent says how the answer starts (`setChatting(…, answer)`, `chatExcerpt`) and, with the chat minimized, the answer shows up in a bubble over the agent (`GloboRespuesta`, it follows it with `actorScreen`) with «Ver completo»; above the text box there are **quick requests** (`RAPIDOS`) sent with one tap. |
 | `Verification.tsx` | The rack's window: the running verification, how many passed and failed, and the history |
 | `ObservabilityPanel.tsx` | The detail of the wall screens: usage, tasks and quality |
 | `LevelComplete.tsx` | The end-of-level screen: it appears on its own when the session you watch finishes well; afterwards, with «Resultado» (Result) |
@@ -90,12 +90,10 @@ starts, for this browser).
 
 ## The phone
 
-The app (`mobile/app/`) has the same Office. `engine.ts`, `draw.ts`, `camera.ts`, `minimap.ts`, `sprites.ts`,
-`stats.ts`, `demo.ts`, `source.ts`, `people.ts` and `art/atlas-clara.ts`, and the building's files (`building.ts`,
-`building-draw.ts` and `art/building-atlas-clara.ts`), are copied to `mobile/app/src/office/game/` with
-`node scripts/copy-office.mjs` (from `mobile/app/`): after changing them or regenerating the art, they have to be
-copied again. That is why `lib/office/` cannot import anything from the panel. The phone's windows are its own
-(`mobile/app/src/office/`), adapted from the panel's. More in [09 · Phone and bridge](09-mobile-and-bridge.md).
+The app (`mobile/app/`) **does not have the game**: the Office and the building were removed from the phone and are
+only in the panel, that is, on the PC (nothing is copied to the app any more). From the phone you talk to each
+office's You through **Meet** (asking how it is going, answering what it needs), which is built from the same requests
+between offices on the project board. More in [09 · Phone and bridge](09-mobile-and-bridge.md).
 
 ## The building (several offices)
 
@@ -150,13 +148,9 @@ then.
 The **demo** is still there (Office → Demo → **Varias oficinas**, Several offices): nine invented offices, to show it
 without other PCs.
 
-**On the phone** there is the same building, on the **Pisos** (Floors) screen
-(`mobile/app/src/office/building.tsx`, a DOM component like the Office scene, with the logic, the drawing and the art
-copied from the panel). It appears at the top when the project is on two or more of the linked PCs: each PC is an
-office with its team, with its name written over the wing (`labels`: there is no pointer to hover with), and the
-fronts are on the pavement. Tapping an office switches to that PC (the one already being watched opens its Office) and
-tapping a front shows what it is; one finger drags and two pinch to zoom. From the phone the fronts are viewed: they
-are taken and launched from the PC.
+**On the phone** the building is not there: the **Pisos** (Floors) screen shows one floor per PC and the project
+board, and with two or more PCs it leads to **Meet**, to talk to each office. From the phone the fronts are viewed:
+they are taken and launched from the PC.
 
 Still to do: make the lift trips mean something (a session starting, a front finishing) and replace the flat building
 on the panel's Floors screen (`components/floors/Building.tsx`).
@@ -240,8 +234,7 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
 - **The default look** comes from the role's name and its place in the team (`defaultLook`): always the same, and two
   neighbours do not end up identical. **Vestir al equipo** (Dress the team, `LookEditor.tsx`) changes it: it is saved
   per role in the project (`.opensoma/oficina/aspectos.json`, `engine/src/lib/office-looks.mjs`,
-  `/api/office/looks`), so it applies to every session and both the PC and the phone see it (the phone only reads
-  it). In the demo, what you choose stays for that view only.
+  `/api/office/looks`), so it applies to every session. In the demo, what you choose stays for that view only.
 - **The art** is made in Blender, without a dark outline and with soft shadows: `art/blender/persona.py` (the
   mannequin; it renders the dressed body and, separately, each hairstyle already cut by what hides it) and
   `art/blender/oficina_clara.py` (the furniture, one unit per tile, with the floor point it is placed by and the
@@ -274,7 +267,6 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   `oficina-dia` class, which in `globals.css` carries the same colours as `:root`). The **deck cards** are light too: white, with
   their kind's colour in the top strip, in a veil coming down from it and in the border, and the lettering in that
   colour darkened (`--tinta` in `Cards.tsx`). An agent's console is the same glass, more transparent.
-  Same on the phone (`HOLO` in `mobile/app/src/office/holo.tsx`).
 - **The filing cabinet** (against the left wall, next to the bookshelf; `cabinetOf` in `engine.ts`): an office filing
   cabinet with two columns of drawers, made in Blender closed and with one drawer open (`archivador` and
   `archivador-abierto` in `oficina_clara.py`). It is where folders come from and go back to: whoever **takes a task**

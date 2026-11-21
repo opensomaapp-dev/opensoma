@@ -435,7 +435,6 @@ cómo quedan. No hace falta tener todo: lo que falte, el juego lo sigue dibujand
 - Lo de `raw/` lo procesa `art/clean.mjs` (desde `panel/`: `node src/lib/office/art/clean.mjs`):
   toma como fondo el color más repetido en todo el borde de la imagen, lo borra desde los bordes, achica cada pieza a
   su medida (`PIEZAS`) y arma `art/atlas.ts`. `estilo.png` y `robot-N-base.png` se saltean (son referencias).
-  Después, `node scripts/copy-office.mjs` en `mobile/app` lleva el atlas nuevo al celular.
 - Robots: filas sueltas `robot-N-fila-F.png` (4 cuadros), celdas de 48 × 56 guardadas al doble de resolución
   (`ESCALA = 2`); la hoja final es de 4 × 9.
 - Isométrico 2:1, frente hacia abajo a la izquierda; lo de pared va plano y el juego lo inclina.

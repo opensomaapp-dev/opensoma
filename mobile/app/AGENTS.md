@@ -52,11 +52,9 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Íconos de herramientas e integraciones:** `tool-icons.ts` y `tool-catalog.ts` se generan con
   `assets/tools/generate.mjs` de esta carpeta (`node assets/tools/generate.mjs`, desde `mobile/app`), e
   `integration-icons.ts` con `assets/integrations/generate.mjs` de la raíz del repositorio: no se editan a mano.
-- **Oficina** (`src/office/`): `game/` se copia del panel con `node scripts/copy-office.mjs` (no se edita acá: el
-  cambio va en `panel/src/lib/office/` y se vuelve a copiar): el juego, las personas y el arte de la sala (`people.ts`,
-  `art/atlas-clara.ts`). Ahí va también el **edificio** del proyecto (`building.ts`,
-  `building-draw.ts`, `art/building-atlas-clara.ts`), que dibuja `src/office/building.tsx` en la pantalla Pisos. La escena es un componente DOM (`'use dom'`):
-  todo lo que cruza entre ella y la pantalla es JSON y las funciones son asíncronas. Sus ventanas usan los colores del
-  juego (`HOLO` de `src/office/holo.tsx`), no los de `theme.ts`. Todo `Modal` que se pueda abrir desde la Oficina
-  lleva `supportedOrientations` con las apaisadas (si no, iOS gira la pantalla).
+- **Meet** (`src/app/meet/`): hablar desde el celular con el Vos de cada oficina del proyecto (preguntarle cómo viene,
+  responder lo que necesite). `index.tsx` muestra lo que te necesitan y las otras oficinas; `[office].tsx`, la
+  conversación con una. La conversación se arma con los pedidos del tablero del proyecto (`src/lib/meet.ts`, funciones
+  puras): no se guarda nada aparte. El proyecto en todas las PCs lo da `src/lib/use-floors.ts` (el mismo de Pisos). El
+  celular actúa en nombre de la PC que se mira. El juego de la Oficina no está en la app: está solo en el panel.
 - Textos en castellano rioplatense, como el panel. Arquitectura: `docs/es/arquitectura/09-celular-y-puente.md`.

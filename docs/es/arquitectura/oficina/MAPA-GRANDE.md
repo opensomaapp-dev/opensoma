@@ -2,7 +2,7 @@
 
 Análisis y propuesta. **Hechos: el paso 1** (la cámara: `camera.ts`, `minimap.ts`) **el paso 2** (las zonas: `layoutRoom`
 con `zoneKeyOf` en `engine.ts`, `drawZones` en `draw.ts`) **el paso 3** (avisos al borde: `edgeAlerts`; atajos:
-`focusOn`, desde la ficha y el pizarrón) **el paso 4** (el celular: `src/office/scene.tsx` de la app) **y el paso 5** (el pedido de arte de las zonas; el juego
+`focusOn`, desde la ficha y el pizarrón) **el paso 4** (el celular; después el juego se sacó de la app y quedó solo en la PC) **y el paso 5** (el pedido de arte de las zonas; el juego
 usa las imágenes cuando estén). Para verlo: Demo → Equipo grande. Cómo mostrar un equipo de muchos agentes (30, 50 o más) sin que la
 oficina se achique hasta no verse nada.
 
@@ -92,7 +92,7 @@ menos), no cambia nada: se ve entera y la cámara no se mueve.
 | `OfficeCanvas.tsx` | Toques y movimiento del mouse | Además: arrastrar para mover, rueda o pellizco para el zoom, distinguir arrastre de toque |
 | Nuevo: minimapa | — | Un lienzo chico aparte (o dibujado en una esquina) con la sala en escala |
 | Nuevo: «seguir la acción» | — | Elige el punto de interés con lo que ya tiene el mundo (`gate`, `questions`, `trouble`, pases, el rack) |
-| Celular (`mobile/app/src/office/`) | El mismo motor copiado | Lo mismo con deslizar y pellizcar |
+| Celular | El mismo motor copiado | Lo mismo con deslizar y pellizcar (se hizo; después el juego se sacó de la app) |
 
 El motor casi no cambia: la simulación de todos los agentes ya corre siempre. Lo nuevo es sobre todo **cómo se arma
 la sala** y **cómo se mira**.
@@ -106,7 +106,7 @@ la sala** y **cómo se mira**.
 3. ✅ **Las flechas del borde** y los saltos desde el pizarrón y la ficha. Falta el salto desde la consola: su fila es
    un botón entero del componente compartido con Sesiones (`ActivityFeed`), y no admite otro botón adentro.
 4. ✅ **El celular**: deslizar y pellizcar (umbral `LEGIBLE_MOVIL`), minimapa, avisos al borde y «Ver en la oficina» en
-   la ficha.
+   la ficha. Después el juego se sacó del celular: hoy está solo en la PC.
 5. ✅ **El arte de las zonas**, con código: el piso de cada zona es una cuadrícula de su color con lucecitas en los
    cruces, el pasillo de adelante de cada zona es más oscuro, con el borde de su color, y cada zona tiene su tablero colgado en la pared izquierda, a
    la altura de la zona (sin cartel con el nombre, con el marco de su color). Antes fue un tótem en la punta del

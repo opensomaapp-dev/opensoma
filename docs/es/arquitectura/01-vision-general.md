@@ -42,7 +42,7 @@ CLI para la persona ni versión web.
 | Ejecutor interno | `engine/bin/opensoma.mjs`, `engine/src/runner/` | Node | Lo que tiene que correr en un proceso aparte: las sesiones (siguen aunque se cierre opensoma), el arquitecto, preparar un proyecto y los servidores MCP que usan los agentes. No es para la persona |
 | Panel | `panel/` | Next.js 16 (App Router), React, Tailwind | Toda la interfaz: sesiones, tareas, editor, chat, Oficina, observabilidad, configuración. Corre dentro de opensoma |
 | opensoma | `desktop/` | Electron (CommonJS `.cjs`) | La app de escritorio: abre proyectos, levanta el panel, terminales, dictado, conexión con el celular y con las otras PCs |
-| App del celular | `mobile/app/` | Expo / React Native | Ver sesiones (y la Oficina), aprobar, responder, chatear con un agente, dar órdenes |
+| App del celular | `mobile/app/` | Expo / React Native | Ver sesiones, aprobar, responder, chatear con un agente, hablar con las otras oficinas del proyecto (Meet), dar órdenes |
 | Puente | `mobile/bridge/` | Cloudflare Worker + Durable Objects | Conecta el celular y las otras PCs de la cuenta con opensoma, sin abrir puertos |
 | Pack del framework | `engine/pack/` | Markdown | Plantillas que se copian a cada proyecto al prepararlo (los agentes, skills y reglas llegan con los packs) |
 | Pruebas | `engine/test/`, `desktop/test/`, `panel/src/lib/office/test/`, `mobile/bridge/test/` | `node:test` | Del motor, de opensoma, de la Oficina y del puente |

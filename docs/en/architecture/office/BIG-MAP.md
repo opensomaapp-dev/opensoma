@@ -2,7 +2,7 @@
 
 Analysis and proposal. **Done: step 1** (the camera: `camera.ts`, `minimap.ts`), **step 2** (the zones: `layoutRoom`
 with `zoneKeyOf` in `engine.ts`, `drawZones` in `draw.ts`), **step 3** (edge notices: `edgeAlerts`; shortcuts:
-`focusOn`, from the card and the whiteboard), **step 4** (the phone: the app's `src/office/scene.tsx`) **and step 5**
+`focusOn`, from the card and the whiteboard), **step 4** (the phone; later the game was removed from the app and stayed only on the PC) **and step 5**
 (the zones' art request; the game uses the images when they exist). To see it: Demo → Equipo grande (Large team). How
 to show a team of many agents (30, 50 or more) without the office shrinking until nothing can be seen.
 
@@ -95,7 +95,7 @@ fewer), nothing changes: it is seen whole and the camera does not move.
 | `OfficeCanvas.tsx` | Touches and mouse movement | Also: drag to move, wheel or pinch for the zoom, tell a drag from a touch |
 | New: minimap | — | A small separate canvas (or drawn in a corner) with the room to scale |
 | New: «follow the action» | — | Chooses the point of interest with what the world already has (`gate`, `questions`, `trouble`, hand-offs, the rack) |
-| Phone (`mobile/app/src/office/`) | The same engine copied | The same with swiping and pinching |
+| Phone | The same engine copied | The same with swiping and pinching (it was done; later the game was removed from the app) |
 
 The engine barely changes: the simulation of all the agents already always runs. What is new is mostly **how the room
 is laid out** and **how it is watched**.
@@ -110,7 +110,7 @@ is laid out** and **how it is watched**.
    is a whole button of the component shared with Sessions (`ActivityFeed`), and it does not allow another button
    inside.
 4. ✅ **The phone**: swipe and pinch (threshold `LEGIBLE_MOVIL`), minimap, edge notices and «Ver en la oficina» (See in
-   the office) on the card.
+   the office) on the card. Later the game was removed from the phone: today it is only on the PC.
 5. ✅ **The zones' art**, with code: each zone's floor is a grid of its color with little lights at the crossings, the
    front aisle of each zone is darker, with the border in its color, and each zone has its board hanging on the left wall, at the zone's height (without
    a sign with the name, with the frame in its color). Before it was a totem at the tip of the aisle, standing and then

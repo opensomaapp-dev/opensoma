@@ -709,7 +709,6 @@ opensoma/
 │       │                               extra.puente (the default bridge)
 │       ├── eas.json                    profiles to build the APK (preview) and the store version
 │       ├── README.md                   how to test and install it
-│       ├── scripts/                    copy-office.mjs (copies the Office); the icons are written by assets/brand/generate.mjs
 │       └── src/
 │           ├── app/                    screens (each file is an Expo Router route)
 │           │   ├── _layout.tsx         root: session, notices from all the PCs (tapping one switches to that PC),
@@ -724,7 +723,7 @@ opensoma/
 │           │   ├── sessions.tsx        a project's sessions
 │           │   ├── run/[id].tsx        a live session: approve, questions, tasks, activity, report
 │           │   ├── run/agent.tsx       what one of the session's agents did
-│           │   ├── office.tsx          the Office (the same game as opensoma's, in src/office/)
+│           │   ├── meet/               Meet: the project's other offices (index.tsx) and the conversation with one office's You ([office].tsx)
 │           │   ├── floors.tsx          the floors: the other PCs of the account and of the organization
 │           │   ├── consumption/index.tsx   AI usage of the project or of a session
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
@@ -742,7 +741,6 @@ opensoma/
 │           │   ├── events.ts           a session's activity in simple words
 │           │   ├── attachments.tsx, voice.tsx    attachments and dictation for the chats
 │           │   └── proposal-status.ts  states of an architect proposal
-│           ├── office/                 the Office: the game copied from the panel (game/) and its windows
 │           ├── constants/              theme.ts (colors), tool-catalog.ts, tool-icons.ts, integration-icons.ts
 │           └── lib/
 │               ├── account.ts          account: ask for a code, sign in, list PCs, link, sign out
@@ -750,6 +748,7 @@ opensoma/
 │               ├── api.ts              requests to the panel through the bridge
 │               ├── e2e.ts              end-to-end encryption (same format as desktop/lib/e2e.cjs)
 │               ├── attachments.ts, floors.ts  chat attachments; the floors (other PCs)
+│               ├── meet.ts, use-floors.ts  the conversation with each office; the project on every PC (Pisos and Meet)
 │               ├── session.tsx         the linked PCs, which one is watched and the project chosen in each
 │               ├── push.ts             register the push notices and send the token to each PC's bridge
 │               ├── expo-go.ts          detects Expo Go (notifications are not loaded there)

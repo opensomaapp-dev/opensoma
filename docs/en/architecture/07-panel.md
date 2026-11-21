@@ -81,7 +81,7 @@ Teams, Build with AI, Project) **· Configuración** (Settings). Each item has i
 
 ## The Office
 
-It is part of the panel: the game in `src/lib/office/` (without React, it is copied to the phone), its screens in
+It is part of the panel: the game in `src/lib/office/` (without React), its screens in
 `src/components/office/` and its hooks in `src/lib/hooks/` (`use-office.ts`, `office-preferences.ts`). What is in each
 file and how it is integrated: [16 · The Office](16-office.md). Here, how it works inside.
 
@@ -147,8 +147,7 @@ resting behind); `NextSteps.tsx` is FR's bar and window, with the same component
 `ResumeButton` and `StopButton`, exported from `RunLive.tsx`; `PersonQuestions` and `RecoveryPanel`, from their own
 files in `components/runs/`; when an action goes
 well, `onActed` closes the window and the page puts `Cargando` (Loading) in its `glass` version, over the blurred game,
-until `world.version` goes up with the event of what you chose or what the session waits for changes, or after 15 s;
-on the phone, the same, with the scene blurred by `blur`), and `Informe` (Report) shows the `ENTREGA.md`
+until `world.version` goes up with the event of what you chose or what the session waits for changes, or after 15 s), and `Informe` (Report) shows the `ENTREGA.md`
 (`DeliveryReport`). The session's screen has «Ver en la Oficina» (See in the Office; `VerEnLaOficina`, in
 `components/office/ViewInOffice.tsx`). While you write to it and the agent answers, the screen tells the engine
 (`setChatting`): the agent goes to its workstation and works; when the chat ends, if it was the chat that put it to
@@ -207,8 +206,7 @@ from there ([16 · The Office](16-office.md), "The building"). **Large teams**
 ([`office/BIG-MAP.md`](office/BIG-MAP.md), step 1): if the whole room does not fit on the screen with the readable zoom
 (`LEGIBLE`, screen pixels per art pixel), the Office screen's canvas creates a camera (`camera.ts`) and notes it in the
 world (`attachCam`, a `WeakMap`: it is not saved and the engine does not see it). `draw.ts`'s `viewFor` uses it in the
-drawing, in `hitOffice` and in `actorScreen` (the terminals); without a camera (small team, the small window, the
-phone) it is `viewOf`, which fits the whole room. On each frame, `stepCam` decides who is in charge and travels smoothly
+drawing, in `hitOffice` and in `actorScreen` (the terminals); without a camera (small team, the small window) it is `viewOf`, which fits the whole room. On each frame, `stepCam` decides who is in charge and travels smoothly
 towards what it looks at: «follow the action» (`interest`: your approval, a question, something stuck, You, a hand-off
 or the rack, whoever just spoke; it stays `DWELL_MS` unless something more important appears), the touched agent or
 nothing if you moved it by hand (drag, arrows; the wheel zooms in or out with limits); the mode that follows an agent
@@ -396,7 +394,7 @@ doesn't change). `src/i18n/request.ts` decides the language of each request: the
 - When the language changes, Settings saves it and tells opensoma (`window.studio?.idiomaCambiado?.()`), which rebuilds
   its menu and **restarts the panel**: what the server built when loading each module comes out in the new language.
   Without opensoma (`next dev`), the page reloads.
-- **The Office game** (`lib/office/`) cannot use `tr` because it is copied to the phone: its texts are marked with «L»
+- **The Office game** (`lib/office/`) does not use `tr` (it is code without React, with its own texts): its texts are marked with «L»
   (``L`Me pongo con ${task}` ``; `tl(text)` for one that arrives in a variable) and its English is in `EN` in
   `engine.ts`; `test/lang.test.mjs` checks that none is missing.
 - Still in Spanish: the texts the engine builds (what needs your attention, tool catalog notes, session messages).

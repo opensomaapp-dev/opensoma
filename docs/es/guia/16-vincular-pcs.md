@@ -338,10 +338,9 @@ que tomó; el que late te está esperando. La planta baja es el tablero del proy
 en curso y lo que se puede empezar. Tocá un piso para pasar a esa PC. El tablero desde el celular se mira; las tareas
 se toman y se lanzan desde la PC.
 
-Si el proyecto está en dos o más PCs, arriba de todo aparece **el edificio del juego**, el mismo de la Oficina de la
-PC: cada PC es una oficina con su equipo adentro y su nombre encima, y en la vereda están los frentes del proyecto
-como carpetas. Tocá una oficina para pasar a esa PC (si es la que ya estás mirando, abre su Oficina) y tocá una carpeta para
-ver ese frente. Con un dedo lo movés y con dos lo acercás.
+Si el proyecto está en dos o más PCs, el botón **Meet: hablar con las oficinas** abre **Meet**: ahí le escribís al Vos
+de cada oficina para preguntarle cómo viene y respondés lo que te hayan pedido, sin estar frente a la PC (también se
+abre desde el **Inicio** y desde **Más**). El edificio del juego está solo en la Oficina de la PC.
 
 ### El cifrado
 

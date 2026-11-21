@@ -219,17 +219,6 @@ More (logs, rolling back, deleting the bridge, costs): [guide 8](../guide/08-mob
 
 The app (`mobile\app`) is made with Expo (React Native).
 
-**The phone's Office is the same as opensoma's:** the game is copied from `panel\src\lib\office`. Every time the Office
-or its art changes, copy it again before testing or building the app:
-
-```powershell
-cd D:\Workspaces\opensoma\mobile\app
-```
-
-```powershell
-node scripts/copy-office.mjs
-```
-
 ### 5.1 Test it with Expo Go (without building anything)
 
 Install **Expo Go** on the phone (Play Store). Then, on the PC, from `mobile\app`:
@@ -333,7 +322,6 @@ folder so your `~/.opensoma` is not touched.
 | All the tests | root | `npm test` |
 | Local bridge | `mobile\bridge` | `npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1` |
 | Publish the bridge | `mobile\bridge` | `npm run deploy` |
-| Copy the Office to the app | `mobile\app` | `node scripts/copy-office.mjs` |
 | The app in Expo Go | `mobile\app` | `npx expo start` |
 | The APK | `mobile\app` | `npx eas-cli@latest build --profile preview --platform android` |
 | Windows installer | `desktop` | `npm run dist` ([see](../desktop/windows-installer.md)) |

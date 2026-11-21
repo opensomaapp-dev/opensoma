@@ -220,17 +220,6 @@ Más (logs, volver atrás, borrar el puente, costos): [guía 8](../guia/08-celul
 
 La app (`mobile\app`) está hecha con Expo (React Native).
 
-**La Oficina del celular es la misma de opensoma:** el juego se copia de `panel\src\lib\office`. Cada vez que cambia la
-Oficina o su arte, volvé a copiarlo antes de probar o de armar la app:
-
-```powershell
-cd D:\Workspaces\opensoma\mobile\app
-```
-
-```powershell
-node scripts/copy-office.mjs
-```
-
 ### 5.1 Probarla con Expo Go (sin armar nada)
 
 Instalá **Expo Go** en el celular (Play Store). Después, en la PC, desde `mobile\app`:
@@ -334,7 +323,6 @@ temporal para no tocar tu `~/.opensoma`.
 | Todas las pruebas | raíz | `npm test` |
 | Puente local | `mobile\bridge` | `npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1` |
 | Publicar el puente | `mobile\bridge` | `npm run deploy` |
-| Copiar la Oficina a la app | `mobile\app` | `node scripts/copy-office.mjs` |
 | La app en Expo Go | `mobile\app` | `npx expo start` |
 | El APK | `mobile\app` | `npx eas-cli@latest build --profile preview --platform android` |
 | Instalador de Windows | `desktop` | `npm run dist` ([ver](../escritorio/instalador-windows.md)) |

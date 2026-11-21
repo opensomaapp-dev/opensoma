@@ -2,7 +2,9 @@
 
 > **Cómo se ve en la Oficina cada cosa que pasa en una sesión**, de punta a punta. Empezó como borrador para decidir
 > (las casillas **❓ Decidí** quedaron marcadas con lo que elegiste) y hoy **todo lo de este documento está hecho**, en
-> el panel y en el celular. En cada flujo, «Hoy» y «Propuesta» quedaron como se diseñaron, pero contados como se ven
+> el panel. El juego estuvo también en el celular y después se sacó de la app: donde un flujo dice «en el celular»,
+> es de cuando estaba (hoy, desde el celular, la sesión se sigue en su pantalla y con las otras oficinas se habla por
+> Meet). En cada flujo, «Hoy» y «Propuesta» quedaron como se diseñaron, pero contados como se ven
 > en la sala de hoy (la oficina de día, con personas); las diferencias con lo diseñado están en la **sección 6**. Lo
 > que se sumó al juego después del diseño (la terminal de cada agente, las luces de ambiente, el fin de nivel, el
 > panel de consumo, los tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones…) está en la
@@ -25,9 +27,9 @@
    mismo agente (`dev·2`).
 4. **Se entiende de un vistazo.** Un globito por agente a la vez (el más importante gana); lo que pasa muy rápido se
    resume. Todo queda en el **Diario** y en el historial de cada tarea.
-5. **Mismo juego en la PC y en el celular.** Todo lo de este documento vale para los dos: el motor, el dibujo y el arte
-   son los mismos (se copian al celular). Cambia solo cómo se abren las ventanas, por el tamaño de la pantalla (ver
-   la sección 7).
+5. **El juego está solo en la PC.** Se diseñó igual para la PC y el celular (el motor, el dibujo y el arte se
+   copiaban a la app); después el juego se sacó del celular, y lo que este documento dice del celular quedó como
+   historia del diseño.
 6. **Tres formas de mirar:** *En vivo* (lo que ya pasó aparece de una, sin animar, y lo nuevo se anima), *Repetir*
    (la sesión desde el principio, con su ritmo comprimido, ×1 o ×3) y *Demo* (una sesión inventada que tiene que
    pasar por **todos** los flujos de este documento, así sirve para mostrar opensoma).
@@ -133,7 +135,7 @@ de atrás hacia adelante, el equipo va a sus puestos y Vos entra por tu puerta c
 sigue en vivo.
 
 **Sesiones y Oficina, ida y vuelta:** en el detalle de la sesión del panel suma un botón **«Ver en la Oficina»** (el
-celular ya lo tiene); en la Oficina, «Ir a la sesión» lleva al detalle (como hoy).
+celular lo tenía, cuando el juego estaba en la app); en la Oficina, «Ir a la sesión» lleva al detalle (como hoy).
 
 ❓ **Decidí — si la última sesión terminó bien hace poco, al entrar:**
 - [si] A. La pantalla de «Nueva sesión» (como cualquier vez que no hay una en marcha); la terminada se ve desde «Ver una
@@ -166,7 +168,7 @@ carga («Aplicando tu decisión») hasta que **cambia lo que la sesión espera**
 alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca segundos después. A los
 40 s se saca igual). Mientras tanto no se puede tocar nada: el botón Retomar queda apagado y el servidor rechaza un
 segundo «retomar» de la misma sesión en esos segundos (`launchCli` en `runs-fs.ts`). Lo mismo en la pantalla de la
-sesión (`acted` y `Applying` en `RunLive.tsx`) y en la Oficina del celular. Solo bloquea lo que cambia la marcha de la
+sesión (`acted` y `Applying` en `RunLive.tsx`). Solo bloquea lo que cambia la marcha de la
 sesión (aprobar, pedir cambios, retomar, detener, una indicación que retoma): saltear una tarea no, porque falta
 retomar. Después:
 - **Reanudar:** se va la pausa y las luces vuelven a encenderse, cada uno sigue donde estaba (F18, «La retomaste»).
@@ -577,12 +579,12 @@ haga falta. Los muebles y las personas son arte hecho en Blender (ver [16 · La 
    esto").
 2. **Después el dibujo** (`draw.ts`): carpetas de colores, plaquita de herramienta, carteles, el informe.
 3. **La demo** (`demo.ts`) pasa por todos los flujos, así se puede ver todo sin un proyecto.
-4. Se copia al celular (`scripts/copy-office.mjs`) y se prueba en los dos.
+4. Se prueba en el panel (antes también se copiaba al celular; el juego ya no está en la app).
 5. Por partes, en este orden (cada parte se puede ver y ajustar antes de la siguiente):
    - **Parte 1 ✅ hecha:** F5, F7, F8, F14 (el ciclo de una tarea: tomar, pasar, devolver, terminar) + pizarrón.
      Queda para más adelante de F5 la parte de la integración (F13, parte 5). En «Vuelta N» se muestra el número de
      vuelta, sin "de 3": el tope real depende del equipo (`max_attempts_per_task`) y la oficina no lo inventa.
-   - **Partes 2 a 5 ✅ hechas** (FA, FR, F0 a F21), en el panel y en el celular.
+   - **Partes 2 a 5 ✅ hechas** (FA, FR, F0 a F21).
 
 **Lo que quedó distinto de lo escrito arriba (para que lo sepas al probar):**
 - F6 / F11: la plaquita muestra el **nombre** de la herramienta con su color (no un logo: los logos no están en el
@@ -605,7 +607,7 @@ haga falta. Los muebles y las personas son arte hecho en Blender (ver [16 · La 
 ## 7. Lo que se sumó al juego después del diseño
 
 Todo sale de lo que ya pasa en la sesión (regla 1): nada de esto inventa datos. Lo que se dibuja en la escena viene
-con el motor y anda igual en el celular; lo que es una ventana tiene su versión para cada uno.
+con el motor. La columna «En el celular» de las tablas es de cuando el juego estaba en la app: hoy no aplica.
 
 ### Tocar las cosas de la escena (ventanas)
 
