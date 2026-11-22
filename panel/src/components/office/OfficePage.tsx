@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call as boardCall } from "@/components/floors/SharedBoard";
+import { announceFloorNews } from "@/lib/floor-news";
 import { Shirt, ArrowLeftRight, Building2, Eye, ExternalLink, Info, NotebookText, Play, Plus, Radio, RotateCcw, StickyNote, Trophy, Users, Video } from "lucide-react";
 import { studioPisos } from "@/lib/studio";
 import { leerPiso, type PisoElegido } from "@/lib/floors";
@@ -383,8 +384,26 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world, effective, piso, callKey, callWith, callLastText]);
   // La ventanita de la llamada: se minimiza (queda la pastilla) y vuelve a abrirse sola con una llamada nueva
+  // La pantallita de inicio de una videollamada (el botón «Videollamada»)
+  const [calling2, setCalling2] = useState(false);
   const [callHidden, setCallHidden] = useState("");
   const queryClient = useQueryClient();
+  // Mientras hay una llamada (sonando, marcando o en curso) el tablero se lee seguido y sin usar lo que se recordaba:
+  // es lo que trae lo que escribe la otra oficina si su aviso no llegó. Fuera de una llamada alcanza con el aviso
+  const callLive = Boolean(callKey) || calling2;
+  useEffect(() => {
+    if (!callLive || effective === "demo" || piso) return;
+    let busy = false;
+    const id = window.setInterval(() => {
+      if (busy || document.hidden) return;
+      busy = true;
+      void boardCall(undefined, true)
+        .then((b) => queryClient.setQueryData(["pisos", "tablero"], b))
+        .catch(() => {})
+        .finally(() => (busy = false));
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [callLive, effective, piso, queryClient]);
   // (en la demo, lo que escribís en la ventanita cambia el juego: se vuelve a dibujar)
   const [, setDemoTyped] = useState(0);
 
@@ -426,8 +445,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const [diary, setDiary] = useState(false);
   // Pedirle algo a otra oficina (a la que estás mirando, o a la que elijas)
   const [asking, setAsking] = useState(false);
-  // La pantallita de inicio de una videollamada (el botón «Videollamada»)
-  const [calling2, setCalling2] = useState(false);
+
   // FR · «Cómo seguir» (aprobar, responder, destrabar, retomar) y el informe final (la mesa)
   const [help, setHelp] = useState(false);
   const [consola, setConsola] = useState(true);
@@ -897,7 +915,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
               // A la otra oficina le llega que atendiste: recién ahí empieza la llamada en su juego y puede escribirte
               if (effective !== "demo" && callReq?.id === key)
                 void boardCall({ op: "say", request: key, text: tr("Atendí la llamada."), accepted: true })
-                  .then((b) => queryClient.setQueryData(["pisos", "tablero"], b))
+                  .then((b) => (queryClient.setQueryData(["pisos", "tablero"], b), announceFloorNews("tablero")))
                   .catch(() => toast.error(tr("No se le pudo avisar a la otra oficina: escribile desde la charla.")));
             }}
             onDecline={(key) => {
@@ -906,7 +924,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
               // A la otra oficina le llega, en la charla del pedido, que no pudiste atender (su juego corta la llamada)
               if (effective !== "demo" && callReq?.id === key)
                 void boardCall({ op: "say", request: key, text: tr("Ahora no puedo atender: intentá más tarde."), busy: true })
-                  .then((b) => queryClient.setQueryData(["pisos", "tablero"], b))
+                  .then((b) => (queryClient.setQueryData(["pisos", "tablero"], b), announceFloorNews("tablero")))
                   .catch(() => toast.error(tr("No se le pudo avisar a la otra oficina: escribile desde la charla.")));
             }}
           />

@@ -1,7 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call as readSharedBoard } from "@/components/floors/SharedBoard";
+import { useFloorNews } from "@/lib/floor-news";
 import { buildingLevels, type BuildingLevel } from "@/lib/floors-building";
 import { floorsOfProject, type FloorHealth, type FloorInput, type FloorsSummary } from "@/lib/floors-project";
 import type { ProjectOverview } from "@/lib/fs/project-overview";
@@ -74,6 +75,16 @@ export function useProjectBuilding({ enabled = true }: { enabled?: boolean } = {
   const others = useQuery({ queryKey: ["pisos", "otros"], queryFn: readOtherFloors, refetchInterval: 20_000, enabled: enabled && inStudio });
   // El tablero del proyecto: qué frente tiene tomado cada oficina y lo que falta repartir
   const board = useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => readSharedBoard(), refetchInterval: 30_000, enabled });
+  // Otra PC avisó que el tablero cambió (una llamada, un mensaje, una respuesta): se lee en el momento y sin usar lo
+  // que se recordaba. Sin esto la Oficina se enteraba recién en su próxima consulta: una llamada tardaba hasta medio
+  // minuto en entrar y los mensajes llegaban tarde o parecía que no llegaban
+  const queryClient = useQueryClient();
+  useFloorNews("tablero", () => {
+    if (!enabled) return;
+    void readSharedBoard(undefined, true)
+      .then((b) => queryClient.setQueryData(["pisos", "tablero"], b))
+      .catch(() => {});
+  });
 
   const shared = mine.data?.shared ?? null;
   const summary = floorsOfProject(shared?.id ?? null, [

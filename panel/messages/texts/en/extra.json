@@ -549,5 +549,6 @@
   "Cortar la llamada: es la única forma de terminarla": "Hang up: it is the only way to end the call",
   "La llamada sigue hasta que alguien corte": "The call goes on until someone hangs up",
   "Ya están en la llamada: escribile a {pc}.": "You are on the call: write to {pc}.",
-  "{pc} cortó la llamada": "{pc} hung up"
+  "{pc} cortó la llamada": "{pc} hung up",
+  "enviando…": "sending…"
 }
