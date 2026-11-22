@@ -195,3 +195,28 @@ Guides: [`docs/en/mobile/local-development.md`](../mobile/local-development.md),
 [`docs/en/mobile/opensoma-bridge.md`](../mobile/opensoma-bridge.md),
 [`docs/en/mobile/notifications.md`](../mobile/notifications.md),
 [`docs/en/guide/08-mobile-bridge.md`](../guide/08-mobile-bridge.md), [`docs/en/guide/09-mobile-app.md`](../guide/09-mobile-app.md).
+
+## Meet: the direct line between two PCs
+
+A video call between two offices (calling, answering, text and voice messages, hanging up) **does not go through the
+repository**: it travels over the live connection each PC already has with the bridge (a WebSocket), as one more
+request from another PC, end-to-end encrypted. It arrives right away.
+
+- **What is sent** (`MeetWire`, in `panel/src/lib/meet/state.ts`): `ring` calls you · `accept` answered · `busy` cannot
+  take it · `end` hung up · `say` a message · `voice` a voice message (Opus in base64, up to ~90 s) · `auto` their You
+  answered by itself. Always with the call it belongs to (`llamada`).
+- **Closed list** (`meetProblem` in `desktop/lib/mobile.cjs`): `POST /api/meet` is in `allowedRemote()` (the "mirar"
+  permission is enough) and only lets through those types, a short text or a small audio of a known format, the project
+  and the look of the caller's You. Nothing else (no paths, files or HTML). Both the sender and the receiver check it.
+  The phone does not use this line: it talks through the board, on behalf of a PC.
+- **Where it arrives**: the receiving PC does **not** pass it to the panel or touch the project; it hands it to the
+  screen (`onMeet` → `studio:meet` → `window.studio.meet.alRecibir`). If it does not have the project open, it answers
+  503 and the caller sees it could not get through.
+- **Who is who**: the bridge states the **name** of the sending PC (not the message); with that name the receiving PC
+  knows which one to answer (its list of floors).
+- **In the panel**: `lib/meet/line.ts` (send and receive), `lib/meet/state.ts` (what happens to the call, pure and with
+  its tests), `lib/meet/use-meet.ts` (ties it to the game) and `components/meet/MeetProvider.tsx`, which sits above
+  every screen: the call rings wherever you are in the app.
+
+Live audio and video (talking on camera) needs WebRTC, which would use this same line for the two PCs to agree. Today
+the call is text and voice messages.

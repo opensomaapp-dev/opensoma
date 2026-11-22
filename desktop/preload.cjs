@@ -68,6 +68,15 @@ contextBridge.exposeInMainWorld("studio", {
       return () => ipcRenderer.removeListener("studio:piso-novedad", h);
     },
   },
+  // Meet: la línea directa con otra PC (llamar, atender, mensajes de texto y de voz, cortar)
+  meet: {
+    enviar: (pc, mensaje) => ipcRenderer.invoke("studio:meet-enviar", { pc, mensaje }),
+    alRecibir: (cb) => {
+      const h = (_e, m) => cb(m);
+      ipcRenderer.on("studio:meet", h);
+      return () => ipcRenderer.removeListener("studio:meet", h);
+    },
+  },
   // La organización de la cuenta: varias personas, cada una con su cuenta y su permiso
   organizacion: {
     ver: () => ipcRenderer.invoke("studio:organizacion"),

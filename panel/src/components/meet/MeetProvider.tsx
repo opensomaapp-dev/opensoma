@@ -1,0 +1,117 @@
+"use client";
+
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Phone, PhoneOff, Video } from "lucide-react";
+import { CamFeed } from "@/components/office/CallChat";
+import { MeetChat } from "@/components/office/MeetChat";
+import { useOfficeLooks } from "@/lib/hooks/office-style";
+import { useMeet, type Meet } from "@/lib/meet/use-meet";
+import { hueRgb } from "@/lib/office/building";
+import { VOS_KEY } from "@/lib/office/people";
+import { studioPisos } from "@/lib/studio";
+import { tr } from "@/i18n/text";
+
+const Ctx = createContext<Meet | null>(null);
+
+/** Meet, desde cualquier pantalla: la llamada en curso y cómo llamar, atender, escribir y cortar. Fuera del proveedor, null. */
+export const useMeetCall = () => useContext(Ctx);
+
+/**
+ * **Meet arriba de todas las pantallas.** Mantiene la llamada con otra oficina (por la línea directa entre las PCs) y
+ * muestra lo suyo estés donde estés en la app: el aviso de **llamada entrante** (la cámara y el nombre de quien llama,
+ * atender o cortar), el de **«Llamando…»** mientras esperás que atiendan, y la **charla** una vez atendida (texto y
+ * mensajes de voz). Si además está abierta la Oficina, la llamada se ve en el juego (`bindWorld`).
+ */
+export function MeetProvider({ children }: { children: ReactNode }) {
+  const pisosApi = studioPisos();
+  // Las otras PCs: para saber a cuál contestarle (el puente dice el nombre de quien manda)
+  const pisos = useQuery({ queryKey: ["oficina", "pisos"], queryFn: () => pisosApi!.lista(), enabled: Boolean(pisosApi), refetchInterval: 30_000 });
+  const mine = useQuery({ queryKey: ["pisos", "proyecto"], queryFn: () => fetch("/api/project").then((r) => (r.ok ? (r.json() as Promise<{ shared?: { repo?: string } | null }>) : null)), staleTime: 60_000, enabled: Boolean(pisosApi) });
+  const { looks } = useOfficeLooks();
+  const meet = useMeet({ pcs: pisos.data?.pisos ?? [], myLook: (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null, project: mine.data?.shared?.repo ?? null });
+  const [hidden, setHidden] = useState("");
+  const call = meet.call;
+  const rgb = call?.hue == null ? "47, 111, 237" : hueRgb(call.hue);
+
+  return (
+    <Ctx.Provider value={meet}>
+      {children}
+      {call && call.stage === "ringing" ? (
+        // Sonando: te llaman (atender o cortar) o estás llamando (cortar)
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
+          <section
+            role="alertdialog"
+            aria-label={call.dir === "in" ? tr("Videollamada entrante de {pc}", { pc: call.label }) : tr("Llamando a {pc}", { pc: call.label })}
+            className="oficina-dia meet-aviso pointer-events-auto flex w-[min(440px,100%)] items-center gap-4 rounded-2xl border bg-[rgba(255,255,255,0.98)] p-3 pr-4 text-[#1c2540] shadow-xl"
+            style={{ borderColor: `rgba(${rgb}, 0.55)`, boxShadow: `0 12px 40px rgba(28, 37, 64, 0.32), 0 0 0 4px rgba(${rgb}, 0.14)` }}
+          >
+            <style>{`
+@keyframes meet-aviso-in { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes meet-anillo { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes meet-timbre { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-14deg); } 30% { transform: rotate(12deg); } 45% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } }
+.meet-aviso { animation: meet-aviso-in .28s cubic-bezier(.2,.8,.2,1) both; }
+.meet-anillo { animation: meet-anillo 1.6s ease-out infinite; }
+.meet-timbre { animation: meet-timbre 1.2s ease-in-out infinite; transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: reduce) { .meet-aviso, .meet-anillo, .meet-timbre { animation: none; } }
+`}</style>
+            <div className="relative size-[72px] shrink-0">
+              <span className="meet-anillo absolute inset-0 rounded-full" style={{ border: `2px solid rgb(${rgb})` }} aria-hidden />
+              <span className="meet-anillo absolute inset-0 rounded-full" style={{ border: `2px solid rgb(${rgb})`, animationDelay: ".8s" }} aria-hidden />
+              <div className="absolute inset-0 overflow-hidden rounded-full" style={{ background: `linear-gradient(180deg, rgba(${rgb}, 0.22), rgba(${rgb}, 0.08))`, border: `2px solid rgb(${rgb})` }}>
+                <CamFeed look={call.look} suit={call.hue} talks={0} label={tr("La cámara de {pc}", { pc: call.label })} className="size-full" other />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-meta font-medium text-[rgba(72,88,120,0.92)]">
+                {call.dir === "in" ? <span className="size-2 animate-pulse rounded-full bg-[#2fa36b]" aria-hidden /> : <Video size={13} aria-hidden />}
+                {call.dir === "in" ? tr("Videollamada entrante") : tr("Llamando…")}
+              </p>
+              <p className="line-clamp-2 text-[17px] leading-tight font-bold break-words" title={call.label}>
+                {call.label}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={call.dir === "in" ? meet.decline : meet.hangUp}
+                title={call.dir === "in" ? tr("Cortar: se le avisa que no pudiste atender y que intente más tarde") : tr("Cortar la llamada")}
+                aria-label={tr("Cortar")}
+                className="inline-flex size-11 items-center justify-center rounded-full bg-[#e0563f] text-white shadow-md transition-[filter,transform] hover:brightness-110 active:scale-95"
+              >
+                <PhoneOff size={18} aria-hidden />
+              </button>
+              {call.dir === "in" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHidden("");
+                    meet.accept();
+                  }}
+                  title={tr("Atender la llamada")}
+                  aria-label={tr("Atender")}
+                  className="inline-flex size-11 items-center justify-center rounded-full bg-[#2fa36b] text-white shadow-md transition-[filter,transform] hover:brightness-110 active:scale-95"
+                >
+                  <Phone size={18} className="meet-timbre" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {call && call.stage === "live" ? (
+        // Atendida: la charla, abajo a la derecha (se minimiza a una pastilla)
+        <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex items-end">
+          {hidden === call.id ? (
+            <button type="button" onClick={() => setHidden("")} className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border border-[rgba(47,111,237,0.42)] bg-[rgba(255,255,255,0.98)] px-4 text-ui font-medium text-[#1c2540] shadow-lg">
+              <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
+              {tr("Videollamada con {pc}", { pc: call.label })}
+            </button>
+          ) : (
+            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onHangUp={meet.hangUp} onMinimize={() => setHidden(call.id)} />
+          )}
+        </div>
+      ) : null}
+    </Ctx.Provider>
+  );
+}

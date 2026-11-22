@@ -25,6 +25,10 @@ const e2e = require("./e2e.cjs");
  *
  * **Novedades**: cuando esta PC cambia el tablero del proyecto, avisa por el puente (`announce`) y las otras lo
  * vuelven a leer (`onNews`). El aviso no lleva contenido.
+ *
+ * **Meet** (`/api/meet`, `onMeet`): la línea directa entre dos PCs para hablarse: llamar, atender, mensajes de texto y
+ * de voz, cortar. Es un pedido más de otra PC (cifrado de punta a punta, por la conexión en vivo con el puente), pero
+ * no va al panel ni al repositorio: se le entrega a la pantalla en el momento. Qué puede traer lo dice `meetProblem`.
  */
 
 // Actuar sobre una sesión. guide/skip/role son los de «Cómo seguir» (indicación al rol, saltear una tarea, otra
@@ -51,6 +55,42 @@ function specFromPhone(spec) {
   // Absoluta en Windows (C:\…, \\servidor) o en Linux/macOS (/…, ~), o que sube de carpeta
   const outside = files.find((f) => path.isAbsolute(f) || /^[a-z]:/i.test(f) || f.startsWith("\\") || f.startsWith("~") || f.split(/[\\/]/).includes(".."));
   return outside ? `Desde el celular la especificación tiene que ser un archivo del proyecto (no ${outside})` : null;
+}
+
+// ── Meet: lo que una PC le puede decir a otra por la línea directa ────────────────────────────────────────────────
+// ring: te llama · accept: atendió · busy: no puede atender · say: un mensaje · voice: un mensaje de voz ·
+// end: cortó · auto: su Vos contestó solo (sin una persona)
+const MEET_TYPES = new Set(["ring", "accept", "busy", "say", "voice", "end", "auto"]);
+const MEET_ID = /^[A-Za-z0-9][A-Za-z0-9-]{5,47}$/;
+const MEET_AUDIO = /^audio\/(webm|ogg|mp4)(;codecs=[a-z0-9.]+)?$/;
+/** Un mensaje de voz: hasta ~90 segundos (en base64). Más que eso no entra por la conexión con el puente. */
+const MEET_AUDIO_MAX = 420_000;
+const MEET_TEXT_MAX = 2000;
+
+/**
+ * ¿Ese mensaje de Meet se puede mandar o recibir? Devuelve el motivo si no. Lista cerrada: el tipo, a qué llamada
+ * pertenece y, según el tipo, un texto corto o un audio chico. Nada más pasa (ni rutas, ni archivos, ni HTML).
+ */
+function meetProblem(body) {
+  const b = body && typeof body === "object" ? body : null;
+  if (!b || !MEET_TYPES.has(b.tipo)) return "Mensaje de Meet desconocido";
+  if (!MEET_ID.test(String(b.llamada ?? ""))) return "Falta a qué llamada pertenece";
+  const extra = Object.keys(b).filter((k) => !["tipo", "llamada", "texto", "audio", "mime", "segundos", "proyecto", "aspecto"].includes(k));
+  if (extra.length) return `Meet no lleva «${extra[0]}»`;
+  if (b.texto != null && (typeof b.texto !== "string" || b.texto.length > MEET_TEXT_MAX)) return "El mensaje es muy largo";
+  if ((b.tipo === "say" || b.tipo === "auto") && !String(b.texto ?? "").trim()) return "Escribí el mensaje";
+  if (b.proyecto != null && (typeof b.proyecto !== "string" || b.proyecto.length > 120)) return "Proyecto inválido";
+  if (b.tipo === "voice") {
+    if (typeof b.audio !== "string" || !b.audio || b.audio.length > MEET_AUDIO_MAX || !/^[A-Za-z0-9+/=]+$/.test(b.audio)) return "El mensaje de voz es muy largo o no se entiende";
+    if (!MEET_AUDIO.test(String(b.mime ?? ""))) return "Ese formato de audio no se acepta";
+    if (!(Number(b.segundos) > 0 && Number(b.segundos) <= 120)) return "El mensaje de voz no dice cuánto dura";
+  } else if (b.audio != null || b.mime != null || b.segundos != null) return "Solo un mensaje de voz lleva audio";
+  // (cómo está vestido el Vos de quien llama: solo palabras y colores cortos)
+  if (b.aspecto != null) {
+    const a = b.aspecto;
+    if (typeof a !== "object" || Array.isArray(a) || Object.keys(a).length > 12 || Object.values(a).some((v) => v !== null && (typeof v !== "string" || !/^[#\w-]{1,24}$/.test(v)))) return "Aspecto inválido";
+  }
+  return null;
 }
 
 /** Lo que puede cada permiso, de menos a más: cada uno incluye lo de los anteriores. */
@@ -81,6 +121,8 @@ function allowedRemote(method, route, body, permiso) {
       return level ? need(level, level === "aprobar" ? "aprobar o pedir cambios" : "retomar, detener o destrabar una sesión") : "Esa acción no se puede hacer desde otra PC";
     }
     if (is("/api/questions")) return need("aprobar", "responder una consulta del equipo");
+    // Meet: hablarle a esta PC (cualquiera que la pueda mirar le puede hablar); qué lleva el mensaje, lista cerrada
+    if (is("/api/meet")) return need("mirar", "hablar por Meet") ?? meetProblem(body);
     if (is("/api/runs")) return need("lanzar", "lanzar una sesión") ?? (body?.projectTask ? "Las tareas del proyecto las toma y las lanza cada PC" : specFromPhone(body?.spec)?.replace("Desde el celular", "Desde otra PC") ?? null);
     return "No permitido desde otra PC";
   }
@@ -177,12 +219,13 @@ const CLOCK_SKEW_MS = 5 * 60_000;
  *   getSession?: () => string | null,
  *   health?: () => object,
  *   onNews?: (n: { tema: string, proyecto: string | null }) => void,
+ *   onMeet?: (m: { de: string, cuenta: string | null, equipo: string | null, cifrado: boolean, mensaje: object }) => boolean,
  *   getKeys?: () => ({ pub: string, sec: string } | null),
  *   trust?: { get: (id: string) => ({ clave: string, qr: boolean } | null), set: (id: string, v: { clave: string, qr: boolean } | null) => void },
  *   WebSocketImpl?: typeof WebSocket, fetchImpl?: typeof fetch, log?: (s: string) => void,
  * }} deps
  */
-function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
+function createMobileLink({ onMeet = null, getPanel, getTeam = () => null, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
   let ws = null;
   let state = "desconectado"; // desconectado | conectando | conectado | error
   let lastError = null;
@@ -324,6 +367,19 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
       } catch (err) {
         return reply(500, { error: err instanceof Error ? err.message : String(err) });
       }
+    }
+    // Meet: la línea directa. No va al panel ni toca el proyecto: se le entrega a la pantalla, que es quien sabe si
+    // hay alguien y en qué llamada está. Solo de otra PC (el celular habla por el tablero, en nombre de una PC)
+    if (url.pathname === "/api/meet") {
+      if (!msg.visor) return reply(403, { error: "Meet es entre PCs" });
+      if (!onMeet) return reply(501, { error: "Esa PC tiene un opensoma anterior: todavía no tiene Meet" });
+      let taken = false;
+      try {
+        taken = Boolean(onMeet({ de: String(msg.visorNombre ?? "otra PC").slice(0, 80), cuenta: msg.miembro ?? account ?? null, equipo: msg.equipo ?? null, cifrado: Boolean(wire.cifrado), mensaje: msg.cuerpo }));
+      } catch {
+        taken = false;
+      }
+      return reply(taken ? 200 : 503, taken ? { ok: true } : { error: "Esa PC no tiene el proyecto abierto en opensoma" });
     }
     let panel;
     try {
@@ -638,4 +694,4 @@ function parseSaved(v) {
   return { t: String(v), k: null };
 }
 
-module.exports = { createMobileLink, allowed, allowedRemote, PERMISSIONS };
+module.exports = { createMobileLink, allowed, allowedRemote, meetProblem, PERMISSIONS };

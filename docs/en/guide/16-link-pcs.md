@@ -279,6 +279,11 @@ If nobody answers for a while, the call hangs up by itself and says they did not
 **does not hang up by itself**: it lasts until either of the two presses **Cortar** in the chat's little window;
 meanwhile, You do not leave the room. The little window can be minimized.
 
+The call arrives **right away** (it goes straight from one PC to the other, encrypted, without going through the
+repository) and rings on whatever screen you are on, not only in the Office. In the chat, besides writing, you can send
+a **voice message**: press the microphone, talk (up to a minute and a half) and press **Enviar** (Send), or the bin to
+discard it. Both PCs need the project open in opensoma and the account signed in.
+
 A request made from **Pedidos entre oficinas** that a session's question is waiting for works as always: whoever
 receives it writes the answer, and that closes it.
 

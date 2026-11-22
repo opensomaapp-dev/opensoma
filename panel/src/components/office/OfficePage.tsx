@@ -28,6 +28,7 @@ import { Verificacion } from "./Verification";
 import { HOLO, HOLO_BOX, HoloDialog, HoloFrame } from "./holo";
 import { IncomingCall } from "./IncomingCall";
 import { StartCall, type CallTarget } from "./StartCall";
+import { useMeetCall } from "@/components/meet/MeetProvider";
 import { PedirAOficina } from "./OfficeAsk";
 import { CallChat } from "./CallChat";
 import { StopButton } from "@/components/runs/RunLive";
@@ -227,7 +228,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     () =>
       effective === "demo"
         ? DEMO_CALL_TARGETS
-        : realOffices.filter((o) => !o.mine).map((o) => ({ name: o.name, label: floorLabel(o.name), hue: o.hue ?? null, offline: o.offline })),
+        : realOffices.filter((o) => !o.mine).map((o) => ({ name: o.name, label: floorLabel(o.name), hue: o.hue ?? null, offline: o.offline, pc: o.key })),
     [effective, realOffices],
   );
   // Lanzar una sesión desde un cubo: la persona de esta PC baja a buscarlo y lo sube a su piso (el «mandado» del
@@ -338,13 +339,23 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     setCards(deckWorld, roles ? Object.fromEntries(Object.entries(roles).map(([id, r]) => [id, { skills: r.skills.map((s) => ({ id: s.id, name: s.name })), mcp: r.mcp.map((m) => ({ id: m.id, name: m.title })) }])) : null);
   }, [deckWorld, cardsQ.data, demoDecks]);
 
+  // Meet: la llamada con otra oficina vive arriba de todas las pantallas (`MeetProvider`); acá se le presta el juego,
+  // para que se vea en la sala de reuniones (la pantalla, Vos que va a sentarse)
+  const meet = useMeetCall();
+  const bindWorld = meet?.bindWorld;
+  const meetWorld = effective === "demo" || piso ? null : world;
+  useEffect(() => {
+    bindWorld?.(meetWorld);
+    return () => bindWorld?.(null);
+  }, [bindWorld, meetWorld]);
   // La videollamada con otra oficina (`setVisit`): mientras otra oficina te pide algo (o vos le pediste algo a otra) y
   // sigue abierto, en la sala de reuniones se ve la llamada por la pantalla, y la charla está en la ventanita
   // (`CallChat`). La que te piden va antes que la que esperás. Al responderse, se dicen la respuesta y se corta
   const callReq = effective === "demo" || piso
     ? null
-    : ((project.board?.requests ?? []).find((r) => r.status === "open" && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ??
-      (project.board?.requests ?? []).find((r) => r.status === "open" && r.from.floor === myFloor && r.to) ??
+    : // (solo los pedidos que esperan la consulta de una sesión: las llamadas entre personas van por Meet, la línea directa)
+      ((project.board?.requests ?? []).find((r) => r.status === "open" && (r.run || r.question) && r.from.floor !== myFloor && (!r.to || r.to === myFloor)) ??
+      (project.board?.requests ?? []).find((r) => r.status === "open" && (r.run || r.question) && r.from.floor === myFloor && r.to) ??
       null);
   const callKey = callReq?.id ?? "";
   const callDir: "in" | "out" = callReq && callReq.from.floor === myFloor ? "out" : "in";
@@ -909,6 +920,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         {world && !piso ? (
           <IncomingCall
             world={world}
+            skip={meet?.call?.id ?? null}
             onAccept={(key) => {
               setCallHidden("");
               setDemoTyped((n) => n + 1);
@@ -941,6 +953,7 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             }}
             targets={callTargets}
             demo={effective === "demo"}
+            line={{ available: Boolean(meet?.available), start: (t) => t.pc && meet?.start({ pc: t.pc, name: t.name, label: t.label, hue: t.hue }), hangUp: () => meet?.hangUp() }}
           />
         ) : null}
         {/* En la demo: la ventanita de la llamada que trae la demo (lo que escribís queda en el juego) */}

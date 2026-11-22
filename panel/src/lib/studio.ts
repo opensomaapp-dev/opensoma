@@ -30,6 +30,8 @@ declare global {
       /** La versión de opensoma de esta PC */
       version?: () => Promise<string>;
       pisos?: StudioPisos;
+      /** Meet: la línea directa con otra PC (ver `lib/meet/line.ts`) */
+      meet?: { enviar: (pc: string, mensaje: unknown) => Promise<{ status: number; body: unknown }>; alRecibir: (cb: (m: never) => void) => () => void };
       organizacion?: StudioOrganizacion;
       dictado?: () => Promise<{ ok: boolean; system?: "windows" | "mac"; error?: string }>;
       panelNuevo?: { hay: () => Promise<boolean>; usar: () => Promise<boolean>; onListo: (cb: () => void) => () => void };

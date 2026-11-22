@@ -21,16 +21,31 @@ import { HOLO } from "./holo";
  *
  * Mira `world.visit` cada tanto (el juego cambia por su cuenta, sin avisarle a React).
  */
-export function IncomingCall({ world, onAccept, onDecline }: { world: OfficeWorld; onAccept?: (key: string) => void; onDecline?: (key: string) => void }) {
+export function IncomingCall({
+  world,
+  onAccept,
+  onDecline,
+  skip = null,
+}: {
+  world: OfficeWorld;
+  onAccept?: (key: string) => void;
+  onDecline?: (key: string) => void;
+  /** Una llamada de Meet (la línea directa): su aviso lo muestra `MeetProvider`, arriba de todas las pantallas. */
+  skip?: string | null;
+}) {
   const [, setBeat] = useState(0);
   // La que estaba sonando la última vez que se miró: para avisar si quedó perdida
   const ringing = useRef<{ key: string; from: string } | null>(null);
+  const skipRef = useRef(skip);
+  useEffect(() => {
+    skipRef.current = skip;
+  }, [skip]);
   // Las llamadas tuyas que la otra oficina no pudo atender y ya se avisaron
   const told = useRef(new Set<string>());
   useEffect(() => {
     askOnCalls(world, true);
     const id = window.setInterval(() => {
-      const v = world.visit ?? null;
+      const v = world.visit && world.visit.key !== skipRef.current ? world.visit : null;
       const was = ringing.current;
       if (was && v && v.key === was.key && v.stage === "leaving" && v.unanswered === "missed") {
         toast(tr("Llamada perdida de {pc}", { pc: was.from }), { description: tr("El pedido sigue esperando: lo respondés desde la charla.") });
@@ -60,7 +75,7 @@ export function IncomingCall({ world, onAccept, onDecline }: { world: OfficeWorl
   }, [world]);
 
   const v = world.visit ?? null;
-  if (!v || v.stage !== "ringing" || !v.ask) return null;
+  if (!v || v.key === skip || v.stage !== "ringing" || !v.ask) return null;
   const rgb = v.hue === null ? "47, 111, 237" : hueRgb(v.hue);
   return (
     <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center px-4">

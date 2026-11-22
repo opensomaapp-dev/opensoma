@@ -192,3 +192,28 @@ Guías: [`docs/es/celular/desarrollo-local.md`](../celular/desarrollo-local.md),
 [`docs/es/celular/puente-opensoma.md`](../celular/puente-opensoma.md),
 [`docs/es/celular/notificaciones.md`](../celular/notificaciones.md),
 [`docs/es/guia/08-celular-puente.md`](../guia/08-celular-puente.md), [`docs/es/guia/09-celular-app.md`](../guia/09-celular-app.md).
+
+## Meet: la línea directa entre dos PCs
+
+Una videollamada entre dos oficinas (llamar, atender, mensajes de texto y de voz, cortar) **no pasa por el
+repositorio**: viaja por la conexión en vivo que cada PC ya tiene con el puente (un WebSocket), como un pedido más de
+otra PC, cifrado de punta a punta. Llega en el momento.
+
+- **Qué se manda** (`MeetWire`, en `panel/src/lib/meet/state.ts`): `ring` te llama · `accept` atendió · `busy` no puede
+  atender · `end` cortó · `say` un mensaje · `voice` un mensaje de voz (Opus en base64, hasta ~90 s) · `auto` su Vos
+  contestó solo. Siempre con la llamada a la que pertenece (`llamada`).
+- **Lista cerrada** (`meetProblem` en `desktop/lib/mobile.cjs`): `POST /api/meet` está en `allowedRemote()` (alcanza con
+  el permiso de mirar) y solo deja pasar esos tipos, un texto corto o un audio chico de formato conocido, el proyecto y
+  el aspecto del Vos de quien llama. Nada más (ni rutas, ni archivos, ni HTML). Lo revisa quien manda y quien recibe. El
+  celular no usa esta línea: habla por el tablero, en nombre de una PC.
+- **A dónde llega**: la PC que recibe **no** se lo pasa al panel ni toca el proyecto; se lo entrega a la pantalla
+  (`onMeet` → `studio:meet` → `window.studio.meet.alRecibir`). Si no tiene el proyecto abierto, contesta 503 y quien
+  llama ve que no se pudo.
+- **Quién es quién**: el puente dice el **nombre** de la PC que manda (no el mensaje); con ese nombre la PC que recibe
+  sabe a cuál contestarle (su lista de pisos).
+- **En el panel**: `lib/meet/line.ts` (mandar y recibir), `lib/meet/state.ts` (qué pasa con la llamada, puro y con sus
+  pruebas), `lib/meet/use-meet.ts` (lo une con el juego) y `components/meet/MeetProvider.tsx`, que va arriba de todas
+  las pantallas: la llamada suena estés donde estés en la app.
+
+Para audio y video en vivo (hablar con cámara) hace falta WebRTC, que usaría esta misma línea para ponerse de acuerdo
+entre las dos PCs. Hoy la llamada es texto y mensajes de voz.

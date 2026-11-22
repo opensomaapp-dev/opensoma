@@ -2079,6 +2079,27 @@ export function callBusy(world: OfficeWorld): boolean {
   return true;
 }
 
+/** La otra oficina atendió la llamada que hiciste (o ya te escribió): empieza. `false` si no estabas llamando. */
+export function peerAnswered(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.dir !== "out" || v.stage !== "ringing") return false;
+  pickUp(world, v);
+  return true;
+}
+
+/** La llamada se cae sin despedida (quien llamaba cortó mientras sonaba): deja de sonar y cada uno sigue en lo suyo. */
+export function dropCall(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.stage === "leaving") return false;
+  v.stage = "leaving";
+  v.since = world.t;
+  v.say = null;
+  world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
+  world.version++;
+  return true;
+}
+
 /**
  * Quien llamó corta antes de que atiendan (o en medio de la llamada): se corta sin despedida y no se vuelve a llamar
  * sola por ese pedido. `false` si no había una llamada tuya en curso.

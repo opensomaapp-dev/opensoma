@@ -263,6 +263,11 @@ Si nadie atiende en un rato, la llamada se corta sola y avisa que no atendieron.
 se corta sola**: dura hasta que alguno de los dos aprieta **Cortar** en la ventanita de la charla; mientras tanto, Vos
 no deja la sala. La ventanita se puede minimizar.
 
+La llamada llega **en el momento** (va directo de una PC a la otra, cifrada, sin pasar por el repositorio) y suena
+estés en la pantalla que estés, no solo en la Oficina. En la charla, además de escribir, podés mandar un **mensaje de
+voz**: tocás el micrófono, hablás (hasta un minuto y medio) y tocás **Enviar**, o el tacho para descartarlo. Las dos PCs
+tienen que tener el proyecto abierto en opensoma y la cuenta conectada.
+
 Un pedido hecho desde **Pedidos entre oficinas** que espera la consulta de un agente sigue como siempre: quien lo
 recibe escribe la respuesta, y eso lo cierra.
 

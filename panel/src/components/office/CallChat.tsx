@@ -207,7 +207,7 @@ export function CallChat({
  * Se mueven como en una reunión: al conectarse saludan con la mano; quien dice algo habla (abre la boca y mueve las
  * manos, y su borde se enciende en verde); quien escucha respira, sonríe, parpadea y asiente.
  */
-function CallVideo({ name, suit, look, talking, mine }: { name: string; suit: number | null; look: Record<string, string | null> | null; talking: number; mine: number }) {
+export function CallVideo({ name, suit, look, talking, mine }: { name: string; suit: number | null; look: Record<string, string | null> | null; talking: number; mine: number }) {
   const tint = suit === null ? "47, 111, 237" : hueRgb(suit);
   const { looks } = useOfficeLooks();
   const myLook = (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null;

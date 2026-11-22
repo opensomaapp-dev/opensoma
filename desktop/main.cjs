@@ -212,6 +212,12 @@ const mobile = createMobileLink({
   onNews: (n) => {
     if (win && !win.isDestroyed()) win.webContents.send("studio:piso-novedad", n);
   },
+  // Meet: otra PC le habla a esta (la llama, le escribe, le manda un mensaje de voz, corta). Va derecho a la pantalla
+  onMeet: (m) => {
+    if (!win || win.isDestroyed()) return false;
+    win.webContents.send("studio:meet", m);
+    return true;
+  },
   // El mismo resumen del tablero de inicio (en un proceso hijo), con el id que usa el celular para elegir proyecto
   projectsSummary: async () => {
     const list = await queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]);
@@ -852,6 +858,15 @@ ipcMain.handle("studio:piso-operar", async (e, { pc, ruta, cuerpo }) => {
   if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
   try {
     return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: String(ruta ?? ""), metodo: "POST", cuerpo: cuerpo && typeof cuerpo === "object" ? cuerpo : {}, getToken: floorToken, saveToken: saveFloorToken });
+  } catch (err) {
+    return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
+  }
+});
+// Meet: hablarle a otra PC por la línea directa (la conexión en vivo con el puente, cifrada de punta a punta)
+ipcMain.handle("studio:meet-enviar", async (e, { pc, mensaje }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  try {
+    return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: "/api/meet", metodo: "POST", cuerpo: mensaje && typeof mensaje === "object" ? mensaje : null, getToken: floorToken, saveToken: saveFloorToken });
   } catch (err) {
     return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
   }

@@ -5,7 +5,7 @@ const { createServer } = require("node:http");
 const { randomBytes } = require("node:crypto");
 const path = require("node:path");
 const os = require("node:os");
-const { createMobileLink, allowed, allowedRemote } = require("../lib/mobile.cjs");
+const { createMobileLink, allowed, allowedRemote, meetProblem } = require("../lib/mobile.cjs");
 
 test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, terminales o abrir cosas en la PC no", () => {
   assert.equal(allowed("GET", "/api/runs"), null);
@@ -397,12 +397,43 @@ test("lista cerrada de otra PC: mirar siempre; lanzar, aprobar o detener según 
   assert.match(allowedRemote("POST", run, { action: "approve" }, "dueño"), /Ya no sos parte de la organización/);
 });
 
+test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, atender, texto, voz, cortar) y nada más", () => {
+  const ok = (cuerpo) => allowedRemote("POST", "/api/meet", cuerpo, "mirar");
+  const llamada = "m-1a2b3c4d";
+  for (const tipo of ["ring", "accept", "busy", "end"]) assert.equal(ok({ tipo, llamada }), null, tipo);
+  assert.equal(ok({ tipo: "say", llamada, texto: "¿Cómo vienen?" }), null);
+  assert.equal(ok({ tipo: "auto", llamada, texto: "Vamos 3 de 5 frentes" }), null);
+  assert.equal(ok({ tipo: "ring", llamada, proyecto: "github.com/acme/turnos", aspecto: { body: "a", hair: "corto", topColor: "#112233", bottom: null } }), null);
+  assert.equal(ok({ tipo: "voice", llamada, audio: "AAAA".repeat(1000), mime: "audio/webm;codecs=opus", segundos: 12 }), null);
+  // Con cualquier permiso válido se puede hablar; sin ser parte de la organización, no
+  assert.equal(allowedRemote("POST", "/api/meet", { tipo: "ring", llamada }, "administrar"), null);
+  assert.match(allowedRemote("POST", "/api/meet", { tipo: "ring", llamada }, null), /Ya no sos parte/);
+  // Lo que no entra
+  assert.match(ok({ tipo: "borrar", llamada }), /desconocido/);
+  assert.match(ok({ tipo: "say", llamada: "../x", texto: "hola" }), /a qué llamada/);
+  assert.match(ok({ tipo: "say", llamada }), /Escribí el mensaje/);
+  assert.match(ok({ tipo: "say", llamada, texto: "x".repeat(2001) }), /muy largo/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", archivo: "C:/secreto.txt" }), /no lleva «archivo»/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", audio: "AAAA" }), /Solo un mensaje de voz lleva audio/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "A".repeat(420_001), mime: "audio/webm", segundos: 30 }), /muy largo/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "<script>", mime: "audio/webm", segundos: 3 }), /no se entiende/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "text/html", segundos: 3 }), /formato de audio/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "audio/webm" }), /cuánto dura/);
+  assert.match(ok({ tipo: "ring", llamada, aspecto: { body: "<img src=x>" } }), /Aspecto inválido/);
+  assert.equal(meetProblem(null), "Mensaje de Meet desconocido");
+  // El celular no usa esta línea: habla por el tablero, en nombre de una PC
+  assert.ok(allowed("POST", "/api/meet", { tipo: "ring", llamada }));
+});
+
 test("pisos: otra PC de la misma cuenta mira las sesiones de esta y las puede dirigir, solo con lo de su lista cerrada", { timeout: 120_000 }, async () => {
   const email = `pisos-${randomBytes(3).toString("hex")}@ejemplo.com`;
   // Esta PC (la que tiene las sesiones) y la otra (la que mira)
   const here = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
   const there = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
-  const linkHere = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }), getConfig: () => here });
+  // (lo que le llega por Meet a esta PC: en opensoma va a la pantalla)
+  const meets = [];
+  let nobodyHome = false;
+  const linkHere = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }), getConfig: () => here, onMeet: (m) => (nobodyHome ? false : (meets.push(m), true)) });
   const linkThere = createMobileLink({ getPanel: () => null, getConfig: () => there });
   linkHere.start();
   linkThere.start();
@@ -448,6 +479,25 @@ test("pisos: otra PC de la misma cuenta mira las sesiones de esta y las puede di
     const hit = panelHits.slice(hitsBefore).find((h) => h.method === "POST");
     assert.ok(hit, "llegó al panel");
     assert.deepEqual([hit.url, decodeURIComponent(hit.headers["x-opensoma-otra-pc"]), decodeURIComponent(hit.headers["x-opensoma-cuenta"]), hit.headers["x-opensoma-celular"]], ["/api/runs/20261010-0faa", os.hostname(), email, undefined]);
+
+    // Meet: la otra PC le habla a esta por la línea directa. No llega al panel: se le entrega a la pantalla
+    const beforeMeet = panelHits.length;
+    const ring = await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "ring", llamada: "m-abc123", proyecto: "github.com/acme/turnos" } });
+    assert.deepEqual([ring.status, ring.body], [200, { ok: true }]);
+    const said = await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "say", llamada: "m-abc123", texto: "¿Cómo vienen?" } });
+    assert.equal(said.status, 200);
+    assert.deepEqual(meets.map((m) => [m.de, m.mensaje.tipo, m.mensaje.texto ?? null]), [[os.hostname(), "ring", null], [os.hostname(), "say", "¿Cómo vienen?"]]);
+    assert.equal(panelHits.length, beforeMeet, "Meet no pasa por el panel");
+    // Lo que no es de la lista de Meet no sale de la PC que lo manda…
+    assert.equal((await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "say", llamada: "m-abc123", texto: "hola", ruta: "C:/secreto" } })).status, 403);
+    // …y armado a mano con el token, esta PC lo rechaza y no se lo entrega a la pantalla
+    const forged = await raw("POST", "/api/meet", { tipo: "borrar", llamada: "m-abc123" });
+    assert.equal(forged.status, 403);
+    assert.equal(meets.length, 2);
+    // Sin el proyecto abierto en esta PC (nadie para recibirlo), se avisa a quien llama
+    nobodyHome = true;
+    assert.equal((await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "ring", llamada: "m-abc124" } })).status, 503);
+    nobodyHome = false;
 
     // Si esta PC lo desvincula, la otra se vuelve a vincular sola
     const visor = linkHere.status().celulares.find((c) => c.visor);
