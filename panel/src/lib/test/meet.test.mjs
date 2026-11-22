@@ -111,3 +111,27 @@ test("atiende el Vos de la oficina: sus respuestas viajan como «auto» hasta qu
   assert.equal(sent[0].wire.texto.length, 1900);
   assert.deepEqual(meetReduce(MEET_IDLE, { type: "auto", msg: "a3", text: "hola", at }), [MEET_IDLE, []]);
 });
+
+test("la otra oficina está escribiendo o grabando: se ve en la charla hasta que llega su mensaje, avisa que dejó, o pasa un rato", () => {
+  let [s] = play(MEET_IDLE, { type: "dial", id: "m-30", peer: B });
+  // (mientras suena no hay charla donde mostrarlo)
+  [s] = play(s, { type: "remote", peer: B, wire: { tipo: "typing", llamada: "m-30" }, at });
+  assert.equal(s.call.peerDoing ?? null, null);
+  [s] = play(s, { type: "remote", peer: B, wire: { tipo: "accept", llamada: "m-30" }, at }, { type: "remote", peer: B, wire: { tipo: "typing", llamada: "m-30" }, at });
+  assert.equal(s.call.peerDoing, "typing");
+  // Llegó lo que escribía
+  [s] = play(s, { type: "remote", peer: B, wire: { tipo: "say", llamada: "m-30", texto: "hola" }, at });
+  assert.deepEqual([s.call.peerDoing, s.call.messages.length], [null, 1]);
+  // Graba un mensaje de voz y lo descarta
+  [s] = play(s, { type: "remote", peer: B, wire: { tipo: "recording", llamada: "m-30" }, at });
+  assert.equal(s.call.peerDoing, "recording");
+  [s] = play(s, { type: "remote", peer: B, wire: { tipo: "idle", llamada: "m-30" }, at });
+  assert.equal(s.call.peerDoing, null);
+  // Escribe y no avisa más (se le cortó la conexión): a los segundos se da por terminado
+  let sent;
+  [s, sent] = play(s, { type: "remote", peer: B, wire: { tipo: "typing", llamada: "m-30" }, at }, { type: "peerIdle" });
+  assert.deepEqual([s.call.peerDoing, sent.length], [null, 0]);
+  // El aviso de otra PC, o de otra llamada, no cuenta
+  [s] = play(s, { type: "remote", peer: C, wire: { tipo: "typing", llamada: "m-30" }, at }, { type: "remote", peer: B, wire: { tipo: "typing", llamada: "m-99" }, at });
+  assert.equal(s.call.peerDoing, null);
+});

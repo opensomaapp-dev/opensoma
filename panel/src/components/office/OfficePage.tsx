@@ -31,6 +31,7 @@ import { StartCall, type CallTarget } from "./StartCall";
 import { useMeetCall } from "@/components/meet/MeetProvider";
 import { PedirAOficina } from "./OfficeAsk";
 import { CallChat } from "./CallChat";
+import { DemoMeetChat } from "./DemoMeetChat";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
@@ -46,8 +47,7 @@ import { projectTaskOrder } from "@/lib/project-task-order";
 import { useOffice, type OfficeSource } from "@/lib/hooks/use-office";
 import { useAutoOpen } from "@/lib/hooks/office-preferences";
 import type { RunCards } from "@/lib/fs/cards-fs";
-import { boardCounts, chatDoing, closeCall, knockBusy, sayInCall, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
-import type { OfficeRequest } from "@/lib/fs/shared-board-fs";
+import { boardCounts, chatDoing, closeCall, knockBusy, setCards, setChatting, type Hit, type OfficeWorld, type Tone, setVisit, codeMap } from "@/lib/office/engine";
 import { focusOn } from "@/lib/office/camera";
 import { tr, intlLocale } from "@/i18n/text";
 
@@ -88,36 +88,12 @@ const title = (order: string) => order.split("\n")[0].slice(0, 90) || tr("Sesió
 /** Lo que dice la pantalla de carga mientras se aplica lo que elegiste en «Cómo seguir». */
 const APPLY_TIPS = [tr("Avisándole al equipo…"), tr("Guardando tu decisión…"), tr("El equipo retoma su trabajo…"), tr("Actualizando la oficina…")];
 
-/** Quién sos en la demo de la llamada (la ventanita necesita saber qué mensajes son tuyos). */
-const DEMO_ME = "demo-esta-oficina";
 /** Las oficinas a las que se puede llamar en la demo (las mismas que aparecen en sus llamadas). */
 const DEMO_CALL_TARGETS: CallTarget[] = [
   { name: "Frontend", label: "Frontend", hue: 0 },
   { name: "Diseño", label: "Diseño", hue: 300 },
   { name: "QA", label: "QA", hue: 150 },
 ];
-/** La llamada de la demo como un pedido del tablero, para la ventanita. */
-function demoCall(v: NonNullable<OfficeWorld["visit"]>): OfficeRequest {
-  const mine = { account: null, floor: DEMO_ME };
-  const other = { account: null, floor: v.from };
-  return {
-    id: v.key,
-    text: v.askFull || v.asks || "",
-    from: v.dir === "out" ? mine : other,
-    to: v.dir === "out" ? v.from : DEMO_ME,
-    run: null,
-    question: null,
-    task: null,
-    role: null,
-    status: "open",
-    waitingFor: null,
-    hold: null,
-    answer: null,
-    messages: (v.chat ?? []).map((m) => ({ text: m.text, by: m.mine ? mine : other, at: null })),
-    createdAt: null,
-    updatedAt: null,
-  };
-}
 
 export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: string | null; initialPiso?: PisoElegido | null }) {
   // El piso: esta PC (null) u otra de la misma cuenta de opensoma, cuyas sesiones se miran sin cambiar nada (opensoma
@@ -956,32 +932,17 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
             line={{ available: Boolean(meet?.available), start: (t) => t.pc && meet?.start({ pc: t.pc, name: t.name, label: t.label, hue: t.hue }), hangUp: () => meet?.hangUp() }}
           />
         ) : null}
-        {/* En la demo: la ventanita de la llamada que trae la demo (lo que escribís queda en el juego) */}
+        {/* En la demo: la ventanita de Meet (la misma de una llamada de verdad), con la llamada que trae la demo. La
+            otra oficina «contesta» sola: se la ve escribir y grabar. Va abajo a la derecha, como la de verdad */}
         {world && effective === "demo" && !calling2 && world.visit && world.visit.stage !== "leaving" && world.visit.stage !== "ringing" ? (
-          <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-end">
+          <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex items-end">
             {callHidden === world.visit.key ? (
-              <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-9 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.96)] px-3 text-[13px] font-medium shadow" style={{ borderColor: HOLO.line, color: HOLO.text }}>
+              <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.98)] px-4 text-ui font-medium shadow-lg" style={{ borderColor: HOLO.line, color: HOLO.text }}>
                 <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
                 {tr("Videollamada con {pc}", { pc: world.visit.from })}
               </button>
             ) : (
-              <CallChat
-                request={demoCall(world.visit)}
-                hue={world.visit.hue}
-                me={DEMO_ME}
-                onClose={() => setCallHidden(world.visit?.key ?? "")}
-                demo={{
-                  send: (text, answer) => {
-                    if (answer) setVisit(world, null, text);
-                    else sayInCall(world, text, true);
-                    setDemoTyped((n) => n + 1);
-                  },
-                  hangUp: () => {
-                    closeCall(world, true);
-                    setDemoTyped((n) => n + 1);
-                  },
-                }}
-              />
+              <DemoMeetChat key={world.visit.key} world={world} visit={world.visit} onMinimize={() => setCallHidden(world.visit?.key ?? "")} onChange={() => setDemoTyped((n) => n + 1)} />
             )}
           </div>
         ) : null}

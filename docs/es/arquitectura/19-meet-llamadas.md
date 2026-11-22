@@ -18,7 +18,7 @@ Este documento cuenta cómo está hecho: por dónde viaja cada mensaje, qué par
 - Todo va **cifrado de punta a punta**: el puente pasa el mensaje pero no lo puede leer.
 - La PC que recibe **no** le pasa el mensaje al servidor del panel ni toca archivos: se lo da a la pantalla, que es
   quien sabe si hay alguien y en qué llamada está.
-- Solo pasa lo que está en una **lista cerrada** (siete tipos de mensaje). Lo revisa quien manda y quien recibe.
+- Solo pasa lo que está en una **lista cerrada** (diez tipos de mensaje). Lo revisa quien manda y quien recibe.
 
 ## El dibujo
 
@@ -106,20 +106,24 @@ llamada pertenece. El id de la llamada lo inventa quien llama.
 | `voice` | Un mensaje de voz | `audio` (base64, hasta 420.000 letras), `mime`, `segundos` |
 | `auto` | Un mensaje que escribió el Vos solo, sin una persona | `texto` |
 | `end` | Corté la llamada | — |
+| `typing` | Estoy escribiendo (solo el aviso: **no** viaja lo que se escribe) | — |
+| `recording` | Estoy grabando un mensaje de voz | — |
+| `idle` | Dejé de escribir o de grabar | — |
 
 ### La lista cerrada
 
 `meetProblem(body)` en `desktop/lib/mobile.cjs` dice si un mensaje puede pasar. Lo usa la PC que manda y la que
 recibe. Deja pasar **solo**:
 
-- uno de esos siete tipos;
+- uno de esos diez tipos;
 - un id de llamada con forma conocida (letras, números y guiones, de 6 a 48);
 - un texto de hasta 2000 letras (obligatorio en `say` y `auto`);
 - en `voice`: audio en base64 de hasta 420.000 letras, de tipo `audio/webm`, `audio/ogg` o `audio/mp4`, y cuánto dura
   (hasta 120 segundos). En cualquier otro tipo, nada de audio;
 - el nombre del proyecto (hasta 120 letras) y el aspecto del Vos (hasta 12 palabras o colores cortos).
 
-Cualquier otro campo se rechaza. No pasan rutas, archivos ni HTML.
+Los tres avisos (`typing`, `recording`, `idle`) no llevan nada más que el tipo y la llamada: si traen un texto o un
+audio, se rechazan. Cualquier otro campo se rechaza. No pasan rutas, archivos ni HTML.
 
 ### Quién puede usar la línea
 
@@ -183,7 +187,19 @@ Paso a paso:
 | El Vos atiende solo, si la oficina contesta sola | a los 15 s de sonar | `MEET_AUTO_AFTER_MS` |
 | Un mensaje de voz | hasta 90 s | `MAX_SECONDS` en `MeetChat.tsx` |
 
+| «Está escribiendo» / «está grabando»: cada cuánto se repite el aviso | 3 s (a un celular, 10 s) | `MEET_DOING_EVERY_MS` en `use-meet.ts` |
+| Cuánto vale ese aviso si no se repite | 7 s (20 s si viene de un celular) | `MEET_DOING_LASTS_MS` |
+
 Una llamada atendida **no se corta sola**: dura hasta que alguno aprieta **Cortar**.
+
+### «Está escribiendo» y «está grabando»
+
+Mientras escribís en la charla, tu PC le manda a la otra un `typing` cada tanto (`activity` en `use-meet.ts`); mientras
+grabás un mensaje de voz, un `recording`. La otra PC lo guarda en `call.peerDoing` y la charla lo muestra: un globo con
+renglones que se van llenando si escribe, o un micrófono con su onda si graba. Se apaga cuando llega el mensaje, cuando
+llega un `idle` (borró lo que escribía, descartó la grabación) o cuando pasan unos segundos sin que el aviso se repita
+(se cerró la ventana, se cortó la conexión). Cuando el **Vos contesta solo**, manda `typing` mientras arma la respuesta:
+quien pregunta ve que le están contestando. En el celular se ve lo mismo, y el celular también avisa cuando escribe.
 
 ## El celular en la misma línea
 
@@ -265,7 +281,9 @@ panel/src/lib/meet/
   use-meet.ts   une todo: el reductor, la línea, los relojes, el Vos que contesta solo y el juego de la Oficina
 panel/src/components/meet/MeetProvider.tsx   arriba de todas las pantallas: el aviso de llamada entrante,
                                              el de «Llamando…» y la charla
-panel/src/components/office/MeetChat.tsx     la ventanita de la charla: mensajes, grabar y escuchar mensajes de voz
+panel/src/components/office/MeetChat.tsx     la ventanita de la charla: mensajes (los tuyos a la derecha en azul, los
+                                             de la otra oficina a la izquierda con su color), «está escribiendo» y
+                                             «está grabando», agrandarla, grabar y escuchar mensajes de voz
 panel/src/components/office/StartCall.tsx    la pantallita para elegir a quién llamar (botón «Videollamada»)
 panel/src/app/api/meet/answer/route.ts       la respuesta del Vos (llama al motor con engineCall)
 ```

@@ -7,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Appear, Backdrop, Btn, IconBtn, Row, T, Touch, tap } from '@/components/ui';
 import { VoiceButton } from '@/components/voice';
-import { meetApply, newCallId, sendMeet, takeMeet, type MeetState } from '@/lib/meet';
+import { DOING_LASTS_MS, meetApply, newCallId, sendMeet, takeMeet, type MeetState } from '@/lib/meet';
 import { useSession } from '@/lib/session';
 
 /** Preguntas de un toque: las contesta el Vos de esa PC con su tablero, aunque no haya nadie. */
@@ -15,6 +15,8 @@ const QUICK = ['¿Cómo vienen?', '¿En qué está cada tarea?', '¿Hay algo fre
 /** Cada cuánto se recoge lo que la PC dejó dicho, y cuánto se espera a que atiendan. */
 const POLL_MS = 1500;
 const RING_MS = 45_000;
+/** Cada cuánto se le repite a la PC que estás escribiendo. */
+const TYPING_EVERY_MS = 3000;
 const hour = (ms: number) => new Date(ms).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
 
 /**
@@ -37,10 +39,11 @@ export default function MeetLlamada() {
   }, [state.stage]);
   const name = link?.pcNombre ?? 'PC';
   const count = state.lines.length;
+  const doingNow = state.doing?.kind ?? null;
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(t);
-  }, [count]);
+  }, [count, doingNow]);
 
   // Llamar, y recoger lo que la PC va dejando dicho mientras la pantalla está abierta. Al salir, se corta.
   useEffect(() => {
@@ -60,7 +63,10 @@ export default function MeetLlamada() {
       }
       takeMeet(link)
         .then((wires) => {
-          if (alive && wires.length) setState((s) => meetApply(s, call, wires));
+          if (!alive) return;
+          if (wires.length) setState((s) => meetApply(s, call, wires));
+          // (dejó de avisar que escribe: se da por terminado)
+          else setState((s) => (s.doing && Date.now() - s.doing.at > DOING_LASTS_MS ? { ...s, doing: null } : s));
         })
         .catch(() => {
           /* se intenta en la próxima vuelta */
@@ -74,11 +80,31 @@ export default function MeetLlamada() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [call, link?.pc]);
 
+  // Avisarle a la PC que estás escribiendo (solo el aviso, cada tanto) o que dejaste
+  const typing = useRef(0);
+  const write = useCallback(
+    (value: string) => {
+      setText(value);
+      if (!link || stage.current !== 'live') return;
+      const now = Date.now();
+      if (value.trim()) {
+        if (now - typing.current < TYPING_EVERY_MS) return;
+        typing.current = now;
+        void sendMeet(link, { tipo: 'typing', llamada: call }).catch(() => {});
+      } else if (typing.current) {
+        typing.current = 0;
+        void sendMeet(link, { tipo: 'idle', llamada: call }).catch(() => {});
+      }
+    },
+    [call, link],
+  );
+
   const send = useCallback(
     (value: string) => {
       const t = value.trim();
       if (!link || t.length < 1 || stage.current !== 'live') return;
       const id = `m${Date.now()}`;
+      typing.current = 0;
       setText('');
       setState((s) => ({ ...s, lines: [...s.lines, { id, mine: true, text: t, at: Date.now(), pending: true }] }));
       sendMeet(link, { tipo: 'say', llamada: call, texto: t.slice(0, 2000) })
@@ -100,7 +126,7 @@ export default function MeetLlamada() {
     );
   }
   const over = state.stage === 'busy' || state.stage === 'ended' || state.stage === 'unreachable';
-  const status = state.stage === 'ringing' ? 'llamando…' : state.stage === 'live' ? 'en la llamada' : state.stage === 'busy' ? 'no atendieron' : state.stage === 'unreachable' ? 'no se pudo llamar' : 'la llamada terminó';
+  const status = state.stage === 'ringing' ? 'llamando…' : state.stage === 'live' ? (state.doing?.kind === 'typing' ? 'está escribiendo…' : state.doing?.kind === 'recording' ? 'está grabando…' : 'en la llamada') : state.stage === 'busy' ? 'no atendieron' : state.stage === 'unreachable' ? 'no se pudo llamar' : 'la llamada terminó';
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
@@ -179,6 +205,14 @@ export default function MeetLlamada() {
             </Appear>
           ),
         )}
+        {state.doing && state.stage === 'live' ? (
+          <Appear style={{ alignSelf: 'flex-start' }}>
+            <View style={[styles.bubble, styles.other, { flexDirection: 'row', alignItems: 'center', gap: Space.sm }]} accessibilityRole="text" accessibilityLabel={state.doing.kind === 'typing' ? `${name} está escribiendo` : `${name} está grabando un mensaje de voz`}>
+              <Ionicons name={state.doing.kind === 'typing' ? 'ellipsis-horizontal' : 'mic'} size={18} color={state.doing.kind === 'typing' ? C.muted : C.danger} />
+              <T kind="muted">{state.doing.kind === 'typing' ? 'está escribiendo…' : 'está grabando un mensaje de voz…'}</T>
+            </View>
+          </Appear>
+        ) : null}
         {over && count ? (
           <T kind="faint" style={{ textAlign: 'center' }}>
             {state.stage === 'ended' ? `${name} cortó la llamada.` : 'La llamada terminó.'}
@@ -203,8 +237,8 @@ export default function MeetLlamada() {
           <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
             <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-end', gap: Space.sm }}>
               {/* El micrófono dicta: hablás y queda escrito en el campo */}
-              <VoiceButton value={text} onChange={setText} />
-              <TextInput value={text} onChangeText={setText} placeholder={`Escribile a ${name}…`} placeholderTextColor={C.faint} multiline maxLength={2000} style={styles.input} accessibilityLabel={`Mensaje para ${name}`} />
+              <VoiceButton value={text} onChange={write} />
+              <TextInput value={text} onChangeText={write} placeholder={`Escribile a ${name}…`} placeholderTextColor={C.faint} multiline maxLength={2000} style={styles.input} accessibilityLabel={`Mensaje para ${name}`} />
               <IconBtn icon="send" gradient={G.brand} onPress={() => send(text)} disabled={text.trim().length < 1} label="Enviar" />
             </Row>
           </View>

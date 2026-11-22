@@ -110,7 +110,7 @@ export function MeetProvider({ children }: { children: ReactNode }) {
               {tr("Videollamada con {pc}", { pc: call.label })}
             </button>
           ) : (
-            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onHangUp={meet.hangUp} onMinimize={() => setHidden(call.id)} />
+            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onActivity={meet.activity} onHangUp={meet.hangUp} onMinimize={() => setHidden(call.id)} />
           )}
         </div>
       ) : null}

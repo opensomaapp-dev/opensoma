@@ -13,6 +13,9 @@ export const MEET_RING_IN_MS = 30_000;
 export const MEET_RING_OUT_MS = 45_000;
 /** Si esta oficina contesta sola: cuánto suena antes de que atienda su Vos. */
 export const MEET_AUTO_AFTER_MS = 15_000;
+/** «Está escribiendo» / «está grabando»: cada cuánto se repite el aviso mientras dura, y cuánto vale sin que se repita. */
+export const MEET_DOING_EVERY_MS = 3_000;
+export const MEET_DOING_LASTS_MS = 7_000;
 
 const newId = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const now = () => new Date().toISOString();
@@ -76,6 +79,22 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
     [apply],
   );
 
+  /**
+   * Le avisa a la otra oficina qué estás haciendo: escribiendo, grabando un mensaje de voz, o que dejaste. Es solo el
+   * aviso (no viaja lo que escribís). Mientras dura se repite cada tanto; a un celular, más espaciado, porque lo pasa a
+   * buscar y no hay que llenarle el buzón.
+   */
+  const doing = useRef<{ kind: "typing" | "recording" | "idle"; at: number }>({ kind: "idle", at: 0 });
+  const activity = useCallback((kind: "typing" | "recording" | "idle") => {
+    const c = ref.current.call;
+    if (!c || c.stage !== "live") return;
+    const last = doing.current;
+    const t = Date.now();
+    if (last.kind === kind && (kind === "idle" || t - last.at < (c.pc.startsWith("celular:") ? 10_000 : MEET_DOING_EVERY_MS))) return;
+    doing.current = { kind, at: t };
+    void sendMeet(c.pc, { tipo: kind, llamada: c.id });
+  }, []);
+
   /** El Vos contesta una pregunta con lo que sabe la oficina (corre en el motor; puede tardar). */
   const answerAlone = useCallback(
     (question: string) => {
@@ -86,6 +105,9 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
         if (!call?.auto) return; // la persona ya tomó la llamada, o se cortó
         const history = call.messages.filter((x) => x.text).slice(-10).map((x) => ({ mine: x.mine, text: x.text ?? "" }));
         let text = tr("Eso no lo sé con lo que tengo acá: lo contesta la persona de esta oficina cuando vuelva.");
+        // (mientras lo piensa, del otro lado se ve que está escribiendo)
+        activity("typing");
+        const still = window.setInterval(() => activity("typing"), MEET_DOING_EVERY_MS);
         try {
           const r = await fetch("/api/meet/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q, history }) });
           const data = (await r.json().catch(() => null)) as { text?: string } | null;
@@ -93,10 +115,12 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
         } catch {
           /* se contesta que no lo sabe */
         }
+        window.clearInterval(still);
+        doing.current = { kind: "idle", at: 0 };
         if (ref.current.call?.id === call.id && ref.current.call.auto) dispatch({ type: "auto", msg: newId(), text, at: now() });
       });
     },
-    [dispatch],
+    [dispatch, activity],
   );
   /** El Vos atiende la que está sonando (no hay nadie): saluda y de ahí en más contesta solo. */
   const takeCall = useCallback(() => {
@@ -171,6 +195,17 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
     return () => window.clearTimeout(t);
   }, [ringing, dispatch, takeCall, autoAnswer]);
 
+  // La otra oficina avisó que escribe o graba: si no lo repite (cerró, se le cortó), a los segundos se da por terminado
+  const peerDoing = state.call?.peerDoing ?? null;
+  const peerIsPhone = state.call?.pc.startsWith("celular:") ?? false;
+  useEffect(() => {
+    if (!peerDoing) return;
+    // (lo que manda el celular tarda más en llegar: se le da más tiempo)
+    const t = window.setTimeout(() => apply({ type: "peerIdle" }), peerIsPhone ? 20_000 : MEET_DOING_LASTS_MS);
+    return () => window.clearTimeout(t);
+    // (cada aviso nuevo cambia el estado y vuelve a armar el reloj: `state.call` entero, no solo `peerDoing`)
+  }, [peerDoing, peerIsPhone, state.call, apply]);
+
   // Cómo terminó la última llamada: se avisa una vez
   const ended = state.ended;
   useEffect(() => {
@@ -222,6 +257,7 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
     (text: string) => {
       const t = text.trim();
       if (!t) return;
+      doing.current = { kind: "idle", at: 0 };
       dispatch({ type: "say", msg: newId(), text: t, at: now() });
       if (world.current) sayInCall(world.current, t, true);
     },
@@ -229,12 +265,13 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
   );
   const voice = useCallback(
     (audio: string, mime: string, seconds: number) => {
+      doing.current = { kind: "idle", at: 0 };
       dispatch({ type: "voice", msg: newId(), audio, mime, seconds, at: now() });
       if (world.current) sayInCall(world.current, tr("Mensaje de voz"), true);
     },
     [dispatch],
   );
 
-  return { available: meetAvailable(), call: state.call, start, accept, decline, hangUp, say, voice, bindWorld };
+  return { available: meetAvailable(), call: state.call, start, accept, decline, hangUp, say, voice, activity, bindWorld };
 }
 export type Meet = ReturnType<typeof useMeet>;

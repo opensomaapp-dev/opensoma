@@ -1,47 +1,145 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Minus, PhoneOff, Send, Square, Trash2, Video } from "lucide-react";
+import { Check, Maximize2, Mic, Minimize2, Minus, PhoneOff, Send, Square, Trash2, Video } from "lucide-react";
 import { toast } from "sonner";
 import type { MeetCall } from "@/lib/meet/state";
+import { hueRgb } from "@/lib/office/building";
 import { intlLocale, tr } from "@/i18n/text";
 import { CallVideo } from "./CallChat";
-import { HOLO, HOLO_BOX } from "./holo";
+import { HOLO } from "./holo";
 
 /** Un mensaje de voz dura como mucho esto (más no entra por la línea). */
 const MAX_SECONDS = 90;
 /** El tamaño máximo del audio ya en base64 (el mismo tope que revisa la otra PC). */
 const MAX_AUDIO = 420_000;
+/** Dónde se recuerda si la ventanita quedó agrandada (en esta PC). */
+const BIG_KEY = "opensoma:meet:grande";
 const clock = (iso: string) => new Intl.DateTimeFormat(intlLocale(), { timeStyle: "short" }).format(new Date(iso));
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** El azul de lo que mandás vos. */
+const MINE = "#2f6fed";
+
+const CSS = `
+@keyframes meet-brillo { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@keyframes meet-punto { 0%, 80%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-4px); opacity: 1; } }
+@keyframes meet-onda { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+@keyframes meet-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.meet-hueso { border-radius: 999px; background: linear-gradient(90deg, rgba(72,88,120,.14) 25%, rgba(72,88,120,.32) 50%, rgba(72,88,120,.14) 75%); background-size: 200% 100%; animation: meet-brillo 1.4s linear infinite; }
+.meet-punto { animation: meet-punto 1.2s ease-in-out infinite; }
+.meet-onda { transform-origin: 50% 50%; animation: meet-onda .9s ease-in-out infinite; }
+.meet-entra { animation: meet-entra .2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .meet-hueso, .meet-punto, .meet-onda, .meet-entra { animation: none; } }
+`;
 
 /**
  * **La ventanita de una llamada de Meet**, una vez atendida: arriba la cámara de la otra oficina (su Vos) con la tuya
- * chiquita en una esquina; abajo lo que se dicen, que llega en el momento por la línea directa entre las dos PCs. Se
- * escribe o se manda un **mensaje de voz** (el micrófono: grabás, lo ves correr y lo mandás o lo descartás). La
- * llamada dura hasta que alguno de los dos aprieta **Cortar**.
+ * chiquita en una esquina; abajo lo que se dicen, que llega en el momento por la línea directa entre las dos PCs.
+ *
+ * - **De quién es cada mensaje** se ve de un vistazo: los tuyos van a la derecha, en azul lleno; los de la otra
+ *   oficina a la izquierda, en blanco, con su inicial, su nombre y su color.
+ * - **Qué está haciendo la otra oficina**: si escribe, aparece un globo con renglones que se van llenando; si graba un
+ *   mensaje de voz, un micrófono con su onda (`call.peerDoing`; lo avisa la otra PC, sin mandar lo que escribe).
+ * - Se **agranda** y se achica con el botón de arriba (queda recordado en esta PC).
+ * - Se escribe o se manda un **mensaje de voz** (el micrófono: grabás, lo ves correr y lo mandás o lo descartás).
+ *
+ * La llamada dura hasta que alguno de los dos aprieta **Cortar**.
  */
-export function MeetChat({ call, onSay, onVoice, onHangUp, onMinimize }: { call: MeetCall; onSay: (text: string) => void; onVoice: (audio: string, mime: string, seconds: number) => void; onHangUp: () => void; onMinimize: () => void }) {
+export function MeetChat({
+  call,
+  onSay,
+  onVoice,
+  onActivity,
+  onHangUp,
+  onMinimize,
+}: {
+  call: MeetCall;
+  onSay: (text: string) => void;
+  onVoice: (audio: string, mime: string, seconds: number) => void;
+  /** Avisarle a la otra oficina que estás escribiendo, grabando, o que dejaste. */
+  onActivity?: (kind: "typing" | "recording" | "idle") => void;
+  onHangUp: () => void;
+  onMinimize: () => void;
+}) {
   const [text, setText] = useState("");
+  const [big, setBig] = useState(() => {
+    try {
+      return window.localStorage.getItem(BIG_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const list = useRef<HTMLUListElement>(null);
   const count = call.messages.length;
+  const doing = call.peerDoing ?? null;
+  // Siempre a la vista lo último: un mensaje nuevo, o que la otra oficina se puso a escribir
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [count]);
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
+  }, [count, doing, big]);
   const rec = useRecorder(onVoice);
+  const tell = useRef(onActivity);
+  useEffect(() => {
+    tell.current = onActivity;
+  });
+  // Mientras grabás, la otra oficina ve el micrófono (el aviso se repite: si no, allá se da por terminado)
+  const recording = rec.recording;
+  useEffect(() => {
+    if (!recording) return;
+    tell.current?.("recording");
+    const t = window.setInterval(() => tell.current?.("recording"), 2500);
+    return () => {
+      window.clearInterval(t);
+      tell.current?.("idle");
+    };
+  }, [recording]);
+
+  const rgb = call.hue === null ? "72, 88, 120" : hueRgb(call.hue);
+  const initial = (call.name || call.label || "?").trim().slice(0, 1).toUpperCase();
+  const write = (value: string) => {
+    setText(value);
+    onActivity?.(value.trim() ? "typing" : "idle");
+  };
+  const send = () => {
+    if (!text.trim()) return;
+    onSay(text);
+    setText("");
+  };
+  const toggleBig = () => {
+    const next = !big;
+    setBig(next);
+    try {
+      window.localStorage.setItem(BIG_KEY, next ? "1" : "0");
+    } catch {
+      /* sin dónde recordarlo: vale para esta vez */
+    }
+  };
+  const status = doing === "typing" ? tr("está escribiendo…") : doing === "recording" ? tr("está grabando un mensaje de voz…") : tr("en la llamada");
 
   return (
-    <section className="oficina-dia oficina-holo pointer-events-auto flex max-h-[min(480px,64vh)] w-[min(340px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border bg-[rgba(255,255,255,0.96)] shadow-lg" style={{ borderColor: HOLO.line, color: HOLO.text }} aria-label={tr("Videollamada con {pc}", { pc: call.label })}>
+    <section
+      className={`oficina-dia oficina-holo pointer-events-auto flex flex-col overflow-hidden rounded-xl border bg-[rgba(255,255,255,0.98)] shadow-lg transition-[width,height] duration-200 ${big ? "h-[min(780px,calc(100vh-2rem))] w-[min(620px,calc(100vw-2rem))]" : "h-[min(520px,calc(100vh-2rem))] w-[min(360px,calc(100vw-2rem))]"}`}
+      style={{ borderColor: HOLO.line, color: HOLO.text }}
+      aria-label={tr("Videollamada con {pc}", { pc: call.label })}
+    >
+      <style>{CSS}</style>
       <header className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: HOLO.soft }}>
         <span className="size-2 shrink-0 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
-        <Video size={14} aria-hidden style={{ color: "#2f6fed" }} />
-        <h3 className="min-w-0 flex-1 truncate text-ui font-semibold" title={call.label}>
-          {tr("Videollamada con {pc}", { pc: call.label })}
-        </h3>
+        <Video size={14} aria-hidden className="shrink-0" style={{ color: MINE }} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-ui leading-tight font-semibold" title={call.label}>
+            {tr("Videollamada con {pc}", { pc: call.label })}
+          </h3>
+          <p className="truncate text-[11px] leading-tight" style={{ color: doing ? "#1f8a55" : HOLO.muted }} aria-live="polite">
+            {status}
+          </p>
+        </div>
+        <button type="button" onClick={toggleBig} className="rounded p-1 hover:bg-[rgba(47,111,237,0.08)]" aria-label={big ? tr("Achicar la ventana") : tr("Agrandar la ventana")} title={big ? tr("Achicar la ventana") : tr("Agrandar la ventana")}>
+          {big ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+        </button>
         <button type="button" onClick={onMinimize} className="rounded p-1 hover:bg-[rgba(47,111,237,0.08)]" aria-label={tr("Minimizar la llamada")} title={tr("Minimizar la llamada")}>
           <Minus size={14} aria-hidden />
         </button>
-        <button type="button" onClick={onHangUp} className="inline-flex h-7 items-center gap-1 rounded-full bg-[#e0563f] px-2.5 text-[12px] font-semibold text-white hover:brightness-110" aria-label={tr("Cortar la llamada")} title={tr("Cortar la llamada: es la única forma de terminarla")}>
+        <button type="button" onClick={onHangUp} className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-[#e0563f] px-2.5 text-[12px] font-semibold text-white hover:brightness-110" aria-label={tr("Cortar la llamada")} title={tr("Cortar la llamada: es la única forma de terminarla")}>
           <PhoneOff size={12} aria-hidden /> {tr("Cortar")}
         </button>
       </header>
@@ -50,30 +148,81 @@ export function MeetChat({ call, onSay, onVoice, onHangUp, onMinimize }: { call:
           {tr("Atendió tu Vos y contesta solo. Si escribís, seguís vos.")}
         </p>
       ) : null}
-      <CallVideo name={call.label} suit={call.hue} look={call.look} talking={call.messages.filter((m) => !m.mine).length} mine={call.messages.filter((m) => m.mine).length} />
-      <ul ref={list} className="oficina-holo-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
-        {call.messages.map((m) => (
-          <li key={m.id} className={m.mine ? "ml-6" : "mr-6"} style={m.pending ? { opacity: 0.65 } : undefined}>
-            <div className="rounded-lg px-2.5 py-1.5" style={m.mine ? { background: "rgba(47,111,237,0.12)" } : HOLO_BOX}>
-              <p className="text-[11px]" style={{ color: m.failed ? "#c0392b" : HOLO.muted }}>
-                {m.mine ? (m.auto ? tr("Tu Vos") : tr("Vos")) : call.label}
-                {m.auto && !m.mine ? ` · ${tr("contestó sola")}` : ""} · {m.failed ? tr("no se envió") : m.pending ? tr("enviando…") : clock(m.at)}
-              </p>
-              {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
-              {m.audio ? (
-                <div className="mt-1 flex items-center gap-2">
-                  {/* (los controles del navegador: reproducir, pausar y adelantar) */}
-                  <audio controls preload="metadata" src={m.audio.src} className="h-8 w-full min-w-0" aria-label={tr("Mensaje de voz de {s} segundos", { s: String(Math.round(m.audio.seconds)) })} />
-                  <span className="shrink-0 text-[11px] tabular-nums" style={{ color: HOLO.muted }}>
-                    {mmss(m.audio.seconds)}
+      <CallVideo name={call.label} suit={call.hue} look={call.look} talking={call.messages.filter((m) => !m.mine).length} mine={call.messages.filter((m) => m.mine).length} tall={big} />
+      <ul ref={list} className="oficina-holo-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-[#f3f5fa] px-3 py-3">
+        {call.messages.map((m) =>
+          m.mine ? (
+            // Lo tuyo: a la derecha, en azul lleno
+            <li key={m.id} className="meet-entra flex justify-end" style={m.pending ? { opacity: 0.7 } : undefined}>
+              <div className="max-w-[82%] rounded-2xl rounded-br-md px-3 py-2 text-white shadow-sm" style={{ background: m.failed ? "#c0392b" : MINE }}>
+                <p className="text-[11px] font-semibold text-white/85">{m.auto ? tr("Tu Vos") : tr("Vos")}</p>
+                {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
+                {m.audio ? <VoiceNote src={m.audio.src} seconds={m.audio.seconds} /> : null}
+                <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-white/75">
+                  {m.failed ? tr("no se envió") : m.pending ? tr("enviando…") : clock(m.at)}
+                  {!m.failed && !m.pending ? <Check size={11} aria-label={tr("enviado")} /> : null}
+                </p>
+              </div>
+            </li>
+          ) : (
+            // Lo de la otra oficina: a la izquierda, en blanco, con su inicial y su color
+            <li key={m.id} className="meet-entra flex items-end gap-2">
+              <Initial rgb={rgb} letter={initial} />
+              <div className="max-w-[82%] rounded-2xl rounded-bl-md border bg-white px-3 py-2 shadow-sm" style={{ borderColor: `rgba(${rgb}, 0.35)`, color: HOLO.text }}>
+                <p className="truncate text-[11px] font-semibold" style={{ color: `rgb(${rgb})`, filter: "brightness(0.75)" }} title={call.label}>
+                  {call.label}
+                  {m.auto ? ` · ${tr("contestó sola")}` : ""}
+                </p>
+                {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
+                {m.audio ? <VoiceNote src={m.audio.src} seconds={m.audio.seconds} /> : null}
+                <p className="mt-0.5 text-[10px]" style={{ color: HOLO.muted }}>
+                  {clock(m.at)}
+                </p>
+              </div>
+            </li>
+          ),
+        )}
+        {doing ? (
+          // La otra oficina está en eso ahora mismo
+          <li className="meet-entra flex items-end gap-2" role="status" aria-label={`${call.label} ${status}`}>
+            <Initial rgb={rgb} letter={initial} />
+            <div className="rounded-2xl rounded-bl-md border bg-white px-3 py-2 shadow-sm" style={{ borderColor: `rgba(${rgb}, 0.35)` }}>
+              {doing === "typing" ? (
+                <>
+                  {/* (los renglones de lo que viene, llenándose) */}
+                  <div className="flex w-36 flex-col gap-1.5 py-0.5" aria-hidden>
+                    <span className="meet-hueso h-2 w-full" />
+                    <span className="meet-hueso h-2 w-2/3" />
+                  </div>
+                  <p className="mt-1.5 flex items-center gap-1 text-[11px]" style={{ color: HOLO.muted }}>
+                    {tr("escribiendo")}
+                    <span className="inline-flex gap-0.5" aria-hidden>
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} className="meet-punto size-1 rounded-full bg-current" style={{ animationDelay: `${i * 0.15}s` }} />
+                      ))}
+                    </span>
+                  </p>
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex size-7 animate-pulse items-center justify-center rounded-full bg-[#e53935] text-white">
+                    <Mic size={14} aria-hidden />
+                  </span>
+                  <span className="flex h-5 items-center gap-0.5" aria-hidden>
+                    {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                      <span key={i} className="meet-onda h-full w-[3px] rounded-full bg-[#e53935]" style={{ animationDelay: `${(i % 4) * 0.12}s` }} />
+                    ))}
+                  </span>
+                  <span className="text-[11px]" style={{ color: HOLO.muted }}>
+                    {tr("grabando un mensaje de voz…")}
                   </span>
                 </div>
-              ) : null}
+              )}
             </div>
           </li>
-        ))}
-        {!count ? (
-          <li className="text-center text-meta" style={{ color: HOLO.muted }}>
+        ) : null}
+        {!count && !doing ? (
+          <li className="m-auto text-center text-meta" style={{ color: HOLO.muted }}>
             {tr("Ya están en la llamada: escribile a {pc}.", { pc: call.label })}
           </li>
         ) : null}
@@ -98,31 +247,27 @@ export function MeetChat({ call, onSay, onVoice, onHangUp, onMinimize }: { call:
           style={{ borderColor: HOLO.soft }}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!text.trim()) return;
-            onSay(text);
-            setText("");
+            send();
           }}
         >
           <textarea
-            className="min-h-9 w-full flex-1 resize-none rounded border border-line-strong bg-surface px-2 py-1.5 text-ui text-ink"
-            rows={1}
+            className="min-h-9 w-full flex-1 resize-none rounded-2xl border border-line-strong bg-surface px-3 py-1.5 text-ui text-ink"
+            rows={big ? 2 : 1}
             maxLength={2000}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => write(e.target.value)}
+            onBlur={() => onActivity?.("idle")}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                if (text.trim()) {
-                  onSay(text);
-                  setText("");
-                }
+                send();
               }
             }}
             placeholder={tr("Escribí un mensaje…")}
             aria-label={tr("Mensaje para {pc}", { pc: call.label })}
           />
           {text.trim() ? (
-            <button type="submit" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#2f6fed] text-white hover:brightness-110" aria-label={tr("Enviar")} title={tr("Enviar")}>
+            <button type="submit" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white hover:brightness-110" style={{ background: MINE }} aria-label={tr("Enviar")} title={tr("Enviar")}>
               <Send size={15} aria-hidden />
             </button>
           ) : (
@@ -133,6 +278,25 @@ export function MeetChat({ call, onSay, onVoice, onHangUp, onMinimize }: { call:
         </form>
       )}
     </section>
+  );
+}
+
+/** El círculo con la inicial de la otra oficina, en su color (al lado de lo que dice). */
+function Initial({ rgb, letter }: { rgb: string; letter: string }) {
+  return (
+    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: `rgb(${rgb})` }} aria-hidden>
+      {letter}
+    </span>
+  );
+}
+
+/** Un mensaje de voz dentro de un globo: los controles del navegador (reproducir, pausar y adelantar) y cuánto dura. */
+function VoiceNote({ src, seconds }: { src: string; seconds: number }) {
+  return (
+    <div className="mt-1 flex min-w-[200px] items-center gap-2">
+      <audio controls preload="metadata" src={src} className="h-8 w-full min-w-0" aria-label={tr("Mensaje de voz de {s} segundos", { s: String(Math.round(seconds)) })} />
+      <span className="shrink-0 text-[11px] tabular-nums opacity-80">{mmss(seconds)}</span>
+    </div>
   );
 }
 

@@ -277,7 +277,11 @@ the **incoming call** notice shows up above the game, with the caller's camera a
 
 If nobody answers for a while, the call hangs up by itself and says they did not answer. Once answered, the call
 **does not hang up by itself**: it lasts until either of the two presses **Cortar** in the chat's little window;
-meanwhile, You do not leave the room. The little window can be minimized.
+meanwhile, You do not leave the room. The little window can be minimized and also made **bigger** (the arrows
+button, at the top): it is remembered. In the chat, what you write goes on the right, in blue; what the other office
+writes, on the left, with its initial and its colour. When the other side **is typing** a bubble with lines filling up
+appears, and when they **record a voice message**, a microphone with its wave (it also says so at the top, under the
+name).
 
 The call arrives **right away** (it goes straight from one PC to the other, encrypted, without going through the
 repository) and rings on whatever screen you are on, not only in the Office. In the chat, besides writing, you can send

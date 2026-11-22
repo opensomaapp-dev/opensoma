@@ -421,6 +421,10 @@ test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, at
   assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "audio/webm" }), /cuánto dura/);
   assert.match(ok({ tipo: "ring", llamada, aspecto: { body: "<img src=x>" } }), /Aspecto inválido/);
   assert.equal(meetProblem(null), "Mensaje de Meet desconocido");
+  // Los avisos de «está escribiendo», «está grabando» y «dejó de hacerlo»: pasan, y no llevan nada más
+  for (const tipo of ["typing", "recording", "idle"]) assert.equal(ok({ tipo, llamada }), null);
+  assert.match(ok({ tipo: "typing", llamada, texto: "lo que voy escribiendo" }), /no lleva nada más/);
+  assert.match(ok({ tipo: "recording", llamada, audio: "AAAA", mime: "audio/webm", segundos: 3 }), /no lleva nada más/);
   // El celular usa la misma línea y la misma lista para hablarle al Vos de una PC, y recoge lo que la PC le dejó
   assert.equal(allowed("POST", "/api/meet", { tipo: "ring", llamada }), null);
   assert.equal(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "¿Cómo vienen?" }), null);

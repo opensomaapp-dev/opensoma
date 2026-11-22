@@ -19,7 +19,7 @@ code is.
 - Everything is **end-to-end encrypted**: the bridge forwards the message but cannot read it.
 - The receiving PC does **not** hand the message to the panel server or touch any file: it gives it to the screen,
   which is the one that knows whether somebody is there and which call it is in.
-- Only what is on a **closed list** gets through (seven message types). Both the sender and the receiver check it.
+- Only what is on a **closed list** gets through (ten message types). Both the sender and the receiver check it.
 
 ## The drawing
 
@@ -107,20 +107,24 @@ it belongs to. The call id is made up by the caller. Field names are in Spanish,
 | `voice` | A voice message | `audio` (base64, up to 420,000 characters), `mime`, `segundos` |
 | `auto` | A message the You wrote alone, without a person | `texto` |
 | `end` | I hung up | — |
+| `typing` | I am typing (only the notice: what is being typed does **not** travel) | — |
+| `recording` | I am recording a voice message | — |
+| `idle` | I stopped typing or recording | — |
 
 ### The closed list
 
 `meetProblem(body)` in `desktop/lib/mobile.cjs` says whether a message may pass. Both the sending and the receiving PC
 use it. It lets through **only**:
 
-- one of those seven types;
+- one of those ten types;
 - a call id of a known shape (letters, digits and hyphens, 6 to 48);
 - a text of up to 2000 characters (required in `say` and `auto`);
 - in `voice`: base64 audio of up to 420,000 characters, of type `audio/webm`, `audio/ogg` or `audio/mp4`, and how long
   it lasts (up to 120 seconds). In any other type, no audio at all;
 - the project name (up to 120 characters) and the look of the You (up to 12 short words or colours).
 
-Any other field is rejected. No paths, files or HTML get through.
+The three notices (`typing`, `recording`, `idle`) carry nothing but the type and the call: if they bring a text or an
+audio, they are rejected. Any other field is rejected. No paths, files or HTML get through.
 
 ### Who may use the line
 
@@ -184,7 +188,20 @@ Step by step:
 | The You answers alone, if the office answers alone | after 15 s of ringing | `MEET_AUTO_AFTER_MS` |
 | A voice message | up to 90 s | `MAX_SECONDS` in `MeetChat.tsx` |
 
+| "Is typing" / "is recording": how often the notice is repeated | 3 s (to a phone, 10 s) | `MEET_DOING_EVERY_MS` in `use-meet.ts` |
+| How long that notice lasts if it is not repeated | 7 s (20 s if it comes from a phone) | `MEET_DOING_LASTS_MS` |
+
 An answered call **never ends by itself**: it lasts until one of the two presses **Cortar** (hang up).
+
+### "Is typing" and "is recording"
+
+While you type in the chat, your PC sends the other one a `typing` every so often (`activity` in `use-meet.ts`); while
+you record a voice message, a `recording`. The other PC keeps it in `call.peerDoing` and the chat shows it: a bubble
+with lines filling up if they type, or a microphone with its wave if they record. It goes off when the message arrives,
+when an `idle` arrives (they deleted what they were typing, discarded the recording) or when a few seconds pass without
+the notice being repeated (the window was closed, the connection dropped). When the **You answers alone**, it sends
+`typing` while it builds the answer: whoever asked sees they are being answered. The phone shows the same, and the
+phone also tells when it is typing.
 
 ## The phone on the same line
 
@@ -266,7 +283,9 @@ panel/src/lib/meet/
   use-meet.ts   ties it all: the reducer, the line, the timers, the You that answers alone and the Office game
 panel/src/components/meet/MeetProvider.tsx   above every screen: the incoming call notice, the «Llamando…»
                                              (calling) one and the chat
-panel/src/components/office/MeetChat.tsx     the chat window: messages, recording and playing voice messages
+panel/src/components/office/MeetChat.tsx     the chat window: messages (yours on the right in blue, the other
+                                             office's on the left in its colour), "is typing" and "is recording",
+                                             making it bigger, recording and playing voice messages
 panel/src/components/office/StartCall.tsx    the small screen to choose whom to call («Videollamada» button)
 panel/src/app/api/meet/answer/route.ts       the You's answer (calls the engine with engineCall)
 ```

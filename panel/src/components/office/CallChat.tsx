@@ -207,12 +207,12 @@ export function CallChat({
  * Se mueven como en una reunión: al conectarse saludan con la mano; quien dice algo habla (abre la boca y mueve las
  * manos, y su borde se enciende en verde); quien escucha respira, sonríe, parpadea y asiente.
  */
-export function CallVideo({ name, suit, look, talking, mine }: { name: string; suit: number | null; look: Record<string, string | null> | null; talking: number; mine: number }) {
+export function CallVideo({ name, suit, look, talking, mine, tall = false }: { name: string; suit: number | null; look: Record<string, string | null> | null; talking: number; mine: number; /** con la ventanita agrandada, la cámara también es más alta */ tall?: boolean }) {
   const tint = suit === null ? "47, 111, 237" : hueRgb(suit);
   const { looks } = useOfficeLooks();
   const myLook = (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null;
   return (
-    <div className="relative h-[190px] shrink-0 overflow-hidden border-b" style={{ borderColor: HOLO.soft, background: `linear-gradient(180deg, #eef2f9, rgba(${tint}, 0.3))` }}>
+    <div className={`relative shrink-0 overflow-hidden border-b ${tall ? "h-[260px]" : "h-[190px]"}`} style={{ borderColor: HOLO.soft, background: `linear-gradient(180deg, #eef2f9, rgba(${tint}, 0.3))` }}>
       <style>{"@keyframes call-speak { 0%, 60% { box-shadow: inset 0 0 0 3px rgba(34, 197, 94, 0.95); } 100% { box-shadow: inset 0 0 0 3px rgba(34, 197, 94, 0); } }"}</style>
       {/* (su oficina, de fondo: una ventana y una repisa) */}
       <span className="absolute left-4 top-4 h-12 w-16 rounded-sm bg-white/60" aria-hidden />

@@ -14,7 +14,7 @@ import type { Link } from '@/lib/link';
  * tareas y los archivos del proyecto).
  */
 export type MeetWire = {
-  tipo: 'ring' | 'accept' | 'busy' | 'say' | 'voice' | 'end' | 'auto';
+  tipo: 'ring' | 'accept' | 'busy' | 'say' | 'voice' | 'end' | 'auto' | 'typing' | 'recording' | 'idle';
   /** A qué llamada pertenece (la inventa quien llama). */
   llamada: string;
   texto?: string;
@@ -38,7 +38,15 @@ export type MeetLine = {
 
 /** Sonando (esperando que atiendan), en curso, o terminada (con su motivo). */
 export type MeetStage = 'ringing' | 'live' | 'busy' | 'ended' | 'unreachable';
-export type MeetState = { stage: MeetStage; lines: MeetLine[]; detail?: string };
+export type MeetState = {
+  stage: MeetStage;
+  lines: MeetLine[];
+  detail?: string;
+  /** Qué está haciendo la PC ahora (escribiendo o grabando un mensaje de voz) y desde cuándo. */
+  doing?: { kind: 'typing' | 'recording'; at: number } | null;
+};
+/** Cuánto vale un «está escribiendo» sin que llegue nada más (el Vos, cuando piensa una respuesta, lo repite). */
+export const DOING_LASTS_MS = 12_000;
 
 export const newCallId = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
@@ -56,11 +64,13 @@ export function meetApply(state: MeetState, call: string, wires: MeetWire[], now
   let next = state;
   for (const w of wires) {
     if (w.llamada !== call) continue;
-    if (w.tipo === 'accept') next = next.stage === 'ringing' ? { ...next, stage: 'live' } : next;
+    if (w.tipo === 'typing' || w.tipo === 'recording') next = { ...next, doing: { kind: w.tipo, at: now } };
+    else if (w.tipo === 'idle') next = { ...next, doing: null };
+    else if (w.tipo === 'accept') next = next.stage === 'ringing' ? { ...next, stage: 'live' } : next;
     else if (w.tipo === 'busy') next = { ...next, stage: 'busy' };
     else if (w.tipo === 'end') next = { ...next, stage: next.stage === 'ringing' ? 'busy' : 'ended' };
-    else if (w.tipo === 'say' || w.tipo === 'auto') next = { ...next, stage: next.stage === 'ringing' ? 'live' : next.stage, lines: [...next.lines, { id: `r${next.lines.length}-${now}`, mine: false, text: String(w.texto ?? ''), at: now, auto: w.tipo === 'auto' }] };
-    else if (w.tipo === 'voice') next = { ...next, stage: next.stage === 'ringing' ? 'live' : next.stage, lines: [...next.lines, { id: `r${next.lines.length}-${now}`, mine: false, text: '', at: now, voice: Number(w.segundos) || 0 }] };
+    else if (w.tipo === 'say' || w.tipo === 'auto') next = { ...next, stage: next.stage === 'ringing' ? 'live' : next.stage, lines: [...next.lines, { id: `r${next.lines.length}-${now}`, mine: false, text: String(w.texto ?? ''), at: now, auto: w.tipo === 'auto' }], doing: null };
+    else if (w.tipo === 'voice') next = { ...next, stage: next.stage === 'ringing' ? 'live' : next.stage, lines: [...next.lines, { id: `r${next.lines.length}-${now}`, mine: false, text: '', at: now, voice: Number(w.segundos) || 0 }], doing: null };
   }
   return next;
 }

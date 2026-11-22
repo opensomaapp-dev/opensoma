@@ -8,11 +8,13 @@
  *
  * - `ring` te llama · `accept` atendió · `busy` no puede atender · `end` cortó
  * - `say` un mensaje de texto · `voice` un mensaje de voz · `auto` su Vos contestó solo (sin una persona)
+ * - `typing` está escribiendo · `recording` está grabando un mensaje de voz · `idle` dejó de hacerlo (avisos: no
+ *   llevan nada más, y no dicen qué se está escribiendo)
  *
  * Una llamada por vez: si entra otra mientras hay una, se le contesta `busy` sola.
  */
 export type MeetWire = {
-  tipo: "ring" | "accept" | "busy" | "say" | "voice" | "end" | "auto";
+  tipo: "ring" | "accept" | "busy" | "say" | "voice" | "end" | "auto" | "typing" | "recording" | "idle";
   /** A qué llamada pertenece (la inventa quien llama). */
   llamada: string;
   texto?: string;
@@ -53,6 +55,8 @@ export type MeetCall = MeetPeer & {
   look: Record<string, string | null> | null;
   /** La atendió el Vos de esta oficina (no había nadie): contesta solo hasta que la persona escriba. */
   auto?: boolean;
+  /** Qué está haciendo la otra oficina ahora: escribiendo o grabando un mensaje de voz (se ve en la charla). */
+  peerDoing?: "typing" | "recording" | null;
   messages: MeetMessage[];
 };
 
@@ -77,6 +81,8 @@ export type MeetEvent =
   | { type: "sent"; msg: string; ok: boolean }
   /** Nadie atendió a tiempo, o no se llegó a la otra PC. */
   | { type: "lost"; why: "missed" | "unreachable"; detail?: string }
+  /** Pasó un rato sin que la otra oficina avise que sigue escribiendo o grabando: se da por terminado. */
+  | { type: "peerIdle" }
   /** Llegó algo de la otra PC. */
   | { type: "remote"; peer: MeetPeer; wire: MeetWire; at: string };
 
@@ -123,6 +129,8 @@ export function meetReduce(state: MeetState, ev: MeetEvent): [MeetState, MeetOut
     case "sent":
       if (!call) return [state, []];
       return [{ ...state, call: { ...call, messages: call.messages.map((m) => (m.id === ev.msg ? { ...m, pending: false, failed: !ev.ok } : m)) } }, []];
+    case "peerIdle":
+      return call?.peerDoing ? [{ ...state, call: { ...call, peerDoing: null } }, []] : [state, []];
     case "lost":
       if (!call) return [state, []];
       // (si llamabas vos y nadie atendió, del otro lado deja de sonar)
@@ -139,8 +147,14 @@ export function meetReduce(state: MeetState, ev: MeetEvent): [MeetState, MeetOut
       if (w.tipo === "accept") return call.dir === "out" && call.stage === "ringing" ? [{ ...state, call: { ...call, stage: "live" } }, []] : [state, []];
       if (w.tipo === "busy") return [{ call: null, ended: { id: call.id, label: call.label, why: "busy" } }, []];
       if (w.tipo === "end") return [{ call: null, ended: { id: call.id, label: call.label, why: call.stage === "ringing" && call.dir === "in" ? "missed" : "them" } }, []];
-      // Un mensaje: si te escriben, es que atendieron
-      const live: MeetCall = call.stage === "ringing" && call.dir === "out" ? { ...call, stage: "live" } : call;
+      // Está escribiendo, grabando, o dejó de hacerlo
+      if (w.tipo === "typing" || w.tipo === "recording" || w.tipo === "idle") {
+        const doing = w.tipo === "idle" ? null : w.tipo;
+        // (cada aviso deja una llamada nueva aunque diga lo mismo: así quien la mira sabe que lo repitió y sigue esperando)
+        return call.stage === "live" && (doing || call.peerDoing) ? [{ ...state, call: { ...call, peerDoing: doing } }, []] : [state, []];
+      }
+      // Un mensaje: si te escriben, es que atendieron (y ya no está escribiendo: llegó lo que escribía)
+      const live: MeetCall = { ...(call.stage === "ringing" && call.dir === "out" ? { ...call, stage: "live" as const } : call), peerDoing: null };
       const id = `r${live.messages.length}-${ev.at}`;
       if (w.tipo === "say" || w.tipo === "auto") return [{ ...state, call: push(live, { id, mine: false, text: String(w.texto ?? ""), at: ev.at, auto: w.tipo === "auto" }) }, []];
       if (w.tipo === "voice" && w.audio && w.mime) return [{ ...state, call: push(live, { id, mine: false, audio: { src: `data:${w.mime};base64,${w.audio}`, seconds: Number(w.segundos) || 0 }, at: ev.at }) }, []];
