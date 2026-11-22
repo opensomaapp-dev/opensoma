@@ -314,6 +314,13 @@ Trae el número de vuelta (`attempt`) y el motivo (`text`). Hay un tope de vuelt
 > encendida. Al resolverse queda verde un momento y vuelve el monitor de siempre. Solo entre agentes del equipo: lo que
 > viene de la verificación, de opensoma o de la persona no abre llamada.
 
+> **Los dos en su puesto ✅ (F8, F9):** mientras la consulta o la devolución sigue pendiente, **ninguno de los dos deja
+> su puesto** (`inPendingLink` en `engine.ts`): quien preguntó y quien tiene que contestar, quien devolvió y quien
+> corrige. No se van a descansar, y una copia en paralelo no se desvanece; si ya se había desvanecido, vuelve (y la
+> devolución le toca a quien hizo la tarea, no al primero del rol). Al resolverse, cada uno sigue con lo suyo: a
+> descansar, o a desvanecerse si era una copia sin trabajo. Antes solo se quedaba quien preguntaba: el otro puesto
+> quedaba vacío con el hilo llegando, como si nadie fuera a contestar.
+
 > **Tubos de luz ✅ (F7, F8, F9):** los pases de tarea, las devoluciones y las consultas entre roles a veces viajan como
 > una cápsula por un tubo del techo, de puesto a puesto, en vez de caminando: siempre si quien la manda está ocupado y,
 > si no, alternado (uno caminando, el siguiente por el tubo). Al llegar, quien la recibe avisa («Recibí…», «Dejame ver…»).

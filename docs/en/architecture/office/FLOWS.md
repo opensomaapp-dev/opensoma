@@ -327,6 +327,13 @@ number (`attempt`) and the reason (`text`). There is a cap of rounds per task (3
 > Once resolved it stays green for a moment and the usual monitor comes back. Only between team agents: what comes from
 > the verification, from opensoma or from the person does not open a call.
 
+> **Both at their desks ✅ (F8, F9):** while the question or the send-back is still pending, **neither of the two
+> leaves their workstation** (`inPendingLink` in `engine.ts`): whoever asked and whoever has to answer, whoever sent
+> it back and whoever fixes it. They do not go to rest, and a parallel copy does not fade away; if it had already
+> faded, it comes back (and the send-back goes to whoever did the task, not to the first of the role). Once resolved,
+> each carries on: to rest, or to fade if it was a copy without work. Before, only the one who asked stayed: the other
+> workstation was left empty with the thread arriving, as if nobody was going to answer.
+
 > **Light tubes ✅ (F7, F8, F9):** task hand-offs, send-backs and questions between roles sometimes travel as a capsule
 > through a ceiling tube, from workstation to workstation, instead of walking: always if the sender is busy and,
 > otherwise, alternating (one walking, the next through the tube). On arrival, the receiver says so («Recibí…», I got…,

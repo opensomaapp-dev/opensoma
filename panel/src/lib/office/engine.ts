@@ -1540,9 +1540,13 @@ function canWalk(a: Actor, task: string | null = null): boolean {
   return a.state !== "door";
 }
 
-/** ¿Este robot hizo una consulta a otro rol y todavía no le contestaron? Mientras tanto la espera en su puesto. */
-function waitingAnswer(world: OfficeWorld, a: Actor): boolean {
-  return Boolean(world.links?.some((l) => l.kind === "question" && l.done === null && (l.fromKey ? l.fromKey === a.key : l.from === a.role)));
+/**
+ * ¿Está en una punta de una consulta sin responder o de una devolución sin corregir? Mientras siga pendiente **se
+ * queda en su puesto**: quien preguntó, quien tiene que contestar, quien devolvió y quien corrige. Si no, una copia en
+ * paralelo se desvanecía al terminar su paso y el hilo llegaba a un puesto vacío.
+ */
+function inPendingLink(world: OfficeWorld, a: Actor): boolean {
+  return Boolean(world.links?.some((l) => l.done === null && (linkActor(world, l, "to") === a || (l.from !== null && linkActor(world, l, "from") === a))));
 }
 
 /** Una copia en paralelo sin nada que hacer se desvanece un rato después (su puesto queda apagado). */
@@ -2323,7 +2327,7 @@ function chargerOf(world: OfficeWorld, a: Actor): Pt {
  */
 function backTo(world: OfficeWorld, a: Actor): Pt {
   // (Si espera una respuesta, la espera en su puesto)
-  const free = a.state === "idle" && !a.meeting && !a.carrying && !a.chatting && !a.asking && a.key === a.role;
+  const free = a.state === "idle" && !a.meeting && !a.carrying && !a.chatting && !a.asking && a.key === a.role && !inPendingLink(world, a);
   const running = world.status === "running" || world.status === "waiting_approval";
   // (Solo si lo que le queda del recado no camina: decir algo o soltar lo que llevaba)
   if (free && running && a.plan.every((p) => p.kind === "say" || p.kind === "drop")) {
@@ -2470,6 +2474,14 @@ function addLink(world: OfficeWorld, link: Omit<PendingLink, "start" | "done">, 
   links.push({ ...link, fromKey, toKey, start: world.t, done: null });
   // Un tope, por si algo nunca se resuelve (el mundo se guarda en el navegador)
   if (links.length > 40) links.splice(0, links.length - 40);
+  // Las dos puntas tienen que estar en su puesto mientras siga pendiente: una copia que ya se había desvanecido
+  // vuelve (pasó: el hilo llegaba a un puesto vacío, y parecía que nadie contestaba)
+  for (const key of [fromKey, toKey]) {
+    const x = key ? world.actors.find((y) => y.key === key) : null;
+    if (!x) continue;
+    x.fade = null;
+    if (x.away) comeBack(world, x);
+  }
   if (instant) return;
   const b = world.actors.find((x) => x.key === toKey);
   if (b) (world.ripples ??= {})[b.desk] = { color: link.kind, start: world.t };
@@ -2478,7 +2490,22 @@ function addLink(world: OfficeWorld, link: Omit<PendingLink, "start" | "done">, 
 /** Da por resueltas las pendientes que cumplen `match`: el hilo se pone verde un momento (al ponerse al día, se van). */
 function resolveLinks(world: OfficeWorld, match: (l: PendingLink) => boolean, instant: boolean) {
   if (!world.links?.length) return;
-  for (const l of world.links) if (!l.done && match(l)) l.done = instant ? world.t - LINK_DONE_MS : world.t;
+  const freed = new Set<Actor>();
+  for (const l of world.links) {
+    if (l.done || !match(l)) continue;
+    for (const end of ["from", "to"] as const) {
+      const x = end === "from" && l.from === null ? null : linkActor(world, l, end);
+      if (x) freed.add(x);
+    }
+    l.done = instant ? world.t - LINK_DONE_MS : world.t;
+  }
+  // Las copias que se habían quedado solo por eso ya no tienen nada que hacer: se desvanecen, como siempre
+  for (const a of freed) {
+    const rest = restAfter(a);
+    if (!rest.length || a.away || inPendingLink(world, a)) continue;
+    if (instant) a.away = true;
+    else if (!a.path.length && !a.plan.length) go(a, ...rest);
+  }
 }
 
 /** Las consultas y devoluciones que se dibujan: las pendientes y las recién resueltas (todavía en verde). */
@@ -2631,7 +2658,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       // Una copia en paralelo que terminó se desvanece (si alguien necesita su cubo, primero lo lleva)
       const rest = restAfter(a);
       if (!instant && !ev.cut && rest.length && canWalk(a, task)) go(a, ...rest);
-      if (instant && rest.length) a.away = true;
+      if (instant && rest.length && !inPendingLink(world, a)) a.away = true;
       if (!ev.cut) log(world, ev, ok ? L`${role} terminó ${task ?? L`su paso`}` : L`${role} no pudo con ${task ?? L`su paso`}`, ok ? "ok" : "bad", role);
       // La devolución quedó corregida
       if (ok && !ev.cut) resolveLinks(world, (l) => l.kind === "return" && l.to === role && (l.task === task || !l.task), instant);
@@ -2647,6 +2674,10 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       const info = task ? taskInfoOf(world, task) : null;
       if (info) info.returns++;
       if (isRole(world, from)) deedsOf(world, from).returned++;
+      // (le toca corregir a quien la tenía: si esa copia ya se había desvanecido, vuelve; si no, el trabajo «saltaba»
+      // al primer robot del rol y el puesto de quien la hizo quedaba vacío)
+      const kept = task ? sameWorker(world, world.actors.filter((x) => x.role === to), task) : null;
+      if (kept?.away) comeBack(world, kept);
       const b = actorFor(world, to, null, task);
       const reason = firstLine(str(ev.text));
       // (quien devuelve: el del rol que venía con esa tarea, no el primero de su rol)
@@ -2703,7 +2734,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         if (a) say(world, a, `? ${text ?? L`Pregunta para ${to}`}`, "info", 6000);
       }
       // F9: quien pregunta **se queda en su puesto** hasta que le contesten (se ven por la videollamada de las
-      // pantallas, y mientras tanto no se va a cargar: ver `waitingAnswer`); la pregunta viaja por el tubo del techo y
+      // pantallas, y mientras tanto no se va a cargar: ver `inPendingLink`); la pregunta viaja por el tubo del techo y
       // el otro la lee en el suyo. Si estaba lejos de su puesto, vuelve a esperar ahí. En un arbitraje, decide el
       // líder en su puesto
       const asker = from === "opensoma" ? null : people[0];
@@ -3923,9 +3954,12 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
     // Una copia que se desvanece: después de un momento deja de estar (su puesto queda apagado)
     if (a.fade !== null && world.t - a.fade > FADE_MS) {
       a.fade = null;
-      a.away = true;
-      a.carrying = null;
-      Object.assign(a, world.desks[a.desk].seat);
+      // (mientras se desvanecía le llegó una consulta o una devolución: se queda)
+      if (!inPendingLink(world, a)) {
+        a.away = true;
+        a.carrying = null;
+        Object.assign(a, world.desks[a.desk].seat);
+      }
     }
     if (a.away) continue;
     // Mientras se teletransporta no camina (al llegar por el teletransportador, primero se materializa)
@@ -3971,8 +4005,8 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       }
       else if (p.kind === "vanish") {
         // Solo si sigue sin nada que hacer (mientras esperaba pudo tocarle otra tarea)
-        // (ni si hizo una consulta y espera la respuesta: se queda en su puesto, donde llega)
-        if (a.state === "idle" && !a.chatting && !waitingAnswer(world, a)) a.fade = world.t;
+        // (ni si tiene una consulta o una devolución pendiente, de su lado o del otro: se queda en su puesto)
+        if (a.state === "idle" && !a.chatting && !inPendingLink(world, a)) a.fade = world.t;
       } else runShared(world, p, a.key);
     }
     if (a.path.length) {
@@ -4019,8 +4053,10 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       // (Sentado con `idleSince` infinito: iba a descansar, pero otro movimiento o la puesta al día de una sesión que
       // se abre a la mitad lo dejó en el puesto. Sin esto se quedaba ahí para siempre, quieto como si trabajara)
       const restless = a.idleSince === Number.POSITIVE_INFINITY || world.t - a.idleSince > 9000;
-      // Quien hizo una consulta a otro rol la espera en su puesto: no se va a cargar hasta que le contesten
-      if (waitingAnswer(world, a)) {
+      // Con una consulta sin responder o una devolución sin corregir (de su lado o del otro) se queda en su puesto: no
+      // se va a descansar hasta que se resuelva. Antes solo se quedaba quien preguntaba, y el otro puesto quedaba vacío
+      // con el hilo llegando, como si nadie fuera a contestar
+      if (inPendingLink(world, a) && !a.room && !a.meeting) {
         const h = homePoint(world, a);
         if (a.state !== "door" && !a.away && Math.hypot(a.x - h.x, a.y - h.y) > 0.05) a.path = route(world, a, h);
         continue;
