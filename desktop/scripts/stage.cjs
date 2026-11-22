@@ -152,7 +152,9 @@ async function smoke(panelOut) {
     const pages = [...new Set(routes.filter((r) => !r.startsWith("/api/") && !r.includes("[") && !r.startsWith("/_")))];
     for (const route of [...pages, "/api/monaco/loader.js", "/api/pdf-worker", "/api/tools", "/api/shared-board"]) {
       const status = await get(port, route, token).catch((err) => err.message);
-      if (typeof status !== "number" || status >= 500) bad.push(`${route} → ${status}`);
+      // (una pantalla que el armado dice tener y contesta «no encontrada» también es un armado roto: pasó en Linux con
+      // la de editar el equipo, y la prueba lo dejaba pasar porque solo miraba los errores 500)
+      if (typeof status !== "number" || status >= 500 || (status === 404 && pages.includes(route))) bad.push(`${route} → ${status}`);
     }
     console.log(`Prueba del panel armado: ${pages.length} pantallas${bad.length ? `, ${bad.length} con error` : ", todas responden"}`);
     // Y cada paquete que el panel carga por fuera de su código (los que Next no empaqueta, con sus complementos
