@@ -595,5 +595,19 @@
   "Tocá para saltar a esa parte": "Click to jump to that part",
   "no se pudo reproducir": "could not play",
   "El micrófono no captó ningún sonido: no se mandó.": "The microphone picked up no sound: it was not sent.",
-  "Revisá que el micrófono no esté silenciado y que sea el que está elegido en el sistema.": "Check that the microphone is not muted and that it is the one selected in the system."
+  "Revisá que el micrófono no esté silenciado y que sea el que está elegido en el sistema.": "Check that the microphone is not muted and that it is the one selected in the system.",
+  "No se pudo enviar el archivo: {motivo}": "Could not send the file: {motivo}",
+  "Archivo: {nombre}": "File: {nombre}",
+  "Al celular no se le pueden mandar archivos.": "Files cannot be sent to the phone.",
+  "Ese tipo de archivo no se puede mandar.": "That kind of file cannot be sent.",
+  "Se pueden mandar: {tipos}.": "You can send: {tipos}.",
+  "El archivo es muy grande: se pueden mandar hasta {mb} MB.": "The file is too big: you can send up to {mb} MB.",
+  "No se pudo leer el archivo.": "Could not read the file.",
+  "Mandar un archivo": "Send a file",
+  "Mandar un archivo (un contrato, un documento): hasta {mb} MB": "Send a file (a contract, a document): up to {mb} MB",
+  "No se pudo guardar el archivo.": "Could not save the file.",
+  "recibiendo {a} de {b}": "receiving {a} of {b}",
+  "Guardar {archivo}": "Save {archivo}",
+  "Guardarlo: elegís dónde": "Save it: you choose where",
+  "Guardar": "Save"
 }

@@ -1,13 +1,13 @@
 # 19 · Meet: calls between offices
 
 **Meet** is how the offices of a project talk to each other: one PC calls another, or the phone calls one of its PCs.
-You call, the other side answers, you write messages, send voice messages and hang up. If nobody is there on the other
+You call, the other side answers, you write messages, send voice messages and files, and hang up. If nobody is there on the other
 side, that office's **You** (the "Vos" character) answers and replies alone, with what that office knows.
 
 This document explains how it is built: the path each message takes, the parts involved, what is used and where the
 code is.
 
-> **Status:** calling, text and voice messages. There is no live audio or video (see [What is missing](#what-is-missing)).
+> **Status:** calling, text, voice messages and files (between PCs). There is no live audio or video (see [What is missing](#what-is-missing)).
 > The line is covered by automated tests and was tried with a simulated PC; **it still has to be tested between two
 > real PCs and with a real phone**.
 
@@ -19,7 +19,7 @@ code is.
 - Everything is **end-to-end encrypted**: the bridge forwards the message but cannot read it.
 - The receiving PC does **not** hand the message to the panel server or touch any file: it gives it to the screen,
   which is the one that knows whether somebody is there and which call it is in.
-- Only what is on a **closed list** gets through (ten message types). Both the sender and the receiver check it.
+- Only what is on a **closed list** gets through (eleven message types). Both the sender and the receiver check it.
 
 ## The drawing
 
@@ -111,18 +111,23 @@ it belongs to. The call id is made up by the caller. Field names are in Spanish,
 | `typing` | I am typing (only the notice: what is being typed does **not** travel) | — |
 | `recording` | I am recording a voice message | — |
 | `idle` | I stopped typing or recording | — |
+| `file` | One piece of a file | `archivo` (which file), `nombre`, `datos` (base64, up to 240,000 characters), `parte`, `partes`, `tamano` |
 
 ### The closed list
 
 `meetProblem(body)` in `desktop/lib/mobile.cjs` says whether a message may pass. Both the sending and the receiving PC
 use it. It lets through **only**:
 
-- one of those ten types;
+- one of those eleven types;
 - a call id of a known shape (letters, digits and hyphens, 6 to 48);
 - a text of up to 2000 characters (required in `say` and `auto`);
 - in `voice`: base64 audio of up to 420,000 characters, of type `audio/webm`, `audio/ogg` or `audio/mp4`, and how long
   it lasts (up to 120 seconds). In any other type, no audio at all;
 - the project name (up to 120 characters) and the look of the You (up to 12 short words or colours).
+
+- in `file`: a name **without folders** and with a known extension (md, txt, json, yaml, yml, xml, csv, pdf, png, jpg, jpeg, proto, graphql, sql, wsdl, xsd, docx, xlsx, log), up to 32
+  pieces of up to 240,000 base64 characters, and a file of up to 4 MB. Nothing that runs (no `.exe`, `.js` or
+  `.html`), and no other message type may carry those fields.
 
 The three notices (`typing`, `recording`, `idle`) carry nothing but the type and the call: if they bring a text or an
 audio, they are rejected. Any other field is rejected. No paths, files or HTML get through.
@@ -203,6 +208,25 @@ when an `idle` arrives (they deleted what they were typing, discarded the record
 the notice being repeated (the window was closed, the connection dropped). When the **You answers alone**, it sends
 `typing` while it builds the answer: whoever asked sees they are being answered. The phone shows the same, and the
 phone also tells when it is typing.
+
+### Sending a file
+
+To hand another office a contract or a document, **a person** picks it with the paperclip in the chat. It travels over
+the same encrypted line, split into pieces (each fits in one message):
+
+1. The screen reads the file, turns it into base64 and checks type and size (`meetFileProblem` in `state.ts`).
+2. The reducer builds one `file` per piece (`MEET_FILE_CHUNK`); `use-meet.ts` sends them **one at a time, in order**
+   (they are heavy: they do not all go at once). If a piece does not arrive, the rest is not sent and the message is
+   left as not sent.
+3. The other PC checks each piece with `meetProblem` and the screen gathers them in the message (`file.parts`), in
+   whatever order they arrive. Meanwhile the chat shows "receiving 2 of 4".
+4. With the last one it is whole (`file.data`) and the **Guardar** (Save) button appears: the person chooses where.
+   It is **never saved by itself** nor opened inside the app, and it does not touch the project.
+
+Two limits set on purpose: **the You does not send files** (if it is asked for one and nobody is there, it answers
+with what the file says or says the person will send it when they are back: otherwise any PC with the look permission
+could pull files out of the project just by asking), and **files are not sent to the phone** (`meetToPhone` rejects
+them).
 
 ## The phone on the same line
 
@@ -286,7 +310,8 @@ panel/src/components/meet/MeetProvider.tsx   above every screen: the incoming ca
                                              (calling) one and the chat
 panel/src/components/office/MeetChat.tsx     the chat window: messages (yours on the right in blue, the other
                                              office's on the left in its colour), "is typing" and "is recording",
-                                             recording and playing voice messages. It stretches, maximizes and
+                                             recording and playing voice messages, sending a file (the
+                                             paperclip) and saving the one you get. It stretches, maximizes and
                                              minimizes (MeetPill); it lights up when a message arrives
 panel/src/components/office/StartCall.tsx    the small screen to choose whom to call («Videollamada» button)
 panel/src/app/api/meet/answer/route.ts       the You's answer (calls the engine with engineCall)
@@ -321,5 +346,6 @@ panel/src/app/api/meet/answer/route.ts       the You's answer (calls the engine 
   Really talking needs **WebRTC**: this same line would serve for the two PCs to agree (signalling), and audio and
   video would go straight between them.
 - **Voice messages on the phone.** The app still needs something to record and play audio.
+- **Bigger files.** Today up to 4 MB, and what is received lives in the screen's memory until the call ends.
 - **Keeping the chat.** What was said lives while the call lasts; after hanging up, nothing remains.
 - **Testing with real devices**: two PCs and a phone.

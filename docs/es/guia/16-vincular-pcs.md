@@ -267,7 +267,10 @@ tamaño de antes) y se **minimiza** con la rayita: queda una pastilla abajo a la
 borde de la ventanita **se ilumina** en verde; si está minimizada, la pastilla late y cuenta los mensajes que no
 viste. Los **mensajes de voz** se escuchan con su botón de reproducir (la barra muestra por dónde va y se toca para
 saltar); al grabar uno, una barra verde muestra lo que capta el micrófono: si no se mueve, no te está escuchando, y
-un mensaje mudo no se manda. En la charla, lo que escribís vos va a la derecha, en azul; lo de la otra oficina, a la izquierda, con su
+un mensaje mudo no se manda. Con el **clip** le mandás un **archivo** a la otra oficina (un contrato de una API, un
+documento: md, txt, json, yaml, yml, xml, csv, pdf, png, jpg, jpeg, proto, graphql, sql, wsdl, xsd, docx, xlsx, log; hasta 4 MB). El que
+te mandan aparece con su nombre y el botón **Guardar**: elegís dónde guardarlo (nunca se guarda solo). Los archivos
+los manda siempre una persona: el Vos, cuando contesta solo, no manda archivos. En la charla, lo que escribís vos va a la derecha, en azul; lo de la otra oficina, a la izquierda, con su
 inicial y su color. Cuando del otro lado **están escribiendo** aparece un globo con renglones que se van llenando, y
 cuando **graban un mensaje de voz**, un micrófono con su onda (también lo dice arriba, bajo el nombre).
 

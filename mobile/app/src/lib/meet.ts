@@ -14,7 +14,8 @@ import type { Link } from '@/lib/link';
  * tareas y los archivos del proyecto).
  */
 export type MeetWire = {
-  tipo: 'ring' | 'accept' | 'busy' | 'say' | 'voice' | 'end' | 'auto' | 'typing' | 'recording' | 'idle';
+  /** (`file`, un archivo, es solo entre PCs: al celular no se le mandan) */
+  tipo: 'ring' | 'accept' | 'busy' | 'say' | 'voice' | 'end' | 'auto' | 'typing' | 'recording' | 'idle' | 'file';
   /** A qué llamada pertenece (la inventa quien llama). */
   llamada: string;
   texto?: string;

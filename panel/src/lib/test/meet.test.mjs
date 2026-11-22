@@ -1,7 +1,7 @@
 // Meet: el estado de una llamada entre dos oficinas (`lib/meet/state.ts`), sin pantalla ni red.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MEET_IDLE, meetReduce } from "../meet/state.ts";
+import { MEET_FILE_CHUNK, MEET_IDLE, meetFileProblem, meetReduce } from "../meet/state.ts";
 
 const B = { pc: "pcb0001", name: "PC-B", label: "Backend (PC-B)", hue: 135 };
 const C = { pc: "pcc0001", name: "PC-C", label: "QA (PC-C)", hue: 20 };
@@ -134,4 +134,34 @@ test("la otra oficina está escribiendo o grabando: se ve en la charla hasta que
   // El aviso de otra PC, o de otra llamada, no cuenta
   [s] = play(s, { type: "remote", peer: C, wire: { tipo: "typing", llamada: "m-30" }, at }, { type: "remote", peer: B, wire: { tipo: "typing", llamada: "m-99" }, at });
   assert.equal(s.call.peerDoing, null);
+});
+
+test("mandar un archivo: viaja en pedazos, del otro lado se arma (lleguen en el orden que lleguen) y queda listo para guardar", () => {
+  const data = "A".repeat(MEET_FILE_CHUNK * 2 + 10);
+  let [a] = play(MEET_IDLE, { type: "dial", id: "m-40", peer: B }, { type: "remote", peer: B, wire: { tipo: "accept", llamada: "m-40" }, at });
+  let sent;
+  [a, sent] = play(a, { type: "file", msg: "m-arch01", name: "contrato-api.yaml", size: 370_000, data, at });
+  // Tres pedazos, cada uno con de cuál archivo es; solo el último avisa que salió entero
+  assert.deepEqual(sent.map((o) => [o.wire.tipo, o.wire.archivo, o.wire.parte, o.wire.partes, o.wire.datos.length, o.msg ?? null]), [
+    ["file", "m-arch01", 0, 3, MEET_FILE_CHUNK, null],
+    ["file", "m-arch01", 1, 3, MEET_FILE_CHUNK, null],
+    ["file", "m-arch01", 2, 3, 10, "m-arch01"],
+  ]);
+  assert.deepEqual([a.call.messages[0].mine, a.call.messages[0].file.name, a.call.messages[0].pending], [true, "contrato-api.yaml", true]);
+  [a] = play(a, { type: "sent", msg: "m-arch01", ok: true });
+  assert.equal(a.call.messages[0].pending, false);
+  // Del otro lado (la PC-B recibe de la PC-A): los pedazos llegan desordenados y uno repetido
+  const A = { pc: "pca0001", name: "PC-A", label: "Programa (PC-A)", hue: 200 };
+  let [b] = play(MEET_IDLE, { type: "remote", peer: A, wire: { tipo: "ring", llamada: "m-40" }, at }, { type: "accept" });
+  const wires = sent.map((o) => o.wire);
+  [b] = play(b, { type: "remote", peer: A, wire: wires[2], at }, { type: "remote", peer: A, wire: wires[0], at });
+  assert.deepEqual([b.call.messages.length, b.call.messages[0].file.data ?? null, b.call.messages[0].file.parts.filter(Boolean).length], [1, null, 2]);
+  [b] = play(b, { type: "remote", peer: A, wire: wires[1], at }, { type: "remote", peer: A, wire: wires[1], at });
+  assert.deepEqual([b.call.messages.length, b.call.messages[0].mine, b.call.messages[0].file.name, b.call.messages[0].file.data === data, b.call.messages[0].file.parts ?? null], [1, false, "contrato-api.yaml", true, null]);
+  // Lo que no es un documento, o pesa de más, ni sale ni entra
+  assert.deepEqual([meetFileProblem("contrato.yaml", 100), meetFileProblem("virus.exe", 100), meetFileProblem("../contrato.yaml", 100), meetFileProblem("a/b.json", 100), meetFileProblem("grande.pdf", 5 * 1024 * 1024)], [null, "type", "type", "type", "size"]);
+  [a, sent] = play(a, { type: "file", msg: "m-arch02", name: "virus.exe", size: 10, data: "QUJD", at });
+  assert.deepEqual([sent.length, a.call.messages.length], [0, 1]);
+  [b] = play(b, { type: "remote", peer: A, wire: { ...wires[0], archivo: "m-arch03", nombre: "pagina.html", partes: 1 }, at });
+  assert.equal(b.call.messages.length, 1);
 });

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Maximize2, Mic, Minimize2, Minus, Pause, PhoneOff, Play, Send, Square, Trash2, Video } from "lucide-react";
+import { Check, Download, FileText, Maximize2, Mic, Minimize2, Minus, Paperclip, Pause, PhoneOff, Play, Send, Square, Trash2, Video } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
-import type { MeetCall } from "@/lib/meet/state";
+import { MEET_FILE_MAX, MEET_FILE_TYPES, meetFileProblem, type MeetCall, type MeetMessage } from "@/lib/meet/state";
 import { hueRgb } from "@/lib/office/building";
 import { intlLocale, tr } from "@/i18n/text";
 import { CallVideo } from "./CallChat";
@@ -62,6 +62,8 @@ const CSS = `
  * - **Se ilumina** cuando llega un mensaje de la otra oficina (un destello verde en el borde); minimizada, la
  *   pastilla late y cuenta los que no viste.
  * - Se escribe o se manda un **mensaje de voz** (el micrófono: grabás, lo ves correr y lo mandás o lo descartás).
+ * - Se manda un **archivo** con el clip (un contrato, un documento: solo tipos conocidos y hasta 4 MB). El que te
+ *   mandan aparece con su nombre y un botón para **guardarlo** donde elijas; nunca se guarda solo.
  *
  * La llamada dura hasta que alguno de los dos aprieta **Cortar**.
  */
@@ -69,6 +71,7 @@ export function MeetChat({
   call,
   onSay,
   onVoice,
+  onFile,
   onActivity,
   onHangUp,
   onMinimize,
@@ -76,6 +79,8 @@ export function MeetChat({
   call: MeetCall;
   onSay: (text: string) => void;
   onVoice: (audio: string, mime: string, seconds: number) => void;
+  /** Mandar un archivo (entero, en base64). Sin esto, la ventanita no muestra el clip. */
+  onFile?: (name: string, size: number, data: string) => void;
   /** Avisarle a la otra oficina que estás escribiendo, grabando, o que dejaste. */
   onActivity?: (kind: "typing" | "recording" | "idle") => void;
   onHangUp: () => void;
@@ -146,6 +151,22 @@ export function MeetChat({
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
+  // Elegir un archivo para mandar: solo documentos conocidos, y hasta el tope
+  const picker = useRef<HTMLInputElement>(null);
+  const pick = (f: File | undefined) => {
+    if (!f || !onFile) return;
+    const why = meetFileProblem(f.name, f.size);
+    if (why === "type") return void toast.error(tr("Ese tipo de archivo no se puede mandar."), { description: tr("Se pueden mandar: {tipos}.", { tipos: MEET_FILE_TYPES.join(", ") }) });
+    if (why === "size") return void toast.error(tr("El archivo es muy grande: se pueden mandar hasta {mb} MB.", { mb: String(MEET_FILE_MAX / 1024 / 1024) }));
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = String(reader.result ?? "").split(",")[1] ?? "";
+      if (data) onFile(f.name, f.size, data);
+      else toast.error(tr("No se pudo leer el archivo."));
+    };
+    reader.onerror = () => toast.error(tr("No se pudo leer el archivo."));
+    reader.readAsDataURL(f);
+  };
   const status = doing === "typing" ? tr("está escribiendo…") : doing === "recording" ? tr("está grabando un mensaje de voz…") : tr("en la llamada");
 
   return (
@@ -199,6 +220,7 @@ export function MeetChat({
                 <p className="text-[11px] font-semibold text-white/85">{m.auto ? tr("Tu Vos") : tr("Vos")}</p>
                 {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
                 {m.audio ? <VoiceNote src={m.audio.src} seconds={m.audio.seconds} mine /> : null}
+                {m.file ? <FileNote file={m.file} mine /> : null}
                 <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-white/75">
                   {m.failed ? tr("no se envió") : m.pending ? tr("enviando…") : clock(m.at)}
                   {!m.failed && !m.pending ? <Check size={11} aria-label={tr("enviado")} /> : null}
@@ -216,6 +238,7 @@ export function MeetChat({
                 </p>
                 {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
                 {m.audio ? <VoiceNote src={m.audio.src} seconds={m.audio.seconds} /> : null}
+                {m.file ? <FileNote file={m.file} /> : null}
                 <p className="mt-0.5 text-[10px]" style={{ color: HOLO.muted }}>
                   {clock(m.at)}
                 </p>
@@ -295,6 +318,14 @@ export function MeetChat({
             send();
           }}
         >
+          {onFile ? (
+            <>
+              <input ref={picker} type="file" className="hidden" accept={MEET_FILE_TYPES.map((t) => `.${t}`).join(",")} onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} tabIndex={-1} aria-hidden />
+              <button type="button" onClick={() => picker.current?.click()} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-[rgba(47,111,237,0.1)]" style={{ color: MINE }} aria-label={tr("Mandar un archivo")} title={tr("Mandar un archivo (un contrato, un documento): hasta {mb} MB", { mb: String(MEET_FILE_MAX / 1024 / 1024) })}>
+                <Paperclip size={17} aria-hidden />
+              </button>
+            </>
+          ) : null}
           <textarea
             className="min-h-9 w-full flex-1 resize-none rounded-2xl border border-line-strong bg-surface px-3 py-1.5 text-ui text-ink"
             rows={big ? 2 : 1}
@@ -357,6 +388,57 @@ function Initial({ rgb, letter }: { rgb: string; letter: string }) {
     <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: `rgb(${rgb})` }} aria-hidden>
       {letter}
     </span>
+  );
+}
+
+/** Cuánto pesa, para leer: «12 KB», «1,4 MB». */
+const weight = (bytes: number) => (bytes >= 1024 * 1024 ? `${new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+/**
+ * Un archivo dentro de un globo: su nombre y cuánto pesa. El que te mandaron se va armando (dice cuánto falta) y,
+ * cuando está entero, tiene el botón **Guardar**: la persona elige dónde (nunca se guarda solo).
+ */
+function FileNote({ file, mine = false }: { file: NonNullable<MeetMessage["file"]>; mine?: boolean }) {
+  const got = file.data ? file.total : (file.parts?.filter((p) => p !== null).length ?? 0);
+  const save = () => {
+    if (!file.data) return;
+    try {
+      const bin = atob(file.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      // (como descarga, sea lo que sea: no se abre ni se muestra adentro de la app)
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch {
+      toast.error(tr("No se pudo guardar el archivo."));
+    }
+  };
+  return (
+    <div className="mt-1 flex min-w-[210px] items-center gap-2.5">
+      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg" style={{ background: mine ? "rgba(255,255,255,0.2)" : "rgba(47,111,237,0.12)", color: mine ? "#ffffff" : MINE }} aria-hidden>
+        <FileText size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-ui font-semibold" title={file.name}>
+          {file.name}
+        </p>
+        <p className="text-[10px] tabular-nums" style={{ opacity: 0.85 }}>
+          {weight(file.size)}
+          {!mine && !file.data ? ` · ${tr("recibiendo {a} de {b}", { a: String(got), b: String(file.total) })}` : ""}
+        </p>
+      </div>
+      {!mine && file.data ? (
+        <button type="button" onClick={save} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-semibold text-white hover:brightness-110" style={{ background: MINE }} aria-label={tr("Guardar {archivo}", { archivo: file.name })} title={tr("Guardarlo: elegís dónde")}>
+          <Download size={13} aria-hidden /> {tr("Guardar")}
+        </button>
+      ) : null}
+    </div>
   );
 }
 

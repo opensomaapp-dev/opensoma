@@ -62,8 +62,16 @@ function specFromPhone(spec) {
 // ── Meet: lo que una PC le puede decir a otra por la línea directa ────────────────────────────────────────────────
 // ring: te llama · accept: atendió · busy: no puede atender · say: un mensaje · voice: un mensaje de voz ·
 // end: cortó · auto: su Vos contestó solo (sin una persona) · typing: está escribiendo · recording: está grabando un
-// mensaje de voz · idle: dejó de escribir o de grabar (estos tres son solo un aviso: no llevan nada más)
-const MEET_TYPES = new Set(["ring", "accept", "busy", "say", "voice", "end", "auto", "typing", "recording", "idle"]);
+// mensaje de voz · idle: dejó de escribir o de grabar (estos tres son solo un aviso: no llevan nada más) ·
+// file: un pedazo de un archivo que una persona le manda a la otra oficina (un contrato, un documento)
+const MEET_TYPES = new Set(["ring", "accept", "busy", "say", "voice", "end", "auto", "typing", "recording", "idle", "file"]);
+// Un archivo viaja en pedazos chicos (cada uno entra en un mensaje de la línea), de a uno. Solo tipos conocidos de
+// documentos, con un nombre sin carpetas, y hasta 4 MB. Quien lo recibe lo guarda donde elige: nunca se escribe solo
+const MEET_FILE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(md|txt|json|yaml|yml|xml|csv|pdf|png|jpg|jpeg|proto|graphql|sql|wsdl|xsd|docx|xlsx|log)$/i;
+const MEET_FILE_CHUNK = 240_000;
+const MEET_FILE_PARTS = 32;
+const MEET_FILE_MAX = 4 * 1024 * 1024;
+const MEET_FILE_KEYS = ["archivo", "nombre", "datos", "parte", "partes", "tamano"];
 const MEET_SIGNALS = new Set(["typing", "recording", "idle"]);
 const MEET_ID = /^[A-Za-z0-9][A-Za-z0-9-]{5,47}$/;
 const MEET_AUDIO = /^audio\/(webm|ogg|mp4)(;codecs=[a-z0-9.]+)?$/;
@@ -79,9 +87,19 @@ function meetProblem(body) {
   const b = body && typeof body === "object" ? body : null;
   if (!b || !MEET_TYPES.has(b.tipo)) return "Mensaje de Meet desconocido";
   if (!MEET_ID.test(String(b.llamada ?? ""))) return "Falta a qué llamada pertenece";
-  const extra = Object.keys(b).filter((k) => !["tipo", "llamada", "texto", "audio", "mime", "segundos", "proyecto", "aspecto"].includes(k));
+  const extra = Object.keys(b).filter((k) => !["tipo", "llamada", "texto", "audio", "mime", "segundos", "proyecto", "aspecto", ...MEET_FILE_KEYS].includes(k));
   if (extra.length) return `Meet no lleva «${extra[0]}»`;
   if (MEET_SIGNALS.has(b.tipo) && Object.keys(b).some((k) => k !== "tipo" && k !== "llamada")) return "Ese aviso de Meet no lleva nada más";
+  if (b.tipo === "file") {
+    if (Object.keys(b).some((k) => k !== "tipo" && k !== "llamada" && !MEET_FILE_KEYS.includes(k))) return "Un archivo de Meet no lleva nada más";
+    if (!MEET_ID.test(String(b.archivo ?? ""))) return "Falta de qué archivo es el pedazo";
+    if (typeof b.nombre !== "string" || !MEET_FILE_NAME.test(b.nombre) || b.nombre.startsWith(".") || b.nombre.includes("..")) return "Ese tipo de archivo no se puede mandar por Meet";
+    if (!Number.isInteger(b.partes) || b.partes < 1 || b.partes > MEET_FILE_PARTS || !Number.isInteger(b.parte) || b.parte < 0 || b.parte >= b.partes) return "El archivo llegó mal partido";
+    if (!Number.isInteger(b.tamano) || b.tamano < 1 || b.tamano > MEET_FILE_MAX) return "El archivo es muy grande (hasta 4 MB)";
+    if (typeof b.datos !== "string" || !b.datos || b.datos.length > MEET_FILE_CHUNK || !/^[A-Za-z0-9+/=]+$/.test(b.datos)) return "El pedazo del archivo es muy grande o no se entiende";
+    return null;
+  }
+  if (MEET_FILE_KEYS.some((k) => b[k] != null)) return "Solo un archivo lleva esos datos";
   if (b.texto != null && (typeof b.texto !== "string" || b.texto.length > MEET_TEXT_MAX)) return "El mensaje es muy largo";
   if ((b.tipo === "say" || b.tipo === "auto") && !String(b.texto ?? "").trim()) return "Escribí el mensaje";
   if (b.proyecto != null && (typeof b.proyecto !== "string" || b.proyecto.length > 120)) return "Proyecto inválido";
@@ -643,6 +661,8 @@ function createMobileLink({ onMeet = null, getPanel, getTeam = () => null, getCo
     meetToPhone(phone, mensaje) {
       const why = meetProblem(mensaje);
       if (why) return why;
+      // (los archivos son entre PCs: el celular pasa a buscar lo suyo y no tiene dónde guardarlos)
+      if (mensaje.tipo === "file") return "Al celular no se le pueden mandar archivos";
       const id = String(phone ?? "");
       if (!phones.some((p) => p.id === id && !p.visor)) return "Ese celular ya no está vinculado a esta PC";
       const now = Date.now();

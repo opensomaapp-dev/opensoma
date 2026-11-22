@@ -111,7 +111,7 @@ export function MeetProvider({ children }: { children: ReactNode }) {
           {hidden === call.id ? (
             <MeetPill label={call.label} unread={Math.max(0, theirs - seen)} onOpen={() => setHidden("")} />
           ) : (
-            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onActivity={meet.activity} onHangUp={meet.hangUp} onMinimize={() => (setSeen(theirs), setHidden(call.id))} />
+            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onFile={meet.file} onActivity={meet.activity} onHangUp={meet.hangUp} onMinimize={() => (setSeen(theirs), setHidden(call.id))} />
           )}
         </div>
       ) : null}

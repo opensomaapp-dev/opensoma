@@ -283,7 +283,10 @@ button brings back the previous size) and it is **minimized** with the dash: a p
 message arrives, the window's border **lights up** in green; if it is minimized, the pill pulses and counts the
 messages you have not seen. **Voice messages** are played with their play button (the bar shows where it is and you
 click it to jump); while recording one, a green bar shows what the microphone picks up: if it does not move, it is
-not hearing you, and a silent message is not sent. In the chat, what you write goes on the right, in blue; what the other office
+not hearing you, and a silent message is not sent. With the **paperclip** you send the other office a **file** (an API
+contract, a document: md, txt, json, yaml, yml, xml, csv, pdf, png, jpg, jpeg, proto, graphql, sql, wsdl, xsd, docx, xlsx, log; up to
+4 MB). The one you get shows its name and the **Guardar** (Save) button: you choose where to save it (it is never
+saved by itself). Files are always sent by a person: the You, when it answers alone, does not send files. In the chat, what you write goes on the right, in blue; what the other office
 writes, on the left, with its initial and its colour. When the other side **is typing** a bubble with lines filling up
 appears, and when they **record a voice message**, a microphone with its wave (it also says so at the top, under the
 name).

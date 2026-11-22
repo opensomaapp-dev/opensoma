@@ -203,7 +203,8 @@ otra PC, cifrado de punta a punta. Llega en el momento.
 
 - **Qué se manda** (`MeetWire`, en `panel/src/lib/meet/state.ts`): `ring` te llama · `accept` atendió · `busy` no puede
   atender · `end` cortó · `say` un mensaje · `voice` un mensaje de voz (Opus en base64, hasta ~90 s) · `auto` su Vos
-  contestó solo. Siempre con la llamada a la que pertenece (`llamada`).
+  contestó solo · `file` un pedazo de un archivo (documentos, hasta 4 MB, solo entre PCs) · `typing`, `recording`,
+  `idle` avisos de que escribe, graba o dejó. Siempre con la llamada a la que pertenece (`llamada`).
 - **Lista cerrada** (`meetProblem` en `desktop/lib/mobile.cjs`): `POST /api/meet` está en `allowedRemote()` (alcanza con
   el permiso de mirar) y solo deja pasar esos tipos, un texto corto o un audio chico de formato conocido, el proyecto y
   el aspecto del Vos de quien llama. Nada más (ni rutas, ni archivos, ni HTML). Lo revisa quien manda y quien recibe.

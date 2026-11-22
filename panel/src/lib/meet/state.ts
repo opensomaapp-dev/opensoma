@@ -8,13 +8,14 @@
  *
  * - `ring` te llama · `accept` atendió · `busy` no puede atender · `end` cortó
  * - `say` un mensaje de texto · `voice` un mensaje de voz · `auto` su Vos contestó solo (sin una persona)
+ * - `file` un pedazo de un archivo que te manda una persona (un contrato, un documento): viaja partido y se arma acá
  * - `typing` está escribiendo · `recording` está grabando un mensaje de voz · `idle` dejó de hacerlo (avisos: no
  *   llevan nada más, y no dicen qué se está escribiendo)
  *
  * Una llamada por vez: si entra otra mientras hay una, se le contesta `busy` sola.
  */
 export type MeetWire = {
-  tipo: "ring" | "accept" | "busy" | "say" | "voice" | "end" | "auto" | "typing" | "recording" | "idle";
+  tipo: "ring" | "accept" | "busy" | "say" | "voice" | "end" | "auto" | "typing" | "recording" | "idle" | "file";
   /** A qué llamada pertenece (la inventa quien llama). */
   llamada: string;
   texto?: string;
@@ -22,11 +23,29 @@ export type MeetWire = {
   audio?: string;
   mime?: string;
   segundos?: number;
+  /** Un pedazo de un archivo: de cuál es, su nombre, el pedazo en base64, cuál es de cuántos y cuánto pesa entero. */
+  archivo?: string;
+  nombre?: string;
+  datos?: string;
+  parte?: number;
+  partes?: number;
+  tamano?: number;
   /** De qué proyecto es la llamada (su repositorio), para que la otra PC sepa de cuál le hablan. */
   proyecto?: string | null;
   /** Cómo está vestido el Vos de quien llama (se lo ve así en la otra PC). */
   aspecto?: Record<string, string | null> | null;
 };
+
+/** Los archivos que se pueden mandar (documentos; nada que se ejecute), cuánto pesa cada pedazo y el tope. Lo mismo que revisa `meetProblem`. */
+export const MEET_FILE_TYPES = ["md", "txt", "json", "yaml", "yml", "xml", "csv", "pdf", "png", "jpg", "jpeg", "proto", "graphql", "sql", "wsdl", "xsd", "docx", "xlsx", "log"];
+export const MEET_FILE_CHUNK = 240_000;
+export const MEET_FILE_MAX = 4 * 1024 * 1024;
+const FILE_NAME = new RegExp(`^[^\\\\/:*?"<>|\\u0000-\\u001f]{1,120}\\.(${MEET_FILE_TYPES.join("|")})$`, "i");
+/** Por qué ese archivo no se puede mandar (o null si se puede). */
+export function meetFileProblem(name: string, size: number): "type" | "size" | null {
+  if (!FILE_NAME.test(name) || name.startsWith(".") || name.includes("..")) return "type";
+  return size < 1 || size > MEET_FILE_MAX ? "size" : null;
+}
 
 /** La otra oficina: su PC (para mandarle), su nombre, cómo se muestra y su color. */
 export type MeetPeer = { pc: string; name: string; label: string; hue: number | null };
@@ -37,6 +56,11 @@ export type MeetMessage = {
   text?: string;
   /** Un mensaje de voz, listo para reproducir (`data:audio/…;base64,…`), y cuánto dura. */
   audio?: { src: string; seconds: number };
+  /**
+   * Un archivo: su nombre y cuánto pesa. El que te mandan se va armando (`parts`, de `total`) y, cuando está entero,
+   * queda en `data` (base64) para que lo guardes donde quieras. El que mandás vos no guarda el contenido.
+   */
+  file?: { name: string; size: number; total: number; parts?: (string | null)[]; data?: string };
   at: string;
   /** Lo contestó el Vos de esa oficina solo, sin una persona. */
   auto?: boolean;
@@ -77,6 +101,8 @@ export type MeetEvent =
   /** Escribís · mandás un mensaje de voz. */
   | { type: "say"; msg: string; text: string; at: string }
   | { type: "voice"; msg: string; audio: string; mime: string; seconds: number; at: string }
+  /** Mandás un archivo (`data`: entero, en base64). */
+  | { type: "file"; msg: string; name: string; size: number; data: string; at: string }
   /** Lo que mandaste llegó (o no). */
   | { type: "sent"; msg: string; ok: boolean }
   /** Nadie atendió a tiempo, o no se llegó a la otra PC. */
@@ -126,6 +152,14 @@ export function meetReduce(state: MeetState, ev: MeetEvent): [MeetState, MeetOut
       const m: MeetMessage = { id: ev.msg, mine: true, audio: { src: `data:${ev.mime};base64,${ev.audio}`, seconds: ev.seconds }, at: ev.at, pending: true };
       return [{ ...state, call: push(call, m) }, [{ pc: call.pc, wire: { tipo: "voice", llamada: call.id, audio: ev.audio, mime: ev.mime, segundos: ev.seconds }, msg: ev.msg }]];
     }
+    case "file": {
+      if (!call || call.stage !== "live" || !ev.data || meetFileProblem(ev.name, ev.size)) return [state, []];
+      // Va en pedazos (cada uno entra en un mensaje de la línea); el último avisa que llegó entero
+      const total = Math.ceil(ev.data.length / MEET_FILE_CHUNK);
+      const out: MeetOut[] = [];
+      for (let i = 0; i < total; i++) out.push({ pc: call.pc, wire: { tipo: "file", llamada: call.id, archivo: ev.msg, nombre: ev.name, datos: ev.data.slice(i * MEET_FILE_CHUNK, (i + 1) * MEET_FILE_CHUNK), parte: i, partes: total, tamano: ev.size }, ...(i === total - 1 ? { msg: ev.msg } : {}) });
+      return [{ ...state, call: push({ ...call, auto: false }, { id: ev.msg, mine: true, file: { name: ev.name, size: ev.size, total }, at: ev.at, pending: true }) }, out];
+    }
     case "sent":
       if (!call) return [state, []];
       return [{ ...state, call: { ...call, messages: call.messages.map((m) => (m.id === ev.msg ? { ...m, pending: false, failed: !ev.ok } : m)) } }, []];
@@ -157,6 +191,19 @@ export function meetReduce(state: MeetState, ev: MeetEvent): [MeetState, MeetOut
       const live: MeetCall = { ...(call.stage === "ringing" && call.dir === "out" ? { ...call, stage: "live" as const } : call), peerDoing: null };
       const id = `r${live.messages.length}-${ev.at}`;
       if (w.tipo === "say" || w.tipo === "auto") return [{ ...state, call: push(live, { id, mine: false, text: String(w.texto ?? ""), at: ev.at, auto: w.tipo === "auto" }) }, []];
+      if (w.tipo === "file" && w.archivo && w.nombre && w.datos && Number.isInteger(w.parte) && Number.isInteger(w.partes) && !meetFileProblem(w.nombre, Number(w.tamano))) {
+        // Un pedazo de un archivo: se suma a los que ya llegaron; con el último queda entero, listo para guardar
+        const fid = `f-${w.archivo}`;
+        const had = live.messages.find((m) => m.id === fid && !m.mine)?.file;
+        const total = had?.total ?? (w.partes as number);
+        if (total !== w.partes || (w.parte as number) >= total || had?.data) return [state, []];
+        const parts = had?.parts ? [...had.parts] : Array.from({ length: total }, () => null as string | null);
+        parts[w.parte as number] = w.datos;
+        const whole = parts.every((p) => p !== null);
+        const file = { name: w.nombre, size: Number(w.tamano), total, ...(whole ? { data: parts.join("") } : { parts }) };
+        if (had) return [{ ...state, call: { ...live, messages: live.messages.map((m) => (m.id === fid ? { ...m, file } : m)) } }, []];
+        return [{ ...state, call: push(live, { id: fid, mine: false, file, at: ev.at }) }, []];
+      }
       if (w.tipo === "voice" && w.audio && w.mime) return [{ ...state, call: push(live, { id, mine: false, audio: { src: `data:${w.mime};base64,${w.audio}`, seconds: Number(w.segundos) || 0 }, at: ev.at }) }, []];
       return [state, []];
     }

@@ -413,7 +413,7 @@ test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, at
   assert.match(ok({ tipo: "say", llamada: "../x", texto: "hola" }), /a qué llamada/);
   assert.match(ok({ tipo: "say", llamada }), /Escribí el mensaje/);
   assert.match(ok({ tipo: "say", llamada, texto: "x".repeat(2001) }), /muy largo/);
-  assert.match(ok({ tipo: "say", llamada, texto: "hola", archivo: "C:/secreto.txt" }), /no lleva «archivo»/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", ruta: "C:/secreto.txt" }), /no lleva «ruta»/);
   assert.match(ok({ tipo: "say", llamada, texto: "hola", audio: "AAAA" }), /Solo un mensaje de voz lleva audio/);
   assert.match(ok({ tipo: "voice", llamada, audio: "A".repeat(420_001), mime: "audio/webm", segundos: 30 }), /muy largo/);
   assert.match(ok({ tipo: "voice", llamada, audio: "<script>", mime: "audio/webm", segundos: 3 }), /no se entiende/);
@@ -421,6 +421,19 @@ test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, at
   assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "audio/webm" }), /cuánto dura/);
   assert.match(ok({ tipo: "ring", llamada, aspecto: { body: "<img src=x>" } }), /Aspecto inválido/);
   assert.equal(meetProblem(null), "Mensaje de Meet desconocido");
+  // Un archivo: en pedazos, solo documentos conocidos, con un nombre sin carpetas y hasta 4 MB
+  const pedazo = { tipo: "file", llamada, archivo: "m-archivo1", nombre: "contrato-api.yaml", datos: "QUJD", parte: 0, partes: 2, tamano: 300_000 };
+  assert.equal(ok(pedazo), null);
+  assert.equal(ok({ ...pedazo, nombre: "Contrato de la API v2.PDF" }), null);
+  for (const nombre of ["../contrato.yaml", "C:\\secreto.yaml", "carpeta/contrato.yaml", "virus.exe", "pagina.html", "script.js", ".env", "sin-extension"]) assert.match(ok({ ...pedazo, nombre }), /Ese tipo de archivo/, nombre);
+  assert.match(ok({ ...pedazo, tamano: 4 * 1024 * 1024 + 1 }), /muy grande/);
+  assert.match(ok({ ...pedazo, datos: "A".repeat(240_001) }), /pedazo/);
+  assert.match(ok({ ...pedazo, datos: "<script>" }), /pedazo/);
+  assert.match(ok({ ...pedazo, parte: 2 }), /mal partido/);
+  assert.match(ok({ ...pedazo, partes: 33 }), /mal partido/);
+  assert.match(ok({ ...pedazo, archivo: "" }), /de qué archivo/);
+  assert.match(ok({ ...pedazo, texto: "y de paso un texto" }), /no lleva nada más/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", nombre: "contrato.yaml", datos: "QUJD" }), /Solo un archivo/);
   // Los avisos de «está escribiendo», «está grabando» y «dejó de hacerlo»: pasan, y no llevan nada más
   for (const tipo of ["typing", "recording", "idle"]) assert.equal(ok({ tipo, llamada }), null);
   assert.match(ok({ tipo: "typing", llamada, texto: "lo que voy escribiendo" }), /no lleva nada más/);
@@ -428,7 +441,7 @@ test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, at
   // El celular usa la misma línea y la misma lista para hablarle al Vos de una PC, y recoge lo que la PC le dejó
   assert.equal(allowed("POST", "/api/meet", { tipo: "ring", llamada }), null);
   assert.equal(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "¿Cómo vienen?" }), null);
-  assert.match(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "hola", archivo: "x" }), /no lleva «archivo»/);
+  assert.match(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "hola", ruta: "x" }), /no lleva «ruta»/);
   assert.equal(allowed("GET", "/api/meet", null), null);
   // …pero otra PC no recoge lo que es para un celular
   assert.match(allowedRemote("GET", "/api/meet", null, "administrar"), /No permitido desde otra PC/);

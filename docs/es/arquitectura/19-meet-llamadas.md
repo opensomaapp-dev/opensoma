@@ -1,12 +1,12 @@
 # 19 · Meet: las llamadas entre oficinas
 
 **Meet** es cómo se hablan las oficinas de un proyecto: una PC llama a otra, o el celular llama a una de sus PCs. Se
-llama, se atiende, se escriben mensajes, se mandan mensajes de voz y se corta. Si del otro lado no hay nadie, atiende
+llama, se atiende, se escriben mensajes, se mandan mensajes de voz y archivos, y se corta. Si del otro lado no hay nadie, atiende
 el **Vos** de esa oficina y contesta solo, con lo que esa oficina sabe.
 
 Este documento cuenta cómo está hecho: por dónde viaja cada mensaje, qué partes hay, qué se usa y dónde está el código.
 
-> **Estado:** llamada, texto y mensajes de voz. No hay audio ni video en vivo (ver [Lo que falta](#lo-que-falta)). La
+> **Estado:** llamada, texto, mensajes de voz y archivos (entre PCs). No hay audio ni video en vivo (ver [Lo que falta](#lo-que-falta)). La
 > línea está probada con pruebas automáticas y con una PC simulada; **falta probarla entre dos PCs de verdad y con un
 > celular de verdad**.
 
@@ -18,7 +18,7 @@ Este documento cuenta cómo está hecho: por dónde viaja cada mensaje, qué par
 - Todo va **cifrado de punta a punta**: el puente pasa el mensaje pero no lo puede leer.
 - La PC que recibe **no** le pasa el mensaje al servidor del panel ni toca archivos: se lo da a la pantalla, que es
   quien sabe si hay alguien y en qué llamada está.
-- Solo pasa lo que está en una **lista cerrada** (diez tipos de mensaje). Lo revisa quien manda y quien recibe.
+- Solo pasa lo que está en una **lista cerrada** (once tipos de mensaje). Lo revisa quien manda y quien recibe.
 
 ## El dibujo
 
@@ -110,18 +110,23 @@ llamada pertenece. El id de la llamada lo inventa quien llama.
 | `typing` | Estoy escribiendo (solo el aviso: **no** viaja lo que se escribe) | — |
 | `recording` | Estoy grabando un mensaje de voz | — |
 | `idle` | Dejé de escribir o de grabar | — |
+| `file` | Un pedazo de un archivo | `archivo` (de cuál es), `nombre`, `datos` (base64, hasta 240.000 letras), `parte`, `partes`, `tamano` |
 
 ### La lista cerrada
 
 `meetProblem(body)` en `desktop/lib/mobile.cjs` dice si un mensaje puede pasar. Lo usa la PC que manda y la que
 recibe. Deja pasar **solo**:
 
-- uno de esos diez tipos;
+- uno de esos once tipos;
 - un id de llamada con forma conocida (letras, números y guiones, de 6 a 48);
 - un texto de hasta 2000 letras (obligatorio en `say` y `auto`);
 - en `voice`: audio en base64 de hasta 420.000 letras, de tipo `audio/webm`, `audio/ogg` o `audio/mp4`, y cuánto dura
   (hasta 120 segundos). En cualquier otro tipo, nada de audio;
 - el nombre del proyecto (hasta 120 letras) y el aspecto del Vos (hasta 12 palabras o colores cortos).
+
+- en `file`: un nombre **sin carpetas** y con una extensión conocida (md, txt, json, yaml, yml, xml, csv, pdf, png, jpg, jpeg, proto, graphql, sql, wsdl, xsd, docx, xlsx, log), hasta 32
+  pedazos de hasta 240.000 letras en base64, y un archivo de hasta 4 MB. Nada que se ejecute (ni `.exe`, ni `.js`,
+  ni `.html`), y ningún otro tipo de mensaje puede traer esos datos.
 
 Los tres avisos (`typing`, `recording`, `idle`) no llevan nada más que el tipo y la llamada: si traen un texto o un
 audio, se rechazan. Cualquier otro campo se rechaza. No pasan rutas, archivos ni HTML.
@@ -201,6 +206,23 @@ renglones que se van llenando si escribe, o un micrófono con su onda si graba. 
 llega un `idle` (borró lo que escribía, descartó la grabación) o cuando pasan unos segundos sin que el aviso se repita
 (se cerró la ventana, se cortó la conexión). Cuando el **Vos contesta solo**, manda `typing` mientras arma la respuesta:
 quien pregunta ve que le están contestando. En el celular se ve lo mismo, y el celular también avisa cuando escribe.
+
+### Mandar un archivo
+
+Para pasarle a otra oficina un contrato o un documento, **una persona** lo elige con el clip de la charla. Viaja por
+la misma línea cifrada, partido en pedazos (cada uno entra en un mensaje):
+
+1. La pantalla lee el archivo, lo pasa a base64 y revisa el tipo y el tamaño (`meetFileProblem` en `state.ts`).
+2. El reductor arma un `file` por pedazo (`MEET_FILE_CHUNK`); `use-meet.ts` los manda **de a uno y en orden** (son
+   pesados: no salen todos juntos). Si un pedazo no llega, el resto no se manda y el mensaje queda como no enviado.
+3. La otra PC revisa cada pedazo con `meetProblem` y la pantalla los va juntando en el mensaje (`file.parts`), lleguen
+   en el orden que lleguen. Mientras tanto la charla muestra «recibiendo 2 de 4».
+4. Con el último queda entero (`file.data`) y aparece el botón **Guardar**: la persona elige dónde. **Nunca se guarda
+   solo** ni se abre dentro de la app, y no toca el proyecto.
+
+Dos límites puestos a propósito: **el Vos no manda archivos** (si le piden uno y no hay nadie, contesta con lo que
+dice el archivo o avisa que lo manda la persona cuando vuelva: si no, cualquier PC con permiso de mirar podría sacar
+archivos del proyecto con solo pedirlos), y **al celular no se le mandan** (`meetToPhone` los rechaza).
 
 ## El celular en la misma línea
 
@@ -284,7 +306,8 @@ panel/src/components/meet/MeetProvider.tsx   arriba de todas las pantallas: el a
                                              el de «Llamando…» y la charla
 panel/src/components/office/MeetChat.tsx     la ventanita de la charla: mensajes (los tuyos a la derecha en azul, los
                                              de la otra oficina a la izquierda con su color), «está escribiendo» y
-                                             «está grabando», grabar y escuchar mensajes de voz. Se estira, se
+                                             «está grabando», grabar y escuchar mensajes de voz, mandar un
+                                             archivo (el clip) y guardar el que te mandan. Se estira, se
                                              maximiza y se minimiza (MeetPill); se ilumina al llegar un mensaje
 panel/src/components/office/StartCall.tsx    la pantallita para elegir a quién llamar (botón «Videollamada»)
 panel/src/app/api/meet/answer/route.ts       la respuesta del Vos (llama al motor con engineCall)
@@ -319,5 +342,6 @@ panel/src/app/api/meet/answer/route.ts       la respuesta del Vos (llama al moto
   Para hablar de verdad hace falta **WebRTC**: esta misma línea serviría para que las dos PCs se pongan de acuerdo
   (señalización), y el audio y el video irían directo entre ellas.
 - **Mensajes de voz en el celular.** Falta sumar a la app con qué grabar y reproducir audio.
+- **Archivos más grandes.** Hoy hasta 4 MB, y lo recibido vive en la memoria de la pantalla hasta que se corta.
 - **Guardar la charla.** Lo que se dijo vive mientras dura la llamada; al cortar, no queda.
 - **Probar con equipos de verdad**: dos PCs y un celular.

@@ -50,6 +50,10 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
   // Lo que el Vos todavía tiene que contestar (de a una pregunta por vez: cada respuesta corre una herramienta)
   const answering = useRef<Promise<void>>(Promise.resolve());
 
+  // Los pedazos de un archivo salen de a uno y en orden (no todos juntos: son pesados); si uno no llega, el resto
+  // de ese archivo ya no se manda
+  const files = useRef<{ queue: Promise<void>; failed: Set<string> }>({ queue: Promise.resolve(), failed: new Set() });
+
   const apply = useCallback((ev: MeetEvent) => {
     const [next, out] = meetReduce(ref.current, ev);
     ref.current = next;
@@ -63,6 +67,20 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
       for (const o of apply(ev)) {
         // (con la llamada viajan cómo está vestido tu Vos y de qué proyecto es)
         const wire = o.wire.tipo === "ring" ? { ...o.wire, aspecto: live.current.myLook, proyecto: live.current.project } : o.wire;
+        if (wire.tipo === "file") {
+          const id = wire.archivo ?? "";
+          files.current.queue = files.current.queue.then(async () => {
+            // (se cortó la llamada, o un pedazo anterior no llegó)
+            if (files.current.failed.has(id) || ref.current.call?.id !== wire.llamada) return;
+            const r = await sendMeet(o.pc, wire);
+            if (!r.ok) {
+              files.current.failed.add(id);
+              apply({ type: "sent", msg: id, ok: false });
+              toast.error(tr("No se pudo enviar el archivo: {motivo}", { motivo: r.error }));
+            } else if (o.msg) apply({ type: "sent", msg: o.msg, ok: true });
+          });
+          continue;
+        }
         void sendMeet(o.pc, wire).then((r) => {
           if (o.msg) {
             apply({ type: "sent", msg: o.msg, ok: r.ok });
@@ -171,6 +189,9 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
       } else if (wire.tipo === "voice") {
         peerAnswered(w);
         sayInCall(w, tr("Mensaje de voz"), false);
+      } else if (wire.tipo === "file" && wire.parte === 0) {
+        peerAnswered(w);
+        sayInCall(w, tr("Archivo: {nombre}", { nombre: wire.nombre ?? "" }), false);
       }
     });
   }, [dispatch, takeCall, answerAlone]);
@@ -271,7 +292,19 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
     },
     [dispatch],
   );
+  /** Mandar un archivo (entero, en base64). A un celular no: los archivos son entre PCs. */
+  const file = useCallback(
+    (name: string, size: number, data: string) => {
+      const c = ref.current.call;
+      if (!c || c.stage !== "live") return;
+      if (c.pc.startsWith("celular:")) return void toast.error(tr("Al celular no se le pueden mandar archivos."));
+      doing.current = { kind: "idle", at: 0 };
+      dispatch({ type: "file", msg: newId(), name, size, data, at: now() });
+      if (world.current) sayInCall(world.current, tr("Archivo: {nombre}", { nombre: name }), true);
+    },
+    [dispatch],
+  );
 
-  return { available: meetAvailable(), call: state.call, start, accept, decline, hangUp, say, voice, activity, bindWorld };
+  return { available: meetAvailable(), call: state.call, start, accept, decline, hangUp, say, voice, file, activity, bindWorld };
 }
 export type Meet = ReturnType<typeof useMeet>;

@@ -204,7 +204,8 @@ request from another PC, end-to-end encrypted. It arrives right away.
 
 - **What is sent** (`MeetWire`, in `panel/src/lib/meet/state.ts`): `ring` calls you · `accept` answered · `busy` cannot
   take it · `end` hung up · `say` a message · `voice` a voice message (Opus in base64, up to ~90 s) · `auto` their You
-  answered by itself. Always with the call it belongs to (`llamada`).
+  answered by itself · `file` one piece of a file (documents, up to 4 MB, only between PCs) · `typing`, `recording`,
+  `idle` notices that they type, record or stopped. Always with the call it belongs to (`llamada`).
 - **Closed list** (`meetProblem` in `desktop/lib/mobile.cjs`): `POST /api/meet` is in `allowedRemote()` (the "mirar"
   permission is enough) and only lets through those types, a short text or a small audio of a known format, the project
   and the look of the caller's You. Nothing else (no paths, files or HTML). Both the sender and the receiver check it.

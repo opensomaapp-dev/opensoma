@@ -11,6 +11,20 @@ type Visit = NonNullable<OfficeWorld["visit"]>;
 /** Lo que contesta la otra oficina en la demo, en ronda. */
 const replies = () => [tr("Dale, lo reviso y te confirmo."), tr("Perfecto, con eso seguimos."), tr("Buenísimo. ¿Algo más que necesiten de nuestro lado?"), tr("Anotado: lo sumo a las tareas de hoy.")];
 
+/** El archivo que «manda» la otra oficina en la demo: un contrato de API inventado. */
+const DEMO_CONTRACT = `openapi: 3.0.3
+info:
+  title: Alta de clientes (demo)
+  version: 0.1.0
+paths:
+  /clientes:
+    post:
+      summary: Da de alta un cliente
+      responses:
+        "201": { description: Creado }
+        "409": { description: El documento ya existe (devuelve el id del cliente que ya está) }
+`;
+
 /** Un sonido corto hecho acá mismo (dos notas suaves), para que el mensaje de voz de la demo se pueda reproducir. */
 function demoVoice(seconds: number): string {
   const rate = 16000;
@@ -56,6 +70,8 @@ export function DemoMeetChat({ world, visit, onMinimize, onChange }: { world: Of
   const [doing, setDoing] = useState<"typing" | "recording" | null>(null);
   // Los mensajes de voz de esta llamada, por el lugar que ocupan en la charla
   const [audios, setAudios] = useState<Record<number, { src: string; seconds: number }>>({});
+  // …y los archivos, igual
+  const [sentFiles, setSentFiles] = useState<Record<number, NonNullable<MeetMessage["file"]>>>({});
   const timers = useRef<number[]>([]);
   const turn = useRef(0);
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
@@ -66,6 +82,8 @@ export function DemoMeetChat({ world, visit, onMinimize, onChange }: { world: Of
   const answer = () => {
     const n = turn.current++;
     const voice = n % 3 === 2;
+    // (la segunda vez manda un archivo: un contrato inventado, para ver cómo llega y guardarlo)
+    const contract = n % 3 === 1;
     later(700, () => setDoing(voice ? "recording" : "typing"));
     later(voice ? 4200 : 3200, () => {
       setDoing(null);
@@ -73,6 +91,10 @@ export function DemoMeetChat({ world, visit, onMinimize, onChange }: { world: Of
         const at = (world.visit?.chat ?? []).length;
         setAudios((a) => ({ ...a, [at]: { src: demoVoice(3), seconds: 3 } }));
         sayInCall(world, tr("Mensaje de voz"), false);
+      } else if (contract) {
+        const at = (world.visit?.chat ?? []).length;
+        setSentFiles((f) => ({ ...f, [at]: { name: "contrato-api.yaml", size: DEMO_CONTRACT.length, total: 1, data: btoa(DEMO_CONTRACT) } }));
+        sayInCall(world, tr("Archivo: {nombre}", { nombre: "contrato-api.yaml" }), false);
       } else {
         const all = replies();
         sayInCall(world, all[n % all.length], false);
@@ -84,7 +106,7 @@ export function DemoMeetChat({ world, visit, onMinimize, onChange }: { world: Of
   const first = visit.askFull || visit.asks || "";
   const messages: MeetMessage[] = [
     ...(first ? [{ id: "pedido", mine: visit.dir === "out", text: first, at: opened }] : []),
-    ...chat.map((m, i) => (audios[i] ? { id: `m${i}`, mine: m.mine, audio: audios[i], at: opened } : { id: `m${i}`, mine: m.mine, text: m.text, at: opened })),
+    ...chat.map((m, i) => (audios[i] ? { id: `m${i}`, mine: m.mine, audio: audios[i], at: opened } : sentFiles[i] ? { id: `m${i}`, mine: m.mine, file: sentFiles[i], at: opened } : { id: `m${i}`, mine: m.mine, text: m.text, at: opened })),
   ];
   const call: MeetCall = { pc: "demo", name: visit.from, label: visit.from, hue: visit.hue, id: visit.key, dir: visit.dir === "out" ? "out" : "in", stage: "live", look: visit.look ?? null, peerDoing: doing, messages };
 
@@ -100,6 +122,13 @@ export function DemoMeetChat({ world, visit, onMinimize, onChange }: { world: Of
         const at = (world.visit?.chat ?? []).length;
         setAudios((a) => ({ ...a, [at]: { src: `data:${mime};base64,${audio}`, seconds } }));
         sayInCall(world, tr("Mensaje de voz"), true);
+        onChange();
+        answer();
+      }}
+      onFile={(name, size) => {
+        const at = (world.visit?.chat ?? []).length;
+        setSentFiles((f) => ({ ...f, [at]: { name, size, total: 1 } }));
+        sayInCall(world, tr("Archivo: {nombre}", { nombre: name }), true);
         onChange();
         answer();
       }}
