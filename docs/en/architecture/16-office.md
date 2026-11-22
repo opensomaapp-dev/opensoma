@@ -353,8 +353,8 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   (`mesa_sala`, `silla_sala`, `pizarra_sala`).
 - **There is no sitting corner in the room**: **You's free time is in the kitchen**, like the team's (`bossLounge`, `pickLounge` in `engine.ts`): You comes in,
   makes a coffee and then moves to any other spot (a sofa or a table, the console, the fridge, the vending machines),
-  with the same animations as the agents (`kitchenFrame`). Whoever goes for a coffee while waiting also goes to the
-  kitchen's coffee maker (`coffeeOf`). The order's folders and the report stay in the **filing cabinet** (see above). The workstations start at the
+  with the same animations as the agents (`kitchenFrame`). Whoever goes for a coffee while waiting for its quota to renew also goes to the
+  kitchen's coffee maker (`coffeeOf`); whoever asked you a question does not: it stays in the meeting room until you answer. The order's folders and the report stay in the **filing cabinet** (see above). The workstations start at the
   fourth tile (`X0`); the room of a team of seven is 24 wide.
 - **Your door** (where You comes in) is a modern office door, drawn with code in `drawWallItem`: glass, sliding, with
   a slim dark-aluminium frame, a fixed pane beside it, the bar to open it and a card reader on the wall (green with

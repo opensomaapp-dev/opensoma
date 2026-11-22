@@ -754,7 +754,7 @@ con sillas de colores y una pizarra (`meetingRoomOf`). Ahí se resuelve lo que n
 | *(paso de A termina + paso de B empieza en la misma tarea)* | F7 | ✅ lleva la carpeta caminando o por el tubo de luz |
 | `handoff` | F8 | ✅ carpeta naranja (caminando o por el tubo), «Vuelta N», ↺ en la tarjeta |
 | `question`, `answer`, `question_to_return` | F9 | ✅ quien pregunta espera en su puesto; la cápsula «?» va por el tubo; videollamada en los monitores |
-| `person_question`, `person_answer` | F10 | ✅ el agente te espera sentado en la sala de reuniones, burbuja en tu puerta, Vos le da la respuesta; si espera mucho, va por un café |
+| `person_question`, `person_answer` | F10 | ✅ el agente te espera sentado en la sala de reuniones, burbuja en tu puerta, Vos le da la respuesta; mientras espera **no deja la sala** (antes bajaba por un café y Vos quedaba hablando solo) |
 | `office_visit`, `office_visit_done` | F22 | ✅ el Vos de otra oficina entra por tu puerta y se arma la reunión en la sala |
 | `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ la plaquita gira y, con una de respaldo, el agente pasa por el ascensor; sin cupo, la reserva del panel de consumo se vacía, luz violeta, duerme en la cocina y, si espera mucho, va por un café |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack y dron, la vuelta grande al final |

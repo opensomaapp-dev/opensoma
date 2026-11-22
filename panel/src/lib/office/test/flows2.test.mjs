@@ -571,25 +571,25 @@ test("teletransportador: con una herramienta de respaldo, el robot va, se teletr
   assert.equal(dev.plan.length + dev.path.length, 0);
 });
 
-test("máquina de café: si espera mucho tu respuesta va por un café y vuelve; con la sesión detenida, no", () => {
+test("quien te hizo una consulta se queda en la sala de reuniones hasta que le llega la respuesta (no baja por un café ni a descansar)", () => {
   const w = world();
+  setKitchen(w, true);
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: null });
   ev(w, { type: "person_question", id: "q1", from: "dev", task: null, text: "¿Pasaportes?" });
   const dev = actor(w, "dev");
-  until(w, () => !dev.path.length && !dev.plan.length);
-  // Recién después de un rato esperando
-  assert.equal(dev.coffeeAt, undefined);
-  const m = coffeeOf(w);
-  until(w, () => Math.hypot(dev.x - m.x, dev.y - m.y) < 1.5, COFFEE_AFTER_MS + 20000);
-  // (espera tu respuesta sentado en la sala de reuniones: vuelve ahí con el café)
-  assert.ok(dev.room, "te espera en la sala de reuniones");
-  until(w, () => near(dev, dev.room) && !dev.plan.length);
-  assert.ok(dev.cup > w.t, "vuelve con el café en la mano");
-  // Detenida: todos quietos
-  const w2 = world();
-  ev(w2, { type: "person_question", id: "q1", from: "dev", task: null, text: "¿Algo?" });
-  w2.status = "stopped";
-  run(w2, COFFEE_AFTER_MS + 10000);
-  assert.equal(actor(w2, "dev").coffeeAt, undefined);
+  until(w, () => dev.room && !dev.path.length && !dev.plan.length && near(dev, dev.room));
+  // El paso termina (el agente queda sin trabajo, esperándote): pasa mucho rato y no se mueve de su silla
+  ev(w, { type: "step_finished", step: 1, role: "dev", task: null, ok: true });
+  let left = false;
+  for (let t = 0; t < COFFEE_AFTER_MS + 180000; t += 50) {
+    tick(w, 50, () => (t % 7) / 7);
+    left ||= !dev.room || dev.path.length > 0 || !near(dev, dev.room);
+  }
+  assert.equal(left, false, "no dejó la sala");
+  assert.equal(dev.coffeeAt, undefined, "ni fue por un café");
+  // Llega tu respuesta: recién ahí se levanta y vuelve a lo suyo
+  ev(w, { type: "person_answer", to: "dev", id: "q1", text: "Sí, con el país de emisión" });
+  until(w, () => !dev.room, 60000);
 });
 
 test("un paso que empieza mientras el robot iba a descansar a su base: igual vuelve a su puesto a trabajar", () => {

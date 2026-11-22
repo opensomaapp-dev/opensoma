@@ -346,8 +346,8 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   `silla_sala`, `pizarra_sala`).
 - **En la sala no hay rincón de estar**: el **rato libre de Vos es en la cocina**, como el del equipo (`bossLounge`, `pickLounge` en `engine.ts`): entra, se hace un
   café y después pasa a otro lugar cualquiera (un sillón o una mesa, la consola, la heladera, las máquinas), con las
-  mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera, también va a la cafetera
-  de la cocina (`coffeeOf`). Las carpetas de la orden y el informe quedan en el **archivador** (ver arriba). Los puestos arrancan en la cuarta
+  mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera que se renueve su cupo, también va a la cafetera
+  de la cocina (`coffeeOf`); quien te hizo una consulta no: se queda en la sala de reuniones hasta que le respondés. Las carpetas de la orden y el informe quedan en el **archivador** (ver arriba). Los puestos arrancan en la cuarta
   baldosa (`X0`); la sala del equipo de siete mide 24 de ancho.
 - **Tu puerta** (por donde entra Vos) es una puerta de oficina moderna, dibujada con código en `drawWallItem`: de
   vidrio, corrediza, con marco fino de aluminio oscuro, un paño fijo al lado, la barra para abrirla y un lector de

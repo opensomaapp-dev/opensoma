@@ -3876,7 +3876,9 @@ export function lookShift(world: OfficeWorld, role: string): number {
  * con la taza en la mano un rato. Con la sesión detenida o frenada, no: todos se quedan quietos.
  */
 function coffeeBreak(world: OfficeWorld, a: Actor) {
-  const waiting = a.state === "sleep" || a.asking > 0;
+  // Solo quien espera que se renueve el cupo. Quien te hizo una consulta **no se mueve de la sala de reuniones** hasta
+  // que le llega la respuesta: antes bajaba por un café y Vos quedaba hablándole a una silla vacía
+  const waiting = a.state === "sleep";
   if (!waiting) {
     a.waitSince = null;
     return;
@@ -3885,7 +3887,7 @@ function coffeeBreak(world: OfficeWorld, a: Actor) {
   if (world.status !== "running" && world.status !== "waiting_approval") return;
   if (world.t - a.waitSince < COFFEE_AFTER_MS || world.t - (a.coffeeAt ?? -Infinity) < COFFEE_EVERY_MS) return;
   a.coffeeAt = world.t;
-  go(a, { kind: "say", text: a.state === "sleep" ? L`Mientras se renueva, un café` : L`Mientras espero tu respuesta, un café`, tone: "info" }, { kind: "go", to: coffeeSpot(world, a) }, { kind: "wait", ms: 2400 }, { kind: "cup" }, { kind: "home" });
+  go(a, { kind: "say", text: L`Mientras se renueva, un café`, tone: "info" }, { kind: "go", to: coffeeSpot(world, a) }, { kind: "wait", ms: 2400 }, { kind: "cup" }, { kind: "home" });
 }
 
 /** Avanza la animación `dt` ms: caminar, esperas, globitos, papelitos del festejo y ganas de un café. */
@@ -4328,7 +4330,6 @@ const EN: Record<string, string> = {
   "La verificación": "The verification",
   "Volví con {}": "Back with {}",
   "Mientras se renueva, un café": "A coffee while it renews",
-  "Mientras espero tu respuesta, un café": "A coffee while I wait for your answer",
   "Recibí la devolución de {}": "Got {} sent back",
   "Recibí {}": "Got {}",
   "Vuelta {}": "Round {}",

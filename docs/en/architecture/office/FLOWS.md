@@ -787,7 +787,7 @@ chairs and a whiteboard (`meetingRoomOf`). What needs the person is solved there
 | *(A's step ends + B's step starts on the same task)* | F7 | ✅ carries the folder walking or through the light tube |
 | `handoff` | F8 | ✅ orange folder (walking or through the tube), «Vuelta N», ↺ on the card |
 | `question`, `answer`, `question_to_return` | F9 | ✅ whoever asks waits at its workstation; the «?» capsule goes through the tube; video call on the monitors |
-| `person_question`, `person_answer` | F10 | ✅ the agent waits for you seated in the meeting room, bubble at your door, You hand it the answer; if it waits a long time, it goes for a coffee |
+| `person_question`, `person_answer` | F10 | ✅ the agent waits for you seated in the meeting room, bubble at your door, You hand it the answer; while waiting it **does not leave the room** (it used to go down for a coffee and You were left talking alone) |
 | `office_visit`, `office_visit_done` | F22 | ✅ another office's You comes in through your door and the meeting takes place in the room |
 | `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ the plate spins and, with a fallback one, the agent goes through the elevator; without quota, the usage panel's reserve empties, violet light, it sleeps in the kitchen and, if it waits a long time, it goes for a coffee |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack and drone, the big lap at the end |
