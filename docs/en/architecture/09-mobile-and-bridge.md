@@ -131,9 +131,9 @@ src/app/consumption/   AI usage of the project or of a session (sesion and titul
                        Observability on the PC, in four tabs (its parts: components/consumption-sections.tsx)
 src/app/tools.tsx      supported and installed tools, with logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
-src/app/meet/          Meet: index (what they need from you and the project's other offices) and [office] (the
-                       conversation with one office's You): see below
-src/lib/meet.ts        the project board's requests, turned into one conversation per office
+src/app/meet/          Meet: index (what they need from you and your PCs) and [office] (the call with one
+                       PC's You): see below
+src/lib/meet.ts        the Meet line from the phone: sending, collecting and what happens to the chat
 src/components/task-detail.tsx  a task's detail (task/ uses it)
 src/components/charts.tsx  charts made with Views (no SVG library)
 src/lib/api.ts         requests to the bridge (always /celular/pedido with the panel's route)
@@ -156,32 +156,29 @@ title starts with the PC's name: when tapping it, the app switches to that PC (`
 Linking a PC that was already there again replaces its token and deletes the old one in the bridge. Unlinking deletes
 only that PC.
 
-**Meet (talking to the offices from the phone):** with the project on two or more PCs, from the phone you talk to the
-**Vos** (You) of each office: to ask how it is going and to answer what it needs when you are not at the PC. It is
-entered from **Inicio** (Home; the **Meet** card), from **Más** (More) and from **Pisos** (Floors; «Meet: hablar con
-las oficinas», Meet: talk to the offices). There are two screens:
+**Meet (calling your PCs from the phone):** from the phone you call the **Vos** (You) of each linked PC: to ask how
+the work is going and to answer what it needs when you are not in front of it. It is entered from **Inicio** (Home; the
+**Meet** card), from **Más** (More) and from **Pisos** (Floors; «Meet: hablar con las oficinas», Meet: talk to the
+offices). There are two screens:
 
 - `src/app/meet/index.tsx`: at the top, **Te necesitan** (They need you): your agents' questions still unanswered,
-  which lead to the Consultas (Questions) tab, and what another office asked you and is still unanswered; below, the
-  project's other offices (one per PC that has it), each with its colour, its state and the last thing said. Tapping
-  one opens its conversation.
-- `src/app/meet/[office].tsx`: the conversation with that office's You, in chat bubbles: everything that was said
-  (requests, messages and answers; an answer the office gave by itself says so), a text field and one-tap questions
-  («¿Cómo vienen?», How is it going?; «¿Llegan con la fecha?», Will you make the date?; «¿En qué está cada frente?»,
-  What is each front on?).
+  which lead to the Consultas (Questions) tab, and what another office asked you through the board, which leads to
+  Pisos; below, **Tus PCs** (Your PCs), each with its colour and whether it is connected. Tapping one calls it.
+- `src/app/meet/[office].tsx`: the call. On opening it calls that PC («Llamando…», Calling…); once answered you write
+  in chat bubbles, with one-tap questions («¿Cómo vienen?», How is it going?; «¿En qué está cada tarea?», Where is each
+  task?; «¿Hay algo frenado?», Is anything stuck?) and the microphone to **dictate**. **Cortar** (Hang up), or leaving
+  the screen, ends the call; if nobody answered or it ended, **Llamar de nuevo** (Call again).
 
-What **Enviar** (Send) does depends on the state of the conversation: if that office asked you something still
-unanswered, what you send is the **answer** (`op: "answer"`); if you have something open with it, it is one more
-**message** (`say`); otherwise it is a **new question** (`ask`), which that office's You answers by itself if it
-already knows (how it is going, from the board) or which is left for the person at that PC. What you asked can also be
-withdrawn (`cancel`).
+The phone uses **the same direct line as the PCs** (below, and in full in [19 · Meet](19-meet-calls.md)): it sends with
+`POST /api/meet` and, since it has no open connection the PC could write to, it **comes to collect** what the PC left
+for it with `GET /api/meet`, every 1.5 s while the call is open. `src/lib/meet.ts` holds `sendMeet`, `takeMeet` and
+`meetApply` (a pure function: what happens to the chat with what arrived). Since the caller is the person, who is not
+in front of the PC, **that office's You picks up right away** and answers with what the office knows (the board, its
+sessions, its tasks and the project files); if that office has answering alone turned off, it rings on the PC like any
+call. The chat is not stored: it lasts as long as the call.
 
-The conversation is not stored separately: it comes from the requests between offices on the project board.
-`src/lib/meet.ts` holds pure functions that turn them into one conversation per office (`otherOffices`, `threadWith`,
-`meetLines`, `waitingForMe`, `openWith`, `lastLine`), and `src/lib/use-floors.ts` reads the project on every linked PC
-(the floors and the board; Pisos and Meet use it, so they say the same). The phone acts on behalf of the PC it is
-looking at. It uses the usual routes (`GET`/`POST /api/shared-board`, `GET /api/questions`): nothing had to be added
-to the closed list.
+Today the phone writes and dictates; it does not record or play voice messages (if one arrives, it says it can be
+played on the PC). `src/lib/use-floors.ts` still gives the project on every PC (Pisos and Meet use it).
 
 **The game is not on the phone:** the Office and the building were removed from the app (with its copy of the panel's
 game); the game is only in the panel, that is, on the PC ([16 · The Office](16-office.md)).
@@ -198,6 +195,9 @@ Guides: [`docs/en/mobile/local-development.md`](../mobile/local-development.md),
 
 ## Meet: the direct line between two PCs
 
+> All of Meet, with drawings, messages, timings and the You that answers alone: [19 · Meet: calls between
+> offices](19-meet-calls.md). This is the summary.
+
 A video call between two offices (calling, answering, text and voice messages, hanging up) **does not go through the
 repository**: it travels over the live connection each PC already has with the bridge (a WebSocket), as one more
 request from another PC, end-to-end encrypted. It arrives right away.
@@ -208,7 +208,9 @@ request from another PC, end-to-end encrypted. It arrives right away.
 - **Closed list** (`meetProblem` in `desktop/lib/mobile.cjs`): `POST /api/meet` is in `allowedRemote()` (the "mirar"
   permission is enough) and only lets through those types, a short text or a small audio of a known format, the project
   and the look of the caller's You. Nothing else (no paths, files or HTML). Both the sender and the receiver check it.
-  The phone does not use this line: it talks through the board, on behalf of a PC.
+  The **phone** uses the same line with its PC: `POST /api/meet` and `GET /api/meet` are in `allowed()`; with the
+  `GET` it collects what the PC left for it (`meetOutbox`, `meetToPhone`), because the PC cannot write to it. Another
+  PC cannot ask for that `GET`.
 - **Where it arrives**: the receiving PC does **not** pass it to the panel or touch the project; it hands it to the
   screen (`onMeet` → `studio:meet` → `window.studio.meet.alRecibir`). If it does not have the project open, it answers
   503 and the caller sees it could not get through.

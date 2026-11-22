@@ -23,6 +23,7 @@ Para **usar** opensoma está la [guía de instalación](../guia/README.md); esto
 | 16 | [La Oficina](16-oficina.md) | El equipo como juego: cómo se integra, dónde está cada cosa (juego, pantallas, celular, arte) y sus pruebas. Con [los flujos](oficina/FLUJOS.md), [el diseño para equipos grandes](oficina/MAPA-GRANDE.md) y [los pedidos de arte para Qwen](oficina/PEDIDOS-DE-ARTE.md) |
 | 17 | [Propuesta: el portero](17-propuesta-portero.md) | **Sin implementar.** Usar los hooks de las herramientas para controlar a los agentes desde adentro: soporte por herramienta, pros, contras y plan |
 | 18 | [Un proyecto, varias oficinas](18-propuesta-varias-oficinas.md) | **Implementada.** Varias PCs con opensoma trabajando sobre un mismo proyecto: relevo de sesiones, tablero compartido, frentes y director, integración, organización y permisos, cifrado de punta a punta, costos; y lo que falta probar con PCs de verdad |
+| 19 | [Meet: las llamadas entre oficinas](19-meet-llamadas.md) | Cómo se hablan las oficinas (PC con PC, y el celular con su PC): la línea directa por el puente, los mensajes y su lista cerrada, los mensajes de voz, el Vos que contesta solo, qué se usa, dibujos y dónde está el código |
 
 ## Rutas en estos documentos
 
@@ -37,3 +38,4 @@ dentro de una sección que dice desde dónde se cuentan (como el documento 07, q
 - **Querés sumar una herramienta de IA (Gemini CLI, Aider…):** 04 completo.
 - **Vas a tocar pantallas:** 07 y 13.
 - **Vas a tocar algo con claves o procesos:** 11 antes que nada.
+- **Vas a tocar las llamadas (Meet):** 19.

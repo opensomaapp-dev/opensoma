@@ -51,6 +51,8 @@ export type MeetCall = MeetPeer & {
   stage: "ringing" | "live";
   /** Cómo está vestido el Vos de la otra oficina, si lo mandó. */
   look: Record<string, string | null> | null;
+  /** La atendió el Vos de esta oficina (no había nadie): contesta solo hasta que la persona escriba. */
+  auto?: boolean;
   messages: MeetMessage[];
 };
 
@@ -63,9 +65,11 @@ export type MeetEvent =
   /** Llamás vos. */
   | { type: "dial"; id: string; peer: MeetPeer }
   /** Atendés · no atendés (se le avisa que intente más tarde) · cortás. */
-  | { type: "accept" }
+  | { type: "accept"; auto?: boolean }
   | { type: "decline" }
   | { type: "hangup" }
+  /** Lo que contesta el Vos de esta oficina, solo. */
+  | { type: "auto"; msg: string; text: string; at: string }
   /** Escribís · mandás un mensaje de voz. */
   | { type: "say"; msg: string; text: string; at: string }
   | { type: "voice"; msg: string; audio: string; mime: string; seconds: number; at: string }
@@ -93,17 +97,23 @@ export function meetReduce(state: MeetState, ev: MeetEvent): [MeetState, MeetOut
     }
     case "accept":
       if (!call || call.dir !== "in" || call.stage !== "ringing") return [state, []];
-      return [{ call: { ...call, stage: "live" }, ended: null }, [{ pc: call.pc, wire: { tipo: "accept", llamada: call.id } }]];
+      return [{ call: { ...call, stage: "live", ...(ev.auto ? { auto: true } : {}) }, ended: null }, [{ pc: call.pc, wire: { tipo: "accept", llamada: call.id } }]];
     case "decline":
       if (!call || call.dir !== "in" || call.stage !== "ringing") return [state, []];
       return [{ call: null, ended: null }, [{ pc: call.pc, wire: { tipo: "busy", llamada: call.id } }]];
     case "hangup":
       if (!call) return [state, []];
       return [{ call: null, ended: { id: call.id, label: call.label, why: "me" } }, [{ pc: call.pc, wire: { tipo: "end", llamada: call.id } }]];
+    case "auto": {
+      const text = ev.text.trim();
+      if (!call || call.stage !== "live" || !text) return [state, []];
+      return [{ ...state, call: push(call, { id: ev.msg, mine: true, text, at: ev.at, auto: true, pending: true }) }, [{ pc: call.pc, wire: { tipo: "auto", llamada: call.id, texto: text.slice(0, 1900) }, msg: ev.msg }]];
+    }
     case "say": {
       const text = ev.text.trim();
       if (!call || call.stage !== "live" || !text) return [state, []];
-      return [{ ...state, call: push(call, { id: ev.msg, mine: true, text, at: ev.at, pending: true }) }, [{ pc: call.pc, wire: { tipo: "say", llamada: call.id, texto: text }, msg: ev.msg }]];
+      // (la persona escribe: desde acá contesta ella, no el Vos)
+      return [{ ...state, call: push({ ...call, auto: false }, { id: ev.msg, mine: true, text, at: ev.at, pending: true }) }, [{ pc: call.pc, wire: { tipo: "say", llamada: call.id, texto: text }, msg: ev.msg }]];
     }
     case "voice": {
       if (!call || call.stage !== "live" || !ev.audio) return [state, []];

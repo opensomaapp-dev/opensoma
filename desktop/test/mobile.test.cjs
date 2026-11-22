@@ -421,8 +421,13 @@ test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, at
   assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "audio/webm" }), /cuánto dura/);
   assert.match(ok({ tipo: "ring", llamada, aspecto: { body: "<img src=x>" } }), /Aspecto inválido/);
   assert.equal(meetProblem(null), "Mensaje de Meet desconocido");
-  // El celular no usa esta línea: habla por el tablero, en nombre de una PC
-  assert.ok(allowed("POST", "/api/meet", { tipo: "ring", llamada }));
+  // El celular usa la misma línea y la misma lista para hablarle al Vos de una PC, y recoge lo que la PC le dejó
+  assert.equal(allowed("POST", "/api/meet", { tipo: "ring", llamada }), null);
+  assert.equal(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "¿Cómo vienen?" }), null);
+  assert.match(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "hola", archivo: "x" }), /no lleva «archivo»/);
+  assert.equal(allowed("GET", "/api/meet", null), null);
+  // …pero otra PC no recoge lo que es para un celular
+  assert.match(allowedRemote("GET", "/api/meet", null, "administrar"), /No permitido desde otra PC/);
 });
 
 test("pisos: otra PC de la misma cuenta mira las sesiones de esta y las puede dirigir, solo con lo de su lista cerrada", { timeout: 120_000 }, async () => {
@@ -741,5 +746,41 @@ test("cifrado entre PCs: una PC mira y dirige a otra de la cuenta con todo cifra
   } finally {
     here.link.stop();
     there.link.stop();
+  }
+});
+
+test("Meet con el celular: le habla al Vos de la PC por la misma línea y recoge lo que la PC le deja dicho", { timeout: 120_000 }, async () => {
+  const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
+  const got = [];
+  const link = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/turnos" }), getConfig: () => config, onMeet: (m) => (got.push(m), true) });
+  link.start();
+  try {
+    await until(() => link.status().estado === "conectado");
+    const { codigo, pcId } = await link.pairingCode();
+    const { token, celular } = await (await fetch(`${BRIDGE}/celular/vincular?pc=${pcId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo, nombre: "Pixel" }) })).json();
+    const send = (metodo, cuerpo) => fetch(`${BRIDGE}/celular/pedido?pc=${pcId}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ metodo, ruta: "/api/meet", ...(cuerpo ? { cuerpo } : {}) }) });
+    await until(() => link.status().celulares.some((c) => !c.visor));
+    const phone = celular?.id ?? link.status().celulares.find((c) => !c.visor).id;
+    const before = panelHits.length;
+
+    // El celular llama y escribe: llega a la pantalla de la PC con el nombre del celular
+    assert.equal((await send("POST", { tipo: "ring", llamada: "m-cel001" })).status, 200);
+    assert.equal((await send("POST", { tipo: "say", llamada: "m-cel001", texto: "¿Cómo vienen?" })).status, 200);
+    assert.deepEqual(got.map((m) => [m.de, m.celular, m.mensaje.tipo]), [["Pixel", phone, "ring"], ["Pixel", phone, "say"]]);
+    // Lo que no es de la lista no llega a la pantalla
+    assert.equal((await send("POST", { tipo: "say", llamada: "m-cel001", texto: "hola", ruta: "C:/x" })).status, 403);
+    assert.equal(got.length, 2);
+
+    // La PC le contesta: se lo deja dicho y el celular lo recoge una sola vez
+    assert.equal(link.meetToPhone(phone, { tipo: "accept", llamada: "m-cel001" }), null);
+    assert.equal(link.meetToPhone(phone, { tipo: "auto", llamada: "m-cel001", texto: "3 de 5 frentes terminados" }), null);
+    assert.match(link.meetToPhone(phone, { tipo: "borrar", llamada: "m-cel001" }), /desconocido/);
+    assert.match(link.meetToPhone("otro-celular", { tipo: "accept", llamada: "m-cel001" }), /ya no está vinculado/);
+    const first = await (await send("GET")).json();
+    assert.deepEqual(first.items.map((m) => [m.tipo, m.texto ?? null]), [["accept", null], ["auto", "3 de 5 frentes terminados"]]);
+    assert.deepEqual((await (await send("GET")).json()).items, []);
+    assert.equal(panelHits.length, before, "Meet no pasa por el panel");
+  } finally {
+    link.stop();
   }
 });

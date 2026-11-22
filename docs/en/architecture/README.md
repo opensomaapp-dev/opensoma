@@ -23,6 +23,7 @@ opensoma there is the [installation guide](../guide/README.md); this is for whoe
 | 16 | [The Office](16-office.md) | The team as a game: how it is integrated, where each thing is (game, screens, phone, art) and its tests. With [the flows](office/FLOWS.md), [the design for large teams](office/BIG-MAP.md) and [the art requests for Qwen](office/ART-REQUESTS.md) |
 | 17 | [Proposal: the gatekeeper](17-gatekeeper-proposal.md) | **Not implemented.** Use the tools' hooks to control the agents from inside: support per tool, pros, cons and plan |
 | 18 | [One project, several offices](18-multi-office-proposal.md) | **Implemented.** Several PCs with opensoma working on the same project: session relay, shared board, fronts and director, integration, organization and permissions, end-to-end encryption, costs; and what is still to be tested with real PCs |
+| 19 | [Meet: calls between offices](19-meet-calls.md) | How the offices talk (PC to PC, and the phone to its PC): the direct line through the bridge, the messages and their closed list, voice messages, the You that answers alone, what is used, drawings and where the code is |
 
 > The source code, its comments and the app's interface are in Spanish (rioplatense). These documents quote code
 > identifiers, data names and on-screen labels exactly as they are, with an English gloss where it helps.
@@ -41,3 +42,4 @@ opensoma's, the phone's and the bridge's start with their folder (`panel/…`, `
 - **You want to add an AI tool (Gemini CLI, Aider…):** 04 in full.
 - **You are going to touch screens:** 07 and 13.
 - **You are going to touch something with keys or processes:** 11 before anything else.
+- **You are going to touch calls (Meet):** 19.

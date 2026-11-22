@@ -10,8 +10,10 @@ import type { MeetWire } from "./state";
  * Es de opensoma (`window.studio.meet`): abierto con `next dev` no hay línea y Meet lo dice.
  */
 export type MeetIncoming = {
-  /** El nombre de la PC que lo manda (lo dice el puente, no el mensaje). */
+  /** El nombre de la PC que lo manda (lo dice el puente, no el mensaje), o el del celular. */
   de: string;
+  /** Si lo manda un celular vinculado a esta PC: cuál (se le contesta dejándole dicho, `celular:<id>`). */
+  celular?: string;
   cuenta: string | null;
   equipo: string | null;
   cifrado: boolean;

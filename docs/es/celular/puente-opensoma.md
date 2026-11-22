@@ -717,7 +717,7 @@ opensoma/
 │           │   ├── sessions.tsx        sesiones de un proyecto
 │           │   ├── run/[id].tsx        una sesión en vivo: aprobar, consultas, tareas, actividad, informe
 │           │   ├── run/agent.tsx       lo que hizo un agente de la sesión
-│           │   ├── meet/               Meet: las otras oficinas del proyecto (index.tsx) y la conversación con el Vos de una ([office].tsx)
+│           │   ├── meet/               Meet: tus PCs (index.tsx) y la llamada con el Vos de una ([office].tsx)
 │           │   ├── floors.tsx          los pisos: las otras PCs de la cuenta y de la organización
 │           │   ├── consumption/index.tsx   consumo de IA del proyecto o de una sesión
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
@@ -742,7 +742,7 @@ opensoma/
 │               ├── api.ts              pedidos al panel a través del puente
 │               ├── e2e.ts              cifrado de punta a punta (mismo formato que desktop/lib/e2e.cjs)
 │               ├── attachments.ts, floors.ts  adjuntos de los chats; los pisos (otras PCs)
-│               ├── meet.ts, use-floors.ts  la conversación con cada oficina; el proyecto en todas las PCs (Pisos y Meet)
+│               ├── meet.ts, use-floors.ts  la línea de Meet desde el celular; el proyecto en todas las PCs (Pisos y Meet)
 │               ├── session.tsx         las PCs vinculadas, cuál se mira y el proyecto elegido en cada una
 │               ├── push.ts             registrar los avisos push y mandar el token al puente de cada PC
 │               ├── expo-go.ts          detecta Expo Go (ahí no se cargan las notificaciones)

@@ -28,8 +28,10 @@ export function MeetProvider({ children }: { children: ReactNode }) {
   // Las otras PCs: para saber a cuál contestarle (el puente dice el nombre de quien manda)
   const pisos = useQuery({ queryKey: ["oficina", "pisos"], queryFn: () => pisosApi!.lista(), enabled: Boolean(pisosApi), refetchInterval: 30_000 });
   const mine = useQuery({ queryKey: ["pisos", "proyecto"], queryFn: () => fetch("/api/project").then((r) => (r.ok ? (r.json() as Promise<{ shared?: { repo?: string } | null }>) : null)), staleTime: 60_000, enabled: Boolean(pisosApi) });
+  // ¿El Vos de esta oficina contesta solo si nadie atiende? (el interruptor de Pisos → Pedidos entre oficinas)
+  const auto = useQuery({ queryKey: ["meet", "contesta-sola"], queryFn: () => fetch("/api/meet/answer").then((r) => (r.ok ? (r.json() as Promise<{ auto: boolean }>) : { auto: false })), staleTime: 60_000, enabled: Boolean(pisosApi) });
   const { looks } = useOfficeLooks();
-  const meet = useMeet({ pcs: pisos.data?.pisos ?? [], myLook: (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null, project: mine.data?.shared?.repo ?? null });
+  const meet = useMeet({ pcs: pisos.data?.pisos ?? [], myLook: (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null, project: mine.data?.shared?.repo ?? null, autoAnswer: auto.data?.auto === true });
   const [hidden, setHidden] = useState("");
   const call = meet.call;
   const rgb = call?.hue == null ? "47, 111, 237" : hueRgb(call.hue);

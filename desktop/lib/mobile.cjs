@@ -29,6 +29,8 @@ const e2e = require("./e2e.cjs");
  * **Meet** (`/api/meet`, `onMeet`): la línea directa entre dos PCs para hablarse: llamar, atender, mensajes de texto y
  * de voz, cortar. Es un pedido más de otra PC (cifrado de punta a punta, por la conexión en vivo con el puente), pero
  * no va al panel ni al repositorio: se le entrega a la pantalla en el momento. Qué puede traer lo dice `meetProblem`.
+ * El **celular** usa la misma línea para hablar con el Vos de una PC: manda con `POST /api/meet` y, como no tiene una
+ * conexión abierta por la que la PC le pueda escribir, recoge lo que la PC le dejó con `GET /api/meet` (`meetOutbox`).
  */
 
 // Actuar sobre una sesión. guide/skip/role son los de «Cómo seguir» (indicación al rol, saltear una tarea, otra
@@ -112,6 +114,8 @@ function allowedRemote(method, route, body, permiso) {
   const need = (level, what) => (can(permiso, level) ? null : `Para ${what} en esta PC hace falta el permiso «${level}» (tenés «${permiso}»)`);
   if (!PERMISSIONS.includes(permiso)) return "Ya no sos parte de la organización de esta PC";
   if (m === "GET") {
+    // (lo que se le deja dicho a un celular lo recoge ese celular: otra PC recibe por su propia conexión)
+    if (is("/api/meet")) return "No permitido desde otra PC";
     const why = allowed("GET", route, body);
     return why ? why.replace("desde el celular", "desde otra PC") : null;
   }
@@ -160,6 +164,8 @@ function allowed(method, route, body) {
     if (is(`/api/runs/${RUN_ID}/cards`)) return null;
     // Cómo está vestido cada agente en la oficina clara: solo verlo (se los viste en la PC)
     if (is("/api/office/looks")) return null;
+    // Meet: lo que esta PC le dejó dicho a ese celular (lo contesta opensoma, no el panel)
+    if (is("/api/meet")) return null;
     return "No permitido desde el celular";
   }
   if (m === "POST") {
@@ -169,6 +175,8 @@ function allowed(method, route, body) {
     if (is("/api/architect")) return null;
     if (is(`/api/architect/${RUN_ID}`)) return ARCHITECT_ACTIONS.has(body?.action) ? null : "Esa acción no se puede hacer desde el celular";
     if (is("/api/questions")) return null; // responder una consulta del equipo
+    // Meet: hablarle al Vos de esta PC (llamar, escribir, un mensaje de voz, cortar): la misma lista cerrada que entre PCs
+    if (is("/api/meet")) return meetProblem(body);
     // Del tablero del proyecto, solo los pedidos entre oficinas: pedirle algo a otra, responder lo que le piden a
     // esta PC, dejarlo en espera de un frente o retirarlo. Los frentes (tomar, terminar, mover) siguen siendo de la PC.
     if (is("/api/shared-board")) return REQUEST_OPS.has(body?.op) ? null : "No permitido desde el celular: del tablero solo se manejan los pedidos entre oficinas";
@@ -219,7 +227,7 @@ const CLOCK_SKEW_MS = 5 * 60_000;
  *   getSession?: () => string | null,
  *   health?: () => object,
  *   onNews?: (n: { tema: string, proyecto: string | null }) => void,
- *   onMeet?: (m: { de: string, cuenta: string | null, equipo: string | null, cifrado: boolean, mensaje: object }) => boolean,
+ *   onMeet?: (m: { de: string, celular?: string, cuenta: string | null, equipo: string | null, cifrado: boolean, mensaje: object }) => boolean,
  *   getKeys?: () => ({ pub: string, sec: string } | null),
  *   trust?: { get: (id: string) => ({ clave: string, qr: boolean } | null), set: (id: string, v: { clave: string, qr: boolean } | null) => void },
  *   WebSocketImpl?: typeof WebSocket, fetchImpl?: typeof fetch, log?: (s: string) => void,
@@ -235,6 +243,17 @@ function createMobileLink({ onMeet = null, getPanel, getTeam = () => null, getCo
   let retryTimer = null;
   let pingTimer = null;
   let stopped = true;
+  // Meet con un celular: lo que esta PC tiene para decirle y él todavía no recogió (celular → mensajes). Un celular
+  // no tiene una conexión abierta con la PC: pregunta cada poco. Se guarda poco y por poco tiempo.
+  const meetOutbox = new Map();
+  const MEET_KEEP_MS = 3 * 60_000;
+  const MEET_KEEP = 60;
+  const meetTake = (phone) => {
+    const now = Date.now();
+    const items = (meetOutbox.get(phone) ?? []).filter((x) => now - x.at < MEET_KEEP_MS);
+    meetOutbox.delete(phone);
+    return items.map((x) => x.mensaje);
+  };
   const waiting = new Map(); // tipo → [resolve]
   const listeners = new Set();
   const emit = () => {
@@ -369,13 +388,18 @@ function createMobileLink({ onMeet = null, getPanel, getTeam = () => null, getCo
       }
     }
     // Meet: la línea directa. No va al panel ni toca el proyecto: se le entrega a la pantalla, que es quien sabe si
-    // hay alguien y en qué llamada está. Solo de otra PC (el celular habla por el tablero, en nombre de una PC)
+    // hay alguien y en qué llamada está. Llega de otra PC o de un celular vinculado a esta
     if (url.pathname === "/api/meet") {
-      if (!msg.visor) return reply(403, { error: "Meet es entre PCs" });
+      // El celular recoge lo que esta PC le dejó dicho
+      if (String(msg.metodo).toUpperCase() === "GET") return reply(200, { items: meetTake(String(msg.celular ?? "")) });
       if (!onMeet) return reply(501, { error: "Esa PC tiene un opensoma anterior: todavía no tiene Meet" });
       let taken = false;
       try {
-        taken = Boolean(onMeet({ de: String(msg.visorNombre ?? "otra PC").slice(0, 80), cuenta: msg.miembro ?? account ?? null, equipo: msg.equipo ?? null, cifrado: Boolean(wire.cifrado), mensaje: msg.cuerpo }));
+        // De otra PC (el puente dice su nombre) o de un celular vinculado a esta (su nombre lo sabe esta PC)
+        const from = msg.visor
+          ? { de: String(msg.visorNombre ?? "otra PC").slice(0, 80) }
+          : { de: String(phones.find((p) => p.id === msg.celular)?.nombre ?? "Celular").slice(0, 80), celular: String(msg.celular ?? "") };
+        taken = Boolean(onMeet({ ...from, cuenta: msg.miembro ?? account ?? null, equipo: msg.equipo ?? null, cifrado: Boolean(wire.cifrado), mensaje: msg.cuerpo }));
       } catch {
         taken = false;
       }
@@ -608,6 +632,19 @@ function createMobileLink({ onMeet = null, getPanel, getTeam = () => null, getCo
       const row = (p) => ({ id: String(p.id), nombre: p.nombre ?? "PC", proyecto: p.proyecto ?? null, equipo: TEAM_NAME.test(String(p.equipo ?? "")) ? p.equipo : null, enLinea: Boolean(p.enLinea), ...(p.de ? { de: String(p.de) } : {}) });
       // Las de la cuenta y, si hay organización, las de los otros miembros (`de`: de quién es)
       return [...(r.pcs ?? []).filter((p) => p.id !== me).map(row), ...(r.deLaOrganizacion ?? []).map(row)];
+    },
+    /**
+     * Meet: le deja dicho algo a un celular vinculado (lo recoge en su próxima consulta, cada 1 o 2 segundos mientras
+     * tiene la charla abierta). Devuelve el motivo si no se puede.
+     */
+    meetToPhone(phone, mensaje) {
+      const why = meetProblem(mensaje);
+      if (why) return why;
+      const id = String(phone ?? "");
+      if (!phones.some((p) => p.id === id && !p.visor)) return "Ese celular ya no está vinculado a esta PC";
+      const now = Date.now();
+      meetOutbox.set(id, [...(meetOutbox.get(id) ?? []).filter((x) => now - x.at < MEET_KEEP_MS), { at: now, mensaje }].slice(-MEET_KEEP));
+      return null;
     },
     /** Les avisa a las otras PCs (de la cuenta y de la organización) que algo cambió. Sin contenido: el tema y qué proyecto. */
     announce(tema, proyecto = null) {

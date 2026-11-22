@@ -564,5 +564,14 @@
   "Grabar un mensaje de voz": "Record a voice message",
   "No se pudo usar el micrófono: revisá que esté conectado y que opensoma tenga permiso para usarlo.": "The microphone could not be used: check it is connected and that opensoma is allowed to use it.",
   "El mensaje de voz quedó muy largo: grabá uno más corto.": "The voice message is too long: record a shorter one.",
-  "Llamada sin atender con {pc}": "Unanswered call with {pc}"
+  "Llamada sin atender con {pc}": "Unanswered call with {pc}",
+  "Recibí tu mensaje de voz, pero sola no lo puedo escuchar: escribime la pregunta, o esperá a la persona de esta oficina.": "I got your voice message, but I can't listen to it by myself: write me the question, or wait for the person at this office.",
+  "Eso no lo sé con lo que tengo acá: lo contesta la persona de esta oficina cuando vuelva.": "I don't know that with what I have here: the person at this office will answer when they are back.",
+  "Hola, soy el Vos de {oficina}. La persona no está: te contesto con lo que sabe esta oficina.": "Hi, I'm {oficina}'s You. The person is away: I'll answer with what this office knows.",
+  "Hola, soy el Vos de esta oficina. La persona no está: te contesto con lo que sabe esta oficina.": "Hi, I'm this office's You. The person is away: I'll answer with what this office knows.",
+  "Atendió tu Vos y contesta solo. Si escribís, seguís vos.": "Your You answered and replies by itself. If you write, you take over.",
+  "Tu Vos": "Your You",
+  "Falta la pregunta": "The question is missing",
+  "Esta oficina no contesta sola: está apagado en Pisos → Pedidos entre oficinas": "This office does not answer by itself: it is turned off in Floors → Requests between offices",
+  "No se pudo contestar": "Could not answer"
 }

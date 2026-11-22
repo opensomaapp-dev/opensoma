@@ -27,6 +27,7 @@ change the other.
 | [`arquitectura/16-oficina.md`](es/arquitectura/16-oficina.md) | [`architecture/16-office.md`](en/architecture/16-office.md) |
 | [`arquitectura/17-propuesta-portero.md`](es/arquitectura/17-propuesta-portero.md) | [`architecture/17-gatekeeper-proposal.md`](en/architecture/17-gatekeeper-proposal.md) |
 | [`arquitectura/18-propuesta-varias-oficinas.md`](es/arquitectura/18-propuesta-varias-oficinas.md) | [`architecture/18-multi-office-proposal.md`](en/architecture/18-multi-office-proposal.md) |
+| [`arquitectura/19-meet-llamadas.md`](es/arquitectura/19-meet-llamadas.md) | [`architecture/19-meet-calls.md`](en/architecture/19-meet-calls.md) |
 | [`arquitectura/README.md`](es/arquitectura/README.md) | [`architecture/README.md`](en/architecture/README.md) |
 | [`arquitectura/oficina/MAPA-GRANDE.md`](es/arquitectura/oficina/MAPA-GRANDE.md) | [`architecture/office/BIG-MAP.md`](en/architecture/office/BIG-MAP.md) |
 | [`arquitectura/oficina/PEDIDOS-DE-ARTE.md`](es/arquitectura/oficina/PEDIDOS-DE-ARTE.md) | [`architecture/office/ART-REQUESTS.md`](en/architecture/office/ART-REQUESTS.md) |

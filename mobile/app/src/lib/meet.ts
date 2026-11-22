@@ -1,65 +1,72 @@
+import { request } from '@/lib/api';
 import type { Board, OfficeRequest } from '@/lib/floors';
+import type { Link } from '@/lib/link';
 
 /**
- * **Meet**: hablar con el Vos de otra oficina desde el celular. Una charla con una oficina es la suma de los pedidos
- * entre esa oficina y la PC que se está mirando (`requests` del tablero del proyecto, `board/shared.mjs` del motor):
- * lo que se pidieron, lo que se escribieron y lo que se respondió. El celular actúa por la PC a la que está vinculado.
+ * **Meet desde el celular**: hablar con el Vos de una de tus PCs por la **línea directa**, la misma que usan las PCs
+ * entre ellas (la conexión con el puente, cifrada de punta a punta; ver `desktop/lib/mobile.cjs` y
+ * `panel/src/lib/meet/` de opensoma). No pasa por el repositorio ni por el tablero: llega en el momento.
+ *
+ * El celular **manda** con `POST /api/meet` y, como no tiene una conexión abierta por la que la PC le pueda escribir,
+ * **recoge** lo que la PC le dejó dicho con `GET /api/meet`, cada segundo y medio mientras la charla está abierta.
+ *
+ * Si en esa PC no hay nadie, atiende su Vos y contesta con lo que sabe esa oficina (el tablero, sus sesiones, sus
+ * tareas y los archivos del proyecto).
  */
-export type MeetLine = {
-  key: string;
-  /** Lo dijo esta oficina (la PC que se mira) o la otra. */
-  mine: boolean;
-  text: string;
-  at: string | null;
-  /** Un aviso (atendió, cortó, no pudo atender) o una respuesta que dio la oficina sola, sin una persona. */
-  note?: 'accepted' | 'busy' | 'ended' | 'auto' | 'waiting';
-  files?: string[];
+export type MeetWire = {
+  tipo: 'ring' | 'accept' | 'busy' | 'say' | 'voice' | 'end' | 'auto';
+  /** A qué llamada pertenece (la inventa quien llama). */
+  llamada: string;
+  texto?: string;
+  audio?: string;
+  mime?: string;
+  segundos?: number;
 };
 
-/** Los nombres de las otras oficinas del proyecto, según el tablero (las que tienen frentes o hablaron). */
-export function otherOffices(board: Board | null, extra: string[] = []): string[] {
-  if (!board) return [];
-  const me = board.floor ?? '';
-  const names = [...extra, ...board.tasks.flatMap((t) => [t.claim?.floor, t.assignedTo]), ...(board.requests ?? []).flatMap((r) => [r.from.floor, r.to])];
-  return [...new Set(names.filter((f): f is string => Boolean(f) && f !== me))].sort((a, b) => a.localeCompare(b));
+export type MeetLine = {
+  id: string;
+  mine: boolean;
+  text: string;
+  at: number;
+  /** Lo contestó el Vos de esa oficina solo, sin una persona. */
+  auto?: boolean;
+  /** Un mensaje de voz (cuántos segundos dura): en el celular todavía no se escucha. */
+  voice?: number;
+  pending?: boolean;
+  failed?: boolean;
+};
+
+/** Sonando (esperando que atiendan), en curso, o terminada (con su motivo). */
+export type MeetStage = 'ringing' | 'live' | 'busy' | 'ended' | 'unreachable';
+export type MeetState = { stage: MeetStage; lines: MeetLine[]; detail?: string };
+
+export const newCallId = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+/** Le manda algo a esa PC por la línea. */
+export const sendMeet = (link: Link, wire: MeetWire) => request<{ ok: boolean }>(link, 'POST', '/api/meet', wire, false);
+
+/** Lo que esa PC le dejó dicho a este celular (se entrega una sola vez). */
+export async function takeMeet(link: Link): Promise<MeetWire[]> {
+  const r = await request<{ items?: MeetWire[] }>(link, 'GET', '/api/meet', undefined, false);
+  return Array.isArray(r.items) ? r.items : [];
 }
 
-/** Los pedidos entre esta oficina y `office`, del más viejo al más nuevo. */
-export function threadWith(board: Board | null, office: string): OfficeRequest[] {
-  const me = board?.floor ?? '';
-  return (board?.requests ?? []).filter((r) => (r.from.floor === me && r.to === office) || (r.from.floor === office && (!r.to || r.to === me)));
-}
-
-/** La charla con una oficina, renglón por renglón. */
-export function meetLines(board: Board | null, office: string): MeetLine[] {
-  const me = board?.floor ?? '';
-  const out: MeetLine[] = [];
-  for (const r of threadWith(board, office)) {
-    out.push({ key: `${r.id}-pedido`, mine: r.from.floor === me, text: r.text, at: null });
-    (r.messages ?? []).forEach((m, i) => {
-      const note = (m as { accepted?: boolean }).accepted ? 'accepted' : (m as { busy?: boolean }).busy ? 'busy' : (m as { ended?: boolean }).ended ? 'ended' : undefined;
-      out.push({ key: `${r.id}-m${i}`, mine: m.by.floor === me, text: m.text, at: m.at ?? null, note });
-    });
-    if (r.status === 'waiting' && r.hold) out.push({ key: `${r.id}-espera`, mine: r.hold.by.floor === me, text: `Todavía no está: lo entrega ${r.waitingFor ?? 'un frente'}.${r.hold.text ? ` ${r.hold.text}` : ''}`, at: null, note: 'waiting' });
-    // (un pedido que se cerró porque alguien cortó la llamada no tiene una respuesta: su aviso ya está entre los mensajes)
-    if (r.answer && !(r.answer as { hungUp?: boolean }).hungUp) out.push({ key: `${r.id}-respuesta`, mine: r.answer.by.floor === me, text: r.answer.text, at: r.answer.at ?? null, note: r.answer.auto ? 'auto' : undefined, files: r.answer.files });
+/** Cómo queda la charla con lo que llegó de la PC (solo lo de esta llamada). */
+export function meetApply(state: MeetState, call: string, wires: MeetWire[], now = Date.now()): MeetState {
+  let next = state;
+  for (const w of wires) {
+    if (w.llamada !== call) continue;
+    if (w.tipo === 'accept') next = next.stage === 'ringing' ? { ...next, stage: 'live' } : next;
+    else if (w.tipo === 'busy') next = { ...next, stage: 'busy' };
+    else if (w.tipo === 'end') next = { ...next, stage: next.stage === 'ringing' ? 'busy' : 'ended' };
+    else if (w.tipo === 'say' || w.tipo === 'auto') next = { ...next, stage: next.stage === 'ringing' ? 'live' : next.stage, lines: [...next.lines, { id: `r${next.lines.length}-${now}`, mine: false, text: String(w.texto ?? ''), at: now, auto: w.tipo === 'auto' }] };
+    else if (w.tipo === 'voice') next = { ...next, stage: next.stage === 'ringing' ? 'live' : next.stage, lines: [...next.lines, { id: `r${next.lines.length}-${now}`, mine: false, text: '', at: now, voice: Number(w.segundos) || 0 }] };
   }
-  return out;
+  return next;
 }
 
-/** Lo que esa oficina te pidió y todavía no respondiste (lo más viejo primero). */
-export function waitingForMe(board: Board | null, office?: string): OfficeRequest[] {
+/** Lo que otra oficina te pidió por el tablero y todavía no respondiste (se responde en Pisos). */
+export function waitingForMe(board: Board | null): OfficeRequest[] {
   const me = board?.floor ?? '';
-  return (board?.requests ?? []).filter((r) => r.from.floor !== me && r.status !== 'answered' && (!r.to || r.to === me) && (!office || r.from.floor === office));
-}
-
-/** Lo que le pediste a esa oficina y sigue abierto (ahí van los mensajes nuevos). */
-export function openWith(board: Board | null, office: string): OfficeRequest | null {
-  const me = board?.floor ?? '';
-  return [...(board?.requests ?? [])].reverse().find((r) => r.from.floor === me && r.to === office && r.status !== 'answered') ?? null;
-}
-
-/** Lo último que se dijeron con esa oficina, para la lista. */
-export function lastLine(board: Board | null, office: string): MeetLine | null {
-  return meetLines(board, office).at(-1) ?? null;
+  return (board?.requests ?? []).filter((r) => r.from.floor !== me && r.status !== 'answered' && (!r.to || r.to === me));
 }

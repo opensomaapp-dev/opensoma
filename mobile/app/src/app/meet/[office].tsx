@@ -1,174 +1,223 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
-import { Appear, Backdrop, Badge, IconBtn, Loading, Row, T, Touch, tap } from '@/components/ui';
-import type { Board } from '@/lib/floors';
-import { meetLines, openWith, waitingForMe, type MeetLine } from '@/lib/meet';
+import { Appear, Backdrop, Btn, IconBtn, Row, T, Touch, tap } from '@/components/ui';
+import { VoiceButton } from '@/components/voice';
+import { meetApply, newCallId, sendMeet, takeMeet, type MeetState } from '@/lib/meet';
 import { useSession } from '@/lib/session';
-import { usePoll } from '@/lib/use-poll';
 
-/** Preguntas de un toque: las contesta sola la oficina con su tablero, aunque no haya nadie en esa PC. */
-const QUICK = ['¿Cómo vienen?', '¿Llegan con la fecha?', '¿En qué está cada frente?'];
-const NOTE: Record<NonNullable<MeetLine['note']>, string> = {
-  accepted: 'Atendió la llamada',
-  busy: 'No pudo atender',
-  ended: 'Cortó la llamada',
-  auto: 'Respondió sola, sin una persona',
-  waiting: 'En espera',
-};
-const hour = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }) : '');
+/** Preguntas de un toque: las contesta el Vos de esa PC con su tablero, aunque no haya nadie. */
+const QUICK = ['¿Cómo vienen?', '¿En qué está cada tarea?', '¿Hay algo frenado?'];
+/** Cada cuánto se recoge lo que la PC dejó dicho, y cuánto se espera a que atiendan. */
+const POLL_MS = 1500;
+const RING_MS = 45_000;
+const hour = (ms: number) => new Date(ms).toLocaleTimeString('es-AR', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
 
 /**
- * **La charla con el Vos de una oficina.** Arriba, todo lo que se dijeron (lo que se pidieron, los mensajes y las
- * respuestas); abajo, el campo para escribir. Qué hace «Enviar» depende de cómo está la charla:
- *
- * - si esa oficina **te pidió algo** y está sin responder, lo que mandás es **la respuesta** (cierra su pedido);
- * - si tenés **algo abierto** con ella, es un mensaje más en esa charla;
- * - si no, es una **pregunta nueva**: su Vos la contesta solo si ya lo sabe (cómo viene, lo que su equipo ya hizo) o
- *   queda para la persona de esa PC.
- *
- * El celular actúa por la PC que estás mirando. Se actualiza solo cada pocos segundos.
+ * **Una llamada con el Vos de una PC.** Al abrirse llama a esa PC por la línea directa (`lib/meet.ts`); cuando
+ * atienden (la persona que está frente a la PC, o su Vos si no hay nadie), se escribe y la respuesta llega en el
+ * momento. El micrófono dicta: hablás y queda escrito. Al salir o tocar «Cortar», la llamada termina.
  */
-export default function MeetCharla() {
-  const { office } = useLocalSearchParams<{ office: string }>();
-  const { api } = useSession();
+export default function MeetLlamada() {
+  const { office: pc } = useLocalSearchParams<{ office: string }>();
+  const { links } = useSession();
+  const link = links.find((l) => l.pc === pc) ?? null;
   const insets = useSafeAreaInsets();
-  const board = usePoll(() => api<Board>('GET', '/api/shared-board'), 6000);
+  const [call, setCall] = useState(() => newCallId());
+  const [state, setState] = useState<MeetState>({ stage: 'ringing', lines: [] });
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
   const scroll = useRef<ScrollView>(null);
-  const b = board.data ?? null;
-  const lines = meetLines(b, office);
-  const toAnswer = waitingForMe(b, office)[0] ?? null;
-  const open = openWith(b, office);
-  const count = lines.length;
+  const stage = useRef(state.stage);
+  useEffect(() => {
+    stage.current = state.stage;
+  }, [state.stage]);
+  const name = link?.pcNombre ?? 'PC';
+  const count = state.lines.length;
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(t);
   }, [count]);
 
-  async function send(body: Record<string, unknown>) {
-    setBusy(true);
-    try {
-      await api('POST', '/api/shared-board', body);
-      tap('success');
+  // Llamar, y recoger lo que la PC va dejando dicho mientras la pantalla está abierta. Al salir, se corta.
+  useEffect(() => {
+    if (!link) return;
+    let alive = true;
+    const since = Date.now();
+    sendMeet(link, { tipo: 'ring', llamada: call }).catch((err) => {
+      if (alive) setState((s) => ({ ...s, stage: 'unreachable', detail: err instanceof Error ? err.message : String(err) }));
+    });
+    const id = setInterval(() => {
+      if (stage.current !== 'ringing' && stage.current !== 'live') return;
+      // (nadie atendió a tiempo)
+      if (stage.current === 'ringing' && Date.now() - since > RING_MS) {
+        setState((s) => (s.stage === 'ringing' ? { ...s, stage: 'busy' } : s));
+        void sendMeet(link, { tipo: 'end', llamada: call }).catch(() => {});
+        return;
+      }
+      takeMeet(link)
+        .then((wires) => {
+          if (alive && wires.length) setState((s) => meetApply(s, call, wires));
+        })
+        .catch(() => {
+          /* se intenta en la próxima vuelta */
+        });
+    }, POLL_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+      if (stage.current === 'ringing' || stage.current === 'live') void sendMeet(link, { tipo: 'end', llamada: call }).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [call, link?.pc]);
+
+  const send = useCallback(
+    (value: string) => {
+      const t = value.trim();
+      if (!link || t.length < 1 || stage.current !== 'live') return;
+      const id = `m${Date.now()}`;
       setText('');
-      await board.reload();
-    } catch (err) {
-      Alert.alert('No se pudo enviar', err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+      setState((s) => ({ ...s, lines: [...s.lines, { id, mine: true, text: t, at: Date.now(), pending: true }] }));
+      sendMeet(link, { tipo: 'say', llamada: call, texto: t.slice(0, 2000) })
+        .then(() => {
+          tap('light');
+          setState((s) => ({ ...s, lines: s.lines.map((l) => (l.id === id ? { ...l, pending: false } : l)) }));
+        })
+        .catch(() => setState((s) => ({ ...s, lines: s.lines.map((l) => (l.id === id ? { ...l, pending: false, failed: true } : l)) })));
+    },
+    [call, link],
+  );
+
+  if (!link) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.bg, padding: Space.lg, justifyContent: 'center', gap: Space.md }}>
+        <T kind="h2">Esa PC ya no está vinculada</T>
+        <Btn title="Volver" variant="secondary" onPress={() => router.back()} />
+      </View>
+    );
   }
-  function submit(value = text) {
-    const t = value.trim();
-    if (t.length < 2 || busy) return;
-    if (toAnswer) void send({ op: 'answer', request: toAnswer.id, text: t });
-    else if (open) void send({ op: 'say', request: open.id, text: t });
-    else void send({ op: 'ask', text: t, to: office, run: null, question: null });
-  }
+  const over = state.stage === 'busy' || state.stage === 'ended' || state.stage === 'unreachable';
+  const status = state.stage === 'ringing' ? 'llamando…' : state.stage === 'live' ? 'en la llamada' : state.stage === 'busy' ? 'no atendieron' : state.stage === 'unreachable' ? 'no se pudo llamar' : 'la llamada terminó';
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
       <Stack.Screen
         options={{
           headerTitle: () => (
-            <View style={{ maxWidth: 240 }}>
+            <View style={{ maxWidth: 220 }}>
               <T style={{ fontWeight: '800' }} numberOfLines={1}>
-                {office}
+                {name}
               </T>
               <T kind="faint" numberOfLines={1}>
-                {toAnswer ? 'te pidió algo' : open ? (open.status === 'waiting' ? 'en espera' : 'esperando su respuesta') : 'Meet'}
+                {status}
               </T>
             </View>
           ),
+          headerRight: () =>
+            over ? null : (
+              <Touch onPress={() => router.back()} accessibilityLabel="Cortar la llamada">
+                <View style={styles.hang}>
+                  <Ionicons name="call" size={15} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
+                  <T style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Cortar</T>
+                </View>
+              </Touch>
+            ),
         }}
       />
       <Backdrop />
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: Space.lg, gap: Space.md, paddingBottom: Space.xl }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {board.loading && !b ? <Loading /> : null}
-        {b && !lines.length ? (
-          <View style={{ alignItems: 'center', gap: Space.sm, paddingVertical: Space.xl }}>
-            <Ionicons name="videocam" size={34} color={C.ok} />
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: Space.lg, gap: Space.md, paddingBottom: Space.xl, flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {state.stage === 'ringing' ? (
+          <View style={styles.center}>
+            <View style={styles.ring}>
+              <Ionicons name="videocam" size={34} color={C.ok} />
+            </View>
             <T kind="h2" style={{ textAlign: 'center' }}>
-              Hablá con {office}
+              Llamando a {name}…
             </T>
             <T kind="muted" style={{ textAlign: 'center' }}>
-              Preguntale cómo viene o pedile lo que necesites. Si ya lo sabe, su Vos contesta solo; si no, queda para la persona de esa PC.
+              Si no hay nadie frente a esa PC, atiende su Vos en unos segundos.
             </T>
           </View>
         ) : null}
-        {lines.map((l) =>
+        {over && !count ? (
+          <View style={styles.center}>
+            <Ionicons name={state.stage === 'unreachable' ? 'cloud-offline' : 'call'} size={34} color={C.muted} />
+            <T kind="h2" style={{ textAlign: 'center' }}>
+              {state.stage === 'unreachable' ? `No se pudo llamar a ${name}` : state.stage === 'busy' ? `${name} no atendió` : 'La llamada terminó'}
+            </T>
+            <T kind="muted" style={{ textAlign: 'center' }}>
+              {state.stage === 'unreachable' ? (state.detail ?? 'Revisá que opensoma esté abierto en esa PC, con el proyecto abierto.') : 'Probá de nuevo en un rato.'}
+            </T>
+          </View>
+        ) : null}
+        {state.lines.map((l) =>
           l.mine ? (
-            <Appear key={l.key} style={{ alignSelf: 'flex-end', maxWidth: '85%' }}>
+            <Appear key={l.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', opacity: l.pending ? 0.65 : 1 }}>
               <LinearGradient colors={G.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.bubble, { borderBottomRightRadius: 6 }]}>
                 <T style={{ color: '#fff' }} selectable>
                   {l.text}
                 </T>
-                {l.note || l.at ? <T style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11 }}>{[l.note ? NOTE[l.note] : null, hour(l.at)].filter(Boolean).join(' · ')}</T> : null}
+                <T style={{ color: 'rgba(255,255,255,0.7)', fontSize: 11 }}>{l.failed ? 'no se envió' : l.pending ? 'enviando…' : hour(l.at)}</T>
               </LinearGradient>
             </Appear>
           ) : (
-            <Appear key={l.key} style={{ alignSelf: 'flex-start', maxWidth: '88%' }}>
+            <Appear key={l.id} style={{ alignSelf: 'flex-start', maxWidth: '88%' }}>
               <View style={[styles.bubble, styles.other]}>
-                <T selectable>{l.text}</T>
-                {l.files?.length ? <T kind="faint">{l.files.join(' · ')}</T> : null}
-                {l.note || l.at ? <T kind="faint">{[l.note ? NOTE[l.note] : null, hour(l.at)].filter(Boolean).join(' · ')}</T> : null}
+                {l.voice !== undefined ? (
+                  <Row style={{ flexWrap: 'nowrap', gap: Space.sm }}>
+                    <Ionicons name="mic" size={16} color={C.muted} />
+                    <T kind="muted" style={{ flex: 1 }}>{`Mensaje de voz de ${Math.round(l.voice)} s: escuchalo en la PC (en el celular todavía no se reproduce).`}</T>
+                  </Row>
+                ) : (
+                  <T selectable>{l.text}</T>
+                )}
+                <T kind="faint">{[l.auto ? 'Contestó su Vos, sin una persona' : null, hour(l.at)].filter(Boolean).join(' · ')}</T>
               </View>
             </Appear>
           ),
         )}
-        {toAnswer ? (
-          <View style={{ alignSelf: 'center' }}>
-            <Badge tone="warn" icon="alert-circle" label="Lo que mandes es la respuesta a su pedido" />
-          </View>
+        {over && count ? (
+          <T kind="faint" style={{ textAlign: 'center' }}>
+            {state.stage === 'ended' ? `${name} cortó la llamada.` : 'La llamada terminó.'}
+          </T>
         ) : null}
+        {over ? <Btn title="Llamar de nuevo" icon="videocam" onPress={() => (setState({ stage: 'ringing', lines: [] }), setCall(newCallId()))} /> : null}
       </ScrollView>
 
-      {/* Preguntas de un toque (solo para empezar una charla o una pregunta nueva) */}
-      {!toAnswer && !open ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Space.lg, gap: Space.sm, paddingBottom: Space.sm }} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
-          {QUICK.map((q) => (
-            <Touch key={q} onPress={() => submit(q)} disabled={busy} accessibilityLabel={`Preguntar: ${q}`}>
-              <View style={styles.chip}>
-                <T style={{ fontSize: 13 }}>{q}</T>
-              </View>
-            </Touch>
-          ))}
-        </ScrollView>
+      {state.stage === 'live' ? (
+        <>
+          {!count || state.lines.every((l) => !l.mine) ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Space.lg, gap: Space.sm, paddingBottom: Space.sm }} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+              {QUICK.map((q) => (
+                <Touch key={q} onPress={() => send(q)} accessibilityLabel={`Preguntar: ${q}`}>
+                  <View style={styles.chip}>
+                    <T style={{ fontSize: 13 }}>{q}</T>
+                  </View>
+                </Touch>
+              ))}
+            </ScrollView>
+          ) : null}
+          <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
+            <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-end', gap: Space.sm }}>
+              {/* El micrófono dicta: hablás y queda escrito en el campo */}
+              <VoiceButton value={text} onChange={setText} />
+              <TextInput value={text} onChangeText={setText} placeholder={`Escribile a ${name}…`} placeholderTextColor={C.faint} multiline maxLength={2000} style={styles.input} accessibilityLabel={`Mensaje para ${name}`} />
+              <IconBtn icon="send" gradient={G.brand} onPress={() => send(text)} disabled={text.trim().length < 1} label="Enviar" />
+            </Row>
+          </View>
+        </>
       ) : null}
-
-      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
-        <Row style={{ flexWrap: 'nowrap', alignItems: 'flex-end', gap: Space.sm }}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder={toAnswer ? 'Escribí la respuesta…' : open ? 'Escribí un mensaje…' : `Preguntale algo a ${office}…`}
-            placeholderTextColor={C.faint}
-            multiline
-            maxLength={1000}
-            style={styles.input}
-            accessibilityLabel={`Mensaje para ${office}`}
-          />
-          <IconBtn icon="send" gradient={G.brand} onPress={() => submit()} disabled={busy || text.trim().length < 2} label="Enviar" />
-        </Row>
-        {open && !toAnswer ? (
-          <Touch onPress={() => void send({ op: 'cancel', request: open.id })} disabled={busy} accessibilityLabel="Retirar lo que pediste">
-            <T kind="faint" style={{ textAlign: 'center', marginTop: Space.sm }}>
-              Retirar lo que pediste
-            </T>
-          </Touch>
-        ) : null}
-      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Space.sm, paddingVertical: Space.xl },
+  ring: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(52,211,153,0.14)', borderWidth: 2, borderColor: C.ok },
+  hang: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.danger, borderRadius: 999, paddingHorizontal: Space.md, paddingVertical: 6 },
   bubble: { borderRadius: Radius.lg, paddingHorizontal: Space.md, paddingVertical: Space.sm + 2, gap: 4 },
   other: { backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder, borderBottomLeftRadius: 6 },
   chip: { borderRadius: 999, paddingHorizontal: Space.md, paddingVertical: Space.sm, backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder },

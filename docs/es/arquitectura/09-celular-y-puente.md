@@ -132,9 +132,9 @@ src/app/consumption/   consumo de IA del proyecto o de una sesión (parámetros 
                        Observabilidad en la PC, en cuatro pestañas (sus partes: components/consumption-sections.tsx)
 src/app/tools.tsx      herramientas soportadas e instaladas, con logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
-src/app/meet/          Meet: index (lo que te necesitan y las otras oficinas del proyecto) y [office] (la
-                       conversación con el Vos de una oficina): ver abajo
-src/lib/meet.ts        los pedidos del tablero del proyecto, vueltos una conversación por oficina
+src/app/meet/          Meet: index (lo que te necesitan y tus PCs) y [office] (la llamada con el Vos de
+                       una PC): ver abajo
+src/lib/meet.ts        la línea de Meet desde el celular: mandar, pasar a buscar y qué pasa con la charla
 src/lib/use-floors.ts  el proyecto en todas las PCs, listo para mostrar (lo usan Pisos y Meet)
 src/components/task-detail.tsx  el detalle de una tarea (lo usa task/)
 src/components/charts.tsx  gráficos hechos con Views (sin librería de SVG)
@@ -156,29 +156,28 @@ registra el token de avisos en todas. opensoma manda en cada aviso `datos.pc` (s
 empieza con el nombre de la PC: al tocarlo, la app pasa a esa PC (`switchPc`) antes de abrir la corrida. Vincular de
 nuevo una PC que ya estaba reemplaza su token y borra el viejo en el puente. Desvincular borra solo esa PC.
 
-**Meet (hablar con las oficinas desde el celular):** con el proyecto en dos o más PCs, desde el celular se habla con
-el **Vos** de cada oficina: para preguntarle cómo viene y para responder lo que necesite cuando no estás en la PC. Se
-entra desde **Inicio** (la tarjeta **Meet**), desde **Más** y desde **Pisos** («Meet: hablar con las oficinas»). Son
-dos pantallas:
+**Meet (llamar a tus PCs desde el celular):** desde el celular se llama al **Vos** de cada PC vinculada: para
+preguntarle cómo viene el trabajo y para contestarle lo que necesite cuando no estás frente a ella. Se entra desde
+**Inicio** (la tarjeta **Meet**), desde **Más** y desde **Pisos** («Meet: hablar con las oficinas»). Son dos pantallas:
 
 - `src/app/meet/index.tsx`: arriba, **Te necesitan** (las consultas de tus agentes que siguen sin responder, que llevan
-  a la pestaña Consultas, y lo que otra oficina te pidió y sigue sin respuesta); abajo, las otras oficinas del proyecto
-  (una por PC que lo tiene), cada una con su color, su estado y lo último que se dijo. Tocar una abre su conversación.
-- `src/app/meet/[office].tsx`: la conversación con el Vos de esa oficina, en globos de chat: todo lo que se dijo
-  (pedidos, mensajes y respuestas; la que la oficina dio sola lo dice), un campo de texto y preguntas de un toque
-  («¿Cómo vienen?», «¿Llegan con la fecha?», «¿En qué está cada frente?»).
+  a la pestaña Consultas, y lo que otra oficina te pidió por el tablero, que lleva a Pisos); abajo, **Tus PCs**, cada
+  una con su color y si está conectada. Tocar una la llama.
+- `src/app/meet/[office].tsx`: la llamada. Al abrirse llama a esa PC («Llamando…»); cuando atienden se escribe en
+  globos de chat, con preguntas de un toque («¿Cómo vienen?», «¿En qué está cada tarea?», «¿Hay algo frenado?») y el
+  micrófono para **dictar**. **Cortar** (o salir de la pantalla) termina la llamada; si no atendieron o se cortó,
+  **Llamar de nuevo**.
 
-Qué hace **Enviar** depende de cómo está la charla: si esa oficina te pidió algo y sigue sin respuesta, lo que mandás
-es la **respuesta** (`op: "answer"`); si tenés algo abierto con ella, es un **mensaje** más (`say`); si no, es una
-**pregunta nueva** (`ask`), que el Vos de esa oficina contesta solo si ya lo sabe (cómo viene, por el tablero) o queda
-para la persona de esa PC. Lo que pediste también se puede retirar (`cancel`).
+El celular usa **la misma línea directa que las PCs** (abajo, y entera en [19 · Meet](19-meet-llamadas.md)): manda con
+`POST /api/meet` y, como no tiene una conexión abierta por la que la PC le pueda escribir, **pasa a buscar** lo que la
+PC le dejó dicho con `GET /api/meet`, cada 1,5 s mientras la llamada está abierta. `src/lib/meet.ts` tiene `sendMeet`,
+`takeMeet` y `meetApply` (función pura: qué pasa con la charla con lo que llegó). Como quien llama es la persona, que
+no está frente a la PC, **atiende el Vos de esa oficina en el momento** y contesta con lo que la oficina sabe (el
+tablero, sus sesiones, sus tareas y los archivos del proyecto); si esa oficina tiene apagado el contestar sola, suena
+en la PC como cualquier llamada. La charla no se guarda: dura lo que dura la llamada.
 
-La conversación no se guarda aparte: sale de los pedidos entre oficinas del tablero del proyecto. `src/lib/meet.ts`
-son funciones puras que los pasan a una conversación por oficina (`otherOffices`, `threadWith`, `meetLines`,
-`waitingForMe`, `openWith`, `lastLine`), y `src/lib/use-floors.ts` lee el proyecto en todas las PCs vinculadas (los
-pisos y el tablero; lo usan Pisos y Meet, para que digan lo mismo). El celular actúa en nombre de la PC que está
-mirando. Usa las rutas de siempre (`GET`/`POST /api/shared-board`, `GET /api/questions`): no hubo que sumar nada a la
-lista cerrada.
+Hoy el celular escribe y dicta; no graba ni reproduce mensajes de voz (si le llega uno, avisa que se escucha en la PC).
+`src/lib/use-floors.ts` sigue dando el proyecto en todas las PCs (lo usan Pisos y Meet).
 
 **El juego no está en el celular:** la Oficina y el edificio se sacaron de la app (con su copia del juego del panel);
 el juego está solo en el panel, o sea en la PC ([16 · La Oficina](16-oficina.md)).
@@ -195,6 +194,9 @@ Guías: [`docs/es/celular/desarrollo-local.md`](../celular/desarrollo-local.md),
 
 ## Meet: la línea directa entre dos PCs
 
+> Todo Meet, con dibujos, mensajes, tiempos y el Vos que contesta solo: [19 · Meet: las llamadas entre
+> oficinas](19-meet-llamadas.md). Acá va el resumen.
+
 Una videollamada entre dos oficinas (llamar, atender, mensajes de texto y de voz, cortar) **no pasa por el
 repositorio**: viaja por la conexión en vivo que cada PC ya tiene con el puente (un WebSocket), como un pedido más de
 otra PC, cifrado de punta a punta. Llega en el momento.
@@ -204,8 +206,10 @@ otra PC, cifrado de punta a punta. Llega en el momento.
   contestó solo. Siempre con la llamada a la que pertenece (`llamada`).
 - **Lista cerrada** (`meetProblem` en `desktop/lib/mobile.cjs`): `POST /api/meet` está en `allowedRemote()` (alcanza con
   el permiso de mirar) y solo deja pasar esos tipos, un texto corto o un audio chico de formato conocido, el proyecto y
-  el aspecto del Vos de quien llama. Nada más (ni rutas, ni archivos, ni HTML). Lo revisa quien manda y quien recibe. El
-  celular no usa esta línea: habla por el tablero, en nombre de una PC.
+  el aspecto del Vos de quien llama. Nada más (ni rutas, ni archivos, ni HTML). Lo revisa quien manda y quien recibe.
+  El **celular** usa la misma línea con su PC: `POST /api/meet` y `GET /api/meet` están en `allowed()`; con el `GET`
+  pasa a buscar lo que la PC le dejó dicho (`meetOutbox`, `meetToPhone`), porque la PC no le puede escribir. Otra PC
+  no puede pedir ese `GET`.
 - **A dónde llega**: la PC que recibe **no** se lo pasa al panel ni toca el proyecto; se lo entrega a la pantalla
   (`onMeet` → `studio:meet` → `window.studio.meet.alRecibir`). Si no tiene el proyecto abierto, contesta 503 y quien
   llama ve que no se pudo.

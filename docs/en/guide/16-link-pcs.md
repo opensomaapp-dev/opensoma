@@ -362,8 +362,9 @@ what is in progress and what can be started. Tap a floor to switch to that PC. F
 tasks are taken and launched from the PC.
 
 If the project is on two or more PCs, the **Meet: hablar con las oficinas** button (Meet: talk to the offices) opens
-**Meet**: there you write to the You of each office to ask how it is going and you answer what they asked you,
-without being at the PC (it also opens from **Inicio** and from **Más**). The game's building is only in the PC's
+**Meet**: there you call the You of each of your PCs to ask how it is going and you see what they asked you,
+without being at the PC (it also opens from **Inicio** and from **Más**). The call goes over the same direct line the
+PCs use between them: it arrives right away. The game's building is only in the PC's
 Office.
 
 ### Encryption

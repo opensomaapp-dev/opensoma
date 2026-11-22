@@ -52,9 +52,10 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Íconos de herramientas e integraciones:** `tool-icons.ts` y `tool-catalog.ts` se generan con
   `assets/tools/generate.mjs` de esta carpeta (`node assets/tools/generate.mjs`, desde `mobile/app`), e
   `integration-icons.ts` con `assets/integrations/generate.mjs` de la raíz del repositorio: no se editan a mano.
-- **Meet** (`src/app/meet/`): hablar desde el celular con el Vos de cada oficina del proyecto (preguntarle cómo viene,
-  responder lo que necesite). `index.tsx` muestra lo que te necesitan y las otras oficinas; `[office].tsx`, la
-  conversación con una. La conversación se arma con los pedidos del tablero del proyecto (`src/lib/meet.ts`, funciones
-  puras): no se guarda nada aparte. El proyecto en todas las PCs lo da `src/lib/use-floors.ts` (el mismo de Pisos). El
-  celular actúa en nombre de la PC que se mira. El juego de la Oficina no está en la app: está solo en el panel.
+- **Meet** (`src/app/meet/`): llamar desde el celular al Vos de cada PC vinculada (preguntarle cómo viene, contestarle
+  lo que necesite). `index.tsx` muestra lo que te necesitan y tus PCs; `[office].tsx`, la llamada con una. Va por **la
+  misma línea directa que usan las PCs** (`src/lib/meet.ts`): manda con `POST /api/meet` y pasa a buscar lo que la PC
+  le dejó dicho con `GET /api/meet` (el celular no tiene una conexión por la que la PC le escriba). No se guarda nada.
+  Los mensajes y sus topes son los de `meetProblem` en `desktop/lib/mobile.cjs`: no mandes nada que no esté ahí. Todo
+  explicado en `docs/es/arquitectura/19-meet-llamadas.md`. El juego de la Oficina no está en la app: está solo en el panel.
 - Textos en castellano rioplatense, como el panel. Arquitectura: `docs/es/arquitectura/09-celular-y-puente.md`.

@@ -11,6 +11,8 @@ import { MEET_IDLE, meetReduce, type MeetCall, type MeetEvent, type MeetPeer, ty
 /** Cuánto suena una llamada entrante antes de quedar como perdida, y cuánto se espera a que atiendan una que hacés vos. */
 export const MEET_RING_IN_MS = 30_000;
 export const MEET_RING_OUT_MS = 45_000;
+/** Si esta oficina contesta sola: cuánto suena antes de que atienda su Vos. */
+export const MEET_AUTO_AFTER_MS = 15_000;
 
 const newId = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 const now = () => new Date().toISOString();
@@ -34,14 +36,16 @@ function showInGame(w: OfficeWorld, c: MeetCall) {
  * @param myLook  cómo está vestido tu Vos (viaja con la llamada: así se te ve en la otra PC)
  * @param project  el repositorio del proyecto (viaja con la llamada)
  */
-export function useMeet({ pcs, myLook, project }: { pcs: { id: string; nombre: string }[]; myLook: Record<string, string | null> | null; project: string | null }) {
+export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = null }: { pcs: { id: string; nombre: string }[]; myLook: Record<string, string | null> | null; project: string | null; /** ¿el Vos de esta oficina contesta solo si nadie atiende? */ autoAnswer?: boolean; /** cómo se presenta esta oficina */ myName?: string | null }) {
   const [state, setState] = useState<MeetState>(MEET_IDLE);
   const ref = useRef(state);
   const world = useRef<OfficeWorld | null>(null);
-  const live = useRef({ pcs, myLook, project });
+  const live = useRef({ pcs, myLook, project, autoAnswer, myName });
   useEffect(() => {
-    live.current = { pcs, myLook, project };
+    live.current = { pcs, myLook, project, autoAnswer, myName };
   });
+  // Lo que el Vos todavía tiene que contestar (de a una pregunta por vez: cada respuesta corre una herramienta)
+  const answering = useRef<Promise<void>>(Promise.resolve());
 
   const apply = useCallback((ev: MeetEvent) => {
     const [next, out] = meetReduce(ref.current, ev);
@@ -72,19 +76,59 @@ export function useMeet({ pcs, myLook, project }: { pcs: { id: string; nombre: s
     [apply],
   );
 
+  /** El Vos contesta una pregunta con lo que sabe la oficina (corre en el motor; puede tardar). */
+  const answerAlone = useCallback(
+    (question: string) => {
+      const q = question.trim();
+      if (!q) return;
+      answering.current = answering.current.then(async () => {
+        const call = ref.current.call;
+        if (!call?.auto) return; // la persona ya tomó la llamada, o se cortó
+        const history = call.messages.filter((x) => x.text).slice(-10).map((x) => ({ mine: x.mine, text: x.text ?? "" }));
+        let text = tr("Eso no lo sé con lo que tengo acá: lo contesta la persona de esta oficina cuando vuelva.");
+        try {
+          const r = await fetch("/api/meet/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: q, history }) });
+          const data = (await r.json().catch(() => null)) as { text?: string } | null;
+          if (r.ok && data?.text) text = data.text;
+        } catch {
+          /* se contesta que no lo sabe */
+        }
+        if (ref.current.call?.id === call.id && ref.current.call.auto) dispatch({ type: "auto", msg: newId(), text, at: now() });
+      });
+    },
+    [dispatch],
+  );
+  /** El Vos atiende la que está sonando (no hay nadie): saluda y de ahí en más contesta solo. */
+  const takeCall = useCallback(() => {
+    const c = ref.current.call;
+    if (!c || c.dir !== "in" || c.stage !== "ringing") return;
+    if (world.current) acceptCall(world.current);
+    dispatch({ type: "accept", auto: true });
+    const who = live.current.myName;
+    dispatch({ type: "auto", msg: newId(), text: who ? tr("Hola, soy el Vos de {oficina}. La persona no está: te contesto con lo que sabe esta oficina.", { oficina: who }) : tr("Hola, soy el Vos de esta oficina. La persona no está: te contesto con lo que sabe esta oficina."), at: now() });
+  }, [dispatch]);
+
   // Lo que llega de otra PC
   useEffect(() => {
     if (!meetAvailable()) return;
     return onMeet((m) => {
-      // Quién es: el puente dice el nombre de su PC; con él se sabe a cuál contestarle
-      const pc = live.current.pcs.find((p) => p.nombre === m.de)?.id ?? null;
+      // Quién es: un celular vinculado a esta PC, u otra PC (el puente dice su nombre; con él se sabe a cuál contestarle)
+      const pc = m.celular ? `celular:${m.celular}` : (live.current.pcs.find((p) => p.nombre === m.de)?.id ?? null);
       if (!pc) return;
-      const peer: MeetPeer = { pc, name: m.de, label: floorLabel(m.de), hue: floorHue(m.de) };
+      const peer: MeetPeer = m.celular ? { pc, name: m.de, label: m.de, hue: null } : { pc, name: m.de, label: floorLabel(m.de), hue: floorHue(m.de) };
       const before = ref.current.call;
       const after = dispatch({ type: "remote", peer, wire: m.mensaje, at: now() }).call;
+      const wire = m.mensaje;
+      // Llama el celular: es la persona, que no está frente a esta PC. Atiende el Vos, sin hacerla esperar (si esta
+      // oficina tiene apagado el contestar sola, suena como cualquier llamada, para quien esté frente a la PC)
+      if (wire.tipo === "ring" && !before && after && m.celular && live.current.autoAnswer) takeCall();
+      // En una llamada que atendió el Vos, lo que preguntan lo contesta él
+      else if (ref.current.call?.auto && ref.current.call.id === wire.llamada) {
+        if (wire.tipo === "say") answerAlone(wire.texto ?? "");
+        else if (wire.tipo === "voice") dispatch({ type: "auto", msg: newId(), text: tr("Recibí tu mensaje de voz, pero sola no lo puedo escuchar: escribime la pregunta, o esperá a la persona de esta oficina."), at: now() });
+      }
       const w = world.current;
       if (!w) return;
-      const wire = m.mensaje;
       // El juego: entra la llamada, atendieron, no pudieron, cortaron, o dijeron algo
       if (wire.tipo === "ring") {
         if (!before && after) showInGame(w, after);
@@ -105,9 +149,10 @@ export function useMeet({ pcs, myLook, project }: { pcs: { id: string; nombre: s
         sayInCall(w, tr("Mensaje de voz"), false);
       }
     });
-  }, [dispatch]);
+  }, [dispatch, takeCall, answerAlone]);
 
-  // Nadie atiende: la llamada se da por perdida (y, si llamabas vos, allá deja de sonar)
+  // Nadie atiende: si esta oficina contesta sola, atiende su Vos; si no, la llamada se da por perdida (y, si llamabas
+  // vos, allá deja de sonar)
   const ringing = state.call?.stage === "ringing" ? `${state.call.id}:${state.call.dir}` : "";
   useEffect(() => {
     if (!ringing) return;
@@ -116,13 +161,15 @@ export function useMeet({ pcs, myLook, project }: { pcs: { id: string; nombre: s
       () => {
         const c = ref.current.call;
         if (!c || c.stage !== "ringing") return;
+        if (!out && live.current.autoAnswer) return takeCall();
         dispatch({ type: "lost", why: "missed" });
         if (world.current) dropCall(world.current);
       },
-      out ? MEET_RING_OUT_MS : MEET_RING_IN_MS,
+      // (con el Vos de guardia se espera menos: quien llama no tiene por qué esperar a que no venga nadie)
+      out ? MEET_RING_OUT_MS : autoAnswer ? MEET_AUTO_AFTER_MS : MEET_RING_IN_MS,
     );
     return () => window.clearTimeout(t);
-  }, [ringing, dispatch]);
+  }, [ringing, dispatch, takeCall, autoAnswer]);
 
   // Cómo terminó la última llamada: se avisa una vez
   const ended = state.ended;

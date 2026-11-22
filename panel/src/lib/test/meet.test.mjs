@@ -96,3 +96,18 @@ test("no atienden, no pueden o no se llega: la llamada termina con su motivo, y 
   assert.deepEqual(meetReduce(s, { type: "dial", id: "m-10", peer: C })[1], []);
   for (const ev of [{ type: "accept" }, { type: "decline" }, { type: "hangup" }, { type: "say", msg: "x", text: "hola", at }, { type: "lost", why: "missed" }]) assert.deepEqual(meetReduce(MEET_IDLE, ev), [MEET_IDLE, []]);
 });
+
+test("atiende el Vos de la oficina: sus respuestas viajan como «auto» hasta que la persona escribe y sigue ella", () => {
+  let [s, sent] = play(MEET_IDLE, { type: "remote", peer: B, wire: { tipo: "ring", llamada: "m-20" }, at }, { type: "accept", auto: true });
+  assert.deepEqual([s.call.stage, s.call.auto, sent.at(-1).wire.tipo], ["live", true, "accept"]);
+  [s, sent] = play(s, { type: "auto", msg: "a1", text: "  Hola, soy el Vos de PC-A.  ", at });
+  assert.deepEqual(sent, [{ pc: "pcb0001", wire: { tipo: "auto", llamada: "m-20", texto: "Hola, soy el Vos de PC-A." }, msg: "a1" }]);
+  assert.deepEqual([s.call.messages[0].mine, s.call.messages[0].auto, s.call.messages[0].pending], [true, true, true]);
+  // La persona llega y escribe: desde ahí contesta ella
+  [s, sent] = play(s, { type: "say", msg: "p1", text: "Ya estoy, decime", at });
+  assert.deepEqual([s.call.auto, sent[0].wire.tipo, Boolean(s.call.messages.at(-1).auto)], [false, "say", false]);
+  // Una respuesta muy larga del Vos se recorta a lo que entra por la línea, y sin llamada en curso no se manda nada
+  [s, sent] = play(s, { type: "auto", msg: "a2", text: "x".repeat(3000), at });
+  assert.equal(sent[0].wire.texto.length, 1900);
+  assert.deepEqual(meetReduce(MEET_IDLE, { type: "auto", msg: "a3", text: "hola", at }), [MEET_IDLE, []]);
+});

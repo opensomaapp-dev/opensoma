@@ -865,6 +865,12 @@ ipcMain.handle("studio:piso-operar", async (e, { pc, ruta, cuerpo }) => {
 // Meet: hablarle a otra PC por la línea directa (la conexión en vivo con el puente, cifrada de punta a punta)
 ipcMain.handle("studio:meet-enviar", async (e, { pc, mensaje }) => {
   if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  // A un celular vinculado: se le deja dicho y lo recoge en su próxima consulta
+  const phone = /^celular:([A-Za-z0-9_-]{4,80})$/.exec(String(pc ?? ""))?.[1];
+  if (phone) {
+    const why = mobile.meetToPhone(phone, mensaje);
+    return why ? { status: 409, body: { error: why } } : { status: 200, body: { ok: true } };
+  }
   try {
     return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: "/api/meet", metodo: "POST", cuerpo: mensaje && typeof mensaje === "object" ? mensaje : null, getToken: floorToken, saveToken: saveFloorToken });
   } catch (err) {

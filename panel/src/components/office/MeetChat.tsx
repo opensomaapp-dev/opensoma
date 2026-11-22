@@ -45,14 +45,19 @@ export function MeetChat({ call, onSay, onVoice, onHangUp, onMinimize }: { call:
           <PhoneOff size={12} aria-hidden /> {tr("Cortar")}
         </button>
       </header>
+      {call.auto ? (
+        <p className="border-b px-3 py-1.5 text-[11px]" style={{ borderColor: HOLO.soft, color: HOLO.muted, background: "rgba(47,163,107,0.1)" }}>
+          {tr("Atendió tu Vos y contesta solo. Si escribís, seguís vos.")}
+        </p>
+      ) : null}
       <CallVideo name={call.label} suit={call.hue} look={call.look} talking={call.messages.filter((m) => !m.mine).length} mine={call.messages.filter((m) => m.mine).length} />
       <ul ref={list} className="oficina-holo-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
         {call.messages.map((m) => (
           <li key={m.id} className={m.mine ? "ml-6" : "mr-6"} style={m.pending ? { opacity: 0.65 } : undefined}>
             <div className="rounded-lg px-2.5 py-1.5" style={m.mine ? { background: "rgba(47,111,237,0.12)" } : HOLO_BOX}>
               <p className="text-[11px]" style={{ color: m.failed ? "#c0392b" : HOLO.muted }}>
-                {m.mine ? tr("Vos") : call.label}
-                {m.auto ? ` · ${tr("contestó sola")}` : ""} · {m.failed ? tr("no se envió") : m.pending ? tr("enviando…") : clock(m.at)}
+                {m.mine ? (m.auto ? tr("Tu Vos") : tr("Vos")) : call.label}
+                {m.auto && !m.mine ? ` · ${tr("contestó sola")}` : ""} · {m.failed ? tr("no se envió") : m.pending ? tr("enviando…") : clock(m.at)}
               </p>
               {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
               {m.audio ? (
