@@ -88,7 +88,8 @@ IPC) and with what opensoma already had (the bridge and the encryption with `twe
 | So the bridge cannot read anything | **End-to-end encryption** with the **`tweetnacl`** library (`nacl.box`: X25519 keys and XSalsa20-Poly1305), the same on the PC and on the phone | `desktop/lib/e2e.cjs`, `mobile/app/src/lib/e2e.ts` |
 | From the PC to its screen | **Electron IPC** (`ipcMain`, `ipcRenderer`, `contextBridge`) | `desktop/main.cjs`, `desktop/preload.cjs` |
 | Recording a voice message | The browser's **MediaRecorder** with the **Opus** codec (24 kbps, WebM or Ogg container) and `getUserMedia` for the microphone | `panel/src/components/office/MeetChat.tsx` (`useRecorder`) |
-| Playing a voice message | The browser's `<audio>`, with the audio in a `data:` address | `MeetChat.tsx` |
+| Playing a voice message | The browser's `Audio`, with the audio in a `data:` address and its own player (button, bar and time) | `MeetChat.tsx` (`VoiceNote`) |
+| Knowing whether the microphone picks up anything | **Web Audio** (`AnalyserNode`): the level shows while recording, and a silent message is not sent | `MeetChat.tsx` (`useRecorder`) |
 | The state of the call | A **pure reducer** (no React), with its tests | `panel/src/lib/meet/state.ts` |
 | The You that answers alone | The engine: the project board and, if needed, a **read-only** step with that PC's default AI tool | `engine/src/board/meet-answer.mjs` |
 | Dictating on the phone | The speech recognition the app already had (`VoiceButton`) | `mobile/app/src/components/voice.tsx` |

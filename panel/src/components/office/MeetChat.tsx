@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Maximize2, Mic, Minimize2, Minus, PhoneOff, Send, Square, Trash2, Video } from "lucide-react";
+import { Check, Maximize2, Mic, Minimize2, Minus, Pause, PhoneOff, Play, Send, Square, Trash2, Video } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
 import type { MeetCall } from "@/lib/meet/state";
@@ -198,7 +198,7 @@ export function MeetChat({
               <div className="max-w-[82%] rounded-2xl rounded-br-md px-3 py-2 text-white shadow-sm" style={{ background: m.failed ? "#c0392b" : MINE }}>
                 <p className="text-[11px] font-semibold text-white/85">{m.auto ? tr("Tu Vos") : tr("Vos")}</p>
                 {m.text ? <p className="text-ui break-words whitespace-pre-wrap">{m.text}</p> : null}
-                {m.audio ? <VoiceNote src={m.audio.src} seconds={m.audio.seconds} /> : null}
+                {m.audio ? <VoiceNote src={m.audio.src} seconds={m.audio.seconds} mine /> : null}
                 <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-white/75">
                   {m.failed ? tr("no se envió") : m.pending ? tr("enviando…") : clock(m.at)}
                   {!m.failed && !m.pending ? <Check size={11} aria-label={tr("enviado")} /> : null}
@@ -272,8 +272,12 @@ export function MeetChat({
         // Grabando: cuánto va, descartar o mandar
         <div className="flex items-center gap-2 border-t px-3 py-2" style={{ borderColor: HOLO.soft }}>
           <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
-          <span className="flex-1 text-ui tabular-nums" aria-live="polite">
+          <span className="text-ui tabular-nums" aria-live="polite">
             {tr("Grabando")} · {mmss(rec.seconds)} / {mmss(MAX_SECONDS)}
+          </span>
+          {/* Cuánto está captando el micrófono: si la barra no se mueve, no te está escuchando */}
+          <span className="h-2 min-w-8 flex-1 overflow-hidden rounded-full bg-[rgba(72,88,120,0.16)]" title={tr("Lo que capta el micrófono")} aria-hidden>
+            <span className="block h-full rounded-full bg-[#2fa36b] transition-[width] duration-100" style={{ width: `${Math.round(Math.min(1, rec.level * 3) * 100)}%` }} />
           </span>
           <button type="button" onClick={rec.cancel} className="inline-flex size-8 items-center justify-center rounded-full hover:bg-[rgba(224,86,63,0.12)]" aria-label={tr("Descartar el mensaje de voz")} title={tr("Descartar el mensaje de voz")}>
             <Trash2 size={15} aria-hidden style={{ color: "#c0392b" }} />
@@ -356,12 +360,86 @@ function Initial({ rgb, letter }: { rgb: string; letter: string }) {
   );
 }
 
-/** Un mensaje de voz dentro de un globo: los controles del navegador (reproducir, pausar y adelantar) y cuánto dura. */
-function VoiceNote({ src, seconds }: { src: string; seconds: number }) {
+/**
+ * Un mensaje de voz dentro de un globo: un botón grande para escucharlo y pausarlo, la barra por donde va (se toca
+ * para saltar) y el tiempo. Es un reproductor propio y no el del navegador, que dentro de un globo queda apretado y
+ * apenas se ve. Si no se puede reproducir, lo dice.
+ */
+function VoiceNote({ src, seconds, mine = false }: { src: string; seconds: number; /** va en un globo tuyo (azul): los colores se invierten */ mine?: boolean }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  // (lo grabado con el micrófono no trae cuánto dura: vale lo que se midió al grabar)
+  const total = Math.max(0.1, seconds);
+  useEffect(() => {
+    const a = new Audio(src);
+    a.preload = "auto";
+    audio.current = a;
+    const tick = () => setAt(a.currentTime);
+    const end = () => {
+      setPlaying(false);
+      setAt(0);
+      a.currentTime = 0;
+    };
+    const stop = () => setPlaying(false);
+    const fail = () => {
+      setPlaying(false);
+      setFailed(true);
+    };
+    a.addEventListener("timeupdate", tick);
+    a.addEventListener("ended", end);
+    a.addEventListener("pause", stop);
+    a.addEventListener("error", fail);
+    return () => {
+      a.pause();
+      a.removeEventListener("timeupdate", tick);
+      a.removeEventListener("ended", end);
+      a.removeEventListener("pause", stop);
+      a.removeEventListener("error", fail);
+      audio.current = null;
+    };
+  }, [src]);
+  const toggle = () => {
+    const a = audio.current;
+    if (!a) return;
+    if (playing) return a.pause();
+    a.volume = 1;
+    a.muted = false;
+    a.play()
+      .then(() => setPlaying(true))
+      .catch(() => {
+        setFailed(true);
+        toast.error(tr("No se pudo reproducir el mensaje de voz: revisá el volumen y la salida de audio de la PC."));
+      });
+  };
+  const seek = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const a = audio.current;
+    if (!a) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const to = Math.min(1, Math.max(0, (e.clientX - box.left) / Math.max(1, box.width))) * total;
+    a.currentTime = to;
+    setAt(to);
+  };
+  const ink = mine ? "#ffffff" : MINE;
   return (
-    <div className="mt-1 flex min-w-[200px] items-center gap-2">
-      <audio controls preload="metadata" src={src} className="h-8 w-full min-w-0" aria-label={tr("Mensaje de voz de {s} segundos", { s: String(Math.round(seconds)) })} />
-      <span className="shrink-0 text-[11px] tabular-nums opacity-80">{mmss(seconds)}</span>
+    <div className="mt-1 flex min-w-[210px] items-center gap-2.5" role="group" aria-label={tr("Mensaje de voz de {s} segundos", { s: String(Math.round(seconds)) })}>
+      <button type="button" onClick={toggle} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-transform hover:brightness-110 active:scale-95" style={{ background: ink, color: mine ? MINE : "#ffffff" }} aria-label={playing ? tr("Pausar") : tr("Escuchar")} title={playing ? tr("Pausar") : tr("Escuchar")}>
+        {playing ? <Pause size={16} aria-hidden /> : <Play size={16} className="ml-0.5" aria-hidden />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div onPointerDown={seek} className="relative h-5 cursor-pointer" title={tr("Tocá para saltar a esa parte")}>
+          <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full" style={{ background: mine ? "rgba(255,255,255,0.35)" : "rgba(47,111,237,0.2)" }} />
+          <span className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full" style={{ background: ink, width: `${Math.min(100, (at / total) * 100)}%` }} />
+          <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow" style={{ background: ink, left: `${Math.min(100, (at / total) * 100)}%` }} />
+        </div>
+        <p className="flex items-center justify-between text-[10px] tabular-nums" style={{ opacity: 0.85 }}>
+          <span className="inline-flex items-center gap-1">
+            <Mic size={10} aria-hidden /> {failed ? tr("no se pudo reproducir") : playing || at > 0 ? mmss(at) : tr("Mensaje de voz")}
+          </span>
+          <span>{mmss(total)}</span>
+        </p>
+      </div>
     </div>
   );
 }
@@ -373,7 +451,9 @@ function VoiceNote({ src, seconds }: { src: string; seconds: number }) {
 function useRecorder(onVoice: (audio: string, mime: string, seconds: number) => void) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const media = useRef<{ rec: MediaRecorder; stream: MediaStream; chunks: Blob[]; since: number; send: boolean; timer: number } | null>(null);
+  // Cuánto capta el micrófono ahora (0 a 1) y lo más fuerte que captó en esta grabación: si fue nada, no se manda
+  const [level, setLevel] = useState(0);
+  const media = useRef<{ rec: MediaRecorder; stream: MediaStream; chunks: Blob[]; since: number; send: boolean; timer: number; peak: number; meter: AudioContext | null } | null>(null);
   const out = useRef(onVoice);
   useEffect(() => {
     out.current = onVoice;
@@ -399,18 +479,43 @@ function useRecorder(onVoice: (audio: string, mime: string, seconds: number) => 
     }
     const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
     const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24_000 });
-    const m = { rec, stream, chunks: [] as Blob[], since: performance.now(), send: false, timer: 0 };
+    const m = { rec, stream, chunks: [] as Blob[], since: performance.now(), send: false, timer: 0, peak: 0, meter: null as AudioContext | null };
     media.current = m;
+    // El medidor: cuánto sonido entra (si no se puede armar, se graba igual, sin medir)
+    let read: (() => number) | null = null;
+    try {
+      const ctx = new AudioContext();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      m.meter = ctx;
+      read = () => {
+        analyser.getByteTimeDomainData(buf);
+        let top = 0;
+        for (const v of buf) top = Math.max(top, Math.abs(v - 128) / 128);
+        return top;
+      };
+    } catch {
+      read = null;
+    }
     rec.ondataavailable = (e) => {
       if (e.data.size) m.chunks.push(e.data);
     };
     rec.onstop = () => {
       window.clearInterval(m.timer);
       for (const t of stream.getTracks()) t.stop();
+      void m.meter?.close().catch(() => {});
       media.current = null;
       setRecording(false);
+      setLevel(0);
       const took = Math.max(1, (performance.now() - m.since) / 1000);
       if (!m.send || !m.chunks.length) return;
+      // El micrófono no captó nada (está silenciado, o el sistema no deja usarlo): mandarlo sería un mensaje mudo
+      if (m.meter && m.peak < 0.02) {
+        toast.error(tr("El micrófono no captó ningún sonido: no se mandó."), { description: tr("Revisá que el micrófono no esté silenciado y que sea el que está elegido en el sistema.") });
+        return;
+      }
       const type = (rec.mimeType || mime || "audio/webm").replace(/\s+/g, "");
       const reader = new FileReader();
       reader.onload = () => {
@@ -427,9 +532,14 @@ function useRecorder(onVoice: (audio: string, mime: string, seconds: number) => 
     m.timer = window.setInterval(() => {
       const s = (performance.now() - m.since) / 1000;
       setSeconds(s);
+      if (read) {
+        const now = read();
+        m.peak = Math.max(m.peak, now);
+        setLevel(now);
+      }
       if (s >= MAX_SECONDS) finish(true);
     }, 200);
   }
 
-  return { recording, seconds, start: () => void start(), stop: () => finish(true), cancel: () => finish(false) };
+  return { recording, seconds, level, start: () => void start(), stop: () => finish(true), cancel: () => finish(false) };
 }

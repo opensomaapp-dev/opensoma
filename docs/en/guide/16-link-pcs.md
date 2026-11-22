@@ -281,7 +281,9 @@ meanwhile, You do not leave the room. You arrange the little window as you like:
 top-left corner (the size is remembered), it is **maximized** to the whole screen with the arrows button (and the same
 button brings back the previous size) and it is **minimized** with the dash: a pill stays at the bottom right. When a
 message arrives, the window's border **lights up** in green; if it is minimized, the pill pulses and counts the
-messages you have not seen. In the chat, what you write goes on the right, in blue; what the other office
+messages you have not seen. **Voice messages** are played with their play button (the bar shows where it is and you
+click it to jump); while recording one, a green bar shows what the microphone picks up: if it does not move, it is
+not hearing you, and a silent message is not sent. In the chat, what you write goes on the right, in blue; what the other office
 writes, on the left, with its initial and its colour. When the other side **is typing** a bubble with lines filling up
 appears, and when they **record a voice message**, a microphone with its wave (it also says so at the top, under the
 name).

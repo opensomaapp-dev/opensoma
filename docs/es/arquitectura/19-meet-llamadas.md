@@ -87,7 +87,8 @@ Electron) y con lo que opensoma ya tenía (el puente y el cifrado con `tweetnacl
 | Que el puente no pueda leer nada | **Cifrado de punta a punta** con la librería **`tweetnacl`** (`nacl.box`: claves X25519 y cifrado XSalsa20-Poly1305), la misma en la PC y en el celular | `desktop/lib/e2e.cjs`, `mobile/app/src/lib/e2e.ts` |
 | De la PC a su pantalla | **IPC de Electron** (`ipcMain`, `ipcRenderer`, `contextBridge`) | `desktop/main.cjs`, `desktop/preload.cjs` |
 | Grabar un mensaje de voz | **MediaRecorder** del navegador con el códec **Opus** (24 kbps, contenedor WebM u Ogg) y `getUserMedia` para el micrófono | `panel/src/components/office/MeetChat.tsx` (`useRecorder`) |
-| Escuchar un mensaje de voz | El `<audio>` del navegador, con el audio en una dirección `data:` | `MeetChat.tsx` |
+| Escuchar un mensaje de voz | El `Audio` del navegador, con el audio en una dirección `data:` y un reproductor propio (botón, barra y tiempo) | `MeetChat.tsx` (`VoiceNote`) |
+| Saber si el micrófono capta algo | **Web Audio** (`AnalyserNode`): el nivel se ve al grabar, y un mensaje mudo no se manda | `MeetChat.tsx` (`useRecorder`) |
 | El estado de la llamada | Un **reductor puro** (sin React), con sus pruebas | `panel/src/lib/meet/state.ts` |
 | El Vos que contesta solo | El motor: el tablero del proyecto y, si hace falta, un paso de **solo lectura** con la herramienta de IA por defecto de esa PC | `engine/src/board/meet-answer.mjs` |
 | Dictar en el celular | El reconocimiento de voz que la app ya tenía (`VoiceButton`) | `mobile/app/src/components/voice.tsx` |

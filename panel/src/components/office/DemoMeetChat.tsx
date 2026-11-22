@@ -13,30 +13,32 @@ const replies = () => [tr("Dale, lo reviso y te confirmo."), tr("Perfecto, con e
 
 /** Un sonido corto hecho acá mismo (dos notas suaves), para que el mensaje de voz de la demo se pueda reproducir. */
 function demoVoice(seconds: number): string {
-  const rate = 8000;
+  const rate = 16000;
   const n = Math.floor(rate * seconds);
-  const bytes = new Uint8Array(44 + n);
+  // (16 bits: dos bytes por muestra)
+  const bytes = new Uint8Array(44 + n * 2);
   const view = new DataView(bytes.buffer);
   const text = (at: number, s: string) => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
   text(0, "RIFF");
-  view.setUint32(4, 36 + n, true);
+  view.setUint32(4, 36 + n * 2, true);
   text(8, "WAVEfmt ");
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
   view.setUint16(22, 1, true);
   view.setUint32(24, rate, true);
-  view.setUint32(28, rate, true);
-  view.setUint16(32, 1, true);
-  view.setUint16(34, 8, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
   text(36, "data");
-  view.setUint32(40, n, true);
+  view.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) {
     const t = i / rate;
     // (sílabas: la nota sube y baja, con pausas, como alguien hablando)
     const beat = (t * 3) % 1;
     const loud = beat < 0.7 ? Math.sin((beat / 0.7) * Math.PI) : 0;
-    const tone = 180 + 60 * Math.sin(t * 5);
-    bytes[44 + i] = 128 + Math.round(38 * loud * Math.sin(2 * Math.PI * tone * t));
+    // (entre 450 y 750 Hz y bien fuerte: se oye hasta en los parlantes de una notebook)
+    const tone = 600 + 150 * Math.sin(t * 5);
+    view.setInt16(44 + i * 2, Math.round(22000 * loud * (Math.sin(2 * Math.PI * tone * t) + 0.3 * Math.sin(4 * Math.PI * tone * t)) / 1.3), true);
   }
   let bin = "";
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);

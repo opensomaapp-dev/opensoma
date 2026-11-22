@@ -587,5 +587,13 @@
   "Maximizar la ventana": "Maximize the window",
   "Volver al tamaño de antes": "Back to the previous size",
   "Arrastrá para cambiar el tamaño": "Drag to resize",
-  "Videollamada con {pc}: {n} mensajes sin ver": "Video call with {pc}: {n} unseen messages"
+  "Videollamada con {pc}: {n} mensajes sin ver": "Video call with {pc}: {n} unseen messages",
+  "Lo que capta el micrófono": "What the microphone picks up",
+  "No se pudo reproducir el mensaje de voz: revisá el volumen y la salida de audio de la PC.": "Could not play the voice message: check the PC's volume and audio output.",
+  "Pausar": "Pause",
+  "Escuchar": "Listen",
+  "Tocá para saltar a esa parte": "Click to jump to that part",
+  "no se pudo reproducir": "could not play",
+  "El micrófono no captó ningún sonido: no se mandó.": "The microphone picked up no sound: it was not sent.",
+  "Revisá que el micrófono no esté silenciado y que sea el que está elegido en el sistema.": "Check that the microphone is not muted and that it is the one selected in the system."
 }
