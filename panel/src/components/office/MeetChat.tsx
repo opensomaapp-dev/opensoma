@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Maximize2, Mic, Minimize2, Minus, PhoneOff, Send, Square, Trash2, Video } from "lucide-react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
 import type { MeetCall } from "@/lib/meet/state";
 import { hueRgb } from "@/lib/office/building";
@@ -13,8 +14,20 @@ import { HOLO } from "./holo";
 const MAX_SECONDS = 90;
 /** El tamaño máximo del audio ya en base64 (el mismo tope que revisa la otra PC). */
 const MAX_AUDIO = 420_000;
-/** Dónde se recuerda si la ventanita quedó agrandada (en esta PC). */
-const BIG_KEY = "opensoma:meet:grande";
+/** Dónde se recuerda el tamaño que le diste a la ventanita (en esta PC). */
+const SIZE_KEY = "opensoma:meet:tamano";
+/** El tamaño con el que se abre, y lo más chica que puede quedar. */
+const SIZE_0 = { w: 360, h: 520 };
+const SIZE_MIN = { w: 320, h: 400 };
+type Size = { w: number; h: number };
+const readSize = (): Size => {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(SIZE_KEY) ?? "null") as Size | null;
+    return v && v.w >= SIZE_MIN.w && v.h >= SIZE_MIN.h ? { w: Math.round(v.w), h: Math.round(v.h) } : SIZE_0;
+  } catch {
+    return SIZE_0;
+  }
+};
 const clock = (iso: string) => new Intl.DateTimeFormat(intlLocale(), { timeStyle: "short" }).format(new Date(iso));
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 /** El azul de lo que mandás vos. */
@@ -29,7 +42,11 @@ const CSS = `
 .meet-punto { animation: meet-punto 1.2s ease-in-out infinite; }
 .meet-onda { transform-origin: 50% 50%; animation: meet-onda .9s ease-in-out infinite; }
 .meet-entra { animation: meet-entra .2s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .meet-hueso, .meet-punto, .meet-onda, .meet-entra { animation: none; } }
+@keyframes meet-llega { 0% { box-shadow: 0 0 0 0 rgba(47,163,107,.85), inset 0 0 0 3px rgba(47,163,107,.95); } 100% { box-shadow: 0 0 0 18px rgba(47,163,107,0), inset 0 0 0 3px rgba(47,163,107,0); } }
+@keyframes meet-pastilla { 0%, 100% { box-shadow: 0 0 0 0 rgba(47,163,107,.7); } 50% { box-shadow: 0 0 0 9px rgba(47,163,107,0); } }
+.meet-llega { animation: meet-llega 1.5s ease-out both; }
+.meet-pastilla { animation: meet-pastilla 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .meet-hueso, .meet-punto, .meet-onda, .meet-entra, .meet-llega, .meet-pastilla { animation: none; } }
 `;
 
 /**
@@ -40,7 +57,10 @@ const CSS = `
  *   oficina a la izquierda, en blanco, con su inicial, su nombre y su color.
  * - **Qué está haciendo la otra oficina**: si escribe, aparece un globo con renglones que se van llenando; si graba un
  *   mensaje de voz, un micrófono con su onda (`call.peerDoing`; lo avisa la otra PC, sin mandar lo que escribe).
- * - Se **agranda** y se achica con el botón de arriba (queda recordado en esta PC).
+ * - **El tamaño lo elegís vos**: se estira arrastrando la esquina de arriba a la izquierda (queda recordado en esta
+ *   PC), se **maximiza** a toda la pantalla con el botón de las flechas y se **minimiza** a una pastilla (`MeetPill`).
+ * - **Se ilumina** cuando llega un mensaje de la otra oficina (un destello verde en el borde); minimizada, la
+ *   pastilla late y cuenta los que no viste.
  * - Se escribe o se manda un **mensaje de voz** (el micrófono: grabás, lo ves correr y lo mandás o lo descartás).
  *
  * La llamada dura hasta que alguno de los dos aprieta **Cortar**.
@@ -62,20 +82,19 @@ export function MeetChat({
   onMinimize: () => void;
 }) {
   const [text, setText] = useState("");
-  const [big, setBig] = useState(() => {
-    try {
-      return window.localStorage.getItem(BIG_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [size, setSize] = useState<Size>(readSize);
+  const [max, setMax] = useState(false);
+  const big = max || size.h >= 640;
+  // Cuántos mensajes de la otra oficina había al abrirse: cada uno nuevo hace un destello en el borde
+  const incoming = call.messages.reduce((n, m) => n + (m.mine ? 0 : 1), 0);
+  const [incoming0] = useState(incoming);
   const list = useRef<HTMLUListElement>(null);
   const count = call.messages.length;
   const doing = call.peerDoing ?? null;
   // Siempre a la vista lo último: un mensaje nuevo, o que la otra oficina se puso a escribir
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
-  }, [count, doing, big]);
+  }, [count, doing, max, size.h]);
   const rec = useRecorder(onVoice);
   const tell = useRef(onActivity);
   useEffect(() => {
@@ -104,24 +123,46 @@ export function MeetChat({
     onSay(text);
     setText("");
   };
-  const toggleBig = () => {
-    const next = !big;
-    setBig(next);
-    try {
-      window.localStorage.setItem(BIG_KEY, next ? "1" : "0");
-    } catch {
-      /* sin dónde recordarlo: vale para esta vez */
-    }
+  // Estirar la ventanita desde su esquina de arriba a la izquierda (está apoyada abajo a la derecha: crece para allá)
+  const grab = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (max) return;
+    e.preventDefault();
+    const from = { x: e.clientX, y: e.clientY, ...size };
+    let last = size;
+    const fit = (v: number, lo: number, hi: number) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
+    const move = (ev: PointerEvent) => {
+      last = { w: fit(from.w + from.x - ev.clientX, SIZE_MIN.w, window.innerWidth - 32), h: fit(from.h + from.y - ev.clientY, SIZE_MIN.h, window.innerHeight - 32) };
+      setSize(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      try {
+        window.localStorage.setItem(SIZE_KEY, JSON.stringify(last));
+      } catch {
+        /* sin dónde recordarlo: vale para esta vez */
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   };
   const status = doing === "typing" ? tr("está escribiendo…") : doing === "recording" ? tr("está grabando un mensaje de voz…") : tr("en la llamada");
 
   return (
     <section
-      className={`oficina-dia oficina-holo pointer-events-auto flex flex-col overflow-hidden rounded-xl border bg-[rgba(255,255,255,0.98)] shadow-lg transition-[width,height] duration-200 ${big ? "h-[min(780px,calc(100vh-2rem))] w-[min(620px,calc(100vw-2rem))]" : "h-[min(520px,calc(100vh-2rem))] w-[min(360px,calc(100vw-2rem))]"}`}
-      style={{ borderColor: HOLO.line, color: HOLO.text }}
+      className="oficina-dia oficina-holo pointer-events-auto relative flex flex-col overflow-hidden rounded-xl border bg-[rgba(255,255,255,0.98)] shadow-lg"
+      style={{ borderColor: HOLO.line, color: HOLO.text, width: max ? "calc(100vw - 2rem)" : `min(${size.w}px, calc(100vw - 2rem))`, height: max ? "calc(100vh - 2rem)" : `min(${size.h}px, calc(100vh - 2rem))` }}
       aria-label={tr("Videollamada con {pc}", { pc: call.label })}
     >
       <style>{CSS}</style>
+      {/* Llegó un mensaje de la otra oficina: el borde hace un destello */}
+      {incoming > incoming0 ? <span key={incoming} className="meet-llega pointer-events-none absolute inset-0 z-10 rounded-xl" aria-hidden /> : null}
+      {/* De acá se estira (la esquina de arriba a la izquierda) */}
+      {max ? null : (
+        <span onPointerDown={grab} className="absolute top-0 left-0 z-20 size-4 cursor-nwse-resize touch-none" title={tr("Arrastrá para cambiar el tamaño")} aria-hidden>
+          <span className="absolute top-1 left-1 size-2 rounded-tl border-t-2 border-l-2" style={{ borderColor: HOLO.line }} />
+        </span>
+      )}
       <header className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: HOLO.soft }}>
         <span className="size-2 shrink-0 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
         <Video size={14} aria-hidden className="shrink-0" style={{ color: MINE }} />
@@ -133,8 +174,8 @@ export function MeetChat({
             {status}
           </p>
         </div>
-        <button type="button" onClick={toggleBig} className="rounded p-1 hover:bg-[rgba(47,111,237,0.08)]" aria-label={big ? tr("Achicar la ventana") : tr("Agrandar la ventana")} title={big ? tr("Achicar la ventana") : tr("Agrandar la ventana")}>
-          {big ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+        <button type="button" onClick={() => setMax((m) => !m)} className="rounded p-1 hover:bg-[rgba(47,111,237,0.08)]" aria-label={max ? tr("Volver al tamaño de antes") : tr("Maximizar la ventana")} title={max ? tr("Volver al tamaño de antes") : tr("Maximizar la ventana")}>
+          {max ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
         </button>
         <button type="button" onClick={onMinimize} className="rounded p-1 hover:bg-[rgba(47,111,237,0.08)]" aria-label={tr("Minimizar la llamada")} title={tr("Minimizar la llamada")}>
           <Minus size={14} aria-hidden />
@@ -278,6 +319,31 @@ export function MeetChat({
         </form>
       )}
     </section>
+  );
+}
+
+/**
+ * **La llamada minimizada**: una pastilla con el nombre de la otra oficina. Si mientras tanto llegan mensajes, late en
+ * verde y cuenta cuántos no viste; al tocarla vuelve la ventanita.
+ */
+export function MeetPill({ label, unread, onOpen }: { label: string; /** mensajes de la otra oficina que llegaron con la ventanita minimizada */ unread: number; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`oficina-dia pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.98)] px-4 text-ui font-medium text-[#1c2540] shadow-lg ${unread ? "meet-pastilla" : ""}`}
+      style={{ borderColor: unread ? "#2fa36b" : "rgba(47,111,237,0.42)" }}
+      aria-label={unread ? tr("Videollamada con {pc}: {n} mensajes sin ver", { pc: label, n: String(unread) }) : tr("Videollamada con {pc}", { pc: label })}
+    >
+      <style>{CSS}</style>
+      <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
+      <span className="max-w-[220px] truncate">{tr("Videollamada con {pc}", { pc: label })}</span>
+      {unread ? (
+        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2fa36b] px-1.5 text-[11px] font-bold text-white" aria-hidden>
+          {unread}
+        </span>
+      ) : null}
+    </button>
   );
 }
 

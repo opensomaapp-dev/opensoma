@@ -283,7 +283,8 @@ panel/src/components/meet/MeetProvider.tsx   arriba de todas las pantallas: el a
                                              el de «Llamando…» y la charla
 panel/src/components/office/MeetChat.tsx     la ventanita de la charla: mensajes (los tuyos a la derecha en azul, los
                                              de la otra oficina a la izquierda con su color), «está escribiendo» y
-                                             «está grabando», agrandarla, grabar y escuchar mensajes de voz
+                                             «está grabando», grabar y escuchar mensajes de voz. Se estira, se
+                                             maximiza y se minimiza (MeetPill); se ilumina al llegar un mensaje
 panel/src/components/office/StartCall.tsx    la pantallita para elegir a quién llamar (botón «Videollamada»)
 panel/src/app/api/meet/answer/route.ts       la respuesta del Vos (llama al motor con engineCall)
 ```

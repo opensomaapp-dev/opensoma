@@ -32,6 +32,7 @@ import { useMeetCall } from "@/components/meet/MeetProvider";
 import { PedirAOficina } from "./OfficeAsk";
 import { CallChat } from "./CallChat";
 import { DemoMeetChat } from "./DemoMeetChat";
+import { MeetPill } from "./MeetChat";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
@@ -374,6 +375,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   // La pantallita de inicio de una videollamada (el botón «Videollamada»)
   const [calling2, setCalling2] = useState(false);
   const [callHidden, setCallHidden] = useState("");
+  // (en la demo: cuántos mensajes de la otra oficina había al minimizar la llamada)
+  const [demoSeen, setDemoSeen] = useState(0);
   const queryClient = useQueryClient();
   // Mientras hay una llamada (sonando, marcando o en curso) el tablero se lee seguido y sin usar lo que se recordaba:
   // es lo que trae lo que escribe la otra oficina si su aviso no llegó. Fuera de una llamada alcanza con el aviso
@@ -937,12 +940,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
         {world && effective === "demo" && !calling2 && world.visit && world.visit.stage !== "leaving" && world.visit.stage !== "ringing" ? (
           <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex items-end">
             {callHidden === world.visit.key ? (
-              <button type="button" onClick={() => setCallHidden("")} className="oficina-dia pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border bg-[rgba(255,255,255,0.98)] px-4 text-ui font-medium shadow-lg" style={{ borderColor: HOLO.line, color: HOLO.text }}>
-                <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
-                {tr("Videollamada con {pc}", { pc: world.visit.from })}
-              </button>
+              <MeetPill label={world.visit.from} unread={Math.max(0, (world.visit.chat ?? []).filter((m) => !m.mine).length - demoSeen)} onOpen={() => setCallHidden("")} />
             ) : (
-              <DemoMeetChat key={world.visit.key} world={world} visit={world.visit} onMinimize={() => setCallHidden(world.visit?.key ?? "")} onChange={() => setDemoTyped((n) => n + 1)} />
+              <DemoMeetChat key={world.visit.key} world={world} visit={world.visit} onMinimize={() => (setDemoSeen((world.visit?.chat ?? []).filter((m) => !m.mine).length), setCallHidden(world.visit?.key ?? ""))} onChange={() => setDemoTyped((n) => n + 1)} />
             )}
           </div>
         ) : null}

@@ -577,13 +577,15 @@
   "está escribiendo…": "is typing…",
   "está grabando un mensaje de voz…": "is recording a voice message…",
   "en la llamada": "in the call",
-  "Achicar la ventana": "Make the window smaller",
-  "Agrandar la ventana": "Make the window bigger",
   "enviado": "sent",
   "escribiendo": "typing",
   "grabando un mensaje de voz…": "recording a voice message…",
   "Dale, lo reviso y te confirmo.": "Sure, I'll check it and confirm.",
   "Perfecto, con eso seguimos.": "Perfect, we carry on with that.",
   "Buenísimo. ¿Algo más que necesiten de nuestro lado?": "Great. Anything else you need from our side?",
-  "Anotado: lo sumo a las tareas de hoy.": "Noted: I'm adding it to today's tasks."
+  "Anotado: lo sumo a las tareas de hoy.": "Noted: I'm adding it to today's tasks.",
+  "Maximizar la ventana": "Maximize the window",
+  "Volver al tamaño de antes": "Back to the previous size",
+  "Arrastrá para cambiar el tamaño": "Drag to resize",
+  "Videollamada con {pc}: {n} mensajes sin ver": "Video call with {pc}: {n} unseen messages"
 }

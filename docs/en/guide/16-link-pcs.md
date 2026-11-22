@@ -277,8 +277,11 @@ the **incoming call** notice shows up above the game, with the caller's camera a
 
 If nobody answers for a while, the call hangs up by itself and says they did not answer. Once answered, the call
 **does not hang up by itself**: it lasts until either of the two presses **Cortar** in the chat's little window;
-meanwhile, You do not leave the room. The little window can be minimized and also made **bigger** (the arrows
-button, at the top): it is remembered. In the chat, what you write goes on the right, in blue; what the other office
+meanwhile, You do not leave the room. You arrange the little window as you like: it **stretches** by dragging its
+top-left corner (the size is remembered), it is **maximized** to the whole screen with the arrows button (and the same
+button brings back the previous size) and it is **minimized** with the dash: a pill stays at the bottom right. When a
+message arrives, the window's border **lights up** in green; if it is minimized, the pill pulses and counts the
+messages you have not seen. In the chat, what you write goes on the right, in blue; what the other office
 writes, on the left, with its initial and its colour. When the other side **is typing** a bubble with lines filling up
 appears, and when they **record a voice message**, a microphone with its wave (it also says so at the top, under the
 name).

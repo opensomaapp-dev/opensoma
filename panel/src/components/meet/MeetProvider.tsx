@@ -4,7 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Phone, PhoneOff, Video } from "lucide-react";
 import { CamFeed } from "@/components/office/CallChat";
-import { MeetChat } from "@/components/office/MeetChat";
+import { MeetChat, MeetPill } from "@/components/office/MeetChat";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { useMeet, type Meet } from "@/lib/meet/use-meet";
 import { hueRgb } from "@/lib/office/building";
@@ -32,7 +32,11 @@ export function MeetProvider({ children }: { children: ReactNode }) {
   const auto = useQuery({ queryKey: ["meet", "contesta-sola"], queryFn: () => fetch("/api/meet/answer").then((r) => (r.ok ? (r.json() as Promise<{ auto: boolean }>) : { auto: false })), staleTime: 60_000, enabled: Boolean(pisosApi) });
   const { looks } = useOfficeLooks();
   const meet = useMeet({ pcs: pisos.data?.pisos ?? [], myLook: (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null, project: mine.data?.shared?.repo ?? null, autoAnswer: auto.data?.auto === true });
+  // La llamada minimizada (cuál) y cuántos mensajes de la otra oficina había al minimizarla: los que llegan después
+  // son los que la pastilla marca como no vistos
   const [hidden, setHidden] = useState("");
+  const [seen, setSeen] = useState(0);
+  const theirs = meet.call?.messages.reduce((n, m) => n + (m.mine ? 0 : 1), 0) ?? 0;
   const call = meet.call;
   const rgb = call?.hue == null ? "47, 111, 237" : hueRgb(call.hue);
 
@@ -105,12 +109,9 @@ export function MeetProvider({ children }: { children: ReactNode }) {
         // Atendida: la charla, abajo a la derecha (se minimiza a una pastilla)
         <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex items-end">
           {hidden === call.id ? (
-            <button type="button" onClick={() => setHidden("")} className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border border-[rgba(47,111,237,0.42)] bg-[rgba(255,255,255,0.98)] px-4 text-ui font-medium text-[#1c2540] shadow-lg">
-              <span className="size-2 animate-pulse rounded-full bg-[#e53935]" aria-hidden />
-              {tr("Videollamada con {pc}", { pc: call.label })}
-            </button>
+            <MeetPill label={call.label} unread={Math.max(0, theirs - seen)} onOpen={() => setHidden("")} />
           ) : (
-            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onActivity={meet.activity} onHangUp={meet.hangUp} onMinimize={() => setHidden(call.id)} />
+            <MeetChat call={call} onSay={meet.say} onVoice={meet.voice} onActivity={meet.activity} onHangUp={meet.hangUp} onMinimize={() => (setSeen(theirs), setHidden(call.id))} />
           )}
         </div>
       ) : null}

@@ -261,8 +261,11 @@ entrante** con la cámara y el nombre de quien llama, y dos botones:
 
 Si nadie atiende en un rato, la llamada se corta sola y avisa que no atendieron. Una vez atendida, la llamada **no
 se corta sola**: dura hasta que alguno de los dos aprieta **Cortar** en la ventanita de la charla; mientras tanto, Vos
-no deja la sala. La ventanita se puede minimizar y también **agrandar** (el botón de las flechas, arriba): queda
-recordado. En la charla, lo que escribís vos va a la derecha, en azul; lo de la otra oficina, a la izquierda, con su
+no deja la sala. La ventanita la acomodás como quieras: se **estira** arrastrando su esquina de arriba a la izquierda
+(el tamaño queda recordado), se **maximiza** a toda la pantalla con el botón de las flechas (y con el mismo vuelve al
+tamaño de antes) y se **minimiza** con la rayita: queda una pastilla abajo a la derecha. Cuando llega un mensaje, el
+borde de la ventanita **se ilumina** en verde; si está minimizada, la pastilla late y cuenta los mensajes que no
+viste. En la charla, lo que escribís vos va a la derecha, en azul; lo de la otra oficina, a la izquierda, con su
 inicial y su color. Cuando del otro lado **están escribiendo** aparece un globo con renglones que se van llenando, y
 cuando **graban un mensaje de voz**, un micrófono con su onda (también lo dice arriba, bajo el nombre).
 

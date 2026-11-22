@@ -285,7 +285,8 @@ panel/src/components/meet/MeetProvider.tsx   above every screen: the incoming ca
                                              (calling) one and the chat
 panel/src/components/office/MeetChat.tsx     the chat window: messages (yours on the right in blue, the other
                                              office's on the left in its colour), "is typing" and "is recording",
-                                             making it bigger, recording and playing voice messages
+                                             recording and playing voice messages. It stretches, maximizes and
+                                             minimizes (MeetPill); it lights up when a message arrives
 panel/src/components/office/StartCall.tsx    the small screen to choose whom to call («Videollamada» button)
 panel/src/app/api/meet/answer/route.ts       the You's answer (calls the engine with engineCall)
 ```
