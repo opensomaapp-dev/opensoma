@@ -55,7 +55,7 @@ test("la auditoría junta las acciones de las personas en las sesiones, los camb
       ["ana@empresa.test", "PC-A", "celular (Pixel)", "aprobó", run, "gate: analista"],
       ["beto@empresa.test", "PC-A", "otra PC (PC-B)", "pidió cambios", run, "gate: dev"],
     ]);
-    assert.deepEqual(rows.filter((r) => r.source === "integracion").map((r) => [r.who, r.floor, r.what, r.ref, r.detail]), [["ana@empresa.test", "PC-A", "integró los frentes P-1, P-2", integ, `feature/${integ}`]]);
+    assert.deepEqual(rows.filter((r) => r.source === "integracion").map((r) => [r.who, r.floor, r.what, r.ref, r.detail]), [["ana@empresa.test", "PC-A", "integró los ítems P-1, P-2", integ, `feature/${integ}`]]);
     const board = rows.filter((r) => r.source === "tablero").sort((x, y) => Number(x.what.includes("toma")) - Number(y.what.includes("toma")));
     assert.deepEqual(board.map((r) => [r.who, r.what, r.ref, r.detail]), [
       ["ana@empresa.test", "nueva tarea «Backend de turnos»", "", "Ana"],

@@ -164,7 +164,7 @@ floor has its team's agents: the ones working float in front of their screen, th
 in amber, it is waiting for a person; if it is dark, that PC is not connected. On the side you see its session, how far
 it got and which project task it has taken. Click a floor to enter its session. The ground floor is the project board.
 
-**Split the work between the PCs.** In **Pisos**, the **El trabajo del proyecto** (The project's work) section is a
+**Split the work between the PCs.** In **Pisos**, the **El backlog del proyecto** (The project backlog) section is a
 board every PC with this repository sees: three columns (Por hacer, En curso, Terminadas: to do, in progress, done)
 with one card per task, showing just enough; **click a card to open the whole task** (the detail, what it delivers,
 what it must respect), with the same actions. Create the big tasks there (one per part of the project). Before starting
@@ -178,44 +178,67 @@ seconds.
 opposite (took the same task), your change does not go in and the board tells you. The only thing that needs a
 connection is **launching a session** from a task.
 
-**Order the work: what depends on what.** When creating a task (or with the pencil, to edit it) you can say **which
-ones it depends on**, **which PC it belongs to** and **what it delivers**. A task that depends on another shows "Espera
-a P-1" (Waiting for P-1) and cannot be taken until that one finishes; one assigned to another PC shows "Le toca a …"
-and only that PC takes it. This way you lay out the project plan once and each PC sees what it can start now and what
-is holding whom.
+**The backlog and the sprints.** The project board is its **backlog**: everything there is to do, in **items**. When
+creating an item (or with the pencil, to edit it) you can say **which ones it depends on**, **which PC it belongs to**
+and **what it delivers**. The **sprints** come out of the dependencies, by themselves: the **current sprint** is
+everything that can be done today, and any office takes it; what depends on another item belongs to the next sprint.
+Each item shows its sprint. One that waits for another shows "Espera a P-1" (Waiting for P-1) and cannot be taken; if
+that other one already finished but the sprint is still open, it shows "Espera el cierre del sprint" (Waiting for the
+sprint to close). One assigned to another PC shows "Le toca a …" and only that PC takes it.
 
-**Have a team propose the plan.** For a big request, install the **programa** pack and launch a session with that
-team and your request. It builds nothing: it splits the request into fronts, with their dependencies and what each
-delivers. When it finishes, **Pisos → El trabajo del proyecto** shows "El equipo propone N frentes" (The team proposes
-N fronts): look at them and press **Sumar al tablero** (Add to the board; they all enter together and the other PCs
-see them) or **Descartar** (Discard). Then assign each to a PC if you want, and each PC launches its session from its
-own.
+**Have a team build the backlog.** For a big request, install the **scrum** pack and launch a session with the
+**scrum** team and your request. It does not do the work: the **Product Owner** understands the project and builds the
+backlog (the items in order of value and each sprint's goal), the **analyst** leaves each item ready to start and the
+**Scrum Master** checks it can be done. When it finishes, **Pisos → El backlog del proyecto** shows "El equipo propone
+N ítems" (The team proposes N items), grouped by sprint: look at them and press **Sumar al backlog** (Add to the
+backlog; they all enter together and the other PCs see them) or **Descartar** (Discard). Then assign each to a PC if
+you want, and each PC launches its session from its own.
 
-**Launch a session from a task.** On the task, press **Lanzar sesión** (Launch session): Sesiones opens with the task
-already chosen. If you don't write an order, the order is the task. The session starts on its own from the latest
+**Launch a session from an item.** On the item, press **Lanzar sesión** (Launch session): Sesiones opens with the item
+already chosen. If you don't write an order, the order is the item. The session starts on its own from the latest
 main branch of the repository, that is, from what the other PCs already delivered: there is no need to switch
 branches or pull anything first. On launch, this PC takes the task, and when the
 session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and
 the branch where the work is. If there is no connection at that moment, the session says so and you finish it from
 Pisos. This is done on the PC, not from the phone.
 
-**Join everything.** When there are finished fronts, **Pisos** shows the **Integración** (Integration) section: the
-list of fronts in the order they are joined and, for each, whether its branch is available. For another PC's work to
-get in, that PC must **publish** its session. Press **Integrar** (Integrate): opensoma joins the branches into a new
-branch, without touching the project folder, and leaves it as a finished session. From there launch a testing or
-delivery session that starts from it to verify everything together. If two fronts conflict, nothing is left half-done:
-the board gets a task for the PC that did that front, with the conflicting files; once it is resolved (with a session launched from
-that task, starting from its own session), integrate again. The notes on where each spec came from (`specs/fuentes/`)
-do not count as a conflict: they are joined automatically.
+**Close the sprint.** **Pisos** has the **Sprint N** section, with its goal (change it with the pencil) and what
+happens to each item if you close it now. When the sprint's work is finished, press **Cerrar el sprint** (Close the
+sprint). opensoma:
 
-**Contracts between fronts.** If "what it delivers" names a project file (for example `specs/turnos/api.md`), that
-file is the front's contract. The fronts that depend on it show "Must honor: …" and their session is told not to
-change it. When integrating, opensoma reports whether a contract is missing, empty, or whether the front using it
-worked without it, changed it or had another version.
+1. **joins** what is finished into a new branch, without touching the project folder, and leaves it as a finished
+   session (for another PC's work to get in, that PC must **publish** its session; otherwise it is left for the next
+   close);
+2. **unlocks** the items that depended on it: they move to the current sprint and can be taken;
+3. moves to the next sprint what was **not finished**;
+4. builds the **retro**.
 
-**Integrating again without losing what was verified.** If you already integrated and a session fixed something while
-verifying, in **Start from** pick that session (or the previous integration) instead of the main branch: the new
-fronts are added on top.
+If two items clash when joined, **the sprint is not closed** and nothing is left half-done: the backlog gets an item
+for the PC that did that, with the conflicting files; once it is resolved (with a session launched from that item,
+starting from its own session), close the sprint again. The notes on where each spec came from (`specs/fuentes/`) do
+not count as a clash: they are joined automatically. Closing the sprint is done on the PC, not from the phone.
+
+**The retro.** Each closed sprint has its own, and it comes out **by itself**: open it under **Sprints cerrados**
+(Closed sprints). At the top, the facts (how much was worked, how many returns there were, how much was repeated, what
+ran out of quota, how long a person was waited for). Below, **what to change before the next sprint**: one action for
+each thing that went over the line, for example "the analista role with Codex repeated 4 of 8 steps: try another tool
+for that role, or give it a skill". Each has **Aceptar** (Accept) and **Descartar** (Discard). Nothing is applied by
+itself: accepting an action notes it in the project memory (the agents of every office see it); changing a role's
+tool or giving it a skill is done by you, in **Equipo**.
+
+If you want a team to look at the numbers and tell you the cause: in the closed sprint, **Dejarle los hechos al
+equipo** (Hand the facts to the team), and launch a session with the **scrum** team and the request "Retro del
+sprint N". When it finishes, **Pisos** shows "El equipo Scrum propone N cambios" (The Scrum team proposes N changes):
+**Sumar a la retro** (Add to the retro) and decide each one.
+
+**Agreements between items.** If "what it delivers" names a project file (for example `specs/turnos/api.md`), that
+file is the item's agreement with those that depend on it. They show "Tiene que respetar: …" (Must honor) and their
+session is told not to change it. When closing the sprint, opensoma reports whether an agreement is missing, empty,
+or whether the item using it worked without it, changed it or had another version.
+
+**Closing without losing what was verified.** If a session fixed something while verifying what was integrated in
+the previous sprint, in **Partir de** (Start from) pick that session (or the previous integration) instead of the main
+branch: the new work is added on top.
 
 **Directing another PC's session.** In **Pisos**, each session of another PC has its buttons: **Aprobar** (Approve)
 and **Pedir cambios** (Request changes) if it awaits approval, **Detener** (Stop) if it is working, **Retomar**
@@ -238,26 +261,26 @@ own account can always do everything. If you remove someone, they stop seeing an
 minute).
 
 **Whether the project will make it and where it is stuck.** In **Pisos → Marcha del proyecto** (Project progress)
-you see how many fronts are done, at what pace they are being finished and, at that pace, when the last one
+you see how many items are done, at what pace they are being finished and, at that pace, when the last one
 finishes. With the pencil you set the project's **target date**: every PC sees it and the section says whether it
-will make it or how many days later it ends. Next to it, **Para mirar** (Worth a look) gathers the fronts to
+will make it or how many days later it ends. Next to it, **Para mirar** (Worth a look) gathers the items to
 review: out of quota, waiting for a person (an approval or a question on another PC), with the cap reached, more
 than a day in progress, or ready for two days without anyone taking them. **Ver** (View) opens the health of each
-front (how long it worked, how long it was paused, how many rounds the reviewer asked for) and the **timeline** of
+item (how long it worked, how long it was paused, how many rounds the reviewer asked for) and the **timeline** of
 what has been happening on all the PCs. Everything comes from the board: it shows even if the other PCs are off,
 and on the phone too (**Pisos**).
 
-**If two offices are about to step on each other.** The same section shows the **clashes between fronts**: fronts
+**If two offices are about to step on each other.** The same section shows the **clashes between items**: items
 that have not been merged yet and changed the same file, or where one changed something the other uses. You see it
 before integrating, so those offices can agree. Each session reports what it touched when it finishes, stops or is
-left waiting; a session that is working without stopping does not show yet. When the fronts are integrated without
+left waiting; a session that is working without stopping does not show yet. When the items are integrated without
 clashing, the warning goes away.
 
 **When one office needs something from another.** In **Pisos → Pedidos entre oficinas** (Requests between
 offices) you write what you need (a fact, a file, a decision: anything), which office and, if a session on this PC is
 held by an agent's question, you pick that question. The other office sees it in the same place and can **answer**
 it (with the project files where it is, when it applies) or press **Todavía no está** (Not ready yet) and choose
-which front will deliver it: the request waits and **is answered by itself when that front finishes**. When the
+which item will deliver it: the request waits and **is answered by itself when that item finishes**. When the
 answer arrives, the agent's question is answered by itself and the session carries on; it is written to the project
 memory, to the task and to the timeline. In the Office you see it: You takes the request, the workstation says who it
 is waiting for and where the answer came from.
@@ -302,7 +325,7 @@ receives it writes the answer, and that closes it.
 With **Esta oficina contesta sola lo que
 ya tiene** (This office answers by itself what it already has) turned on (the default), each PC's default AI looks at
 what its team already did and answers, or puts on hold, the requests it receives without waiting for a person; if they
-ask you **how it is going** or whether you make the date, it answers with the board (your fronts and the project's
+ask you **how it is going** or whether you make the date, it answers with the board (your items and the project's
 pace), even if that PC has no AI configured; what it does not know is left for you, and the answer says nobody reviewed it. From the **phone** you do the same without
 going back to the PC: you get a notification when an agent asks, when another office asks you for something and when
 what you asked for arrives; on the agent's question you press **Pedírselo a otra oficina**; and in Pisos you see the
@@ -312,18 +335,18 @@ arrive, opensoma has to be open with that project on the PC.
 **The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
 is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it
 took, how much time was worked and how much was paused, how many sessions ran, how many tokens were used and what
-share went into repeated work; and the same by PC, by tool and by front. **Copy summary** gives it to you as text
-to paste into a report. It counts the sessions launched from a front: a loose session stays in its PC's usage. A
-front's time is counted for the PC that holds it or finished it.
+share went into repeated work; and the same by PC, by tool and by item. **Copy summary** gives it to you as text
+to paste into a report. It counts the sessions launched from an item: a loose session stays in its PC's usage. A
+item's time is counted for the PC that holds it or finished it.
 
 **How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
-from the fronts used, adding up all PCs: per PC, per front and per tool. It is measured **in tokens**, because that
+from the items used, adding up all PCs: per PC, per item and per tool. It is measured **in tokens**, because that
 is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool
 gave it (with monthly paid plans it is an equivalent, not what you pay). A tool that does not report tokens (Kiro)
 shows as "does not report tokens": its work is not in the count. With the pencil you set a **cap** on a PC; a
-front's cap is set when editing it. Both are written in millions of tokens. With the cap reached no more sessions
-are launched for that front (or from that PC), and the running one stops before its next step. Below,
-**Eficiencia** (Efficiency) says how many tokens a finished front costs on average, how much went into **repeated
+item's cap is set when editing it. Both are written in millions of tokens. With the cap reached no more sessions
+are launched for that item (or from that PC), and the running one stops before its next step. Below,
+**Eficiencia** (Efficiency) says how many tokens a finished item costs on average, how much went into **repeated
 work** (steps where a role went back to a task it had already worked on: the reviewer sent it back, the tests failed
 or the tool failed) and, per role, how much each tool uses per step and how many of its steps were repeats.
 
@@ -331,7 +354,7 @@ or the tool failed) and, per role, how much each tool uses per step and how many
 the board ("out of quota until 18:00") and **Pasar a otra PC…** (Move to another PC…) appears: the task is released
 and assigned to the PC you choose. On that PC you launch a new session; if you published the previous one, it can
 start from it. To choose well, each floor says which tools it has **out of quota** and until when, and in **Para
-mirar** (Worth a look) the stopped front shows **Con cupo ahora** (With quota now): the PCs that are on and have
+mirar** (Worth a look) the stopped item shows **Con cupo ahora** (With quota now): the PCs that are on and have
 quota for that tool. In the **Pasar a otra PC…** list, the ones that have none either show as "también sin cupo"
 (also out of quota). The quota of a PC that is off is not known.
 
@@ -356,12 +379,12 @@ When the project is on two or more PCs, the **Oficina** (Office) screen starts b
 office, with its team inside. Yours is lit; the others are darker. Those waiting for a person pulse amber and those
 not connected stay dark.
 
-- **Hover an office** to see whose it is, how many are working and which front it has.
+- **Hover an office** to see whose it is, how many are working and which item it has.
 - **Click an office** to go in: yours is your usual Office; another PC's can be watched.
-- **The project's fronts are on the ground floor**, one folder each (if there are many they are stacked, with the ones that can start on top). The lit ones can start: click one and press
+- **The project's items are on the ground floor**, one folder each (if there are many they are stacked, with the ones that can start on top). The lit ones can start: click one and press
   **Lanzar sesión** (Launch session; if you have more than one team, choose which). You will see your PC's person come
   down in the elevator, pick up the folder and take it up to its floor; when it arrives, you enter your office on your
-  own with the session already working. The dark ones wait for another front. With **Con más detalle…** (With more
+  own with the session already working. The dark ones wait for another item. With **Con más detalle…** (With more
   detail…) you write the order before launching.
 - **Edificio** (Building, at the top) goes back to the building from any office.
 
@@ -445,7 +468,7 @@ without being able to read it. There is nothing to do: it turns on by itself.
 | **«La clave de este dispositivo cambió»** (This device's key changed) | The bridge reported another key for a device already linked. It is not answered: unlink it in opensoma and link it again |
 | A board task stays **«Sin subir»** (Not uploaded) | That PC cannot reach the remote repository. It uploads by itself when the connection is back; if it does not, check that PC can `git push` to the repository |
 | When taking or creating a task it says **git has no saved account allowed to push** ("could not read Username") | That PC reaches the repository but cannot push with your account. It happens on Linux and macOS, which do not ship Git for Windows' credential manager: sign in to git on that PC (on Ubuntu, with GitHub: [Linux installer](../desktop/linux-installer.md), section 6) |
-| I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: a front's, when editing it; a PC's, in **Consumo del proyecto** |
+| I cannot launch a session: **«ya se gastó el tope de…»** (the cap of … is already spent) | Raise or remove the cap: an item's, when editing it; a PC's, in **Consumo del proyecto** |
 | In **Pisos** only **Esta PC** (This PC) appears | The other PC does not have the same repository cloned (it has to be the same remote address), does not have it among its recent projects, or has an earlier opensoma |
 | When choosing another PC in **Piso**: «… no tiene sesiones en ese proyecto» (… has no sessions in that project) | Choose the project in the second selector (the one with sessions) |
 | opensoma says **«Sin conexión · Se cortó la conexión con el puente»** (the connection with the bridge was cut) on all the PCs at once | The bridge ran out of the daily quota of Cloudflare's free plan (it happened with old versions of the bridge). Do part 1.4 to publish the new version; if it was already cut, it comes back on its own at 21:00 (Argentina time) |

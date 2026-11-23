@@ -83,7 +83,13 @@ test("la marcha del proyecto en el celular: cuánto va, cuándo termina, si lleg
     attention: 2,
   };
   const pulse = pulseSummary({ shared: true, offline: false, tasks: [], insight });
-  assert.equal(pulse.progress, "1 de 4 frentes terminados");
+  assert.equal(pulse.progress, "1 de 4 ítems terminados");
+  // El sprint en curso: una PC con un opensoma anterior no lo manda
+  assert.equal(pulse.sprint, null);
+  const withSprint = (sprints) => pulseSummary({ shared: true, offline: false, tasks: [], insight, sprints }).sprint;
+  assert.equal(withSprint({ current: 2, goal: "El alta se puede cargar", closable: 0 }), "Sprint 2: El alta se puede cargar");
+  assert.equal(withSprint({ current: 3, goal: null, closable: 1 }), "Sprint 3 · 1 ítem terminado para cerrar");
+  assert.equal(withSprint({ current: 1, goal: "Relevar", closable: 4 }), "Sprint 1: Relevar · 4 ítems terminados para cerrar");
   assert.match(pulse.eta, /^A este ritmo termina el .*10/);
   assert.match(pulse.deadline, /^Fecha objetivo: .*4.*\(faltan 18 días\)$/);
   assert.equal(pulse.late, true);
@@ -97,7 +103,7 @@ test("la marcha del proyecto en el celular: cuánto va, cuándo termina, si lleg
     insight: { ...insight, clashes: [{ a: "P-2", b: "P-3", sameCount: 3, usesCount: 1 }, { a: "P-2", b: "P-4", sameCount: 1, usesCount: 0 }, { a: "P-3", b: "P-4", sameCount: 0, usesCount: 2 }], efficiency: { tokens: 4_000_000, redoTokens: 1_000_000, redoShare: 0.25, perDone: 1_500_000 } },
   });
   assert.deepEqual(more.clashes, ["P-2 y P-3 cambiaron los mismos 3 archivos", "P-2 y P-4 cambiaron el mismo archivo", "P-3 y P-4: uno cambió algo que el otro usa (2 archivos)"]);
-  assert.equal(more.efficiency, "Un frente terminado cuesta 1,5 M tokens en promedio. En repetir trabajo se fue el 25 %.");
+  assert.equal(more.efficiency, "Un ítem terminado cuesta 1,5 M tokens en promedio. En repetir trabajo se fue el 25 %.");
   // Una PC con un opensoma anterior no manda la marcha; sin frentes tampoco hay nada que decir
   assert.equal(pulseSummary({ shared: true, offline: false, tasks: [] }), null);
   assert.equal(pulseSummary({ shared: true, offline: false, tasks: [], insight: { ...insight, progress: { ...insight.progress, total: 0 } } }), null);

@@ -39,6 +39,14 @@
  * y cuando ese frente se termina **se responde solo** con lo que entregó. Quien pidió recibe la respuesta en la
  * consulta que lo frenaba y su sesión sigue (`board/requests.mjs`). Todo deja su evento en el registro.
  *
+ * **Backlog y sprints.** Para la persona, este tablero es el **backlog** del proyecto y cada tarea un **ítem** (en el
+ * código siguen siendo tareas y frentes). Los sprints **salen de las dependencias**: el sprint en curso es todo lo que
+ * hoy se puede hacer; lo que espera a otro ítem es del sprint que sigue. **Cerrar el sprint** (`closeSprint`) junta lo
+ * terminado, y recién ahí se destraba lo que dependía de eso: un ítem no arranca hasta que aquellos de los que depende
+ * estén terminados **y cerrados** (`sprint` en la tarea: en qué sprint se cerró). Lo que no se terminó pasa al sprint
+ * que sigue. Cada cierre deja su **retro** (`board/retro.mjs`): los hechos del sprint y las acciones que una persona
+ * acepta o descarta. Un tablero de antes de los sprints sigue andando: lo que ya estaba terminado cuenta como cerrado.
+ *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { randomBytes } from "node:crypto";
@@ -47,6 +55,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { remoteOf } from "../run/relay.mjs";
 import { boardInsight } from "./insight.mjs";
+import { buildRetro } from "./retro.mjs";
 import { OfflineError, sharedRef } from "./shared-ref.mjs";
 
 export { OfflineError };
@@ -62,7 +71,11 @@ const MAX_NOTES = 20;
 const MAX_OFFICES = 100;
 /** Cuántos eventos guarda el registro (los más nuevos): viaja entero en cada cambio, no puede crecer sin fin */
 const MAX_LOG = 200;
-const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled"];
+const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled", "sprint_closed"];
+/** Cuántos sprints cerrados se guardan (los más nuevos), y cuántas acciones tiene como mucho una retro */
+const MAX_SPRINTS = 100;
+const MAX_ACTIONS = 40;
+const ACTION_STATUSES = ["open", "accepted", "discarded"];
 /** Los pedidos entre oficinas: su número, sus estados y cuántos se guardan (los resueltos más viejos se van primero) */
 const REQUEST_ID = /^R-\d{1,6}$/;
 const REQUEST_STATUSES = ["open", "waiting", "answered"];
@@ -115,14 +128,30 @@ export function contractFiles(deliverables) {
  * El **programa** del proyecto: para cada tarea, a cuáles espera (dependencias sin terminar), a cuáles bloquea (las que
  * dependen de ella y no terminaron), su lugar en el **orden de integración** (primero lo que no depende de nada) y sus
  * **contratos**: los archivos que entrega y los que tiene que respetar (los de los frentes de los que depende).
+ * Y su **sprint**: el número en que se cerró o, si todavía no, en cuál le toca (el que está en curso si ya se puede
+ * hacer; uno más por cada ítem sin cerrar del que depende, en cadena).
  * No toca el tablero: se calcula al leerlo.
  * @param {object[]} tasks
- * @returns {object[]}  las mismas tareas con `waitingFor: string[]`, `blocks: string[]`, `order: number` (1 = primero),
- *   `contracts: string[]` y `expects: { from: string, file: string }[]`
+ * @param {number|null} [current]  el sprint en curso (si no se pasa, sale de las tareas: el último cerrado + 1)
+ * @returns {object[]}  las mismas tareas con `waitingFor: string[]` (de las que depende y no terminaron),
+ *   `waitingClose: string[]` (terminaron, pero falta cerrar su sprint), `closed: boolean`, `sprint: number`,
+ *   `blocks: string[]`, `order: number` (1 = primero), `contracts: string[]` y `expects: { from: string, file: string }[]`
  */
-export function withProgram(tasks) {
+export function withProgram(tasks, current = null) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const deps = (t) => (t.dependsOn ?? []).filter((d) => byId.has(d));
+  const cur = current ?? Math.max(0, ...tasks.map((t) => (isClosed(t) ? t.sprint : 0))) + 1;
+  // A cuántos cierres está de poder hacerse: 0 si no espera a nada sin cerrar (con un ciclo no se cuelga: corta ahí)
+  const wave = new Map();
+  const waveOf = (t, path = new Set()) => {
+    if (wave.has(t.id)) return wave.get(t.id);
+    if (path.has(t.id)) return 0;
+    path.add(t.id);
+    const w = deps(t).map((d) => byId.get(d)).filter((d) => !isClosed(d)).reduce((m, d) => Math.max(m, waveOf(d, path) + 1), 0);
+    path.delete(t.id);
+    wave.set(t.id, w);
+    return w;
+  };
   // Orden: una tarea va después de todo aquello de lo que depende (si hubiera un ciclo, no se cuelga: corta ahí)
   const level = new Map();
   const levelOf = (t, path = new Set()) => {
@@ -139,11 +168,40 @@ export function withProgram(tasks) {
   return tasks.map((t) => ({
     ...t,
     waitingFor: deps(t).filter((d) => byId.get(d).status !== "done"),
+    waitingClose: deps(t).filter((d) => byId.get(d).status === "done" && !isClosed(byId.get(d))),
+    closed: isClosed(t),
+    sprint: isClosed(t) ? t.sprint : cur + waveOf(t),
     blocks: t.status === "done" ? [] : tasks.filter((o) => o.status !== "done" && (o.dependsOn ?? []).includes(t.id)).map((o) => o.id),
     order: order.get(t.id),
     contracts: contractFiles(t.deliverables),
     expects: deps(t).flatMap((d) => contractFiles(byId.get(d).deliverables).map((file) => ({ from: d, file }))),
   }));
+}
+
+/** ¿Ya entró en un cierre de sprint? (terminada y con su número de sprint) */
+function isClosed(t) {
+  return t?.status === "done" && Number.isInteger(t.sprint);
+}
+
+/** El sprint en curso: el que sigue al último cerrado. */
+export function currentSprint(doc) {
+  return Math.max(0, ...(doc?.sprints ?? []).map((s) => s.n), ...(doc?.tasks ?? []).map((t) => (isClosed(t) ? t.sprint : 0))) + 1;
+}
+
+/**
+ * Los sprints del proyecto, para mostrar: el que está en curso (con su objetivo y cuánto hay terminado para cerrar),
+ * los objetivos de los que vienen y los que ya cerraron, con su retro.
+ * @returns {{ current: number, goal: string|null, goals: Record<string, string>, closable: number, history: object[] }}
+ */
+export function sprintView(doc) {
+  const current = currentSprint(doc);
+  return {
+    current,
+    goal: doc?.goals?.[current] ?? null,
+    goals: doc?.goals ?? {},
+    closable: (doc?.tasks ?? []).filter((t) => t.status === "done" && !isClosed(t)).length,
+    history: doc?.sprints ?? [],
+  };
 }
 
 /** Las dependencias que se le quieren poner a una tarea: tienen que existir y no cerrar un círculo. */
@@ -165,7 +223,7 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0 });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0, sprints: [], goals: {} });
 
 /** Una duración acumulada en milisegundos: un entero de cero para arriba. */
 const duration = (v) => {
@@ -176,8 +234,78 @@ const count = (v) => Math.min(duration(v), 100_000);
 /** Los tiempos de un frente: cuándo se tomó por primera vez, cuánto trabajó y cuánto estuvo frenado. */
 const cleanTimes = (t) =>
   t && typeof t === "object"
-    ? { startedAt: text(t.startedAt, 40), releasedAt: text(t.releasedAt, 40), workedMs: duration(t.workedMs), stalledMs: duration(t.stalledMs), waitingMs: duration(t.waitingMs), stalls: count(t.stalls), reopened: count(t.reopened) }
+    ? { startedAt: text(t.startedAt, 40), releasedAt: text(t.releasedAt, 40), workedMs: duration(t.workedMs), stalledMs: duration(t.stalledMs), waitingMs: duration(t.waitingMs), stalls: count(t.stalls), reopened: count(t.reopened), ...(t.stallTools && typeof t.stallTools === "object" ? { stallTools: cleanCounts(t.stallTools) } : {}) }
     : null;
+/** Cuántas veces pasó algo con cada herramienta: `{ herramienta: veces }`, saneado. */
+function cleanCounts(v) {
+  const out = {};
+  for (const [tool, n] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 12)) {
+    const name = text(tool, 60);
+    if (name && count(n)) out[name] = count(n);
+  }
+  return out;
+}
+/** Un número de sprint: un entero de 0 (lo de antes de los sprints) para arriba, o null. */
+const sprintNumber = (v) => (Number.isInteger(v) && v >= 0 && v <= 100_000 ? v : null);
+/** Datos que escribió otra PC (los hechos de una retro), saneados: solo texto corto, números y listas con tope. */
+function cleanJson(v, depth = 0) {
+  if (typeof v === "string") return v.slice(0, 300);
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  if (typeof v === "boolean" || v === null) return v;
+  if (depth >= 5 || typeof v !== "object") return null;
+  if (Array.isArray(v)) return v.slice(0, 40).map((x) => cleanJson(x, depth + 1));
+  return Object.fromEntries(Object.entries(v).slice(0, 40).map(([k, x]) => [String(k).slice(0, 60), cleanJson(x, depth + 1)]));
+}
+/** Una acción de una retro: qué cambiar, de dónde salió (opensoma o el equipo) y qué decidió la persona. */
+function cleanAction(a) {
+  const body = text(a?.text, 600);
+  const id = text(a?.id, 120);
+  if (!a || typeof a !== "object" || !body || !id) return null;
+  return {
+    id,
+    kind: text(a.kind, 40) ?? "otro",
+    source: a.source === "equipo" ? "equipo" : "auto",
+    params: a.params && typeof a.params === "object" ? cleanJson(a.params, 3) : {},
+    text: body,
+    status: ACTION_STATUSES.includes(a.status) ? a.status : "open",
+    ...(a.by ? { by: person(a.by), at: text(a.at, 40) } : {}),
+  };
+}
+const cleanRetro = (r) =>
+  r && typeof r === "object" && r.facts && typeof r.facts === "object"
+    ? { at: text(r.at, 40), facts: cleanJson(r.facts), actions: (Array.isArray(r.actions) ? r.actions : []).map(cleanAction).filter(Boolean).slice(0, MAX_ACTIONS) }
+    : null;
+/** Números de ítems del tablero, sin repetir. */
+const cleanIds = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((id) => TASK_ID.test(id)))].slice(0, 500);
+/** Los sprints cerrados, saneados y en orden. */
+function cleanSprints(v) {
+  const out = [];
+  for (const s of Array.isArray(v) ? v : []) {
+    const n = sprintNumber(s?.n);
+    if (!n || out.some((x) => x.n === n)) continue;
+    out.push({
+      n,
+      goal: text(s.goal, 300),
+      closedAt: text(s.closedAt, 40),
+      closedBy: person(s.closedBy),
+      items: cleanIds(s.items),
+      carried: cleanIds(s.carried),
+      opened: cleanIds(s.opened),
+      run: RUN_ID.test(String(s.run ?? "")) ? String(s.run) : null,
+      retro: cleanRetro(s.retro),
+    });
+  }
+  return out.sort((a, b) => a.n - b.n).slice(-MAX_SPRINTS);
+}
+/** El objetivo de cada sprint: `{ número: texto }`. */
+function cleanGoals(v) {
+  const out = {};
+  for (const [n, g] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 200)) {
+    const goal = text(g, 300);
+    if (sprintNumber(Number(n)) && goal) out[String(Number(n))] = goal;
+  }
+  return out;
+}
 /** Rutas de archivos del proyecto, saneadas: con barras hacia adelante, sin salir de la carpeta y sin repetir. */
 function cleanPaths(v, max) {
   const out = [];
@@ -273,6 +401,8 @@ function parse(raw) {
     doc = null;
   }
   if (!doc || typeof doc !== "object") return empty();
+  // Un tablero de antes de los sprints: lo que ya estaba terminado cuenta como cerrado (si no, frenaría a lo que sigue)
+  const legacy = !Array.isArray(doc.sprints);
   const tasks = (Array.isArray(doc.tasks) ? doc.tasks : [])
     .filter((t) => t && TASK_ID.test(String(t.id)) && typeof t.title === "string")
     .slice(0, MAX_TASKS)
@@ -303,6 +433,8 @@ function parse(raw) {
       // Qué archivos tocó su sesión, y cuándo entró en una integración
       work: cleanWork(t.work),
       integratedAt: text(t.integratedAt, 40),
+      // En qué sprint se cerró (null: todavía no)
+      sprint: t.status === "done" ? (sprintNumber(t.sprint) ?? (legacy ? 0 : null)) : null,
       updatedAt: text(t.updatedAt, 40),
     }));
   const seq = Math.max(Number(doc.seq) || 0, ...tasks.map((t) => Number(t.id.slice(2))), 0);
@@ -313,7 +445,7 @@ function parse(raw) {
   }
   const requests = cleanRequests(doc.requests);
   const reqSeq = Math.max(Number(doc.reqSeq) || 0, ...requests.map((r) => Number(r.id.slice(2))), 0);
-  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq };
+  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq, sprints: cleanSprints(doc.sprints), goals: cleanGoals(doc.goals) };
 }
 
 /** Los pedidos entre oficinas, saneados. Si son demasiados, se van los resueltos más viejos. */
@@ -444,6 +576,7 @@ const newTask = (id, f, by) => ({
   times: null,
   work: null,
   integratedAt: null,
+  sprint: null,
   updatedAt: now(),
 });
 
@@ -554,9 +687,16 @@ const OPS = {
     logEvent(doc, "created", task, by);
     return task;
   },
-  createMany(doc, { fronts, by = {} }) {
+  createMany(doc, { fronts, goals = [], by = {} }) {
     const list = Array.isArray(fronts) ? fronts : [];
-    if (!list.length) throw new BoardError("No hay frentes para sumar");
+    if (!list.length) throw new BoardError("No hay ítems para sumar");
+    // Los objetivos que trae la propuesta: el primero es del sprint en curso (no pisan uno que ya estaba)
+    const first = currentSprint(doc);
+    doc.goals ??= {};
+    (Array.isArray(goals) ? goals : []).slice(0, 50).forEach((g, i) => {
+      const goal = text(g, 300);
+      if (goal && !doc.goals[first + i]) doc.goals[first + i] = goal;
+    });
     const ids = new Map(list.map((f, i) => [String(f.key), `P-${doc.seq + i + 1}`]));
     doc.seq += list.length;
     const created = [];
@@ -609,6 +749,10 @@ const OPS = {
     // Un frente no arranca hasta que estén terminados aquellos de los que depende
     const waiting = (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && o.status !== "done"));
     if (waiting.length) throw new BoardError(`${id} espera a ${waiting.join(", ")}: ${waiting.length > 1 ? "tienen" : "tiene"} que terminar antes`);
+    // …y cerrados: lo que sigue arranca sobre lo ya integrado (la sesión que ya lo tenía tomado sigue igual)
+    const mine = task.status === "doing" && task.claim && sameFloor(task.claim, me);
+    const unclosed = mine ? [] : (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && !isClosed(o)));
+    if (unclosed.length) throw new BoardError(`${id} es del sprint que sigue: ${unclosed.join(", ")} ya ${unclosed.length > 1 ? "terminaron" : "terminó"}, falta cerrar el sprint`);
     // Volver a tomar la que ya se tiene (la sesión que se retoma) no es una novedad
     const fresh = task.status !== "doing" || !task.claim;
     closePauses(task);
@@ -684,6 +828,8 @@ const OPS = {
     if (stalled !== undefined) {
       if (stalled && !task.stalled) {
         times.stalls += 1;
+        const tool = text(stalled.tool, 60);
+        if (tool) times.stallTools = { ...(times.stallTools ?? {}), [tool]: (times.stallTools?.[tool] ?? 0) + 1 };
         logEvent(doc, "stalled", task, me, { text: text(stalled.text, 300) ?? text(stalled.tool, 60) });
       } else if (!stalled && task.stalled) {
         times.stalledMs += elapsed(task.stalled.at);
@@ -711,6 +857,7 @@ const OPS = {
     timesOf(task).releasedAt = now();
     logEvent(doc, "reopened", task, by);
     task.integratedAt = null;
+    task.sprint = null;
     task.status = "todo";
     task.claim = null;
     task.doneAt = null;
@@ -840,6 +987,68 @@ const OPS = {
     return { id };
   },
   /** La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca. */
+  /**
+   * **Cierra el sprint**: lo terminado que todavía no estaba cerrado (o solo `ids`) queda en el sprint en curso, lo que
+   * dependía de eso se destraba y lo que no se terminó pasa al que sigue. Deja la retro armada (`board/retro.mjs`).
+   * `integration`: lo que informó la integración de este cierre, si hubo (`run/integrate.mjs`).
+   */
+  closeSprint(doc, { ids = null, by = {}, run = null, integration = null }) {
+    const n = currentSprint(doc);
+    const open = doc.tasks.filter((t) => t.status === "done" && !isClosed(t));
+    const wanted = Array.isArray(ids) ? open.filter((t) => ids.map(String).includes(t.id)) : open;
+    if (!wanted.length) throw new BoardError("Todavía no hay nada terminado para cerrar el sprint");
+    // Lo que era de este sprint y no se terminó pasa al que sigue
+    const carried = withProgram(doc.tasks, n).filter((t) => t.status !== "done" && t.sprint === n).map((t) => t.id);
+    for (const t of wanted) {
+      t.sprint = n;
+      t.updatedAt = now();
+    }
+    const opened = withProgram(doc.tasks, n + 1).filter((t) => t.status !== "done" && t.sprint === n + 1 && !carried.includes(t.id)).map((t) => t.id);
+    doc.sprints ??= [];
+    const since = doc.sprints.length ? doc.sprints[doc.sprints.length - 1].closedAt : null;
+    const sprint = { n, goal: doc.goals?.[n] ?? null, closedAt: now(), closedBy: person(by), items: wanted.map((t) => t.id), carried, opened, run: RUN_ID.test(String(run ?? "")) ? String(run) : null, retro: null };
+    sprint.retro = cleanRetro(buildRetro(doc, { ...sprint, since }, integration, now()));
+    doc.sprints = [...doc.sprints, sprint].slice(-MAX_SPRINTS);
+    logEvent(doc, "sprint_closed", null, by, { text: String(n) });
+    return { sprint: n, items: sprint.items, carried, opened, retro: sprint.retro };
+  },
+  /** El objetivo de un sprint (el que está en curso o uno que viene); vacío lo saca. */
+  sprintGoal(doc, { n, text: body = null }) {
+    const sprint = sprintNumber(Number(n));
+    if (!sprint || sprint < currentSprint(doc)) throw new BoardError("Ese sprint ya cerró");
+    doc.goals ??= {};
+    const goal = text(body, 300);
+    if (goal) doc.goals[sprint] = goal;
+    else delete doc.goals[sprint];
+    return { sprint, goal };
+  },
+  /** La persona acepta o descarta una acción de una retro (o la vuelve a dejar abierta). */
+  retroAction(doc, { n, id, status, by = {} }) {
+    const sprint = (doc.sprints ?? []).find((s) => s.n === Number(n));
+    const action = sprint?.retro?.actions.find((a) => a.id === String(id));
+    if (!action) throw new BoardError("Esa acción ya no está en la retro");
+    if (!ACTION_STATUSES.includes(status)) throw new BoardError("Estado inválido");
+    action.status = status;
+    action.by = person(by);
+    action.at = now();
+    return { sprint: sprint.n, action };
+  },
+  /** El equipo Scrum (o una persona) suma acciones a la retro de un sprint cerrado. Las repetidas no entran dos veces. */
+  retroPropose(doc, { n, actions = [], by = {} }) {
+    const sprint = (doc.sprints ?? []).find((s) => s.n === Number(n));
+    if (!sprint?.retro) throw new BoardError(`El sprint ${n} no tiene una retro (todavía no cerró)`);
+    const added = [];
+    for (const a of Array.isArray(actions) ? actions : []) {
+      const body = text(a?.text, 600);
+      if (!body || sprint.retro.actions.some((x) => x.text === body) || sprint.retro.actions.length >= MAX_ACTIONS) continue;
+      const action = cleanAction({ id: `equipo:${randomBytes(4).toString("hex")}`, kind: text(a.kind, 40) ?? "otro", source: "equipo", text: body, status: "open" });
+      sprint.retro.actions.push(action);
+      added.push(action.id);
+    }
+    if (!added.length) throw new BoardError("No hay acciones nuevas para sumar a la retro");
+    void by;
+    return { sprint: sprint.n, added };
+  },
   deadline(doc, { date = null, by = {} }) {
     const next = date === null || date === "" ? null : cleanDate(date);
     if (date && !next) throw new BoardError("Esa fecha no es válida");
@@ -852,7 +1061,11 @@ const OPS = {
 /** Lo que dice el commit de cada operación (y el aviso, si después no entra). */
 const MESSAGE = {
   create: (a) => `nueva tarea «${String(a.title ?? "").trim().slice(0, 60)}»`,
-  createMany: (a) => `se sumaron ${a.fronts?.length ?? 0} frentes de una propuesta`,
+  createMany: (a) => `se sumaron ${a.fronts?.length ?? 0} ítems de una propuesta`,
+  closeSprint: () => "se cerró el sprint",
+  sprintGoal: (a) => `objetivo del sprint ${a.n}`,
+  retroAction: (a) => `retro del sprint ${a.n}`,
+  retroPropose: (a) => `acciones para la retro del sprint ${a.n}`,
   edit: (a) => `se editó ${a.id}`,
   claim: (a) => `${a.by?.floor ?? "una PC"} toma ${a.id}`,
   release: (a) => `se soltó ${a.id}`,
@@ -1029,17 +1242,17 @@ export function sharedBoard(projectRoot) {
   try {
     remoteOf(projectRoot);
   } catch (err) {
-    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], offline: false, error: err.message, shared: false, queued: 0, notes: [] };
+    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], sprints: sprintView(null), offline: false, error: err.message, shared: false, queued: 0, notes: [] };
   }
   try {
     flush(projectRoot);
     const { tip } = store.fetch(projectRoot);
     const doc = parse(tip ? store.show(projectRoot, tip) : null);
-    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
+    return { tasks: withProgram(doc.tasks, currentSprint(doc)), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, sprints: sprintView(doc), offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
   } catch (err) {
     const view = offlineView(projectRoot);
-    const tasks = withProgram(view.doc.tasks).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
-    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
+    const tasks = withProgram(view.doc.tasks, currentSprint(view.doc)).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
+    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, sprints: sprintView(view.doc), offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
   }
 }
 
@@ -1106,9 +1319,33 @@ export function createSharedTask(projectRoot, input, hooks) {
  * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, dependsOn?: string[], assignedTo?: string|null, budgetUsd?: number|null }[]} fronts
  * @returns {{ key: string, id: string, title: string }[]}
  */
-export function createSharedTasks(projectRoot, fronts, { by = {} } = {}, hooks) {
-  if (!Array.isArray(fronts) || !fronts.length) throw new BoardError("No hay frentes para sumar");
-  return change(projectRoot, "createMany", { fronts, by }, hooks);
+export function createSharedTasks(projectRoot, fronts, { by = {}, goals = [] } = {}, hooks) {
+  if (!Array.isArray(fronts) || !fronts.length) throw new BoardError("No hay ítems para sumar");
+  return change(projectRoot, "createMany", { fronts, goals, by }, hooks);
+}
+
+/**
+ * Cierra el sprint en el tablero (ver `closeSprint` arriba). Juntar las ramas va antes y aparte: `board/sprint.mjs`.
+ * @param {{ ids?: string[]|null, by?: object, run?: string|null, integration?: object|null }} [opts]
+ * @returns {{ sprint: number, items: string[], carried: string[], opened: string[], retro: object }}
+ */
+export function closeSharedSprint(projectRoot, { ids = null, by = {}, run = null, integration = null } = {}, hooks) {
+  return change(projectRoot, "closeSprint", { ids, by, run, integration }, hooks);
+}
+
+/** El objetivo de un sprint que todavía no cerró; vacío lo saca. */
+export function setSprintGoal(projectRoot, n, goal, hooks) {
+  return change(projectRoot, "sprintGoal", { n, text: goal }, hooks);
+}
+
+/** Acepta (`accepted`), descarta (`discarded`) o reabre (`open`) una acción de la retro de un sprint. */
+export function decideRetroAction(projectRoot, n, id, status, { by = {} } = {}, hooks) {
+  return change(projectRoot, "retroAction", { n, id, status, by }, hooks);
+}
+
+/** Suma acciones a la retro de un sprint cerrado (las que propone el equipo Scrum). */
+export function proposeRetroActions(projectRoot, n, actions, { by = {} } = {}, hooks) {
+  return change(projectRoot, "retroPropose", { n, actions, by }, hooks);
 }
 
 /** Cambia el título, la descripción o lo del frente (de qué depende, a qué PC le toca, qué entrega, su tope). Lo que no se pasa, queda. */

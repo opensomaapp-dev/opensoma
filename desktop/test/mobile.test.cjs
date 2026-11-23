@@ -38,6 +38,9 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   // Integrar los frentes crea una rama en la PC: tampoco
   assert.match(allowed("GET", "/api/shared-board/integration"), /No permitido/);
   assert.match(allowed("POST", "/api/shared-board/integration", {}), /No permitido/);
+  // Cerrar el sprint (junta ramas y destraba lo que sigue), su objetivo y la retro: los decide una persona en la PC
+  assert.match(allowed("GET", "/api/shared-board/sprint"), /No permitido/);
+  for (const body of [{ op: "close" }, { op: "goal", n: 1, text: "x" }, { op: "decide", n: 1, id: "a", status: "accepted" }, { op: "proposal", action: "apply" }, { op: "brief", n: 1 }]) assert.match(allowed("POST", "/api/shared-board/sprint", body), /No permitido/, body.op);
   // La auditoría (quién hizo qué) se mira en la PC
   assert.match(allowed("GET", "/api/audit"), /No permitido/);
   assert.match(allowed("GET", "/api/audit?formato=csv"), /No permitido/);
@@ -387,7 +390,7 @@ test("lista cerrada de otra PC: mirar siempre; lanzar, aprobar o detener según 
   const admin = "administrar";
   assert.match(allowedRemote("POST", run, { action: "role" }, admin), /no se puede hacer desde otra PC/);
   assert.match(allowedRemote("POST", run, { action: "publish" }, admin), /no se puede hacer desde otra PC/);
-  for (const [m, r, b] of [["POST", "/api/agent-chats", {}], ["POST", "/api/architect", {}], ["POST", "/api/attachments", {}], ["POST", "/api/shared-board", { op: "claim", id: "P-1" }], ["POST", "/api/shared-board/integration", {}], ["POST", "/api/mobile/projects", { nombre: "x" }], [`${"POST"}`, run + "/chat", {}]]) {
+  for (const [m, r, b] of [["POST", "/api/agent-chats", {}], ["POST", "/api/architect", {}], ["POST", "/api/attachments", {}], ["POST", "/api/shared-board", { op: "claim", id: "P-1" }], ["POST", "/api/shared-board/integration", {}], ["POST", "/api/shared-board/sprint", { op: "close" }], ["GET", "/api/shared-board/sprint", null], ["POST", "/api/mobile/projects", { nombre: "x" }], [`${"POST"}`, run + "/chat", {}]]) {
     assert.match(allowedRemote(m, r, b, admin), /No permitido desde otra PC/, `${m} ${r}`);
   }
   assert.match(allowedRemote("DELETE", run, null, admin), /Desde otra PC eso no se puede/);

@@ -62,7 +62,7 @@ export function auditLog(projectRoot, { max = 2000 } = {}) {
       continue;
     }
     if (state?.integration) {
-      rows.push({ at: s(state.createdAt, 40), source: "integracion", who: s(state.integration.by?.account), floor: s(state.integration.by?.floor, 80), via: VIA.panel, what: `integró los frentes ${(state.integration.fronts ?? []).map((f) => s(f, 12)).join(", ")}`, ref: id, detail: s(state.branch, 120) });
+      rows.push({ at: s(state.createdAt, 40), source: "integracion", who: s(state.integration.by?.account), floor: s(state.integration.by?.floor, 80), via: VIA.panel, what: `integró los ítems ${(state.integration.fronts ?? []).map((f) => s(f, 12)).join(", ")}`, ref: id, detail: s(state.branch, 120) });
     }
     const file = join(dir, "events.jsonl");
     if (!existsSync(file)) continue;

@@ -134,6 +134,7 @@ export default function Pisos() {
           <SectionTitle>Marcha del proyecto</SectionTitle>
           <Card>
             <View style={{ gap: Space.sm }}>
+              {pulse.sprint ? <T kind="muted">{pulse.sprint}</T> : null}
               <T style={{ fontWeight: '600' }}>{pulse.progress}</T>
               <T kind="muted">{pulse.eta}</T>
               {pulse.deadline ? (
@@ -161,7 +162,7 @@ export default function Pisos() {
                 </View>
               ))}
               {pulse.attention.length > 5 ? <T kind="faint">y {pulse.attention.length - 5} más para mirar</T> : null}
-              {!pulse.attention.length ? <T kind="faint">Ningún frente trabado.</T> : null}
+              {!pulse.attention.length ? <T kind="faint">Ningún ítem trabado.</T> : null}
               {pulse.clashes.slice(0, 4).map((c) => (
                 <T key={c} kind="muted">
                   Choque: {c}
@@ -220,10 +221,10 @@ export default function Pisos() {
               {ground.ready.length > 6 ? <T kind="faint">y {ground.ready.length - 6} más para empezar</T> : null}
               {ground.tokens > 0 ? (
                 <T kind="faint">
-                  Consumo de los frentes, entre todas las PCs: {tokensText(ground.tokens)} tokens{ground.usd > 0 ? ` (USD ${ground.usd.toFixed(2)} informados)` : ''}
+                  Consumo de los ítems, entre todas las PCs: {tokensText(ground.tokens)} tokens{ground.usd > 0 ? ` (USD ${ground.usd.toFixed(2)} informados)` : ''}
                 </T>
               ) : ground.usd > 0 ? (
-                <T kind="faint">Gasto de los frentes, entre todas las PCs: USD {ground.usd.toFixed(2)}</T>
+                <T kind="faint">Gasto de los ítems, entre todas las PCs: USD {ground.usd.toFixed(2)}</T>
               ) : null}
               <T kind="faint">Las tareas del proyecto se toman y se lanzan desde la PC.</T>
             </View>

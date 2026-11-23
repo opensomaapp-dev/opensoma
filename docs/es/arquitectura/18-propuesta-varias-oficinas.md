@@ -4,6 +4,12 @@
 > se hizo; al final de cada una figura lo que **falta probar con varias PCs de verdad** y lo que quedó afuera a
 > propósito. La lista completa de lo que no está probado está en [Lo que falta probar](#lo-que-falta-probar).
 
+> **Cómo se llama hoy cada cosa.** Este documento cuenta cómo se construyó, con las palabras de entonces. En la
+> interfaz ahora se dice **backlog** (el tablero del proyecto), **ítem** (un frente), **sprint** (lo que hoy se puede
+> hacer) y **cerrar el sprint** (integrar los frentes). Además, un ítem ya no se destraba cuando termina aquel del
+> que depende, sino cuando se **cierra su sprint**; y cada cierre deja una **retro**. Todo eso está en
+> [20. Backlog, sprints y retro](20-backlog-sprints-retro.md). En el código los nombres no cambiaron.
+
 ## La idea
 
 Hoy opensoma coordina un equipo de agentes **dentro de una PC**. La propuesta es subir un nivel: una empresa con un

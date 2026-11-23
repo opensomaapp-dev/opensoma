@@ -100,7 +100,7 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold text-ink">{tr("Consumo del proyecto")}</h2>
-          <p className="text-meta text-ink-muted">{tr("Lo que usaron las sesiones lanzadas desde los frentes, sumando todas las PCs. Se mide en tokens porque es lo que informan casi todas las herramientas; el costo en dólares lo informan pocas.")}</p>
+          <p className="text-meta text-ink-muted">{tr("Lo que usaron las sesiones lanzadas desde los ítems, sumando todas las PCs. Se mide en tokens porque es lo que informan casi todas las herramientas; el costo en dólares lo informan pocas.")}</p>
         </div>
         <div className="text-right">
           <p className="text-[22px] font-semibold leading-7 tabular-nums text-ink">{tr("{n} tokens", { n: tok(costs.tokens ?? 0) })}</p>
@@ -182,8 +182,8 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
         </div>
 
         <div className="bg-panel px-4 py-3">
-          <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Por frente")}</h3>
-          {!costs.fronts.length ? <p className="text-meta text-ink-faint">{tr("Todavía ninguna sesión lanzada desde un frente informó consumo. El tope de un frente se pone al editarlo.")}</p> : null}
+          <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Por ítem")}</h3>
+          {!costs.fronts.length ? <p className="text-meta text-ink-faint">{tr("Todavía ninguna sesión lanzada desde un ítem informó consumo. El tope de un ítem se pone al editarlo.")}</p> : null}
           <ul className="flex flex-col gap-2">
             {frontsPaged.rows.map((f) => {
               // La barra: contra el tope en tokens; si solo tiene uno en dólares de antes, contra ese
@@ -204,7 +204,7 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
               );
             })}
           </ul>
-          <Pager {...frontsPaged.pager} label={tr("Páginas de frentes con consumo")} className="pt-2" />
+          <Pager {...frontsPaged.pager} label={tr("Páginas de ítems con consumo")} className="pt-2" />
         </div>
       </div>
 
@@ -214,10 +214,10 @@ export function Costs({ floors = [] }: { /** los nombres de las otras PCs de la 
           <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Eficiencia")}</h3>
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
             <div>
-              <dt className="text-meta text-ink-muted">{tr("Lo que cuesta un frente terminado")}</dt>
+              <dt className="text-meta text-ink-muted">{tr("Lo que cuesta un ítem terminado")}</dt>
               <dd className="text-[17px] font-semibold tabular-nums text-ink">{eff.perDone !== null ? tr("{n} tokens", { n: tok(eff.perDone) }) : "—"}</dd>
               <dd className="text-meta text-ink-faint">
-                {eff.perDone !== null ? tr("{n, plural, one {el único que terminó informando su consumo} other {promedio de los # que terminaron informando su consumo}}", { n: eff.doneFronts }) : tr("Todavía no terminó ningún frente que haya informado su consumo.")}
+                {eff.perDone !== null ? tr("{n, plural, one {el único que terminó informando su consumo} other {promedio de los # que terminaron informando su consumo}}", { n: eff.doneFronts }) : tr("Todavía no terminó ningún ítem que haya informado su consumo.")}
               </dd>
             </div>
             <div>

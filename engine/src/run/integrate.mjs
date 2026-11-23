@@ -79,9 +79,9 @@ export function integrationPlan(projectRoot) {
       const branch = run ? `${RUN_BRANCH_PREFIX}${run}` : null;
       const own = run ? ownRun(projectRoot, run) : null;
       const source = t.status !== "done" ? "pending" : !run ? "none" : own?.branch === branch && g(projectRoot, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { allowFail: true }).ok ? "local" : remoteBranches.has(branch) ? "remote" : "unpublished";
-      return { id: t.id, title: t.title, status: t.status, order: t.order ?? 0, run, branch, source, by: person(t.doneBy ?? t.claim), deliverables: t.deliverables ?? null, floor: t.doneBy?.floor ?? t.claim?.floor ?? null, dependsOn: t.dependsOn ?? [] };
+      return { id: t.id, title: t.title, status: t.status, order: t.order ?? 0, run, branch, source, by: person(t.doneBy ?? t.claim), deliverables: t.deliverables ?? null, floor: t.doneBy?.floor ?? t.claim?.floor ?? null, dependsOn: t.dependsOn ?? [], closed: Boolean(t.closed), sprint: t.sprint ?? null };
     });
-  return { shared: true, offline, error, fronts, ready: fronts.filter((f) => f.source === "local" || f.source === "remote").length, pending: fronts.filter((f) => f.source === "pending").length, bases: integrationBases(projectRoot) };
+  return { shared: true, offline, error, fronts, sprint: { current: board.sprints?.current ?? 1, goal: board.sprints?.goal ?? null }, ready: fronts.filter((f) => f.source === "local" || f.source === "remote").length, pending: fronts.filter((f) => f.source === "pending").length, bases: integrationBases(projectRoot) };
 }
 
 /**

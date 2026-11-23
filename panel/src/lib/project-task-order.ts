@@ -15,7 +15,7 @@ export function projectTaskOrder(task: SharedTask, tasks: SharedTask[]): string 
     (task.deliverables ? "\n\n" + tr("Qué hay que entregar: {text}", { text: task.deliverables }) : "") +
     (deps.length ? "\n\n" + tr("Se apoya en estos trabajos ya terminados del proyecto:") + deps.map((d) => `\n- ${d.id} ${d.title}${d.deliverables ? ` — ${d.deliverables}` : ""}${d.note ? ` (${d.note})` : ""}`).join("") : "") +
     // Los contratos: los que este frente escribe (otros van a trabajar contra ellos) y los que tiene que respetar
-    (task.contracts?.length ? "\n\n" + tr("Contratos que este trabajo tiene que dejar escritos (otros frentes van a trabajar contra ellos): {list}", { list: task.contracts.join(", ") }) : "") +
+    (task.contracts?.length ? "\n\n" + tr("Contratos que este trabajo tiene que dejar escritos (otros ítems van a trabajar contra ellos): {list}", { list: task.contracts.join(", ") }) : "") +
     (task.expects?.length ? "\n\n" + tr("Contratos que tiene que respetar tal como están, sin cambiarlos (si alguno no alcanza, avisá en vez de modificarlo): {list}", { list: task.expects.map((c) => `${c.file} (${c.from})`).join(", ") }) : "")
   );
 }

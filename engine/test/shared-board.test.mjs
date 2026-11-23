@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BOARD_REF, claimSharedTask, clearSharedNotes, createSharedTask, editSharedTask, finishSharedTask, moveSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, reportSharedTask, markIntegrated, setProjectDeadline, setOfficeBudget, boardCosts, remainingBudget, sharedBoard, sharedBoardHistory, withProgram } from "../src/board/shared.mjs";
+import { BOARD_REF, closeSharedSprint, claimSharedTask, clearSharedNotes, createSharedTask, editSharedTask, finishSharedTask, moveSharedTask, releaseSharedTask, removeSharedTask, reopenSharedTask, reportSharedTask, markIntegrated, setProjectDeadline, setOfficeBudget, boardCosts, remainingBudget, sharedBoard, sharedBoardHistory, withProgram } from "../src/board/shared.mjs";
 import { hostOf } from "../src/board/shared-ref.mjs";
 
 const git = (cwd, ...args) => {
@@ -42,7 +42,7 @@ test("lo que crea una oficina lo ve la otra; se toma, se termina y queda quién 
   const { base, remote, a, b } = twoOffices();
   try {
     const { insight: _marcha, ...vacio } = sharedBoard(a);
-    assert.deepEqual(vacio, { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] }, deadline: null, requests: [], offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
+    assert.deepEqual(vacio, { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] }, deadline: null, requests: [], sprints: { current: 1, goal: null, goals: {}, closable: 0, history: [] }, offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
     const t1 = createSharedTask(a, { title: "Backend de turnos", description: "API con las tres reglas", by: A });
     const t2 = createSharedTask(b, { title: "Pruebas de punta a punta", by: B });
     assert.deepEqual([t1.id, t2.id], ["P-1", "P-2"], "la numeración no choca entre PCs");
@@ -293,7 +293,10 @@ test("un frente no se toma hasta que termine aquello de lo que depende, ni desde
     claimSharedTask(a, "P-1", { by: A });
     assert.throws(() => editSharedTask(b, "P-1", { assignedTo: "PC-OFICINA-B" }), /soltala antes de asignarla a otra PC/);
     finishSharedTask(a, "P-1", { by: A });
-    assert.equal(claimSharedTask(b, "P-2", { by: B }).status, "doing", "terminado el backend, el frontend arranca");
+    // Terminado no alcanza: lo que sigue arranca cuando cierra el sprint (ahí se junta lo hecho)
+    assert.throws(() => claimSharedTask(b, "P-2", { by: B }), /P-2 es del sprint que sigue: P-1 ya terminó, falta cerrar el sprint/);
+    assert.deepEqual(closeSharedSprint(a, { by: A }).opened, ["P-2"]);
+    assert.equal(claimSharedTask(b, "P-2", { by: B }).status, "doing", "cerrado el sprint del backend, el frontend arranca");
 
     // Editar sin tocar el frente no lo borra; quitar una tarea libera a las que la esperaban
     editSharedTask(a, "P-2", { title: "Frontend de turnos (web)" });
@@ -376,7 +379,8 @@ test("la marcha del proyecto: el registro de lo que pasó, los tiempos de cada f
       "cada cosa una vez, con la PC que la hizo",
     );
     const [ready, done] = view.insight.fronts;
-    assert.deepEqual([ready.id, ready.state, done.id, done.state, done.rework], ["P-2", "ready", "P-1", "done", 2], "lo que esperaba ya se puede tomar; el terminado, con sus vueltas");
+    assert.deepEqual([ready.id, ready.state, done.id, done.state, done.rework], ["P-2", "blocked", "P-1", "done", 2], "lo que esperaba sigue esperando hasta que cierre el sprint; el terminado, con sus vueltas");
+    assert.deepEqual(ready.waitingClose, ["P-1"]);
     assert.deepEqual([view.insight.progress.total, view.insight.progress.done, view.insight.progress.deadline], [2, 1, "2026-12-04"]);
     assert.ok(view.insight.progress.perDay > 0 && view.insight.progress.etaAt, "con uno terminado ya hay ritmo");
     // Entró en una integración: queda marcado (y uno que no existe no rompe nada); reabrirlo lo desmarca

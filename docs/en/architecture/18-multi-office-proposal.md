@@ -4,6 +4,12 @@
 > built; at the end of each one is what **still has to be tried with several real PCs** and what was left out on
 > purpose. The full list of what is untested is in [What is still untested](#what-is-still-untested).
 
+> **What each thing is called today.** This document tells how it was built, in the words of that time. The
+> interface now says **backlog** (the project board), **item** (a front), **sprint** (what can be done today) and
+> **close the sprint** (integrate the fronts). Also, an item is no longer unlocked when the one it depends on
+> finishes, but when **its sprint is closed**; and each close leaves a **retro**. All of that is in
+> [20. Backlog, sprints and retro](20-backlog-sprints-retro.md). In the code the names did not change.
+
 ## The idea
 
 Today opensoma coordinates a team of agents **inside one PC**. The proposal is to go one level up: a company with a

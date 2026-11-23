@@ -160,7 +160,7 @@ export function RunLive({ id }: { id: string }) {
               ) : null}
               {state.integration ? (
                 <p className="mt-1 text-meta text-ink-muted">
-                  {tr("Acá se juntó lo que hicieron los frentes {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.", { list: state.integration.fronts.join(", ") })}
+                  {tr("Acá se juntó lo que hicieron los ítems {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.", { list: state.integration.fronts.join(", ") })}
                 </p>
               ) : null}
               {state.imported ? (

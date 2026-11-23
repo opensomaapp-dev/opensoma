@@ -109,13 +109,13 @@ export function meetAnswerPrompt({ text, history = [], floor, fronts = [], statu
     "```",
     "",
     ...(fronts.length
-      ? ["## Los frentes de esta oficina en el tablero del proyecto", "", ...fronts.map((t) => `- ${t.id} [${t.status === "done" ? "terminado" : t.status === "doing" ? "en curso" : "sin empezar"}] ${t.title}${t.deliverables ? ` — entrega: ${t.deliverables}` : ""}`), ""]
+      ? ["## Los ítems de esta oficina en el tablero del proyecto", "", ...fronts.map((t) => `- ${t.id} [${t.status === "done" ? "terminado" : t.status === "doing" ? "en curso" : "sin empezar"}] ${t.title}${t.deliverables ? ` — entrega: ${t.deliverables}` : ""}`), ""]
       : []),
     ...(status?.project
       ? [
           "## Cómo viene el proyecto (del tablero)",
           "",
-          `- Frentes: ${status.project.done} terminados, ${status.project.doing} en curso, ${status.project.todo} sin empezar (de ${status.project.total}).`,
+          `- Ítems: ${status.project.done} terminados, ${status.project.doing} en curso, ${status.project.todo} sin empezar (de ${status.project.total}).`,
           `- Fecha objetivo: ${status.project.deadline ?? "sin fecha"}${status.project.deadline ? ` (faltan ${status.project.daysLeft} días)` : ""}.`,
           "",
         ]
@@ -124,7 +124,7 @@ export function meetAnswerPrompt({ text, history = [], floor, fronts = [], statu
     "## Cómo contestar",
     "",
     "- Corto y directo, como en un chat: de una a seis oraciones, en el idioma en que te preguntan.",
-    "- Con datos de acá: nombres de archivos, ids de tareas o de frentes, estados. Si es un archivo, decí su ruta.",
+    "- Con datos de acá: nombres de archivos, ids de tareas o de ítems, estados. Si es un archivo, decí su ruta.",
     "- Si no lo sabés o no lo encontrás, decilo así y que lo va a contestar la persona de esta oficina. **No inventes.**",
     "",
     'Terminá con UNA línea `RESPUESTA:` seguida de un JSON, sin nada después: `RESPUESTA: {"texto": "<tu respuesta>"}`',

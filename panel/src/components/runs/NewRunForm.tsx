@@ -67,19 +67,21 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
   const taskProblem = !projectTask
     ? null
     : board.isLoading
-      ? tr("Leyendo el tablero del proyecto…")
+      ? tr("Leyendo el backlog del proyecto…")
       : board.data?.offline || board.isError
-        ? tr("No se pudo llegar al repositorio remoto: para tomar la tarea hace falta conexión.")
+        ? tr("No se pudo llegar al repositorio remoto: para tomar el ítem hace falta conexión.")
         : !task
-          ? tr("La tarea {id} ya no está en el tablero del proyecto.", { id: projectTask })
+          ? tr("El ítem {id} ya no está en el backlog del proyecto.", { id: projectTask })
           : task.status === "done"
-            ? tr("La tarea {id} ya está terminada.", { id: projectTask })
+            ? tr("El ítem {id} ya está terminado.", { id: projectTask })
             : taskFromOther
-              ? tr("La tarea {id} ya la tomó {who}.", { id: projectTask, who: task.claim?.floor ?? tr("otra PC") })
+              ? tr("El ítem {id} ya lo tomó {who}.", { id: projectTask, who: task.claim?.floor ?? tr("otra PC") })
               : task.waitingFor?.length
-                ? tr("La tarea {id} espera a {ids}: tienen que terminar antes.", { id: projectTask, ids: task.waitingFor.join(", ") })
+                ? tr("El ítem {id} espera a {ids}: tienen que terminar antes.", { id: projectTask, ids: task.waitingFor.join(", ") })
+                : task.waitingClose?.length && !(task.status === "doing" && task.claim?.floor === board.data?.floor)
+                  ? tr("El ítem {id} es del sprint que sigue: {ids} ya terminó, falta cerrar el sprint.", { id: projectTask, ids: task.waitingClose.join(", ") })
                 : task.assignedTo && task.assignedTo !== board.data?.floor
-                  ? tr("La tarea {id} le toca a {pc}.", { id: projectTask, pc: task.assignedTo })
+                  ? tr("El ítem {id} le toca a {pc}.", { id: projectTask, pc: task.assignedTo })
                   : null;
   // Sin escribir nada, la orden es la tarea misma
   // Con lo que tiene que entregar y lo que ya dejaron los frentes de los que depende (su sesión y su rama)
@@ -175,13 +177,13 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
               <ListTodo size={15} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
               <span className="min-w-0 flex-1 text-meta text-ink">
                 <span className="font-medium">
-                  {tr("Para la tarea del proyecto")} <span className="font-mono">{projectTask}</span>
+                  {tr("Para el ítem del backlog")} <span className="font-mono">{projectTask}</span>
                   {task ? " · " + task.title : ""}
                 </span>
-                <span className="block text-ink-muted">{tr("Al lanzar, la tarea queda tomada por esta PC; cuando la sesión termina, se da por hecha sola y las otras PCs lo ven.")}</span>
+                <span className="block text-ink-muted">{tr("Al lanzar, el ítem queda tomado por esta PC; cuando la sesión termina, se da por hecho solo y las otras PCs lo ven.")}</span>
               </span>
               {onClearProjectTask ? (
-                <Button type="button" variant="ghost" size="icon" onClick={onClearProjectTask} title={tr("Lanzar sin atarla a la tarea")} aria-label={tr("Lanzar sin atarla a la tarea")}>
+                <Button type="button" variant="ghost" size="icon" onClick={onClearProjectTask} title={tr("Lanzar sin atarla al ítem")} aria-label={tr("Lanzar sin atarla al ítem")}>
                   <X size={14} aria-hidden />
                 </Button>
               ) : null}
@@ -287,7 +289,7 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
             onChange={(e) => setOrder(e.target.value)}
             placeholder={
               taskOrder
-                ? tr("Si lo dejás vacío, la orden es la tarea: «{title}». Escribí acá si querés precisar algo.", { title: task?.title ?? "" })
+                ? tr("Si lo dejás vacío, la orden es el ítem: «{title}». Escribí acá si querés precisar algo.", { title: task?.title ?? "" })
                 : hasSpec
                 ? tr("Si lo dejás vacío, el equipo implementa todo lo que pide la especificación.")
                 : tr("Ej.: Implementar el módulo de auditoría de usuarios según la especificación.")

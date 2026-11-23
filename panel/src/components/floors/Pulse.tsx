@@ -59,7 +59,7 @@ function stateText(f: FrontHealth): string {
     case "doing":
       return tr("En curso");
     case "blocked":
-      return tr("Espera a {fronts}", { fronts: f.waitingFor.join(", ") });
+      return f.waitingFor.length || !f.waitingClose?.length ? tr("Espera a {fronts}", { fronts: f.waitingFor.join(", ") }) : tr("Espera el cierre del sprint");
     case "ready":
       return tr("Listo para tomar");
     default:
@@ -89,7 +89,7 @@ function eventText(e: BoardEvent): string {
     case "created":
       return tr("{pc} creó {front}", { pc, front });
     case "planned":
-      return tr("{pc} sumó {n} frentes de una propuesta", { pc, n: e.text ?? "" });
+      return tr("{pc} sumó {n} ítems de una propuesta", { pc, n: e.text ?? "" });
     case "claimed":
       return tr("{pc} tomó {front}", { pc, front });
     case "released":
@@ -112,6 +112,8 @@ function eventText(e: BoardEvent): string {
       return tr("{front} dejó de esperar en {pc}", { pc, front });
     case "integrated":
       return tr("{pc} integró {fronts}", { pc, fronts: e.text ?? "" });
+    case "sprint_closed":
+      return tr("{pc} cerró el sprint {n}", { pc, n: e.text ?? "" });
     // Pedidos entre oficinas (`Requests.tsx`)
     case "requested":
       return tr("{pc} le pidió algo a {to}: {text}", { pc, to: e.to ?? tr("cualquier oficina"), text: e.text ?? e.title ?? "" });
@@ -177,7 +179,7 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
           <p className="text-meta text-ink-muted">{tr("Si el proyecto llega y dónde está trabado, sumando todas las PCs. Sale del tablero: se ve aunque las otras estén apagadas.")}</p>
         </div>
         <div className="text-right">
-          <p className="text-[22px] font-semibold leading-7 tabular-nums text-ink">{tr("{done} de {total} frentes", { done: p.done, total: p.total })}</p>
+          <p className="text-[22px] font-semibold leading-7 tabular-nums text-ink">{tr("{done} de {total} ítems", { done: p.done, total: p.total })}</p>
           <p className="text-meta tabular-nums text-ink-muted">{tr("{doing} en curso · {todo} por hacer", { doing: p.doing, todo: p.todo })}</p>
         </div>
       </div>
@@ -186,17 +188,17 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
         {/* ¿Vamos a llegar? */}
         <div className="flex flex-col gap-2 bg-panel px-4 py-3">
           <h3 className="text-meta font-medium text-ink-muted">{tr("Avance contra la fecha")}</h3>
-          <div className="h-2 overflow-hidden rounded-full bg-surface-sunk" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={tr("{done} de {total} frentes", { done: p.done, total: p.total })}>
+          <div className="h-2 overflow-hidden rounded-full bg-surface-sunk" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={tr("{done} de {total} ítems", { done: p.done, total: p.total })}>
             <div className={cn("h-full rounded-full", p.late ? "bg-danger" : "bg-accent")} style={{ width: `${pct}%` }} />
           </div>
           <p className="text-ui text-ink">
             {p.done === p.total
-              ? tr("Todos los frentes están terminados.")
+              ? tr("Todos los ítems están terminados.")
               : p.etaAt
-                ? tr("A este ritmo, el último frente termina el {date}.", { date: day(p.etaAt) })
-                : tr("En estos días no se terminó ningún frente: todavía no hay ritmo para decir cuándo termina.")}
+                ? tr("A este ritmo, el último ítem termina el {date}.", { date: day(p.etaAt) })
+                : tr("En estos días no se terminó ningún ítem: todavía no hay ritmo para decir cuándo termina.")}
           </p>
-          <p className="text-meta text-ink-muted">{tr("Ritmo de los últimos 7 días: {n} frentes por día.", { n: new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(p.perDay) })}</p>
+          <p className="text-meta text-ink-muted">{tr("Ritmo de los últimos 7 días: {n} ítems por día.", { n: new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(p.perDay) })}</p>
 
           {editing !== null ? (
             <form
@@ -247,7 +249,7 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
           )}
 
           {/* Los terminados acumulados, día por día */}
-          <div className="mt-1 flex h-10 items-end gap-1" role="img" aria-label={tr("Frentes terminados, acumulados, en los últimos 14 días")}>
+          <div className="mt-1 flex h-10 items-end gap-1" role="img" aria-label={tr("Ítems terminados, acumulados, en los últimos 14 días")}>
             {p.series.map((s) => (
               <span key={s.day} className="flex-1 rounded-sm bg-accent/60" style={{ height: `${Math.max(6, Math.round((s.done / top) * 100))}%`, opacity: s.done ? 1 : 0.25 }} title={`${day(dateOf(s.day))}: ${s.done}`} />
             ))}
@@ -257,7 +259,7 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
         {/* ¿Dónde está trabado? */}
         <div className="bg-panel px-4 py-3">
           <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Para mirar")}</h3>
-          {!looking.length ? <p className="text-meta text-ink-faint">{tr("Ningún frente trabado: lo que está en curso avanza y no hay nada listo esperando hace rato.")}</p> : null}
+          {!looking.length ? <p className="text-meta text-ink-faint">{tr("Ningún ítem trabado: lo que está en curso avanza y no hay nada listo esperando hace rato.")}</p> : null}
           <ul className="flex flex-col gap-2">
             {looking.slice(0, 6).map((f) => (
               <li key={f.id} className="flex items-start gap-2 text-ui">
@@ -283,9 +285,9 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
         <div className="border-t border-line px-4 py-3">
           <h3 className="flex items-center gap-1.5 text-meta font-medium text-warn">
             <GitCompareArrows size={13} aria-hidden />
-            {tr("{n, plural, one {# choque entre frentes} other {# choques entre frentes}}", { n: insight.clashes.length })}
+            {tr("{n, plural, one {# choque entre ítems} other {# choques entre ítems}}", { n: insight.clashes.length })}
           </h3>
-          <p className="mb-2 text-meta text-ink-muted">{tr("Frentes que todavía no se juntaron y tocaron lo mismo. Conviene que esas oficinas se pongan de acuerdo antes de integrar.")}</p>
+          <p className="mb-2 text-meta text-ink-muted">{tr("Ítems que todavía no se juntaron y tocaron lo mismo. Conviene que esas oficinas se pongan de acuerdo antes de integrar.")}</p>
           <ul className="flex flex-col gap-2.5">
             {clashesPaged.rows.map((c) => (
               <li key={`${c.a}-${c.b}`} className="text-ui">
@@ -311,12 +313,12 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
               </li>
             ))}
           </ul>
-          <Pager {...clashesPaged.pager} label={tr("Páginas de los choques entre frentes")} className="pt-2" />
+          <Pager {...clashesPaged.pager} label={tr("Páginas de los choques entre ítems")} className="pt-2" />
         </div>
       ) : null}
 
       <div className="flex items-center gap-2 border-t border-line px-4 py-2">
-        <p className="min-w-0 flex-1 text-meta text-ink-muted">{tr("La salud de cada frente y lo que fue pasando en todas las PCs.")}</p>
+        <p className="min-w-0 flex-1 text-meta text-ink-muted">{tr("La salud de cada ítem y lo que fue pasando en todas las PCs.")}</p>
         <button type="button" className="inline-flex h-control items-center rounded px-2 text-[13px] font-medium text-accent hover:underline" onClick={() => setDetail((v) => !v)} aria-expanded={detail}>
           {detail ? tr("Ocultar") : tr("Ver")}
         </button>
@@ -325,12 +327,12 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
       {detail ? (
         <div className="grid grid-cols-1 gap-px border-t border-line bg-line xl:grid-cols-2">
           <div className="bg-panel py-3">
-            <h3 className="mb-1.5 px-4 text-meta font-medium text-ink-muted">{tr("Salud de los frentes")}</h3>
+            <h3 className="mb-1.5 px-4 text-meta font-medium text-ink-muted">{tr("Salud de los ítems")}</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-meta">
                 <thead className="text-ink-muted">
                   <tr className="border-y border-line">
-                    <th className="px-4 py-1.5 font-medium">{tr("Frente")}</th>
+                    <th className="px-4 py-1.5 font-medium">{tr("Ítem")}</th>
                     <th className="px-2 py-1.5 font-medium">{tr("Estado")}</th>
                     <th className="px-2 py-1.5 font-medium">{tr("Trabajó")}</th>
                     <th className="px-2 py-1.5 font-medium">{tr("Frenado")}</th>
@@ -367,7 +369,7 @@ export function Pulse({ quota = [] }: { /** el cupo de cada oficina: para decir 
                 </tbody>
               </table>
             </div>
-            <Pager {...frontsPaged.pager} label={tr("Páginas de la salud de los frentes")} className="px-4 pt-2" />
+            <Pager {...frontsPaged.pager} label={tr("Páginas de la salud de los ítems")} className="px-4 pt-2" />
           </div>
 
           <div className="bg-panel px-4 py-3">

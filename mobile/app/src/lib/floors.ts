@@ -26,6 +26,8 @@ export type BoardTask = {
   status: 'todo' | 'doing' | 'done';
   assignedTo?: string | null;
   waitingFor?: string[];
+  /** De las que depende, las que terminaron pero falta cerrar su sprint (un opensoma anterior no lo manda) */
+  waitingClose?: string[];
   claim?: { floor: string | null; run: string | null } | null;
   /** Lo que usaron sus sesiones: en tokens (lo que informa casi toda herramienta) y en dólares (lo que informan pocas) */
   spent?: { usd: number; tokens?: number } | null;
@@ -75,6 +77,8 @@ export type Board = {
   requests?: OfficeRequest[];
   /** ¿Esa PC contesta sola los pedidos que ya puede resolver? */
   autoAnswer?: boolean;
+  /** Los sprints: el que está en curso, su objetivo y cuánto hay terminado para cerrar (un opensoma anterior no los manda) */
+  sprints?: { current: number; goal: string | null; closable: number };
 };
 
 /** Una duración, corta: «45 min», «3 h», «2 d 4 h». */
@@ -90,10 +94,11 @@ export function durationText(ms: number): string {
 const dayText = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /**
- * La marcha del proyecto en frases, para el celular: cuánto va, cuándo termina a este ritmo, si llega a la fecha
- * objetivo y qué frentes conviene mirar. null: la PC tiene un opensoma anterior (no la manda) o no hay frentes.
+ * La marcha del proyecto en frases, para el celular: en qué sprint está, cuánto va, cuándo termina a este ritmo, si
+ * llega a la fecha objetivo y qué ítems del backlog conviene mirar. null: la PC tiene un opensoma anterior (no la
+ * manda) o el backlog está vacío.
  */
-export function pulseSummary(board: Board | null): { progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[]; clashes: string[]; efficiency: string | null; closing: string | null } | null {
+export function pulseSummary(board: Board | null): { sprint: string | null; progress: string; eta: string; deadline: string | null; late: boolean | null; attention: { id: string; title: string; floor: string | null; text: string }[]; clashes: string[]; efficiency: string | null; closing: string | null } | null {
   const i = board?.shared ? board.insight : undefined;
   if (!i || !i.progress.total) return null;
   const p = i.progress;
@@ -108,9 +113,12 @@ export function pulseSummary(board: Board | null): { progress: string; eta: stri
             ? `lleva ${durationText(f.ageMs)} en curso`
             : `listo hace ${durationText(f.ageMs)} y nadie lo tomó`;
   const left = p.daysLeft ?? 0;
+  const s = board?.sprints;
   return {
-    progress: `${p.done} de ${p.total} frentes terminados`,
-    eta: p.done === p.total ? 'Todos los frentes están terminados.' : p.etaAt ? `A este ritmo termina el ${dayText(p.etaAt)}.` : 'Todavía no hay ritmo para decir cuándo termina.',
+    // El sprint en curso, con su objetivo; y si ya hay algo terminado, que se puede cerrar (se cierra desde la PC)
+    sprint: s ? `Sprint ${s.current}${s.goal ? `: ${s.goal}` : ''}${s.closable ? ` · ${s.closable === 1 ? '1 ítem terminado' : `${s.closable} ítems terminados`} para cerrar` : ''}` : null,
+    progress: `${p.done} de ${p.total} ítems terminados`,
+    eta: p.done === p.total ? 'Todos los ítems están terminados.' : p.etaAt ? `A este ritmo termina el ${dayText(p.etaAt)}.` : 'Todavía no hay ritmo para decir cuándo termina.',
     deadline: p.deadline ? `Fecha objetivo: ${dayText(`${p.deadline}T12:00:00`)} (${left > 0 ? (left === 1 ? 'falta 1 día' : `faltan ${left} días`) : left === 0 ? 'es hoy' : left === -1 ? 'pasó hace 1 día' : `pasó hace ${-left} días`})` : null,
     late: p.late,
     attention: i.fronts.filter((f) => f.attention).map((f) => ({ id: f.id, title: f.title, floor: f.floor, text: why(f) })),
@@ -120,7 +128,7 @@ export function pulseSummary(board: Board | null): { progress: string; eta: stri
     }),
     efficiency:
       i.efficiency && i.efficiency.tokens > 0
-        ? `${i.efficiency.perDone !== null ? `Un frente terminado cuesta ${tokensText(i.efficiency.perDone)} tokens en promedio. ` : ''}En repetir trabajo se fue el ${Math.round(i.efficiency.redoShare * 100)} %.`
+        ? `${i.efficiency.perDone !== null ? `Un ítem terminado cuesta ${tokensText(i.efficiency.perDone)} tokens en promedio. ` : ''}En repetir trabajo se fue el ${Math.round(i.efficiency.redoShare * 100)} %.`
         : null,
     // El cierre, en una frase: lo que duró, lo trabajado, las sesiones y los tokens de todas las PCs
     closing:
@@ -226,7 +234,7 @@ export function boardSummary(board: Board | null) {
     todo: by('todo').length,
     doing: by('doing'),
     done: by('done').length,
-    ready: by('todo').filter((t) => !(t.waitingFor ?? []).length),
+    ready: by('todo').filter((t) => !(t.waitingFor ?? []).length && !(t.waitingClose ?? []).length),
     stalled: tasks.filter((t) => t.stalled),
     usd: board?.costs?.usd ?? 0,
     tokens: board?.costs?.tokens ?? 0,

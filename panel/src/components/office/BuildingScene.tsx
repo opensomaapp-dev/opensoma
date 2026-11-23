@@ -77,7 +77,7 @@ const teamKey = (o: BuildingOffice) => (o.team ? `${o.key}:${o.team.roles.map((r
 
 const FRONT_TEXT: Record<BuildingFront["state"], () => string> = {
   ready: () => tr("Se puede empezar"),
-  blocked: () => tr("Espera a otro frente"),
+  blocked: () => tr("Espera a otro ítem"),
   doing: () => tr("En curso"),
   done: () => tr("Terminado"),
 };
@@ -411,7 +411,7 @@ export function BuildingScene({
                     }}
                     onBlur={() => setHoverFront(null)}
                   >
-                    {tr("Frente {id}: {title}. {state}", { id: f.id, title: f.title, state: FRONT_TEXT[f.state]() })}
+                    {tr("Ítem {id}: {title}. {state}", { id: f.id, title: f.title, state: FRONT_TEXT[f.state]() })}
                   </button>
                 </li>
               ))}
@@ -442,7 +442,7 @@ export function BuildingScene({
                       </span>
                     </span>
                     {f.deliverables ? <span className="mt-0.5 block truncate text-[11px] text-[rgba(72,88,120,0.55)]">{f.deliverables}</span> : null}
-                    <span className="mt-1 block text-[10.5px] text-[rgba(72,88,120,0.6)]">{f.state === "ready" ? tr("Tocalo para lanzar una sesión") : tr("Tocalo para ver el frente")}</span>
+                    <span className="mt-1 block text-[10.5px] text-[rgba(72,88,120,0.6)]">{f.state === "ready" ? tr("Tocalo para lanzar una sesión") : tr("Tocalo para ver el ítem")}</span>
                   </div>
                 );
               })()

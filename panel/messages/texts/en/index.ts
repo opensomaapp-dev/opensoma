@@ -10,7 +10,8 @@ import revision from "./revision.json";
 import runs from "./runs.json";
 import server from "./server.json";
 import settings from "./settings.json";
+import sprints from "./sprints.json";
 import team from "./team.json";
 
-const EN: Record<string, string> = { ...architect_memory, ...common, ...extra, ...observability, ...office, ...packs, ...revision, ...runs, ...server, ...settings, ...team };
+const EN: Record<string, string> = { ...architect_memory, ...common, ...extra, ...observability, ...office, ...packs, ...revision, ...runs, ...server, ...settings, ...sprints, ...team };
 export default EN;

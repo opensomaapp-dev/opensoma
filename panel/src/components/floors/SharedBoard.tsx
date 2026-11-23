@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { BatteryWarning, Check, CloudUpload, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
+import { BatteryWarning, Check, CloudUpload, Flag, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -69,7 +69,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
   // …y enseguida si otra PC de la cuenta avisa por el puente que lo cambió
   useFloorNews("tablero", () => {
     void call(undefined, true).then((b) => queryClient.setQueryData(["pisos", "tablero"], b)).catch(() => {});
-    void queryClient.invalidateQueries({ queryKey: ["pisos", "integracion"] });
+    void queryClient.invalidateQueries({ queryKey: ["pisos", "sprint"] });
   });
   const [busy, setBusy] = useState<string | null>(null);
   // El formulario: para una tarea nueva (id null) o para editar una
@@ -98,8 +98,8 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
 
   const data = board.data;
   const tasks = data?.tasks ?? [];
-  // En el orden del programa: primero lo que no depende de nada
-  const byOrder = (a: SharedTask, b: SharedTask) => (a.order ?? 0) - (b.order ?? 0);
+  // Primero lo del sprint en curso, después lo de los que vienen; adentro, en el orden del programa
+  const byOrder = (a: SharedTask, b: SharedTask) => (a.sprint ?? 0) - (b.sprint ?? 0) || (a.order ?? 0) - (b.order ?? 0);
   const todo = tasks.filter((t) => t.status === "todo").sort(byOrder);
   const doing = tasks.filter((t) => t.status === "doing").sort(byOrder);
   const done = tasks.filter((t) => t.status === "done").sort((a, b) => String(b.doneAt ?? "").localeCompare(String(a.doneAt ?? "")));
@@ -109,7 +109,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
   if (board.isLoading) {
     return (
       <section className={cn(card, "px-4 py-3")}>
-        <Loading label={tr("Leyendo el tablero del proyecto…")} />
+        <Loading label={tr("Leyendo el backlog del proyecto…")} />
       </section>
     );
   }
@@ -125,22 +125,22 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
     e.preventDefault();
     if (!draft) return;
     const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn, budgetTokens: capFromText(draft.budget) };
-    const ok = draft.id ? await run("edit", { id: draft.id, ...input }, tr("{id} guardada", { id: draft.id })) : await run("create", input, tr("Tarea creada: ya la ven las otras PCs"));
+    const ok = draft.id ? await run("edit", { id: draft.id, ...input }, tr("{id} guardada", { id: draft.id })) : await run("create", input, tr("Ítem creado: ya lo ven las otras PCs"));
     if (ok) setDraft(null);
   }
 
   return (
-    <section id="trabajo-del-proyecto" className={cn(card)} aria-label={tr("El trabajo del proyecto")}>
+    <section id="trabajo-del-proyecto" className={cn(card)} aria-label={tr("El backlog del proyecto")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <span className="text-ink-muted">
           <ListTodo size={16} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold text-ink">{tr("El trabajo del proyecto")}</h2>
-          <p className="text-meta text-ink-muted">{tr("Lo ven todas las PCs que tienen este repositorio. Cada tarea es un frente: decí de cuáles depende y a qué PC le toca, y tomala antes de empezarla.")}</p>
+          <h2 className="text-[15px] font-semibold text-ink">{tr("El backlog del proyecto")}</h2>
+          <p className="text-meta text-ink-muted">{tr("Todo lo que hay que hacer, a la vista de todas las PCs que tienen este repositorio. Lo que hoy se puede hacer es el sprint en curso: cualquier oficina lo toma. Lo que espera a otro ítem se destraba al cerrar el sprint.")}</p>
         </div>
         <Button type="button" variant="secondary" onClick={() => setDraft((d) => (d && !d.id ? null : { ...emptyDraft }))}>
-          <Plus aria-hidden /> {tr("Nueva tarea")}
+          <Plus aria-hidden /> {tr("Nuevo ítem")}
         </Button>
       </div>
 
@@ -180,8 +180,8 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
       <Dialog open={Boolean(draft)} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto border border-line sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{draft?.id ? tr("Editar {id}", { id: draft.id }) : tr("Nueva tarea")}</DialogTitle>
-            <DialogDescription>{tr("Cada tarea es un frente: decí de cuáles depende y a qué PC le toca.")}</DialogDescription>
+            <DialogTitle>{draft?.id ? tr("Editar {id}", { id: draft.id }) : tr("Nuevo ítem")}</DialogTitle>
+            <DialogDescription>{tr("Decí de cuáles depende y a qué PC le toca: de las dependencias sale en qué sprint cae.")}</DialogDescription>
           </DialogHeader>
           {draft ? (
         <form className="flex flex-col gap-3" onSubmit={save}>
@@ -247,13 +247,13 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
         </DialogContent>
       </Dialog>
 
-      {!tasks.length ? <p className="px-4 py-4 text-ui text-ink-muted">{tr("Todavía no hay tareas. Creá las grandes (una por parte del proyecto) y repartilas entre las PCs.")}</p> : null}
+      {!tasks.length ? <p className="px-4 py-4 text-ui text-ink-muted">{tr("El backlog está vacío. Creá los ítems grandes (uno por parte del proyecto), o pedile el backlog al equipo Scrum.")}</p> : null}
 
       {tasks.length ? (
         <div className="grid grid-cols-1 gap-3 border-t border-line bg-surface-sunk p-3 lg:grid-cols-3">
           <Column title={tr("Por hacer")} count={todo.length} dot="bg-ink-faint">
             {todoPaged.rows.map((t) => {
-              const waiting = t.waitingFor ?? [];
+              const waiting = [...(t.waitingFor ?? []), ...(t.waitingClose ?? [])];
               const forOther = Boolean(t.assignedTo && t.assignedTo !== data.floor);
               const blocked = waiting.length > 0 || forOther;
               return (
@@ -269,7 +269,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
                   <IconAction label={tr("Editar")} disabled={off} onClick={() => edit(t)}>
                     <Pencil size={14} aria-hidden />
                   </IconAction>
-                  <IconAction label={tr("Quitar del tablero")} disabled={off} onClick={() => void run("remove", { id: t.id })}>
+                  <IconAction label={tr("Quitar del backlog")} disabled={off} onClick={() => void run("remove", { id: t.id })}>
                     <Trash2 size={14} aria-hidden />
                   </IconAction>
                 </TaskRow>
@@ -375,7 +375,7 @@ function Proposal({ offline }: { offline: boolean }) {
       const r = await fetch("/api/shared-board/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const body = await r.json().catch(() => null);
       if (!r.ok) throw new Error(body?.message ?? tr("No se pudo completar la operación. Reintentar"));
-      if (action === "apply") toast.success(tr("{n, plural, one {# frente sumado al tablero} other {# frentes sumados al tablero}}", { n: body?.created?.length ?? 0 }));
+      if (action === "apply") toast.success(tr("{n, plural, one {# ítem sumado al backlog} other {# ítems sumados al backlog}}", { n: body?.created?.length ?? 0 }));
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["pisos", "propuesta"] }), queryClient.invalidateQueries({ queryKey: ["pisos", "tablero"] })]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
@@ -385,15 +385,15 @@ function Proposal({ offline }: { offline: boolean }) {
   }
 
   return (
-    <div className="flex flex-col gap-2 border-b border-line bg-accent-tint px-4 py-3" role="region" aria-label={tr("Propuesta de frentes")}>
+    <div className="flex flex-col gap-2 border-b border-line bg-accent-tint px-4 py-3" role="region" aria-label={tr("Propuesta para el backlog")}>
       <div className="flex flex-wrap items-start gap-2">
         <Sparkles size={16} className="mt-0.5 shrink-0 text-accent-text" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="text-ui font-medium text-ink">{tr("{n, plural, one {El equipo propone # frente} other {El equipo propone # frentes}}", { n: p.fronts.length })}</p>
-          <p className="text-meta text-ink-muted">{p.summary ?? tr("Miralos y decidí: recién al sumarlos entran al tablero y los ven las otras PCs.")}</p>
+          <p className="text-ui font-medium text-ink">{tr("{n, plural, one {El equipo propone # ítem} other {El equipo propone # ítems}}", { n: p.fronts.length })}</p>
+          <p className="text-meta text-ink-muted">{p.summary ?? tr("Miralos y decidí: recién al sumarlos entran al backlog y los ven las otras PCs.")}</p>
         </div>
         <Button type="button" disabled={busy !== null || offline || p.problems.length > 0 || !p.fronts.length} onClick={() => void act("apply")}>
-          <Check aria-hidden /> {busy === "apply" ? tr("Sumando…") : tr("Sumar al tablero")}
+          <Check aria-hidden /> {busy === "apply" ? tr("Sumando…") : tr("Sumar al backlog")}
         </Button>
         <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void act("discard")}>
           {tr("Descartar")}
@@ -407,8 +407,15 @@ function Proposal({ offline }: { offline: boolean }) {
         </ul>
       ) : null}
       <ol className="flex flex-col gap-1">
-        {p.fronts.map((f, i) => (
-          <li key={f.key} className="flex items-start gap-2 text-meta">
+        {[...p.fronts].sort((a, b) => (a.sprint ?? 1) - (b.sprint ?? 1)).map((f, i, list) => (
+          <li key={f.key} className="flex flex-wrap items-start gap-2 text-meta">
+            {/* Cada sprint, con su objetivo, antes de su primer ítem */}
+            {i === 0 || (list[i - 1].sprint ?? 1) !== (f.sprint ?? 1) ? (
+              <span className="mt-1 w-full text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                {tr("Sprint {n}", { n: f.sprint ?? 1 })}
+                {p.goals?.[(f.sprint ?? 1) - 1] ? <span className="ml-2 font-normal normal-case tracking-normal text-ink">{p.goals[(f.sprint ?? 1) - 1]}</span> : null}
+              </span>
+            ) : null}
             <span className="mt-px w-5 shrink-0 text-right tabular-nums text-ink-faint">{i + 1}.</span>
             <span className="min-w-0 flex-1">
               <span className="font-medium text-ink">{f.title}</span>
@@ -444,12 +451,26 @@ function Column({ title, count, dot, children }: { title: string; count: number;
 /** Las etiquetas de una tarea: a qué espera, a quién le toca, a qué bloquea, lo que consumió y si quedó sin cupo. */
 function TaskChips({ task, mine }: { task: SharedTask; mine: string }) {
   const waiting = task.waitingFor ?? [];
+  const waitingClose = task.waitingClose ?? [];
   const blocks = task.blocks ?? [];
   return (
     <>
-    {/* El programa: a qué espera, a quién le toca y a qué bloquea */}
-    {task.status !== "done" && (waiting.length || task.assignedTo || blocks.length) ? (
+    {/* Su sprint: en cuál se cerró, o en cuál le toca */}
+    {task.sprint ? (
       <span className="flex flex-wrap gap-1.5 text-[11px]">
+        <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5", task.closed ? "border-ok text-ok" : "border-line text-ink-muted")}>
+          <Flag size={11} aria-hidden /> {task.closed ? tr("Cerrado en el sprint {n}", { n: task.sprint }) : task.status === "done" ? tr("Terminado: entra al cerrar el sprint {n}", { n: task.sprint }) : tr("Sprint {n}", { n: task.sprint })}
+        </span>
+      </span>
+    ) : null}
+    {/* El programa: a qué espera, a quién le toca y a qué bloquea */}
+    {task.status !== "done" && (waiting.length || waitingClose.length || task.assignedTo || blocks.length) ? (
+      <span className="flex flex-wrap gap-1.5 text-[11px]">
+        {!waiting.length && waitingClose.length ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={tr("Lo que esperaba ya terminó: se puede tomar cuando se cierre el sprint")}>
+            <Hourglass size={11} aria-hidden /> {tr("Espera el cierre del sprint")}
+          </span>
+        ) : null}
         {waiting.length ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={tr("No se puede tomar hasta que terminen")}>
             <Hourglass size={11} aria-hidden /> {tr("Espera a {ids}", { ids: waiting.join(", ") })}
@@ -521,7 +542,7 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
     ) : null;
   return (
     <li className={cn("flex flex-col rounded-container border bg-panel transition-colors hover:border-line-strong", tone === "accent" ? "border-accent/50" : "border-line")}>
-      <button type="button" onClick={() => setOpen(true)} aria-label={tr("Abrir la tarea {id}", { id: task.id })} className="flex flex-col gap-1.5 rounded-t-container px-3 pb-2 pt-2.5 text-left hover:bg-surface-hover">
+      <button type="button" onClick={() => setOpen(true)} aria-label={tr("Abrir el ítem {id}", { id: task.id })} className="flex flex-col gap-1.5 rounded-t-container px-3 pb-2 pt-2.5 text-left hover:bg-surface-hover">
         <span className="flex items-center gap-2">
           <span className="rounded bg-surface-sunk px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">{task.id}</span>
           {detail ? <span className={cn("ml-auto truncate text-[11px]", tone === "accent" ? "font-medium text-accent-text" : "text-ink-faint")}>{detail}</span> : null}
@@ -591,7 +612,7 @@ function LaunchLink({ id, disabled }: { id: string; disabled?: boolean }) {
   return (
     <Link
       href={"/sessions?tarea=" + encodeURIComponent(id)}
-      title={tr("Lanzar una sesión para esta tarea: queda tomada por esta PC y, al terminar, se da por hecha sola")}
+      title={tr("Lanzar una sesión para este ítem: queda tomado por esta PC y, al terminar, se da por hecho solo")}
       className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover"
     >
       <Play size={14} aria-hidden /> {tr("Lanzar sesión")}

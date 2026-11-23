@@ -14,7 +14,7 @@ import { Audit } from "./Audit";
 import { Organization } from "./Organization";
 import { SharedBoard, call as readSharedBoard } from "./SharedBoard";
 import { Building } from "./Building";
-import { Integration } from "./Integration";
+import { Sprint } from "./Sprint";
 import { Closing } from "./Closing";
 import { Costs } from "./Costs";
 import { Requests } from "./Requests";
@@ -198,8 +198,8 @@ export function ProjectFloorsPage() {
         {/* Lo que una oficina necesita de otra para seguir */}
         <Requests floors={(others.data?.floors ?? []).map((f) => f.name)} />
 
-        {/* Juntar lo que hicieron los frentes en una sola rama */}
-        <Integration />
+        {/* El sprint en curso: cerrarlo junta lo terminado, destraba lo que sigue y deja la retro */}
+        <Sprint />
 
         {/* Lo que gastaron los frentes, sumando todas las PCs, con sus topes */}
         <Costs floors={(others.data?.floors ?? []).map((f) => f.name)} />
