@@ -77,7 +77,8 @@ test("cambios sin guardar al lanzar la orden: quedan como punto de partida de la
     writeFileSync(join(root, "README.md"), "# demo\n");
     sh("git", ["add", "-A"]);
     sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
-    writeFileSync(join(root, "team.yaml"), TEAM);
+    // (sin persona: el paso falla a propósito y la prueba mira lo que quedó guardado, no espera a nadie)
+    writeFileSync(join(root, "team.yaml"), `${TEAM}limits:\n  ask_person: false\n`);
     writeFileSync(join(root, "README.md"), "# cambio mío sin commitear\n");
     const engine = createEngine(root, { runStep: async () => ({ ok: false, text: "", error: "corte de prueba" }) });
     const state = await engine.start("algo", { id: "d1" });

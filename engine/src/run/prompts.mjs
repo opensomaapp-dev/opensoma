@@ -75,10 +75,17 @@ function closing(outcomes, askable = []) {
         "Preguntá solo lo que de verdad bloquea: no inventes requisitos, pero tampoco preguntes lo que ya dice la especificación. Podés consultar a:",
       ...who.map((r) => `  - \`${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
     );
+    // Una consulta no sirve para pedir cambios: quien responde no modifica nada
+    const returns = outcomes.filter((o) => o !== RESULT_OK && o !== RESULT_NOTHING);
+    if (returns.length) {
+      lines.push(
+        `  Una consulta es **solo para preguntar**: quien la responde no modifica archivos. Si necesitás que otro rol cambie algo, no preguntes: terminá con \`RESULTADO: ${returns[0]}\` y decí qué cambiar.`,
+      );
+    }
   }
   const person = askable.some((r) => (typeof r === "string" ? r : r.id) === "persona");
   lines.push(
-    `- \`RESULTADO: ${RESULT_BLOCKED}\` — no podés avanzar por algo que nadie del equipo puede resolver (explicá qué falta).` +
+    `- \`RESULTADO: ${RESULT_BLOCKED}\` — no podés avanzar por algo que nadie del equipo puede resolver: instalar un programa, un permiso sobre una carpeta, iniciar sesión en algo, un dato o una decisión. opensoma se lo pregunta a la persona y te devuelve su respuesta: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés).` +
       (person ? " Si la persona lo puede resolver con una respuesta, preguntale a `persona` en vez de bloquearte." : ""),
   );
   return lines.join("\n");

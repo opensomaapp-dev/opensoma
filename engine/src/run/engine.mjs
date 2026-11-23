@@ -242,6 +242,11 @@ export function planTeam(team) {
 
 /** Devolución al desarrollador de la tarea: siempre posible para los roles que la trabajan después de él. */
 const RETURN_TO_OWNER = "changes_requested";
+/**
+ * Cuántas veces un rol de planificación le puede devolver el trabajo a uno anterior (el revisor del backlog al que lo
+ * escribió) antes de frenar la sesión para que lo mire una persona: si no se ponen de acuerdo, dar vueltas gasta.
+ */
+const MAX_PLAN_RETURNS = 3;
 
 /**
  * Resultados posibles de un rol = condiciones de sus caminos salientes. Además, los roles que trabajan una tarea
@@ -974,13 +979,55 @@ export function createEngine(projectRootIn, deps = {}) {
       askable.push({ id: PERSON, description: "la persona que dio la orden. Solo para decisiones que nadie del equipo puede tomar (una preferencia, un dato que no está en ningún lado, un permiso); puede tardar en responder" });
     }
     let extra = [];
+    // Consultas a otros roles desde la última vez que intervino la persona (el tope es por tramo, no por paso)
+    let asked = 0;
+    // Lo que contestó la persona cuando los agentes no podían seguir: vuelve al paso como indicación
+    const help = (got) => ({ from: "persona (lo que resolviste)", text: `Lo que te frenaba:\n${got.question}\n\nLo que respondió la persona:\n${got.answer}` });
     for (let q = 0; ; q++) {
       const res = await stepWithRetries(
         state,
         { role, cwd, taskId, label: q ? `${label}-sigue${q}` : label, prompt: buildPrompt([...(feedback ?? []), ...extra], askable) },
         team.limits.maxAttemptsPerTask,
       );
-      if (!res.ok || res.result !== RESULT_QUESTION) return res;
+      // **Nada frena la sesión si la persona lo puede resolver.** Ninguna herramienta pudo hacer el paso (sin sesión,
+      // sin cupo, no está instalada): se le dice a la persona qué pasó y se reintenta cuando responde. El tope de
+      // gasto sí frena: lo puso la persona a propósito.
+      if (!res.ok) {
+        if (res.budget || state.status !== "running") return res;
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} no pudo hacer su paso: ninguna de sus herramientas anduvo.`,
+          detail:
+            `${res.error}\n\nRevisá que la herramienta tenga la sesión iniciada y cupo, o que esté instalada (Configuración → Herramientas), ` +
+            "o cambiá la herramienta del rol en Equipo. Cuando esté, respondé acá (por ejemplo «listo») y el paso se vuelve a hacer.",
+        });
+        if (!got) return res;
+        // La persona lo arregló (inició sesión, instaló la herramienta): se vuelven a probar todas, como al retomar
+        state.noSession = {};
+        save(state);
+        extra = [...extra, help(got)];
+        continue;
+      }
+      // Se dio por bloqueado (después de que otra herramienta del rol también lo intentara): falta algo que los
+      // agentes no pueden hacer —instalar un programa, darle permisos a una carpeta, un dato, una decisión—. Se le
+      // pide a la persona y el paso sigue con su respuesta.
+      if (res.result === RESULT_BLOCKED) {
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} no puede seguir solo: necesita que lo resuelvas vos.`,
+          detail:
+            `${tail(res.text)}\n\nSi hace falta instalar algo, darle permisos a una carpeta o decidir algo, hacelo y respondé acá qué ` +
+            "hiciste (o la respuesta que necesita). El paso se vuelve a hacer con tu respuesta.",
+        });
+        if (!got) return res;
+        extra = [...extra, help(got)];
+        continue;
+      }
+      if (res.result !== RESULT_QUESTION) return res;
 
       const { to, question } = parseQuestion(res.text);
       // Un rol que trabaja la tarea después del dev le pregunta al dev: en una consulta solo se responde con texto
@@ -990,8 +1037,19 @@ export function createEngine(projectRootIn, deps = {}) {
         emit(state, { type: "question_to_return", from: role.id, to, task: taskId });
         return { ...res, result: RETURN_TO_OWNER, text: question };
       }
-      if (q >= MAX_QUESTIONS_PER_STEP) {
-        return { ...res, result: RESULT_BLOCKED, text: `Hizo ${q + 1} consultas sin poder avanzar.\n\n${res.text}` };
+      // Muchas consultas y todavía no avanza: antes se frenaba la sesión; ahora decide la persona y el paso sigue
+      if (asked >= MAX_QUESTIONS_PER_STEP) {
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} hizo ${asked + 1} consultas y todavía no puede avanzar. Esta es la última:`,
+          detail: `${question}\n\nRespondé vos (o decidí cómo sigue): el paso se vuelve a hacer con tu respuesta.`,
+        });
+        if (!got) return { ...res, result: RESULT_BLOCKED, text: `Hizo ${asked + 1} consultas sin poder avanzar.\n\n${res.text}` };
+        extra = [...extra, help(got)];
+        asked = 0;
+        continue;
       }
       if (!to || !askable.some((a) => a.id === to)) {
         extra = [
@@ -1018,6 +1076,7 @@ ${got.answer}` }];
       }
 
       const target = plan.byId.get(to);
+      asked += 1;
       state.questions = (state.questions ?? 0) + 1;
       emit(state, { type: "question", from: role.id, to, task: taskId ?? null, text: question.slice(0, 2000) });
       const answer = await stepWithRetries(
@@ -1034,13 +1093,37 @@ ${got.answer}` }];
         team.limits.maxAttemptsPerTask,
       );
       if (!answer.ok) {
-        return { ...res, result: RESULT_BLOCKED, text: `No se pudo obtener la respuesta de ${to}: ${answer.error}` };
+        // El rol consultado no pudo contestar (su herramienta no anduvo): contesta la persona en su lugar
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} le preguntó algo a ${to}, y ${to} no pudo contestar (${firstLine(answer.error)}). ¿Lo contestás vos?`,
+          detail: question,
+        });
+        if (!got) return { ...res, result: RESULT_BLOCKED, text: `No se pudo obtener la respuesta de ${to}: ${answer.error}` };
+        extra = [...extra, help(got)];
+        continue;
       }
       const answerText = String(answer.text).replace(/RESULTADO:.*$/im, "").trim();
       emit(state, { type: "answer", from: to, to: role.id, task: taskId ?? null, text: answerText.slice(0, 2000) });
       if (taskId) note(taskId, `Consulta de ${role.id} a ${to}: ${question.slice(0, 300)}\nRespuesta: ${answerText.slice(0, 600)}`);
       extra = [...extra, { from: `${to} (respuesta a tu consulta)`, text: `Tu pregunta:\n${question}\n\nRespuesta:\n${answerText}` }];
     }
+  }
+
+  /**
+   * **Lo que los agentes no pueden resolver lo resuelve la persona.** En vez de frenar la sesión, se le pregunta qué
+   * pasó y qué hace falta (instalar algo, dar un permiso, un dato, una decisión), y se espera: llega como cualquier
+   * consulta, al panel y al celular. Mientras espera, las otras tareas siguen. Devuelve null solo si la sesión se
+   * detuvo mientras esperaba.
+   */
+  async function personUnblocks(state, team, { role, taskId, label, why, detail }) {
+    // Un equipo armado para correr sin nadie (`limits.ask_person: false`) no pregunta: ahí sí se frena, como antes
+    if (!team.limits.askPerson) return null;
+    emit(state, { type: "run_status", status: "running", reason: `${why} Se le pregunta a la persona.` });
+    log(`🙋 ${role.id}: ${firstLine(why)} → se le pregunta a la persona`);
+    return askThePerson(state, { role, taskId, label: `${label}-ayuda`, question: `${why}\n\n${detail}`.slice(0, 6000) });
   }
 
   /**
@@ -1061,7 +1144,15 @@ ${got.answer}` }];
     // Mientras espera: si la persona se lo pidió a otra oficina, la respuesta llega por el tablero del proyecto
     // (`board/requests.mjs`). Se carga recién acá: ese módulo importa este.
     const { watchRequests } = await import("../board/requests.mjs");
-    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running", tick: watchRequests(projectRoot, state.id) });
+    // (deja de esperar si la sesión se detuvo: acá mismo, o desde la pantalla, que lo anota en su estado)
+    const stoppedOnDisk = () => {
+      try {
+        return loadRun(projectRoot, state.id).status === "stopped";
+      } catch {
+        return false;
+      }
+    };
+    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" || stoppedOnDisk(), tick: watchRequests(projectRoot, state.id) });
     if (!got) return null;
     markUsed(projectRoot, state.id, q.id);
     emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
@@ -1115,7 +1206,21 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         if (notionMcp && !usedMcp(res.logFile, notionMcp)) {
           state.nothingUnchecked = { ...(state.nothingUnchecked ?? {}), [roleId]: (state.nothingUnchecked?.[roleId] ?? 0) + 1 };
           if (state.nothingUnchecked[roleId] > 1) {
-            return stop(state, "failed", `${roleId} dijo que no hay nada pendiente sin leer la especificación en Notion. Probá con una herramienta más capaz para ${roleId} (Equipo) y retomá.`);
+            // Insiste sin leerla (no puede entrar a Notion, o su herramienta no da): lo resuelve la persona
+            const got = await personUnblocks(state, team, {
+              role,
+              taskId: null,
+              label: `${roleId}-notion`,
+              why: `${roleId} dice que no hay nada pendiente, pero no leyó la especificación en Notion (${state.spec.value}).`,
+              detail:
+                "Revisá que la integración de Notion esté conectada y asignada a ese rol (Equipo → Armar equipo), o cambiale la herramienta. " +
+                "Respondé acá cuando esté, o pegá lo que dice la especificación.",
+            });
+            if (!got) return stop(state, "failed", `${roleId} dijo que no hay nada pendiente sin leer la especificación en Notion.`);
+            state.nothingUnchecked[roleId] = 0;
+            state.feedback[roleId] = [{ from: "persona (lo que resolviste)", text: got.answer }];
+            save(state);
+            continue;
           }
           state.feedback[roleId] = [
             {
@@ -1162,6 +1267,40 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // Para el rol siguiente (ver earlierBlock en prompts.mjs)
       state.planNotes = { ...(state.planNotes ?? {}), [roleId]: handoff(res.text) };
 
+      // Le devuelve el trabajo a un rol anterior de la planificación (`scrum-master -> product-owner: { when:
+      // changes_requested }`): ese rol lo corrige y la planificación sigue de ahí, pasando de nuevo por los que vienen
+      // después. Antes la condición se ofrecía pero no se seguía (la planificación seguía de largo), y el revisor, para
+      // que alguien corrigiera, terminaba haciendo consultas: quien responde una consulta no puede modificar archivos,
+      // así que preguntaba y preguntaba hasta bloquearse (pasó en wa-banking-channel con el equipo scrum).
+      const backIndex = (e) => plan.runLevel.indexOf(e.to);
+      const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : null;
+      if (back) {
+        const key = `${roleId}>${back.to}`;
+        state.planReturns = { ...(state.planReturns ?? {}), [key]: (state.planReturns?.[key] ?? 0) + 1 };
+        let decided = null;
+        if (state.planReturns[key] > MAX_PLAN_RETURNS) {
+          // No se ponen de acuerdo: decide la persona, y su decisión manda en la vuelta que sigue
+          decided = await personUnblocks(state, team, {
+            role,
+            taskId: null,
+            label: `${roleId}-devolucion`,
+            why: `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no se ponen de acuerdo. Decidí vos cómo sigue:`,
+            detail: `Lo que pide ${roleId}:\n${tail(res.text)}`,
+          });
+          if (!decided) return stop(state, "blocked", `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no cierra:\n${tail(res.text)}`);
+          state.planReturns[key] = 0;
+        }
+        state.feedback[back.to] = [
+          { from: roleId, text: tail(res.text) },
+          ...(decided ? [{ from: "persona (decisión: manda sobre lo anterior)", text: decided.answer }] : []),
+        ];
+        emit(state, { type: "handoff", task: null, from: roleId, to: back.to, when: res.result, attempt: state.planReturns[key], text: tail(res.text) });
+        log(`↺ ${roleId} → ${back.to} (${res.result}, vuelta ${state.planReturns[key]})`);
+        state.runLevel.index = backIndex(back);
+        save(state);
+        continue;
+      }
+
       if (roleId === plan.taskProducer && board.listRunTasks(state.id).length === 0) {
         state.feedback[roleId] = [
           {
@@ -1171,7 +1310,23 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               `Si todo lo que pide la orden ya está hecho, terminá con RESULTADO: ${RESULT_NOTHING}.`,
           },
         ];
-        return stop(state, "failed", `${roleId} no creó tareas en el tablero (etiqueta run:${state.id})`);
+        // No dejó tareas: se le pide una vez más con la indicación; si tampoco, la persona dice cómo sigue
+        state.noTasks = { ...(state.noTasks ?? {}), [roleId]: (state.noTasks?.[roleId] ?? 0) + 1 };
+        if (state.noTasks[roleId] > 1) {
+          const got = await personUnblocks(state, team, {
+            role,
+            taskId: null,
+            label: `${roleId}-sin-tareas`,
+            why: `${roleId} terminó su paso sin crear las tareas del trabajo.`,
+            detail: "Decí qué hay que hacer (las tareas, o qué le falta para armarlas) y se lo vuelvo a pedir con tu respuesta.",
+          });
+          if (!got) return stop(state, "failed", `${roleId} no creó tareas en el tablero (etiqueta run:${state.id})`);
+          state.noTasks[roleId] = 0;
+          state.feedback[roleId] = [...state.feedback[roleId], { from: "persona (lo que resolviste)", text: got.answer }];
+        }
+        save(state);
+        emit(state, { type: "run_status", status: "running", reason: `${roleId} no creó las tareas: se le vuelve a pedir` });
+        continue;
       }
 
       state.runLevel.index += 1;
@@ -1846,6 +2001,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         });
         if (!res.ok) {
           if (res.budget) return stop(state, "stopped", res.error);
+          // (roleTurn ya le preguntó a la persona; llega acá solo si la sesión se detuvo mientras esperaba)
           return blockTask(state, task, `${current} falló: ${res.error}`);
         }
         delete task.feedback[current];
@@ -1897,7 +2053,18 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           if (task.attempts[loop.to] >= max) {
             // Sin acuerdo después de todas las vueltas: decide el líder técnico, y queda una última vuelta con esa decisión
             decision = task.arbitrated ? null : await arbitrate(state, team, plan, task, current, loop.to);
-            if (!decision) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
+            // Sin líder técnico (o ya decidió una vez): decide la persona, en vez de trabar la tarea
+            if (!decision) {
+              const got = await personUnblocks(state, team, {
+                role: plan.byId.get(current),
+                taskId: task.id,
+                label: `${task.id.toLowerCase()}-${current}-vueltas`,
+                why: `${task.id}: ${current} le devolvió la tarea a ${loop.to} ${max} veces y no se ponen de acuerdo. Decidí vos cómo sigue:`,
+                detail: `Lo que pide ${current}:\n${cleanText(res.text).slice(0, 3000)}`,
+              });
+              if (!got) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
+              decision = got.answer;
+            }
             task.arbitrated = true;
             task.attempts[loop.to] = max - 1;
           }
@@ -2374,6 +2541,20 @@ Respuesta: ${got.answer.slice(0, 600)}`);
   }
 
   function stop(state, status, reason) {
+    // La detuvo la persona (desde la pantalla) mientras esperaba una respuesta: queda detenida, con su motivo
+    let disk = null;
+    try {
+      disk = loadRun(projectRoot, state.id);
+    } catch {
+      /* sin estado guardado todavía */
+    }
+    if (disk?.status === "stopped" && status !== "done") {
+      state.status = "stopped";
+      state.reason = disk.reason;
+      state.gate = null;
+      save(state);
+      return state;
+    }
     state.status = status;
     state.reason = reason;
     save(state);

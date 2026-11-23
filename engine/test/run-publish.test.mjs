@@ -39,6 +39,9 @@ roles:
     produces: [pr]
 flow:
   - tech-lead -> dev
+# (sin persona: así se prueba lo que pasa cuando algo se traba; por defecto, la sesión le pregunta a la persona)
+limits:
+  ask_person: false
 `;
 
 test("planTeam: la etapa publish va aparte (no es planificación, ni tarea, ni cierre)", () => {

@@ -35,7 +35,9 @@ flow:
   - tech-lead -> dev
   - dev -> reviewer
   - reviewer -> dev: { when: changes_requested }
+# (sin persona: así se prueba lo que pasa cuando algo se traba; por defecto, la sesión le pregunta a la persona)
 limits:
+  ask_person: false
   max_attempts_per_task: 3
 `;
 

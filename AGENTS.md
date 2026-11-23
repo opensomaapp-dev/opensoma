@@ -138,6 +138,11 @@ cd mobile/bridge && npm test         # el puente (levanta el simulador de Cloudf
   **no trae datos de ningún proyecto** (nombres, carpetas, paquetes, el orden de un plan): eso sale de la
   especificación de cada sesión, y lo que falte se pregunta antes de ejecutar (`projectFactsBlock` en
   `engine/src/run/prompts.mjs`). La persona no escribe JSON ni YAML: todo se configura desde las pantallas.
+- **Los agentes son autónomos, y lo que no pueden resolver lo resuelve la persona.** Se arreglan entre ellos
+  (consultas, devoluciones, otra herramienta); lo que ninguno puede hacer (instalar algo, un permiso, iniciar sesión, un
+  dato, una decisión) **se le pregunta a la persona y la sesión espera** (`personUnblocks` en
+  `engine/src/run/engine.mjs`). Nunca frenes una sesión por algo que la persona puede resolver: ver
+  [doc 14](docs/es/arquitectura/14-fallas-y-recuperacion.md).
 - Comentarios que explican el **porqué** (trampas de una herramienta, casos de Windows), con la densidad del archivo.
 - **Tablas y listas que pueden crecer, con paginador** (`Pager` y `usePaged` de `panel/src/components/ui/pager.tsx`), no
   cortadas con `slice(0, N)`: así ninguna pantalla se hace gigante y no queda nada sin mostrar.

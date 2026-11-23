@@ -118,6 +118,13 @@ Also, without anyone having to configure it in the team:
   and the files they wrote (`sessionChanges`: `changedSince(startSha)` without `.opensoma/`). Before, H9's tech-lead
   looked for the architect's work in its step's raw log (`.opensoma/runs/…/output.log`), ~50 thousand tokens each
   time.
+- **Returning in planning**: a planning role with a way back to an earlier one (in the Scrum team,
+  `scrum-master -> product-owner: { when: changes_requested }`) returns the work to it: that role fixes it with the
+  return as `feedback`, and planning goes on from there, going again through the ones that follow
+  (`state.planReturns`). Up to 3 rounds per pair of roles; on the fourth the session stops for a person to look at it
+  (`MAX_PLAN_RETURNS`). Before, the condition was offered but not followed: the reviewer, to get someone to fix things,
+  asked questions, and whoever answers a question does not modify files, so it kept asking until it was blocked. That
+  is why a role with a way back is told, next to the questions, that a question is only for asking.
 - **Closing** (`changedBlock` in `closePrompt`): the list of files created or changed in the session, to work on that
   and not go through the whole project (wa-banking-channel's documenter spent ~4.5 M tokens per step). Without git
   (teams in a folder) the list is not there and the step continues as before.

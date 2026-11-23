@@ -30,6 +30,30 @@ team, a law firm, a marketing agency or any other area.
 | An agent asks something to another role or to the person | Takes the question and comes back with the answer | `RESULTADO: pregunta` |
 | Whoever builds the tasks checks and there is nothing to do | It finishes well (`nada_pendiente`); with the specification in Notion, only if it read it | `RESULT_NOTHING` |
 
+## What the agents cannot solve, the person solves
+
+**A session does not stop over something the person can solve.** The agents sort things out among themselves
+(questions, returns, another tool of the role, rescue); what none of them can do —install a program, give a folder
+permissions, sign in to a tool, a piece of data that is nowhere, a decision— **is asked of the person**, and the session
+**waits for the answer** (`personUnblocks` in `engine.mjs`). The question arrives like any other: in the panel (the
+session → Consultas), in the Office and on the phone. While it waits, the other tasks go on. When the person answers
+("I installed it", "use template 3", "leave it like that"), the step is done again with the answer as guidance.
+
+| Before, the session stopped | Now |
+|-----------------------------|-----|
+| A role answers `RESULTADO: bloqueado` (after another tool of the role also tried) | The person is asked what is needed, with what the agent said |
+| No tool of the role could do the step (no session, no quota, not installed) | The person is told what happened; when they answer, all tools are tried again (`state.noSession` is cleared) |
+| A role asked others 4 questions and still cannot move on | The person answers the last one (or decides how to go on) and the role can ask again |
+| The role asked could not answer (its tool did not work) | The person answers instead |
+| In planning, a reviewer returns the work 3 times and they do not agree | The person decides; the decision rules in the next round |
+| In a task, reviewer and author do not agree and there is no tech lead (or it already decided once) | The person decides |
+| Whoever builds the tasks creates none | It is asked again with guidance; if it still does not, the person says what to do |
+| It says "nothing pending" without reading the spec in Notion, twice | The person checks the Notion integration or pastes what it says |
+
+The only things that still stop a session: the **spending cap** (the person set it on purpose), the person
+**stopping it** (also while being asked: the session stops waiting and stays stopped) and a **team built to run with
+nobody** (`limits.ask_person: false`), where everything in the table stops like before, with the diagnosis below.
+
 ## When the session stops: diagnosis and actions
 
 `src/run/recovery.mjs` → `diagnoseRun(projectRoot, id)` says **what happened, where** (planning role, tasks, closing or
@@ -78,6 +102,9 @@ task does stay waiting for another one that got blocked, the reason says which (
 
 ## Rules for whoever touches the engine
 
+- **Ask before stopping.** If what blocks the session can be solved by the person, it goes through `personUnblocks`
+  (asks and waits), not `stop`. `stop` is for the spending cap, the person stopping it and teams with
+  `ask_person: false`.
 - **Never** leave a session in a state it cannot get out of: every `stop(state, "failed" | "blocked", …)` has to fall
   into some `diagnoseRun` `kind` with at least one action. If you add a new reason, add it there and to
   `test/recovery.test.mjs`.

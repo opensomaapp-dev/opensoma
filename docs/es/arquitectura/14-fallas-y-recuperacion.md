@@ -30,6 +30,32 @@ estudio jurídico, una agencia de marketing o cualquier otra área.
 | Un agente pregunta algo a otro rol o a la persona | Lleva la pregunta y vuelve con la respuesta | `RESULTADO: pregunta` |
 | Quien arma las tareas revisa y no hay nada que hacer | Termina bien (`nada_pendiente`); con la especificación en Notion, solo si la leyó | `RESULT_NOTHING` |
 
+## Lo que los agentes no pueden resolver, lo resuelve la persona
+
+**Una sesión no se frena por algo que la persona puede resolver.** Los agentes se arreglan entre ellos (consultas,
+devoluciones, otra herramienta del rol, rescate); lo que ninguno puede hacer —instalar un programa, darle permisos a
+una carpeta, iniciar sesión en una herramienta, un dato que no está en ningún lado, una decisión— **se le pregunta a
+la persona** y la sesión **espera su respuesta** (`personUnblocks` en `engine.mjs`). La pregunta llega como cualquier
+consulta: al panel (la sesión → Consultas), a la Oficina y al celular. Mientras espera, las otras tareas siguen.
+Cuando la persona responde («ya lo instalé», «usá la plantilla 3», «dejalo así»), el paso se vuelve a hacer con su
+respuesta como indicación.
+
+| Antes se frenaba la sesión | Ahora |
+|----------------------------|-------|
+| Un rol responde `RESULTADO: bloqueado` (después de que otra herramienta del rol también lo intentara) | Se le pregunta a la persona qué hace falta, con lo que dijo el agente |
+| Ninguna herramienta del rol pudo hacer el paso (sin sesión, sin cupo, no instalada) | Se le dice a la persona qué pasó; al responder se vuelven a probar todas (`state.noSession` se borra) |
+| Un rol hizo 4 consultas a otros y todavía no avanza | La persona contesta la última (o decide cómo sigue) y el rol puede volver a consultar |
+| El rol consultado no pudo contestar (su herramienta no anduvo) | Contesta la persona en su lugar |
+| En la planificación, un revisor devuelve el trabajo 3 veces y no se ponen de acuerdo | Decide la persona; su decisión manda en la vuelta que sigue |
+| En una tarea, revisor y autor no se ponen de acuerdo y no hay líder técnico (o ya decidió una vez) | Decide la persona |
+| Quien arma las tareas no crea ninguna | Se le pide de nuevo con la indicación; si tampoco, la persona dice qué hay que hacer |
+| Dice «nada pendiente» sin leer la especificación en Notion, dos veces | La persona revisa la integración de Notion o pega lo que dice |
+
+Lo único que sigue frenando una sesión: el **tope de gasto** (lo puso la persona a propósito), que la persona la
+**detenga** (también mientras le preguntan: la sesión deja de esperar y queda detenida) y un **equipo armado para
+correr sin nadie** (`limits.ask_person: false`), donde todo lo de la tabla vuelve a frenar como antes, con el
+diagnóstico de abajo.
+
 ## Cuando la sesión se frena: diagnóstico y acciones
 
 `src/run/recovery.mjs` → `diagnoseRun(projectRoot, id)` dice **qué pasó, dónde** (rol de planificación, tareas,
@@ -77,6 +103,9 @@ bloqueó, el motivo dice a cuál («espera a TASK-3, que no terminó»).
 
 ## Reglas para quien toca el motor
 
+- **Antes de frenar, preguntá.** Si lo que traba la sesión lo puede resolver la persona, va por `personUnblocks` (le
+  pregunta y espera), no por `stop`. `stop` queda para el tope de gasto, la persona que la detiene y los equipos con
+  `ask_person: false`.
 - **Nunca** dejes una sesión en un estado del que no se pueda salir: todo `stop(state, "failed" | "blocked", …)`
   tiene que caer en algún `kind` de `diagnoseRun` con al menos una acción. Si agregás un motivo nuevo, sumalo ahí y
   a `test/recovery.test.mjs`.

@@ -24,6 +24,9 @@ roles:
     produces: [code]
 flow:
   - coordinadora -> redactora
+# (sin persona: así se prueba lo que pasa cuando algo se traba; por defecto, la sesión le pregunta a la persona)
+limits:
+  ask_person: false
 `;
 
 function setup() {

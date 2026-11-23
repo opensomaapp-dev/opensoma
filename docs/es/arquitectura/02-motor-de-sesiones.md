@@ -115,6 +115,13 @@ Además, sin que nadie lo tenga que configurar en el equipo:
   (`state.planNotes[rol]`, sin `RESULTADO`/`PARA`, hasta 2.000 caracteres; la guarda `handoff` al terminar el paso) y
   los archivos que escribieron (`sessionChanges`: `changedSince(startSha)` sin `.opensoma/`). Antes el tech-lead de
   H9 buscaba lo del arquitecto en el registro crudo de su paso (`.opensoma/runs/…/output.log`), ~50 mil tokens cada vez.
+- **Devolver en la planificación**: un rol de planificación con un camino de vuelta a uno anterior (en el equipo
+  Scrum, `scrum-master -> product-owner: { when: changes_requested }`) le devuelve el trabajo: ese rol lo corrige con
+  la devolución como `feedback`, y la planificación sigue de ahí, pasando de nuevo por los que vienen después
+  (`state.planReturns`). Hasta 3 vueltas por par de roles; a la cuarta la sesión se frena para que la mire una persona
+  (`MAX_PLAN_RETURNS`). Antes la condición se ofrecía pero no se seguía: el revisor, para que alguien corrigiera,
+  hacía consultas, y quien responde una consulta no modifica archivos, así que preguntaba hasta bloquearse. Por eso
+  a un rol con un camino de vuelta, al lado de las consultas, se le dice que una consulta es solo para preguntar.
 - **Cierre** (`changedBlock` en `closePrompt`): la lista de archivos creados o cambiados en la sesión, para trabajar
   sobre eso y no recorrer el proyecto entero (el documentador de wa-banking-channel gastaba ~4,5 M de tokens por paso).
   Sin git (equipos en una carpeta) la lista no está y el paso sigue como antes.
