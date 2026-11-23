@@ -219,10 +219,10 @@ async function main() {
   const missing = missingSources();
   if (missing.length) {
     throw new Error(
-      `A esta copia del código le ${missing.length === 1 ? "falta un archivo" : `faltan ${missing.length} archivos`} que están en git:\n` +
+      `A esta copia del código le ${missing.length === 1 ? "falta un archivo que está" : `faltan ${missing.length} archivos que están`} en git:\n` +
         missing.slice(0, 15).map((f) => `  ${f}`).join("\n") +
         (missing.length > 15 ? `\n  … y ${missing.length - 15} más` : "") +
-        "\nSi la copiaste (por ejemplo a WSL), volvé a copiarla con el comando de docs/es/escritorio/instalador-linux.md. Si los borraste a propósito, hacé el commit.",
+        "\nSi la copiaste (por ejemplo a WSL), volvé a copiarla con el comando de docs/es/escritorio/instalador-linux.md. Si borraste algo a propósito, hacé el commit.",
     );
   }
   dropOldInstallers();
