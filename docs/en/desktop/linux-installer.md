@@ -87,8 +87,13 @@ From Ubuntu, the `D:` drive is at `/mnt/d`. Copy the code to your Linux folder, 
 built on Windows:
 
 ```bash
-rsync -a --delete --exclude node_modules --exclude '.next*' --exclude dist --exclude build --exclude .wrangler --exclude .expo /mnt/d/Workspaces/opensoma/ ~/opensoma/
+rsync -a --delete --exclude node_modules --exclude '.next*' --exclude /desktop/dist --exclude /desktop/build --exclude .wrangler --exclude .expo /mnt/d/Workspaces/opensoma/ ~/opensoma/
 ```
+
+> The build folders go with their path (`/desktop/build`, with the leading slash). It used to say `--exclude build`,
+> and that removes **any** folder named `build`: it took away the screen to build and edit a team, and on Ubuntu that
+> screen gave "404". If your copy was made with the old command, copy again with this one. The build now stops if the
+> copy is missing a file that is in git.
 
 The next time you want to build a new version, repeat this same command: it updates the copy with the latest from `D:`
 (and deletes from the copy what is no longer there).
@@ -294,6 +299,7 @@ from the project folder has to work without asking for a user.
 | The `.AppImage` does not open and talks about *sandbox* (Ubuntu 24.04) | Ubuntu limits the sandbox of apps that do not come installed: use the `.deb`, or open it with `--no-sandbox` to test |
 | You built from WSL over `/mnt/d/…` (or `/mnt/c/…`) and the Windows opensoma stopped opening terminals | `node-pty` was recompiled for Linux in the Windows folder: on Windows, `npm install` in `desktop` again, and build from the `~/opensoma` copy (section 1.1, step 3) |
 | `wsl --install` says virtualization is missing | It has to be turned on in the PC's BIOS (usually called *Intel VT-x* or *AMD-V / SVM*) and the command run again |
+| On Ubuntu, **Armar equipo a mano** (Build team by hand) or **editing a team** gives "404" | The copy to WSL was made with `--exclude build` (the old command) and it was missing that screen. Copy again with the command from the step above and build again |
 | I installed the `.deb` and it is the previous version | The build stopped and you copied an old installer that was left in `desktop/dist`. The build now deletes the previous ones when it starts: if there is no new `.deb`, look at the error in the terminal. (The final check used to leave the build "Stopped", with no error; that is fixed) |
 | In WSL, `npm run dist:linux` takes very long or runs out of memory | WSL uses half of the PC's memory by default: close heavy Windows programs while it builds |
 
