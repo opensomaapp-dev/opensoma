@@ -300,9 +300,11 @@ the **incoming call** notice shows up above the game, with the caller's camera a
 
 If nobody answers for a while, the call hangs up by itself and says they did not answer. Once answered, the call
 **does not hang up by itself**: it lasts until either of the two presses **Cortar** in the chat's little window;
-meanwhile, You do not leave the room. You arrange the little window as you like: it **stretches** by dragging its
-top-left corner (the size is remembered), it is **maximized** to the whole screen with the arrows button (and the same
-button brings back the previous size) and it is **minimized** with the dash: a pill stays at the bottom right. When a
+meanwhile, You do not leave the room. The little window shows up at the **bottom left**, next to the menu (in the Office
+it sits over the kitchen, so it does not cover the meeting room where the call is seen). You arrange it as you like:
+it **stretches** by dragging its top-right corner (the size is remembered), it is **maximized** to all the space next to
+the menu with the arrows button (and the same button brings back the previous size) and it is **minimized** with the
+dash: a pill stays in the same corner. When a
 message arrives, the window's border **lights up** in green; if it is minimized, the pill pulses and counts the
 messages you have not seen. **Voice messages** are played with their play button (the bar shows where it is and you
 click it to jump); while recording one, a green bar shows what the microphone picks up: if it does not move, it is

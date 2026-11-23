@@ -9,6 +9,21 @@ import { hueRgb } from "@/lib/office/building";
 import { intlLocale, tr } from "@/i18n/text";
 import { CallVideo } from "./CallChat";
 import { HOLO } from "./holo";
+import { usePreferences } from "@/components/layout/preferences-provider";
+
+/**
+ * Dónde se apoya la ventanita de la llamada: **abajo a la izquierda**, justo al lado del menú (en la Oficina, sobre la
+ * cocina). Antes iba abajo a la derecha y tapaba la sala de reuniones, que es donde se ve la llamada. Sigue al menú
+ * si se achica. `--meet-left` le dice a la ventanita cuánto lugar le queda a la derecha.
+ */
+export function useMeetCorner(): { className: string; style: React.CSSProperties } {
+  const { sidebarCollapsed } = usePreferences();
+  const left = sidebarCollapsed ? "calc(3.5rem + 1rem)" : "calc(var(--sidebar-width) + 1rem)";
+  return { className: "pointer-events-none fixed bottom-4 z-[70] flex items-end", style: { left, ["--meet-left" as string]: left } };
+}
+/** El ancho y el alto que le quedan a la ventanita, apoyada a la izquierda. */
+const ROOM_W = "calc(100vw - var(--meet-left, 1rem) - 1rem)";
+const ROOM_H = "calc(100vh - 2rem)";
 
 /** Un mensaje de voz dura como mucho esto (más no entra por la línea). */
 const MAX_SECONDS = 90;
@@ -128,15 +143,17 @@ export function MeetChat({
     onSay(text);
     setText("");
   };
-  // Estirar la ventanita desde su esquina de arriba a la izquierda (está apoyada abajo a la derecha: crece para allá)
+  // Estirar la ventanita desde su esquina de arriba a la derecha (está apoyada abajo a la izquierda: crece para allá)
   const grab = (e: ReactPointerEvent<HTMLSpanElement>) => {
     if (max) return;
     e.preventDefault();
     const from = { x: e.clientX, y: e.clientY, ...size };
+    // Cuánto puede crecer hacia la derecha (se mide ahora: después React ya soltó el evento)
+    const room = window.innerWidth - (e.currentTarget.closest("section")?.getBoundingClientRect().left ?? 16) - 16;
     let last = size;
     const fit = (v: number, lo: number, hi: number) => Math.round(Math.min(Math.max(v, lo), Math.max(lo, hi)));
     const move = (ev: PointerEvent) => {
-      last = { w: fit(from.w + from.x - ev.clientX, SIZE_MIN.w, window.innerWidth - 32), h: fit(from.h + from.y - ev.clientY, SIZE_MIN.h, window.innerHeight - 32) };
+      last = { w: fit(from.w + ev.clientX - from.x, SIZE_MIN.w, room), h: fit(from.h + from.y - ev.clientY, SIZE_MIN.h, window.innerHeight - 32) };
       setSize(last);
     };
     const up = () => {
@@ -172,16 +189,16 @@ export function MeetChat({
   return (
     <section
       className="oficina-dia oficina-holo pointer-events-auto relative flex flex-col overflow-hidden rounded-xl border bg-[rgba(255,255,255,0.98)] shadow-lg"
-      style={{ borderColor: HOLO.line, color: HOLO.text, width: max ? "calc(100vw - 2rem)" : `min(${size.w}px, calc(100vw - 2rem))`, height: max ? "calc(100vh - 2rem)" : `min(${size.h}px, calc(100vh - 2rem))` }}
+      style={{ borderColor: HOLO.line, color: HOLO.text, width: max ? ROOM_W : `min(${size.w}px, ${ROOM_W})`, height: max ? ROOM_H : `min(${size.h}px, ${ROOM_H})` }}
       aria-label={tr("Videollamada con {pc}", { pc: call.label })}
     >
       <style>{CSS}</style>
       {/* Llegó un mensaje de la otra oficina: el borde hace un destello */}
       {incoming > incoming0 ? <span key={incoming} className="meet-llega pointer-events-none absolute inset-0 z-10 rounded-xl" aria-hidden /> : null}
-      {/* De acá se estira (la esquina de arriba a la izquierda) */}
+      {/* De acá se estira (la esquina de arriba a la derecha) */}
       {max ? null : (
-        <span onPointerDown={grab} className="absolute top-0 left-0 z-20 size-4 cursor-nwse-resize touch-none" title={tr("Arrastrá para cambiar el tamaño")} aria-hidden>
-          <span className="absolute top-1 left-1 size-2 rounded-tl border-t-2 border-l-2" style={{ borderColor: HOLO.line }} />
+        <span onPointerDown={grab} className="absolute top-0 right-0 z-20 size-4 cursor-nesw-resize touch-none" title={tr("Arrastrá para cambiar el tamaño")} aria-hidden>
+          <span className="absolute top-1 right-1 size-2 rounded-tr border-t-2 border-r-2" style={{ borderColor: HOLO.line }} />
         </span>
       )}
       <header className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: HOLO.soft }}>

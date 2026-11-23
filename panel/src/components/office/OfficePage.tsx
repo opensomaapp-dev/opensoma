@@ -32,7 +32,7 @@ import { useMeetCall } from "@/components/meet/MeetProvider";
 import { PedirAOficina } from "./OfficeAsk";
 import { CallChat } from "./CallChat";
 import { DemoMeetChat } from "./DemoMeetChat";
-import { MeetPill } from "./MeetChat";
+import { MeetPill, useMeetCorner } from "./MeetChat";
 import { StopButton } from "@/components/runs/RunLive";
 import { demoStats, statsFromObservability } from "@/lib/office/stats";
 import { demoCards } from "@/lib/office/demo";
@@ -376,6 +376,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   // La pantallita de inicio de una videollamada (el botón «Videollamada»)
   const [calling2, setCalling2] = useState(false);
   const [callHidden, setCallHidden] = useState("");
+  // Dónde se apoya la ventanita de la llamada (abajo a la izquierda, sobre la cocina)
+  const meetCorner = useMeetCorner();
   // (en la demo: cuántos mensajes de la otra oficina había al minimizar la llamada)
   const [demoSeen, setDemoSeen] = useState(0);
   const queryClient = useQueryClient();
@@ -937,9 +939,9 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
           />
         ) : null}
         {/* En la demo: la ventanita de Meet (la misma de una llamada de verdad), con la llamada que trae la demo. La
-            otra oficina «contesta» sola: se la ve escribir y grabar. Va abajo a la derecha, como la de verdad */}
+            otra oficina «contesta» sola: se la ve escribir y grabar. Va abajo a la izquierda, como la de verdad */}
         {world && effective === "demo" && !calling2 && world.visit && world.visit.stage !== "leaving" && world.visit.stage !== "ringing" ? (
-          <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex items-end">
+          <div className={meetCorner.className} style={meetCorner.style}>
             {callHidden === world.visit.key ? (
               <MeetPill label={world.visit.from} unread={Math.max(0, (world.visit.chat ?? []).filter((m) => !m.mine).length - demoSeen)} onOpen={() => setCallHidden("")} />
             ) : (

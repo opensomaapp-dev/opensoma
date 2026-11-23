@@ -4,7 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Phone, PhoneOff, Video } from "lucide-react";
 import { CamFeed } from "@/components/office/CallChat";
-import { MeetChat, MeetPill } from "@/components/office/MeetChat";
+import { MeetChat, MeetPill, useMeetCorner } from "@/components/office/MeetChat";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { useMeet, type Meet } from "@/lib/meet/use-meet";
 import { hueRgb } from "@/lib/office/building";
@@ -25,6 +25,7 @@ export const useMeetCall = () => useContext(Ctx);
  */
 export function MeetProvider({ children }: { children: ReactNode }) {
   const pisosApi = studioPisos();
+  const corner = useMeetCorner();
   // Las otras PCs: para saber a cuál contestarle (el puente dice el nombre de quien manda)
   const pisos = useQuery({ queryKey: ["oficina", "pisos"], queryFn: () => pisosApi!.lista(), enabled: Boolean(pisosApi), refetchInterval: 30_000 });
   const mine = useQuery({ queryKey: ["pisos", "proyecto"], queryFn: () => fetch("/api/project").then((r) => (r.ok ? (r.json() as Promise<{ shared?: { repo?: string } | null }>) : null)), staleTime: 60_000, enabled: Boolean(pisosApi) });
@@ -106,8 +107,8 @@ export function MeetProvider({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       {call && call.stage === "live" ? (
-        // Atendida: la charla, abajo a la derecha (se minimiza a una pastilla)
-        <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex items-end">
+        // Atendida: la charla, abajo a la izquierda (no tapa la sala de reuniones; se minimiza a una pastilla)
+        <div className={corner.className} style={corner.style}>
           {hidden === call.id ? (
             <MeetPill label={call.label} unread={Math.max(0, theirs - seen)} onOpen={() => setHidden("")} />
           ) : (

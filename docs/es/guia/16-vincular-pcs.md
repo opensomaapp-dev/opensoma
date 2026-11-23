@@ -280,9 +280,11 @@ entrante** con la cámara y el nombre de quien llama, y dos botones:
 
 Si nadie atiende en un rato, la llamada se corta sola y avisa que no atendieron. Una vez atendida, la llamada **no
 se corta sola**: dura hasta que alguno de los dos aprieta **Cortar** en la ventanita de la charla; mientras tanto, Vos
-no deja la sala. La ventanita la acomodás como quieras: se **estira** arrastrando su esquina de arriba a la izquierda
-(el tamaño queda recordado), se **maximiza** a toda la pantalla con el botón de las flechas (y con el mismo vuelve al
-tamaño de antes) y se **minimiza** con la rayita: queda una pastilla abajo a la derecha. Cuando llega un mensaje, el
+no deja la sala. La ventanita aparece **abajo a la izquierda**, al lado del menú (en la Oficina queda sobre la cocina,
+así no tapa la sala de reuniones donde se ve la llamada). La acomodás como quieras: se **estira** arrastrando su
+esquina de arriba a la derecha (el tamaño queda recordado), se **maximiza** a todo el lugar que hay al lado del menú
+con el botón de las flechas (y con el mismo vuelve al tamaño de antes) y se **minimiza** con la rayita: queda una
+pastilla en el mismo rincón. Cuando llega un mensaje, el
 borde de la ventanita **se ilumina** en verde; si está minimizada, la pastilla late y cuenta los mensajes que no
 viste. Los **mensajes de voz** se escuchan con su botón de reproducir (la barra muestra por dónde va y se toca para
 saltar); al grabar uno, una barra verde muestra lo que capta el micrófono: si no se mueve, no te está escuchando, y
