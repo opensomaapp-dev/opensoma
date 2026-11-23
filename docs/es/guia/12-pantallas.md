@@ -114,11 +114,11 @@ pantalla, con los controles en una barra arriba.
 
 ### El ciclo de cada tarea
 
-- Quien la empieza saca la **carpeta** de la tarea del archivador, va al **pizarrón**, toca su tarjeta (recién ahí
-  pasa a «En curso») y vuelve a su puesto con la carpeta; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la carpeta.
-- Una **devolución** es una carpeta **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
+- Quien la empieza saca la **tablet** de la tarea del archivador, va al **pizarrón**, toca su tarjeta (recién ahí
+  pasa a «En curso») y vuelve a su puesto con la tablet; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la tablet.
+- Una **devolución** es una tablet **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
   la corrige (si la devuelve la verificación, la trae el dron desde el rack).
-- Al terminar, el último que la tuvo lleva la carpeta **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
+- Al terminar, el último que la tuvo lleva la tablet **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
   trabada queda en rojo con el motivo, y una salteada en gris. Las tarjetas muestran ↺ con las veces que se devolvieron
   y ✓ si la verificación pasó.
 - Cuando una tarea llega a «Hechas» quedan papelitos en el piso delante de su puesto y una **aspiradora robot** sale
@@ -147,7 +147,7 @@ pantalla, con los controles en una barra arriba.
   el tubo del techo y los dos se ven en la videollamada de sus monitores.
 - Los pases y las consultas entre agentes también viajan por los **tubos de luz** del techo: una cápsula brillante sale
   del puesto de quien la manda, cruza en arco por arriba y baja en el de quien la recibe (cian con «?» si es una
-  consulta, del color de la carpeta si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en
+  consulta, del color de la tablet si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en
   otra cosa y, si no, una vez caminando y la siguiente por el tubo.
 
 ### Vos y tu puerta
@@ -155,7 +155,7 @@ pantalla, con los controles en una barra arriba.
 - La **mano levantada** cuando alguien tiene una consulta para vos; quien **espera tu aprobación sentado en la sala de reuniones** (y vos
   aparecés al lado, animado: con la tablet si falta tu aprobación, pensando si hay consultas, escribiendo mientras
   chateás con un agente).
-- **Vos** entra por tu puerta (una puerta de vidrio corrediza) a dejar las carpetas de la orden en el **archivador**
+- **Vos** entra por tu puerta (una puerta de vidrio corrediza) a dejar las tablets de la orden en el **archivador**
   (con la especificación y lo de la sesión anterior), a llevar tus respuestas, a dejar tus indicaciones, a tomar el
   control de un paso y a festejar al final. Cada agente trabaja en su escritorio, también los que planifican, y
   mientras se crean las tareas **aparecen solas en el pizarrón**.
@@ -287,10 +287,10 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
 - **El archivador** (contra la pared izquierda): cuando un agente toma una tarea, pasa por ahí, abre un cajón y saca
-  su carpeta antes de ir al pizarrón; cuando la termina, la guarda ahí. Vos también deja ahí las
-  carpetas de la orden al empezar, y ahí queda el informe final (tocá el archivador para leerlo).
+  su tablet antes de ir al pizarrón; cuando la termina, la guarda ahí. Vos también deja ahí las
+  tablets de la orden al empezar, y ahí queda el informe final (tocá el archivador para leerlo).
 - **Carpetas**: lo que los agentes y Vos llevan de un lado a otro (una tarea, una devolución, la orden, tu respuesta)
-  es una carpeta del color de lo que es. El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
+  es una tablet del color de lo que es. El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
   **La sesión**.
 - **La sala de reuniones** (en el entrepiso del fondo a la derecha, al que se sube por la escalera): cuando un agente te hace una consulta, va a sentarse ahí y
   Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su

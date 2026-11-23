@@ -3219,59 +3219,88 @@ function drawLiftDoor(ctx: Ctx, world: OfficeWorld, t: number) {
 }
 
 /**
- * Lo que se lleva de un lado a otro es una **carpeta**: del color de lo que es —una tarea (celeste), una devolución
- * (naranja), una tarea hecha (verde), una rama (violeta), la orden (dorado), tu respuesta (blanca)—, con su pestaña,
- * una hoja que asoma y su etiqueta. El paquete de la entrega es una caja de archivo, más grande; una nota o una
- * herramienta, una carpetita. (x, y): el centro de su base.
+ * Lo que se lleva de un lado a otro es una **tablet**: fina, oscura, con la pantalla encendida del color de lo que es
+ * —una tarea (celeste), una devolución (naranja), una tarea hecha (verde), una rama (violeta), la orden (dorado), tu
+ * respuesta (blanca)— y unos renglones. El paquete de la entrega es un maletín fino, con su manija; una nota o una
+ * herramienta, una tablet más chica. (x, y): el centro de su base.
+ *
+ * Antes era una carpeta de cartón, casi del tamaño del torso de quien la llevaba: tapaba al agente y era lo único
+ * «viejo» de la oficina. La tablet ocupa la mitad y el color sigue diciendo qué es.
  */
-/** Cuánto mide una carpeta según lo que es (1 = la de una tarea). */
-const folderSize = (kind: CarryKind) => (kind === "package" ? 1.5 : kind === "note" || kind === "chip" ? 0.72 : 1);
+/** Cuánto mide según lo que es (1 = la de una tarea). */
+const folderSize = (kind: CarryKind) => (kind === "package" ? 1.25 : kind === "note" || kind === "chip" ? 0.8 : 1);
 
-/** Una carpeta agarrada: (x, y) es su centro (`drawFolder` la pide por la base). */
+/** Agarrada con las dos manos: (x, y) es su centro (`drawFolder` la pide por la base). */
 function heldFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
-  drawFolder(ctx, x, y + 3.6 * folderSize(kind), kind, t);
+  drawFolder(ctx, x, y + 2.6 * folderSize(kind), kind, t);
 }
 
 function drawFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
-  void t;
   const c = CARRY_COLOR[kind];
   const k = folderSize(kind);
-  const w = 9.5 * k;
-  const h = 6.8 * k;
-  const edge = "rgba(28, 40, 72, 0.5)";
+  const w = 6.8 * k;
+  const h = 4.8 * k;
+  const r = 0.7 * k;
+  const body = "#1b2436";
+  const edge = "rgba(10, 16, 32, 0.75)";
   ctx.save();
   ctx.translate(x, y);
-  ctx.lineWidth = 0.45;
-  // La tapa de atrás, con su pestaña (un poco más oscura que la de adelante)
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.moveTo(-w / 2, 0);
-  ctx.lineTo(-w / 2, -h - 1.6 * k);
-  ctx.lineTo(-w / 2 + w * 0.4, -h - 1.6 * k);
-  ctx.lineTo(-w / 2 + w * 0.5, -h - 0.2 * k);
-  ctx.lineTo(w / 2, -h - 0.2 * k);
-  ctx.lineTo(w / 2, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "rgba(20, 30, 60, 0.22)";
+  ctx.lineWidth = 0.4;
+  const box = (bx: number, by: number, bw: number, bh: number, br: number) => {
+    ctx.beginPath();
+    ctx.moveTo(bx + br, by);
+    ctx.lineTo(bx + bw - br, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+    ctx.lineTo(bx + bw, by + bh - br);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+    ctx.lineTo(bx + br, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
+    ctx.lineTo(bx, by + br);
+    ctx.quadraticCurveTo(bx, by, bx + br, by);
+    ctx.closePath();
+  };
+  if (kind === "package") {
+    // El maletín de la entrega: la manija arriba, el cuerpo oscuro y una franja de su color con el cierre
+    ctx.strokeStyle = body;
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.16, -h);
+    ctx.lineTo(-w * 0.16, -h - 1.2 * k);
+    ctx.lineTo(w * 0.16, -h - 1.2 * k);
+    ctx.lineTo(w * 0.16, -h);
+    ctx.stroke();
+    ctx.lineWidth = 0.4;
+    box(-w / 2, -h, w, h, r);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+    ctx.fillStyle = c;
+    ctx.fillRect(-w / 2 + 0.2, -h * 0.62, w - 0.4, 1.1 * k);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillRect(-0.6 * k, -h * 0.62 - 0.1, 1.2 * k, 1.3 * k);
+    ctx.restore();
+    return;
+  }
+  // El cuerpo de la tablet
+  box(-w / 2, -h, w, h, r);
+  ctx.fillStyle = body;
   ctx.fill();
   ctx.strokeStyle = edge;
   ctx.stroke();
-  // La hoja que asoma
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(-w / 2 + 1.1 * k, -h + 0.5 * k, w - 2.2 * k, h - 1.4 * k);
-  // La tapa de adelante
+  // La pantalla encendida, de su color (late apenas: se nota que está prendida sin distraer)
+  const m = 0.55 * k;
+  ctx.globalAlpha = 0.9 + 0.1 * Math.sin(t / 420);
   ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.rect(-w / 2, -h + 1.9 * k, w, h - 1.9 * k);
-  ctx.fill();
-  ctx.strokeStyle = edge;
-  ctx.stroke();
-  // La etiqueta
-  ctx.fillStyle = kind === "answer" ? "rgba(47, 111, 237, 0.75)" : "rgba(255, 255, 255, 0.9)";
-  ctx.fillRect(-w / 2 + 1.3 * k, -h + 3.3 * k, w * 0.46, 1.1 * k);
-  // (el paquete de la entrega: una caja de archivo, con su segunda etiqueta)
-  if (kind === "package") ctx.fillRect(-w / 2 + 1.3 * k, -h + 5.2 * k, w * 0.3, 1 * k);
+  ctx.fillRect(-w / 2 + m, -h + m, w - 2 * m, h - 2 * m);
+  ctx.globalAlpha = 1;
+  // Los renglones de lo que lleva
+  ctx.fillStyle = kind === "answer" ? "rgba(47, 111, 237, 0.7)" : "rgba(12, 22, 46, 0.5)";
+  const lx = -w / 2 + m + 0.6 * k;
+  const lw = w - 2 * m - 1.2 * k;
+  ctx.fillRect(lx, -h + m + 0.7 * k, lw * 0.6, 0.5 * k);
+  ctx.fillRect(lx, -h + m + 1.7 * k, lw, 0.5 * k);
+  ctx.fillRect(lx, -h + m + 2.7 * k, lw * 0.4, 0.5 * k);
   ctx.restore();
 }
 

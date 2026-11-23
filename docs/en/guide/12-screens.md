@@ -119,12 +119,12 @@ with the controls in a bar at the top.
 
 ### Each task's cycle
 
-- Whoever starts a task takes the task's **folder** out of the filing cabinet, goes to the **whiteboard**, touches its
-  card (only then it moves to «En curso», In progress) and goes back to its workstation with the folder. When another role follows (from whoever does it to whoever tests
-  or reviews it), it takes the folder to it.
-- A **send-back** is an **orange** folder with the reason in the bubble and the sign «Vuelta N» (Round N) over the
+- Whoever starts a task takes the task's **tablet** out of the filing cabinet, goes to the **whiteboard**, touches its
+  card (only then it moves to «En curso», In progress) and goes back to its workstation with the tablet. When another role follows (from whoever does it to whoever tests
+  or reviews it), it takes the tablet to it.
+- A **send-back** is an **orange** tablet with the reason in the bubble and the sign «Vuelta N» (Round N) over the
   workstation of whoever fixes it (if the verification sends it back, the drone brings it from the rack).
-- When it finishes, the last one that had it takes the **green** folder to the whiteboard and the card moves to «Hechas»
+- When it finishes, the last one that had it takes the **green** tablet to the whiteboard and the card moves to «Hechas»
   (Done). A stuck task stays red with the reason, and a skipped one gray. The cards show ↺ with how many times they were
   sent back and ✓ if the verification passed.
 - When a task reaches «Hechas», bits of paper stay on the floor in front of its workstation and a **robot vacuum**
@@ -150,7 +150,7 @@ with the controls in a bar at the top.
   through the ceiling tube and the two see each other on the video call of their monitors.
 - Hand-offs and questions between agents also travel through the ceiling's **light tubes**: a bright capsule leaves the
   sender's workstation, crosses in an arc above and lands on the receiver's (cyan with «?» if it is a question, the
-  folder's color if it is a task or a send-back). It goes through the tube when the sender is busy with something else
+  tablet's color if it is a task or a send-back). It goes through the tube when the sender is busy with something else
   and, otherwise, once walking and the next one through the tube.
 
 ### You and your door
@@ -158,12 +158,12 @@ with the controls in a bar at the top.
 - The **raised hand** when someone has a question for you; whoever **waits for your approval seated in the meeting room** (and you
   appear next to it, animated: with the tablet if your approval is missing, thinking if there are questions, typing
   while you chat with an agent).
-- **Vos** (You) comes in through your door (a sliding glass door) to leave the order's folders in the **filing
+- **Vos** (You) comes in through your door (a sliding glass door) to leave the order's tablets in the **filing
   cabinet** (with the specification and what came from the previous session), to take your answers, to leave your
   hints, to take control of a step and to celebrate at the end. Each agent works at its desk, also the ones that plan,
   and while the tasks are created they **appear on their own on the whiteboard**.
 - Whoever asks you goes to your door and leaves the «?» bubble; whoever waits for your approval goes up to the meeting
-  room with the folder of the work done, Vos stands by the screen and the «Espera tu aprobación» sign stays above until
+  room with the tablet of the work done, Vos stands by the screen and the «Espera tu aprobación» sign stays above until
   you approve or ask for changes. Your door, with nothing to approve, shows its detail.
 - If an agent waits a long time (no quota or your answer) it goes to the **kitchen's coffee maker** and comes back with
   the cup.
@@ -293,10 +293,10 @@ and delivery):
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
 - **The filing cabinet** (against the left wall): when an agent takes a task, it goes by, opens a drawer and takes
-  its folder out before going to the board; when it finishes, it files it there. You also leaves the order's folders
+  its tablet out before going to the board; when it finishes, it files it there. You also leaves the order's tablets
   there at the start, and the final report stays there (touch the cabinet to read it).
 - **Folders**: what the agents and You carry from one place to another (a task, a return, the order, your answer) is
-  a folder in the colour of what it is. The code map (which files each agent touches and whether two clash) is in the
+  a tablet in the colour of what it is. The code map (which files each agent touches and whether two clash) is in the
   **La sesión** window.
 - **The meeting room** (on the mezzanine at the back right, reached by the staircase): when an agent asks you something, it goes to sit there
   and You comes in and stands by the screen until you answer; and when another office of the project asks you for

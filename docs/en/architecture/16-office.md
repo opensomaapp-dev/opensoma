@@ -1,7 +1,7 @@
 # 16 · The Office
 
 The Office is part of opensoma: a session's team drawn as a daytime office, in isometric view, where each agent is a
-person. Each role is at its desk, they pass the task's folder, raise their hand when they have a question for the
+person. Each role is at its desk, they pass the task's tablet, raise their hand when they have a question for the
 person and, when they ask for approval, wait seated in the meeting room with the work done (with Vos by the screen;
 `openGate` gives them a seat with `room`, and if there is no room left they wait at the door). You also see the tool change (the agent leaves in the elevator
 and comes back), the rack and the verification's drone, the usage, progress and quality screens, the whiteboard with
@@ -269,24 +269,24 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   colour darkened (`--tinta` in `Cards.tsx`). An agent's console is the same glass, more transparent.
 - **The filing cabinet** (against the left wall, next to the bookshelf; `cabinetOf` in `engine.ts`): an office filing
   cabinet with two columns of drawers, made in Blender closed and with one drawer open (`archivador` and
-  `archivador-abierto` in `oficina_clara.py`). It is where folders come from and go back to: whoever **takes a task**
+  `archivador-abierto` in `oficina_clara.py`). It is where tablets come from and go back to: whoever **takes a task**
   goes by it first, opens a drawer (the `file` step, which lasts `FILE_MS`; `world.cabinet` says who is using it and
-  until when), takes the folder out, goes to the board to touch its card and returns to their desk; whoever
-  **finishes a task** takes the green folder to the board and then files it in the cabinet. **You also leaves the order's folders there** when the
+  until when), takes the tablet out, goes to the board to touch its card and returns to their desk; whoever
+  **finishes a task** takes the green tablet to the board and then files it in the cabinet. **You also leaves the order's tablets there** when the
   session starts, and on it stay the order's label and, floating, the final report; touching it opens the report
   (`drawTable`). That is why, for the game, the cabinet is the `mesa`
   furniture (the name from when all that was left on a table): whatever looks for «the table» finds it; the long
   table in the meeting room is `mesa-sala`. While the drawer is open, whoever uses it is seen from behind reaching
   out (row 14).
-- **The folders.** What is carried from one place to another (a task, a return, the order, your answer, the delivery
-  package) is a **folder** in the colour of what it is, with its tab, a sheet peeking out and its label (`drawFolder`
-  and `heldFolder` in `draw.ts`; in the engine it is `carrying`, with its colour in `CARRY_COLOR`). The order's folders
+- **The tablets.** What is carried from one place to another (a task, a return, the order, your answer, the delivery
+  package) is a slim **tablet**, its screen lit in the colour of what it is, with a few lines; the delivery package is a briefcase (they used to be cardboard folders, almost the size of the carrier's torso) (`drawFolder`
+  and `heldFolder` in `draw.ts`; in the engine it is `carrying`, with its colour in `CARRY_COLOR`). The order's tablets
   are kept in the filing cabinet. The **code map** is not drawn in the room: it lives in the «La sesión» window, as a
   list of the files the team touches, with clashes (two agents changing the same file) first and in red (`CodeFiles`
   in `OfficePage.tsx`, with `codeMap` from the engine). In the building, whoever goes down for a front
   carries a tablet in hand, with its screen lit (`carriedTablet`; it used to be an amber folder floating over the head, which looked like a stuck-on sign), and the **fronts on the sidewalk** are totems with a screen (they used to be standing folders, which did not fit the building),
   in the colour of their state (`drawFronts`). Wherever an older document says «cube» for something someone carries,
-  today it is a folder.
+  today it is a tablet.
 - **The board and the screens, by day.** The board, the three screens and the wall panels (each zone's board, the
   progress, the news) are drawn for dark glass. In the office they are light —a white board and light-background
   screens— without redrawing them in another palette: each is drawn on a separate canvas and pasted **inverted with
@@ -373,7 +373,7 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   cabinets with a dark glass door. Whoever verifies or integrates stands in front of it, back to the camera and feet
   still, and **works on the equipment** (presses something up high, checks at mid height, leans to look at a lower
   unit): row 16 of `persona.py`, which `drawAgentBody` uses while `isAtRack`; there they hold nothing (they used to
-  "walk" in place holding the folder). The **bookshelf** stays as decoration: a low unit against the left wall, under the
+  "walk" in place holding the tablet). The **bookshelf** stays as decoration: a low unit against the left wall, under the
   screens.
 - **The vacuum and the drone** (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`, `dock-limpieza` and `dron` in
   `oficina_clara.py`): a white robot vacuum with its blue light ring and a little screen with eyes, which sweeps up
@@ -392,7 +392,7 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
 It is opensoma's own: the furniture and the people are made in Blender with code (`art/blender/oficina_clara.py`,
 `persona.py` and, for the building, `edificio.py`, all on top of the base parts in `robot.py`) and are put together
 for the game with `art/light.mjs` and `art/building.mjs`; it does not use bought kits or other games' art. What changes
-with the session (cards, charts, what the monitors show, lights, the rack, the zones' boards, the folders) is drawn
+with the session (cards, charts, what the monitors show, lights, the rack, the zones' boards, the tablets) is drawn
 with code on top. If the art does not load, the Office shows the empty room (the floor and the walls). The
 [art requests](office/ART-REQUESTS.md) remain as history: they are those of the first Office's robots.
 

@@ -265,23 +265,23 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   agente es el mismo vidrio, más transparente.
 - **El archivador** (contra la pared izquierda, al lado de la biblioteca; `cabinetOf` en `engine.ts`): un archivador
   de oficina de dos columnas de cajones, hecho en Blender cerrado y con un cajón abierto (`archivador` y
-  `archivador-abierto` en `oficina_clara.py`). Es de donde salen y adonde vuelven las carpetas: quien **toma una
+  `archivador-abierto` en `oficina_clara.py`). Es de donde salen y adonde vuelven las tablets: quien **toma una
   tarea** pasa primero por él, abre un cajón (el paso `file`, que dura `FILE_MS`; `world.cabinet` dice quién lo usa y
-  hasta cuándo), saca la carpeta, va al pizarrón a tocar su tarjeta y vuelve a su puesto; quien **termina una tarea**
-  lleva la carpeta verde al pizarrón y después la guarda en el archivador. También **Vos deja ahí las carpetas de la orden** al empezar la
+  hasta cuándo), saca la tablet, va al pizarrón a tocar su tarjeta y vuelve a su puesto; quien **termina una tarea**
+  lleva la tablet verde al pizarrón y después la guarda en el archivador. También **Vos deja ahí las tablets de la orden** al empezar la
   sesión, y sobre él quedan el cartel de la orden y, flotando, el informe final, que se abre tocándolo (`drawTable`). Por eso para el juego el archivador es el mueble `mesa` (el nombre de cuando
   todo eso se dejaba en una mesa): lo que busca «la mesa» lo encuentra a él; la mesa larga de la sala de reuniones es
   `mesa-sala`. Mientras el cajón está abierto, quien lo usa se ve de espaldas estirando las manos (fila 14).
-- **Las carpetas.** Lo que se lleva de un lado a otro (una tarea, una devolución, la orden, tu respuesta, el paquete
-  de la entrega) es una **carpeta** del color de lo que es, con su pestaña, una hoja que asoma y su etiqueta
-  (`drawFolder` y `heldFolder` en `draw.ts`; en el motor es `carrying`, con su color en `CARRY_COLOR`). Las carpetas de
+- **Las tablets.** Lo que se lleva de un lado a otro (una tarea, una devolución, la orden, tu respuesta, el paquete
+  de la entrega) es una **tablet** fina, con la pantalla encendida del color de lo que es y unos renglones; el paquete de la entrega es un maletín (antes eran carpetas de cartón, casi del tamaño del torso de quien las llevaba)
+  (`drawFolder` y `heldFolder` en `draw.ts`; en el motor es `carrying`, con su color en `CARRY_COLOR`). Las tablets de
   la orden se guardan en el archivador. El **mapa del código** no se dibuja en la sala: está en la ventana «La
   sesión», como una lista de los archivos que toca el equipo, con los choques (dos agentes cambiando el mismo archivo)
   primero y en rojo (`CodeFiles` en `OfficePage.tsx`, con `codeMap` del motor). En el edificio, quien baja a buscar un
   frente lleva una tableta en la mano, con la pantalla encendida (`carriedTablet`; antes era una carpeta ámbar flotando sobre la cabeza, que parecía un cartel pegado), y los **frentes de la vereda** son
   tótems con su pantalla del color de cómo están (`drawFronts`; antes eran carpetas paradas, que no encajaban con
   el edificio). Donde un documento viejo dice «cubo» por algo que alguien
-  lleva, hoy es una carpeta.
+  lleva, hoy es una tablet.
 - **El pizarrón y las pantallas, de día.** El pizarrón, las tres pantallas y los carteles de la pared (el tablero de
   cada zona, el avance, las noticias) están dibujados para un vidrio oscuro. En la oficina van claros —un pizarrón
   blanco y pantallas de fondo claro— sin redibujarlos con otra paleta: cada uno se dibuja en un lienzo aparte y se pega
@@ -347,7 +347,7 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
 - **En la sala no hay rincón de estar**: el **rato libre de Vos es en la cocina**, como el del equipo (`bossLounge`, `pickLounge` en `engine.ts`): entra, se hace un
   café y después pasa a otro lugar cualquiera (un sillón o una mesa, la consola, la heladera, las máquinas), con las
   mismas animaciones que los agentes (`kitchenFrame`). Quien va por un café mientras espera que se renueve su cupo, también va a la cafetera
-  de la cocina (`coffeeOf`); quien te hizo una consulta no: se queda en la sala de reuniones hasta que le respondés. Las carpetas de la orden y el informe quedan en el **archivador** (ver arriba). Los puestos arrancan en la cuarta
+  de la cocina (`coffeeOf`); quien te hizo una consulta no: se queda en la sala de reuniones hasta que le respondés. Las tablets de la orden y el informe quedan en el **archivador** (ver arriba). Los puestos arrancan en la cuarta
   baldosa (`X0`); la sala del equipo de siete mide 24 de ancho.
 - **Tu puerta** (por donde entra Vos) es una puerta de oficina moderna, dibujada con código en `drawWallItem`: de
   vidrio, corrediza, con marco fino de aluminio oscuro, un paño fijo al lado, la barra para abrirla y un lector de
@@ -365,7 +365,7 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   gabinetes blancos con la puerta de vidrio oscuro. Quien verifica o integra se para delante, de espaldas y con los
   pies quietos, y **toca los equipos** (aprieta algo arriba, revisa a media altura, se inclina a mirar uno de abajo): es
   la fila 16 de `persona.py`, que `drawAgentBody` usa mientras `isAtRack`; ahí no lleva nada en las manos (antes
-  «caminaba» en el lugar sosteniendo la carpeta). La **biblioteca** queda de adorno: un mueble bajo contra la pared
+  «caminaba» en el lugar sosteniendo la tablet). La **biblioteca** queda de adorno: un mueble bajo contra la pared
   izquierda, debajo de las pantallas.
 - **La aspiradora y el dron** (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`, `dock-limpieza` y `dron` en
   `oficina_clara.py`): una aspiradora robot blanca con su aro de luz azul y su pantallita con ojos, que barre los
@@ -384,7 +384,7 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
 Es propio de opensoma: los muebles y las personas se hacen en Blender con código (`art/blender/oficina_clara.py`,
 `persona.py` y, para el edificio, `edificio.py`, todos sobre las piezas base de `robot.py`) y se arman para el juego con
 `art/light.mjs` y `art/building.mjs`; no usa kits comprados ni arte de otros juegos. Lo que cambia con la sesión
-(tarjetas, gráficos, lo que muestran los monitores, luces, el rack, los tableros de las zonas, las carpetas) se dibuja
+(tarjetas, gráficos, lo que muestran los monitores, luces, el rack, los tableros de las zonas, las tablets) se dibuja
 con código encima. Si el arte no carga, la Oficina muestra la sala vacía (el piso y las paredes). Los
 [pedidos de arte](oficina/PEDIDOS-DE-ARTE.md) quedan como historia: son los de los robots de la primera Oficina.
 
