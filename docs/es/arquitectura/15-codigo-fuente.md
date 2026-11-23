@@ -244,6 +244,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `lib/project-panels.cjs` | Paneles en segundo plano para que el celular vea cualquier proyecto |
 | `lib/projects.cjs`, `lib/new-project.cjs` | Proyectos recientes; proyectos nuevos pedidos desde el celular |
 | `lib/run-watch.cjs` | Vigila las sesiones y decide qué avisar en el escritorio |
+| `lib/app-identity.cjs` | Cómo se presenta opensoma en los avisos de Windows cuando se abre desde el código: anota su nombre y su ícono para esta cuenta (sin eso los avisos decían «Electron»). Instalada no hace falta: lo deja el instalador |
 | `lib/board-watch.cjs` | Los avisos de los **pedidos entre oficinas** que no van por una sesión: otra oficina le pide algo a esta PC, o respondieron (o dejaron en espera) un pedido suelto. Recibe el tablero que `main.cjs` le pide al panel cada minuto (`watchBoard`) |
 | `lib/terminals.cjs` | Terminales (node-pty) para tomar el control de un paso |
 | `lib/dictation.cjs` | Dictado por voz |

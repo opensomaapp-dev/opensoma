@@ -243,6 +243,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `lib/project-panels.cjs` | Background panels so the phone sees any project |
 | `lib/projects.cjs`, `lib/new-project.cjs` | Recent projects; new projects requested from the phone |
 | `lib/run-watch.cjs` | Watches the sessions and decides what to notify on the desktop |
+| `lib/app-identity.cjs` | How opensoma shows up in Windows notifications when opened from the code: it registers its name and icon for this account (without it the notifications said "Electron"). Installed, it is not needed: the installer leaves it |
 | `lib/board-watch.cjs` | The notifications for **requests between offices** that do not go through a session: another office asks this PC for something, or a standalone request was answered (or put on hold). It receives the board `main.cjs` asks the panel for every minute (`watchBoard`) |
 | `lib/terminals.cjs` | Terminals (node-pty) to take control of a step |
 | `lib/dictation.cjs` | Voice dictation |
