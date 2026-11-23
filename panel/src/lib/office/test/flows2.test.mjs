@@ -197,7 +197,7 @@ test("F11: cada motivo de cambio de herramienta anima la plaquita; el rescate lo
   assert.equal(dev.toolFx.kind, "sesion");
   ev(w, { type: "tool_rescue", role: "dev", task: "T-1", next: "kiro" });
   assert.equal(dev.toolFx.kind, "rescate");
-  assert.equal(w.drone.carry, "chip");
+  assert.equal(w.drone, null, "la herramienta de respaldo no la trae un dron");
   ev(w, { type: "escalated", role: "dev", task: "T-1", from: "codex", to: "claude-code" });
   assert.equal(dev.toolFx.kind, "escalar");
   ev(w, { type: "role_changed", role: "dev", tool: "cursor", model: "gpt-5" });
@@ -292,13 +292,14 @@ test("F17: la entrega sale por la ventana; si no aplica lo dice; si vuelve con c
   assert.match(pub.bubble.text, /no aplica/);
   ev(w, { type: "handoff", task: null, from: "publicador", to: "dev", when: "changes_requested", text: "Faltan pruebas" });
   assert.equal(w.flight.out, false);
-  assert.equal(w.drone.carry, "back");
+  assert.equal(w.drone, null);
+  assert.match(actor(w, "dev").bubble.text, /Faltan pruebas/);
 });
 
-test("F4: el dron escanea el pedido en el pizarrón y aparece la ruta", () => {
+test("F4: el pizarrón dice que se decide quiénes intervienen y aparece la ruta (sin dron)", () => {
   const w = world();
   ev(w, { type: "dispatch_started", task: "T-7" });
-  assert.equal(w.drone.carry, null);
+  assert.equal(w.drone, null);
   assert.match(w.boardNote.text, /T-7/);
   ev(w, { type: "dispatch", task: "T-7", route: ["dev", "tester"], added: ["revisor"], reason: "cambio chico" });
   assert.equal(w.boardNote.text, "T-7: dev → tester (+revisor)");
@@ -501,44 +502,14 @@ test("tubos de luz: una consulta entre roles va siempre por la cápsula del tech
   assert.equal(w.tubes.length, 1);
 });
 
-test("robot de limpieza: al cerrarse una tarea quedan papelitos, los barre (chispas al pizarrón) y vuelve a su base", () => {
+test("al cerrarse una tarea no quedan papelitos ni sale una aspiradora: alcanza con la tarjeta en «Hechas»", () => {
   const w = world();
-  // Antes de nada, duerme en su base y el piso está limpio
-  assert.equal(cleanerOf(w).mode, "dock");
-  assert.equal(w.scraps?.length ?? 0, 0);
   applyEvent(w, { type: "close_task", task: "C-1", role: "documentador" });
   applyEvent(w, { type: "close_task_done", task: "C-1", role: "documentador" });
-  const n = w.scraps.length;
-  assert.ok(n >= 4, "quedaron papelitos");
-  // Sale de su base
-  tick(w, 50);
-  assert.equal(w.cleaner.mode, "go");
-  // Barre: cada papelito se va como una chispa
-  let sparks = 0;
-  for (let i = 0; i < 1200 && w.scraps.length; i++) {
-    tick(w, 50);
-    sparks = Math.max(sparks, w.sparks?.length ?? 0);
-  }
-  assert.equal(w.scraps.length, 0, "barrió todo");
-  assert.ok(sparks > 0, "salieron chispas");
-  // Festeja y vuelve a dormir a su base
-  for (let i = 0; i < 1200 && w.cleaner.mode !== "dock"; i++) tick(w, 50);
-  assert.equal(w.cleaner.mode, "dock");
-  assert.ok(Math.hypot(w.cleaner.x - dockOf(w).x, w.cleaner.y - dockOf(w).y) < 0.05);
-  assert.equal(w.sparks.length, 0);
-});
-
-test("robot de limpieza: lo que pasó antes de abrir no deja papelitos, y al reacomodar el piso queda limpio", () => {
-  const w = world();
-  applyEvent(w, { type: "close_task", task: "C-1", role: "documentador" }, { instant: true });
-  applyEvent(w, { type: "close_task_done", task: "C-1", role: "documentador" }, { instant: true });
+  for (let i = 0; i < 100; i++) tick(w, 50);
   assert.equal(w.scraps?.length ?? 0, 0);
-  applyEvent(w, { type: "close_task_done", task: "C-2", role: "documentador" });
-  assert.ok(w.scraps.length > 0);
-  tick(w, 500);
-  settle(w);
-  assert.equal(w.scraps.length, 0);
-  assert.equal(cleanerOf(w).mode, "dock");
+  assert.equal(w.sparks?.length ?? 0, 0);
+  assert.equal(cleanerOf(w).mode, "dock", "la aspiradora (que ya no se dibuja) no se mueve");
 });
 
 test("teletransportador: una copia en paralelo llega por ahí y camina a su puesto; al armar lo que ya pasó, ya está en su puesto", () => {

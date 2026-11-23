@@ -9,7 +9,7 @@
  * pantallas, luces, lo que muestran los monitores, las carpetas) siempre va con código encima. Mientras el arte carga
  * (o si no se pudo cargar) se ve la sala vacía: el piso y las paredes.
  */
-import { L, gameLocale, isAtRack, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
+import { L, gameLocale, isAtRack, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, TUBE_FADE_MS, ambientOf, codeMap, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
 import { bossRow, frameOf, myVos, type Art } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, portrait, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
@@ -800,8 +800,6 @@ export function roomBounds(world: OfficeWorld) {
     ...world.desks.map((d) => iso(d.seat.x, d.seat.y).y + 20),
     ...chargers.slice(0, Math.max(1, world.actors.length)).map((c) => iso(c.x, c.y).y + 12),
     ...furniture.map((f) => iso(f.box.x + f.box.w, f.box.y + f.box.h).y + 4),
-    // La base de la aspiradora, en el rincón de adelante: que entre entera
-    iso(dockOf(world).x, dockOf(world).y).y + 10,
     // Con la cocina (la oficina clara), hasta la punta de adelante del piso: ahí hay cosas para ver
     ...(world.kitchen ? [iso(gx, gy).y + 8] : []),
   ];
@@ -946,9 +944,6 @@ export function drawOffice(
     });
   // La onda en el piso del puesto que recibe una consulta o una devolución
   drawRipples(ctx, world);
-  // La base de la aspiradora y los papelitos de las tareas cerradas: también van pegados al piso
-  drawDock(ctx, world);
-  drawScraps(ctx, world);
 
   // Puestos, muebles y personas, de atrás hacia adelante
   type Item = { depth: number; draw: () => void };
@@ -1070,8 +1065,6 @@ export function drawOffice(
     const seated = !a.path.length && a.x === d.seat.x && a.y === d.seat.y;
     items.push({ depth: up(a.x, a.y) + a.x + a.y + 0.01, draw: () => drawAgent(ctx, world, a, t, seated, opts.selected === a.key) });
   }
-  const cleaner = cleanerOf(world);
-  items.push({ depth: cleaner.x + cleaner.y, draw: () => drawCleaner(ctx, world, t) });
   // El ascensor, en dos capas: la cabina detrás de quien viaja y, por delante, las hojas de la puerta, el marco y su
   // indicador. Solo con alguien adentro: quien está parado frente a la puerta va por delante de ella
   const portal = portalOf(world);
@@ -1081,12 +1074,9 @@ export function drawOffice(
   items.sort((a, b) => a.depth - b.depth);
   for (const it of items) it.draw();
 
-  drawDrone(ctx, world, t);
   drawFlight(ctx, world, t);
   drawTubes(ctx, world, t);
   drawLinks(ctx, world, t);
-  drawSucked(ctx, world);
-  drawSparks(ctx, world, t);
   for (const p of world.fx) {
     const q = iso(p.x, p.y);
     ctx.fillStyle = p.color;
@@ -2520,214 +2510,6 @@ const TUBE_LOW = 40;
  * cruza por el techo en arco y baja al de quien la recibe; la cápsula brillante lo recorre con una estela. El tubo
  * aparece solo durante el viaje (si quedaran todos dibujados, el techo sería una maraña).
  */
-// ── La aspiradora ────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** Su base, en el rincón de adelante. */
-function drawDock(ctx: Ctx, world: OfficeWorld) {
-  const p = iso(dockOf(world).x, dockOf(world).y);
-  lightPiece(ctx, LIGHT, "dock-limpieza", p.x, p.y);
-}
-
-/** Cuánto tarda en caer un fragmento, y cuánto dura el anillo que deja al tocar el piso. */
-const SHARD_FALL_MS = 520;
-const SHARD_LAND_MS = 240;
-
-/**
- * Un fragmento de datos: una plaquita chata con canto, girada (la vista es isométrica: se aplasta a la mitad), con su
- * resplandor en el piso, un borde claro y un destello cada tanto. (x, y) es su centro; `z`, a qué altura va.
- */
-function drawShard(ctx: Ctx, x: number, y: number, rot: number, color: string, t: number, z = 0, size = 1, alpha = 1) {
-  const seed = rot * 7.3;
-  ctx.save();
-  // La luz que tira al piso (más chica y tenue cuanto más alto va)
-  const near = 1 / (1 + z / 10);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = alpha * (0.2 + 0.07 * Math.sin(t / 600 + seed)) * near;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 0.5, 8 * size * near, 4 * size * near, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "source-over";
-  const face = (dy: number, draw: () => void) => {
-    ctx.save();
-    ctx.translate(x, y - z + dy);
-    ctx.scale(size, 0.5 * size);
-    ctx.rotate(rot);
-    draw();
-    ctx.restore();
-  };
-  ctx.globalAlpha = alpha;
-  // El canto: la misma plaquita un poco más abajo, oscurecida
-  face(1.5 * size, () => {
-    ctx.fillStyle = color;
-    ctx.fillRect(-3.5, -2.5, 7, 5);
-    ctx.fillStyle = "rgba(4, 8, 18, 0.6)";
-    ctx.fillRect(-3.5, -2.5, 7, 5);
-  });
-  face(0, () => {
-    ctx.fillStyle = color;
-    ctx.fillRect(-3.5, -2.5, 7, 5);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
-    ctx.fillRect(-3.5, -2.5, 7, 1);
-    ctx.fillStyle = "rgba(4, 8, 18, 0.35)";
-    ctx.fillRect(-2.2, 0.2, 3, 0.9);
-    ctx.fillRect(1.4, 0.2, 1, 0.9);
-  });
-  // El destello: una estrellita en una punta, un instante cada varios segundos
-  const g = (t / 1000 + seed) % 4.5;
-  if (g < 0.3) {
-    const k = Math.sin((g / 0.3) * Math.PI);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = alpha * k;
-    ctx.fillStyle = "#ffffff";
-    const sx = x + Math.cos(rot) * 2.5 * size;
-    const sy = y - z - 1 + Math.sin(rot) * 1.2 * size;
-    ctx.fillRect(sx - 2.5 * k, sy - 0.4, 5 * k, 0.8);
-    ctx.fillRect(sx - 0.4, sy - 2.5 * k, 0.8, 5 * k);
-  }
-  ctx.restore();
-}
-
-/**
- * Los fragmentos de datos que deja una tarea cerrada: caen girando (de a uno), quedan brillando en el piso y, cuando
- * la aspiradora los barre, van en espiral hacia ella achicándose (después sale la chispa al pizarrón: `drawSparks`).
- */
-function drawScraps(ctx: Ctx, world: OfficeWorld) {
-  const t = world.t;
-  for (const s of world.scraps ?? []) {
-    const p = iso(s.x, s.y);
-    // Cada uno cae un poco después que el anterior (el orden sale de su giro, que es fijo)
-    const age = s.born === undefined ? Infinity : t - s.born - (s.rot / Math.PI) * 260;
-    if (age < 0) continue;
-    const k = Math.min(1, age / SHARD_FALL_MS);
-    const up = (1 - k) * (1 - k);
-    drawShard(ctx, p.x, p.y, s.rot + up * 5, s.color, t, up * 30, 1, Math.min(1, k * 4));
-    // Al tocar el piso: un anillo que se abre
-    const land = (age - SHARD_FALL_MS) / SHARD_LAND_MS;
-    if (land >= 0 && land < 1) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.7 * (1 - land);
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, 4 + land * 8, 2 + land * 4, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-}
-
-/**
- * Los fragmentos que se está tragando la aspiradora: se levantan del piso y dan una vuelta y media alrededor de ella,
- * cada vez más cerca y más chicos, con su estela. Van por encima de todo: si no, la aspiradora los tapa.
- */
-function drawSucked(ctx: Ctx, world: OfficeWorld) {
-  const t = world.t;
-  for (const k of world.sparks ?? []) {
-    if (!k.from || t >= k.start) continue;
-    const q = Math.min(1, Math.max(0, 1 - (k.start - t) / SUCK_MS));
-    let dx = k.from.x - k.x;
-    let dy = k.from.y - k.y;
-    // El que estaba justo debajo de ella igual hace su vuelta
-    const d = Math.hypot(dx, dy);
-    if (d < 0.8) [dx, dy] = d < 0.01 ? [0.8, 0] : [(dx / d) * 0.8, (dy / d) * 0.8];
-    const at = (v: number) => {
-      const turn = v * Math.PI * 3;
-      const r = (1 - v) ** 1.3;
-      const p = iso(k.x + (dx * Math.cos(turn) - dy * Math.sin(turn)) * r, k.y + (dx * Math.sin(turn) + dy * Math.cos(turn)) * r);
-      return { x: p.x, y: p.y, z: Math.sin(Math.min(1, v * 1.4) * Math.PI * 0.5) * 9 + Math.sin(v * Math.PI) * 5 };
-    };
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = k.color;
-    for (let i = 6; i >= 1; i--) {
-      const g = at(Math.max(0, q - i * 0.035));
-      ctx.globalAlpha = 0.5 - i * 0.07;
-      ctx.beginPath();
-      ctx.arc(g.x, g.y - g.z, 1.5 - i * 0.15, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    const p = at(q);
-    drawShard(ctx, p.x, p.y, (k.rot ?? 0) + q * 9, k.color, t, p.z, 1 - q * 0.6, 1);
-  }
-}
-
-/**
- * La aspiradora: despierta (sus cepillos giran mientras anda o barre), dormida en su base (con sus «z») o contenta
- * cuando termina. El dibujo mira abajo a la izquierda; hacia la derecha, espejado.
- */
-function drawCleaner(ctx: Ctx, world: OfficeWorld, t: number) {
-  const light = LIGHT;
-  if (!light) return;
-  const c = cleanerOf(world);
-  const p = iso(c.x, c.y);
-  const moving = c.path.length > 0;
-  const sx = c.dir.x - c.dir.y;
-  // Barriendo, va y viene un poquito; contenta, salta
-  const dx = !moving && c.mode === "sweep" ? Math.sin(t / 70) * 0.8 : 0;
-  const dy = !moving && c.mode === "happy" ? -Math.abs(Math.sin(t / 160)) * 3 : 0;
-  const busy = moving || c.mode === "sweep";
-  const name = c.mode === "happy" ? "aspiradora-feliz" : c.mode === "dock" ? "aspiradora-dormida" : busy && Math.floor(t / 110) % 2 ? "aspiradora-2" : "aspiradora";
-  const x = p.x + dx;
-  const y = p.y + dy - (c.mode === "dock" ? 1 : 0);
-  softShadow(ctx, p.x, p.y + 1, 8, 4, 0.14);
-  // (anda hacia donde va)
-  lightPiece(ctx, light, name, x, y, moving ? sx > 0 : c.mode === "sweep" && Math.floor(t / 520) % 2 === 1);
-  if (c.mode === "dock") {
-    ctx.save();
-    ctx.fillStyle = "#6f86b8";
-    ctx.font = "600 5px ui-sans-serif, system-ui, sans-serif";
-    const k = (t / 1600) % 1;
-    ctx.globalAlpha = 1 - k;
-    ctx.fillText("z", x + 6 + k * 3, y - 8 - k * 7);
-    ctx.restore();
-  }
-}
-
-/** Las chispas de lo barrido: vuelan en arco del piso a la columna «Hechas» del pizarrón y se apagan con un destello. */
-function drawSparks(ctx: Ctx, world: OfficeWorld, t: number) {
-  if (!world.sparks?.length) return;
-  const board = world.room.wall.find((w) => w.kind === "board");
-  if (!board) return;
-  // La columna «Hechas» (la tercera de cuatro, ver `drawBoard`), a media altura del pizarrón
-  const box = itemBox(board);
-  const u = box.w * (0.06 + 0.22 * 2.5);
-  const end = { x: box.bx + u, y: box.by - box.h + box.dir * u + box.h * 0.5 };
-  ctx.save();
-  for (const k of world.sparks) {
-    // Todavía lo está tragando la aspiradora (lo dibuja `drawScraps`)
-    if (t < k.start) continue;
-    const q = Math.min(1, (t - k.start) / SPARK_MS);
-    const from = iso(k.x, k.y);
-    const at = (v: number) => {
-      const e = v * v * (3 - 2 * v);
-      return { x: from.x + (end.x - from.x) * e, y: from.y + (end.y - from.y) * e - Math.sin(v * Math.PI) * 40 };
-    };
-    if (q >= 0.92) {
-      // El destello al llegar
-      const r = 2 + (q - 0.92) * 60;
-      ctx.globalAlpha = Math.max(0, 1 - (q - 0.92) / 0.08);
-      ctx.strokeStyle = "#8be0a4";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(end.x, end.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      continue;
-    }
-    for (let i = 4; i >= 0; i--) {
-      const s = at(Math.max(0, q - i * 0.03));
-      ctx.globalAlpha = i === 0 ? 1 : 0.5 - i * 0.1;
-      ctx.fillStyle = i === 0 ? "#ffffff" : k.color;
-      ctx.shadowColor = "#8be0a4";
-      ctx.shadowBlur = i === 0 ? 6 : 0;
-      ctx.fillRect(s.x - 1, s.y - 1, i === 0 ? 2.4 : 2, i === 0 ? 2.4 : 2);
-    }
-  }
-  ctx.restore();
-}
-
 function drawTubes(ctx: Ctx, world: OfficeWorld, t: number) {
   for (const c of world.tubes ?? []) {
     const a = world.desks[c.from];
@@ -3304,55 +3086,6 @@ function drawFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) 
   ctx.restore();
 }
 
-/** El dron de la oficina: da vueltas por arriba y, mientras corre una verificación, se queda sobre el rack. */
-function drawDrone(ctx: Ctx, world: OfficeWorld, t: number) {
-  const light = LIGHT;
-  if (!light) return;
-  const { gx, gy, rack } = world.room;
-  const busy = world.rack.state === "busy";
-  const trip = world.drone;
-  let at = busy ? { x: rack.x + Math.cos(t / 500) * 0.6, y: rack.y + Math.sin(t / 500) * 0.6 } : { x: gx / 2 + Math.cos(t / 2600) * (gx / 4), y: gy / 2 + Math.sin(t / 1300) * (gy / 5) };
-  let z = (busy ? 70 : 90) + Math.sin(t / 250) * 2;
-  // La verificación final: una vuelta grande por toda la oficina y termina sobre el rack (F12)
-  if (world.lap !== null) {
-    const k = Math.min(1, (t - world.lap) / 9000);
-    const ang = k * Math.PI * 2;
-    const r = 1 - Math.max(0, k - 0.8) / 0.2;
-    at = { x: rack.x + (gx / 2 - rack.x) * r + Math.cos(ang) * (gx / 3) * r, y: rack.y + (gy / 2 - rack.y) * r + Math.sin(ang) * (gy / 3) * r };
-    z = 85 - 15 * k;
-  }
-  // De viaje: va del rack al puesto con la carpeta colgando y baja al llegar
-  if (trip) {
-    const k = Math.min(1, (t - trip.start) / trip.ms);
-    const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-    at = { x: trip.from.x + (trip.to.x - trip.from.x) * e, y: trip.from.y + (trip.to.y - trip.from.y) * e };
-    z = 80 - 40 * e + Math.sin(t / 250) * 2;
-  }
-  const p = iso(at.x, at.y);
-  if (trip) {
-    ctx.strokeStyle = "rgba(90, 110, 150, 0.7)";
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - z);
-    ctx.lineTo(p.x, p.y - z + 9);
-    ctx.stroke();
-    if (trip.carry) drawFolder(ctx, p.x, p.y - z + 16, trip.carry, t);
-    else {
-      // Sin carpeta: va a escanear (un haz de luz hacia abajo)
-      ctx.fillStyle = "rgba(47, 111, 237, 0.16)";
-      ctx.beginPath();
-      ctx.moveTo(p.x - 2, p.y - z + 2);
-      ctx.lineTo(p.x + 2, p.y - z + 2);
-      ctx.lineTo(p.x + 9, p.y - z + 40);
-      ctx.lineTo(p.x - 9, p.y - z + 40);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-  // De cuatro hélices, con su sombra en el piso (más chica cuanto más alto vuela)
-  softShadow(ctx, p.x, p.y, 7 - z / 40, 3.5 - z / 80, 0.16);
-  lightPiece(ctx, light, "dron", p.x, p.y - z);
-}
 
 // ── Textos (a la resolución del lienzo) ─────────────────────────────────────────────────────────────────────────
 

@@ -4,7 +4,7 @@ La Oficina es parte de opensoma: el equipo de una sesión dibujado como una ofic
 cada agente es una persona. Cada rol está en su escritorio, se pasan la carpeta de la tarea, levantan la mano cuando
 tienen una consulta para la persona y, cuando piden aprobación, esperan sentados en la sala de reuniones con lo hecho
 (con Vos junto a la pantalla; `openGate` les da un asiento con `room`, y si no queda lugar esperan en la puerta). También se ven el cambio de
-herramienta (el agente se va en el ascensor y vuelve), el rack y el dron de la verificación, las pantallas de consumo,
+herramienta (el agente se va en el ascensor y vuelve), el rack de la verificación, las pantallas de consumo,
 avance y calidad, el pizarrón con una tarjeta por tarea, la cocina donde descansa el equipo y el festejo al terminar. La sala crece con el equipo y, con un equipo grande, se
 arma por zonas con una cámara que sigue la acción. La disposición se decide **al arrancar la sesión**, con el equipo, y no cambia después (`OfficeWorld.layout`): si en el medio aparecen copias en paralelo, la sala sigue igual —mismas columnas, mismo ancho, pizarrón y puerta en su lugar— y el puesto nuevo va en el lugar que sigue (antes, al pasar de 12 puestos, la oficina entera se rearmaba por zonas delante de quien la miraba).
 
@@ -367,12 +367,12 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   la fila 16 de `persona.py`, que `drawAgentBody` usa mientras `isAtRack`; ahí no lleva nada en las manos (antes
   «caminaba» en el lugar sosteniendo la tablet). La **biblioteca** queda de adorno: un mueble bajo contra la pared
   izquierda, debajo de las pantallas.
-- **La aspiradora y el dron** (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`, `dock-limpieza` y `dron` en
-  `oficina_clara.py`): una aspiradora robot blanca con su aro de luz azul y su pantallita con ojos, que barre los
-  papelitos de las tareas cerradas (sus cepillos giran mientras anda o barre, duerme en su base con sus «z» y se pone
-  contenta al terminar), y un dron de cuatro hélices, blanco con detalles azules, que da vueltas por arriba de la sala
-  y se queda sobre el rack mientras corre una verificación (`drawCleaner`, `drawDock`, `drawDrone`). Son lo único
-  robótico que queda en la sala.
+- **Sin aspiradora, sin dron y sin papelitos.** Había una aspiradora robot que barría los papelitos que quedaban en
+  el piso al cerrarse una tarea, y un dron que daba vueltas por arriba, se quedaba sobre el rack en la verificación y
+  llevaba las devoluciones del rack a los puestos. Se sacaron: eran demasiadas cosas moviéndose, y alcanza con que el
+  agente mueva su tarjeta en el pizarrón. Lo que traía el dron le llega directo al puesto, con su globito (`droneTo`,
+  `flyTo`). Las piezas siguen en el arte (`aspiradora*`, `dock-limpieza`, `dron` en `oficina_clara.py`) pero no se
+  dibujan; el motor todavía lleva el estado de la aspiradora (`cleaner`, `scraps`), que queda quieto.
 - **La cámara**: la oficina se puede acercar, alejar y mover siempre, no solo con un equipo grande (`cam.free` en
   `camera.ts`, que la pantalla enciende siempre). Arranca mostrando la sala entera, con la cocina hasta la punta de
   adelante, y queda donde la lleva quien mira; tiene el mismo minimapa y los mismos botones.

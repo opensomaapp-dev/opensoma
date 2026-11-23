@@ -4,7 +4,7 @@ The Office is part of opensoma: a session's team drawn as a daytime office, in i
 person. Each role is at its desk, they pass the task's tablet, raise their hand when they have a question for the
 person and, when they ask for approval, wait seated in the meeting room with the work done (with Vos by the screen;
 `openGate` gives them a seat with `room`, and if there is no room left they wait at the door). You also see the tool change (the agent leaves in the elevator
-and comes back), the rack and the verification's drone, the usage, progress and quality screens, the whiteboard with
+and comes back), the verification rack, the usage, progress and quality screens, the whiteboard with
 one card per task, the kitchen where the team rests and the celebration at the end. The room grows with the team and, with a large team, it is laid out by
 zones with a camera that follows the action. The layout is decided **when the session starts**, from the team, and does not change afterwards (`OfficeWorld.layout`): if parallel copies show up in the middle, the room stays the same — same columns, same width, board and door in place — and the new workstation takes the next spot (before, past 12 workstations the whole office was rebuilt by zones in front of whoever was watching).
 
@@ -375,12 +375,13 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   unit): row 16 of `persona.py`, which `drawAgentBody` uses while `isAtRack`; there they hold nothing (they used to
   "walk" in place holding the tablet). The **bookshelf** stays as decoration: a low unit against the left wall, under the
   screens.
-- **The vacuum and the drone** (`aspiradora`, `aspiradora-2`, `-dormida`, `-feliz`, `dock-limpieza` and `dron` in
-  `oficina_clara.py`): a white robot vacuum with its blue light ring and a little screen with eyes, which sweeps up
-  the scraps of closed tasks (its brushes spin while it moves or sweeps, it sleeps on its dock with its "z" and gets
-  happy when done), and a four-rotor drone, white with blue details, which circles above the room and hovers over the
-  rack while a verification runs (`drawCleaner`, `drawDock`, `drawDrone`). They are the only robotic things left in
-  the room.
+- **No vacuum, no drone and no bits of paper.** There used to be a robot vacuum sweeping up the bits of paper left on
+  the floor when a task closed, and a drone circling above, hovering over the rack during verification and carrying
+  send-backs from the rack to the workstations. They were removed: too many things moving, and it is enough for the
+  agent to move its card on the whiteboard. What the drone used to bring now reaches the workstation directly, with its
+  bubble (`droneTo`, `flyTo`). The pieces are still in the art (`aspiradora*`, `dock-limpieza`, `dron` in
+  `oficina_clara.py`) but are not drawn; the engine still carries the vacuum's state (`cleaner`, `scraps`), which stays
+  still.
 - **The camera**: the office can always be zoomed and moved, not only with a large team (`cam.free` in `camera.ts`,
   which the screen always turns on). It starts showing the whole room, with the kitchen up to the front tip, and stays
   where the viewer takes it; it has the same minimap and the same buttons.

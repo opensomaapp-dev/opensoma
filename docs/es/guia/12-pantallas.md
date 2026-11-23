@@ -103,7 +103,7 @@ pantalla, con los controles en una barra arriba.
   devolución) y las barritas de la voz de quien habla. Dura mientras sigue pendiente; al resolverse queda verde un
   momento y vuelve lo de siempre.
 - Sobre el puesto aparece una **plaquita con la herramienta** solo cuando cambia o tiene un problema, y gira con un
-  efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató el dron, se escaló
+  efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató otra herramienta, se escaló
   a una más capaz o la cambiaste vos (si todas se quedan sin cupo, el agente se duerme en su puesto con un reloj hasta
   la renovación).
 - Lo que dice cada agente aparece en un **globito de diálogo**, como en un juego: un cuadro pixelado con el color de lo
@@ -117,15 +117,10 @@ pantalla, con los controles en una barra arriba.
 - Quien la empieza saca la **tablet** de la tarea del archivador, va al **pizarrón**, toca su tarjeta (recién ahí
   pasa a «En curso») y vuelve a su puesto con la tablet; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la tablet.
 - Una **devolución** es una tablet **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
-  la corrige (si la devuelve la verificación, la trae el dron desde el rack).
+  la corrige (si la devuelve la verificación, le llega directo al puesto).
 - Al terminar, el último que la tuvo lleva la tablet **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
   trabada queda en rojo con el motivo, y una salteada en gris. Las tarjetas muestran ↺ con las veces que se devolvieron
   y ✓ si la verificación pasó.
-- Cuando una tarea llega a «Hechas» quedan papelitos en el piso delante de su puesto y una **aspiradora robot** sale
-  de su base (contra la pared derecha, más adelante que la sala de reuniones, donde duerme), los barre (cada uno vuela como una chispa a la columna
-  «Hechas» del pizarrón), salta contenta y vuelve a dormir.
-- Esos papelitos son **fragmentos de datos**: plaquitas de colores que caen girando, quedan brillando en el piso y,
-  cuando la aspiradora las barre, dan una vuelta en espiral hacia ella antes de salir como chispa al pizarrón.
 - **Vos** está siempre en la oficina: entra una vez y se queda. Sin nada para vos, pasa el rato en la cocina (un café,
   un sillón, la consola). Cuando una tarjeta llega a «Trabadas» va al pizarrón y la lee un ratito (un globito con
   renglones que se cargan, como si leyera); con una «Hecha» ya no va.
@@ -178,9 +173,8 @@ pantalla, con los controles en una barra arriba.
   - **tareas**: el avance y lo que consumió cada una;
   - **calidad**: pruebas que pasaron y fallaron, pasos con error y retrabajo.
 - El **rack** (dos gabinetes blancos de servidores con la puerta de vidrio oscuro y leds que titilan: verdes en reposo, ámbar y cian con una luz que los
-  barre mientras corre la verificación, todos verdes si pasó y rojos si falló) y el **dron** de cuatro hélices, que da vueltas por arriba
-  de la sala y se queda sobre el rack mientras corre la verificación. La **verificación y la integración** se hacen en
-  el rack (la final, con una vuelta del dron).
+  barre mientras corre la verificación, todos verdes si pasó y rojos si falló). La **verificación y la integración** se
+  hacen en el rack.
 - La **cocina**, adelante, donde descansan los agentes sin trabajo (ver «La oficina y su equipo», más abajo).
 - Por la **ventana** se ve la ciudad a la hora de tu PC: amanece, es de día (con sol y nubes), atardece y anochece
   (con luna y estrellas); las ventanitas de los edificios se van prendiendo al caer el sol.

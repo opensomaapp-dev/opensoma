@@ -81,8 +81,8 @@ test("F5: una rama con conflictos llega con el dron y las pantallas los muestran
   ev(w, { type: "branch_integrated", task: id, ref: "origin/feature-x", conflicts: ["a.ts", "b.ts"] });
   const dev = actor(w, "dev");
   assert.equal(dev.phase, "conflicto");
-  assert.equal(w.drone?.carry, "branch");
-  until(w, () => w.drone === null);
+  // Le llega directo (ya no lo trae un dron)
+  assert.equal(w.drone, null);
   assert.match(dev.bubble.text, /2 conflicto/);
   // Sigue mostrando los conflictos hasta que termina su paso
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: id });
@@ -144,9 +144,7 @@ test("F8: si devuelve la verificación (que no es un robot), lo trae el dron des
   const before = w.actors.length;
   ev(w, { type: "handoff", task: id, from: "verificación", to: "dev", when: "tests_fallan", attempt: 1, text: "3 pruebas fallan" });
   assert.equal(w.actors.length, before, "no aparece un robot «verificación»");
-  assert.equal(w.drone.carry, "back");
-  assert.deepEqual(w.drone.from, w.room.rack);
-  until(w, () => w.drone === null);
+  assert.equal(w.drone, null, "ya no hay dron: le llega directo");
   assert.match(actor(w, "dev").bubble.text, /3 pruebas fallan/);
 });
 

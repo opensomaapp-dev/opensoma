@@ -108,7 +108,7 @@ with the controls in a bar at the top.
   question or a return) and the voice bars of whoever is speaking. It lasts while it is pending; once resolved it
   turns green for a moment and the usual content comes back.
 - A **small plate with the tool** appears over the workstation only when it changes or has a problem, and it spins with
-  a different effect if it ran out of quota, failed, had no session, hung, opened consoles, was rescued by the drone,
+  a different effect if it ran out of quota, failed, had no session, hung, opened consoles, was rescued by another tool,
   was escalated to a more capable one or you changed it (if all of them run out of quota, the agent falls asleep at its
   workstation with a clock until the renewal).
 - Each agent's words appear in a **dialogue bubble**, like in a game: a pixelated box with the color of what is going on
@@ -123,15 +123,10 @@ with the controls in a bar at the top.
   card (only then it moves to «En curso», In progress) and goes back to its workstation with the tablet. When another role follows (from whoever does it to whoever tests
   or reviews it), it takes the tablet to it.
 - A **send-back** is an **orange** tablet with the reason in the bubble and the sign «Vuelta N» (Round N) over the
-  workstation of whoever fixes it (if the verification sends it back, the drone brings it from the rack).
+  workstation of whoever fixes it (if the verification sends it back, it reaches the workstation directly).
 - When it finishes, the last one that had it takes the **green** tablet to the whiteboard and the card moves to «Hechas»
   (Done). A stuck task stays red with the reason, and a skipped one gray. The cards show ↺ with how many times they were
   sent back and ✓ if the verification passed.
-- When a task reaches «Hechas», bits of paper stay on the floor in front of its workstation and a **robot vacuum**
-  comes out of its base (against the right wall, further forward than the meeting room, where it sleeps), sweeps them
-  (each one flies like a spark to the whiteboard's «Hechas» column), jumps happily and goes back to sleep.
-- Those bits of paper are **data fragments**: small colored plates that fall spinning, stay glowing on the floor
-  and, when the vacuum sweeps them, spiral toward it before leaving as a spark to the whiteboard.
 - **Vos** (You) is always in the office: it comes in once and stays. With nothing for you, it hangs out in the kitchen
   (a coffee, a sofa, the console). When a card reaches «Trabadas» (Stuck) it goes to the whiteboard and reads it for a
   moment (a bubble with lines that load, as if reading); with a «Hecha» (Done) one it no longer goes.
@@ -182,9 +177,8 @@ with the controls in a bar at the top.
   - **tareas** (tasks): the progress and what each one consumed;
   - **calidad** (quality): tests that passed and failed, steps with errors and rework.
 - The **rack** (two white server cabinets with a dark glass door and blinking LEDs: green at rest, amber and cyan with a
-  light sweeping them while the verification runs, all green if it passed and red if it failed) and the four-rotor
-  **drone**, which circles above the room and hovers over the rack while the verification runs. The **verification and
-  the integration** are done in the rack (the final one, with a round of the drone).
+  light sweeping them while the verification runs, all green if it passed and red if it failed). The **verification
+  and the integration** are done in the rack.
 - The **kitchen**, at the front, where agents without work rest (see «The office and its team», below).
 - Through the **window** you see the city at your PC's time: sunrise, day (with sun and clouds), sunset and night
   (with moon and stars); the buildings' little windows light up as the sun goes down.

@@ -1505,12 +1505,10 @@ const READ_MS = 4000;
  */
 function cardSettled(world: OfficeWorld, task: string, status: "done" | "blocked") {
   glowCard(world, task, status);
-  // Tarea cerrada: quedan papelitos en el piso y sale el robot de limpieza. Vos ya no va al pizarrón por cada tarea
-  // hecha (cruzaba la oficina una vez por tarjeta); a una trabada sí: esa necesita que la miren
-  if (status === "done") {
-    litter(world, task);
-    return;
-  }
+  // Tarea cerrada: alcanza con que su tarjeta pase a «Hechas» (antes quedaban papelitos en el piso y salía una
+  // aspiradora a barrerlos: era demasiado). Vos no va al pizarrón por cada tarea hecha; a una trabada sí: esa
+  // necesita que la miren
+  if (status === "done") return;
   const b = world.boss;
   // Tomaste el control de un paso: Vos está en ese puesto, no se levanta
   if (b.at) return;
@@ -1686,10 +1684,12 @@ function blockTask(world: OfficeWorld, task: string, reason: string | null) {
   say(world, a, reason ? L`Trabada: ${reason}` : L`${task} quedó trabada`, "bad", 7000);
 }
 
-/** El dron lleva un cubo desde el rack hasta el puesto de un robot (devoluciones de la verificación o la integración). */
+/**
+ * Lo que manda la verificación o la integración a un robot (una devolución, una rama con conflictos): le llega
+ * directo, con su globito. Antes lo llevaba un dron desde el rack; se sacó (era una cosa más moviéndose por la sala).
+ */
 function droneTo(world: OfficeWorld, to: Actor, carry: CarryKind, text: string) {
-  const seat = world.desks[to.desk].seat;
-  world.drone = { from: { ...world.room.rack }, to: { x: seat.x + 0.6, y: seat.y - 0.4 }, start: world.t, ms: 2600, carry, give: to.key, text };
+  say(world, to, text, carry === "back" ? "warn" : "info", 4000);
 }
 
 function log(world: OfficeWorld, ev: OfficeEvent, text: string, tone: Tone = "info", role: string | null = null) {
@@ -3186,9 +3186,8 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       break;
     }
     case "dispatch_started": {
-      // F4: el dron va al pizarrón a «escanear» el pedido
+      // F4: el pizarrón dice que se está decidiendo quiénes intervienen
       if (!instant) {
-        world.drone = { from: { ...world.room.rack }, to: { x: world.room.board.x, y: world.room.board.y - 0.3 }, start: world.t, ms: 2200, carry: null, give: null, text: "" };
         world.boardNote = { text: L`${task ?? L`El pedido`}: ¿quiénes intervienen?`, until: world.t + 8000 };
       }
       log(world, ev, L`Se decide quiénes intervienen en ${task ?? L`el pedido`}`, "info");
@@ -3315,10 +3314,10 @@ function postCard(world: OfficeWorld, task: string, instant = false) {
   if (!poster.plan.length) go(poster, { kind: "home" });
 }
 
-/** Un vuelo del dron desde `from` hasta el puesto de un robot, con un cubo. */
+/** Lo que le llega a un robot desde afuera de la sala (una herramienta de respaldo, una devolución): directo, con su globito. */
 function flyTo(world: OfficeWorld, from: Pt, to: Actor, carry: CarryKind, text: string) {
-  const p = homePoint(world, to);
-  world.drone = { from: { ...from }, to: { x: p.x + 0.6, y: p.y - 0.4 }, start: world.t, ms: 3000, carry, give: to.key, text };
+  void from;
+  say(world, to, text, carry === "back" ? "warn" : "info", 4000);
 }
 
 /**
@@ -3731,8 +3730,6 @@ export const SPARK_MS = 1100;
 export const SUCK_MS = 520;
 /** Hasta dónde llega barriendo sin moverse (en baldosas). */
 const SWEEP_REACH = 1.3;
-const SCRAPS_MAX = 48;
-const SCRAP_COLORS = ["#7cf3ff", "#f6d365", "#b48cff", "#8be0a4", "#ff9fc0"];
 
 /**
  * Dónde está su base: a la derecha de la mesa holográfica, que siempre entra en la pantalla (en el rincón de adelante
@@ -3757,28 +3754,6 @@ function seed(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
-}
-
-/** Deja unos papelitos al lado del puesto donde se hizo la tarea (o frente al pizarrón, si no se sabe). */
-function litter(world: OfficeWorld, task: string) {
-  const a = holderOf(world, task) ?? world.actors.find((x) => x.task === task) ?? null;
-  const at = a ? world.desks[a.desk].seat : world.room.board;
-  // Delante del puesto, sin llegar a la fila de atrás
-  const center = a ? { x: at.x + 0.1, y: at.y + 0.4 } : { x: at.x, y: at.y + 1.2 };
-  let h = seed(task);
-  const rnd = () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
-    return (h % 1000) / 1000;
-  };
-  const scraps = (world.scraps ??= []);
-  const n = 4 + Math.floor(rnd() * 3);
-  for (let i = 0; i < n; i++) {
-    const x = Math.min(world.room.gx - 0.4, Math.max(0.4, center.x + (rnd() - 0.5) * 2));
-    const y = Math.min(world.room.gy - 0.4, Math.max(0.4, center.y + (rnd() - 0.5) * 0.9));
-    scraps.push({ x, y, rot: rnd() * Math.PI, color: SCRAP_COLORS[Math.floor(rnd() * SCRAP_COLORS.length)], task, ...(instantNow ? {} : { born: world.t }) });
-  }
-  // Pocos: si se juntan muchos (tareas que cierran todas juntas), los más viejos ya se dan por barridos
-  if (scraps.length > SCRAPS_MAX) scraps.splice(0, scraps.length - SCRAPS_MAX);
 }
 
 /** El papelito más cercano a `p`. */
