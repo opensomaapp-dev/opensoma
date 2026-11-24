@@ -213,8 +213,10 @@ switches to that PC and opens the session.
 - **Add another PC:** on Inicio, at the top, are your PCs, one card each; next to them, **Vincular otra PC** (Link
   another PC; or **Más → Vincular otra PC**). Scan the QR from **Vincular celular…** (opensoma's home screen) of the other machine, or choose it
   with your account. The ones you already had stay linked. **Cancelar** (Cancel) goes back without changing anything.
-- **Switch from one PC to another:** on Inicio (or in Sesiones), tap the PC's card: one tap switches. Each card shows
-  the project it has open and, with a green or red dot, whether it is connected. (**Más → Cambiar de PC**, Switch PC,
+- **Switch from one PC to another:** on Inicio (or in Sesiones), tap the PC's card: one tap switches. Each card looks
+  like in the PC's **Pisos**: its team (what it does, e.g. "Backend Java"), below it the PC's name (so two PCs with the
+  same team can be told apart) and the project it has open; with a green or red dot, whether it is connected, and if
+  the project is on several PCs, each office's color dot, the same as in Pisos. (**Más → Cambiar de PC**, Switch PC,
   opens the full list, which also says **Conectada**, Connected, or **opensoma cerrado**, opensoma closed.) The app remembers which
   project you were looking at on each PC.
 - **Unlink just one:** in that same list, the PC's **✕**. In **Más → Desvincular** (Unlink) you unlink the one you are
