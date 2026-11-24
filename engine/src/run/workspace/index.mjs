@@ -9,6 +9,7 @@ import {
   diffAgainst,
   ensureWorktree,
   freshRemoteBase,
+  fetchCommit,
   git,
   headSha,
   mergeBranch,
@@ -83,6 +84,11 @@ function gitWorkspace(projectRoot) {
     startBranch: (name) => void git(projectRoot, ["checkout", "-q", "-b", name]),
     /** Lo último de la rama principal del repositorio remoto (null si no hay remoto). */
     freshBase: () => freshRemoteBase(projectRoot),
+    /**
+     * Baja del remoto lo que haga falta para tener un commit (la rama que prestó otra oficina): true si quedó. Sin
+     * terminal y con tope de tiempo, como `freshBase`.
+     */
+    fetchCommit: (sha) => fetchCommit(projectRoot, sha),
     /**
      * La rama de la corrida, partiendo de otra referencia (lo último del remoto). Lo que haya sin guardar en la carpeta
      * viaja con el cambio de rama; si choca con lo que trae esa referencia, git no cambia nada y avisa.
@@ -232,6 +238,7 @@ function folderWorkspace(projectRoot) {
     currentRef: () => null,
     startBranch: () => {},
     freshBase: () => null,
+    fetchCommit: () => false,
     startBranchFrom: () => {},
     ensureOn: () => {},
     head: () => versions.head(projectRoot) ?? versions.save(projectRoot, "inicio").id,

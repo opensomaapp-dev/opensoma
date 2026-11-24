@@ -25,6 +25,7 @@ opensoma there is the [installation guide](../guide/README.md); this is for whoe
 | 18 | [One project, several offices](18-multi-office-proposal.md) | **Implemented.** Several PCs with opensoma working on the same project: session relay, shared board, fronts and director, integration, organization and permissions, end-to-end encryption, costs; and what is still to be tested with real PCs |
 | 19 | [Meet: calls between offices](19-meet-calls.md) | How the offices talk (PC to PC, and the phone to its PC): the direct line through the bridge, the messages and their closed list, voice messages, the You that answers alone, what is used, drawings and where the code is |
 | 20 | [Backlog, sprints and retro](20-backlog-sprints-retro.md) | How work is organized across several offices: the project backlog, the sprints that come out of the dependencies, closing the sprint (joining what is finished and unlocking what comes next), the automatic retro with its actions, and the `scrum` pack (Product Owner, analyst, Scrum Master) |
+| 21 | [Help between offices](21-help-between-offices.md) | When an office finished its own work, it helps the ones still working (*swarming*): an item's session lends it internal tasks, the free PC does them with its team (automatic or manual) and the owner merges and reviews them |
 
 > The source code, its comments and the app's interface are in Spanish (rioplatense). These documents quote code
 > identifiers, data names and on-screen labels exactly as they are, with an English gloss where it helps.

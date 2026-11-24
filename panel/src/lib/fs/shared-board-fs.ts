@@ -4,6 +4,7 @@ import path from "node:path";
 import { ApiError } from "@/lib/api/client";
 import { cachedEngineCall, engineCall, forgetEngineCache } from "@/lib/engine-worker";
 import { getProjectRoot } from "@/lib/fs/packs-fs";
+import { tr } from "@/i18n/text";
 import type { Who } from "@/lib/who";
 
 /**
@@ -203,6 +204,27 @@ export type ClosedSprint = {
 };
 /** Los sprints del proyecto: el que está en curso, los objetivos de los que vienen y los cerrados */
 export type SprintsView = { current: number; goal: string | null; goals: Record<string, string>; closable: number; history: ClosedSprint[] };
+/**
+ * La ayuda entre oficinas (`run/help.mjs` del motor): una tarea interna que la sesión de un ítem le prestó a otra PC.
+ * `open`: nadie la tomó · `doing`: la hace otra PC · `done`: la terminó y la junta la dueña · `failed`: no pudo (la hace
+ * la dueña) · `merged`: ya se juntó · `cancelled`: la dueña la recuperó.
+ */
+export type BoardHelp = {
+  id: string;
+  item: string;
+  task: string;
+  title: string;
+  role: string | null;
+  team: string | null;
+  status: "open" | "doing" | "done" | "failed" | "merged" | "cancelled";
+  owner: SharedPerson & { run: string | null };
+  helper: (SharedPerson & { run: string | null; at: string | null }) | null;
+  result: { branch: string | null; sha: string | null; note: string | null } | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+/** Cómo ayuda esta PC: si está prendida y con qué equipo (automático o el que eligió la persona) */
+export type HelpConfig = { on: boolean; mode: "auto" | "manual"; team: string | null };
 export type SharedBoard = {
   tasks: SharedTask[];
   /** Los sprints (un opensoma anterior no los manda) */
@@ -228,6 +250,12 @@ export type SharedBoard = {
   shared: boolean;
   /** El nombre de esta PC en el tablero (para saber cuáles tareas son suyas) */
   floor: string;
+  /** La ayuda entre oficinas: las tareas prestadas, las PCs que se ofrecen para ayudar (un opensoma anterior no las manda) */
+  helps?: BoardHelp[];
+  helpers?: Record<string, { idle: boolean; team: string | null; at: string | null }>;
+  /** Cómo ayuda esta PC, y lo que la persona tiene que resolver para que pueda ayudar (null: nada) */
+  help?: HelpConfig;
+  helpNeeds?: string | null;
 };
 
 const READ_MS = 8_000;
@@ -243,10 +271,13 @@ export async function getSharedBoard(who: Who, { fresh = false }: { fresh?: bool
   const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
   const floor = floorOf(who);
   if (board.shared) catchUpLooseRuns();
+  // La ayuda entre oficinas: esta PC se ofrece si está libre y toma lo que le prestan (si la persona la prendió)
+  const help = readHelpConfig();
+  if (board.shared && (help.on || board.helpers?.[floor])) helpAlone({ account: who.account, floor });
   deliverToSessions(board.requests ?? [], floor);
   const autoAnswer = autoAnswerOn();
   if (autoAnswer) answerAlone(board.requests ?? [], { account: who.account, floor });
-  return { ...board, floor, autoAnswer };
+  return { ...board, floor, autoAnswer, help, helpNeeds: help.on ? (helpState.get(getProjectRoot())?.needs ?? null) : null };
 }
 
 /** Cuándo se revisó, por proyecto, si quedaron sesiones sin ítem cuyo gasto no se sumó al tablero. */
@@ -265,6 +296,77 @@ function catchUpLooseRuns() {
       if (r?.runs?.length) forgetEngineCache(key());
     })
     .catch(() => {});
+}
+
+// ─── La ayuda entre oficinas ────────────────────────────────────────────────────────────────────────────────────
+
+/** Lo último que se revisó por proyecto, si hay una toma en marcha, y lo que la persona tiene que resolver. */
+const helpState = new Map<string, { at: number; busy: boolean; needs: string | null }>();
+
+/** Cómo ayuda esta PC en este proyecto (un archivo chico del proyecto: `run/help.mjs`). */
+function readHelpConfig(): HelpConfig {
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(getProjectRoot(), ".opensoma", "tablero", "ayuda.json"), "utf8"));
+    return { on: v?.on === true, mode: v?.mode === "manual" ? "manual" : "auto", team: typeof v?.team === "string" ? v.team : null };
+  } catch {
+    return { on: false, mode: "auto", team: null };
+  }
+}
+
+/**
+ * La PC libre ayuda sola: se ofrece en el tablero y, si hay una tarea prestada que puede hacer, la toma y lanza la
+ * sesión que la hace (con el equipo automático o el que eligió la persona). Si le falta algo (un equipo con ese rol),
+ * queda dicho para la persona en Pisos. Corre en el motor, en un proceso aparte, cada tanto y sin esperarlo.
+ */
+function helpAlone(by: { account: string | null; floor: string }) {
+  const root = getProjectRoot();
+  const st = helpState.get(root) ?? { at: 0, busy: false, needs: null };
+  // Se revisa cada medio minuto (cada lectura del tablero no: va contra la red)
+  if (st.busy || Date.now() - st.at < 30_000) return;
+  helpState.set(root, { ...st, at: Date.now(), busy: true });
+  void (async () => {
+    let needs: string | null = null;
+    try {
+      const { newRunId, startRun } = await import("./runs-fs");
+      const run = newRunId();
+      const r = await engineCall<{ launch?: { run: string; team: string; help: Record<string, unknown>; order: string }; needs?: string; help?: string; idle?: boolean } | null>(
+        "run/help.mjs",
+        "helpTick",
+        [root, { by, run }],
+        { timeoutMs: NETWORK_MS },
+      );
+      if (r?.needs) needs = r.needs;
+      if (r?.launch) {
+        try {
+          startRun(r.launch.order, null, r.launch.team, null, { id: r.launch.run, help: r.launch.help, by });
+        } catch (err) {
+          // No se pudo lanzar: la ayuda vuelve a la dueña (que la hace ella), con el motivo
+          const why = err instanceof Error ? err.message : String(err);
+          needs = tr("No se pudo lanzar la sesión de ayuda: {why}", { why });
+          await engineCall("board/shared.mjs", "finishHelp", [root, String(r.launch.help.id), { by, ok: false, note: why.slice(0, 500) }], { timeoutMs: NETWORK_MS }).catch(() => {});
+        }
+        forgetEngineCache(key());
+      }
+    } catch {
+      /* sin conexión o sin tablero: se reintenta en la próxima lectura */
+    } finally {
+      helpState.set(root, { at: Date.now(), busy: false, needs });
+      if (needs !== st.needs) forgetEngineCache(key());
+    }
+  })();
+}
+
+/** Cómo ayuda esta PC (para la pantalla). */
+export function getHelpConfig(): HelpConfig {
+  return readHelpConfig();
+}
+
+/** Cambia cómo ayuda esta PC: prenderla, automático o manual, y en manual con qué equipo. */
+export async function setHelp(input: Partial<HelpConfig>): Promise<HelpConfig> {
+  const r = await engineCall<HelpConfig>("run/help.mjs", "setHelpConfig", [getProjectRoot(), input], { timeoutMs: 30_000 });
+  helpState.delete(getProjectRoot());
+  forgetEngineCache(key());
+  return r;
 }
 
 /** ¿Esta PC contesta sola? Lo guarda el motor en un archivo chico del proyecto (`setAutoAnswer`). */

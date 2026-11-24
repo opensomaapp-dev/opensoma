@@ -123,6 +123,15 @@ function eventText(e: BoardEvent): string {
       return tr("{pc} respondió el pedido {id}", { pc, id: e.id ?? "" });
     case "request_cancelled":
       return tr("{pc} retiró el pedido {id}", { pc, id: e.id ?? "" });
+    // La ayuda entre oficinas (`Help.tsx`)
+    case "help_lent":
+      return tr("{front} le prestó una tarea a otra oficina: {text}", { front, text: e.text ?? "" });
+    case "help_taken":
+      return tr("{pc} ayuda con {front}: {text}", { pc, front, text: e.text ?? "" });
+    case "help_done":
+      return tr("{pc} terminó su ayuda con {front}: {text}", { pc, front, text: e.text ?? "" });
+    case "help_failed":
+      return tr("{pc} no pudo terminar su ayuda con {front}: vuelve a la dueña", { pc, front });
     case "deadline":
       return e.text ? tr("{pc} puso la fecha objetivo: {date}", { pc, date: day(dateOf(e.text)) }) : tr("{pc} sacó la fecha objetivo", { pc });
     default:

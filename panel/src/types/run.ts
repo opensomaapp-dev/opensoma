@@ -184,6 +184,11 @@ export type RunEvent =
   | (Base & { type: "integration_autoresolved"; task: string; files: string[] })
   | (Base & { type: "merge_combined"; task: string; role: string; files: string[] })
   | (Base & { type: "branch_integrated"; task: string; ref: string; conflicts: string[] })
+  // La ayuda entre oficinas: una tarea prestada a otra PC, que la tomó, que volvió para juntarse o que vuelve a hacerse acá
+  | (Base & { type: "help_lent"; task: string; help: string; title?: string })
+  | (Base & { type: "help_taken"; task: string; help: string; floor: string | null })
+  | (Base & { type: "help_back"; task: string; help: string; floor: string | null; ref: string })
+  | (Base & { type: "help_returned"; task: string; help: string; floor: string | null; reason: string | null })
   | (Base & { type: "pr_review_loaded"; prs: { number: number; url: string; threads: number; changes: boolean }[]; pending: number; file: string; errors: string[] })
   | (Base & { type: "tool_no_session"; tool: Tool; model?: string | null; role: string; task: string | null; message: string; hint: string | null; next: Tool | null })
   | (Base & { type: "tool_limit"; tool: Tool; model?: string | null; role: string; task: string | null; until: string; message: string; next: Tool | null })

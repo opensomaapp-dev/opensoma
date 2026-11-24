@@ -319,6 +319,17 @@ oficina te pide algo y cuando llega lo que pediste; en la consulta del agente to
 Pisos ves los pedidos y podés pedir, responder, dejar en espera, retirar y prender o apagar «contesta sola». Para que
 los avisos lleguen, opensoma tiene que estar abierto con ese proyecto en la PC.
 
+**Una oficina que terminó ayuda a las demás.** Si una PC terminó sus ítems y lo que sigue espera el cierre del
+sprint, no se queda quieta: en **Pisos → Ayuda entre oficinas**, con **Esta PC ayuda y presta tareas** prendido (en
+cada PC; viene apagado), las sesiones que trabajan un ítem le prestan tareas que todavía no empezaron y la PC libre las
+hace sola con su equipo (te avisa en la PC y en el celular: «Esta oficina ayuda a …»). Cuando termina, la oficina dueña junta lo que hizo y su equipo lo revisa como cualquier
+tarea; lo que gastó suma a ese ítem. Elegís **con qué equipo ayuda** esa PC: **Automático** (usa uno instalado que
+tenga el rol que hace falta o, si no hay, instala el de la otra oficina desde su pack) o **Manual** (elegís vos el
+equipo, y en **Equipos** le cambiás las herramientas si querés). Si le falta algo para ayudar (por ejemplo, el pack),
+te lo dice ahí mismo. Abajo ves las **tareas prestadas**: de qué ítem, de qué oficina a cuál y en qué están. Prender
+la ayuda es el permiso para que esa PC suba al repositorio las ramas de la ayuda (nunca la rama principal). Si nadie
+toma una tarea prestada, la oficina dueña la hace igual: nunca espera a una ayuda que nadie tomó.
+
 **El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
 llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto
 tiempo se trabajó y cuánto estuvo frenado, cuántas sesiones corrieron, cuántos tokens se usaron y qué parte se fue

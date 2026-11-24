@@ -25,6 +25,7 @@ Para **usar** opensoma está la [guía de instalación](../guia/README.md); esto
 | 18 | [Un proyecto, varias oficinas](18-propuesta-varias-oficinas.md) | **Implementada.** Varias PCs con opensoma trabajando sobre un mismo proyecto: relevo de sesiones, tablero compartido, frentes y director, integración, organización y permisos, cifrado de punta a punta, costos; y lo que falta probar con PCs de verdad |
 | 19 | [Meet: las llamadas entre oficinas](19-meet-llamadas.md) | Cómo se hablan las oficinas (PC con PC, y el celular con su PC): la línea directa por el puente, los mensajes y su lista cerrada, los mensajes de voz, el Vos que contesta solo, qué se usa, dibujos y dónde está el código |
 | 20 | [Backlog, sprints y retro](20-backlog-sprints-retro.md) | Cómo se ordena el trabajo entre varias oficinas: el backlog del proyecto, los sprints que salen de las dependencias, cerrar el sprint (juntar lo terminado y destrabar lo que sigue), la retro automática con sus acciones, y el pack `scrum` (Product Owner, analista, Scrum Master) |
+| 21 | [Ayuda entre oficinas](21-ayuda-entre-oficinas.md) | Cuando una oficina terminó lo suyo, ayuda a las que siguen (*swarming*): la sesión de un ítem le presta tareas internas, la PC libre las hace con su equipo (automático o manual) y la dueña las junta y las revisa |
 
 ## Rutas en estos documentos
 

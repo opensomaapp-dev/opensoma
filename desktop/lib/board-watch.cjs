@@ -1,7 +1,7 @@
 const { tr } = require("./i18n.cjs");
 
 /**
- * Avisos de los **pedidos entre oficinas** (el tablero del proyecto, `board/shared.mjs` del motor): que otra oficina
+ * Avisos de los **pedidos entre oficinas** y de la **ayuda entre oficinas** (esta PC empezó a ayudar a otra) (el tablero del proyecto, `board/shared.mjs` del motor): que otra oficina
  * le pide algo a esta PC, y que respondieron (o dejaron en espera) algo que esta PC pidió sin atarlo a una sesión.
  * Los que van atados a la consulta de una sesión avisan por la sesión (`run-watch.cjs`: `office_waiting`,
  * `office_answer`), con su enlace.
@@ -44,6 +44,10 @@ function createBoardWatch({ floor }) {
         } else if (r.status === "waiting" && r.waitingFor) push(waiting, tr("Tu pedido {id} espera a {front}", { id: r.id, front: r.waitingFor }), r.hold?.text ?? r.text);
         else if (r.status === "answered") push(answered, tr("{pc} respondió tu pedido {id}", { pc: r.answer?.by?.floor ?? tr("Otra oficina"), id: r.id }), r.answer?.text ?? "");
       }
+    }
+    // La ayuda entre oficinas: esta PC empezó a ayudar a otra (la tomó sola, con la ayuda prendida)
+    for (const h of Array.isArray(board.helps) ? board.helps : []) {
+      if (h.status === "doing" && h.helper?.floor === me) push(`tablero:ayuda:${h.id}`, tr("Esta oficina ayuda a {pc}", { pc: h.owner?.floor ?? tr("Otra oficina") }), `${h.task}: ${h.title ?? ""} (${h.item})`);
     }
     primed = true;
     return out;

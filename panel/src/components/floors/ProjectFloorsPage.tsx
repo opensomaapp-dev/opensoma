@@ -18,6 +18,7 @@ import { Sprint } from "./Sprint";
 import { Closing } from "./Closing";
 import { Costs } from "./Costs";
 import { Requests } from "./Requests";
+import { Help } from "./Help";
 import { Pulse } from "./Pulse";
 import { buildingLevels } from "@/lib/floors-building";
 import { floorLabel, rememberFloorColors, rememberFloorTeams, teamTitle } from "@/lib/floor-names";
@@ -197,6 +198,9 @@ export function ProjectFloorsPage() {
 
         {/* Lo que una oficina necesita de otra para seguir */}
         <Requests floors={(others.data?.floors ?? []).map((f) => f.name)} />
+
+        {/* La oficina que terminó lo suyo ayuda a las que siguen (las tareas que se prestan) */}
+        <Help />
 
         {/* El sprint en curso: cerrarlo junta lo terminado, destraba lo que sigue y deja la retro */}
         <Sprint />

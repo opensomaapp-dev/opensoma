@@ -6,7 +6,9 @@ import { resolvePackRoot } from "../lib/pack.mjs";
 import { resolveProjectTarget } from "../lib/resolve-target.mjs";
 import { applyRoleOverrides, buildTeam, listTeams, loadTeam, runRoleOverrides } from "../team/build.mjs";
 import { createEngine, loadRun } from "../run/engine.mjs";
-import { closeProjectTask, projectTaskEvents, projectTaskFromEnv, reportLooseRuns } from "../run/project-task.mjs";
+import { closeProjectTask, launchedBy, projectTaskEvents, projectTaskFromEnv, reportLooseRuns } from "../run/project-task.mjs";
+import { closeHelp, helpDeps, helpFromEnv } from "../run/help.mjs";
+import { finishHelp } from "../board/shared.mjs";
 import { syncMemory } from "../memory/shared.mjs";
 import { diagnoseRun } from "../run/recovery.mjs";
 import { specInline } from "../run/prompts.mjs";
@@ -25,7 +27,8 @@ import { applySecrets } from "../lib/secrets.mjs";
  *
  *   run "<orden>"                 arranca el equipo (el id, el equipo, la sesión de la que parte y la especificación
  *                                 llegan por entorno: OPENSOMA_RUN_ID, OPENSOMA_RUN_TEAM, OPENSOMA_RUN_FROM, OPENSOMA_RUN_SPEC,
- *                                 OPENSOMA_RUN_PROJECT_TASK; quién la lanzó: OPENSOMA_RUN_BY)
+ *                                 OPENSOMA_RUN_PROJECT_TASK; quién la lanzó: OPENSOMA_RUN_BY;
+ *                                 la ayuda a otra oficina que hace: OPENSOMA_RUN_HELP)
  *   run approve <id>              aprueba el punto de control y sigue
  *   run reject <id> "…"           rehace el paso con la devolución
  *   run resume <id>               retoma una sesión cortada o frenada
@@ -63,7 +66,14 @@ export async function runRun(args) {
     return;
   }
 
-  const engine = createEngine(projectRoot, { log, onEvent: projectTaskEvents(projectRoot) });
+  // La ayuda entre oficinas: una sesión de un ítem presta tareas a una PC libre (solo si el proyecto usa el tablero compartido)
+  let help = null;
+  try {
+    help = helpDeps(projectRoot);
+  } catch {
+    help = null;
+  }
+  const engine = createEngine(projectRoot, { log, onEvent: projectTaskEvents(projectRoot), help });
   // En un proyecto que se trabaja entre varias PCs, la memoria se pone al día antes de trabajar (lo que aprendieron
   // las otras) y al terminar (lo que aprendió esta). Si no hay conexión, se sigue con la que hay.
   const shareMemory = () => {
@@ -115,12 +125,29 @@ export async function runRun(args) {
     console.log("");
     // El panel elige el id para poder mostrar la sesión apenas arranca
     const id = /^[\w-]{4,64}$/.test(process.env.OPENSOMA_RUN_ID ?? "") ? process.env.OPENSOMA_RUN_ID : undefined;
-    state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from, projectTask: projectTaskFromEnv() });
+    const helping = helpFromEnv();
+    try {
+      state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from, projectTask: projectTaskFromEnv(), help: helping });
+    } catch (err) {
+      // Una sesión de ayuda que no llega a arrancar le devuelve la tarea a la otra oficina enseguida (si no, la
+      // esperaría para siempre): la hace la dueña
+      if (helping && id) {
+        try {
+          finishHelp(projectRoot, helping.id, { by: launchedBy(projectRoot, id), ok: false, note: `No arrancó la sesión de ayuda: ${String(err.message).split("\n")[0]}`.slice(0, 500) });
+        } catch {
+          /* la revisa la PC que ayuda en la próxima lectura del tablero (run/help.mjs, settleHelps) */
+        }
+      }
+      throw err;
+    }
   }
   shareMemory();
   // La sesión trabajaba una tarea del tablero del proyecto y terminó: la da por hecha, así las otras PCs lo ven
   const closed = closeProjectTask(projectRoot, state);
   if (closed) console.log(closed.ok ? c.green(`  ✓ ${closed.task} terminada en el tablero del proyecto${closed.queued ? " (sin conexión: sube sola al volver)" : ""}`) : c.yellow(`  ! ${closed.task} no se pudo dar por terminada en el tablero del proyecto: ${closed.error}`));
+  // Una sesión que ayudaba a otra oficina: sube su rama y le avisa al tablero (o que no pudo: la hace la dueña)
+  const helped = closeHelp(projectRoot, state, { by: launchedBy(projectRoot, state.id) });
+  if (helped) console.log(helped.error ? c.yellow(`  ! no se pudo avisar de la ayuda ${helped.id}: ${helped.error}`) : helped.ok ? c.green(`  ✓ ayuda ${helped.id} entregada: la junta la otra oficina`) : c.yellow(`  ! ayuda ${helped.id}: no se pudo hacer, vuelve a la otra oficina`));
   // Una sesión que no salió de un ítem (la planificación, una suelta): su consumo también suma al del proyecto
   const loose = reportLooseRuns(projectRoot);
   if (loose?.error) console.log(c.yellow(`  ! no se pudo sumar lo que gastaron las sesiones al consumo del proyecto: ${loose.error}`));

@@ -85,7 +85,8 @@ export function reportLooseRuns(projectRoot, { spend = spendShared, uses = usesS
     } catch {
       continue;
     }
-    if (!state?.id || state.projectTask?.id) continue;
+    // (lo de una sesión que ayudó a otra oficina suma a ese ítem: lo informa al terminar, run/help.mjs)
+    if (!state?.id || state.projectTask?.id || state.help) continue;
     const spent = spentOf(state);
     if (!(spent.usd > 0) && !(spent.tokens > 0)) continue;
     const mark = `${spent.tokens}|${spent.usd}`;

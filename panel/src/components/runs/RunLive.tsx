@@ -32,12 +32,13 @@ import {
   Search,
   SquareTerminal,
   Route,
-  Flame, UserRound, UploadCloud } from "lucide-react";
+  Flame, UserRound, UploadCloud, Handshake } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getRunDiff, runAction, publishRun } from "@/lib/api/runs";
 import { cn } from "@/lib/utils";
+import { floorLabel } from "@/lib/floor-names";
 import { TOOL_NAMES } from "@/lib/tools";
 import { specLabel } from "@/lib/spec";
 import type { RunEvent, RunState, Tool } from "@/types/run";
@@ -903,6 +904,39 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
         <span className="text-ink">
           {tr("se integró")} <span className="font-mono">{e.ref}</span> {tr("en")} {e.task}
           {e.conflicts.length ? <> {tr("con conflictos en")} <span className="font-mono">{e.conflicts.join(", ")}</span></> : " " + tr("sin conflictos")}
+        </span>
+      );
+      break;
+    case "help_lent":
+      icon = <Handshake size={13} />;
+      tone = "text-ink-muted";
+      body = (
+        <span className="text-ink">
+          {tr("{task} se prestó a otra oficina ({help}): la hace la PC que la tome y esta sesión sigue con las demás", { task: e.task, help: e.help })}
+        </span>
+      );
+      break;
+    case "help_taken":
+      icon = <Handshake size={13} />;
+      tone = "text-ink-muted";
+      body = <span className="text-ink">{tr("{pc} tomó {task} para ayudar", { pc: floorLabel(e.floor) || tr("otra oficina"), task: e.task })}</span>;
+      break;
+    case "help_back":
+      icon = <Handshake size={13} />;
+      tone = "text-ink";
+      body = (
+        <span className="text-ink">
+          {tr("{pc} terminó {task}: se junta", { pc: floorLabel(e.floor) || tr("otra oficina"), task: e.task })} <span className="font-mono">{e.ref}</span> {tr("y la revisa el equipo")}
+        </span>
+      );
+      break;
+    case "help_returned":
+      icon = <Handshake size={13} />;
+      tone = "text-accent-text";
+      body = (
+        <span className="text-ink">
+          {tr("{task} vuelve a hacerse en esta sesión", { task: e.task })}
+          {e.reason ? <>: {e.reason}</> : null}
         </span>
       );
       break;

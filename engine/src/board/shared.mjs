@@ -71,7 +71,7 @@ const MAX_NOTES = 20;
 const MAX_OFFICES = 100;
 /** Cuántos eventos guarda el registro (los más nuevos): viaja entero en cada cambio, no puede crecer sin fin */
 const MAX_LOG = 200;
-const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled", "sprint_closed"];
+const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled", "sprint_closed", "help_lent", "help_taken", "help_done", "help_failed"];
 /** Cuántos sprints cerrados se guardan (los más nuevos), y cuántas acciones tiene como mucho una retro */
 const MAX_SPRINTS = 100;
 const MAX_ACTIONS = 40;
@@ -223,7 +223,7 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0, sprints: [], goals: {}, loose: cleanLoose(null) });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0, sprints: [], goals: {}, loose: cleanLoose(null), helps: [], helpSeq: 0, helpers: {} });
 
 /** Una duración acumulada en milisegundos: un entero de cero para arriba. */
 const duration = (v) => {
@@ -482,7 +482,66 @@ function parse(raw) {
   }
   const requests = cleanRequests(doc.requests);
   const reqSeq = Math.max(Number(doc.reqSeq) || 0, ...requests.map((r) => Number(r.id.slice(2))), 0);
-  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq, sprints: cleanSprints(doc.sprints), goals: cleanGoals(doc.goals), loose: cleanLoose(doc.loose) };
+  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq, sprints: cleanSprints(doc.sprints), goals: cleanGoals(doc.goals), loose: cleanLoose(doc.loose), ...helpsOf(doc) };
+}
+
+/**
+ * **La ayuda entre oficinas** (*swarming*): una sesión que trabaja un ítem le **presta** a una oficina libre una de
+ * sus tareas internas (una que todavía no empezó y no espera a otra). La otra PC la hace en su rama, partiendo de la
+ * rama del ítem, y la sube; la sesión dueña la junta y la pasa por su revisión. Estados: `open` (prestada, nadie la
+ * tomó), `doing` (la tomó otra PC), `done` (la terminó y subió su rama), `failed` (no pudo: la hace la dueña),
+ * `merged` (la dueña ya la juntó), `cancelled` (la dueña la recuperó antes de que la tomaran).
+ */
+const HELP_ID = /^A-\d{1,6}$/;
+const HELP_STATUSES = ["open", "doing", "done", "failed", "merged", "cancelled"];
+const MAX_HELPS = 300;
+const BRANCH = /^[\w./-]{1,200}$/;
+const SHA = /^[0-9a-f]{7,64}$/;
+function cleanHelps(v) {
+  const out = [];
+  for (const h of Array.isArray(v) ? v : []) {
+    if (!h || typeof h !== "object" || !HELP_ID.test(String(h.id)) || !TASK_ID.test(String(h.item)) || !text(h.task, 40)) continue;
+    const branch = (b) => (BRANCH.test(String(b ?? "")) && !String(b).includes("..") ? String(b) : null);
+    const sha = (s) => (SHA.test(String(s ?? "")) ? String(s) : null);
+    out.push({
+      id: String(h.id),
+      // El ítem del backlog y la tarea interna de su sesión que se presta
+      item: String(h.item),
+      task: text(h.task, 40),
+      title: text(h.title, 200) ?? text(h.task, 40),
+      text: text(h.text, 8000),
+      // Qué rol del equipo dueño la hace, ese equipo y sus packs (la otra PC busca o instala uno con ese rol)
+      role: text(h.role, 60),
+      team: text(h.team, 80),
+      packs: (Array.isArray(h.packs) ? h.packs : []).map((p) => text(p, 64)).filter(Boolean).slice(0, 12),
+      // De dónde parte: la rama de la sesión dueña en el remoto, en ese commit
+      base: branch(h.base),
+      sha: sha(h.sha),
+      owner: { ...person(h.owner), run: RUN_ID.test(String(h.owner?.run ?? "")) ? String(h.owner.run) : null },
+      helper: h.helper && typeof h.helper === "object" ? { ...person(h.helper), run: RUN_ID.test(String(h.helper.run ?? "")) ? String(h.helper.run) : null, at: text(h.helper.at, 40) } : null,
+      status: HELP_STATUSES.includes(h.status) ? h.status : "open",
+      // Lo que entregó: su rama en el remoto y su commit; o por qué no pudo
+      result: h.result && typeof h.result === "object" ? { branch: branch(h.result.branch), sha: sha(h.result.sha), note: text(h.result.note, 2000) } : null,
+      createdAt: text(h.createdAt, 40),
+      updatedAt: text(h.updatedAt, 40),
+    });
+  }
+  // Si son demasiadas, se van primero las ya resueltas más viejas
+  const settled = (h) => ["merged", "cancelled", "failed"].includes(h.status);
+  while (out.length > MAX_HELPS) {
+    const i = out.findIndex(settled);
+    out.splice(i === -1 ? 0 : i, 1);
+  }
+  return out;
+}
+/** Las oficinas que se ofrecen para ayudar: `{ PC: { idle, team, at } }` (`idle`: terminó lo suyo y no tiene qué tomar). */
+function cleanHelpers(v) {
+  const out = {};
+  for (const [name, o] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, MAX_OFFICES)) {
+    const floor = text(name, 80);
+    if (floor && o && typeof o === "object" && o.idle === true) out[floor] = { idle: true, team: text(o.team, 80), at: text(o.at, 40) };
+  }
+  return out;
 }
 
 /** Los pedidos entre oficinas, saneados. Si son demasiados, se van los resueltos más viejos. */
@@ -569,6 +628,18 @@ const find = (doc, id) => {
   const t = doc.tasks.find((x) => x.id === id);
   if (!t) throw new BoardError(`La tarea ${id} ya no está en el tablero del proyecto`);
   return t;
+};
+
+/** Las ayudas y su numeración (que no se repite aunque se vayan las viejas). */
+function helpsOf(doc) {
+  const helps = cleanHelps(doc.helps);
+  return { helps, helpSeq: Math.max(Number(doc.helpSeq) || 0, ...helps.map((h) => Number(h.id.slice(2))), 0), helpers: cleanHelpers(doc.helpers) };
+}
+const findHelp = (doc, id) => {
+  if (!HELP_ID.test(String(id))) throw new BoardError("Ayuda inválida");
+  const h = (doc.helps ?? []).find((x) => x.id === id);
+  if (!h) throw new BoardError(`La ayuda ${id} ya no está en el tablero del proyecto`);
+  return h;
 };
 
 const findRequest = (doc, id) => {
@@ -1034,6 +1105,91 @@ const OPS = {
     r.updatedAt = now();
     return { id, messages: r.messages.length };
   },
+  /**
+   * Una PC se ofrece para ayudar (`idle`: terminó lo suyo y no tiene qué tomar en el sprint) o deja de ofrecerse.
+   * `team`: con qué equipo ayudaría (para mostrarlo; la sesión dueña igual presta a cualquiera).
+   */
+  offer(doc, { by = {}, idle = false, team = null }) {
+    const me = person(by);
+    if (!me.floor) throw new BoardError("No se sabe qué PC se ofrece");
+    doc.helpers = { ...(doc.helpers ?? {}) };
+    if (idle) doc.helpers[me.floor] = { idle: true, team: text(team, 80), at: doc.helpers[me.floor]?.at ?? now() };
+    else delete doc.helpers[me.floor];
+    return { floor: me.floor, idle: Boolean(idle) };
+  },
+  /** La sesión que trabaja un ítem presta una de sus tareas internas a otra oficina. */
+  lend(doc, { by = {}, item, run, task, title = null, text: body = null, role = null, team = null, packs = [], base, sha }) {
+    const me = person(by);
+    const t = find(doc, item);
+    if (t.status !== "doing" || !sameFloor(t.claim, me)) throw new BoardError(`${item} no lo está trabajando esta PC`);
+    if (!RUN_ID.test(String(run ?? "")) || !text(task, 40)) throw new BoardError("Falta la sesión o la tarea que se presta");
+    if (!BRANCH.test(String(base ?? "")) || String(base).includes("..") || !SHA.test(String(sha ?? ""))) throw new BoardError("Falta la rama de la que parte la ayuda");
+    const live = (doc.helps ?? []).find((h) => h.owner?.run === run && h.task === task && ["open", "doing", "done"].includes(h.status));
+    if (live) return live;
+    doc.helpSeq = (doc.helpSeq ?? 0) + 1;
+    const h = cleanHelps([{ id: `A-${doc.helpSeq}`, item, task, title, text: body, role, team, packs, base, sha, owner: { ...me, run }, status: "open", createdAt: now(), updatedAt: now() }])[0];
+    doc.helps = [...(doc.helps ?? []), h];
+    logEvent(doc, "help_lent", t, me, { text: `${task}: ${h.title}`.slice(0, 300) });
+    return h;
+  },
+  /** Una oficina libre toma una ayuda (con la sesión que la va a hacer). */
+  helpTake(doc, { id, by = {}, run = null }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (sameFloor(h.owner, me)) throw new BoardError(`${id} es de esta misma PC`);
+    if (h.status !== "open") throw new BoardError(h.status === "doing" ? `${id} ya la tomó ${whoText(h.helper)}` : `${id} ya no espera ayuda`);
+    h.status = "doing";
+    h.helper = { ...me, run: RUN_ID.test(String(run ?? "")) ? String(run) : null, at: now() };
+    h.updatedAt = now();
+    // Ya no está libre: está ayudando
+    if (doc.helpers?.[me.floor]) {
+      doc.helpers = { ...doc.helpers };
+      delete doc.helpers[me.floor];
+    }
+    logEvent(doc, "help_taken", { id: h.item, title: h.title }, me, { text: `${h.task} (${h.id})` });
+    return h;
+  },
+  /**
+   * Quien ayudaba termina: `ok` con la rama que subió, o sin poder (vuelve a la dueña). Lo que gastó suma al ítem, con
+   * su PC (así el consumo del ítem es todo lo que costó, lo haya hecho quien lo haya hecho).
+   */
+  helpFinish(doc, { id, by = {}, ok = false, branch = null, sha = null, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.helper, me)) throw new BoardError(`${id} la está haciendo ${whoText(h.helper)}`);
+    if (h.status !== "doing") throw new BoardError(`${id} ya no está en curso`);
+    if (ok && (!BRANCH.test(String(branch ?? "")) || String(branch).includes(".."))) throw new BoardError("Falta la rama con lo que hizo");
+    h.status = ok ? "done" : "failed";
+    h.result = { branch: ok ? String(branch) : null, sha: SHA.test(String(sha ?? "")) ? String(sha) : null, note: text(note, 2000) };
+    h.updatedAt = now();
+    const item = doc.tasks.find((x) => x.id === h.item);
+    if (item && run) addSpent(item, { run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, floor: me.floor });
+    logEvent(doc, ok ? "help_done" : "help_failed", { id: h.item, title: h.title }, me, { text: `${h.task} (${h.id})${note ? `: ${text(note, 200)}` : ""}` });
+    return h;
+  },
+  /** La sesión dueña ya juntó lo que hizo la otra PC. */
+  helpMerged(doc, { id, by = {} }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.owner, me)) throw new BoardError(`${id} es de ${whoText(h.owner)}`);
+    if (h.status === "done") {
+      h.status = "merged";
+      h.updatedAt = now();
+    }
+    return h;
+  },
+  /** La sesión dueña recupera una ayuda que nadie tomó (la hace ella). Si ya la tomaron, no se puede: sigue la otra PC. */
+  helpCancel(doc, { id, by = {} }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.owner, me)) throw new BoardError(`${id} es de ${whoText(h.owner)}`);
+    if (h.status === "doing") throw new BoardError(`${id} ya la tomó ${whoText(h.helper)}`);
+    if (h.status === "open") {
+      h.status = "cancelled";
+      h.updatedAt = now();
+    }
+    return h;
+  },
   /** Quien lo pidió lo retira (ya no hace falta). */
   cancel(doc, { id, by = {} }) {
     const me = person(by);
@@ -1130,6 +1286,12 @@ const MESSAGE = {
   finish: (a) => `se terminó ${a.id}`,
   report: (a) => `gasto de ${a.id}`,
   spend: (a) => `gasto de la sesión ${a.run}`,
+  offer: (a) => `${a.by?.floor ?? "una PC"} ${a.idle ? "se ofrece para ayudar" : "deja de ofrecerse"}`,
+  lend: (a) => `${a.item} presta ${a.task}`,
+  helpTake: (a) => `${a.by?.floor ?? "una PC"} toma ${a.id}`,
+  helpFinish: (a) => `${a.id} ${a.ok ? "terminada" : "no se pudo"}`,
+  helpMerged: (a) => `${a.id} juntada`,
+  helpCancel: (a) => `${a.id} recuperada`,
   reopen: (a) => `se reabrió ${a.id}`,
   remove: (a) => `se quitó ${a.id}`,
   office: (a) => `tope de gasto de ${a.floor}`,
@@ -1300,17 +1462,17 @@ export function sharedBoard(projectRoot) {
   try {
     remoteOf(projectRoot);
   } catch (err) {
-    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], sprints: sprintView(null), offline: false, error: err.message, shared: false, queued: 0, notes: [] };
+    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], sprints: sprintView(null), helps: [], helpers: {}, offline: false, error: err.message, shared: false, queued: 0, notes: [] };
   }
   try {
     flush(projectRoot);
     const { tip } = store.fetch(projectRoot);
     const doc = parse(tip ? store.show(projectRoot, tip) : null);
-    return { tasks: withProgram(doc.tasks, currentSprint(doc)), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, sprints: sprintView(doc), offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
+    return { tasks: withProgram(doc.tasks, currentSprint(doc)), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, sprints: sprintView(doc), helps: doc.helps, helpers: doc.helpers, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
   } catch (err) {
     const view = offlineView(projectRoot);
     const tasks = withProgram(view.doc.tasks, currentSprint(view.doc)).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
-    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, sprints: sprintView(view.doc), offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
+    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, sprints: sprintView(view.doc), helps: view.doc.helps, helpers: view.doc.helpers, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
   }
 }
 
@@ -1507,6 +1669,29 @@ export function answerRequest(projectRoot, id, { text: body, files = [], by = {}
 /** Quien pidió retira su pedido. */
 export function cancelRequest(projectRoot, id, { by = {} } = {}, hooks) {
   return change(projectRoot, "cancel", { id, by }, hooks);
+}
+
+// ─── La ayuda entre oficinas ────────────────────────────────────────────────────────────────────────────────────
+
+/** Esta PC se ofrece para ayudar (terminó lo suyo y no tiene qué tomar) o deja de ofrecerse. */
+export function offerHelp(projectRoot, { by = {}, idle = false, team = null } = {}, hooks) {
+  return change(projectRoot, "offer", { by, idle: idle === true, team }, hooks);
+}
+/** La sesión de un ítem presta una tarea interna (ver `lend`). */
+export function lendTask(projectRoot, args, hooks) {
+  return change(projectRoot, "lend", args, hooks);
+}
+export function takeHelp(projectRoot, id, { by = {}, run = null } = {}, hooks) {
+  return change(projectRoot, "helpTake", { id, by, run }, hooks);
+}
+export function finishHelp(projectRoot, id, args = {}, hooks) {
+  return change(projectRoot, "helpFinish", { ...args, id }, hooks);
+}
+export function mergedHelp(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "helpMerged", { id, by }, hooks);
+}
+export function cancelHelp(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "helpCancel", { id, by }, hooks);
 }
 
 export function setProjectDeadline(projectRoot, date, { by = {} } = {}, hooks) {

@@ -29,6 +29,7 @@ change the other.
 | [`arquitectura/18-propuesta-varias-oficinas.md`](es/arquitectura/18-propuesta-varias-oficinas.md) | [`architecture/18-multi-office-proposal.md`](en/architecture/18-multi-office-proposal.md) |
 | [`arquitectura/19-meet-llamadas.md`](es/arquitectura/19-meet-llamadas.md) | [`architecture/19-meet-calls.md`](en/architecture/19-meet-calls.md) |
 | [`arquitectura/20-backlog-sprints-retro.md`](es/arquitectura/20-backlog-sprints-retro.md) | [`architecture/20-backlog-sprints-retro.md`](en/architecture/20-backlog-sprints-retro.md) |
+| [`arquitectura/21-ayuda-entre-oficinas.md`](es/arquitectura/21-ayuda-entre-oficinas.md) | [`architecture/21-help-between-offices.md`](en/architecture/21-help-between-offices.md) |
 | [`arquitectura/README.md`](es/arquitectura/README.md) | [`architecture/README.md`](en/architecture/README.md) |
 | [`arquitectura/oficina/MAPA-GRANDE.md`](es/arquitectura/oficina/MAPA-GRANDE.md) | [`architecture/office/BIG-MAP.md`](en/architecture/office/BIG-MAP.md) |
 | [`arquitectura/oficina/PEDIDOS-DE-ARTE.md`](es/arquitectura/oficina/PEDIDOS-DE-ARTE.md) | [`architecture/office/ART-REQUESTS.md`](en/architecture/office/ART-REQUESTS.md) |

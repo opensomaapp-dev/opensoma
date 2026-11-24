@@ -341,6 +341,126 @@ export function createEngine(projectRootIn, deps = {}) {
   /** Proveedor de la corrida (las corridas de antes de los proveedores son git). */
   const W = (state) => (workspaces[state.versioning ?? "git"] ??= createWorkspace(projectRoot, state.versioning ?? "git"));
 
+
+  // ── La ayuda entre oficinas (docs/es/arquitectura/21-ayuda-entre-oficinas.md) ─────────────────────────────────
+  // `deps.help` lo pone el ejecutor (run/help.mjs): habla con el tablero del proyecto y con el remoto. Sin eso (las
+  // pruebas, una sola PC) la sesión trabaja como siempre.
+  const help = deps.help ?? null;
+  const HELP_EVERY_MS = deps.helpEveryMs ?? 60_000;
+  const helpChecked = new Map();
+
+  /** ¿Se puede prestar esta tarea? Una común (sin integrar ramas ni rutas de un pedido), sin empezar y que ninguna otra espere. */
+  function lendable(state, t) {
+    if (t.status !== "pending" || !t.boardReady || t.integrate || t.dispatch || t.route || t.startAt || t.noLend || t.helped) return false;
+    if (Object.keys(t.attempts ?? {}).length || t.startSha) return false;
+    // Las que otras esperan las hace la dueña: prestarlas demoraría todo lo que viene atrás
+    return !Object.values(state.tasks).some((o) => o.waitingFor?.includes(t.id));
+  }
+
+  /**
+   * Una vuelta de la ayuda: junta lo que volvió de otra PC, recupera lo que nadie tomó si la sesión tiene lugar, y
+   * presta lo que no va a poder empezar ahora si hay una oficina libre. Cada `HELP_EVERY_MS` (va contra la red).
+   * @param {object[]} waiting  las tareas listas que esta vuelta no empezó (no hay lugar)
+   * @param {number} free  cuántas tareas más podría empezar ahora
+   * @returns {Promise<boolean>}  si alguna tarea volvió para hacerse acá
+   */
+  async function helpRound(state, plan, team, { waiting, free, force = false }) {
+    if (!help || !state.projectTask?.id || state.help) return false;
+    const lent = Object.values(state.tasks).filter((t) => t.lent && !t.helped);
+    const last = helpChecked.get(state.id) ?? 0;
+    if (!force && Date.now() - last < HELP_EVERY_MS) return false;
+    let changed = false;
+    helpChecked.set(state.id, Date.now());
+    // 1. Lo que volvió
+    let news = [];
+    try {
+      news = lent.length ? await help.poll(state, lent.map((t) => t.lent.id)) : [];
+    } catch (err) {
+      log(`! ayuda: no se pudo leer el tablero del proyecto: ${firstLine(err.message)}`);
+    }
+    for (const r of news) {
+      const task = lent.find((t) => t.lent.id === r.id);
+      if (!task) continue;
+      if (r.status === "doing" && !task.lent.floor) {
+        task.lent.floor = r.floor ?? null;
+        emit(state, { type: "help_taken", task: task.id, help: r.id, floor: r.floor ?? null });
+        note(task.id, `La tomó ${r.floor ?? "otra oficina"} (${r.id}).`);
+      } else if (r.status === "done" && r.ref) {
+        // Vuelve como una tarea que integra la rama de quien ayudó: el dueño la junta y la revisa su equipo
+        task.helped = { id: r.id, floor: r.floor ?? null, ref: r.ref, note: r.note ?? null };
+        task.integrate = r.ref;
+        task.integrated = false;
+        task.status = "pending";
+        changed = true;
+        emit(state, { type: "help_back", task: task.id, help: r.id, floor: r.floor ?? null, ref: r.ref });
+        note(task.id, `${r.floor ?? "Otra oficina"} la terminó (${r.id}): se junta ${r.ref} y la revisa el equipo.`);
+      } else if (r.status === "failed" || r.status === "cancelled") {
+        // No pudo (o se recuperó): la hace esta sesión, y no se vuelve a prestar
+        delete task.lent;
+        task.noLend = true;
+        task.status = "pending";
+        changed = true;
+        emit(state, { type: "help_returned", task: task.id, help: r.id, floor: r.floor ?? null, reason: r.note ?? null });
+        note(task.id, `${r.floor ?? "La otra oficina"} no pudo terminarla (${r.id}): la hace esta sesión.${r.note ? ` ${r.note}` : ""}`);
+      }
+    }
+    // Lo que ya se juntó y pasó la revisión: queda anotado en el tablero del proyecto
+    for (const t of Object.values(state.tasks)) {
+      if (t.helped && t.status === "done" && !t.helped.merged) {
+        try {
+          await help.merged(state, t.helped.id);
+          t.helped.merged = true;
+        } catch {
+          /* informativo: se reintenta en la vuelta que sigue */
+        }
+      }
+    }
+    // 2. Con lugar y nada para empezar: lo prestado que nadie tomó lo hace esta sesión (nunca espera a una ayuda
+    // que nadie tomó)
+    if (free > 0 && !waiting.length) {
+      for (const t of Object.values(state.tasks).filter((x) => x.lent && !x.lent.floor && !x.helped && x.status === "running")) {
+        let got = false;
+        try {
+          got = await help.cancel(state, t.lent.id);
+        } catch {
+          got = false;
+        }
+        if (!got) continue;
+        emit(state, { type: "help_returned", task: t.id, help: t.lent.id, floor: null, reason: "nadie la tomó y esta sesión tiene lugar" });
+        delete t.lent;
+        t.noLend = true;
+        t.status = "pending";
+        changed = true;
+      }
+    }
+    // 3. Prestar lo que no va a poder empezar ahora, si hay oficinas libres
+    const candidates = waiting.filter((t) => lendable(state, t));
+    if (candidates.length) {
+      let lentNow = [];
+      try {
+        lentNow = await help.lend(
+          state,
+          candidates.map((t) => ({ id: t.id, title: t.title, role: t.role ?? plan.taskRole, text: safeView(t.id) })),
+        );
+      } catch (err) {
+        log(`! ayuda: no se pudo prestar: ${firstLine(err.message)}`);
+      }
+      for (const l of lentNow) {
+        const task = state.tasks[l.task];
+        if (!task || task.status !== "pending") continue;
+        task.status = "running";
+        task.lent = { id: l.id, floor: null, at: new Date().toISOString() };
+        emit(state, { type: "help_lent", task: task.id, help: l.id, title: task.title });
+        note(task.id, `Prestada a otra oficina (${l.id}): la hace la PC que la tome; esta sesión sigue con las demás.`);
+        log(`🤝 ${task.id} prestada a otra oficina (${l.id})`);
+      }
+    }
+    save(state);
+    return changed;
+  }
+  /** ¿Quedan tareas prestadas que todavía no volvieron? */
+  const helpPending = (state) => Object.values(state.tasks).some((t) => t.lent && !t.helped && t.status === "running");
+
   // Integrar + verificar de a una tarea por vez (git y los tests no se pisan)
   let integrationLock = Promise.resolve();
   const withIntegrationLock = (fn) => {
@@ -349,7 +469,8 @@ export function createEngine(projectRootIn, deps = {}) {
     return p;
   };
 
-  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null } = {}) {
+  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null, help: helpIn = null } = {}) {
+    const helping = cleanHelp(helpIn);
     assertNoOtherActiveRun(projectRoot, null, "empezar otra");
     const team = loadTeam(projectRoot, teamName);
     const versioning = chooseKind(projectRoot, team.versioning ?? null);
@@ -377,7 +498,16 @@ export function createEngine(projectRootIn, deps = {}) {
     // del repositorio: lo que ya entregaron las otras PCs. No de donde quedó parada esta carpeta (la rama de la sesión
     // anterior): así nadie tiene que cambiar de rama ni traer nada a mano entre un frente y el siguiente.
     let fresh = null;
-    if (projectTask && !prev && runBranch) {
+    // Una sesión que **ayuda a otra oficina** parte de la rama de la sesión dueña, en el commit en que se la prestó
+    if (helping) {
+      if (!runBranch) throw new Error("Para ayudar a otra oficina el proyecto tiene que trabajar con git y ramas");
+      const got = ws.fetchCommit(helping.sha);
+      if (!got) throw new Error(`No se pudo bajar la rama ${helping.base} de la otra oficina (¿hay conexión con el repositorio remoto?)`);
+      ws.startBranchFrom(runBranch, helping.sha);
+      fresh = { branch: helping.base, ref: helping.sha };
+      log(`· ayuda a ${helping.owner ?? "otra oficina"}: parte de ${helping.base} (${helping.sha.slice(0, 8)})`);
+    }
+    if (projectTask && !prev && runBranch && !helping) {
       try {
         fresh = ws.freshBase();
         if (fresh) ws.startBranchFrom(runBranch, fresh.ref);
@@ -445,6 +575,8 @@ export function createEngine(projectRootIn, deps = {}) {
       continuesFrom: prev ? previousRunInfo(projectRoot, prev) : null,
       // La tarea del tablero del proyecto (el compartido entre PCs) que esta sesión trabaja: al terminar, la da por hecha
       projectTask: cleanProjectTask(projectTask),
+      // La ayuda a otra oficina que hace esta sesión (una tarea interna de la sesión de otra PC)
+      ...(helping ? { help: helping } : {}),
       teamSnapshot: {
         roles: team.roles.map((r) => ({
           id: r.id,
@@ -481,8 +613,21 @@ export function createEngine(projectRootIn, deps = {}) {
         log(`! no se pudo leer la revisión de los PRs: ${err.message}`);
       }
     }
+    // Una sesión de ayuda no planifica: su única tarea es la que le prestaron
+    if (helping) {
+      const role = plan.taskRoles.includes(helping.role) ? helping.role : plan.taskRole;
+      if (!role) throw new Error("El equipo elegido para ayudar no tiene un rol que haga tareas");
+      board.createTask({
+        title: `${helping.task}: ${helping.title}`.slice(0, 200),
+        description: `${helping.text ?? helping.title}
+
+(Ayuda a ${helping.owner ?? "otra oficina"}: es la tarea ${helping.task} del ítem ${helping.item} de su sesión.)`,
+        labels: [runLabel(runId), `role:${role}`],
+      });
+      state.runLevel.index = plan.runLevel.length;
+    }
     save(state);
-    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
+    emit(state, { type: "run_started", order, spec: state.spec, ...(helping ? { help: helping.id } : {}), ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
     if (state.prReview) emit(state, { type: "pr_review_loaded", prs: state.prReview.prs, pending: state.prReview.pending, file: state.prReview.file, errors: state.prReview.errors });
     return state;
   }
@@ -1118,6 +1263,15 @@ ${got.answer}` }];
    * consulta, al panel y al celular. Mientras espera, las otras tareas siguen. Devuelve null solo si la sesión se
    * detuvo mientras esperaba.
    */
+  /** ¿La detuvieron desde la pantalla mientras esperaba? (lo anota en su estado en disco) */
+  function stoppedOnDisk(state) {
+    try {
+      return loadRun(projectRoot, state.id).status === "stopped";
+    } catch {
+      return false;
+    }
+  }
+
   async function personUnblocks(state, team, { role, taskId, label, why, detail }) {
     // Un equipo armado para correr sin nadie (`limits.ask_person: false`) no pregunta: ahí sí se frena, como antes
     if (!team.limits.askPerson) return null;
@@ -1145,14 +1299,7 @@ ${got.answer}` }];
     // (`board/requests.mjs`). Se carga recién acá: ese módulo importa este.
     const { watchRequests } = await import("../board/requests.mjs");
     // (deja de esperar si la sesión se detuvo: acá mismo, o desde la pantalla, que lo anota en su estado)
-    const stoppedOnDisk = () => {
-      try {
-        return loadRun(projectRoot, state.id).status === "stopped";
-      } catch {
-        return false;
-      }
-    };
-    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" || stoppedOnDisk(), tick: watchRequests(projectRoot, state.id) });
+    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" || stoppedOnDisk(state), tick: watchRequests(projectRoot, state.id) });
     if (!got) return null;
     markUsed(projectRoot, state.id, q.id);
     emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
@@ -1345,19 +1492,35 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         registerCloseTasks(state, [...plan.close, ...plan.publish]);
         let ready = readyTasks(state);
         if (!ready.length && !pool.size && releaseDeadlock(state)) ready = readyTasks(state);
+        const started = new Set();
         for (const t of ready) {
           if (pool.size >= parallel || state.status !== "running") break;
           const role = t.role ?? plan.taskRole;
           if ((busy.get(role) ?? 0) >= (plan.byId.get(role)?.replicas ?? 1)) continue;
           busy.set(role, (busy.get(role) ?? 0) + 1);
+          started.add(t.id);
           const p = runTaskPipeline(state, team, plan, t).finally(() => {
             pool.delete(p);
             busy.set(role, busy.get(role) - 1);
           });
           pool.add(p);
         }
-        if (!pool.size) break;
-        await Promise.race(pool);
+        // La ayuda entre oficinas: prestar lo que no entra ahora y juntar lo que volvió de otra PC
+        if (state.status === "running") {
+          // (si volvió alguna para hacer acá, se arranca en la vuelta que sigue)
+          if (await helpRound(state, plan, team, { waiting: ready.filter((t) => !started.has(t.id) && t.status === "pending"), free: parallel - pool.size, force: !pool.size && !ready.length })) continue;
+        }
+        if (!pool.size) {
+          // Lo que volvió de otra oficina y ya se juntó: que quede anotado en el tablero del proyecto antes de seguir
+          if (Object.values(state.tasks).some((t) => t.helped && t.status === "done" && !t.helped.merged)) await helpRound(state, plan, team, { waiting: [], free: 0, force: true });
+          // Solo quedan tareas que hace otra oficina: se espera a que vuelvan (deja de esperar si se detiene la sesión)
+          if (helpPending(state) && state.status === "running" && !stoppedOnDisk(state)) {
+            await sleepMs(Math.min(HELP_EVERY_MS, 60_000));
+            continue;
+          }
+          break;
+        }
+        await Promise.race(helpPending(state) ? [...pool, sleepMs(HELP_EVERY_MS)] : pool);
       }
       // Copias temporales de las tareas ya integradas: no quedan carpetas sueltas
       if (state.mode !== "worktrees" && state.worktrees && Object.values(state.tasks).every((t) => t.status === "done")) {
@@ -1384,7 +1547,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
 
       // Aprobación de las tareas antes del cierre (si no hay cierre, se pide una sola vez en la entrega)
       const gateRole = team.gates.map((g) => g.after).find((r) => plan.pipeline.has(r));
-      if (gateRole && plan.close.length && !state.approvedGates.includes(`tasks:${gateRole}`)) {
+      if (gateRole && plan.close.length && !state.help && !state.approvedGates.includes(`tasks:${gateRole}`)) {
         const tasks = Object.values(state.tasks);
         const blocked = tasks.filter((t) => t.status === "blocked").length;
         return waitGate(
@@ -1394,6 +1557,13 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             (plan.close.length ? `Si aprobás, sigue el cierre (${plan.close.join(", ")}).` : "Si aprobás, se prepara la entrega."),
         );
       }
+    }
+
+    // Una sesión que ayuda a otra oficina hace solo su tarea: el cierre y la entrega los hace la sesión dueña, cuando
+    // junta lo que hizo (el ejecutor sube la rama y le avisa al tablero del proyecto: run/help.mjs)
+    if (state.help) {
+      writeReport(state, team);
+      return stop(state, "done", `Listo: ${state.help.task} de ${state.help.item} (para ${state.help.owner ?? "la otra oficina"}) quedó en la rama ${state.branch}. La junta y la revisa esa oficina.`);
     }
 
     // ── 3. Cierre
@@ -1871,7 +2041,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
    */
   function releaseDeadlock(state) {
     const all = Object.values(state.tasks);
-    if (all.some((t) => t.status === "running" || t.status === "blocked")) return false;
+    if (all.some((t) => t.status === "running" || t.status === "blocked")) return false; // (las prestadas cuentan como en curso)
     const stuck = all.filter((t) => t.status === "pending" && !t.boardReady);
     if (!stuck.length) return false;
     const first = stuck.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))[0];
@@ -1943,8 +2113,12 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       task.mergeConflict = files.length ? files : null;
       task.feedback[owner] = [
         {
-          from: `integración de \`${ref}\``,
-          text: files.length
+          from: task.helped ? `la ayuda de ${task.helped.floor ?? "otra oficina"} (${task.helped.id})` : `integración de \`${ref}\``,
+          text: task.helped
+            ? `Esta tarea la hizo ${task.helped.floor ?? "otra oficina"} del proyecto, partiendo de la rama de esta sesión, y la junté en tu carpeta` +
+              (files.length ? ` con conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n${files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna.` : " sin conflictos.") +
+              `${task.helped.note ? `\n\nLo que dejó dicho: ${task.helped.note}` : ""}\n\nComprobá que cumpla la tarea y que la verificación del proyecto pase; completá lo que falte. No uses git: opensoma guarda al terminar.`
+            : files.length
             ? `Integré \`${ref}\` en la rama de la sesión y quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n` +
               `${files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna. Que no quede ` +
               "ningún marcador y que la verificación del proyecto pase. No uses git para terminar el merge: opensoma lo cierra al guardar."
@@ -2633,7 +2807,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       return await advance(state);
     } catch (err) {
       log(`✗ error interno: ${err.message}`);
-      for (const t of Object.values(state.tasks)) if (t.status === "running") t.status = "pending";
+      for (const t of Object.values(state.tasks)) if (t.status === "running" && !t.lent) t.status = "pending";
       return stop(state, "failed", `Error interno del orquestador: ${firstLine(err.message)}
 Retomá la corrida (panel → Retomar) cuando esté resuelto.`);
     }
@@ -2892,6 +3066,24 @@ export function personBy(by) {
  * @param {unknown} v
  * @returns {{ id: string, title: string|null, by: { account: string|null, floor: string|null }, doneAt: string|null, error: string|null }|null}
  */
+/** La ayuda que hace una sesión (la pasa el panel por entorno: OPENSOMA_RUN_HELP), saneada; null si no es una. */
+export function cleanHelp(v) {
+  if (!v || typeof v !== "object" || !/^A-\d{1,6}$/.test(String(v.id)) || !/^P-\d{1,6}$/.test(String(v.item))) return null;
+  const base = String(v.base ?? "");
+  if (!/^[\w./-]{1,200}$/.test(base) || base.includes("..") || !/^[0-9a-f]{7,64}$/.test(String(v.sha ?? ""))) return null;
+  return {
+    id: String(v.id),
+    item: String(v.item),
+    task: shortText(v.task, 40) ?? "tarea",
+    title: shortText(v.title, 200) ?? "",
+    text: typeof v.text === "string" ? v.text.slice(0, 8000) : null,
+    role: shortText(v.role, 60),
+    owner: shortText(v.owner, 80),
+    base,
+    sha: String(v.sha),
+  };
+}
+
 export function cleanProjectTask(v) {
   if (!v || typeof v !== "object" || !/^P-\d{1,6}$/.test(String(v.id))) return null;
   // `budgetUsd` y `budgetTokens`: lo que le queda para gastar a esta sesión (el tope del frente o de su PC, menos lo
@@ -3045,7 +3237,7 @@ export async function stopRun(projectRoot, id, { by = "vos" } = {}) {
   }
   // Se relee: el orquestador pudo guardar algo justo antes de cortarse
   const fresh = loadRun(projectRoot, id);
-  for (const t of Object.values(fresh.tasks)) if (t.status === "running") t.status = "pending";
+  for (const t of Object.values(fresh.tasks)) if (t.status === "running" && !t.lent) t.status = "pending";
   const when = new Date().toLocaleString("es-AR", { hourCycle: "h23" });
   fresh.status = "stopped";
   fresh.gate = null;

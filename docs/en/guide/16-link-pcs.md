@@ -340,6 +340,19 @@ what you asked for arrives; on the agent's question you press **Pedírselo a otr
 requests and can ask, answer, put on hold, withdraw and turn "answers by itself" on or off. For the notifications to
 arrive, opensoma has to be open with that project on the PC.
 
+**An office that finished helps the others.** If a PC finished its items and what comes next waits for the sprint to
+close, it does not sit idle: in **Pisos → Ayuda entre oficinas** (Help between offices), with **Esta PC ayuda y presta
+tareas** (This PC helps and lends tasks) turned on (on each PC; it starts off), the sessions working on an item lend it
+tasks they have not started yet and the free PC does them by itself with its team (it notifies you on the PC and the
+phone: "Esta oficina ayuda a …", This office is helping …). When it finishes, the owner office
+merges what it did and its team reviews it like any task; what it spent adds to that item. You choose **which team
+helps** on that PC: **Automático** (Automatic: it uses an installed team with the role needed or, if there is none, it
+installs the other office's team from its pack) or **Manual** (you pick the team, and in **Equipos** (Teams) you
+change its tools if you want). If it is missing something to help (the pack, for instance), it tells you right there.
+Below you see the **lent tasks**: from which item, from which office to which, and how they are going. Turning help
+on is the permission for that PC to push the help branches to the repository (never the main branch). If nobody takes
+a lent task, the owner office does it anyway: it never waits for help nobody took.
+
 **The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
 is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it
 took, how much time was worked and how much was paused, how many sessions ran, how many tokens were used and what
