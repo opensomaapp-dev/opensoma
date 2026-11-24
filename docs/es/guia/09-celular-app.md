@@ -213,7 +213,7 @@ PC y abre la sesión.
   **Más → Vincular otra PC**). Escaneá el QR de **Vincular celular…** (inicio de opensoma) de la otra máquina, o elegila con tu cuenta. Las que ya
   tenías siguen vinculadas. **Cancelar** vuelve sin cambiar nada.
 - **Pasar de una PC a otra:** en el Inicio (o en Sesiones), tocá la ficha de la PC: se cambia con un toque. Cada
-  ficha se ve como en **Pisos** de la PC: su equipo (lo que hace, ej. «Backend Java»), abajo el nombre de la PC (así
+  ficha se ve como en **Pisos** de la PC: su equipo (lo que hace, ej. «Equipo Backend Java»: el equipo por defecto del proyecto que tiene abierto, el mismo dato que usa Pisos), abajo el nombre de la PC (así
   dos PCs con el mismo equipo se distinguen) y el proyecto que tiene abierto; con un punto verde o rojo, si está
   conectada, y si el proyecto está en varias PCs, el punto de color de cada oficina, el mismo de Pisos. (**Más → Cambiar de PC**
   abre la lista completa, que además dice **Conectada** u **opensoma cerrado**.) La app recuerda qué proyecto mirabas en cada PC.

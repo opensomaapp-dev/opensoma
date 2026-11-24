@@ -6,11 +6,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Badge, Row, T, Touch, tap } from '@/components/ui';
-import { pcStatus, teamTitle } from '@/lib/api';
+import { pcStatus, request, teamTitle } from '@/lib/api';
+import type { ProjectOverview } from '@/lib/dashboard';
+import type { Link } from '@/lib/link';
 import { useSession } from '@/lib/session';
 import { hueRgb, officeHues } from '@/lib/office-colors';
 
 type Status = { enLinea: boolean; pc: string | null; proyecto: string | null; equipo?: string | null } | 'error';
+
+/**
+ * El estado de una PC con **su equipo**, de donde lo saca Pisos: el equipo por defecto de su proyecto abierto, del
+ * resumen de sus proyectos (`/api/mobile/summary`, `defaultTeam`). El que la PC le anuncia al puente (`equipo`) queda
+ * de respaldo: un opensoma o un puente anteriores no lo mandan, y entonces la ficha mostraba solo el nombre de la PC.
+ */
+async function pcState(l: Link): Promise<Exclude<Status, 'error'>> {
+  const s = await pcStatus(l);
+  if (!s.enLinea) return s;
+  try {
+    const sum = await request<{ items?: ProjectOverview[] }>(l, 'GET', '/api/mobile/summary');
+    const items = sum.items ?? [];
+    const open = items.find((p) => p.name === s.proyecto) ?? items[0] ?? null;
+    const team = open?.defaultTeam ?? items.find((p) => p.defaultTeam)?.defaultTeam ?? null;
+    return { ...s, equipo: team ?? s.equipo ?? null };
+  } catch {
+    return s;
+  }
+}
 
 /**
  * Hoja para elegir qué PC mirar. El celular puede tener varias PCs vinculadas a la vez (cada una con su token): todas
@@ -26,7 +47,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
     if (!visible) return;
     let alive = true;
     for (const l of links) {
-      pcStatus(l)
+      pcState(l)
         .then((s) => alive && setStatus((x) => ({ ...x, [l.pc]: s })))
         .catch(() => alive && setStatus((x) => ({ ...x, [l.pc]: 'error' })));
     }
@@ -133,7 +154,7 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
     let alive = true;
     const load = () => {
       for (const l of links) {
-        pcStatus(l)
+        pcState(l)
           .then((s) => alive && setStatus((x) => ({ ...x, [l.pc]: s })))
           .catch(() => alive && setStatus((x) => ({ ...x, [l.pc]: 'error' })));
       }
@@ -194,7 +215,7 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
                 <Row style={{ flexWrap: 'nowrap', gap: 6 }}>
                   {hue !== null ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: `rgb(${hueRgb(hue)})` }} /> : null}
                   <T style={{ flexShrink: 1, fontWeight: '800', fontSize: 14, color: selected ? C.ink : C.muted }} numberOfLines={1}>
-                    {team ?? nombre}
+                    {team ? `Equipo ${team}` : nombre}
                   </T>
                 </Row>
                 {team ? (
