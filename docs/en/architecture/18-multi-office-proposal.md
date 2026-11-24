@@ -446,6 +446,14 @@ without permission cannot.
 > - A session launched from a front reports to the board what it spent (when it finishes, when it stops and when it
 >   is left waiting for quota), per session, with its PC and how much each tool put in. Reporting twice does not add
 >   twice.
+> - **Sessions that did not come from an item** (the planning that builds the backlog, a standalone one) are also
+>   project consumption: when any session ends, the runner uploads what this PC's sessions spent that has not been
+>   reported yet (`reportLooseRuns` in `run/project-task.mjs`, with the board's `spend` operation; what was reported
+>   is noted in `.opensoma/tablero/gastos-informados.json`), and the panel checks it now and then when reading the
+>   board (so the ones that ended before this also come in). They go in the board's `loose`, per session; past 200,
+>   the oldest are merged per PC and per tool so the total does not drop. They add to their PC (the machine name; the
+>   account arrives in `OPENSOMA_RUN_BY`), to their tool and to the total, and in Pisos they go in a "No item" row.
+>   Only in a project that already uses the shared board: with a single PC nothing is created on the remote.
 > - `boardCosts` adds it up per front, per PC and per tool. Since it comes from the board, it shows even if the other
 >   PCs are off. In Pisos: the **Consumo del proyecto** (Project consumption) section (`Costs.tsx`).
 > - **It is measured in tokens**, which is what almost every tool reports (`tokensOfLog` in `run/observability.mjs`

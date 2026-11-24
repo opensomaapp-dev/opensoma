@@ -298,6 +298,12 @@ the **incoming call** notice shows up above the game, with the caller's camera a
   then can you write.
 - **Cortar** (Hang up, the red one): they do not answer. The caller is told they could not take it and to try later.
 
+**What you write in the call is answered by the other office's You**, even if a person answered over there: the You is
+an agent with what is going on in that office (the board, its sessions, the project files), so if you ask how
+something is going or where a file is, it answers. The person over there can still write to you: both answer in the
+same chat. If that office has **contesta sola** (answers by itself) turned off (in Pisos → Pedidos entre oficinas),
+only the person answers.
+
 If nobody answers for a while, the call hangs up by itself and says they did not answer. Once answered, the call
 **does not hang up by itself**: it lasts until either of the two presses **Cortar** in the chat's little window;
 meanwhile, You do not leave the room. The little window shows up at the **bottom left**, next to the menu (in the Office
@@ -341,8 +347,9 @@ share went into repeated work; and the same by PC, by tool and by item. **Copy s
 to paste into a report. It counts the sessions launched from an item: a loose session stays in its PC's usage. A
 item's time is counted for the PC that holds it or finished it.
 
-**How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what the sessions launched
-from the items used, adding up all PCs: per PC, per item and per tool. It is measured **in tokens**, because that
+**How much is used.** In **Pisos → Consumo del proyecto** (Project consumption) you see what all the project's
+sessions used, adding up all PCs: per PC, per item and per tool. The ones that did not come from an item (like the
+planning that builds the backlog) add to their PC and to the total, and go in the **Sin ítem** (No item) row. It is measured **in tokens**, because that
 is what almost every tool reports; few report the cost in dollars, and it shows next to it, smaller, when some tool
 gave it (with monthly paid plans it is an equivalent, not what you pay). A tool that does not report tokens (Kiro)
 shows as "does not report tokens": its work is not in the count. With the pencil you set a **cap** on a PC; a

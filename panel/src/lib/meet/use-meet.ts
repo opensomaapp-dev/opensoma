@@ -113,6 +113,14 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
     void sendMeet(c.pc, { tipo: kind, llamada: c.id });
   }, []);
 
+  /**
+   * ¿Contesta el Vos lo que llega en esta llamada? En una que atendió él, siempre. En una que atendió la persona,
+   * también, si esta oficina tiene prendido el contestar solo: el Vos es un agente con el contexto de lo que pasa
+   * (el tablero, las sesiones, los archivos), y lo que se le pide desde otra PC o el celular (un estado, un archivo)
+   * lo contesta él. La persona puede hablar igual: los dos contestan en la misma llamada.
+   */
+  const vosAnswers = (c: typeof ref.current.call) => Boolean(c && c.stage === "live" && (c.auto || live.current.autoAnswer));
+
   /** El Vos contesta una pregunta con lo que sabe la oficina (corre en el motor; puede tardar). */
   const answerAlone = useCallback(
     (question: string) => {
@@ -120,7 +128,7 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
       if (!q) return;
       answering.current = answering.current.then(async () => {
         const call = ref.current.call;
-        if (!call?.auto) return; // la persona ya tomó la llamada, o se cortó
+        if (!call || !vosAnswers(call)) return; // se cortó, o esta oficina apagó el contestar solo
         const history = call.messages.filter((x) => x.text).slice(-10).map((x) => ({ mine: x.mine, text: x.text ?? "" }));
         let text = tr("Eso no lo sé con lo que tengo acá: lo contesta la persona de esta oficina cuando vuelva.");
         // (mientras lo piensa, del otro lado se ve que está escribiendo)
@@ -135,7 +143,7 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
         }
         window.clearInterval(still);
         doing.current = { kind: "idle", at: 0 };
-        if (ref.current.call?.id === call.id && ref.current.call.auto) dispatch({ type: "auto", msg: newId(), text, at: now() });
+        if (ref.current.call?.id === call.id && vosAnswers(ref.current.call)) dispatch({ type: "auto", msg: newId(), text, at: now() });
       });
     },
     [dispatch, activity],
@@ -164,10 +172,12 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
       // Llama el celular: es la persona, que no está frente a esta PC. Atiende el Vos, sin hacerla esperar (si esta
       // oficina tiene apagado el contestar sola, suena como cualquier llamada, para quien esté frente a la PC)
       if (wire.tipo === "ring" && !before && after && m.celular && live.current.autoAnswer) takeCall();
-      // En una llamada que atendió el Vos, lo que preguntan lo contesta él
-      else if (ref.current.call?.auto && ref.current.call.id === wire.llamada) {
+      // Lo que escribe la otra punta lo contesta el Vos (también si la persona de acá atendió: ver `vosAnswers`). Lo
+      // que contesta un Vos de allá (`auto`) no: si no, dos Vos se contestarían entre ellos sin fin
+      else if (vosAnswers(ref.current.call) && ref.current.call!.id === wire.llamada) {
         if (wire.tipo === "say") answerAlone(wire.texto ?? "");
-        else if (wire.tipo === "voice") dispatch({ type: "auto", msg: newId(), text: tr("Recibí tu mensaje de voz, pero sola no lo puedo escuchar: escribime la pregunta, o esperá a la persona de esta oficina."), at: now() });
+        // Un mensaje de voz no lo puede escuchar: lo avisa solo si no hay una persona que lo escuche
+        else if (wire.tipo === "voice" && ref.current.call!.auto) dispatch({ type: "auto", msg: newId(), text: tr("Recibí tu mensaje de voz, pero sola no lo puedo escuchar: escribime la pregunta, o esperá a la persona de esta oficina."), at: now() });
       }
       const w = world.current;
       if (!w) return;

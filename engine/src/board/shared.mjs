@@ -223,7 +223,7 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0, sprints: [], goals: {} });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0, sprints: [], goals: {}, loose: cleanLoose(null) });
 
 /** Una duración acumulada en milisegundos: un entero de cero para arriba. */
 const duration = (v) => {
@@ -383,13 +383,50 @@ function cleanTools(v) {
  * Lo gastado en un frente: el total y lo que puso cada sesión, con su PC y sus herramientas. Va por sesión para que
  * una que informa dos veces no sume doble, y para poder sumarlo después por oficina y por herramienta.
  */
-function cleanSpent(s) {
+function cleanSpent(s, max = 50) {
   const runs = {};
-  for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, 50)) {
+  for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, max)) {
     const n = Number(r?.usd);
     if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens), loops: count(r.loops), redoTokens: tokenCount(r.redoTokens), roles: cleanRoles(r.roles) };
   }
   return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), tokens: Object.values(runs).reduce((a, r) => a + r.tokens, 0), runs };
+}
+
+const MAX_LOOSE = 200;
+/**
+ * Lo que gastaron las sesiones del proyecto **que no salieron de un ítem** (la planificación que arma el backlog, una
+ * sesión suelta): también es consumo del proyecto, y sin esto la pantalla de costos quedaba en cero aunque se hubiera
+ * gastado. Va por sesión, como lo de los ítems (una que informa dos veces no suma doble). Si son demasiadas, las más
+ * viejas se juntan en `rest` (el total por PC y por herramienta), así el total no baja.
+ */
+export function cleanLoose(v) {
+  const spent = cleanSpent({ runs: v?.runs }, MAX_LOOSE * 2);
+  const rest = { usd: 0, tokens: 0, floors: {}, tools: {} };
+  const add = (map, key, usd, tokens) => {
+    const k = text(key, 80) ?? "—";
+    const was = map[k] ?? { usd: 0, tokens: 0 };
+    map[k] = { usd: usd4(was.usd + usd), tokens: was.tokens + tokens };
+  };
+  const old = v?.rest && typeof v.rest === "object" ? v.rest : {};
+  for (const [k, r] of Object.entries(old.floors && typeof old.floors === "object" ? old.floors : {}).slice(0, MAX_OFFICES)) add(rest.floors, k, money(r?.usd) ?? 0, tokenCount(r?.tokens));
+  for (const [k, r] of Object.entries(old.tools && typeof old.tools === "object" ? old.tools : {}).slice(0, 24)) add(rest.tools, k, money(r?.usd) ?? 0, tokenCount(r?.tokens));
+  // Las sesiones van por id, que empieza con la fecha: las más viejas primero
+  const ids = Object.keys(spent.runs).sort();
+  for (const id of ids.slice(0, Math.max(0, ids.length - MAX_LOOSE))) {
+    const r = spent.runs[id];
+    add(rest.floors, r.floor, r.usd, r.tokens);
+    for (const tool of new Set([...Object.keys(r.tools), ...Object.keys(r.toolTokens)])) add(rest.tools, tool, r.tools[tool] ?? 0, r.toolTokens[tool] ?? 0);
+    delete spent.runs[id];
+  }
+  rest.usd = usd4(Object.values(rest.floors).reduce((a, r) => a + r.usd, 0));
+  rest.tokens = Object.values(rest.floors).reduce((a, r) => a + r.tokens, 0);
+  const runs = Object.values(spent.runs);
+  return {
+    usd: usd4(rest.usd + runs.reduce((a, r) => a + r.usd, 0)),
+    tokens: rest.tokens + runs.reduce((a, r) => a + r.tokens, 0),
+    runs: spent.runs,
+    rest,
+  };
 }
 
 /** El tablero a partir de su archivo, validado (lo escribe otra PC: no se confía en su forma). */
@@ -445,7 +482,7 @@ function parse(raw) {
   }
   const requests = cleanRequests(doc.requests);
   const reqSeq = Math.max(Number(doc.reqSeq) || 0, ...requests.map((r) => Number(r.id.slice(2))), 0);
-  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq, sprints: cleanSprints(doc.sprints), goals: cleanGoals(doc.goals) };
+  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq, sprints: cleanSprints(doc.sprints), goals: cleanGoals(doc.goals), loose: cleanLoose(doc.loose) };
 }
 
 /** Los pedidos entre oficinas, saneados. Si son demasiados, se van los resueltos más viejos. */
@@ -622,6 +659,16 @@ export function boardCosts(board) {
       for (const tool of new Set([...Object.keys(r.tools ?? {}), ...Object.keys(r.toolTokens ?? {})])) add(byTool, tool, r.tools?.[tool] ?? 0, r.toolTokens?.[tool] ?? 0);
     }
   }
+  // Las sesiones que no salieron de un ítem (la planificación, una suelta): suman a su PC y a su herramienta
+  const loose = board?.loose ?? null;
+  for (const r of Object.values(loose?.runs ?? {})) {
+    add(byFloor, r.floor ?? "—", r.usd, r.tokens ?? 0);
+    for (const tool of new Set([...Object.keys(r.tools ?? {}), ...Object.keys(r.toolTokens ?? {})])) add(byTool, tool, r.tools?.[tool] ?? 0, r.toolTokens?.[tool] ?? 0);
+  }
+  for (const [floor, r] of Object.entries(loose?.rest?.floors ?? {})) add(byFloor, floor, r.usd, r.tokens);
+  for (const [tool, r] of Object.entries(loose?.rest?.tools ?? {})) add(byTool, tool, r.usd, r.tokens);
+  const looseUsd = usd4(loose?.usd ?? 0);
+  const looseTokens = loose?.tokens ?? 0;
   const caps = board?.offices ?? {};
   const floors = new Set([...byFloor.keys(), ...Object.keys(caps)]);
   const offices = [...floors].map((floor) => {
@@ -634,9 +681,11 @@ export function boardCosts(board) {
   // Primero lo que más consumió (en tokens; a igual consumo, en dólares)
   const most = (a, b) => b.tokens - a.tokens || b.usd - a.usd;
   return {
-    usd: usd4(fronts.reduce((a, f) => a + f.usd, 0)),
-    tokens: fronts.reduce((a, f) => a + f.tokens, 0),
+    usd: usd4(fronts.reduce((a, f) => a + f.usd, 0) + looseUsd),
+    tokens: fronts.reduce((a, f) => a + f.tokens, 0) + looseTokens,
     fronts: fronts.sort(most),
+    // Lo de las sesiones sin ítem (ya está sumado en el total, en las PCs y en las herramientas)
+    loose: { usd: looseUsd, tokens: looseTokens, runs: Object.keys(loose?.runs ?? {}).length },
     offices: offices.sort(most),
     tools: [...byTool].map(([tool, v]) => ({ tool, usd: usd4(v.usd), tokens: v.tokens })).sort(most),
   };
@@ -819,6 +868,14 @@ const OPS = {
     return task;
   },
   /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
+  /** Lo que gastó una sesión que no salió de un ítem (reemplaza lo que esa sesión había informado antes). */
+  spend(doc, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null }) {
+    const me = person(by);
+    const n = usd === null || usd === undefined ? 0 : Number(usd);
+    if (!run || !RUN_ID.test(String(run)) || (usd === null && tokens === null) || !Number.isFinite(n) || n < 0) throw new BoardError("Falta la sesión o lo que gastó");
+    doc.loose = cleanLoose({ ...doc.loose, runs: { ...(doc.loose?.runs ?? {}), [run]: { usd: n, floor: me.floor, tools, tokens, toolTokens, loops, redoTokens, roles } } });
+    return { run: String(run), usd: doc.loose.runs[run]?.usd ?? 0, tokens: doc.loose.runs[run]?.tokens ?? 0 };
+  },
   report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null, stalled = undefined, waiting = undefined }) {
     const me = person(by);
     const task = find(doc, id);
@@ -1072,6 +1129,7 @@ const MESSAGE = {
   move: (a) => `${a.id} pasa a ${a.to}`,
   finish: (a) => `se terminó ${a.id}`,
   report: (a) => `gasto de ${a.id}`,
+  spend: (a) => `gasto de la sesión ${a.run}`,
   reopen: (a) => `se reabrió ${a.id}`,
   remove: (a) => `se quitó ${a.id}`,
   office: (a) => `tope de gasto de ${a.floor}`,
@@ -1380,6 +1438,15 @@ export function moveSharedTask(projectRoot, id, { to, by = {} } = {}, hooks) {
  */
 export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null } = {}, hooks) {
   return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work }, hooks);
+}
+
+/**
+ * Lo que gastó una sesión del proyecto que **no salió de un ítem** (la planificación, una suelta): suma al consumo
+ * de su PC y del proyecto. Sin conexión queda en la cola.
+ * @param {{ by?: object, run: string, usd?: number|null, tools?: object|null, tokens?: number|null, toolTokens?: object|null, loops?: number|null, redoTokens?: number|null, roles?: object|null }} spent
+ */
+export function spendShared(projectRoot, { by = {}, run, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null }, hooks) {
+  return change(projectRoot, "spend", { by, run, usd, tools, tokens, toolTokens, loops, redoTokens, roles }, hooks);
 }
 
 /**

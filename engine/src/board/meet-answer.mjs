@@ -1,6 +1,6 @@
 /**
  * **El Vos que contesta en Meet.** Alguien le habla a esta oficina por Meet (otra oficina desde su PC, o la persona
- * desde el celular) y no hay nadie para atender: la IA por defecto de esta PC contesta con lo que esta oficina sabe.
+ * desde el celular): la IA por defecto de esta PC contesta con lo que esta oficina sabe, haya o no una persona que atendió.
  * Lo que tiene a la vista para contestar:
  *
  *  - el **tablero del proyecto** (los frentes de esta oficina, cómo viene el proyecto contra su fecha), si el proyecto
@@ -97,7 +97,7 @@ export function meetAnswerPrompt({ text, history = [], floor, fronts = [], statu
     `# Te hablan por Meet a la oficina ${floor}`,
     "",
     "Sos quien atiende esta oficina de un proyecto. Alguien te está hablando por chat (otra oficina del proyecto, o la " +
-      "persona de esta oficina desde su celular) y no hay nadie para contestar. Contestá vos, **con lo que esta oficina " +
+      "persona de esta oficina desde su celular). Contestá vos, que sos el agente de esta oficina, **con lo que esta oficina " +
       "sabe**: lo de abajo y los archivos del proyecto (tu carpeta de trabajo), que podés abrir para buscar la respuesta. " +
       "Es de solo lectura: no modifiques nada, no crees tareas, no lances nada.",
     "",
@@ -125,6 +125,7 @@ export function meetAnswerPrompt({ text, history = [], floor, fronts = [], statu
     "",
     "- Corto y directo, como en un chat: de una a seis oraciones, en el idioma en que te preguntan.",
     "- Con datos de acá: nombres de archivos, ids de tareas o de ítems, estados. Si es un archivo, decí su ruta.",
+    "- Si es un saludo o una charla («hola», «¿cómo estás?»), contestá con naturalidad, en una oración, y ofrecé ayuda con el proyecto.",
     "- Si no lo sabés o no lo encontrás, decilo así y que lo va a contestar la persona de esta oficina. **No inventes.**",
     "",
     'Terminá con UNA línea `RESPUESTA:` seguida de un JSON, sin nada después: `RESPUESTA: {"texto": "<tu respuesta>"}`',

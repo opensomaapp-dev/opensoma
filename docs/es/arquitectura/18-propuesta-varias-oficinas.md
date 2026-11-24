@@ -430,6 +430,14 @@ permiso no puede.
 > **Hecho: lo que gasta cada frente** (`board/shared.mjs`, `run/project-task.mjs`).
 > - Una sesión lanzada desde un frente le informa al tablero lo que gastó (al terminar, al detenerse y cuando queda
 >   esperando cupo), por sesión, con su PC y cuánto puso cada herramienta. Informar dos veces no suma doble.
+> - **Las sesiones que no salieron de un ítem** (la planificación que arma el backlog, una suelta) también son
+>   consumo del proyecto: al terminar cualquier sesión, el ejecutor sube lo que gastaron las de esta PC que todavía
+>   no informaron (`reportLooseRuns` en `run/project-task.mjs`, con la operación `spend` del tablero; lo informado
+>   se anota en `.opensoma/tablero/gastos-informados.json`), y el panel lo revisa cada tanto al leer el tablero (así
+>   entran también las que terminaron antes de esto). Van en `loose` del tablero, por sesión; pasadas las 200, las más
+>   viejas se juntan por PC y por herramienta para que el total no baje. Suman a su PC (el nombre de la máquina; la
+>   cuenta llega en `OPENSOMA_RUN_BY`), a su herramienta y al total, y en Pisos van en una fila «Sin ítem». Solo en
+>   un proyecto que ya usa el tablero compartido: con una sola PC no se crea nada en el remoto.
 > - `boardCosts` lo suma por frente, por PC y por herramienta. Como sale del tablero, se ve aunque las otras PCs
 >   estén apagadas. En Pisos: la sección **Consumo del proyecto** (`Costs.tsx`).
 > - **Se mide en tokens**, que es lo que informa casi toda herramienta (`tokensOfLog` en `run/observability.mjs`

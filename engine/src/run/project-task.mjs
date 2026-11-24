@@ -11,7 +11,10 @@
 import { cleanProjectTask, noteProjectTask } from "./engine.mjs";
 import { TOOL_CONFIG_PATHS, git } from "./git.mjs";
 import { changeImpact } from "../map/impact.mjs";
-import { finishSharedTask, reportSharedTask } from "../board/shared.mjs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { dirname, join } from "node:path";
+import { finishSharedTask, reportSharedTask, spendShared, usesSharedBoard } from "../board/shared.mjs";
 
 /** La tarea que eligió la persona al lanzar la sesión (el panel la pasa por entorno, como el equipo y la especificación). */
 export function projectTaskFromEnv() {
@@ -21,6 +24,91 @@ export function projectTaskFromEnv() {
   } catch {
     return null;
   }
+}
+
+/**
+ * Quién lanzó la sesión: la cuenta (el panel la deja en el `launch.json` de la sesión) y la PC. La PC es el nombre de
+ * esta máquina, el mismo con el que opensoma la nombra en el tablero (`x-opensoma-piso`): así sirve también para una
+ * sesión que se retoma, se aprueba o se rechaza, y para las que se lanzaron antes de que se guardara.
+ * @returns {{ account: string|null, floor: string }}
+ */
+export function launchedBy(projectRoot, runId) {
+  const s = (v, max) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  let by = null;
+  try {
+    const file = join(projectRoot, ".opensoma", "runs", String(runId), "launch.json");
+    const raw = existsSync(file) ? JSON.parse(readFileSync(file, "utf8"))?.env?.OPENSOMA_RUN_BY : process.env.OPENSOMA_RUN_BY;
+    by = raw ? JSON.parse(raw) : null;
+  } catch {
+    /* sin el dato: queda la PC */
+  }
+  return { account: s(by?.account, 200), floor: s(by?.floor, 80) ?? hostname().slice(0, 80) };
+}
+
+const reportedFile = (projectRoot) => join(projectRoot, ".opensoma", "tablero", "gastos-informados.json");
+function readReported(projectRoot) {
+  try {
+    const v = JSON.parse(readFileSync(reportedFile(projectRoot), "utf8"));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Las sesiones del proyecto **que no salieron de un ítem** (la planificación que arma el backlog, una suelta): le
+ * cuenta al tablero del proyecto lo que gastó cada una, así suma al consumo de su PC y del proyecto. Antes solo se
+ * contaban las de los ítems, y la pantalla de consumo quedaba en cero aunque la planificación hubiera gastado.
+ *
+ * Recorre todas las sesiones de esta PC y sube las que gastaron algo que todavía no informó (lo informado se anota
+ * en `.opensoma/tablero/gastos-informados.json`): así también entran las que terminaron antes de este cambio, o
+ * mientras no había conexión. Solo en un proyecto que ya usa el tablero compartido: con una sola PC no hay nada que
+ * sumar, y no se crea el tablero en el remoto por esto.
+ * @returns {{ runs: string[], error: string|null }|null}  null: no había nada que informar
+ */
+export function reportLooseRuns(projectRoot, { spend = spendShared, uses = usesSharedBoard } = {}) {
+  if (!uses(projectRoot)) return null;
+  const dir = join(projectRoot, ".opensoma", "runs");
+  let ids = [];
+  try {
+    ids = readdirSync(dir).sort();
+  } catch {
+    return null;
+  }
+  const reported = readReported(projectRoot);
+  const done = [];
+  let error = null;
+  for (const id of ids) {
+    let state;
+    try {
+      state = JSON.parse(readFileSync(join(dir, id, "state.json"), "utf8"));
+    } catch {
+      continue;
+    }
+    if (!state?.id || state.projectTask?.id) continue;
+    const spent = spentOf(state);
+    if (!(spent.usd > 0) && !(spent.tokens > 0)) continue;
+    const mark = `${spent.tokens}|${spent.usd}`;
+    if (reported[state.id] === mark) continue;
+    try {
+      spend(projectRoot, { by: launchedBy(projectRoot, state.id), ...spent });
+      // Sin conexión queda en la cola del tablero y sube sola: ya cuenta como informada
+      reported[state.id] = mark;
+      done.push(state.id);
+    } catch (err) {
+      error = firstLine(err.message) || "no se pudo";
+      break;
+    }
+  }
+  if (done.length) {
+    try {
+      mkdirSync(dirname(reportedFile(projectRoot)), { recursive: true });
+      writeFileSync(reportedFile(projectRoot), JSON.stringify(reported, null, 2));
+    } catch {
+      /* la próxima vez se vuelve a informar: reemplaza, no suma doble */
+    }
+  }
+  return done.length || error ? { runs: done, error } : null;
 }
 
 const firstLine = (s) => String(s ?? "").split("\n")[0].trim();

@@ -279,7 +279,11 @@ Cuando llaman a una oficina y no hay nadie, atiende su Vos. La pantalla de esa P
 2. **Cada pregunta** que llega (`say`) se la pasa a `answerAlone`, que pide la respuesta a `POST /api/meet/answer` (del
    panel de esa misma PC) y la manda como `auto`. Las preguntas se contestan de a una, en orden.
 3. Si llega un **mensaje de voz**, el Vos avisa que solo no lo puede escuchar y pide que se lo escriban.
-4. Si la persona de esa PC **escribe**, la llamada deja de ser `auto`: sigue ella.
+4. Si la persona de esa PC **escribe**, la llamada deja de ser `auto`, pero el Vos **sigue contestando** lo que pregunta
+   la otra punta. Lo mismo si la atendió la persona: con el interruptor prendido, cada `say` que llega lo contesta el
+   Vos (`vosAnswers` en `use-meet.ts`), porque es el agente con el contexto de la oficina; la persona habla igual y en
+   la charla contestan los dos. Lo que manda un Vos de allá (`auto`) no se contesta (dos Vos no se hablan sin fin), y
+   el aviso de «no puedo escuchar un mensaje de voz» va solo en una llamada `auto` (si hay alguien, lo escucha).
 
 La respuesta la arma el motor, `answerMeet` en `engine/src/board/meet-answer.mjs`:
 

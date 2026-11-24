@@ -61,6 +61,8 @@ export type BoardCosts = {
   fronts: { id: string; title: string; status: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
   offices: { floor: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
   tools: { tool: string; usd: number; tokens?: number }[];
+  /** Lo de las sesiones que no salieron de un ítem (ya sumado al total, a las PCs y a las herramientas; un opensoma anterior no lo manda) */
+  loose?: { usd: number; tokens: number; runs: number };
 };
 /** La salud de un frente (`board/insight.mjs` del motor): en qué está, hace cuánto, cuánto trabajó y cuánto estuvo frenado */
 export type FrontHealth = {
@@ -240,10 +242,29 @@ export async function getSharedBoard(who: Who, { fresh = false }: { fresh?: bool
   if (fresh) forgetEngineCache(key());
   const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
   const floor = floorOf(who);
+  if (board.shared) catchUpLooseRuns();
   deliverToSessions(board.requests ?? [], floor);
   const autoAnswer = autoAnswerOn();
   if (autoAnswer) answerAlone(board.requests ?? [], { account: who.account, floor });
   return { ...board, floor, autoAnswer };
+}
+
+/** Cuándo se revisó, por proyecto, si quedaron sesiones sin ítem cuyo gasto no se sumó al tablero. */
+const looseCheckedAt = new Map<string, number>();
+/**
+ * Las sesiones de esta PC que no salieron de un ítem (la planificación, una suelta) y cuyo gasto todavía no está en
+ * el consumo del proyecto: las que terminaron antes de que se sumara, o mientras no había conexión. Lo hace el motor
+ * (`reportLooseRuns`) en un proceso aparte, cada tanto y sin esperarlo; si subió algo, el tablero se lee de nuevo.
+ */
+function catchUpLooseRuns() {
+  const root = getProjectRoot();
+  if (Date.now() - (looseCheckedAt.get(root) ?? 0) < 10 * 60_000) return;
+  looseCheckedAt.set(root, Date.now());
+  engineCall<{ runs: string[]; error: string | null } | null>("run/project-task.mjs", "reportLooseRuns", [root], { timeoutMs: NETWORK_MS })
+    .then((r) => {
+      if (r?.runs?.length) forgetEngineCache(key());
+    })
+    .catch(() => {});
 }
 
 /** ¿Esta PC contesta sola? Lo guarda el motor en un archivo chico del proyecto (`setAutoAnswer`). */

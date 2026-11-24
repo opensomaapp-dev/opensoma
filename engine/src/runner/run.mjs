@@ -6,7 +6,7 @@ import { resolvePackRoot } from "../lib/pack.mjs";
 import { resolveProjectTarget } from "../lib/resolve-target.mjs";
 import { applyRoleOverrides, buildTeam, listTeams, loadTeam, runRoleOverrides } from "../team/build.mjs";
 import { createEngine, loadRun } from "../run/engine.mjs";
-import { closeProjectTask, projectTaskEvents, projectTaskFromEnv } from "../run/project-task.mjs";
+import { closeProjectTask, projectTaskEvents, projectTaskFromEnv, reportLooseRuns } from "../run/project-task.mjs";
 import { syncMemory } from "../memory/shared.mjs";
 import { diagnoseRun } from "../run/recovery.mjs";
 import { specInline } from "../run/prompts.mjs";
@@ -25,7 +25,7 @@ import { applySecrets } from "../lib/secrets.mjs";
  *
  *   run "<orden>"                 arranca el equipo (el id, el equipo, la sesión de la que parte y la especificación
  *                                 llegan por entorno: OPENSOMA_RUN_ID, OPENSOMA_RUN_TEAM, OPENSOMA_RUN_FROM, OPENSOMA_RUN_SPEC,
- *                                 OPENSOMA_RUN_PROJECT_TASK)
+ *                                 OPENSOMA_RUN_PROJECT_TASK; quién la lanzó: OPENSOMA_RUN_BY)
  *   run approve <id>              aprueba el punto de control y sigue
  *   run reject <id> "…"           rehace el paso con la devolución
  *   run resume <id>               retoma una sesión cortada o frenada
@@ -121,6 +121,9 @@ export async function runRun(args) {
   // La sesión trabajaba una tarea del tablero del proyecto y terminó: la da por hecha, así las otras PCs lo ven
   const closed = closeProjectTask(projectRoot, state);
   if (closed) console.log(closed.ok ? c.green(`  ✓ ${closed.task} terminada en el tablero del proyecto${closed.queued ? " (sin conexión: sube sola al volver)" : ""}`) : c.yellow(`  ! ${closed.task} no se pudo dar por terminada en el tablero del proyecto: ${closed.error}`));
+  // Una sesión que no salió de un ítem (la planificación, una suelta): su consumo también suma al del proyecto
+  const loose = reportLooseRuns(projectRoot);
+  if (loose?.error) console.log(c.yellow(`  ! no se pudo sumar lo que gastaron las sesiones al consumo del proyecto: ${loose.error}`));
   printOutcome(state);
 }
 

@@ -278,6 +278,12 @@ entrante** con la cámara y el nombre de quien llama, y dos botones:
   escriben. Recién ahí se pueden escribir.
 - **Cortar** (el rojo): no atiende. A quien llamó le avisa que no pudieron atender y que intente más tarde.
 
+**Lo que escribís en la llamada lo contesta el Vos de la otra oficina**, aunque allá haya atendido una persona: el Vos
+es un agente con lo que pasa en esa oficina (el tablero, sus sesiones, los archivos del proyecto), así que si pedís
+cómo viene algo o dónde está un archivo, te responde él. La persona de allá puede escribirte igual: en la misma
+charla contestan los dos. Si esa oficina tiene apagado **contesta sola** (en Pisos → Pedidos entre oficinas), contesta
+solo la persona.
+
 Si nadie atiende en un rato, la llamada se corta sola y avisa que no atendieron. Una vez atendida, la llamada **no
 se corta sola**: dura hasta que alguno de los dos aprieta **Cortar** en la ventanita de la charla; mientras tanto, Vos
 no deja la sala. La ventanita aparece **abajo a la izquierda**, al lado del menú (en la Oficina queda sobre la cocina,
@@ -320,8 +326,9 @@ en repetir trabajo; y lo mismo por PC, por herramienta y por ítem. Con **Copiar
 para pegarlo en un informe. Cuenta las sesiones lanzadas desde un ítem: una sesión suelta queda en el consumo de
 su PC. El tiempo de un ítem se le cuenta a la PC que lo tiene o lo terminó.
 
-**Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron las sesiones lanzadas desde los ítems,
-sumando todas las PCs: por PC, por ítem y por herramienta. Se mide **en tokens**, porque es lo que informan casi
+**Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron todas las sesiones del proyecto, sumando
+todas las PCs: por PC, por ítem y por herramienta. Las que no salieron de un ítem (como la planificación que arma el
+backlog) suman a su PC y al total, y van en la fila **Sin ítem**. Se mide **en tokens**, porque es lo que informan casi
 todas las herramientas; el costo en dólares lo informan pocas, y aparece al lado, más chico, cuando alguna lo dio
 (con planes pagos por mes es un equivalente, no lo que pagás). Una herramienta que no informa tokens (Kiro) figura
 como «no informa tokens»: su trabajo no entra en la cuenta. Con el lápiz le ponés un **tope** a una PC; el tope de

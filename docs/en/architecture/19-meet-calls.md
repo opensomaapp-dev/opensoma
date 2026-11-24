@@ -283,7 +283,11 @@ When an office is called and nobody is there, its You answers. That PC's screen 
 2. **Each question** that arrives (`say`) goes to `answerAlone`, which asks `POST /api/meet/answer` (on that same PC's
    panel) for the answer and sends it as `auto`. Questions are answered one at a time, in order.
 3. If a **voice message** arrives, the You says it cannot listen to it alone and asks for it in writing.
-4. If the person at that PC **writes**, the call stops being `auto`: the person carries on.
+4. If the person at that PC **writes**, the call stops being `auto`, but the You **keeps answering** what the other end
+   asks. The same if the person answered: with the switch on, each `say` that arrives is answered by the You
+   (`vosAnswers` in `use-meet.ts`), because it is the agent with the office's context; the person still talks and
+   both answer in the chat. What a You over there sends (`auto`) is not answered (two Yous do not talk forever), and
+   the "I cannot listen to a voice message" notice goes only in an `auto` call (if someone is there, they listen).
 
 The answer is built by the engine, `answerMeet` in `engine/src/board/meet-answer.mjs`:
 
