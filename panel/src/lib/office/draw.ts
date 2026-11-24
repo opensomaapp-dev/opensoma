@@ -3112,14 +3112,14 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
     const said = world.visit.say;
     const room = meetingRoomOf(world);
     const q = at(iso(room.board.x, room.board.y), -50);
-    if (said && said.until > world.t) pill(ctx, said.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
+    if (said && said.until > world.t) bubble(ctx, q.x, q.y, said.text, said.tone, fs, cw, sayAge(said, world.t));
   }
   // Lo que dice Vos (en la reunión con la visita)
   if (world.boss.say && world.boss.say.until > world.t && !compact && bossVisible(world)) {
     // (sentado en la videollamada, más abajo: sobre su cabeza, no sobre la pantalla de al lado)
     const seated = onCall(world) && !world.boss.path.length && Math.hypot(world.boss.x - callSeat(world).x, world.boss.y - callSeat(world).y) < 0.2;
     const q = at(iso(world.boss.x, world.boss.y), seated ? -42 : -58);
-    pill(ctx, world.boss.say.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[world.boss.say.tone]);
+    bubble(ctx, q.x, q.y, world.boss.say.text, world.boss.say.tone, fs, cw, sayAge(world.boss.say, world.t));
   }
   // Sin nombres en el piso: quién es cada uno se ve tocándolo (la ficha)
   for (const a of world.actors) {
@@ -3313,182 +3313,168 @@ function pill(ctx: Ctx, s: string, x: number, y: number, size: number, bg: strin
   ctx.fillText(s, x, y + 0.5);
 }
 
-/** El color de cada tono en los globitos (borde, brillo e ícono). */
+/** El color de cada tono (los avisos del piso siguen usando estos, sobre fondo oscuro). */
 const BUBBLE_TONE: Record<Tone, string> = { info: "#3ee6f0", ok: "#4ade80", warn: "#f6c945", bad: "#ff6b6b" };
-const BUBBLE_GLYPH: Record<Tone, string> = { info: "▸", ok: "✓", warn: "!", bad: "✕" };
-const BUBBLE_FONT = "ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace";
+/** El color de cada tono en los globitos, que son blancos: más oscuro, así se lee sobre el blanco. */
+const BUBBLE_INK: Record<Tone, string> = { info: "#0e9fb3", ok: "#16a34a", warn: "#d98a06", bad: "#e04848" };
+const BUBBLE_GLYPH: Record<Tone, string> = { info: "…", ok: "✓", warn: "!", bad: "✕" };
+const BUBBLE_FONT = "ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+const BUBBLE_TEXT = "#1f2937";
 /** Cuánto tarda en escribirse cada letra del globito (ms). */
 const TYPE_MS = 22;
 
-/** Un rectángulo con las esquinas recortadas en escalón, como en pixel art. */
-function pixelRect(ctx: Ctx, x: number, y: number, w: number, h: number, n: number) {
+/**
+ * El contorno de un globito de historieta: un rectángulo redondeado con la colita abajo, en un solo trazo (así la
+ * sombra y el borde los rodean a los dos juntos). `tx` es dónde apunta la colita.
+ */
+function speechPath(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, tx: number, tail: number) {
+  const half = tail * 0.75;
+  const cx = Math.max(x + r + half, Math.min(x + w - r - half, tx));
   ctx.beginPath();
-  ctx.moveTo(x + n, y);
-  ctx.lineTo(x + w - n, y);
-  ctx.lineTo(x + w - n, y + n);
-  ctx.lineTo(x + w, y + n);
-  ctx.lineTo(x + w, y + h - n);
-  ctx.lineTo(x + w - n, y + h - n);
-  ctx.lineTo(x + w - n, y + h);
-  ctx.lineTo(x + n, y + h);
-  ctx.lineTo(x + n, y + h - n);
-  ctx.lineTo(x, y + h - n);
-  ctx.lineTo(x, y + n);
-  ctx.lineTo(x + n, y + n);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.lineTo(cx + half, y + h);
+  ctx.quadraticCurveTo(cx + half * 0.2, y + h + tail * 0.4, tx, y + h + tail);
+  ctx.quadraticCurveTo(cx - half * 0.5, y + h + tail * 0.35, cx - half, y + h);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
-/** El cartelito «?» o «!» sobre un agente: un bloque pixelado con brillo, como el aviso de un juego. */
-function bubbleIcon(ctx: Ctx, x: number, y: number, size: number, s: string, color: string) {
-  const w = Math.round(size * 1.5);
-  const n = Math.max(2, Math.round(size * 0.22));
-  const bx = Math.round(x - w / 2);
-  const by = Math.round(y - w / 2);
-  ctx.save();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.8;
-  ctx.fillStyle = "rgba(6, 14, 24, 0.92)";
-  pixelRect(ctx, bx, by, w, w, n);
+/** El fondo blanco del globito, con una sombra suave abajo (como los objetos de la oficina) y un borde fino. */
+function speechFill(ctx: Ctx, size: number) {
+  ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+  ctx.shadowBlur = size * 0.9;
+  ctx.shadowOffsetY = size * 0.18;
+  ctx.fillStyle = "#ffffff";
   ctx.fill();
+  ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.16)";
+  ctx.lineWidth = 1;
   ctx.stroke();
+}
+
+/** La pastillita redonda del tono, con su ícono en blanco (el ✓, el ! o el ✕ del globito). */
+function toneBadge(ctx: Ctx, x: number, y: number, r: number, tone: Tone, glyph: string) {
+  ctx.fillStyle = BUBBLE_INK[tone] ?? BUBBLE_INK.info;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${r * 1.35}px ${BUBBLE_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(glyph, x, y + r * 0.08);
+}
+
+/** El cartelito «?» o «!» sobre un agente: un círculo del color del aviso, con borde blanco y sombra, como en un juego. */
+function bubbleIcon(ctx: Ctx, x: number, y: number, size: number, s: string, color: string) {
+  const r = size * 0.78;
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)";
+  ctx.shadowBlur = size * 0.6;
+  ctx.shadowOffsetY = size * 0.12;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(x, y, r + Math.max(1.5, size * 0.14), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
   ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
   ctx.font = `900 ${size * 1.05}px ${BUBBLE_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(s, x, y + 1);
+  ctx.fillText(s, x, y + size * 0.06);
   ctx.restore();
 }
 
+/** Hace cuánto empezó a hablar quien dice `say` (lo que dice dura ~4 s): así el globito también se escribe de a una letra. */
+function sayAge(say: { until: number }, now: number) {
+  return Math.max(0, 4200 - (say.until - now));
+}
+
 /**
- * El globito de lo que dice un agente, como el cuadro de diálogo de un juego: vidrio oscuro con esquinas en escalón,
- * borde y brillo del color del tono, un ícono, la colita en escalones de píxeles, el texto que se escribe letra por
- * letra (`age`: hace cuánto lo empezó a decir) y la flechita ▼ que titila cuando terminó.
+ * El globito de lo que dice un agente, como en una historieta: blanco y redondeado, con la colita que apunta al agente,
+ * la pastillita del tono a la izquierda, el texto que se escribe letra por letra (`age`: hace cuánto lo empezó a decir)
+ * y tres puntitos que se mueven mientras escribe.
  */
 function bubble(ctx: Ctx, x: number, y: number, s: string, tone: Tone, size: number, cw: number, age: number, compact?: boolean) {
-  const color = BUBBLE_TONE[tone] ?? BUBBLE_TONE.info;
   const label = short(s, compact ? 22 : 34);
   const shown = Math.max(1, Math.min(label.length, Math.floor(age / TYPE_MS)));
   const done = shown >= label.length;
-  const fsz = size * 0.92;
+  const fsz = size * 0.9;
   ctx.save();
-  ctx.font = `700 ${fsz}px ${BUBBLE_FONT}`;
+  ctx.font = `600 ${fsz}px ${BUBBLE_FONT}`;
   const pad = Math.round(size * 0.55);
-  const glyphW = fsz * 1.1;
+  const badge = fsz * 0.62;
   // El ancho es el del texto completo desde el principio (que no "crezca" mientras se escribe)
-  const w = Math.round(ctx.measureText(label).width + pad * 2 + glyphW + fsz * 0.6);
-  const h = Math.round(fsz + pad * 1.4);
-  const n = Math.max(2, Math.round(size * 0.25));
-  // Aparece con un saltito (crece de 70 % a 100 % en 140 ms)
+  const w = Math.round(ctx.measureText(label).width + pad * 2 + badge * 2 + fsz * 0.45);
+  const h = Math.round(fsz + pad * 1.3);
+  const tail = Math.max(4, Math.round(size * 0.55));
+  // Aparece con un saltito (crece de 70 % a 100 % en 140 ms, desde la colita)
   const pop = Math.min(1, age / 140);
   const k = 0.7 + 0.3 * (1 - (1 - pop) * (1 - pop));
   const bx = Math.round(Math.max(2, Math.min(cw - w - 2, x - w / 2)));
-  const by = Math.round(Math.max(2, y - h - n * 3));
-  ctx.translate(x, by + h);
+  const by = Math.round(Math.max(2, y - h - tail - 2));
+  ctx.translate(x, by + h + tail);
   ctx.scale(k, k);
-  ctx.translate(-x, -(by + h));
-  // Sombra pixelada abajo a la derecha
-  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-  pixelRect(ctx, bx + n, by + n, w, h, n);
-  ctx.fill();
-  // El vidrio, con brillo del tono
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.9;
-  ctx.fillStyle = "rgba(6, 14, 24, 0.9)";
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  // La colita, en escalones de píxeles, apuntando al agente
-  const tx = Math.round(Math.max(bx + n * 2, Math.min(bx + w - n * 5, x - n * 1.5)));
-  ctx.fillStyle = color;
-  ctx.fillRect(tx, by + h, n * 3, n);
-  ctx.fillRect(tx + n, by + h + n, n * 2, n);
-  ctx.fillRect(tx + n * 2, by + h + n * 2, n, n);
-  ctx.fillStyle = "rgba(6, 14, 24, 0.95)";
-  ctx.fillRect(tx + 2, by + h - 2, n * 3 - 4, n);
-  ctx.fillRect(tx + n + 2, by + h + n - 2, n * 2 - 4, n - 1);
-  // El borde y una línea de luz arriba
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
-  ctx.fillRect(bx + n, by + 3, w - n * 2, Math.max(1, Math.round(n * 0.4)));
-  // Líneas de barrido, como los hologramas
-  ctx.fillStyle = "rgba(62, 230, 240, 0.05)";
-  for (let ly = by + 4; ly < by + h - 2; ly += 3) ctx.fillRect(bx + 2, ly, w - 4, 1);
-  // El ícono del tono y el texto
+  ctx.translate(-x, -(by + h + tail));
+  speechPath(ctx, bx, by, w, h, h / 2, x, tail);
+  speechFill(ctx, size);
+  toneBadge(ctx, bx + pad + badge * 0.6, by + h / 2, badge, tone, BUBBLE_GLYPH[tone] ?? "…");
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = color;
-  ctx.font = `900 ${fsz}px ${BUBBLE_FONT}`;
-  ctx.fillText(BUBBLE_GLYPH[tone] ?? "▸", bx + pad, by + h / 2 + 1);
-  ctx.fillStyle = "#e8fbff";
-  ctx.font = `700 ${fsz}px ${BUBBLE_FONT}`;
-  ctx.fillText(label.slice(0, shown), bx + pad + glyphW, by + h / 2 + 1);
-  // Terminó de escribir: la flechita ▼ titila en la esquina, como «seguir» en un diálogo
-  if (done && Math.floor(age / 450) % 2 === 0) {
-    ctx.fillStyle = color;
-    const ax = bx + w - n * 2 - 1;
-    const ay = by + h - n * 1.6;
-    ctx.beginPath();
-    ctx.moveTo(ax - n * 0.7, ay - n * 0.5);
-    ctx.lineTo(ax + n * 0.7, ay - n * 0.5);
-    ctx.lineTo(ax, ay + n * 0.4);
-    ctx.closePath();
-    ctx.fill();
+  ctx.fillStyle = BUBBLE_TEXT;
+  ctx.font = `600 ${fsz}px ${BUBBLE_FONT}`;
+  ctx.fillText(label.slice(0, shown), bx + pad + badge * 2 + fsz * 0.35, by + h / 2 + 1);
+  // Mientras escribe, tres puntitos chiquitos abajo a la derecha que suben y bajan
+  if (!done) {
+    ctx.fillStyle = BUBBLE_INK[tone] ?? BUBBLE_INK.info;
+    const dr = Math.max(1, size * 0.09);
+    for (let i = 0; i < 3; i++) {
+      const dy = Math.sin(age / 120 - i * 0.9) * dr;
+      ctx.beginPath();
+      ctx.arc(bx + w - pad - (2 - i) * dr * 3, by + h - dr * 2.2 + dy * 0.5, dr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
 
 /**
- * El globito de Vos leyendo una tarjeta: el mismo cuadro de diálogo de los agentes, con la tarea arriba y tres
- * renglones «esqueleto» (barras grises con un brillo que las recorre, como texto que se está cargando).
+ * El globito de Vos leyendo una tarjeta: el mismo globito blanco de los agentes, con la tarea arriba y tres renglones
+ * «esqueleto» (barras grises con un brillo que las recorre, como texto que se está cargando).
  */
 function readingBubble(ctx: Ctx, x: number, y: number, task: string, tone: Tone, size: number, cw: number, t: number, until: number) {
-  const color = BUBBLE_TONE[tone];
   const fsz = size * 0.78;
-  const n = Math.max(2, Math.round(size * 0.25));
   const w = Math.round(size * 9);
   const h = Math.round(size * 4.1);
+  const tail = Math.max(4, Math.round(size * 0.55));
   const bx = Math.round(Math.max(2, Math.min(cw - w - 2, x - w / 2)));
-  const by = Math.round(Math.max(2, y - h - n * 3));
-  // Aparece con un saltito y se apaga al final
-  const left = until - t;
-  const alpha = Math.min(1, left / 300);
+  const by = Math.round(Math.max(2, y - h - tail - 2));
+  // Se apaga al final
+  const alpha = Math.min(1, (until - t) / 300);
   ctx.save();
   ctx.globalAlpha = Math.max(0, alpha);
-  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-  pixelRect(ctx, bx + n, by + n, w, h, n);
-  ctx.fill();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.9;
-  ctx.fillStyle = "rgba(6, 14, 24, 0.92)";
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  // Colita en escalones
-  const tx = Math.round(Math.max(bx + n * 2, Math.min(bx + w - n * 5, x - n * 1.5)));
-  ctx.fillStyle = color;
-  ctx.fillRect(tx, by + h, n * 3, n);
-  ctx.fillRect(tx + n, by + h + n, n * 2, n);
-  ctx.fillRect(tx + n * 2, by + h + n * 2, n, n);
-  ctx.fillStyle = "rgba(6, 14, 24, 0.95)";
-  ctx.fillRect(tx + 2, by + h - 2, n * 3 - 4, n);
-  ctx.fillRect(tx + n + 2, by + h + n - 2, n * 2 - 4, n - 1);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.stroke();
+  speechPath(ctx, bx, by, w, h, Math.round(size * 0.7), x, tail);
+  speechFill(ctx, size);
   // La tarea que lee
   const pad = Math.round(size * 0.55);
+  const badge = fsz * 0.6;
+  toneBadge(ctx, bx + pad + badge, by + pad + fsz * 0.5, badge, tone, tone === "bad" ? "✕" : "✓");
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = color;
-  ctx.font = `800 ${fsz}px ${BUBBLE_FONT}`;
-  ctx.fillText(`${tone === "bad" ? "✕" : "✓"} ${short(task, 14)}`, bx + pad, by + pad + fsz * 0.5);
+  ctx.fillStyle = BUBBLE_TEXT;
+  ctx.font = `700 ${fsz}px ${BUBBLE_FONT}`;
+  ctx.fillText(short(task, 14), bx + pad + badge * 2 + fsz * 0.35, by + pad + fsz * 0.5);
   // Los renglones esqueleto, con un brillo que los recorre de izquierda a derecha
   const lineH = Math.max(3, Math.round(size * 0.42));
   const top = by + pad + fsz + Math.round(size * 0.35);
@@ -3498,16 +3484,16 @@ function readingBubble(ctx: Ctx, x: number, y: number, task: string, tone: Tone,
   widths.forEach((k, i) => {
     const ly = top + i * (lineH + Math.round(size * 0.3));
     const lw = Math.round(inner * k);
-    ctx.fillStyle = "rgba(150, 190, 210, 0.22)";
-    ctx.fillRect(bx + pad, ly, lw, lineH);
+    ctx.fillStyle = "#e5e9f0";
+    roundRect(ctx, bx + pad, ly, lw, lineH, lineH / 2);
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx + pad, ly, lw, lineH);
     ctx.clip();
     const g = ctx.createLinearGradient(bx + pad + sweep - inner * 0.25, 0, bx + pad + sweep + inner * 0.25, 0);
-    g.addColorStop(0, "rgba(220, 250, 255, 0)");
-    g.addColorStop(0.5, "rgba(220, 250, 255, 0.55)");
-    g.addColorStop(1, "rgba(220, 250, 255, 0)");
+    g.addColorStop(0, "rgba(255, 255, 255, 0)");
+    g.addColorStop(0.5, "rgba(255, 255, 255, 0.85)");
+    g.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(bx + pad, ly, lw, lineH);
     ctx.restore();

@@ -106,9 +106,10 @@ pantalla, con los controles en una barra arriba.
   efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató otra herramienta, se escaló
   a una más capaz o la cambiaste vos (si todas se quedan sin cupo, el agente se duerme en su puesto con un reloj hasta
   la renovación).
-- Lo que dice cada agente aparece en un **globito de diálogo**, como en un juego: un cuadro pixelado con el color de lo
-  que pasa (cian, verde si salió bien, amarillo si es un aviso, rojo si falló), el texto que se escribe letra por letra
-  y una flechita que titila al terminar.
+- Lo que dice cada agente aparece en un **globito de diálogo**, como en una historieta: blanco y redondeado, con la
+  colita hacia el agente y un circulito con el color de lo que pasa (celeste, verde con ✓ si salió bien, amarillo con !
+  si es un aviso, rojo con ✕ si falló). El texto se escribe letra por letra, con tres puntitos mientras escribe. Lo que
+  dice Vos sale en el mismo globito.
 - Cada agente es una **persona** con su ropa, su peinado y sus colores (los podés cambiar con **Vestir al equipo**, más
   abajo). Su nombre está en su ficha.
 

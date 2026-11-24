@@ -111,9 +111,10 @@ with the controls in a bar at the top.
   a different effect if it ran out of quota, failed, had no session, hung, opened consoles, was rescued by another tool,
   was escalated to a more capable one or you changed it (if all of them run out of quota, the agent falls asleep at its
   workstation with a clock until the renewal).
-- Each agent's words appear in a **dialogue bubble**, like in a game: a pixelated box with the color of what is going on
-  (cyan, green if it went well, yellow if it is a warning, red if it failed), the text that is typed letter by letter and
-  a little arrow that blinks at the end.
+- Each agent's words appear in a **dialogue bubble**, like in a comic: white and rounded, with the tail
+  pointing at the agent and a little circle with the color of what is going on (light blue, green with ✓ if it went well,
+  yellow with ! if it is a warning, red with ✕ if it failed). The text is typed letter by letter, with three dots while it
+  types. What Vos says appears in the same bubble.
 - Each agent is a **person** with their own clothes, hairstyle and colours (you can change them with **Vestir al
   equipo**, Dress the team, below). Its name is on its card.
 
