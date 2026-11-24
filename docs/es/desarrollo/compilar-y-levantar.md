@@ -291,6 +291,105 @@ La app instalada usa el **puente publicado** (sección 4.2): abrí opensoma sin 
 Las notificaciones (Firebase), las credenciales y publicar en Google Play (perfil `production`, que arma un AAB, y
 `eas submit`): [notificaciones](../celular/notificaciones.md), secciones 6, 7 y 11.
 
+### 5.4 Armar el APK en tu PC (sin los servidores de Expo)
+
+Para cuando EAS no arma (el plan gratis tiene un tope de armados de Android por mes: *This account has used its
+Android builds from the Free plan this month*) o querés probar enseguida con el celular por cable. Sale el **mismo
+APK** que el de la sección 5.3, firmado con **la misma firma** que guarda Expo: se instala **encima** del que ya
+tenés y **no perdés las PCs vinculadas**. La primera vez tarda bastante (Gradle baja lo que necesita); las
+siguientes, unos minutos.
+
+**Qué necesitás** (además de lo de la sección 1):
+
+| Qué | Para qué | Cómo comprobarlo |
+|-----|----------|------------------|
+| **Android SDK** (viene con Android Studio) | Compilar y firmar | `echo $env:ANDROID_HOME` muestra una carpeta |
+| **Java 17 o más nuevo** (JDK) | Gradle | `java -version` |
+| **El celular por cable**, con **Depuración USB** prendida (Ajustes → Opciones de desarrollador) | Instalar el APK | `adb devices` lo muestra como `device` |
+
+**1. Bajar la firma de Expo (una sola vez).** La firma no va nunca en el repositorio: guardala en una carpeta tuya,
+fuera de `D:\Workspaces\opensoma`.
+
+```powershell
+mkdir $env:USERPROFILE\.opensoma-firma
+```
+
+```powershell
+cd $env:USERPROFILE\.opensoma-firma
+```
+
+```powershell
+npx eas-cli@latest credentials -p android
+```
+
+Elegí: el perfil **preview** → **Keystore: Manage everything needed to build your project** → **Download existing
+keystore**. Deja un archivo `.jks` en esa carpeta y muestra en la terminal **la contraseña del keystore**, el **alias
+de la clave** y **la contraseña de la clave**: anotalos en tu gestor de contraseñas (no en un archivo del proyecto ni
+en el chat). En la misma pantalla figura la huella **SHA-256** de la firma: sirve para comprobar el paso 5.
+
+**2. Generar el proyecto de Android** (la carpeta `mobile\app\android`, que git ignora). Desde `mobile\app`:
+
+```powershell
+cd D:\Workspaces\opensoma\mobile\app
+```
+
+```powershell
+npx expo prebuild --platform android --clean
+```
+
+**3. Compilar** (la primera vez, 15 a 30 minutos):
+
+```powershell
+cd android
+```
+
+```powershell
+.\gradlew.bat assembleRelease
+```
+
+Deja `android\app\build\outputs\apk\release\app-release.apk`, firmado con una firma de prueba (todavía no se puede
+instalar encima del tuyo).
+
+**4. Firmarlo con la firma de Expo.** `apksigner` pide las dos contraseñas en la terminal (no van en el comando).
+Cambiá `36.0.0` por la versión que tengas en `$env:ANDROID_HOME\build-tools` y `TU-ALIAS` por el alias del paso 1:
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" sign --ks (Get-ChildItem $env:USERPROFILE\.opensoma-firma\*.jks).FullName --ks-key-alias TU-ALIAS --out $env:USERPROFILE\.opensoma-firma\opensoma.apk app\build\outputs\apk\release\app-release.apk
+```
+
+**5. Comprobar la firma** (la huella SHA-256 tiene que ser la misma que mostró Expo en el paso 1):
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs $env:USERPROFILE\.opensoma-firma\opensoma.apk
+```
+
+**6. Instalarlo en el celular**, encima del que tenés:
+
+```powershell
+adb install -r $env:USERPROFILE\.opensoma-firma\opensoma.apk
+```
+
+Tiene que decir `Success`. Abrí la app: siguen tus PCs vinculadas.
+
+**7. Limpiar.** Borrá la carpeta generada (no se sube a git, pero ocupa mucho):
+
+```powershell
+cd D:\Workspaces\opensoma\mobile\app
+```
+
+```powershell
+cmd /c "rd /s /q android"
+```
+
+Las veces siguientes: pasos 2 a 7 (la firma ya la tenés).
+
+| Si pasa esto | Qué hacer |
+|--------------|-----------|
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (las firmas no coinciden) | El APK no quedó firmado con la de Expo: revisá el paso 4 y comprobalo con el 5. **No desinstales** la app para forzarlo: perderías las PCs vinculadas |
+| `INSTALL_FAILED_VERSION_DOWNGRADE` | El instalado tiene un número de versión más alto (un armado de EAS lo sube solo): poné en `app.json` → `expo.android.versionCode` uno mayor que el que da `adb shell dumpsys package com.opensoma.app \| findstr versionCode`, y volvé al paso 2 |
+| `SDK location not found` | Falta `ANDROID_HOME`: apuntala a la carpeta del SDK (Android Studio → Settings → Android SDK) y abrí otra terminal |
+| Gradle se queda sin memoria | Cerrá opensoma y otros programas pesados y repetí el paso 3 |
+
 ---
 
 ## 6. Las pruebas
