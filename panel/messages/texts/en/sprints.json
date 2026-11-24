@@ -101,7 +101,6 @@
   "la hizo la dueña": "the owner did it",
   "Ayuda entre oficinas": "Help between offices",
   "Cuando una oficina termina lo suyo y no tiene qué tomar del sprint, ayuda a las que siguen: la sesión de un ítem le presta tareas que todavía no empezó, la otra PC las hace y la dueña las junta y las revisa.": "When an office finishes its own work and has nothing to take from the sprint, it helps the ones still working: an item's session lends it tasks it has not started yet, the other PC does them and the owner merges and reviews them.",
-  "Prendida, esta PC presta tareas cuando otra está libre y ayuda cuando ella está libre. Es el permiso para subir al repositorio remoto las ramas de la ayuda.": "When on, this PC lends tasks when another one is free and helps when it is free itself. It is the permission to push the help branches to the remote repository.",
   "Esta PC ayuda y presta tareas": "This PC helps and lends tasks",
   "Con qué equipo ayuda esta PC": "Which team this PC helps with",
   "Automático": "Automatic",
@@ -127,5 +126,9 @@
   "{pc} terminó {task}: se junta": "{pc} finished {task}: merging",
   "y la revisa el equipo": "and the team reviews it",
   "{task} vuelve a hacerse en esta sesión": "{task} is done in this session again",
-  "No se pudo lanzar la sesión de ayuda: {why}": "Could not launch the help session: {why}"
+  "No se pudo lanzar la sesión de ayuda: {why}": "Could not launch the help session: {why}",
+  "Prendida": "On",
+  "Apagada": "Off",
+  "Presta tareas cuando otra PC está libre y ayuda cuando ella está libre. Puede subir al repositorio remoto las ramas de la ayuda (nunca la principal).": "It lends tasks when another PC is free and helps when it is free itself. It can push the help branches to the remote repository (never the main one).",
+  "Prendela para que esta PC ayude cuando termine lo suyo. Hay que prenderla en cada PC.": "Turn it on so this PC helps when it finishes its own work. It has to be turned on in each PC."
 }

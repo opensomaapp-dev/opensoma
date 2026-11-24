@@ -85,33 +85,76 @@ export function Help() {
             {tr("Cuando una oficina termina lo suyo y no tiene qué tomar del sprint, ayuda a las que siguen: la sesión de un ítem le presta tareas que todavía no empezó, la otra PC las hace y la dueña las junta y las revisa.")}
           </p>
         </div>
-        <label className="flex items-center gap-1.5 text-meta text-ink-muted" title={tr("Prendida, esta PC presta tareas cuando otra está libre y ayuda cuando ella está libre. Es el permiso para subir al repositorio remoto las ramas de la ayuda.")}>
-          <input type="checkbox" checked={config.on} disabled={busy} onChange={(e) => void change({ on: e.target.checked })} />
-          {tr("Esta PC ayuda y presta tareas")}
-        </label>
+      </div>
+
+      {/* El interruptor, a la vista: una fila propia que dice si está prendida o apagada y qué significa */}
+      <div className={cn("flex flex-wrap items-center gap-3 border-b border-line px-4 py-3", config.on ? "bg-accent-tint" : "bg-surface-sunk")}>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={config.on}
+          aria-label={tr("Esta PC ayuda y presta tareas")}
+          disabled={busy}
+          onClick={() => void change({ on: !config.on })}
+          className={cn(
+            "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50",
+            config.on ? "border-accent bg-accent" : "border-line-strong bg-line",
+          )}
+        >
+          <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", config.on ? "translate-x-6" : "translate-x-1")} aria-hidden />
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="text-ui font-semibold text-ink">
+            {tr("Esta PC ayuda y presta tareas")}{" "}
+            <span className={cn("ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase", config.on ? "bg-ok-tint text-ok" : "bg-surface text-ink-muted")}>
+              {config.on ? tr("Prendida") : tr("Apagada")}
+            </span>
+          </p>
+          <p className="text-meta text-ink-muted">
+            {config.on
+              ? tr("Presta tareas cuando otra PC está libre y ayuda cuando ella está libre. Puede subir al repositorio remoto las ramas de la ayuda (nunca la principal).")
+              : tr("Prendela para que esta PC ayude cuando termine lo suyo. Hay que prenderla en cada PC.")}
+          </p>
+        </div>
       </div>
 
       {config.on ? (
         <div className="flex flex-col gap-2 border-b border-line px-4 py-3">
-          <h3 className="text-meta font-medium text-ink-muted">{tr("Con qué equipo ayuda esta PC")}</h3>
-          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label={tr("Con qué equipo ayuda esta PC")}>
-            <label className="flex items-start gap-2 text-ui text-ink">
-              <input type="radio" name="ayuda-modo" className="mt-1" checked={config.mode === "auto"} disabled={busy} onChange={() => void change({ mode: "auto" })} />
-              <span>
-                <span className="font-medium">{tr("Automático")}</span>
-                <span className="block text-meta text-ink-muted">{tr("Usa un equipo instalado que tenga el rol que hace falta. Si no hay ninguno, instala el de la otra oficina desde su pack (si ese pack está en este proyecto).")}</span>
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-ui text-ink">
-              <input type="radio" name="ayuda-modo" className="mt-1" checked={config.mode === "manual"} disabled={busy} onChange={() => void change({ mode: "manual" })} />
-              <span>
-                <span className="font-medium">{tr("Manual")}</span>
-                <span className="block text-meta text-ink-muted">{tr("Elegís vos el equipo. Así podés cambiarle las herramientas (en Equipos) antes de que ayude.")}</span>
-              </span>
-            </label>
+          <h3 className="text-ui font-semibold text-ink">{tr("Con qué equipo ayuda esta PC")}</h3>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={tr("Con qué equipo ayuda esta PC")}>
+            {(
+              [
+                { mode: "auto", title: tr("Automático"), text: tr("Usa un equipo instalado que tenga el rol que hace falta. Si no hay ninguno, instala el de la otra oficina desde su pack (si ese pack está en este proyecto).") },
+                { mode: "manual", title: tr("Manual"), text: tr("Elegís vos el equipo. Así podés cambiarle las herramientas (en Equipos) antes de que ayude.") },
+              ] as const
+            ).map((o) => {
+              const on = config.mode === o.mode;
+              return (
+                <button
+                  key={o.mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={busy}
+                  onClick={() => void change({ mode: o.mode })}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-md border p-3 text-left transition-colors outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50",
+                    on ? "border-accent bg-accent-tint" : "border-line bg-surface hover:bg-surface-hover",
+                  )}
+                >
+                  <span className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2", on ? "border-accent" : "border-line-strong")} aria-hidden>
+                    {on ? <span className="size-2 rounded-full bg-accent" /> : null}
+                  </span>
+                  <span>
+                    <span className="block text-ui font-semibold text-ink">{o.title}</span>
+                    <span className="block text-meta text-ink-muted">{o.text}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {config.mode === "manual" ? (
-            <div className="flex flex-wrap items-center gap-2 pl-6">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 className="h-8 rounded-md border border-line bg-panel px-2 text-ui text-ink"
                 value={config.team ?? ""}
