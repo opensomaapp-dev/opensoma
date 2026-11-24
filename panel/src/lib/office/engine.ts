@@ -360,6 +360,8 @@ export type Actor = {
   waitSince?: number | null;
   coffeeAt?: number;
   cup?: number;
+  /** Lleva un libro de la biblioteca de la cocina (lo sacó y va a leerlo a un sillón, o lo está leyendo). */
+  book?: boolean;
 };
 
 export type Tone = "info" | "ok" | "warn" | "bad";
@@ -884,16 +886,16 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
 // pone la animación de cada lugar y abre la heladera o enciende la cafetera cuando alguien las usa.
 
 /** Cuántas baldosas suma la cocina adelante de la sala. */
-export const KITCHEN_DEPTH = 8.5;
+export const KITCHEN_DEPTH = 10.5;
 
-export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa" | "snack" | "barra" | "mesa" | "sillon" | "charla" | "juego";
+export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa" | "snack" | "barra" | "mesa" | "sillon" | "charla" | "juego" | "libros" | "lectura";
 /**
  * Un lugar de la cocina. `face`: hacia dónde mira quien está ahí — `front` hacia la cámara por la izquierda (+y),
  * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x), `back` de espaldas
  * hacia el fondo (−y: los que juegan, mirando la tele). `mate`: el lugar de quien le queda al lado para charlar (su índice).
  */
 export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number };
-export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks";
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks" | "biblioteca" | "sillon-lectura" | "lampara";
 /** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
 export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
 export type Kitchen = {
@@ -925,6 +927,17 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
   spots.push({ x: 1.4, y: y0 + 6.2, kind: "gaseosa", face: "left" });
   items.push({ kind: "snacks", x: 0.45, y: y0 + 7.3, solid: true, box: box(0.05, y0 + 6.85, 0.8, 0.9) });
   spots.push({ x: 1.4, y: y0 + 7.3, kind: "snack", face: "left" });
+  // El rincón de lectura, en la punta de la pared izquierda: la biblioteca alta (quien descansa saca un libro, parado
+  // de espaldas) y, al lado, dos sillones individuales con una lámpara de pie (ahí se sienta a leerlo). A los sillones
+  // se llega solo desde la biblioteca: nadie se sienta a leer sin libro (`kitchenTick`)
+  items.push({ kind: "biblioteca", x: 0.2, y: y0 + 9.05, solid: true, box: box(0.02, y0 + 7.95, 0.4, 2.2) });
+  spots.push({ x: 1.2, y: y0 + 9.05, kind: "libros", face: "left" });
+  for (const cx of [2.6, 3.9]) {
+    items.push({ kind: "sillon-lectura", x: cx, y: y0 + 8.85, box: box(cx - 0.45, y0 + 8.4, 0.9, 0.3) });
+    spots.push({ x: cx, y: y0 + 8.85, kind: "lectura", face: "front" });
+  }
+  items.push({ kind: "lampara", x: 3.25, y: y0 + 8.35, solid: true, box: box(3.1, y0 + 8.2, 0.3, 0.3) });
+  items.push({ kind: "planta", x: 4.75, y: y0 + 8.6, solid: true, box: box(4.45, y0 + 8.3, 0.6, 0.6) });
   const mate = (a: number, b: number) => {
     spots[a].mate = b;
     spots[b].mate = a;
@@ -1046,7 +1059,8 @@ function freeKitchenSpot(world: OfficeWorld, a: Actor, from: number): number {
   for (let j = 0; j < n; j++) {
     // (de a 7: así no van todos al vecino, se reparten por la cocina)
     const i = (from + j * 7) % n;
-    if (!taken.has(i) && i !== k.at[a.key]) return i;
+    // (a los sillones de lectura se llega solo con un libro: desde la biblioteca)
+    if (!taken.has(i) && i !== k.at[a.key] && k.spots[i].kind !== "lectura") return i;
   }
   return from % n;
 }
@@ -1063,6 +1077,8 @@ export function kitchenAt(world: OfficeWorld, a: Actor): { spot: KitchenSpot; in
 
 /** Cada cuánto cambia de lugar quien descansa en la cocina (entre uno y otro, según el agente). */
 const KITCHEN_STAY_MS = [14_000, 30_000];
+/** Lo que tarda en elegir y sacar un libro de la biblioteca (la animación de usar algo de espaldas). */
+export const BOOK_PICK_MS = 2_800;
 
 /** Quien descansa en la cocina: anota cuándo llegó a su lugar y, pasado un rato, va a otro libre. `true` si lo movió. */
 function kitchenTick(world: OfficeWorld, a: Actor): boolean {
@@ -1075,10 +1091,19 @@ function kitchenTick(world: OfficeWorld, a: Actor): boolean {
   }
   if (k.since[a.key] === undefined) {
     k.since[a.key] = world.t;
-    k.next[a.key] = world.t + KITCHEN_STAY_MS[0] + ((seed(a.key) + here.index * 977) % (KITCHEN_STAY_MS[1] - KITCHEN_STAY_MS[0]));
+    const stay = KITCHEN_STAY_MS[0] + ((seed(a.key) + here.index * 977) % (KITCHEN_STAY_MS[1] - KITCHEN_STAY_MS[0]));
+    // En la biblioteca, solo lo que tarda en elegir y sacar el libro; leyendo, un rato más largo que en otro lado
+    k.next[a.key] = world.t + (here.spot.kind === "libros" ? BOOK_PICK_MS : here.spot.kind === "lectura" ? stay * 1.5 : stay);
   }
   if (world.t < (k.next[a.key] ?? 0) || world.status !== "running") return false;
-  const i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
+  // Sacó un libro: va con él a un sillón libre (si están los dos ocupados, lo deja y hace otra cosa)
+  let i = -1;
+  if (here.spot.kind === "libros") {
+    const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
+    i = k.spots.findIndex((s, j) => s.kind === "lectura" && !taken.has(j));
+    a.book = i >= 0;
+  } else a.book = false;
+  if (i < 0) i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
   if (i === here.index) return false;
   k.at[a.key] = i;
   delete k.since[a.key];
@@ -2248,7 +2273,8 @@ function pickLounge(world: OfficeWorld, rand: () => number, coffee: boolean): nu
   const k = world.kitchen;
   if (!k?.spots.length) return undefined;
   const taken = new Set(world.actors.filter((a) => !a.away).map((a) => k.at[a.key]));
-  const free = k.spots.map((_, i) => i).filter((i) => !taken.has(i) && i !== world.boss.lounge?.spot);
+  // (el rincón de lectura es del equipo: Vos no tiene tiempo para un libro)
+  const free = k.spots.map((_, i) => i).filter((i) => !taken.has(i) && i !== world.boss.lounge?.spot && k.spots[i].kind !== "libros" && k.spots[i].kind !== "lectura");
   const cafe = free.filter((i) => k.spots[i].kind === "cafe");
   const pool = coffee && cafe.length ? cafe : free.filter((i) => k.spots[i].kind !== "cafe");
   return pool.length ? pool[Math.floor(rand() * pool.length) % pool.length] : free[0];
@@ -3984,6 +4010,8 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
         if (a.state === "idle" && !a.chatting && !inPendingLink(world, a)) a.fade = world.t;
       } else runShared(world, p, a.key);
     }
+    // (le tocó trabajar mientras leía o iba a leer: deja el libro, no se lo lleva al puesto)
+    if (a.book && a.state !== "idle") a.book = false;
     if (a.path.length) {
       const target = a.path[0];
       const dx = target.x - a.x;

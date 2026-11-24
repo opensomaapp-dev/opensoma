@@ -4,7 +4,8 @@ planta, el archivero y el **archivador** (cerrado y con un cajón abierto). La *
 pizarra y las sillas de tres colores (de frente y de espaldas). Y la **cocina**, donde descansa el equipo: la heladera (cerrada y
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
-sillón, visto de atrás), y las dos máquinas expendedoras (de gaseosas y de snacks). La **biblioteca** baja va de
+sillón, visto de atrás), las dos máquinas expendedoras (de gaseosas y de snacks) y el **rincón de lectura** (la
+biblioteca alta de cubos —completa y sin el libro que alguien se llevó—, el sillón individual y la lámpara de pie). La **biblioteca** baja va de
 adorno contra la pared. Y la **aspiradora** robot (despierta, dormida y contenta), su base y el **dron** de cuatro
 hélices, blancos con detalles azules. Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
@@ -459,6 +460,93 @@ def biblioteca_baja(raiz):
     caja("libros_arriba_2", (0.22, 0.26, 0.06), (0.02, 0.45, 1.02), NARANJA, raiz, bisel=0.01, giro=-6)
 
 
+# ── El rincón de lectura de la cocina ──────────────────────────────────────────────────────────────────────────────
+# La biblioteca alta, de cubos (contra la pared izquierda, mira hacia +X): de ahí saca un libro quien descansa y se
+# sienta a leer en un sillón individual, con una lámpara de pie al lado.
+# (los tabiques, más oscuros que los estantes: en la vista isométrica, lo que más se ve de cada cubo es el costado
+# de un tabique y el estante de abajo; si fueran del mismo blanco, el mueble parecería una placa lisa)
+ESTANTE = (0.96, 0.97, 0.99)
+TABIQUE = (0.66, 0.71, 0.79)
+FONDO_ESTANTE = (0.50, 0.56, 0.66)
+CARPETA = (0.88, 0.66, 0.36)
+CARPETA_LIMA = (0.82, 0.86, 0.34)
+ROJO_LIBRO = (0.86, 0.30, 0.34)
+
+
+def biblioteca_alta(raiz, sin_libro=False):
+    # 3 cubos a lo largo (Y) por 4 de alto; cada cubo con carpetas, carpetas apiladas, libros o una plantita. Con
+    # `sin_libro`, al cubo de los libros de la segunda fila le falta el que se llevó quien lee (queda el hueco)
+    largo, alto, fondo = 2.16, 2.0, 0.36
+    for y in (-largo / 2, largo / 2):
+        caja("costado", (fondo, 0.07, alto), (0, y, alto / 2), TABIQUE, raiz, bisel=0.012)
+    for y in (-largo / 6, largo / 6):
+        caja("division", (fondo, 0.05, alto), (0, y, alto / 2), TABIQUE, raiz, bisel=0.008)
+    for i in range(5):
+        caja("estante", (fondo, largo + 0.07, 0.06), (0, 0, 0.03 + i * (alto - 0.06) / 4), ESTANTE, raiz, bisel=0.012)
+    caja("fondo", (0.02, largo, alto), (-fondo / 2 + 0.01, 0, alto / 2), FONDO_ESTANTE, raiz)
+    cubo = (largo / 3) - 0.04
+    contenido = {
+        (3, 0): "carpetas", (3, 1): "planta", (3, 2): "carpetas",
+        (2, 0): "libros", (2, 1): "lima", (2, 2): "planta",
+        (1, 0): "carpetas", (1, 1): "libros*", (1, 2): "lima",
+        (0, 0): "lima", (0, 1): "carpetas", (0, 2): "libros",
+    }
+    colores_libro = (AZUL, ROJO_LIBRO, LIMA, NARANJA, AZUL_SUAVE, GRIS_MEDIO)
+    for (fila, col), que in contenido.items():
+        piso = 0.055 + fila * (alto - 0.06) / 4
+        cy = -largo / 3 + col * largo / 3
+        if que == "carpetas":
+            for k in range(4):
+                y = cy - cubo / 2 + 0.07 + k * 0.105
+                caja("carpeta", (0.32, 0.09, 0.36), (0.03, y, piso + 0.18), CARPETA, raiz, bisel=0.01)
+                caja("etiqueta", (0.012, 0.05, 0.10), (0.195, y, piso + 0.22), BLANCO, raiz)
+                cilindro("anillo", 0.018, 0.012, (0.20, y, piso + 0.10), GRIS_OSCURO, raiz, lados=12)
+        elif que == "lima":
+            for k in range(3):
+                caja("carpeta_acostada", (0.32, cubo - 0.10, 0.07), (0.03, cy, piso + 0.035 + k * 0.075), CARPETA_LIMA, raiz, bisel=0.01)
+                caja("canto", (0.012, cubo - 0.20, 0.025), (0.195, cy, piso + 0.035 + k * 0.075), BLANCO, raiz)
+        elif que.startswith("libros"):
+            y = cy - cubo / 2 + 0.05
+            k = 0
+            while y < cy + cubo / 2 - 0.08:
+                ancho = 0.05 + 0.02 * ((k * 5) % 3)
+                alto_l = 0.26 + 0.05 * ((k * 3) % 3)
+                # (el hueco del que se llevaron: el tercero)
+                if not (que == "libros*" and sin_libro and k == 2):
+                    caja("libro", (0.26, ancho, alto_l), (0.04, y + ancho / 2, piso + alto_l / 2), colores_libro[(k + fila) % len(colores_libro)], raiz, bisel=0.006)
+                y += ancho + 0.012
+                k += 1
+            # Uno acostado al final, como en toda biblioteca de verdad
+            caja("libro_acostado", (0.24, 0.16, 0.05), (0.04, cy + cubo / 2 - 0.10, piso + 0.025), NARANJA, raiz, bisel=0.006)
+        elif que == "planta":
+            cilindro("maceta", 0.085, 0.13, (0.04, cy, piso + 0.065), BLANCO, raiz, radio2=0.10)
+            for dx, dy, h in ((0.0, 0.0, 0.20), (0.03, -0.05, 0.15), (-0.03, 0.05, 0.16), (0.04, 0.05, 0.13)):
+                b = esfera("hoja", (0.07, 0.05, h), (0.04 + dx, cy + dy, piso + 0.13 + h / 2), VERDE if dx >= 0 else VERDE_OSCURO, raiz)
+                b.rotation_euler = (g(dy * 300), g(dx * 300), 0)
+
+
+def sillon_lectura(raiz):
+    # Un sillón de un cuerpo que mira hacia −Y (de frente), mullido, verde azulado; con un almohadón
+    tela = (0.36, 0.62, 0.62)
+    almohadon = (0.52, 0.76, 0.74)
+    caja("base", (0.98, 0.86, 0.26), (0, 0, 0.19), tela, raiz, bisel=0.07)
+    caja("respaldo", (0.98, 0.24, 0.74), (0, 0.40, 0.44), tela, raiz, bisel=0.10)
+    for x in (-0.44, 0.44):
+        caja("brazo", (0.20, 0.86, 0.48), (x, 0, 0.31), tela, raiz, bisel=0.08)
+    caja("asiento", (0.66, 0.62, 0.12), (0, -0.06, 0.37), almohadon, raiz, bisel=0.05)
+    caja("espalda", (0.66, 0.18, 0.44), (0, 0.24, 0.64), almohadon, raiz, bisel=0.07)
+    caja("almohadon", (0.30, 0.12, 0.26), (0.20, 0.18, 0.56), NARANJA, raiz, bisel=0.05, giro=-12)
+    for x, y in ((-0.40, -0.34), (0.40, -0.34), (-0.40, 0.34), (0.40, 0.34)):
+        cilindro("pata", 0.03, 0.07, (x, y, 0.035), GRIS_OSCURO, raiz)
+
+
+def lampara(raiz):
+    # La lámpara de pie: una base redonda, el palo y una pantalla de tela encendida
+    cilindro("base", 0.17, 0.03, (0, 0, 0.015), GRIS_OSCURO, raiz, lados=24)
+    cilindro("palo", 0.018, 1.45, (0, 0, 0.75), GRIS_MEDIO, raiz, lados=12)
+    cilindro("pantalla", 0.22, 0.30, (0, 0, 1.55), (1.0, 0.95, 0.82), raiz, lados=32, radio2=0.15, luz=0.8)
+
+
 # ── La aspiradora y el dron ────────────────────────────────────────────────────────────────────────────────────────────
 def aspiradora(raiz, cara="normal", cepillos=0.0):
     # Una aspiradora robot: un disco blanco bajo con su paragolpes gris, el aro de luz azul, la tapa con su pantallita
@@ -636,6 +724,11 @@ PIEZAS = {
     "maquina-gaseosas": (lambda raiz: maquina(raiz, "gaseosas"), 2.0, 3.0, 0.95),
     "maquina-snacks": (lambda raiz: maquina(raiz, "snacks"), 2.0, 3.0, 0.95),
     "biblioteca": (biblioteca_baja, 2.6, 2.4, 0.5),
+    # El rincón de lectura de la cocina: la biblioteca alta (completa y sin el libro que alguien se llevó), el sillón y la lámpara
+    "biblioteca-alta": (biblioteca_alta, 2.8, 3.4, 1.0),
+    "biblioteca-alta-sin-libro": (lambda raiz: biblioteca_alta(raiz, True), 2.8, 3.4, 1.0),
+    "sillon-lectura": (sillon_lectura, 1.8, 1.8, 0.4),
+    "lampara": (lampara, 1.0, 2.4, 0.85),
     # La aspiradora (despierta con los cepillos en dos posiciones, dormida y contenta), su base y el dron
     "aspiradora": (aspiradora, 1.4, 1.0, 0.08),
     "aspiradora-2": (lambda raiz: aspiradora(raiz, cepillos=30), 1.4, 1.0, 0.08),

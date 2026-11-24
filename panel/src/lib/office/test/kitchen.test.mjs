@@ -26,8 +26,8 @@ test("tiene de todo y cada lugar queda en el piso, sin pisar un mueble ni otro l
   for (const gx of [20, 34, 60]) {
     const { items, spots } = layoutKitchen(gx, 17);
     const kinds = new Set(items.map((i) => i.kind));
-    for (const k of ["heladera", "mesada", "dispenser", "desayunador", "banqueta", "mesa", "silla", "sillon", "mesita", "tv", "sillon-juegos", "gaseosas", "snacks"]) assert.ok(kinds.has(k), `con ${gx} de ancho hay ${k}`);
-    for (const k of ["cafe", "heladera", "micro", "agua", "barra", "mesa", "sillon", "charla", "juego", "gaseosa", "snack"]) assert.ok(spots.some((s) => s.kind === k), `un lugar para ${k}`);
+    for (const k of ["heladera", "mesada", "dispenser", "desayunador", "banqueta", "mesa", "silla", "sillon", "mesita", "tv", "sillon-juegos", "gaseosas", "snacks", "biblioteca", "sillon-lectura", "lampara"]) assert.ok(kinds.has(k), `con ${gx} de ancho hay ${k}`);
+    for (const k of ["cafe", "heladera", "micro", "agua", "barra", "mesa", "sillon", "charla", "juego", "gaseosa", "snack", "libros", "lectura"]) assert.ok(spots.some((s) => s.kind === k), `un lugar para ${k}`);
     assert.equal(new Set(spots.map((s) => `${s.x},${s.y}`)).size, spots.length);
     for (const s of spots) {
       assert.ok(s.x > 0.5 && s.x < gx - 0.5 && s.y > 17 && s.y < 17 + KITCHEN_DEPTH - 0.5, `dentro de la cocina (${s.kind} en ${s.x}, ${s.y})`);
@@ -78,4 +78,33 @@ test("al sacar la cocina, los que estaban ahí vuelven a su base de carga", () =
   runFor(w, 24_000);
   setKitchen(w, false);
   for (const a of w.actors) assert.deepEqual({ x: a.x, y: a.y }, w.room.chargers[a.desk]);
+});
+
+test("el rincón de lectura: se saca un libro de la biblioteca y se lo lee en un sillón (a los sillones no se llega sin libro)", () => {
+  const w = run();
+  setKitchen(w, true);
+  const k = w.kitchen;
+  const shelf = k.spots.findIndex((s) => s.kind === "libros");
+  const seats = k.spots.map((s, i) => (s.kind === "lectura" ? i : -1)).filter((i) => i >= 0);
+  assert.equal(seats.length, 2);
+  runFor(w, 24_000);
+  // Nadie va derecho a un sillón de lectura
+  for (const a of w.actors) assert.ok(!seats.includes(k.at[a.key]), `${a.key} no se sentó a leer sin libro`);
+  // Uno va a la biblioteca: saca el libro y, al rato, lo lleva a un sillón libre
+  const a = w.actors.find((x) => k.at[x.key] !== shelf);
+  for (const x of w.actors) if (k.at[x.key] === shelf) k.at[x.key] = undefined;
+  k.at[a.key] = shelf;
+  k.next[a.key] = 0;
+  delete k.since[a.key];
+  a.path = route(w, a, k.spots[shelf]);
+  a.idleSince = Number.POSITIVE_INFINITY;
+  runFor(w, 12_000);
+  assert.ok(seats.includes(k.at[a.key]), "fue a un sillón de lectura");
+  assert.equal(a.book, true, "con el libro");
+  runFor(w, 8_000);
+  assert.equal(kitchenAt(w, a)?.spot.kind, "lectura", "y se sentó a leer");
+  // Si le toca trabajar, deja el libro
+  a.state = "work";
+  runFor(w, 100);
+  assert.equal(a.book, false);
 });

@@ -182,7 +182,7 @@ node src/lib/office/art/building.mjs
 
 **El edificio es de día**, como la oficina: el modelo se armó primero de noche y sus colores se pasan a los de día en
 un solo lugar (`CLAROS` en `edificio.py`: blanco, vidrio celeste, sin contornos, la luz pareja de `oficina_clara.py`).
-Es **hondo** (cada sala trae su cocina adelante: `SALA` mide 25,5 baldosas de fondo) y **alto** (si no, la losa de
+Es **hondo** (cada sala trae su cocina adelante: `SALA` mide 27,5 baldosas de fondo) y **alto** (si no, la losa de
 arriba solo dejaría ver la cocina). `building.mjs` arma `art/building-atlas-clara.ts`. El dibujo (`building-draw.ts`)
 pone el piso del hall con las baldosas claras, un vidrio que vela (en vez de oscurecer) la oficina de otra PC, los
 carteles blancos, y a quien viaja en el ascensor como **una persona de saco** del color de su
@@ -246,13 +246,22 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   repitiéndose mientras entre, un desayunador con banquetas, mesas con sillas, un sillón con su mesita y un lugar para
   charlar parados. Quien queda sin trabajo elige un lugar libre (`chargerOf` devuelve el suyo) y cada 14 a 30 segundos
   cambia a otro (`kitchenTick`; con la sesión detenida se quedan donde están). El dibujo pone lo que se hace en cada
-  lugar (`kitchenFrame`, con las filas 10 a 14 de las personas): usa la cafetera, la heladera, el microondas o el
+  lugar (`kitchenFrame`, con las filas 10 a 14 y 17 a 20 de las personas): usa la cafetera, la heladera, el microondas o el
   dispenser de espaldas y después se da vuelta tomando o comiendo; se sienta de frente con su taza; charla. Mientras
   alguien los usa, la heladera se abre, la cafetera larga vapor y el microondas se enciende; y dos que quedan al lado
   (`mate`) hablan de a uno, con su globito. Hay además un **rincón de juegos**: la tele con la consola y, enfrente,
   un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
+  En la punta de la pared izquierda está el **rincón de lectura**: una biblioteca alta de cubos (carpetas, libros y
+  plantitas) y, al lado, dos sillones individuales con una lámpara de pie. Quien va a la biblioteca saca un libro de
+  espaldas (`BOOK_PICK_MS`), lo lleva con las dos manos (`a.book`: la fila 5 con el libro, `heldBook`) a un sillón
+  libre y lo lee (fila 17: lo sostiene abierto y da vuelta las hojas); mientras alguien lo tiene, a la biblioteca le
+  falta ese libro (la pieza `biblioteca-alta-sin-libro`). A los sillones de lectura se llega solo desde la biblioteca
+  (`freeKitchenSpot` los saltea), Vos no los usa (`pickLounge`) y quien tiene que volver a trabajar deja el libro.
+  **El celular**: quien está solo —parado en un lugar de charla sin compañero, o sentado sin nadie al lado— agarra el
+  celular de a ratos (`PHONE_MS`, empezando distinto cada uno): parado habla (fila 18) o escribe (19), sentado escribe
+  (20); el resto del tiempo, su taza. Son animaciones solo para el rato libre: quien trabaja no las usa.
 - **Las ventanas del juego** (la ficha de un agente, el pizarrón, el diario, la observabilidad, el chat, los pedidos,
   el fin de nivel, la consola de cada agente) son **paneles claros**, del mismo día que la escena (`HoloFrame` y
   `HoloDialog`, en `holo.tsx`): vidrio blanco esmerilado, letras oscuras, el azul de la oficina como acento, una

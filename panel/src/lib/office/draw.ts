@@ -247,21 +247,40 @@ function drawMeet(ctx: Ctx, light: LightArt, world: OfficeWorld, owner: Actor, c
 /** Cuánto dura lo primero que hace quien llega a un lugar de la cocina (usar la cafetera, la heladera…) antes de tomar o comer. */
 const KITCHEN_USE_MS: Partial<Record<KitchenSpot["kind"], number>> = { cafe: 3600, heladera: 3000, micro: 4600, agua: 2400, gaseosa: 3400, snack: 3400 };
 
+/** Cada cuánto cambia lo que hace con el celular quien está solo (hablar, escribir o dejarlo y tomar algo). */
+const PHONE_MS = 7_000;
+
 /**
  * Qué cuadro va para quien descansa en un lugar de la cocina: usando lo que hay ahí (de espaldas), tomando café,
- * comiendo, sentado de frente o charlando. `lift`: cuánto más alto va (sentado en una banqueta).
+ * comiendo, sentado de frente o charlando; sacando un libro de la biblioteca o leyéndolo en un sillón. Quien está solo
+ * (nadie al lado para charlar) agarra el celular de a ratos: parado habla o escribe; sentado, escribe. `lift`: cuánto
+ * más alto va (sentado en una banqueta). `has`: si el arte tiene esa animación (uno anterior puede no tenerla). `key`:
+ * para que no todos agarren el celular al mismo tiempo.
  */
-function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolean): { row: number; col: number; flip: boolean; lift: number } {
+function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolean, has: (row: number) => boolean = () => true, key = 0): { row: number; col: number; flip: boolean; lift: number } {
   const age = t - since;
   const col = (ms: number) => Math.floor(age / ms) % 4;
+  // La biblioteca: de espaldas, buscando y sacando un libro; el sillón de lectura: sentado de frente, leyendo
+  if (spot.kind === "libros") return { row: 14, col: col(350), flip: true, lift: 0 };
+  if (spot.kind === "lectura") return has(17) ? { row: 17, col: col(900), flip: false, lift: -1 } : { row: 12, col: col(640), flip: false, lift: -1 };
+  // Solo, de a ratos con el celular (un rato sí y otro no, empezando distinto cada uno)
+  const phase = (Math.floor(age / PHONE_MS) + key) % 3;
   const use = KITCHEN_USE_MS[spot.kind];
   // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
   if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" || spot.kind === "gaseosa" ? 10 : 11, col: col(520), flip: true, lift: 0 };
   // Jugando: sentado de espaldas, mirando la tele, con el mando en las manos
   if (spot.kind === "juego") return { row: 15, col: col(260), flip: false, lift: 1 };
   const flip = spot.face === "right";
-  if (spot.kind === "charla") return { row: alone ? 10 : 13, col: col(alone ? 520 : 380), flip, lift: 0 };
-  return { row: 12, col: col(640), flip, lift: spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0 };
+  if (spot.kind === "charla") {
+    if (!alone) return { row: 13, col: col(380), flip, lift: 0 };
+    // Parado y solo: habla por celular, escribe en él o toma algo
+    const row = phase === 0 && has(18) ? 18 : phase === 1 && has(19) ? 19 : 10;
+    return { row, col: col(row === 18 ? 600 : row === 19 ? 260 : 520), flip, lift: 0 };
+  }
+  const lift = spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0;
+  // Sentado y solo: de a ratos escribe en el celular
+  if (alone && phase === 1 && has(20)) return { row: 20, col: col(260), flip, lift };
+  return { row: 12, col: col(640), flip, lift };
 }
 
 /** El globito de quien habla en la cocina: tres puntitos que van apareciendo. */
@@ -679,14 +698,17 @@ function drawTvGame(ctx: Ctx, t: number, on: boolean) {
   ctx.restore();
 }
 
-const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta", biblioteca: "biblioteca-alta", "sillon-lectura": "sillon-lectura", lampara: "lampara" };
 
 /** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
 function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
   const o = iso(it.x, it.y);
   const open = it.kind === "heladera" && using.heladera !== undefined;
   if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
-  lightPiece(ctx, light, open ? "heladera-abierta" : KITCHEN_PIECE[it.kind], o.x, o.y, Boolean(it.flip), clip);
+  // (a la biblioteca le falta el libro mientras alguien lo tiene: lo está llevando o leyendo)
+  const piece = open ? "heladera-abierta" : it.kind === "biblioteca" && using.lectura !== undefined && light.atlas.piezas["biblioteca-alta-sin-libro"] ? "biblioteca-alta-sin-libro" : KITCHEN_PIECE[it.kind];
+  if (!light.atlas.piezas[piece]) return;
+  lightPiece(ctx, light, piece, o.x, o.y, Boolean(it.flip), clip);
   if (it.kind === "gaseosas" || it.kind === "snacks") {
     // La máquina, mientras alguien compra: la boca se enciende y, al final, cae lo que eligió
     const since = it.kind === "gaseosas" ? using.gaseosa : using.snack;
@@ -999,6 +1021,8 @@ export function drawOffice(
       if (r && ms !== undefined && t - r.since < ms) using[r.spot.kind] = r.since;
       // (la tele está prendida mientras haya alguien sentado a jugar)
       if (r?.spot.kind === "juego") using.juego = r.since;
+      // (y a la biblioteca le falta un libro mientras alguien lo tiene)
+      if (a.book && !a.away) using.lectura = world.t;
     }
     for (const it of kitchen.items) {
       if (it.kind === "desayunador") {
@@ -1011,7 +1035,7 @@ export function drawOffice(
       }
       // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
       // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
-      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" || it.kind === "sillon-lectura" ? it.x + it.y - 0.6 : it.kind === "biblioteca" || it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
       items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
     }
   }
@@ -2383,7 +2407,7 @@ function drawBoss(ctx: Ctx, world: OfficeWorld, v: Pt, t: number, suit: number |
   }
   let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
   if (lounging && light.atlas.personas.filas.includes(14)) {
-    const kf = kitchenFrame(rest!.spot, rest!.since, t, true);
+    const kf = kitchenFrame(rest!.spot, rest!.since, t, true, (r) => light.atlas.personas.filas.includes(r), 1);
     person(ctx, light, vosLook(suit), kf, p.x, p.y - kf.lift);
     return;
   }
@@ -2706,7 +2730,7 @@ function drawAgentBody(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated
   // Descansando en la cocina: lo que se hace en ese lugar (y si tiene a alguien al lado, charlan de a uno)
   const rest = kitchenAt(world, a);
   const mate = rest && rest.spot.mate !== undefined ? world.actors.some((x) => x !== a && kitchenAt(world, x)?.index === rest.spot.mate) : false;
-  const kf = rest && light.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
+  const kf = rest && light.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate, (r) => light.atlas.personas.filas.includes(r), hash(a.key)) : null;
   // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
   if (kf?.row === 15 && !light.atlas.personas.filas.includes(15)) kf.row = 2;
   // Sentado en la sala de reuniones: de frente (con su taza) del lado del fondo, de espaldas del lado de adelante
@@ -2725,6 +2749,7 @@ function drawAgentBody(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated
   if (racking) {
     // (nada en las manos)
   } else if (a.carrying && f?.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, a.carryKind, t);
+  else if (a.book && f?.row === 5) heldBook(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y + 2);
   else if (a.carrying && seated) drawFolder(ctx, p.x + 14, p.y - 1, a.carryKind, t);
   // (parado sin la pose de llevarla —en la cocina, en una reunión, en el archivador—: no se dibuja; una carpeta
   // flotando al lado del cuerpo se veía como un cartel pegado)
@@ -3013,6 +3038,19 @@ function drawLiftDoor(ctx: Ctx, world: OfficeWorld, t: number) {
 const folderSize = (kind: CarryKind) => (kind === "package" ? 1.25 : kind === "note" || kind === "chip" ? 0.8 : 1);
 
 /** Agarrada con las dos manos: (x, y) es su centro (`drawFolder` la pide por la base). */
+/** El libro de la biblioteca en las manos (camino al sillón): cerrado, de tapa verde azulada como el del sillón. */
+function heldBook(ctx: Ctx, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#f4f1e8";
+  ctx.fillRect(-2.6, -3.6, 5.6, 4.6);
+  ctx.fillStyle = "#28949a";
+  ctx.fillRect(-3.2, -4.2, 5.6, 4.6);
+  ctx.fillStyle = "#1d7378";
+  ctx.fillRect(-3.2, -4.2, 1, 4.6);
+  ctx.restore();
+}
+
 function heldFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
   drawFolder(ctx, x, y + 2.6 * folderSize(kind), kind, t);
 }

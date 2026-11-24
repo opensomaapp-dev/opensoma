@@ -285,6 +285,30 @@
     253.5,
     345.27
    ]
+  },
+  "biblioteca-alta": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "biblioteca-alta-sin-libro": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "sillon-lectura": {
+   "origen": [
+    163.0,
+    225.74
+   ]
+  },
+  "lampara": {
+   "origen": [
+    90.5,
+    350.12
+   ]
   }
  },
  "px_por_unidad": 181.01933598375615

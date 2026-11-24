@@ -296,7 +296,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   en todas las sesiones y en el celular); también podés vestir a **Vos**, que va primero en la lista; **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
   El equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
   algo de la heladera y lo come, calienta algo en el microondas, compra una gaseosa o un snack en las máquinas, se sienta en el desayunador, en una mesa o en el
-  sillón, y charla con quien tenga al lado; cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se
+  sillón, y charla con quien tenga al lado; quien está solo agarra el celular de a ratos (habla o escribe mensajes). En
+  el **rincón de lectura**, al fondo a la izquierda, uno saca un libro de la biblioteca, lo lleva a un sillón y se
+  sienta a leerlo. Cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se
   sientan frente a la tele, se prende con un juego de plataformas. La oficina arranca viéndose entera y la
   podés acercar con la rueda, moverla arrastrando y usar el minimapa y los botones **+** y **−** de arriba a la derecha.
 - **Con el proyecto en dos o más PCs**, la Oficina arranca en ese edificio con las oficinas de verdad, una por PC,
