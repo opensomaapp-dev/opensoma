@@ -12,6 +12,7 @@ import { floorLabel } from "@/lib/floor-names";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
 import { call } from "./SharedBoard";
+import { SettingSwitch } from "./SettingSwitch";
 
 /**
  * **La ayuda entre oficinas** (*swarming*): cuando una PC terminó lo suyo y no tiene qué tomar del sprint, ayuda a las
@@ -88,35 +89,14 @@ export function Help() {
       </div>
 
       {/* El interruptor, a la vista: una fila propia que dice si está prendida o apagada y qué significa */}
-      <div className={cn("flex flex-wrap items-center gap-3 border-b border-line px-4 py-3", config.on ? "bg-accent-tint" : "bg-surface-sunk")}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={config.on}
-          aria-label={tr("Esta PC ayuda y presta tareas")}
-          disabled={busy}
-          onClick={() => void change({ on: !config.on })}
-          className={cn(
-            "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50",
-            config.on ? "border-accent bg-accent" : "border-line-strong bg-line",
-          )}
-        >
-          <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", config.on ? "translate-x-6" : "translate-x-1")} aria-hidden />
-        </button>
-        <div className="min-w-0 flex-1">
-          <p className="text-ui font-semibold text-ink">
-            {tr("Esta PC ayuda y presta tareas")}{" "}
-            <span className={cn("ml-1 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase", config.on ? "bg-ok-tint text-ok" : "bg-surface text-ink-muted")}>
-              {config.on ? tr("Prendida") : tr("Apagada")}
-            </span>
-          </p>
-          <p className="text-meta text-ink-muted">
-            {config.on
-              ? tr("Presta tareas cuando otra PC está libre y ayuda cuando ella está libre. Puede subir al repositorio remoto las ramas de la ayuda (nunca la principal).")
-              : tr("Prendela para que esta PC ayude cuando termine lo suyo. Hay que prenderla en cada PC.")}
-          </p>
-        </div>
-      </div>
+      <SettingSwitch
+        on={config.on}
+        busy={busy}
+        label={tr("Esta PC ayuda y presta tareas")}
+        onText={tr("Presta tareas cuando otra PC está libre y ayuda cuando ella está libre. Puede subir al repositorio remoto las ramas de la ayuda (nunca la principal).")}
+        offText={tr("Prendela para que esta PC ayude cuando termine lo suyo. Hay que prenderla en cada PC.")}
+        onChange={(on) => void change({ on })}
+      />
 
       {config.on ? (
         <div className="flex flex-col gap-2 border-b border-line px-4 py-3">

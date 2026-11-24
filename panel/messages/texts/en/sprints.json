@@ -130,5 +130,6 @@
   "Prendida": "On",
   "Apagada": "Off",
   "Presta tareas cuando otra PC está libre y ayuda cuando ella está libre. Puede subir al repositorio remoto las ramas de la ayuda (nunca la principal).": "It lends tasks when another PC is free and helps when it is free itself. It can push the help branches to the remote repository (never the main one).",
-  "Prendela para que esta PC ayude cuando termine lo suyo. Hay que prenderla en cada PC.": "Turn it on so this PC helps when it finishes its own work. It has to be turned on in each PC."
+  "Prendela para que esta PC ayude cuando termine lo suyo. Hay que prenderla en cada PC.": "Turn it on so this PC helps when it finishes its own work. It has to be turned on in each PC.",
+  "Los pedidos que te hagan otras oficinas te esperan a vos: los contestás acá.": "Requests other offices make to you wait for you: you answer them here."
 }

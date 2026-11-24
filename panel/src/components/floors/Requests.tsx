@@ -14,6 +14,7 @@ import { floorLabel } from "@/lib/floor-names";
 import { cn } from "@/lib/utils";
 import { intlLocale, tr } from "@/i18n/text";
 import { call } from "./SharedBoard";
+import { SettingSwitch } from "./SettingSwitch";
 
 /**
  * **Pedidos entre oficinas**: lo que una PC necesita de otra para seguir (un dato, un archivo, una decisión: lo que
@@ -109,12 +110,16 @@ export function Requests({ floors = [] }: { /** los nombres de las otras PCs de 
           <h2 className="text-[15px] font-semibold text-ink">{tr("Pedidos entre oficinas")}</h2>
           <p className="text-meta text-ink-muted">{tr("Lo que una oficina necesita de otra para seguir. Si todavía no está, el pedido espera y se responde solo cuando termina el ítem que lo entrega.")}</p>
         </div>
-        <label className="flex items-center gap-1.5 text-meta text-ink-muted" title={tr("Cuando te piden algo, la IA por defecto de esta PC mira lo que tu equipo ya hizo: si lo tiene, lo responde; si lo va a entregar un ítem, lo deja en espera. Es de solo lectura y lo intenta una vez por pedido.")}>
-          <input type="checkbox" checked={data.autoAnswer !== false} disabled={busy} onChange={(e) => void send({ op: "auto", on: e.target.checked }, () => {})} />
-          {tr("Esta oficina contesta sola lo que ya tiene")}
-        </label>
         {forMe.length ? <span className="rounded-full border border-warn px-2 py-0.5 text-meta font-medium text-warn">{tr("{n, plural, one {# para responder} other {# para responder}}", { n: forMe.length })}</span> : null}
       </div>
+      <SettingSwitch
+        on={data.autoAnswer !== false}
+        busy={busy}
+        label={tr("Esta oficina contesta sola lo que ya tiene")}
+        onText={tr("Cuando te piden algo, la IA por defecto de esta PC mira lo que tu equipo ya hizo: si lo tiene, lo responde; si lo va a entregar un ítem, lo deja en espera. Es de solo lectura y lo intenta una vez por pedido.")}
+        offText={tr("Los pedidos que te hagan otras oficinas te esperan a vos: los contestás acá.")}
+        onChange={(on) => void send({ op: "auto", on }, () => {})}
+      />
 
       <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         {/* Pedir */}
