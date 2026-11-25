@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dices, RotateCcw, Shirt } from "lucide-react";
+import { Dices, RotateCcw, Shirt, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CLOTH_COLORS, HAIR_COLORS, SHOE_COLORS, SKINS, ensureLook, loadLightPack, person, resolveLook, type LightArt, type Look, VOS_KEY } from "@/lib/office/people";
@@ -211,8 +211,11 @@ export function AgentFigure({ role, index, saved, height = 72, className }: { ro
   }, []);
   const look = pack ? resolveLook(saved, role, index, pack.atlas.personas) : null;
   const key = JSON.stringify(look);
-  const [cw, ch] = pack?.atlas.personas.celda ?? [1, 1];
+  const [cw, ch] = pack?.atlas.personas.celda ?? [3, 4];
   const width = Math.round((height * cw) / ch);
+  // El arte de las personas tarda en llegar la primera vez: hasta que está dibujada se ve una silueta
+  const [drawn, setDrawn] = useState<string | null>(null);
+  const ready = drawn === key;
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
@@ -237,13 +240,19 @@ export function AgentFigure({ role, index, saved, height = 72, className }: { ro
       ctx.ellipse(cw / 2, ch - 3, 9, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
       person(ctx, pack, look, { row: 1, col: 0, flip: false }, cw / 2, ch - 3);
+      setDrawn(key);
     });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pack, key, height]);
-  return <canvas ref={ref} role="img" aria-label={tr("Cómo se ve este agente")} className={className} style={{ width, height }} />;
+  return (
+    <span className="relative inline-flex items-end justify-center" style={{ width, height }}>
+      {!ready ? <UserRound className="absolute bottom-0 animate-pulse text-ink-faint" size={Math.round(height * 0.72)} strokeWidth={1.25} aria-hidden /> : null}
+      <canvas ref={ref} role="img" aria-label={tr("Cómo se ve este agente")} className={className} style={{ width, height, opacity: ready ? 1 : 0 }} />
+    </span>
+  );
 }
 
 export function LookEditor({
