@@ -258,10 +258,11 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   hand) and while someone is there the TV shows an original platform game, drawn with code (`drawTvGame`); with nobody,
   it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
-  In the front right corner (the one that was empty) is the **reading corner**: tall cube bookshelves (binders, books
-  and small plants) in an L — two at the back, facing front (`biblioteca-frente`, drawn in slices like the breakfast
-  bar), and one on the left, facing right — open towards the camera so nothing hides whoever reads; inside, on a rug,
-  three armchairs (two facing front and one sideways, `sillon-lectura-lado`) with a floor lamp. Whoever goes to a
+  In the front right corner (the one that was empty) is the **reading corner**: two tall cube bookshelves (binders,
+  books and small plants) in an L — one at the back, facing front (`biblioteca-frente`, drawn in slices like the
+  breakfast bar), and one on the left, facing right — open towards the camera so nothing hides whoever reads; in the
+  middle, a rug with two armchairs at an angle facing a small table (one facing front, from the back, and one sideways,
+  `sillon-lectura-lado`, from the left) and the floor lamp in the corner between them, off the rug. Whoever goes to a
   bookshelf takes a book with their back to you (`BOOK_PICK_MS`; facing left at the side one, facing back at the back
   one), carries it in both hands (`a.book`: row 5 with the book, `heldBook`) to a free armchair and reads it (row 17:
   holds it open and turns the pages); while they have it, **that** bookshelf is missing the book (`shelf` on the spot,

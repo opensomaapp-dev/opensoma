@@ -6,7 +6,7 @@ abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
 sillón, visto de atrás), las dos máquinas expendedoras (de gaseosas y de snacks) y el **rincón de lectura** (la
 biblioteca alta de cubos —completa y sin el libro que alguien se llevó, de costado y de frente—, el sillón individual
-—de frente y de costado—, la lámpara de pie y la alfombra). La **biblioteca** baja va de
+—de frente y de costado—, la mesita, la lámpara de pie y la alfombra). La **biblioteca** baja va de
 adorno contra la pared. Y la **aspiradora** robot (despierta, dormida y contenta), su base y el **dron** de cuatro
 hélices, blancos con detalles azules. Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
@@ -554,11 +554,20 @@ def sillon_lectura(raiz, giro=0.0):
 
 
 def alfombra(raiz):
-    # La alfombra del rincón de lectura: un rectángulo de puntas redondeadas, color arena, con un borde más oscuro
-    caja("borde", (3.8, 2.0, 0.02), (0, 0, 0.01), (0.78, 0.62, 0.46), raiz, bisel=0.008)
-    caja("centro", (3.5, 1.7, 0.024), (0, 0, 0.013), (0.92, 0.82, 0.66), raiz, bisel=0.006)
-    for x in (-1.2, 0, 1.2):
-        caja("rombo", (0.30, 0.30, 0.026), (x, 0, 0.014), (0.40, 0.64, 0.64), raiz, giro=45)
+    # La alfombra del rincón de lectura (2,4 × 2,2 baldosas): color arena, con un borde más oscuro y un rombo en el medio
+    caja("borde", (2.4, 2.2, 0.02), (0, 0, 0.01), (0.78, 0.62, 0.46), raiz, bisel=0.008)
+    caja("centro", (2.1, 1.9, 0.024), (0, 0, 0.013), (0.92, 0.82, 0.66), raiz, bisel=0.006)
+    caja("rombo", (0.70, 0.70, 0.026), (0, 0, 0.014), (0.40, 0.64, 0.64), raiz, giro=45)
+    caja("rombo_centro", (0.40, 0.40, 0.028), (0, 0, 0.015), (0.92, 0.82, 0.66), raiz, giro=45)
+
+
+def mesita_lectura(raiz):
+    # La mesita redonda del rincón de lectura, entre los dos sillones: con una taza y un libro
+    cilindro("tapa", 0.24, 0.04, (0, 0, 0.44), BLANCO, raiz, lados=32)
+    cilindro("pie", 0.03, 0.42, (0, 0, 0.21), GRIS_MEDIO, raiz, lados=12)
+    cilindro("base", 0.14, 0.02, (0, 0, 0.01), GRIS_OSCURO, raiz, lados=24)
+    caja("libro", (0.16, 0.22, 0.03), (-0.06, 0.04, 0.475), (0.16, 0.58, 0.60), raiz, bisel=0.005, giro=18)
+    cilindro("taza", 0.035, 0.07, (0.10, -0.08, 0.495), NARANJA, raiz, lados=16)
 
 
 def lampara(raiz):
@@ -753,7 +762,8 @@ PIEZAS = {
     "biblioteca-frente": (biblioteca_frente, 2.8, 3.4, 1.0),
     "biblioteca-frente-sin-libro": (lambda raiz: biblioteca_frente(raiz, True), 2.8, 3.4, 1.0),
     "sillon-lectura-lado": (lambda raiz: sillon_lectura(raiz, 90), 1.8, 1.8, 0.4),
-    "alfombra": (alfombra, 4.6, 2.6, 0.0),
+    "alfombra": (alfombra, 3.4, 2.2, 0.0),
+    "mesita-lectura": (mesita_lectura, 1.0, 1.0, 0.25),
     "lampara": (lampara, 1.0, 2.4, 0.85),
     # La aspiradora (despierta con los cepillos en dos posiciones, dormida y contenta), su base y el dron
     "aspiradora": (aspiradora, 1.4, 1.0, 0.08),

@@ -253,11 +253,12 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
-  En la esquina de adelante a la derecha (la que quedaba libre) está el **rincón de lectura**: bibliotecas altas de
-  cubos (carpetas, libros y plantitas) en L —dos al fondo, de frente (`biblioteca-frente`, que se dibuja por tramos como
-  el desayunador), y una a la izquierda, mirando a la derecha—, abiertas hacia la cámara para que nada tape a quien lee;
-  adentro, sobre una alfombra, tres sillones individuales (dos de frente y uno de costado, `sillon-lectura-lado`) con
-  una lámpara de pie. Quien va a una biblioteca saca un libro de espaldas (`BOOK_PICK_MS`; a la del costado mirando a
+  En la esquina de adelante a la derecha (la que quedaba libre) está el **rincón de lectura**: dos bibliotecas altas
+  de cubos (carpetas, libros y plantitas) en L —una al fondo, de frente (`biblioteca-frente`, que se dibuja por tramos
+  como el desayunador), y otra a la izquierda, mirando a la derecha—, abiertas hacia la cámara para que nada tape a
+  quien lee; en el medio, una alfombra con dos sillones en ángulo que miran hacia una mesita (uno de frente, desde el
+  fondo, y otro de costado, `sillon-lectura-lado`, desde la izquierda) y la lámpara de pie en la esquina entre los dos,
+  fuera de la alfombra. Quien va a una biblioteca saca un libro de espaldas (`BOOK_PICK_MS`; a la del costado mirando a
   la izquierda, a la del fondo mirando atrás), lo lleva con las dos manos (`a.book`: la fila 5 con el libro,
   `heldBook`) a un sillón libre y lo lee (fila 17: lo sostiene abierto y da vuelta las hojas); mientras lo tiene, a
   **esa** biblioteca le falta el libro (`shelf` en el lugar, `a.bookFrom` en quien lo lleva; las piezas

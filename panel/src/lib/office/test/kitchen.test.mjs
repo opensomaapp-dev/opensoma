@@ -88,7 +88,7 @@ test("el rincón de lectura: se saca un libro de la biblioteca y se lo lee en un
   const k = w.kitchen;
   const shelf = k.spots.findIndex((s) => s.kind === "libros");
   const seats = k.spots.map((s, i) => (s.kind === "lectura" ? i : -1)).filter((i) => i >= 0);
-  assert.equal(seats.length, 3);
+  assert.equal(seats.length, 2);
   runFor(w, 24_000);
   // Nadie va derecho a un sillón de lectura
   for (const a of w.actors) assert.ok(!seats.includes(k.at[a.key]), `${a.key} no se sentó a leer sin libro`);

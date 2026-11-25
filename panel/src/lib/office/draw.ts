@@ -699,7 +699,7 @@ function drawTvGame(ctx: Ctx, t: number, on: boolean) {
   ctx.restore();
 }
 
-const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta", biblioteca: "biblioteca-alta", "biblioteca-frente": "biblioteca-frente", "sillon-lectura": "sillon-lectura", lampara: "lampara", alfombra: "alfombra" };
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta", biblioteca: "biblioteca-alta", "biblioteca-frente": "biblioteca-frente", "sillon-lectura": "sillon-lectura", "mesita-lectura": "mesita-lectura", lampara: "lampara", alfombra: "alfombra" };
 
 /**
  * Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la

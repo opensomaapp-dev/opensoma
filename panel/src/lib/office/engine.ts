@@ -898,7 +898,7 @@ export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa"
  * `shelf`: en una biblioteca, cuál es (su índice entre los muebles): a esa le falta el libro mientras alguien lo tiene.
  */
 export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number; shelf?: number };
-export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks" | "biblioteca" | "biblioteca-frente" | "sillon-lectura" | "lampara" | "alfombra";
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks" | "biblioteca" | "biblioteca-frente" | "sillon-lectura" | "mesita-lectura" | "lampara" | "alfombra";
 /** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
 export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
 export type Kitchen = {
@@ -931,28 +931,27 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
   items.push({ kind: "snacks", x: 0.45, y: y0 + 7.3, solid: true, box: box(0.05, y0 + 6.85, 0.8, 0.9) });
   spots.push({ x: 1.4, y: y0 + 7.3, kind: "snack", face: "left" });
   items.push({ kind: "planta", x: 0.5, y: y0 + 8.4, solid: true, box: box(0.2, y0 + 8.1, 0.6, 0.6) });
-  // El rincón de lectura, en la esquina de adelante (la que queda libre): bibliotecas altas en L —dos atrás, de frente,
-  // y una a la izquierda, mirando a la derecha—, abiertas hacia la cámara para que nada tape a quien lee, y adentro, sobre
-  // una alfombra, tres sillones individuales con una lámpara de pie. Quien descansa saca un libro (parado de espaldas) y
-  // se sienta a leerlo; a los sillones se llega solo desde una biblioteca: nadie se sienta a leer sin libro (`kitchenTick`)
-  const nx = Math.max(1.8, gx - 7.2);
-  const ny = y0 + 6.4;
-  items.push({ kind: "alfombra", x: nx + 3.3, y: ny + 2.9, box: box(nx + 1.4, ny + 1.9, 3.8, 2.0) });
-  for (const cx of [nx + 2.0, nx + 5.7]) {
-    items.push({ kind: "biblioteca-frente", x: cx, y: ny + 0.2, solid: true, box: box(cx - 1.1, ny, 2.2, 0.4) });
-  }
-  spots.push({ x: nx + 5.7, y: ny + 1.1, kind: "libros", face: "back", shelf: items.length - 1 });
-  items.push({ kind: "planta", x: nx + 3.85, y: ny + 0.4, solid: true, box: box(nx + 3.55, ny + 0.1, 0.6, 0.6) });
+  // El rincón de lectura, en la esquina de adelante (la que queda libre): dos bibliotecas altas en L —una al fondo, de
+  // frente, y otra a la izquierda, mirando a la derecha—, abiertas hacia la cámara para que nada tape a quien lee. En
+  // el medio, una alfombra con dos sillones en ángulo, mirando hacia ella (uno de frente, desde el fondo, y otro desde
+  // la izquierda, mirando a la derecha), una mesita en el medio y la lámpara de pie en la esquina entre los dos, fuera de
+  // la alfombra. Quien descansa saca un libro (parado de espaldas) y se sienta a leerlo; a los sillones se llega solo
+  // desde una biblioteca: nadie se sienta a leer sin libro (`kitchenTick`)
+  const nx = Math.max(1.8, gx - 6.6);
+  const ny = y0 + 6.2;
+  items.push({ kind: "alfombra", x: nx + 3.4, y: ny + 3.15, box: box(nx + 2.2, ny + 2.05, 2.4, 2.2) });
+  items.push({ kind: "biblioteca-frente", x: nx + 4.2, y: ny + 0.2, solid: true, box: box(nx + 3.1, ny, 2.2, 0.4) });
+  spots.push({ x: nx + 4.2, y: ny + 1.1, kind: "libros", face: "back", shelf: items.length - 1 });
   items.push({ kind: "biblioteca", x: nx + 0.2, y: ny + 1.9, solid: true, box: box(nx + 0.02, ny + 0.8, 0.4, 2.2) });
   spots.push({ x: nx + 1.2, y: ny + 1.9, kind: "libros", face: "left", shelf: items.length - 1 });
   items.push({ kind: "planta", x: nx + 0.3, y: ny + 0.3, solid: true, box: box(nx, ny, 0.6, 0.6) });
-  for (const cx of [nx + 2.9, nx + 4.9]) {
-    items.push({ kind: "sillon-lectura", x: cx, y: ny + 3.1, box: box(cx - 0.45, ny + 2.65, 0.9, 0.3) });
-    spots.push({ x: cx, y: ny + 3.1, kind: "lectura", face: "front" });
-  }
-  items.push({ kind: "sillon-lectura", x: nx + 1.0, y: ny + 3.5, flip: true, box: box(nx + 0.7, ny + 3.05, 0.3, 0.9) });
-  spots.push({ x: nx + 1.0, y: ny + 3.5, kind: "lectura", face: "right" });
-  items.push({ kind: "lampara", x: nx + 3.9, y: ny + 2.65, solid: true, box: box(nx + 3.75, ny + 2.5, 0.3, 0.3) });
+  items.push({ kind: "planta", x: nx + 2.4, y: ny + 0.4, solid: true, box: box(nx + 2.1, ny + 0.1, 0.6, 0.6) });
+  items.push({ kind: "sillon-lectura", x: nx + 3.55, y: ny + 2.4, box: box(nx + 3.1, ny + 1.95, 0.9, 0.3) });
+  spots.push({ x: nx + 3.55, y: ny + 2.4, kind: "lectura", face: "front" });
+  items.push({ kind: "sillon-lectura", x: nx + 2.45, y: ny + 3.5, flip: true, box: box(nx + 2.0, ny + 3.05, 0.3, 0.9) });
+  spots.push({ x: nx + 2.45, y: ny + 3.5, kind: "lectura", face: "right" });
+  items.push({ kind: "mesita-lectura", x: nx + 3.6, y: ny + 3.6, solid: true, box: box(nx + 3.35, ny + 3.35, 0.5, 0.5) });
+  items.push({ kind: "lampara", x: nx + 2.05, y: ny + 2.0, solid: true, box: box(nx + 1.9, ny + 1.85, 0.3, 0.3) });
   const mate = (a: number, b: number) => {
     spots[a].mate = b;
     spots[b].mate = a;
