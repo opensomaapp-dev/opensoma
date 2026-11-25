@@ -123,7 +123,12 @@ export function TeamEditor() {
 function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () => Promise<void> }) {
   const [data, setData] = useState(initial);
   const [draft, setDraft] = useState<TeamDraft | null>(() => draftFromEditor(initial, initial.projectName));
-  const [editing, setEditing] = useState<string | null>(null);
+  // (desde Equipos, «Editar» en la tarjeta de un agente abre directo su ficha: ?role=<id>)
+  const [editing, setEditing] = useState<string | null>(() => {
+    const id = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("role");
+    // (la clave de cada rol es la del borrador recién armado: cada armado inventa claves nuevas)
+    return (id && draft?.roles.find((r) => r.id === id)?.key) || null;
+  });
   const [problems, setProblems] = useState<string[]>(initial.problems);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);

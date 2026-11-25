@@ -3,23 +3,25 @@
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, Plus, Settings2, Sparkles, Trash2, Upload, Users } from "lucide-react";
+import { Package, Pencil, Plus, Settings2, Sparkles, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
 import { ImportPackDialog } from "@/components/packs/ImportPackDialog";
 import { ToolBadge } from "@/components/runs/run-parts";
-import { PlanUsage } from "@/components/runs/PlanUsage";
+import { RoleAvatar, agentColors } from "@/components/runs/RoleAvatar";
 import { type InstalledTeam, type PackTeam, listInstalledTeams, teamAction } from "@/lib/api/teams";
-import { getTeam } from "@/lib/api/team";
+import { getTeam, saveTeam } from "@/lib/api/team";
+import { STAGE_LABEL, draftFromEditor, draftToYaml } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
 import type { TeamEditorData } from "@/types/team";
 import { useCada } from "@/lib/live/live";
 import { tr } from "@/i18n/text";
 
 /**
- * Equipos: el equipo por defecto (el que se edita), los demás instalados (para elegir en cada sesión) y el uso de
- * los planes de las herramientas. Las sesiones están en Sesiones. «Importar pack» suma un pack de agentes (.zip o
+ * Equipos: el equipo por defecto (el que se edita), con una tarjeta de presentación por agente (editarlo o sacarlo),
+ * y los demás instalados (para elegir en cada sesión). Las sesiones están en Sesiones; el uso de los planes de las
+ * herramientas, en Sesiones y en Observabilidad. «Importar pack» suma un pack de agentes (.zip o
  * .rar, el mismo diálogo que Packs): los equipos que trae aparecen en «Equipos de tus packs» para instalarlos.
  */
 export function TeamsPage() {
@@ -37,7 +39,16 @@ export function TeamsPage() {
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4 sm:p-6">
-        <TeamSummary data={team.data} loading={team.isLoading} importButton={importButton} />
+        <TeamSummary
+          data={team.data}
+          loading={team.isLoading}
+          importButton={importButton}
+          working={Boolean(teams.data?.working)}
+          onChange={() => {
+            qc.invalidateQueries({ queryKey: ["installed-teams"] });
+            qc.invalidateQueries({ queryKey: ["team"] });
+          }}
+        />
         <InstalledTeams
           importButton={importButton}
           items={teams.data?.items ?? []}
@@ -54,7 +65,6 @@ export function TeamsPage() {
             qc.invalidateQueries({ queryKey: ["team"] });
           }}
         />
-        <PlanUsage />
       </div>
       <ImportPackDialog
         open={importing}
@@ -68,8 +78,9 @@ export function TeamsPage() {
   );
 }
 
-/** Resumen del equipo del proyecto, con acceso al editor. */
-function TeamSummary({ data, loading, importButton }: { data?: TeamEditorData; loading: boolean; importButton: ReactNode }) {
+/** El equipo del proyecto: una tarjeta por agente, con editarlo (en Editar equipo, abierto en ese agente) o sacarlo. */
+function TeamSummary({ data, loading, importButton, working, onChange }: { data?: TeamEditorData; loading: boolean; importButton: ReactNode; working: boolean; onChange: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
   if (loading || !data) return null;
   if (!data.exists) {
     return (
@@ -90,11 +101,32 @@ function TeamSummary({ data, loading, importButton }: { data?: TeamEditorData; l
     );
   }
   const roles = Object.entries(data.team?.roles ?? {});
-  const ordered = data.order.length ? data.order.map((id) => [id, data.team!.roles[id]] as const).filter(([, r]) => r) : roles;
+  // (en el orden del trabajo; los desactivados no están en el recorrido: van al final, para poder editarlos o sacarlos)
+  const ordered = [...data.order.map((id) => [id, data.team!.roles[id]] as const).filter(([, r]) => r), ...roles.filter(([id]) => !data.order.includes(id))];
+  const colors = agentColors(ordered.map(([id]) => id));
+  // Sacar un agente: lo mismo que «Quitar» en Editar equipo y guardar (el recorrido se rearma sin él)
+  const remove = async (id: string) => {
+    if (!window.confirm(tr("¿Sacar a {id} del equipo? Se borran sus agentes generados; sus skills y reglas quedan en la biblioteca.", { id }))) return;
+    const draft = draftFromEditor(data, data.projectName);
+    if (!draft) return;
+    setBusy(id);
+    try {
+      const roles = draft.roles.filter((r) => r.id !== id).map((r) => (r.returnsTo === id ? { ...r, returnsTo: null } : r));
+      const res = await saveTeam(draftToYaml({ ...draft, roles }));
+      toast.success(tr("{id} salió del equipo", { id }));
+      if (res.conflicts.length) toast.warning(tr("{length} archivo(s) de agentes no se tocaron porque los editaste a mano", { length: res.conflicts.length }));
+      onChange();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <section className="rounded-container border border-line bg-panel p-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-[15px] font-semibold text-ink">{tr("Equipo ·")} {data.team?.name}</h2>
+        <span className="text-meta text-ink-faint">{ordered.length === 1 ? tr("1 agente") : tr("{n} agentes", { n: ordered.length })}</span>
         {data.problems.length ? <span className="text-meta text-danger">{data.problems.length} {tr("problema(s) en el equipo")}</span> : null}
         <div className="ml-auto">
           <DoctorButton />
@@ -106,15 +138,51 @@ function TeamSummary({ data, loading, importButton }: { data?: TeamEditorData; l
           <Settings2 size={16} aria-hidden /> {tr("Editar equipo")}
         </Link>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {ordered.map(([id, r]) => (
-          <li key={id} className={cn("flex items-center gap-1.5 rounded border border-line px-2 py-1", r.enabled === false && "border-dashed opacity-60")}>
-            <span className={cn("text-ui font-medium text-ink", r.enabled === false && "line-through")}>{id}</span>
-            {r.enabled === false ? <span className="text-[11px] text-ink-faint">{tr("desactivado")}</span> : null}
-            <ToolBadge tool={r.tool} />
-            {data.effective[id]?.fromPack ? <span className="text-[11px] text-accent-text">{data.effective[id].fromPack}</span> : null}
-          </li>
-        ))}
+      {/* Una tarjeta de presentación por agente: quién es, qué hace, en qué herramienta y con qué modelo corre */}
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {ordered.map(([id, r]) => {
+          const off = r.enabled === false;
+          const stage = data.stages[id] ?? r.stage;
+          return (
+            <li key={id} className={cn("flex flex-col gap-2 rounded border border-line bg-surface p-3", off && "border-dashed opacity-60")}>
+              <div className="flex items-start gap-2.5">
+                <RoleAvatar roleId={id} color={colors.get(id)} size={40} />
+                <div className="min-w-0 flex-1">
+                  <p className={cn("break-words text-[14px] font-semibold leading-5 text-ink", off && "line-through")}>{id}</p>
+                  <p className="mt-0.5 flex flex-wrap gap-1">
+                    {stage ? <span className="rounded bg-neutral-tint px-1.5 py-0.5 text-[11px] text-ink-muted">{STAGE_LABEL[stage].title}</span> : null}
+                    {r.area ? <span className="rounded bg-neutral-tint px-1.5 py-0.5 text-[11px] text-ink-muted">{r.area}</span> : null}
+                    {r.replicas && r.replicas > 1 ? <span className="rounded bg-accent-tint px-1.5 py-0.5 text-[11px] text-accent-text">{tr("{n} a la vez", { n: r.replicas })}</span> : null}
+                    {off ? <span className="rounded bg-neutral-tint px-1.5 py-0.5 text-[11px] text-ink-faint">{tr("desactivado")}</span> : null}
+                  </p>
+                </div>
+              </div>
+              <p className="line-clamp-3 text-meta text-ink-muted" title={r.description}>
+                {r.description || <span className="text-ink-faint">{tr("Sin descripción")}</span>}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <ToolBadge tool={r.tool} />
+                {r.model ? <span className="truncate font-mono text-[11px] text-ink-muted" title={r.model}>{r.model}</span> : null}
+                {data.effective[id]?.fromPack ? <span className="text-[11px] text-accent-text">{data.effective[id].fromPack}</span> : null}
+              </div>
+              <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
+                <Link href={`/teams/build?role=${encodeURIComponent(id)}`} className="inline-flex h-7 items-center gap-1 rounded px-2 text-[12px] font-medium text-ink hover:bg-surface-hover">
+                  <Pencil size={13} aria-hidden /> {tr("Editar")}
+                </Link>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ml-auto text-danger hover:text-danger"
+                  disabled={busy !== null || working || ordered.length < 2}
+                  title={working ? tr("Hay sesiones trabajando: esperá a que terminen") : ordered.length < 2 ? tr("Es el único agente del equipo") : tr("Saca al agente del equipo")}
+                  onClick={() => remove(id)}
+                >
+                  <Trash2 aria-hidden /> {busy === id ? tr("Sacando…") : tr("Eliminar")}
+                </Button>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
