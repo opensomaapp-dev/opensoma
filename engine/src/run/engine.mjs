@@ -163,7 +163,7 @@ function parallelWorkRoot(projectRoot, runId) {
   return join(process.env.OPENSOMA_WORK_DIR || join(homedir(), ".opensoma", "work"), `${basename(projectRoot)}-${hash}`, runId);
 }
 
-/** Cuántos agentes pueden trabajar a la vez en tareas: réplicas de cada dev, con el tope del equipo. */
+/** Cuántos agentes pueden trabajar a la vez en tareas: réplicas de cada uno de «Por cada tarea», con el tope del equipo. */
 function parallelism(team, plan) {
   const replicas = plan.taskRoles.reduce((n, id) => n + (plan.byId.get(id).replicas ?? 1), 0);
   return Math.max(1, Math.min(team.limits.maxParallel, replicas));
@@ -189,32 +189,35 @@ function topo(ids, flow) {
 /**
  * Estructura del equipo para el orquestador: qué roles planifican, cuáles trabajan por tarea
  * y cuáles cierran. `stage` explícito manda; si no, se deduce del flujo.
+ *
+ * Todo agente que no es de planificación trabaja con las tareas que le asignó la planificación en el tablero
+ * (`role:<id>`): la etapa dice cuándo. Los de «Por cada tarea» (`taskRoles`) hacen las suyas y, si el recorrido lo
+ * dice (`a -> b` sin condición), le pasan cada tarea terminada al siguiente (revisar, probar…): esos son los
+ * `chained`, que además trabajan sobre lo que les pasan. Los de Cierre y Entrega hacen las suyas al final.
  */
 export function planTeam(team) {
   const byId = new Map(team.roles.map((r) => [r.id, r]));
   const stageOf = (id) => byId.get(id)?.stage ?? null;
-  // Quienes reciben tareas del tablero: uno o varios devs (por ejemplo backend y frontend, o uno por servicio)
-  let taskRoles = team.roles.filter((r) => !["plan", "close", "publish"].includes(r.stage) && r.consumes.includes("tasks")).map((r) => r.id);
-  if (!taskRoles.length) {
-    const first = team.roles.find((r) => r.stage === "task")?.id;
-    taskRoles = first ? [first] : [];
-  }
-  const taskRole = taskRoles[0] ?? null;
-
-  // Por tarea: alcanzables desde los devs (sin cruzar a roles de planificación o cierre) + los marcados "task"
+  const LATE = ["plan", "close", "publish"];
+  // Por tarea: los de esa etapa y los que se alcanzan desde ellos por el recorrido (sin cruzar a planificación o
+  // cierre). Un equipo viejo sin etapas escritas arranca de los que consumen "tasks"
+  const seeds = team.roles.filter((r) => r.stage === "task" || (!r.stage && r.consumes.includes("tasks"))).map((r) => r.id);
   const reached = new Set();
-  if (taskRole) {
-    const stack = [...taskRoles];
-    while (stack.length) {
-      const id = stack.pop();
-      if (reached.has(id) || ["plan", "close", "publish"].includes(stageOf(id))) continue;
-      reached.add(id);
-      for (const e of team.flow) if (e.from === id) stack.push(e.to);
-    }
-    for (const r of team.roles) if (r.stage === "task") reached.add(r.id);
+  const stack = [...seeds];
+  while (stack.length) {
+    const id = stack.pop();
+    if (reached.has(id) || LATE.includes(stageOf(id))) continue;
+    reached.add(id);
+    for (const e of team.flow) if (e.from === id) stack.push(e.to);
   }
-  // Los que reciben las tareas van primero; el resto (tester, reviewer…) en orden de flujo
-  const pipeline = new Set(taskRole ? [...taskRoles, ...topo([...reached].filter((id) => !taskRoles.includes(id)), team.flow)] : []);
+  // Los que reciben el trabajo de otro de su etapa cuando termina (el recorrido sin condición)
+  const chained = new Set([...reached].filter((id) => team.flow.some((e) => !e.when && e.to === id && e.from !== id && reached.has(e.from))));
+  // Primero los que arrancan las tareas, después los del recorrido, cada grupo en orden de flujo
+  // (empate: el orden del YAML)
+  const ordered = topo(team.roles.map((r) => r.id).filter((id) => reached.has(id)), team.flow);
+  const taskRoles = [...ordered.filter((id) => !chained.has(id)), ...ordered.filter((id) => chained.has(id))];
+  const taskRole = taskRoles[0] ?? null;
+  const pipeline = new Set(taskRoles);
 
   const close = topo(team.roles.filter((r) => r.stage === "close").map((r) => r.id), team.flow);
   // Entrega: al final, con todo terminado y verificado (publicar, enviar…)
@@ -237,7 +240,22 @@ export function planTeam(team) {
     const peers = pipeline.has(id) ? [...pipeline].filter((x) => x !== id) : [];
     return [...runLevel, ...peers];
   };
-  return { byId, taskRole, taskRoles, pipeline, runLevel, close, publish, taskProducer, askable };
+  // A quiénes les asigna tareas la planificación: todos los que no planifican
+  const assignable = [...taskRoles, ...close, ...publish];
+  return { byId, taskRole, taskRoles, chained, pipeline, runLevel, close, publish, taskProducer, askable, assignable };
+}
+
+/** Lo que se le dice a quien planifica cuando hay agentes sin tareas: las piden. */
+function missingTasksText(state, plan, missing) {
+  const where = (id) => (plan.close.includes(id) ? "Cierre" : plan.publish.includes(id) ? "Entrega" : "Por cada tarea");
+  return (
+    "Estos agentes no tienen tareas asignadas en el tablero y te las piden: cada agente que no planifica trabaja con las " +
+    "tareas que le dejás vos.\n\n" +
+    missing.map((id) => `- \`role:${id}\` (${where(id)})${plan.byId.get(id)?.description ? ` — ${plan.byId.get(id).description}` : ""}`).join("\n") +
+    `\n\nCreales las suyas con \`task_create\` (etiquetas \`run:${state.id}\` y \`role:<agente>\`), según lo que hace cada uno y lo ` +
+    "que pide la orden; las de Cierre y Entrega, que dependan de las demás. Si a alguno de verdad no le toca nada en esta " +
+    "orden, decilo en tu respuesta (con el porqué) y no le inventes trabajo."
+  );
 }
 
 /** Devolución al desarrollador de la tarea: siempre posible para los roles que la trabajan después de él. */
@@ -315,7 +333,8 @@ function usedMcp(logFile, server) {
 function outcomesFor(team, roleId) {
   const out = new Set(team.flow.filter((e) => e.from === roleId && e.when).map((e) => e.when));
   const plan = planTeam(team);
-  if (plan.pipeline.has(roleId) && !plan.taskRoles.includes(roleId)) out.add(RETURN_TO_OWNER);
+  // Quien recibe el trabajo de otro en el recorrido siempre se lo puede devolver a quien hizo la tarea
+  if (plan.chained.has(roleId)) out.add(RETURN_TO_OWNER);
   return [...out];
 }
 
@@ -1331,8 +1350,14 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             cwd: state.integrationDir,
             role,
             taskRole: plan.taskRole,
-            taskRoles: plan.taskRoles.map((id) => ({ id, description: plan.byId.get(id).description, replicas: plan.byId.get(id).replicas })),
-            closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description })),
+            taskRoles: plan.taskRoles.map((id) => ({
+              id,
+              description: plan.byId.get(id).description,
+              replicas: plan.byId.get(id).replicas,
+              // (de quién recibe el trabajo en el recorrido, si recibe)
+              after: plan.chained.has(id) ? team.flow.filter((e) => !e.when && e.to === id && plan.pipeline.has(e.from)).map((e) => e.from) : [],
+            })),
+            closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description, stage: plan.close.includes(id) ? "close" : "publish" })),
             producesTasks: roleId === plan.taskProducer,
             earlier: plan.runLevel
               .slice(0, state.runLevel.index)
@@ -1476,6 +1501,23 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         continue;
       }
 
+      // Cada agente que no planifica trabaja con sus tareas del tablero: el que no tiene (y no recibe el trabajo de otro
+      // en el recorrido) se las pide a quien planifica, una vez. Si sigue sin, Cierre y Entrega igual trabajan con una
+      // tarea de su paso (`ensureCloseTask`) y los demás esperan a que alguien les pase algo.
+      if (roleId === plan.taskProducer && !(state.askedTasks?.[roleId] > 0)) {
+        const labels = boardTry(() => board.listRunTasks(state.id), []).flatMap((t) => t.labels ?? []);
+        const missing = plan.assignable.filter((id) => !plan.chained.has(id) && !labels.includes(`role:${id}`));
+        if (missing.length) {
+          state.askedTasks = { ...(state.askedTasks ?? {}), [roleId]: 1 };
+          state.feedback[roleId] = [{ from: "opensoma", text: missingTasksText(state, plan, missing) }];
+          for (const id of missing) emit(state, { type: "tasks_requested", role: id, to: roleId });
+          emit(state, { type: "run_status", status: "running", reason: `${missing.join(", ")} no tienen tareas: se las piden a ${roleId}` });
+          log(`↺ ${missing.join(", ")} piden tareas a ${roleId}`);
+          save(state);
+          continue;
+        }
+      }
+
       state.runLevel.index += 1;
       save(state);
       if (needsGate(team, state, roleId)) return waitGate(state, roleId, gateMessage(roleId));
@@ -1590,7 +1632,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             askable,
             tasks: Object.values(state.tasks),
             verify: team.verify?.command ?? null,
-            task: closeTask ? { id: closeTask, text: boardTry(() => board.viewTask(closeTask), "") } : null,
+            task: closeTask ? { id: closeTask, text: stageTaskText(state, roleId, closeTask) } : null,
             changed: sessionChanges(W(state), state),
           }),
       });
@@ -1608,6 +1650,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         boardTry(() => board.setStatus(closeTask, "done"));
         setCloseInfo(state, closeTask, { status: "done", reason: undefined });
         emit(state, { type: "close_task_done", role: roleId, task: closeTask });
+        finishOtherStageTasks(state, roleId, closeTask);
       }
       delete state.feedback[roleId];
       state.closeIndex = (state.closeIndex ?? 0) + 1;
@@ -1699,7 +1742,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               verify: team.verify ? { command: team.verify.command, ok: state.verify?.ok ?? null } : null,
               report: state.report ?? null,
               deliverables: state.deliverables ?? [],
-              task: publishTask ? { id: publishTask, text: boardTry(() => board.viewTask(publishTask), "") } : null,
+              task: publishTask ? { id: publishTask, text: stageTaskText(state, roleId, publishTask) } : null,
               // La pausa antes de este rol ya la aprobó la persona: que no vuelva a preguntar (el lanzador de una release
               // pedía "aprobación explícita" para mergear después de que la persona había aprobado en la app)
               approvedAfter: plan.publish.slice(0, state.publishIndex ?? 0).filter((r) => team.gates.some((g) => g.after === r) && state.approvedGates.includes(r)).at(-1) ?? null,
@@ -1783,6 +1826,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         if (publishTask) {
           markStageTask(state, publishTask, "done");
           emit(state, { type: "close_task_done", role: roleId, task: publishTask });
+          finishOtherStageTasks(state, roleId, publishTask);
         }
         delete state.feedback[roleId];
         state.publishIndex = (state.publishIndex ?? 0) + 1;
@@ -1958,6 +2002,27 @@ Respuesta: ${got.answer.slice(0, 600)}`);
   }
 
   /** Las tareas que el tech lead creó para los roles de cierre (role:<rol>): pendientes hasta que llegue su paso. */
+  /** Las otras tareas que la planificación le dejó a un agente de Cierre o Entrega (además de la de su paso), sin terminar. */
+  function otherStageTasks(state, roleId, main) {
+    return boardTry(() => board.listRunTasks(state.id), []).filter((t) => t.id !== main && !state.tasks[t.id] && t.status !== "done" && t.labels?.includes(`role:${roleId}`));
+  }
+
+  /** Lo que lee un agente de Cierre o Entrega en su paso: su tarea y, si la planificación le dejó más, todas. */
+  function stageTaskText(state, roleId, main) {
+    const text = boardTry(() => board.viewTask(main), "");
+    const more = otherStageTasks(state, roleId, main);
+    if (!more.length) return text;
+    return [text, ...more.map((t) => `---\n\nTambién es tuya: ${boardTry(() => board.viewTask(t.id), `${t.id} — ${t.title}`)}`)].join("\n\n");
+  }
+
+  /** Con el paso hecho, sus otras tareas también quedan hechas. */
+  function finishOtherStageTasks(state, roleId, main) {
+    for (const t of otherStageTasks(state, roleId, main)) {
+      boardTry(() => board.appendNotes(t.id, `Hecha por ${roleId} junto con ${main} (opensoma run ${state.id}).`));
+      boardTry(() => board.setStatus(t.id, "done"));
+    }
+  }
+
   function registerCloseTasks(state, closeRoles) {
     if (!closeRoles.length) return;
     state.closeTasks ??= {};
@@ -1983,10 +2048,10 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // Pedido de la persona con su ruta (decidida por el despachador o elegida por ella): cualquier rol del equipo
       const route = state.tasks[t.id]?.route ?? routeOf(t, team);
       let role = route ? route[0] : plan.taskRoles.find((r) => t.labels?.includes(`role:${r}`));
-      // Corrección de la revisión de una persona para un rol del medio de la fila (quien escribió ese archivo): la tarea
-      // es del dev de siempre (a quien se le devuelve), pero empieza en ese rol. Solo las de revisión: si un agente
-      // crea por error una tarea para otro rol, no se ejecuta.
-      const startAt = role || route || !t.labels?.includes("revision") ? null : ([...plan.pipeline].find((r) => t.labels?.includes(`role:${r}`)) ?? null);
+      // Corrección de la revisión de una persona para uno del medio de la fila (quien escribió ese archivo): la tarea es
+      // de quien arranca la fila (a quien se le devuelve), pero empieza en ese rol. Una tarea común para uno del medio
+      // es suya: la hace y sigue la fila desde ahí.
+      const startAt = !route && role && plan.chained.has(role) && t.labels?.includes("revision") ? role : null;
       if (startAt) role = plan.taskRole;
       if (!role) continue;
       if (!state.tasks[t.id]) {
@@ -2217,7 +2282,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const loops = out.filter((e) => e.when && e.when === res.result);
         // Sin camino explícito, una devolución va al dev que hizo la tarea (ver outcomesFor)
         if (!loops.length && res.result === RETURN_TO_OWNER && current !== owner) loops.push({ from: current, to: owner, when: RETURN_TO_OWNER });
-        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to) && !plan.taskRoles.includes(e.to)) ?? loops.find((e) => !plan.taskRoles.includes(e.to)) ?? loops[0];
+        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
         if (loop) {
           const max = team.limits.maxAttemptsPerTask;
           task.attempts[loop.to] = (task.attempts[loop.to] ?? 0) + 1;
@@ -2300,7 +2365,9 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           break;
         }
         if (!route) {
-          current = out.find((e) => !e.when && !plan.taskRoles.includes(e.to))?.to ?? null;
+          // El siguiente del recorrido (revisar, probar…), nunca de vuelta a quien la hizo. Después de una devolución
+          // vuelve a pasar por los mismos: el que pidió el cambio lo mira de nuevo
+          current = out.find((e) => !e.when && e.to !== owner)?.to ?? null;
           continue;
         }
         current = route[route.indexOf(current) + 1] ?? null;
@@ -2555,7 +2622,14 @@ Respuesta: ${got.answer.slice(0, 600)}`);
 
   /** Resultados posibles de un rol dentro de una tarea (en un pedido con ruta: devolver a quien la hizo). */
   function taskOutcomes(team, task, roleId) {
-    if (!task.route) return outcomesFor(team, roleId);
+    if (!task.route) {
+      // Devolver es para quien recibió el trabajo de otro: el dueño de la tarea no se la devuelve a sí mismo
+      const plan = planTeam(team);
+      const out = new Set(outcomesFor(team, roleId));
+      if (roleId === (task.role ?? plan.taskRole)) out.delete(RETURN_TO_OWNER);
+      else if (plan.pipeline.has(roleId)) out.add(RETURN_TO_OWNER);
+      return [...out];
+    }
     const owner = task.role ?? task.route[0];
     const out = new Set(team.flow.filter((e) => e.from === roleId && e.when && task.route.includes(e.to)).map((e) => e.when));
     if (roleId !== owner) out.add(RETURN_TO_OWNER);

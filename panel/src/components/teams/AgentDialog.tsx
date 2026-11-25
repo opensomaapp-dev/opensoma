@@ -97,8 +97,10 @@ function AgentForm({ data, roleId, onClose, onSaved }: { data: TeamEditorData; r
     setSaving(true);
     try {
       if (roleChanged) {
-        // (si le cambió el nombre, las devoluciones que iban a él siguen yendo a él)
-        const roles = renamed ? draft.roles.map((r) => (r.returnsTo === roleId ? { ...r, returnsTo: role.id } : r)) : draft.roles;
+        // (si le cambió el nombre, lo que le devolvían o le pasaban le sigue llegando)
+        const roles = renamed
+          ? draft.roles.map((r) => ({ ...r, returnsTo: r.returnsTo === roleId ? role.id : r.returnsTo, passesTo: r.passesTo === roleId ? role.id : r.passesTo }))
+          : draft.roles;
         const res = await saveTeam(draftToYaml({ ...draft, roles }));
         if (res.conflicts.length) toast.warning(tr("{length} archivo(s) de agentes no se tocaron porque los editaste a mano", { length: res.conflicts.length }));
       }

@@ -24,24 +24,21 @@ Quien te lee no es técnico: diseñá para su negocio real, con sus palabras.
 Una corrida empieza con una **orden** de la persona ("preparar la demanda de X", "implementar el alta de clientes").
 
 1. **Planificación** (`stage: plan`, una vez por corrida): entienden el pedido. Uno de ellos parte el trabajo en
-   tareas: ese rol lleva `produces: [tasks]`.
-2. **Por tarea** (`stage: task`): cada tarea del tablero pasa por estos roles en el orden del flujo. El primero
-   (el que hace el trabajo) lleva `consumes: [tasks]`; después suelen venir quien verifica y quien revisa.
-   Los que vienen después pueden devolverle la tarea (`when: changes_requested`).
-3. **Cierre** (`stage: close`): con todas las tareas integradas (ej. un resumen, la documentación).
+   tareas y se las asigna a los demás agentes en el tablero: ese rol lleva `produces: [tasks]`.
+2. **Por tarea** (`stage: task`): cada uno hace las tareas que le asignaron. Si el flujo dice `a -> b`, cada tarea
+   que termina `a` pasa después por `b` (ej. quien verifica o quien revisa), que puede devolvérsela
+   (`when: changes_requested`).
+3. **Cierre** (`stage: close`): al final, con todas las tareas integradas, cada uno hace las suyas (ej. un
+   resumen, la documentación).
 4. **Entrega** (`stage: publish`): al final, con todo terminado y verificado (ej. enviar, publicar).
 
-Si el proceso no se parte en tareas, alcanza con roles de planificación y de cierre/entrega. Pero si hay
-`consumes: [tasks]` tiene que haber un rol de planificación con `produces: [tasks]`, y al revés.
-
-**Importante, cómo se reparten las tareas:**
-- Cada tarea la recibe **un solo rol**: el que tiene `consumes: [tasks]`. Desde ahí la tarea recorre el flujo
-  **en fila**, un rol detrás del otro (`a -> b -> c`). Dentro de una tarea no hay ramas en paralelo: si dos
-  actividades pueden ir a la vez (ej. calcular y buscar antecedentes), ponelas una detrás de la otra.
-- Solo el primer rol de esa fila lleva `consumes: [tasks]`. Los que vienen después llegan por el flujo; a esos
-  no les pongas `consumes: [tasks]`.
-- Varios roles con `consumes: [tasks]` significa **alternativas**: cada tarea va a uno de ellos (ej. un dev de
-  backend y uno de frontend; quien planifica le pone a cada tarea el rol que la hace). Usalo solo así.
+**Importante, cómo se reparten las tareas:** todo agente que no es de planificación trabaja con las tareas que
+le asigna quien planifica (la etapa dice cuándo); si no tiene, se las pide. No hace falta ninguna marca para eso:
+alcanza con su `stage`. Si hay agentes fuera de planificación, uno de planificación lleva `produces: [tasks]`.
+- Dentro de una tarea el flujo va **en fila**, un rol detrás del otro (`a -> b -> c`): sin ramas en paralelo. Si
+  dos actividades pueden ir a la vez (ej. calcular y buscar antecedentes), ponelas una detrás de la otra.
+- Varios agentes de «Por tarea» sin nadie antes en el flujo (ej. uno de backend y uno de frontend) hacen cada uno
+  sus tareas, en paralelo; los dos pueden pasarle lo suyo al mismo revisor.
 - Lo que un rol le deja al siguiente (`produces` / `consumes` con otros nombres, ej. `[liquidacion]`) es solo
   descriptivo: el orden lo da el flujo.
 
@@ -59,7 +56,6 @@ roles:
     stage: task                   # plan | task | close | publish
     description: Redacta el escrito a partir de los hechos y la estrategia aprobada   # una línea, para la persona
     access: write                 # write (escribe archivos) | read-only (solo lee y opina)
-    consumes: [tasks]
     produces: [escrito]
     skills: [redaccion-escritos]  # skills que usa (de las que creás o de las que ya hay en el proyecto)
     rules: [tono-estudio.md]      # reglas que siempre cumple

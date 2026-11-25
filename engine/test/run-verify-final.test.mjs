@@ -8,6 +8,7 @@ import { createEngine } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
 import { failingTests, verifySummary } from "../src/run/prompts.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 // El tablero es nativo de opensoma: no hace falta instalar nada
 const hasBacklog = true;
@@ -64,7 +65,10 @@ async function run({ verify, onStep }) {
       runStep: async (step) => {
         const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
         steps.push({ role: step.roleId, prompt: step.prompt });
-        if (step.roleId === "tech-lead") createBoard(root).createTask({ title: "Alta", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        if (step.roleId === "tech-lead") {
+          createBoard(root).createTask({ title: "Alta", description: "x", labels: [`run:${runId}`, "role:dev"] });
+          planCloseTasks(root, runId, step.prompt);
+        }
         if (step.roleId === "dev" && !step.prompt.includes("verificación final")) writeFileSync(join(step.cwd, "App.java"), "class App {}\n");
         onStep?.(step);
         return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };

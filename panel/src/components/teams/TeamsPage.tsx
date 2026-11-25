@@ -114,7 +114,7 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
     if (!draft) return;
     setBusy(id);
     try {
-      const roles = draft.roles.filter((r) => r.id !== id).map((r) => (r.returnsTo === id ? { ...r, returnsTo: null } : r));
+      const roles = draft.roles.filter((r) => r.id !== id).map((r) => ({ ...r, returnsTo: r.returnsTo === id ? null : r.returnsTo, passesTo: r.passesTo === id ? null : r.passesTo }));
       const res = await saveTeam(draftToYaml({ ...draft, roles }));
       toast.success(tr("{id} salió del equipo", { id }));
       if (res.conflicts.length) toast.warning(tr("{length} archivo(s) de agentes no se tocaron porque los editaste a mano", { length: res.conflicts.length }));

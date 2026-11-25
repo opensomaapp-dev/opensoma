@@ -8,6 +8,7 @@ import { chooseKind } from "../src/run/workspace/index.mjs";
 import { createEngine } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 // El tablero es nativo de opensoma: no hace falta instalar nada
 const hasBacklog = true;
@@ -114,6 +115,7 @@ test("un equipo sin git (estudio jurídico) trabaja en la carpeta, con versiones
         let text = "RESULTADO: ok";
         if (step.roleId === "coordinador") {
           createBoard(root).createTask({ title: "Redactar demanda", description: "x", labels: [`run:${runId}`, "role:abogado"] });
+          planCloseTasks(root, runId, step.prompt);
         }
         if (step.roleId === "abogado") writeFileSync(join(step.cwd, "demanda.md"), reviews ? "# Demanda\nCon pruebas\n" : "# Demanda\n");
         if (step.roleId === "revisor") {

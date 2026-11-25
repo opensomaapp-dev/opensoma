@@ -17,7 +17,6 @@ export type RolePreset = {
   gate?: boolean;
   mcp?: string[];
   description?: string;
-  receivesTasks?: boolean;
   /** "@dev" = vuelve a quien hizo la tarea */
   returnsTo?: string;
   area?: string;

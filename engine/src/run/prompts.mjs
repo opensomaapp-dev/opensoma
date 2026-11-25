@@ -482,12 +482,18 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
   ];
   if (role.produces.length) lines.push(`Tu entrega: ${role.produces.join(", ")}.`, "");
   if (producesTasks) {
-    const devs = taskRoles?.length ? taskRoles : [{ id: taskRole, description: "", replicas: 1 }];
-    const several = devs.length > 1;
+    const devs = taskRoles?.length ? taskRoles : [{ id: taskRole, description: "", replicas: 1, after: [] }];
+    // Los que arrancan las tareas y los que reciben el trabajo de otro en el recorrido (revisar, probar…)
+    const doers = devs.filter((d) => !d.after?.length);
+    const chained = devs.filter((d) => d.after?.length);
+    const late = closeRoles ?? [];
+    const one = doers.length === 1 && !late.length;
     lines.push(
       "## Tareas para el equipo",
       "",
-      "Creá las tareas en el tablero con la herramienta `task_create` del MCP `opensoma`. Para CADA tarea:",
+      "Cada agente que no planifica trabaja **solo con las tareas que le asignás vos** en el tablero: las lee de ahí y, si " +
+        "no tiene, te las pide. Su etapa dice cuándo trabaja. Creá las tareas con la herramienta `task_create` del MCP " +
+        "`opensoma`. Para CADA tarea:",
       "",
       // Un rol de solo lectura con una herramienta que lo encierra (Codex) llegó a darse por bloqueado sin llamar a
       // `task_create`: leyó «solo lectura» en su entorno y dedujo que tampoco podía escribir el tablero
@@ -499,46 +505,52 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
             "",
           ]
         : []),
-      several
-        ? `- etiquetas exactas: \`run:${run.id}\` y \`role:<dev>\` con el rol que la ejecuta (uno solo por tarea)`
-        : `- etiquetas exactas: \`run:${run.id}\` y \`role:${devs[0].id}\``,
+      one
+        ? `- etiquetas exactas: \`run:${run.id}\` y \`role:${doers[0].id}\``
+        : `- etiquetas exactas: \`run:${run.id}\` y \`role:<agente>\` con el agente que la hace (uno solo por tarea)`,
       "- criterios de aceptación verificables",
       "- dependencias entre tareas si una necesita a otra",
-      "- tareas chicas: cada una se implementa, se prueba y se revisa por separado",
+      "- tareas chicas: cada una se hace, se controla y se revisa por separado",
       "",
     );
-    if (several) {
+    if (!one) {
+      const tag = (d) => `${d.description ? ` — ${d.description}` : ""}${d.replicas > 1 ? ` (${d.replicas} trabajando a la vez)` : ""}`;
       lines.push(
-        "Roles que ejecutan las tareas (asigná cada tarea según su área):",
+        "Los agentes y cuándo trabajan (**cada uno tiene que tener al menos una tarea suya**, según lo que hace):",
         "",
-        ...devs.map((d) => `- \`role:${d.id}\`${d.description ? ` — ${d.description}` : ""}${d.replicas > 1 ? ` (${d.replicas} trabajando a la vez)` : ""}`),
+        ...doers.map((d) => `- \`role:${d.id}\` · Por cada tarea${tag(d)}`),
+        ...late.map((r) => `- \`role:${r.id}\` · ${r.stage === "publish" ? "Entrega (al final, con todo terminado y verificado)" : "Cierre (al final, con todo integrado)"}${r.description ? ` — ${r.description}` : ""}`),
+        "",
+      );
+      if (late.length) {
+        lines.push(
+          "Las tareas de Cierre y Entrega **dependen de todas las de Por cada tarea**, con criterios de aceptación = los " +
+            "entregables que piden las reglas de ese agente.",
+          "",
+        );
+      }
+    }
+    if (chained.length) {
+      lines.push(
+        "Estos agentes **reciben cada tarea terminada** de los que se la pasan (la revisan, la prueban…): no hace falta " +
+          "darles tareas propias; dales una solo si tienen trabajo aparte de eso.",
+        "",
+        ...chained.map((d) => `- \`role:${d.id}\` · recibe lo de ${d.after.map((x) => `\`${x}\``).join(", ")}${d.description ? ` — ${d.description}` : ""}`),
+        "",
+        `Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
         "",
       );
     }
-    if (devs.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
+    if (doers.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
       lines.push(
-        "Varias personas del equipo trabajan al mismo tiempo: armá tareas independientes entre sí (idealmente cada una en su " +
-          "módulo, servicio o carpeta) y marcá las dependencias reales para que no se pisen.",
-        "",
-      );
-    }
-    if (closeRoles.length) {
-      lines.push(
-        "Cierre y entrega del equipo: además, creá **una tarea por cada uno de estos roles** (corren al final, con todo integrado):",
-        "",
-        ...closeRoles.map((r) => `- \`role:${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
-        "",
-        "Cada una con las etiquetas `run:" + run.id + "` y su `role:<rol>`, que **dependa de todas las tareas de implementación**, " +
-          "y con criterios de aceptación = los entregables que piden sus reglas (ej. `devops.md`, `documentation.md`).",
+        "Varios agentes trabajan al mismo tiempo: armá tareas independientes entre sí (idealmente cada una en su parte " +
+          "del trabajo) y marcá las dependencias reales para que no se pisen.",
         "",
       );
     }
     lines.push(
-      `Las pruebas y la revisión **no** llevan tarea propia: el tester y el reviewer trabajan sobre cada tarea de ` +
-        `implementación (${devs.map((d) => `\`role:${d.id}\``).join(", ")}). Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
-      "",
-      `Si después de revisar el tablero, las especificaciones y el código **todo lo que pide la orden ya está hecho**, no ` +
-        `inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
+      `Si después de revisar el tablero, las especificaciones y lo que ya está hecho **todo lo que pide la orden ya está ` +
+        `hecho**, no inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
       "",
     );
   }

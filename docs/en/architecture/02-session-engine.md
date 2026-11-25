@@ -33,14 +33,18 @@ fake one and that way test the whole flow without real tools.
 
 ## How the work is ordered: `planTeam(team)`
 
-From each role's `stage`, `produces/consumes` and `flow`, `planTeam` builds:
+From each role's `stage` and `flow`, `planTeam` builds. The rule: **every agent that does not plan works with the
+tasks planning assigns to it on the board** (`role:<id>`); its stage says when. There is no "receives tasks" flag:
+the stage is enough.
 
 | Field | What it is |
 |-------|--------|
 | `runLevel` | Roles that work once per session, before the tasks (analyst, architect, tech lead…), in the flow's topological order |
 | `taskProducer` | The `runLevel` one that produces `tasks` (creates the tasks on the board) |
-| `taskRoles` | The ones that receive tasks (consume `tasks`): one or several devs (backend, frontend…) |
-| `pipeline` | For each task: the devs and what is reachable from them (tester, reviewer…) |
+| `taskRoles` | The "Per task" ones (`stage: task`, or reachable through the flow in an old team without stages): each one does the tasks assigned to it. First those that start them, then the `chained` |
+| `chained` | Those that receive another stage mate's work (`a -> b` without a condition): each task `a` finishes goes through them (review, test…) and they can send it back to whoever did it |
+| `pipeline` | The set of `taskRoles` |
+| `assignable` | Whom planning assigns tasks to: `taskRoles` + `close` + `publish` |
 | `close` | Closing roles (`stage: close`): documentation, final integration |
 | `publish` | Delivery (`stage: publish`): at the end, with everything verified (open a PR, send a brief) |
 | `askable(id)` | Whom each role can ask (`consult:` or, by default, planning + stage mates) |
@@ -59,6 +63,11 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
         ─▶  close  ─▶  final verification (verify) + report  ─▶  publish
 ```
 
+- **Whoever has no tasks asks for them.** When whoever hands out the work (`taskProducer`) finishes, the engine looks at
+  the board: if an `assignable` agent that is not `chained` has no task of its own, it asks whoever hands out the work
+  once (`missingTasksText`, `tasks_requested` event), who creates them or explains why that one has nothing to do. If it
+  still has none, a Closing or Delivery agent works with its step's task (`ensureCloseTask`); if planning left it
+  several, it reads them all in its step and they are done together (`stageTaskText`, `finishOtherStageTasks`).
 - `advance(state)` decides the next step according to the saved state: the engine is **resumable** (if the process
   dies, `state.json` is enough to continue; see `run-recovery.test.mjs`).
 - `taskPipeline` takes each task through its chain; `arbitrate` settles it when the reviewer and the dev do not agree.

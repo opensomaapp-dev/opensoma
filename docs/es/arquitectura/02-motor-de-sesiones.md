@@ -33,14 +33,18 @@ por un falso y así prueban todo el flujo sin herramientas reales.
 
 ## Cómo se ordena el trabajo: `planTeam(team)`
 
-A partir de `stage`, `produces/consumes` y `flow` de cada rol, `planTeam` arma:
+A partir de `stage` y `flow` de cada rol, `planTeam` arma. La regla: **todo agente que no planifica trabaja con las
+tareas que le asigna la planificación en el tablero** (`role:<id>`); su etapa dice cuándo. No hay marca de «recibe
+tareas»: alcanza con la etapa.
 
 | Campo | Qué es |
 |-------|--------|
 | `runLevel` | Roles que trabajan una vez por sesión, antes de las tareas (analista, arquitecto, tech lead…), en orden topológico del flujo |
 | `taskProducer` | El de `runLevel` que produce `tasks` (crea las tareas en el tablero) |
-| `taskRoles` | Quienes reciben tareas (consumen `tasks`): uno o varios devs (backend, frontend…) |
-| `pipeline` | Por cada tarea: los devs y lo alcanzable desde ellos (tester, revisor…) |
+| `taskRoles` | Los de «Por cada tarea» (`stage: task`, o alcanzables por el flujo en un equipo viejo sin etapas): cada uno hace las tareas que tiene asignadas. Primero los que las arrancan, después los `chained` |
+| `chained` | Los que reciben el trabajo de otro de su etapa (`a -> b` sin condición): cada tarea que termina `a` pasa por ellos (revisar, probar…) y se la pueden devolver a quien la hizo |
+| `pipeline` | El conjunto de `taskRoles` |
+| `assignable` | A quiénes les asigna tareas la planificación: `taskRoles` + `close` + `publish` |
 | `close` | Roles de cierre (`stage: close`): documentación, integración final |
 | `publish` | Entrega (`stage: publish`): al final, con todo verificado (abrir un PR, enviar un escrito) |
 
@@ -59,6 +63,12 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
         ─▶  close  ─▶  verificación final (verify) + reporte  ─▶  publish
 ```
 
+- **Quien no tiene tareas, las pide.** Al terminar quien reparte (`taskProducer`), el motor mira el tablero: si algún
+  agente de `assignable` que no es `chained` no tiene ninguna tarea suya, se las pide a quien reparte una vez
+  (`missingTasksText`, evento `tasks_requested`), y quien reparte las crea o explica por qué a ese no le toca nada.
+  Si igual queda sin, un agente de Cierre o Entrega trabaja con la tarea de su paso (`ensureCloseTask`); si la
+  planificación le dejó varias, las lee todas en su paso y quedan hechas juntas (`stageTaskText`,
+  `finishOtherStageTasks`).
 - `advance(state)` decide el próximo paso según el estado guardado: el motor es **reanudable** (si el proceso muere,
   `state.json` alcanza para seguir; ver `run-recovery.test.mjs`).
 - `taskPipeline` lleva cada tarea por su cadena; `arbitrate` resuelve cuando el revisor y el dev no se ponen de acuerdo.

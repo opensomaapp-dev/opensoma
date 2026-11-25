@@ -9,6 +9,7 @@ import { createBoard } from "../src/run/board.mjs";
 import { parseTeamYaml } from "../src/team/spec.mjs";
 import { parseQuestion } from "../src/run/prompts.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 const TEAM = `
 version: 1
@@ -124,6 +125,7 @@ test("equipo completo: consulta al analista, tests que fallan al integrar, cierr
       } else if (step.roleId === "tech-lead") {
         seen.tlPrompt = step.prompt;
         createBoard(root).createTask({ title: "Validar email", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId === "dev") {
         seen.devTurns += 1;
         if (!step.prompt.includes("respuesta a tu consulta") && !step.prompt.includes("verificación del proyecto")) {
@@ -187,8 +189,8 @@ test("equipo completo: consulta al analista, tests que fallan al integrar, cierr
     assert.doesNotMatch(seen.tlPrompt, /> RESULTADO/);
     assert.match(seen.tlPrompt, /Archivos que escribieron:\s+- `spec\.md`/);
 
-    // DevOps también tiene su tarea en el tablero: el TL la tenía que crear; como no la creó, la creó el orquestador
-    assert.match(seen.tlPrompt, /una tarea por cada uno de estos roles[\s\S]*role:devops/);
+    // DevOps también tiene su tarea en el tablero: se la deja el TL (sabe que es de Cierre)
+    assert.match(seen.tlPrompt, /`role:devops` · Cierre/);
     const closeTask = createBoard(root).listRunTasks("f1").find((t) => t.labels.includes("role:devops"));
     assert.ok(closeTask, "hay tarea de devops en el tablero");
     assert.equal(closeTask.status, "done");

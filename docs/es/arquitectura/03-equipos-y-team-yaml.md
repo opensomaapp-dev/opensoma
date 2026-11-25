@@ -26,8 +26,8 @@ roles:                         # un mapa: id del rol → configuración
   dev-backend:
     tool: codex
     fallback: [claude-code, opencode]   # si Codex se queda sin uso o sin sesión
+    stage: task                # hace las tareas que le asigna quien planifica (no hace falta ninguna marca)
     area: backend              # solo le llegan skills de packs de esa especialidad
-    consumes: [tasks]
     access: write
     replicas: 2                # hasta 2 tareas en paralelo con este rol (de 1 a 8)
     skills: [spring-boot]

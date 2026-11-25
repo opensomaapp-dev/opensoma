@@ -226,34 +226,14 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
   if (team) {
     try {
       const plan = planTeam(team);
-      const consumers = team.roles.filter((r) => r.consumes.includes("tasks"));
-      if (consumers.length && !plan.taskProducer) problems.push("hay roles con consumes: [tasks] pero ningún rol de planificación (stage: plan) con produces: [tasks]");
-      if (plan.taskProducer && !plan.taskRoles.length) problems.push(`${plan.taskProducer} produce tareas pero ningún rol por tarea las recibe (consumes: [tasks])`);
-      // Dentro de una tarea el flujo es una fila desde el rol que la recibe: sin ramas y sin pasar por otro que
-      // también recibe tareas (ese es una alternativa: cada tarea va a uno solo y el otro nunca la vería)
+      // Todo agente que no planifica trabaja con las tareas que le asigna quien planifica (`produces: [tasks]`)
+      if (plan.taskRoles.length && !plan.taskProducer) problems.push(`hay agentes por tarea (${plan.taskRoles.join(", ")}) pero ningún rol de planificación (stage: plan) con produces: [tasks] que les asigne sus tareas`);
+      if (plan.taskProducer && !plan.assignable.length) problems.push(`${plan.taskProducer} produce tareas pero no hay agentes fuera de planificación que las hagan`);
+      // Dentro de una tarea el flujo es una fila desde el rol que la hace: sin ramas
       const next = (id) => team.flow.filter((e) => e.from === id && !e.when && plan.pipeline.has(e.to)).map((e) => e.to);
       for (const id of plan.pipeline) {
         const out = next(id);
         if (out.length > 1) problems.push(`flujo: dentro de una tarea los roles van en fila, pero ${id} sigue a la vez con ${out.join(" y ")}; ponelos uno detrás del otro`);
-      }
-      if (plan.taskRoles.length > 1) {
-        warnings.push(
-          `Cada tarea la hace uno solo de estos roles: ${plan.taskRoles.join(", ")} (son alternativas). ` +
-            "Si querés que todos trabajen cada tarea, pedile al arquitecto que los ponga uno detrás del otro.",
-        );
-      }
-      for (const a of plan.taskRoles) {
-        const seen = new Set();
-        const stack = next(a);
-        while (stack.length) {
-          const id = stack.pop();
-          if (seen.has(id)) continue;
-          seen.add(id);
-          if (plan.taskRoles.includes(id)) {
-            problems.push(`${id} recibe tareas (consumes: [tasks]) pero viene después de ${a} en el flujo: cada tarea va a un solo rol, así que ${id} nunca la vería; sacale consumes: [tasks] (llega por el flujo)`);
-          }
-          stack.push(...next(id));
-        }
       }
     } catch (err) {
       problems.push(`flujo: ${err.message}`);

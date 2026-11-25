@@ -362,7 +362,9 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
                     const gone = d.roles.find((r) => r.key === key)?.id;
                     return {
                       ...d,
-                      roles: d.roles.filter((r) => r.key !== key).map((r) => (r.returnsTo === gone ? { ...r, returnsTo: null } : r)),
+                      roles: d.roles
+                        .filter((r) => r.key !== key)
+                        .map((r) => ({ ...r, returnsTo: r.returnsTo === gone ? null : r.returnsTo, passesTo: r.passesTo === gone ? null : r.passesTo })),
                     };
                   })
                 }
@@ -662,9 +664,9 @@ function RoleCard({
           <RoleAvatar roleId={role.id} color={agentColors(draft.roles.map((r) => r.id)).get(role.id)} size={26} className={cn("shrink-0", !role.enabled && "opacity-50")} />
           <span className="min-w-0">
             <span className={cn("block break-words text-[14px] font-semibold leading-5 text-ink", !role.enabled && "line-through")}>{role.id}</span>
-            {dev || role.area ? (
+            {role.passesTo || role.area ? (
               <span className="mt-0.5 flex flex-wrap gap-1">
-                {dev ? <span className="rounded bg-accent-tint px-1.5 py-0.5 text-[11px] text-accent-text">{tr("hace tareas")}</span> : null}
+                {role.passesTo ? <span className="rounded bg-accent-tint px-1.5 py-0.5 text-[11px] text-accent-text">{tr("pasa a {id}", { id: role.passesTo })}</span> : null}
                 {role.area ? <span className="rounded bg-neutral-tint px-1.5 py-0.5 text-[11px] text-ink-muted">{role.area}</span> : null}
               </span>
             ) : null}
@@ -814,6 +816,8 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
   const inherited = role.inherit ? inheritedFor(base, role.area) : null;
   const dev = isDev(draft, role);
   const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && !isDev(draft, r));
+  // A quién le puede pasar cada tarea terminada: otro de su etapa
+  const passTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key);
   const mcpNames = draft.mcp.map((m) => m.name).filter(Boolean);
   const idTaken = draft.roles.some((r) => r.key !== role.key && r.id === role.id);
   return (
@@ -850,15 +854,23 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
       </Field>
 
       {role.stage === "task" ? (
-        <label className="flex items-start gap-2 text-ui text-ink">
-          <input type="checkbox" className="mt-1" checked={role.receivesTasks} onChange={(e) => onChange({ receivesTasks: e.target.checked })} />
-          <span>
-            {tr("Hace las tareas: recibe las que reparte quien planifica")}
-            <span className="block text-meta text-ink-faint">
-              {tr("Puede haber varios (uno por especialidad o por parte del trabajo). Los demás roles de esta etapa revisan o controlan lo que hacen todos.")}
-            </span>
-          </span>
-        </label>
+        <Field
+          label={tr("Cuando termina una tarea, se la pasa a…")}
+          hint={tr("Hace las tareas que le asigna quien planifica. Si alguien tiene que revisarlas o controlarlas después, elegilo acá: le llega cada una que termine.")}
+        >
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.passesTo ?? ""}
+            onChange={(e) => onChange({ passesTo: e.target.value || null })}
+          >
+            <option value="">{tr("Nadie: la tarea termina acá")}</option>
+            {passTargets.map((r) => (
+              <option key={r.key} value={r.id}>
+                {r.id}
+              </option>
+            ))}
+          </select>
+        </Field>
       ) : null}
 
       <div className="grid grid-cols-2 gap-3">
@@ -1051,7 +1063,7 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
             <option value="read-only">{tr("Solo lectura")}</option>
           </select>
         </Field>
-        {dev ? (
+        {role.stage === "task" ? (
           <Field label={tr("Trabajando a la vez")} hint={tr("Copias de este agente trabajando a la vez: cada una toma una tarea distinta.")}>
             <Input
               type="number"
@@ -1172,11 +1184,15 @@ function draftFromPackTeam(data: TeamEditorData, id: string): TeamDraft | null {
   return draftFromEditor({ ...data, team: t.team, order: Object.keys(roles), stages }, t.name);
 }
 
-/** Un rol es desarrollador si recibe tareas (o, si nadie está marcado, el primero de la etapa de tareas). */
+/** De quiénes recibe cada tarea terminada un rol de «Por cada tarea» (los que se la pasan). */
+function receivesFrom(draft: TeamDraft, role: RoleDraft): string[] {
+  if (role.stage !== "task") return [];
+  return draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && r.passesTo === role.id).map((r) => r.id);
+}
+
+/** Arranca las tareas: es de «Por cada tarea» y nadie le pasa las suyas (hace las que le asigna la planificación). */
 function isDev(draft: TeamDraft, role: RoleDraft) {
-  if (role.stage !== "task") return false;
-  const task = draft.roles.filter((r) => r.stage === "task");
-  return task.some((r) => r.receivesTasks) ? role.receivesTasks : task[0]?.key === role.key;
+  return role.stage === "task" && !receivesFrom(draft, role).length;
 }
 
 /** Cuántos agentes hay y cuántos pueden trabajar a la vez. */

@@ -76,7 +76,6 @@ function agentPresets(base: string, md: string): import("@/types/team").RolePres
       gate: p.gate === true,
       mcp: Array.isArray(p.mcp) ? p.mcp.filter((s): s is string => typeof s === "string") : [],
       description: typeof p.description === "string" ? p.description : "",
-      receivesTasks: p.receives_tasks === true,
       returnsTo: p.returns_to === "dev" ? "@dev" : typeof p.returns_to === "string" ? p.returns_to : undefined,
       area: typeof p.area === "string" ? p.area : "",
     });

@@ -27,7 +27,7 @@ roles:                         # a map: role id → configuration
     tool: codex
     fallback: [claude-code, opencode]   # if Codex runs out of usage or of session
     area: backend              # only skills from packs of that specialty reach it
-    consumes: [tasks]
+    stage: task                # does the tasks whoever plans assigns to it (no flag needed)
     access: write
     replicas: 2                # up to 2 tasks in parallel with this role (from 1 to 8)
     skills: [spring-boot]

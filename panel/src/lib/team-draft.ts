@@ -29,8 +29,11 @@ export type RoleDraft = {
   description: string;
   /** Especialidad (backend, frontend…): los packs de otra especialidad no le llegan. Vacío = recibe todos. */
   area: string;
-  /** Desarrollador: recibe tareas del tablero. Puede haber varios (backend, frontend, uno por servicio…). */
-  receivesTasks: boolean;
+  /**
+   * En «Por cada tarea»: a quién le pasa cada tarea cuando la termina (el id de otro de la etapa: quien la revisa o la
+   * prueba), o null. Todos los que no planifican hacen las tareas que les asigna la planificación; esto arma la fila.
+   */
+  passesTo: string | null;
   /** Respaldo si su herramienta se queda sin uso: null = cualquier otra instalada (automático). */
   fallback: ToolId[] | null;
   /** A quién puede consultar: null = automático (planificación + compañeros de su etapa). */
@@ -128,7 +131,7 @@ export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken:
     returnsTo: p.returnsTo ?? null,
     description: p.description ?? "",
     area: p.area ?? "",
-    receivesTasks: Boolean(p.receivesTasks),
+    passesTo: null,
     fallback: null,
     consult: null,
     enabled: true,
@@ -150,14 +153,21 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
   if (!t?.roles) return null;
   // (en el orden del trabajo; los desactivados no están en el recorrido: van al final, si no, al guardar se perdían)
   const ids = [...data.order, ...Object.keys(t.roles).filter((id) => !data.order.includes(id))];
-  const devIds = new Set(ids.filter((id) => t.roles[id]?.consumes?.includes("tasks")));
+  const stageOf = (id: string) => t.roles[id]?.stage ?? data.stages[id] ?? "task";
+  // La fila de cada tarea: a quién le pasa cada uno de «Por cada tarea» lo que termina (el recorrido sin condición)
+  const passes = new Map<string, string>();
+  for (const item of t.flow ?? []) {
+    const m = typeof item === "string" ? item.match(/^\s*([\w-]+)\s*->\s*([\w-]+)\s*$/) : null;
+    if (m && m[1] !== m[2] && stageOf(m[1]) === "task" && stageOf(m[2]) === "task" && t.roles[m[2]] && !passes.has(m[1])) passes.set(m[1], m[2]);
+  }
+  // Quienes arrancan las tareas (nadie se las pasa): devolverle a uno de ellos = a quien hizo la tarea
+  const starts = new Set(ids.filter((id) => stageOf(id) === "task" && ![...passes.values()].includes(id)));
   const loops = new Map<string, string>();
   for (const item of t.flow ?? []) {
     if (typeof item === "object") {
       const [k, v] = Object.entries(item)[0] ?? [];
       const m = k?.match(/^\s*([\w-]+)\s*->\s*([\w-]+)\s*$/);
-      // Devolver a un desarrollador = al que hizo la tarea
-      if (m && v?.when) loops.set(m[1], devIds.has(m[2]) ? RETURN_TO_DEV : m[2]);
+      if (m && v?.when) loops.set(m[1], starts.has(m[2]) ? RETURN_TO_DEV : m[2]);
     }
   }
   const gates = new Set((t.gates ?? []).map((g) => g.after));
@@ -185,7 +195,7 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         returnsTo: loops.get(id) ?? null,
         description: r.description ?? "",
         area: r.area ?? "",
-        receivesTasks: devIds.has(id),
+        passesTo: passes.get(id) ?? null,
         fallback: r.fallback ?? null,
         consult: r.consult ?? null,
         enabled: r.enabled !== false,
@@ -240,7 +250,7 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     if (r.consult) y.consult = r.consult.filter((x) => x !== r.id && d.roles.some((o) => o.id === x));
     if (r.description.trim()) y.description = r.description.trim();
     if (r.area.trim()) y.area = r.area.trim().toLowerCase();
-    if (consumes.includes("tasks") && r.replicas > 1) y.replicas = r.replicas;
+    if (r.stage === "task" && r.replicas > 1) y.replicas = r.replicas;
     y.access = r.access;
     if (produces.length) y.produces = produces;
     if (consumes.length) y.consumes = consumes;
@@ -248,33 +258,34 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     roles[r.id] = y;
   };
 
+  // La última de planificación reparte las tareas a todos los que no planifican (la etapa dice cuándo trabaja cada uno)
+  const others = task.length + close.length + publish.length;
   plan.forEach((r, i) => {
     const last = i === plan.length - 1;
-    put(r, task.length && last ? ["tasks"] : ["spec"], i > 0 ? ["spec"] : []);
+    put(r, others && last ? ["tasks"] : ["spec"], i > 0 ? ["spec"] : []);
   });
-  // Desarrolladores (reciben tareas) y los que siguen en cada tarea (tester, revisor…)
-  let devs = task.filter((r) => r.receivesTasks);
-  if (!devs.length && task.length) devs = [task[0]];
-  const after = task.filter((r) => !devs.includes(r));
-  devs.forEach((r) => put(r, ["code"], ["tasks"]));
-  after.forEach((r) => put(r, [r.id], ["code"]));
+  // «Por cada tarea»: cada uno hace las suyas y, si se la pasa a otro (revisar, probar…), ese la recibe después
+  const ids = new Set(task.map((r) => r.id));
+  const next = (r: RoleDraft) => (r.passesTo && r.passesTo !== r.id && ids.has(r.passesTo) ? r.passesTo : null);
+  const from = (r: RoleDraft) => task.filter((x) => next(x) === r.id).map((x) => x.id);
+  const starts = task.filter((r) => !from(r).length);
+  task.forEach((r) => put(r, [r.id], from(r)));
   close.forEach((r) => put(r, [r.id], []));
   publish.forEach((r) => put(r, [r.id], []));
 
   const chain = (list: RoleDraft[]) => list.slice(1).map((r, i) => `${list[i].id} -> ${r.id}`);
   const flow: TeamYaml["flow"] = [...chain(plan)];
-  if (plan.length) for (const r of devs) flow.push(`${plan[plan.length - 1].id} -> ${r.id}`);
-  if (after.length) for (const r of devs) flow.push(`${r.id} -> ${after[0].id}`);
-  flow.push(...chain(after));
-  for (const r of after) {
-    const targets = r.returnsTo === RETURN_TO_DEV ? devs.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
+  if (plan.length) for (const r of starts) flow.push(`${plan[plan.length - 1].id} -> ${r.id}`);
+  for (const r of task) if (next(r)) flow.push(`${r.id} -> ${next(r)}`);
+  for (const r of task.filter((x) => from(x).length)) {
+    const targets = r.returnsTo === RETURN_TO_DEV ? starts.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
     for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
   }
   flow.push(...chain(close));
   flow.push(...chain(publish));
   // Un rol de entrega (ej. revisión del PR) puede devolver el trabajo: al desarrollador o a otro rol
   for (const r of publish) {
-    const targets = r.returnsTo === RETURN_TO_DEV ? devs.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
+    const targets = r.returnsTo === RETURN_TO_DEV ? starts.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
     for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
   }
 

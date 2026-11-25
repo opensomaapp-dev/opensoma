@@ -41,7 +41,6 @@ roles:
     stage: task
     description: Redacta cada sección
     access: write
-    consumes: [tasks]
     skills: [redaccion-escritos]
     rules: [tono-estudio.md]
     prompt: |
@@ -117,7 +116,7 @@ test("opensoma revisa la propuesta y le devuelve los problemas al arquitecto has
       runStep: async (step) => {
         prompts.push(step.prompt);
         if (prompts.length === 1) {
-          // Primera vez: el redactor consume tareas pero nadie las produce
+          // Primera vez: hay agentes por tarea pero nadie de planificación les reparte las tareas
           writeFileSync(join(step.cwd, "team.yaml"), GOOD_TEAM.replace("    produces: [tasks]\n", ""));
           writeFileSync(join(step.cwd, "PROPUESTA.md"), "x");
         } else writeGood(step.cwd);
@@ -127,7 +126,7 @@ test("opensoma revisa la propuesta y le devuelve los problemas al arquitecto has
     assert.equal(s.status, "lista", s.error);
     assert.equal(prompts.length, 2);
     assert.match(prompts[1], /encontró problemas/);
-    assert.match(prompts[1], /nadie produce "tasks"/);
+    assert.match(prompts[1], /ningún rol de planificación.*produces: \[tasks\]/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -237,7 +236,7 @@ test("los datos de entrada se piden con un mínimo", () => {
   }
 });
 
-test("dentro de una tarea el flujo es una fila: ramas en paralelo y roles que reciben tareas en el medio son problemas", () => {
+test("dentro de una tarea el flujo es una fila; todo agente que no planifica hace sus tareas, sin marcas", () => {
   const root = project();
   try {
     const id = createProposal(root, INPUT);
@@ -250,14 +249,14 @@ test("dentro de una tarea el flujo es una fila: ramas en paralelo y roles que re
     );
     writeFileSync(join(dir, "team.yaml"), fork);
     assert.ok(validateProposal(root, id).problems.some((p) => /van en fila.*redactor/.test(p)));
-    // El revisor también recibe tareas, pero viene después del redactor: nunca la vería
-    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("    access: read-only\n", "    access: read-only\n    consumes: [tasks]\n"));
-    assert.ok(validateProposal(root, id).problems.some((p) => /revisor recibe tareas.*viene después de redactor/.test(p)));
-    // Dos que reciben tareas en paralelo desde la planificación: válido (alternativas), pero se avisa
-    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("  revisor:\n", "  redactor-b:\n    tool: codex\n    stage: task\n    description: Otro redactor\n    access: write\n    consumes: [tasks]\n    prompt: |\n      Redactá.\n  revisor:\n"));
+    // Dos que hacen tareas en paralelo desde la planificación, sin ninguna marca: válido y sin avisos
+    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("  revisor:\n", "  redactor-b:\n    tool: codex\n    stage: task\n    description: Otro redactor\n    access: write\n    prompt: |\n      Redactá.\n  revisor:\n"));
     const v = validateProposal(root, id);
     assert.deepEqual(v.problems, []);
-    assert.ok(v.warnings.some((w) => /uno solo de estos roles: redactor, redactor-b/.test(w)));
+    assert.ok(!v.warnings.some((w) => /alternativas/.test(w)));
+    // Agentes por tarea sin nadie que reparta las tareas: problema
+    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace(/produces: \[tasks\]/g, "produces: [plan]"));
+    assert.ok(validateProposal(root, id).problems.some((p) => /ningún rol de planificación.*produces: \[tasks\]/.test(p)));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

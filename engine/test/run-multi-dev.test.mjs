@@ -8,6 +8,7 @@ import { createEngine, planTeam } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
 import { parseTeamYaml } from "../src/team/spec.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 // Proyecto completo: 3 servicios + UI. Dos devs de backend a la vez, uno de frontend, un reviewer para todos.
 const TEAM = `
@@ -48,7 +49,9 @@ const hasBacklog = true;
 
 test("planTeam reconoce varios devs especializados", () => {
   const plan = planTeam(parseTeamYaml(TEAM));
-  assert.deepEqual(plan.taskRoles, ["dev-backend", "dev-frontend"]);
+  // Todos los de «Por cada tarea» hacen tareas; el reviewer, además, recibe las de los dos
+  assert.deepEqual(plan.taskRoles, ["dev-backend", "dev-frontend", "reviewer"]);
+  assert.deepEqual([...plan.chained], ["reviewer"]);
   assert.deepEqual([...plan.pipeline], ["dev-backend", "dev-frontend", "reviewer"]);
   assert.deepEqual(plan.runLevel, ["tech-lead"]);
 });
@@ -86,6 +89,7 @@ async function scenario(sub) {
         for (const [title, role] of [["users", "dev-backend"], ["orders", "dev-backend"], ["payments", "dev-backend"], ["ui", "dev-frontend"]]) {
           b.createTask({ title, description: title, labels: [`run:${runId}`, `role:${role}`] });
         }
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId.startsWith("dev-")) {
         running += 1;
         maxRunning = Math.max(maxRunning, running);
@@ -109,8 +113,9 @@ async function scenario(sub) {
     assert.equal(state.parallel, 3);
 
     // El tech lead sabe a quién asignar cada tarea
-    assert.match(techLeadPrompt, /`role:dev-backend` — Servicios Java en services\//);
-    assert.match(techLeadPrompt, /`role:dev-frontend` — UI React en ui\//);
+    assert.match(techLeadPrompt, /`role:dev-backend` · Por cada tarea — Servicios Java en services\//);
+    assert.match(techLeadPrompt, /`role:dev-frontend` · Por cada tarea — UI React en ui\//);
+    assert.match(techLeadPrompt, /`role:reviewer` · recibe lo de `dev-backend`, `dev-frontend`/);
 
     // Trabajaron a la vez, sin pasarse del tope
     assert.ok(maxRunning >= 2, `hubo ${maxRunning} devs a la vez`);

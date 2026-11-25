@@ -303,7 +303,8 @@ test("agnóstico: en un estudio jurídico, una traducción va al traductor sin r
     const engine = engineFor(root, "redactor", { dispatch: route(["traductor"], "es una traducción, no cambia el argumento"), check: 'RUTA: {"agregar":[]}' }, steps);
     let state = await engine.start("Demanda de Pérez", { id: "l1" });
     assert.equal(state.status, "done", state.reason);
-    assert.deepEqual(order(steps, 0), ["analista", "redactor", "revisor-legal", "traductor"]);
+    // (el traductor no tenía tareas: se las pidió al analista, que en esta prueba vuelve a repartir al redactor)
+    assert.deepEqual(order(steps, 0), ["analista", "analista", "redactor", "revisor-legal", "redactor", "revisor-legal", "traductor"]);
     const before = steps.length;
     requestChanges(root, "l1", { comments: [{ file: "demanda.md", text: "Traducí el petitorio al inglés" }] });
     state = await engine.resume("l1");

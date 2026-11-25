@@ -8,6 +8,7 @@ import { createEngine, planTeam } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
 import { parseTeamYaml } from "../src/team/spec.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 const TEAM = `
 version: 1
@@ -75,8 +76,10 @@ test("corrida completa: aprobación, tareas en paralelo, vuelta del reviewer y m
         for (const t of ["Suma", "Resta"]) {
           b.createTask({ title: t, description: `Implementar ${t}`, labels: [`run:${runId}`, "role:dev"], acceptance: ["anda"] });
         }
-        // Pasó en una corrida real: un agente crea una tarea para otro rol. No debe ejecutarse.
-        b.createTask({ title: "Revisión extra", description: "creada por error", labels: [`run:${runId}`, "role:reviewer"] });
+        // Pasó en una corrida real: un agente crea una tarea para alguien de planificación. No debe ejecutarse (los
+        // que planifican no hacen tareas del tablero)
+        b.createTask({ title: "Revisión extra", description: "creada por error", labels: [`run:${runId}`, "role:analista"] });
+        planCloseTasks(root, runId, step.prompt);
       }
       if (step.roleId === "dev") {
         const fixed = step.prompt.includes("## Devoluciones");
@@ -113,7 +116,7 @@ test("corrida completa: aprobación, tareas en paralelo, vuelta del reviewer y m
 
     const board = createBoard(root).listRunTasks("t1");
     assert.ok(board.filter((t) => t.labels.includes("role:dev")).every((t) => t.status === "done"));
-    assert.equal(board.find((t) => t.title === "Revisión extra").status, "todo", "la tarea de otro rol no se ejecuta");
+    assert.equal(board.find((t) => t.title === "Revisión extra").status, "todo", "la tarea para alguien de planificación no se ejecuta");
     assert.ok(Math.abs(state.costUsd - state.steps.length * 0.01) < 1e-9);
 
     // Eventos para el panel en vivo
