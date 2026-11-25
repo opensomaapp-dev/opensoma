@@ -72,7 +72,8 @@ function closing(outcomes, askable = []) {
     lines.push(
       `- \`RESULTADO: ${RESULT_QUESTION}\` — necesitás una definición de otro rol${who.some((r) => r.id === "persona") ? " o de la persona" : ""} para seguir. Escribí la pregunta, ` +
         "una línea `PARA: <rol>` y después la línea de resultado. Te devuelvo la respuesta y seguís. " +
-        "Preguntá solo lo que de verdad bloquea: no inventes requisitos, pero tampoco preguntes lo que ya dice la especificación. Podés consultar a:",
+        "Preguntá solo lo que de verdad bloquea: no inventes requisitos, pero tampoco preguntes lo que ya dice la especificación. " +
+          "Podés consultar a cualquiera del equipo: elegí a quien más sepa de eso por lo que hace y por lo que ya trabajó (quien todavía no trabajó en la sesión no vio nada todavía). Son:",
       ...who.map((r) => `  - \`${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
     );
     // Una consulta no sirve para pedir cambios: quien responde no modifica nada

@@ -976,39 +976,6 @@ export function RoleFields({
         ) : null}
       </Field>
 
-      <Field
-        label={tr("Puede hacerle preguntas a…")}
-        hint={tr("Si necesita una definición para seguir, le pregunta a otro agente, que responde en solo lectura viendo lo que lleva hecho.")}
-      >
-        <select
-          className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-          value={role.consult ? "custom" : "auto"}
-          onChange={(e) => onChange({ consult: e.target.value === "auto" ? null : defaultConsult(draft, role) })}
-        >
-          <option value="auto">{tr("Automático: planificación")}{role.stage === "task" ? " " + tr("y compañeros de su etapa") : ""}</option>
-          <option value="custom">{tr("Elegir a quiénes")}</option>
-        </select>
-        {role.consult ? (
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
-            {draft.roles
-              .filter((r) => r.key !== role.key)
-              .map((r) => (
-                <label key={r.key} className="flex items-center gap-1.5 text-ui text-ink">
-                  <input
-                    type="checkbox"
-                    checked={role.consult!.includes(r.id)}
-                    onChange={(e) =>
-                      onChange({ consult: e.target.checked ? [...role.consult!, r.id] : role.consult!.filter((x) => x !== r.id) })
-                    }
-                  />
-                  {r.id}
-                </label>
-              ))}
-            {!role.consult.length ? <span className="text-meta text-ink-faint">{tr("No le pregunta a nadie: decide solo.")}</span> : null}
-          </div>
-        ) : null}
-      </Field>
-
       <Field label={tr("Agente base del framework")} hint={tr("Su forma de trabajar. Al elegirlo se le marcan las skills, reglas y plantillas que el pack le asigna.")}>
         <select
           className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
@@ -1180,15 +1147,6 @@ function backupsOf(draft: TeamDraft, role: RoleDraft): ToolId[] {
   if (role.model.startsWith("ollama/")) return (role.fallback ?? []).filter((t) => t !== role.tool);
   if (role.fallback) return role.fallback.filter((t) => t !== role.tool);
   return draft.failover === "off" ? [] : FAILOVER_ORDER.filter((t) => t !== role.tool);
-}
-
-/** A quién consulta un rol por defecto (mismo criterio que el orquestador). */
-function defaultConsult(draft: TeamDraft, role: RoleDraft): string[] {
-  const plan = draft.roles.filter((r) => r.stage === "plan");
-  const i = plan.findIndex((r) => r.key === role.key);
-  if (i !== -1) return plan.slice(0, i).map((r) => r.id);
-  const peers = role.stage === "task" ? draft.roles.filter((r) => r.stage === "task" && r.key !== role.key) : [];
-  return [...plan, ...peers].map((r) => r.id);
 }
 
 /** Borrador a partir de un equipo que trae un pack (biblioteca de opensoma: teams/). */

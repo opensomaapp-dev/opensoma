@@ -59,15 +59,12 @@ test("planTeam reconoce planificación, tareas y cierre; quién puede consultar 
   assert.deepEqual(plan.runLevel, ["analista", "tech-lead"]);
   assert.deepEqual([...plan.pipeline], ["dev", "reviewer"]);
   assert.deepEqual(plan.close, ["devops"]);
-  // Por tarea: planificación + compañeros de etapa (el dev puede consultarle al reviewer y viceversa)
-  assert.deepEqual(plan.askable("dev"), ["analista", "tech-lead", "reviewer"]);
-  assert.deepEqual(plan.askable("reviewer"), ["analista", "tech-lead", "dev"]);
-  // consult: en el rol manda
+  // Cualquiera le puede preguntar a cualquier otro del equipo (no se configura)
+  assert.deepEqual(plan.askable("dev"), ["analista", "tech-lead", "reviewer", "devops"]);
+  assert.deepEqual(plan.askable("analista"), ["tech-lead", "dev", "reviewer", "devops"]);
+  // Un `consult:` de un team.yaml de antes no limita ni rompe
   const withConsult = (list) => TEAM.replace("  reviewer:\n    tool: claude-code\n", `  reviewer:\n    tool: claude-code\n    consult: ${list}\n`);
-  assert.deepEqual(planTeam(parseTeamYaml(withConsult("[analista]"))).askable("reviewer"), ["analista"]);
-  assert.throws(() => parseTeamYaml(withConsult("[nadie]")), /no existe el rol "nadie"/);
-  assert.deepEqual(plan.askable("tech-lead"), ["analista"]);
-  assert.deepEqual(plan.askable("analista"), []);
+  assert.deepEqual(planTeam(parseTeamYaml(withConsult("[nadie]"))).askable("reviewer"), ["analista", "tech-lead", "dev", "devops"]);
 });
 
 test("cambios sin guardar al lanzar la orden: quedan como punto de partida de la corrida (sin pedir commits)", { skip: !hasBacklog && "backlog no instalado" }, async () => {

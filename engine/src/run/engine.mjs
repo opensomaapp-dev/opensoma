@@ -64,7 +64,7 @@ import {
  * 3. Cierre — DevOps, documentación… trabajan sobre todo lo integrado.
  * 4. Entrega — verificación final + informe ENTREGA.md.
  *
- * Cualquier rol puede consultar a los roles de planificación (`RESULTADO: pregunta` + `PARA: <rol>`):
+ * Cualquier rol puede consultar a cualquier otro del equipo (`RESULTADO: pregunta` + `PARA: <rol>`):
  * el orquestador le lleva la pregunta, trae la respuesta y el rol sigue. Con `PARA: persona` le pregunta a la persona:
  * esa parte de la corrida espera su respuesta (panel, celular o CLI) y el resto del equipo sigue trabajando.
  * Aprobaciones (gates): la corrida se frena hasta `approve` / `reject`.
@@ -229,17 +229,11 @@ export function planTeam(team) {
   const taskProducer = runLevel.find((id) => byId.get(id).produces.includes("tasks")) ?? null;
 
   /**
-   * A quién puede consultar un rol. `consult:` del rol manda; si no, a los de planificación (los anteriores,
-   * si él mismo planifica) y, si trabaja por tarea, a sus compañeros de etapa (dev ↔ tester ↔ reviewer, back ↔ front).
+   * A quién puede consultar un rol: a cualquier otro del equipo (los agentes se arreglan entre ellos; no se configura).
+   * Quien responde lo hace en solo lectura, viendo lo que lleva hecho, así que no hay riesgo en preguntarle a cualquiera.
+   * (`consult:` de un team.yaml de antes ya no se usa.)
    */
-  const askable = (id) => {
-    const own = byId.get(id)?.consult;
-    if (own) return own.filter((x) => x !== id && byId.has(x));
-    const i = runLevel.indexOf(id);
-    if (i !== -1) return runLevel.slice(0, i);
-    const peers = pipeline.has(id) ? [...pipeline].filter((x) => x !== id) : [];
-    return [...runLevel, ...peers];
-  };
+  const askable = (id) => team.roles.map((r) => r.id).filter((x) => x !== id);
   // A quiénes les asigna tareas la planificación: todos los que no planifican
   const assignable = [...taskRoles, ...close, ...publish];
   return { byId, taskRole, taskRoles, chained, pipeline, runLevel, close, publish, taskProducer, askable, assignable };
@@ -1137,8 +1131,18 @@ export function createEngine(projectRootIn, deps = {}) {
    * le lleva la pregunta al rol indicado, trae la respuesta y vuelve a correr el paso con ella.
    */
   async function roleTurn(state, team, plan, { role, cwd, taskId, label, feedback, buildPrompt }) {
-    // Con lo que hace cada uno, para que pregunte a quien corresponde
-    const askable = plan.askable(role.id).map((id) => ({ id, description: plan.byId.get(id)?.description ?? "" }));
+    // Le puede preguntar a cualquiera: para que elija bien, cada uno con lo que hace, su etapa y si ya trabajó (en esta
+    // tarea o en la sesión). El agente decide a quién; quien todavía no empezó suele no saber lo que se pregunta
+    const stageOf = (id) => (plan.runLevel.includes(id) ? "planificación" : plan.close.includes(id) ? "cierre" : plan.publish.includes(id) ? "entrega" : "por cada tarea");
+    const worked = (id) => {
+      const mine = state.steps.filter((s) => s.role === id && s.ok);
+      if (taskId && mine.some((s) => s.task === taskId)) return "ya trabajó en esta tarea";
+      return mine.length ? "ya trabajó en esta sesión" : "todavía no trabajó en esta sesión";
+    };
+    const askable = plan.askable(role.id).map((id) => {
+      const what = plan.byId.get(id)?.description ?? "";
+      return { id, description: `${what ? `${what} ` : ""}(${stageOf(id)}; ${worked(id)})` };
+    });
     if (team.limits.askPerson) {
       askable.push({ id: PERSON, description: "la persona que dio la orden. Solo para decisiones que nadie del equipo puede tomar (una preferencia, un dato que no está en ningún lado, un permiso); puede tardar en responder" });
     }

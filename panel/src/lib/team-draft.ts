@@ -35,8 +35,6 @@ export type RoleDraft = {
   passesTo: string | null;
   /** Respaldo si su herramienta se queda sin uso: null = cualquier otra instalada (automático). */
   fallback: ToolId[] | null;
-  /** A quién puede consultar: null = automático (planificación + compañeros de su etapa). */
-  consult: string[] | null;
   /** Desactivado: queda en el equipo (ej. un agente del pack que no vas a usar) pero no trabaja. */
   enabled: boolean;
 };
@@ -162,7 +160,6 @@ export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken:
     area: p.area ?? "",
     passesTo: null,
     fallback: null,
-    consult: null,
     enabled: true,
   };
 }
@@ -229,7 +226,6 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         area: r.area ?? "",
         passesTo: passes.get(id) ?? null,
         fallback: r.fallback ?? null,
-        consult: r.consult ?? null,
         enabled: r.enabled !== false,
       };
     });
@@ -280,7 +276,6 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     if (!r.enabled) y.enabled = false;
     if (r.mcp.length) y.mcp = r.mcp;
     if (r.fallback) y.fallback = r.fallback.filter((t) => t !== r.tool);
-    if (r.consult) y.consult = r.consult.filter((x) => x !== r.id && d.roles.some((o) => o.id === x));
     if (r.description.trim()) y.description = r.description.trim();
     if (r.area.trim()) y.area = r.area.trim().toLowerCase();
     if (r.stage === "task" && r.replicas > 1) y.replicas = r.replicas;

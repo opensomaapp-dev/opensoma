@@ -73,7 +73,8 @@ limits:
 ```
 
 Campos opcionales que podés usar si hacen falta: `replicas: 2` (dos agentes iguales en paralelo en un rol por
-tarea), `model: <modelo>` (solo si la persona lo pidió), `consult: [rol, …]` (a quién puede preguntarle).
+tarea), `model: <modelo>` (solo si la persona lo pidió). A quién le pregunta cada rol no se configura: cualquiera le puede
+preguntar a cualquier otro.
 No uses `base:`.
 
 **Integraciones (`mcp:`):** si el proyecto ya tiene integraciones (Notion, Jira, un navegador…), te las paso con su

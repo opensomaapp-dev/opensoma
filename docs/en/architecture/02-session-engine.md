@@ -47,7 +47,7 @@ the stage is enough.
 | `assignable` | Whom planning assigns tasks to: `taskRoles` + `close` + `publish` |
 | `close` | Closing roles (`stage: close`): documentation, final integration |
 | `publish` | Delivery (`stage: publish`): at the end, with everything verified (open a PR, send a brief) |
-| `askable(id)` | Whom each role can ask (`consult:` or, by default, planning + stage mates) |
+| `askable(id)` | Whom each role can ask: any other member of the team (not configured; an old `consult:` is ignored). The agent chooses: in its step it sees each teammate with what it does, its stage and whether it already worked on that task or in the session (`roleTurn`) |
 
 > A delivery **through git** (publish the branch, open or review a PR: what the role produces or its description says
 > so, `needsGit`) in a project **without git** (`versioning: carpeta`) is not launched: it stays as "does not apply" in

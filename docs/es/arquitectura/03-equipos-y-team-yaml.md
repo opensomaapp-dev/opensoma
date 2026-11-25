@@ -38,7 +38,6 @@ roles:                         # un mapa: id del rol → configuración
     tool: cursor
     model: auto
     access: read-only
-    consult: [tech-lead]       # a quién puede preguntarle
 
 flow:
   - tech-lead -> dev-backend

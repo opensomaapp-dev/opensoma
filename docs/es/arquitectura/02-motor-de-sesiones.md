@@ -48,7 +48,7 @@ tareas»: alcanza con la etapa.
 | `close` | Roles de cierre (`stage: close`): documentación, integración final |
 | `publish` | Entrega (`stage: publish`): al final, con todo verificado (abrir un PR, enviar un escrito) |
 
-| `askable(id)` | A quién puede consultar cada rol (`consult:` o, por defecto, planificación + compañeros de etapa) |
+| `askable(id)` | A quién puede consultar cada rol: a cualquier otro del equipo (no se configura; un `consult:` de antes se ignora). Elige el agente: en su paso ve a cada compañero con lo que hace, su etapa y si ya trabajó en esa tarea o en la sesión (`roleTurn`) |
 
 > Una entrega **por git** (publicar la rama, abrir o revisar un PR: lo dice lo que produce el rol o su descripción,
 > `needsGit`) en un proyecto **sin git** (`versioning: carpeta`) no se lanza: queda como "no aplica" en su tarea y en
