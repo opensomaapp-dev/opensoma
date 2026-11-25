@@ -77,7 +77,7 @@ Elegí **una** de estas tres formas.
 
 Los packs **qa v1.1** y **front v2.1** ya tienen Playwright en los roles que lo usan:
 
-1. **Proyecto → Packs → Importar pack** → `qa-v1.1.zip` y/o `front-v2.1.zip`.
+1. **Equipos → Packs → Importar pack** → `qa-v1.1.zip` y/o `front-v2.1.zip`.
 2. **Equipos** → en **Equipos de tus packs**, **Instalar** en `qa-integral` y/o `front-web`.
 
 Listo: no hace falta conectarlo en Integraciones.

@@ -1,5 +1,6 @@
-import { NuevoPackPage } from "@/components/packs/NewPackPage";
+import { redirect } from "next/navigation";
 
+/** Nuevo pack es una ventana de Packs (los enlaces de antes llegan ahí). */
 export default function NuevaPage() {
-  return <NuevoPackPage />;
+  redirect("/packs?nuevo=1");
 }

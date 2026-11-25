@@ -1,9 +1,11 @@
-import { PacksList } from "@/components/packs/PacksList";
+import { Suspense } from "react";
+import { PacksHub } from "@/components/packs/PacksHub";
 
 export default function PacksPage() {
+  // (lee la dirección: ?nuevo=1 / ?importar=1)
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PacksList />
-    </div>
+    <Suspense fallback={null}>
+      <PacksHub />
+    </Suspense>
   );
 }

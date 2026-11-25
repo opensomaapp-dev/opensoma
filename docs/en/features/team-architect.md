@@ -20,7 +20,7 @@ AI).
    (PROPUESTA.md). If something does not work for you, you **ask for changes** in your own words.
 5. **Instalar** (Install): it installs it **as a project pack** (`applyProposalAsPack`): it saves it in
    `.opensoma/packs/<name>/` (with its `.zip`), imports it the same as an uploaded pack (the pack's library, bindings,
-   the editable copy of **Proyecto → Packs**) and adds each team as one more team, tied to that pack
+   the editable copy of **Equipos → Packs**) and adds each team as one more team, tied to that pack
    (`packs: [name]`), without replacing the ones you already have. That way you see and edit its agents, skills and
    rules in Packs (the changes reach the installed team) and export it like any pack. The name comes from the first
    team; if there is already a pack with that name, it gets `-2`, `-3`…
@@ -78,7 +78,7 @@ project with the java pack).
 the packs that are imported: each role becomes a pack agent (`<pack>-<role>`) with its instructions; its skills and
 rules reach it through `agent-bindings.json`; the roles carry the pack's specialty (`area`) so they do not mix with
 others; and it also brings the project's skills and rules the proposal reuses. It stays in `.opensoma/packs/<name>/`
-(what Proyecto → Packs edits) with `<name>-v<version>.zip` next to it, ready to import in another project.
+(what Equipos → Packs edits) with `<name>-v<version>.zip` next to it, ready to import in another project.
 
 ## Where each thing stays
 

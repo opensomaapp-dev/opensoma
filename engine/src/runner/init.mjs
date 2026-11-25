@@ -41,10 +41,10 @@ export async function runInit(opts = {}) {
   const movedPacks = migratePanelPacks(targetDir);
   if (movedPacks.length) console.log(c.green("  ✓") + ` copias de los packs movidas de packs/ a .opensoma/packs/ (${movedPacks.join(", ")})`);
   const library = join(targetDir, LIBRARY);
-  // opensoma no trae agentes, skills ni reglas: los crea el usuario o llegan con los packs (Proyecto → Packs)
+  // opensoma no trae agentes, skills ni reglas: los crea el usuario o llegan con los packs (Equipos → Packs)
   copyTree(srcContent, library, { label: LIBRARY });
   for (const dir of ["agents", "skills", "rules", "templates", "teams"]) mkdirSync(join(library, dir), { recursive: true });
-  console.log(c.dim("  · agentes, skills y reglas: los creás en la app o llegan con un pack (Proyecto → Packs)"));
+  console.log(c.dim("  · agentes, skills y reglas: los creás en la app o llegan con un pack (Equipos → Packs)"));
 
   // Always in cwd — never elsewhere (opencode.json lo genera team build si algún rol trabaja con OpenCode)
   writeProjectFile({

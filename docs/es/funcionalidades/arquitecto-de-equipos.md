@@ -19,7 +19,7 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
    explicación (PROPUESTA.md). Si algo no te sirve, **pedís cambios** con tus palabras.
 5. **Instalar**: la instala **como un pack del proyecto** (`applyProposalAsPack`): la guarda en `.opensoma/packs/<nombre>/`
    (con su `.zip`), la importa igual que un pack subido (biblioteca del pack, bindings, la copia editable de
-   **Proyecto → Packs**) y suma cada equipo como un equipo más, atado a ese pack (`packs: [nombre]`), sin reemplazar a
+   **Equipos → Packs**) y suma cada equipo como un equipo más, atado a ese pack (`packs: [nombre]`), sin reemplazar a
    los que ya tenés. Así ves y editás sus agentes, skills y reglas en Packs (los cambios llegan al equipo instalado) y
    lo exportás como cualquier pack. El nombre sale del primer equipo; si ya hay un pack con ese nombre, lleva `-2`,
    `-3`…
@@ -76,7 +76,7 @@ proyecto con el pack java).
 se importan: cada rol pasa a ser un agente del pack (`<pack>-<rol>`) con sus instrucciones; sus skills y reglas le
 llegan por `agent-bindings.json`; los roles llevan la especialidad del pack (`area`) para no mezclarse con otros; y
 trae también las skills y reglas del proyecto que la propuesta reutiliza. Queda en `.opensoma/packs/<nombre>/` (lo que edita
-Proyecto → Packs) con `<nombre>-v<versión>.zip` al lado, listo para importar en otro proyecto.
+Equipos → Packs) con `<nombre>-v<versión>.zip` al lado, listo para importar en otro proyecto.
 
 ## Dónde queda cada cosa
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Boxes, Brain, Building2, ChartNoAxesGantt, Code2, FileText, Layers, LayoutDashboard, MessagesSquare, PanelLeft, Play, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Activity, Brain, Building2, ChartNoAxesGantt, Code2, FileText, Layers, LayoutDashboard, MessagesSquare, PanelLeft, Play, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { usePreferences } from "./preferences-provider";
@@ -35,9 +35,9 @@ const GROUPS: { title: "work" | "teams" | null; items: Item[] }[] = [
   {
     title: "teams",
     items: [
-      { href: "/teams", key: "teams", icon: Users, match: (p) => under(p, "/teams", "/teams/build") },
+      // Equipos incluye sus packs y plantillas (pestañas de la misma sección)
+      { href: "/teams", key: "teams", icon: Users, match: (p) => (under(p, "/teams") && !under(p, "/teams/architect")) || under(p, "/packs", "/templates") },
       { href: "/teams/architect", key: "architect", icon: Sparkles, match: (p) => under(p, "/teams/architect") },
-      { href: "/packs", key: "project", icon: Boxes, match: (p) => under(p, "/packs", "/templates") },
     ],
   },
   {

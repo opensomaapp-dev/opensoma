@@ -632,7 +632,7 @@ export function applyProposal(projectRoot, id, { frameworkPackRoot = null, asDef
 /**
  * Instala la propuesta **como un pack** del proyecto: la guarda en `packs/<nombre>/` (+ `.zip`), la instala con
  * `installPack` (lo mismo que importar un pack: biblioteca del pack, bindings, la copia editable que muestra
- * Proyecto → Packs) y suma sus equipos atados a ese pack (`packs: [nombre]`). Así lo que armó el arquitecto se ve,
+ * Equipos → Packs) y suma sus equipos atados a ese pack (`packs: [nombre]`). Así lo que armó el arquitecto se ve,
  * se edita (agentes, skills, reglas) y se exporta como cualquier pack, y los cambios llegan al equipo instalado.
  * El nombre sale del primer equipo; si ya hay un pack con ese nombre (un rediseño), se le suma -2, -3…
  * Una propuesta ya instalada de la forma anterior (sin pack) también se puede pasar a pack: sus equipos se reemplazan,

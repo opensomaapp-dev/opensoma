@@ -480,14 +480,27 @@ type PackJson = {
   skills?: string[];
   rules?: string[];
   note?: string;
+  description?: string;
+  area?: string | null;
+  version?: string;
+  // (lo que traiga de más un pack importado se conserva al guardar)
+  [extra: string]: unknown;
 };
 
 type BindingsFile = {
   $schema?: string;
   pack?: string;
+  area?: string | null;
   description?: string;
   bindings: Pack["bindings"];
 };
+
+/** Los nombres (sin extensión) de lo que hay en una carpeta del contenido del pack. */
+async function contentIds(packName: string, folder: string, ext: RegExp): Promise<string[]> {
+  const dir = path.join(packContentRoot(packName), folder);
+  if (!(await pathExists(dir))) return [];
+  return (await fs.readdir(dir)).filter((f) => ext.test(f)).map((f) => f.replace(ext, "")).sort((a, b) => a.localeCompare(b, "es"));
+}
 
 export function packJsonPath(packName: string): string {
   return path.join(packDir(packName), "PACK.json");
@@ -541,7 +554,6 @@ const AGENT_BINDINGS_SCHEMA = {
           skills: {
             type: "array",
             items: { type: "string" },
-            minItems: 1,
           },
           rules: {
             type: "array",
@@ -693,9 +705,12 @@ export async function readPack(packName: string): Promise<Pack> {
     bindings = doc.bindings ?? {};
   }
 
-  const [skills, rules] = await Promise.all([
+  const [skills, rules, agents, templates, teams] = await Promise.all([
     listSkillIds(resolved),
     listRuleIds(resolved),
+    contentIds(resolved, "agents", /\.md$/),
+    contentIds(resolved, "templates", /\.md$/),
+    contentIds(resolved, "teams", /\.ya?ml$/),
   ]);
   const stat = await fs.stat(jsonPath);
 
@@ -711,7 +726,13 @@ export async function readPack(packName: string): Promise<Pack> {
     skills: skills.length > 0 ? skills : (meta.skills ?? []),
     rules: rules.length > 0 ? rules : (meta.rules ?? []),
     note: meta.note ?? "",
+    description: typeof meta.description === "string" ? meta.description : "",
+    area: typeof meta.area === "string" ? meta.area : "",
+    version: meta.version === undefined || meta.version === null ? "" : String(meta.version),
     bindings,
+    agents,
+    templates,
+    teams,
     updated_at: stat.mtime.toISOString(),
   });
 }
@@ -730,13 +751,19 @@ export async function writePackMeta(
     | "rules"
     | "note"
     | "bindings"
-  >,
+  > &
+    Partial<Pick<Pack, "description" | "area" | "version">>,
 ): Promise<void> {
   // No usar resolvePackName: exige PACK.json, y acá justamente lo estamos creando.
   assertSafeSegment(packName, tr("Pack"));
   const resolved = packName;
   await fs.mkdir(packDir(resolved), { recursive: true });
+  // Lo que ya tenía el pack (un pack importado trae más datos que estos): se conserva
+  const before: PackJson | null = (await pathExists(packJsonPath(resolved))) ? await readJsonFile<PackJson>(packJsonPath(resolved)).catch(() => null) : null;
+  const beforeBindings: BindingsFile | null = (await pathExists(bindingsPath(resolved))) ? await readJsonFile<BindingsFile>(bindingsPath(resolved)).catch(() => null) : null;
+  const area = pack.area === undefined ? (before?.area ?? undefined) : pack.area.trim() || undefined;
   const packJson: PackJson = {
+    ...(before ?? {}),
     name: resolved,
     profile: pack.profile,
     owner: pack.owner,
@@ -747,7 +774,11 @@ export async function writePackMeta(
     skills: pack.skills,
     rules: pack.rules,
     note: pack.note,
+    ...(pack.description === undefined ? {} : { description: pack.description }),
+    ...(pack.version === undefined ? {} : { version: pack.version }),
   };
+  if (area) packJson.area = area;
+  else delete packJson.area;
   await writeTextFile(
     packJsonPath(resolved),
     `${JSON.stringify(packJson, null, 2)}\n`,
@@ -756,8 +787,8 @@ export async function writePackMeta(
   const bindingsDoc: BindingsFile = {
     $schema: "./agent-bindings.schema.json",
     pack: resolved,
-    description:
-      "Maps framework core agents → skills/rules of this training pack. User-editable.",
+    ...(area ? { area } : {}),
+    description: beforeBindings?.description ?? "Qué skills, reglas y plantillas recibe cada agente del pack.",
     bindings: pack.bindings,
   };
   await writeTextFile(
@@ -766,27 +797,15 @@ export async function writePackMeta(
   );
 }
 
-function buildPackReadme(name: string, profile: string, note: string): string {
-  const lines = [
-    `# Training pack: ${name}`,
-    "",
-    note.trim() || "Solo **entrenamiento**: skills + rules + templates.",
-    "",
-    "Los **agentes** (planner, feature-executor, …) son **core del framework** — agnósticos. Este pack no debe incluir `agents/`.",
-    "",
-    `Para usarlo: en opensoma, abrí el proyecto → **Proyecto → Packs → Importar pack** → \`${name}.zip\`.`,
-    "",
-    `Perfil: \`${profile}\`.`,
-    "",
-  ];
-  return lines.join("\n");
+function buildPackReadme(name: string, description: string): string {
+  return [`# ${name}`, "", description || tr("Un pack de opensoma: agentes, skills, reglas y plantillas para un tipo de trabajo."), "", tr("Para usarlo en otro proyecto: en opensoma, **Equipos → Packs → Importar pack** y elegí el archivo de este pack."), ""].join("\n");
 }
 
 export async function createPackOnDisk(input: PackCreateInput): Promise<Pack> {
   const name = input.name.trim();
   assertSafeSegment(name, tr("Pack"));
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) {
-    throw new ApiError(tr("Usá kebab-case: java, node-api"), 400);
+    throw new ApiError(tr("El nombre va en minúsculas, con guiones en vez de espacios (ej.: atencion-al-cliente)"), 400);
   }
 
   const root = packDir(name);
@@ -794,50 +813,42 @@ export async function createPackOnDisk(input: PackCreateInput): Promise<Pack> {
     throw new ApiError(tr("Ya existe el pack {name}", { name }), 409);
   }
 
+  // Arrancar con lo de otro pack: se copia todo su contenido (agentes, skills, rules, plantillas, equipos) y lo que
+  // le asigna a cada agente; desde ahí es otro pack, y cambiar uno no toca al otro
+  const from = input.from ? await readPack(input.from) : null;
+  if (from) {
+    await fs.cp(packContentRoot(from.name), path.join(root, PACK_CONTENT), { recursive: true });
+  }
   await fs.mkdir(path.join(root, PACK_CONTENT, "skills"), { recursive: true });
   await fs.mkdir(path.join(root, PACK_CONTENT, "rules"), { recursive: true });
+  await fs.mkdir(path.join(root, PACK_CONTENT, "agents"), { recursive: true });
 
   const profile = input.profile || `training-${name}`;
-  const owner = input.owner || "workspace";
-  const note =
-    input.note ??
-    "Training only (skills/rules + agent-bindings.json). Agents are framework core.";
-
-  const packJson: PackJson = {
-    name,
-    profile,
-    owner,
-    kind: input.kind ?? "training-pack",
-    requires: input.requires ?? ["framework"],
-    contains: input.contains ?? ["skills", "rules"],
-    notContains: input.notContains ?? ["agents"],
-    skills: input.skills ?? [],
-    rules: input.rules ?? [],
-    note,
-  };
-  await writeTextFile(
-    packJsonPath(name),
-    `${JSON.stringify(packJson, null, 2)}\n`,
-  );
+  const owner = input.owner || "user";
+  const description = (input.description ?? "").trim();
+  const area = (input.area ?? "").trim() || (from?.area ?? "");
 
   await writeTextFile(
     bindingsSchemaPath(name),
     `${JSON.stringify(AGENT_BINDINGS_SCHEMA, null, 2)}\n`,
   );
+  await writePackMeta(name, {
+    profile,
+    owner,
+    kind: input.kind ?? "training-pack",
+    requires: [],
+    contains: ["skills", "rules", "templates"],
+    notContains: [],
+    skills: from?.skills ?? input.skills ?? [],
+    rules: from?.rules ?? input.rules ?? [],
+    note: input.note ?? "",
+    description,
+    area,
+    version: (input.version ?? "").trim() || "0.1",
+    bindings: from?.bindings ?? input.bindings ?? {},
+  });
 
-  const bindingsDoc: BindingsFile = {
-    $schema: "./agent-bindings.schema.json",
-    pack: name,
-    description:
-      "Maps framework core agents → skills/rules of this training pack. User-editable.",
-    bindings: input.bindings ?? {},
-  };
-  await writeTextFile(
-    bindingsPath(name),
-    `${JSON.stringify(bindingsDoc, null, 2)}\n`,
-  );
-
-  await writeTextFile(packReadmePath(name), buildPackReadme(name, profile, note));
+  await writeTextFile(packReadmePath(name), buildPackReadme(name, description));
 
   return readPack(name);
 }
@@ -866,6 +877,9 @@ export async function updatePackOnDisk(
     skills: patch.skills ?? current.skills,
     rules: patch.rules ?? current.rules,
     note: patch.note ?? current.note,
+    description: patch.description ?? current.description,
+    area: patch.area ?? current.area,
+    version: patch.version ?? current.version,
     bindings: patch.bindings ?? current.bindings,
   };
 
@@ -1410,7 +1424,7 @@ async function materializePortablePack(input: {
   if (!(await pathExists(packReadmePath(input.packName)))) {
     await writeTextFile(
       packReadmePath(input.packName),
-      buildPackReadme(input.packName, input.profile, input.note),
+      buildPackReadme(input.packName, input.note),
     );
   }
 }
@@ -1686,11 +1700,7 @@ export async function importPackBundle(
   if (!(await pathExists(packReadmePath(packName)))) {
     await writeTextFile(
       packReadmePath(packName),
-      buildPackReadme(
-        packName,
-        bundle.pack.profile,
-        bundle.pack.note ?? "",
-      ),
+      buildPackReadme(packName, bundle.pack.note ?? ""),
     );
   }
 

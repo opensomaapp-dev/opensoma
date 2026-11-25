@@ -123,7 +123,7 @@ Instalar un pack (`.zip` o `.rar`) — `installPackArchive` ([`engine/src/lib/pa
 7. Suma a `project.yaml` las secciones que el pack pide completar (`addPackProjectSections`) y avisa lo que falta
    (`projectIdentityProblem`).
 
-El panel (Proyecto → Packs) guarda una copia de cada pack importado en **`.opensoma/packs/<nombre>/`** del proyecto
+El panel (Equipos → Packs) guarda una copia de cada pack importado en **`.opensoma/packs/<nombre>/`** del proyecto
 (`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` lo cambia), con lo demás de opensoma: ahí se ven y se editan skills, reglas,
 agentes y equipos, y se exportan a `.zip` (`zipPackDirectory`, siempre con `.opensoma/` adentro). Código en
 `panel/src/lib/fs/packs-fs.ts` y `app/api/packs/`.

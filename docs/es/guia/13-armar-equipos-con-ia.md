@@ -65,10 +65,10 @@ anteriores) y tocá **Pasar a pack**: el mismo equipo, con el mismo nombre, qued
 
 ## 5. Guardar como pack (para usarlo en otro proyecto)
 
-**Guardar como pack** → nombre y versión. Queda en la carpeta `.opensoma/packs/` del proyecto (lo ves en **Proyecto → Packs**)
+**Guardar como pack** → nombre y versión. Queda en la carpeta `.opensoma/packs/` del proyecto (lo ves en **Equipos → Packs**)
 con su `.zip` al lado. Ese `.zip` se instala en cualquier otro proyecto como cualquier pack:
 
-1. En el otro proyecto: **Proyecto → Packs → Importar pack**.
+1. En el otro proyecto: **Equipos → Packs → Importar pack**.
 2. Si ese proyecto no tenía equipo, el del pack queda como el suyo. Si ya tenía, agregalo en **Equipos** (equipos
    listos de los packs).
 

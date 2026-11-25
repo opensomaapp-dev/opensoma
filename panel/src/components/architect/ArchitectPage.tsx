@@ -506,7 +506,7 @@ function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
     mutationFn: () => installProposal(id, asDefault),
     onSuccess: (r) => {
       setConfirm(false);
-      toast.success(tr("Equipo {team} instalado{v2} con su pack {pack}: lo ves y lo editás en Proyecto → Packs", { team: r.team, v2: r.isDefault ? " (por defecto)" : "", pack: r.pack }));
+      toast.success(tr("Equipo {team} instalado{v2} con su pack {pack}: lo ves y lo editás en Equipos → Packs", { team: r.team, v2: r.isDefault ? " (por defecto)" : "", pack: r.pack }));
       if (r.conflicts.length) toast.warning(tr("{length} archivo(s) no se pisaron porque los editaste a mano", { length: r.conflicts.length }));
       onChange();
     },
@@ -532,7 +532,7 @@ function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
             </Link>
           ) : (
             // Instalada antes de que se instalaran como pack: se pasa a pack para verla y editarla en Packs
-            <Button size="sm" variant="secondary" onClick={() => install.mutate()} disabled={install.isPending} title={tr("Para ver y editar sus agentes, skills y reglas en Proyecto → Packs")}>
+            <Button size="sm" variant="secondary" onClick={() => install.mutate()} disabled={install.isPending} title={tr("Para ver y editar sus agentes, skills y reglas en Equipos → Packs")}>
               {install.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Package aria-hidden />} {tr("Pasar a pack")}
             </Button>
           )}
@@ -549,7 +549,7 @@ function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
       <p className="text-meta text-ink-muted">
         {d.hasCurrentTeam
           ? tr("Se suma como un equipo más: los que ya tenés siguen instalados. Queda también como un pack del proyecto.")
-          : tr("Se instala como el equipo del proyecto y queda también como un pack, para verlo y editarlo en Proyecto → Packs.")}
+          : tr("Se instala como el equipo del proyecto y queda también como un pack, para verlo y editarlo en Equipos → Packs.")}
       </p>
       {confirm && d.hasCurrentTeam ? (
         <label className="flex items-center gap-1.5 text-meta text-ink">
