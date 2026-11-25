@@ -48,39 +48,38 @@ export function Preview({ pack, look }: { pack: LightArt | null; look: Look }) {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx || !pack) return;
     const [cw, ch] = pack.atlas.personas.celda;
-    // En píxeles del juego: la grande (al doble) ocupa dos celdas de ancho; las chicas, una columna al lado
-    const W = cw * 3.4;
-    const H = ch * 2 + 8;
-    const k = 3;
+    // Cuatro poses en fila, **a su tamaño real**: el arte trae `escala` píxeles por cada píxel del juego, y estirarlo
+    // más (antes había una figura al doble) lo dejaba borroso. El lienzo va a un múltiplo entero de ese tamaño (según
+    // la pantalla) y sin suavizado, así cada píxel del arte cae justo.
+    const art = pack.atlas.escala;
+    const W = cw * 4;
+    const H = ch + 6;
+    const k = art * Math.max(1, Math.ceil(window.devicePixelRatio || 1));
     canvas.width = Math.round(W * k);
     canvas.height = Math.round(H * k);
+    canvas.style.width = `${W * art}px`;
+    canvas.style.aspectRatio = `${W} / ${H}`;
     let raf = 0;
     const shadow = (x: number, y: number, r: number) => {
-      ctx.fillStyle = "rgba(40, 60, 100, 0.16)";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
       ctx.beginPath();
       ctx.ellipse(x, y, r, r / 2, 0, 0, Math.PI * 2);
       ctx.fill();
     };
+    // Parada (respirando), caminando de frente, de espaldas y festejando
+    const poses = [
+      { row: 1, ms: 500 },
+      { row: 3, ms: 140 },
+      { row: 4, ms: 140 },
+      { row: 7, ms: 200 },
+    ];
     const frame = (now: number) => {
       ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      // La grande: parada, respirando
-      ctx.save();
-      ctx.translate(cw, H - 6);
-      ctx.scale(2, 2);
-      shadow(0, 0, 9);
-      person(ctx, pack, live.current, { row: 1, col: Math.floor(now / 500) % 4, flip: false }, 0, 0);
-      ctx.restore();
-      // Las chicas: caminando de frente, de espaldas y festejando
-      [
-        { row: 3, ms: 140 },
-        { row: 4, ms: 140 },
-        { row: 7, ms: 200 },
-      ].forEach((s, i) => {
-        const x = cw * 2.2 + (i % 2) * cw * 0.72;
-        const y = i < 2 ? ch - 2 : H - 6;
+      ctx.imageSmoothingEnabled = false;
+      poses.forEach((s, n) => {
+        const x = cw * (n + 0.5);
+        const y = H - 4;
         shadow(x, y, 8);
         person(ctx, pack, live.current, { row: s.row, col: Math.floor(now / s.ms) % 4, flip: false }, x, y);
       });
@@ -89,8 +88,8 @@ export function Preview({ pack, look }: { pack: LightArt | null; look: Look }) {
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [pack]);
-  // (el fondo de día es parte de la escena, no un color de la interfaz)
-  return <canvas ref={ref} role="img" aria-label={tr("Cómo se ve este agente")} className="h-auto w-full max-w-[460px] rounded" style={{ background: "linear-gradient(#eef3fa, #d9e2ef)" }} />;
+  // (sin fondo propio: va sobre el recuadro de la pantalla, con sus colores)
+  return <canvas ref={ref} role="img" aria-label={tr("Cómo se ve este agente")} className="h-auto max-w-full" />;
 }
 
 function Options({ label, value, options, onPick }: { label: string; value: string | null; options: (string | null)[]; onPick: (v: string | null) => void }) {
