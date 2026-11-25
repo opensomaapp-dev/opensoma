@@ -157,7 +157,7 @@ the framework and from the packs) and the teams the packs bring. Each agent is b
 > own the next time you open the project in opensoma, import a pack or the team is compiled.
 >
 > The same with the `packs/` folder that was left at the project root (the copy of each pack the panel kept): it now
-> goes in `.opensoma/packs/` and moves on its own the next time you open the project in opensoma (**Equipos → Packs**)
+> goes in `.opensoma/packs/` and moves on its own the next time you open the project in opensoma (**Equipos**)
 > or import a pack. If you had something of your own in `packs/` that is not an opensoma pack, it stays where it is.
 
 ## 5.7 Templates

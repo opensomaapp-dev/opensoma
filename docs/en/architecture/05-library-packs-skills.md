@@ -127,7 +127,7 @@ contract (`packs-fs.ts`):
 7. Adds to `project.yaml` the sections the pack asks to complete (`addPackProjectSections`) and warns about what is
    missing (`projectIdentityProblem`).
 
-The panel (Equipos → Packs, Teams → Packs) keeps a copy of each imported pack in the project's
+The panel (Equipos, Teams) keeps a copy of each imported pack in the project's
 **`.opensoma/packs/<name>/`** (`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` changes it), with the rest of opensoma's data:
 there skills, rules, agents and teams are seen and edited, and exported to `.zip` (`zipPackDirectory`, always with
 `.opensoma/` inside). Code in `panel/src/lib/fs/packs-fs.ts` and `app/api/packs/`.

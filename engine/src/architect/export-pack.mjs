@@ -11,7 +11,7 @@ import { PACK_CONTENT, panelPacksDir } from "../lib/pack.mjs";
  * cada rol pasa a ser un agente del pack con sus instrucciones, sus skills y reglas le llegan por los bindings, el pack
  * tiene su especialidad (`area`, para no mezclarse con otros packs) y trae también las skills y reglas del proyecto que
  * la propuesta reutiliza (así funciona solo en otro proyecto). Queda en `packs/<nombre>/` (lo que edita el panel en
- * Equipos → Packs) con su `.zip` al lado, listo para importar en cualquier proyecto.
+ * Equipos) con su `.zip` al lado, listo para importar en cualquier proyecto.
  */
 
 const NAME = /^[a-z0-9][a-z0-9-]{1,40}$/;

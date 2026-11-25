@@ -57,7 +57,7 @@ dictate the changes in your own words and the architect applies them) and **Guar
 **Instalar** (or **Instalar los N equipos**, Install the N teams, if it proposed several) adds them as extra teams: the
 ones you already had stay the same. In each session you choose which team to work with.
 
-What the AI built also stays as a project **pack**, with the team's name: you see it in **Equipos → Packs** (also from
+What the AI built also stays as a project **pack**, with the team's name: you see it in **Equipos** (also from
 **Ver el pack**, See the pack, in the installed proposal). There you open and change each agent's instructions, its
 skills and its rules, or add new ones; what you save reaches the installed team. And you export it to `.zip` like any
 pack.
@@ -71,7 +71,7 @@ tied to its pack and appears in Packs.
 **Guardar como pack** → name and version. It stays in the project's `.opensoma/packs/` folder (you see it in **Proyecto
 → Packs**) with its `.zip` next to it. That `.zip` is installed in any other project like any pack:
 
-1. In the other project: **Equipos → Packs → Importar pack** (Import pack).
+1. In the other project: **Equipos → Importar equipo** (Import pack).
 2. If that project had no team, the pack's one becomes its own. If it already had one, add it in **Equipos** (Teams,
    ready-made teams from the packs).
 

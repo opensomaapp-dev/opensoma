@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import {
   Command,
   CommandDialog,
@@ -11,11 +10,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
 import { useShortcutUi } from "@/components/shortcuts/shortcut-context";
-import { listPacks } from "@/lib/api";
 import { can } from "@/lib/permissions";
 import { tr } from "@/i18n/text";
 
@@ -24,13 +21,6 @@ export function CommandPalette() {
   const { paletteOpen, setPaletteOpen, setShortcutsOpen, focusSearch } =
     useShortcutUi();
   const [q, setQ] = useState("");
-
-  const packsQuery = useQuery({
-    queryKey: ["packs", "palette", q],
-    queryFn: () =>
-      listPacks({ q: q || undefined, por_pagina: 8, pagina: 1 }),
-    enabled: paletteOpen,
-  });
 
   useEffect(() => {
     if (!paletteOpen) setQ("");
@@ -46,7 +36,7 @@ export function CommandPalette() {
       open={paletteOpen}
       onOpenChange={setPaletteOpen}
       title={tr("Paleta de comandos")}
-      description={tr("Buscá packs o ejecutá una acción")}
+      description={tr("Ejecutá una acción")}
       className="max-w-lg border border-line bg-popover shadow-float sm:max-w-lg"
     >
       <Command
@@ -54,7 +44,7 @@ export function CommandPalette() {
         shouldFilter={false}
       >
         <CommandInput
-          placeholder={tr("Buscar packs o acciones…")}
+          placeholder={tr("Buscar acciones…")}
           value={q}
           onValueChange={setQ}
           className="text-ui text-ink placeholder:text-ink-faint"
@@ -66,11 +56,11 @@ export function CommandPalette() {
 
           <CommandGroup heading={tr("Navegación")}>
             <CommandItem
-              value="packs"
-              onSelect={() => go("/packs")}
+              value="equipos"
+              onSelect={() => go("/teams")}
               className="text-ui"
             >
-              {tr("Ir a packs")}
+              {tr("Ir a equipos")}
               <CommandShortcut className="font-mono text-meta text-ink-faint">
                 {tr("G P")}
               </CommandShortcut>
@@ -85,18 +75,18 @@ export function CommandPalette() {
             {can("pack:create") ? (
               <>
                 <CommandItem
-                  value="crear-pack"
-                  onSelect={() => go("/packs/new")}
+                  value="nuevo-equipo"
+                  onSelect={() => go("/teams?nuevo=1")}
                   className="text-ui"
                 >
-                  {tr("Crear pack")}
+                  {tr("Nuevo equipo")}
                 </CommandItem>
                 <CommandItem
-                  value="importar-pack"
-                  onSelect={() => go("/packs?importar=1")}
+                  value="importar-equipo"
+                  onSelect={() => go("/teams?importar=1")}
                   className="text-ui"
                 >
-                  {tr("Importar pack")}
+                  {tr("Importar equipo")}
                 </CommandItem>
               </>
             ) : null}
@@ -128,24 +118,6 @@ export function CommandPalette() {
             </CommandItem>
           </CommandGroup>
 
-          {(packsQuery.data?.items.length ?? 0) > 0 ? (
-            <>
-              <CommandSeparator className="bg-line" />
-              <CommandGroup heading={tr("Packs")}>
-                {packsQuery.data!.items.map((pack) => (
-                  <CommandItem
-                    key={pack.id}
-                    value={`pack-${pack.name}-${pack.profile}`}
-                    onSelect={() => go(`/packs/${pack.id}`)}
-                    className="text-ui"
-                  >
-                    <span className="font-mono tabular-nums">{pack.name}</span>
-                    <span className="truncate text-ink-faint">{pack.profile}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </>
-          ) : null}
         </CommandList>
       </Command>
     </CommandDialog>

@@ -170,3 +170,19 @@ export async function importTeamFile(bundle: TeamBundleSummary, overwrite: boole
   );
 }
 
+
+/** Una skill o una regla del equipo. */
+export type LibraryKind = "skill" | "rule";
+export type LibraryItem = { kind: LibraryKind; id: string; content: string; description: string };
+
+export async function getLibraryItem(kind: LibraryKind, id: string): Promise<LibraryItem> {
+  return parse(await fetch(`/api/team/library?kind=${kind}&id=${encodeURIComponent(id)}`));
+}
+
+export async function saveLibraryItem(kind: LibraryKind, id: string, content: string, create = false): Promise<LibraryItem> {
+  return parse(await fetch("/api/team/library", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, content, create }) }));
+}
+
+export async function deleteLibraryItem(kind: LibraryKind, id: string): Promise<void> {
+  await parse(await fetch(`/api/team/library?kind=${kind}&id=${encodeURIComponent(id)}`, { method: "DELETE" }));
+}

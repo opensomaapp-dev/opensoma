@@ -85,7 +85,7 @@ export function retryProposal(id: string) {
   launch(id);
 }
 
-/** Guarda la propuesta como pack reutilizable en packs/ del proyecto (lo mismo que edita Equipos → Packs). */
+/** Guarda la propuesta como pack reutilizable en packs/ del proyecto (lo mismo que edita Equipos). */
 export async function packProposal(id: string, name: string, version: string) {
   try {
     return await saveProposalAsPack(getProjectRoot(), id, { name, version, packsRoot: getPacksRoot() });
@@ -95,7 +95,7 @@ export async function packProposal(id: string, name: string, version: string) {
 }
 
 /**
- * Instala la propuesta como un pack del proyecto (se ve y se edita en Equipos → Packs, y se exporta): se guarda en
+ * Instala la propuesta como un pack del proyecto (se ve y se edita en Equipos, y se exporta): se guarda en
  * packs/<nombre>/ y se importa igual que un pack subido.
  */
 export async function installProposal(id: string, asDefault = false) {

@@ -88,6 +88,8 @@ export type TeamEditorData = {
     rules: string[];
     /** Plantillas de la biblioteca (id, nombre y para qué sirve). */
     templates: { id: string; name: string; description: string }[];
+    /** Para qué sirve cada skill y cada regla (por su nombre). */
+    descriptions: { skills: Record<string, string>; rules: Record<string, string> };
     bases: {
       id: string;
       description: string;

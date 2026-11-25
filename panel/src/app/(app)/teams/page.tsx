@@ -1,14 +1,11 @@
-"use client";
-
-import { SectionLayout } from "@/components/layout/SectionTabs";
+import { Suspense } from "react";
 import { TeamsPage } from "@/components/teams/TeamsPage";
-import { TEAM_TABS } from "@/components/teams/tabs";
-import { tr } from "@/i18n/text";
 
 export default function EquiposPage() {
+  // (lee la dirección: ?nuevo=1 / ?importar=1, de la paleta de comandos)
   return (
-    <SectionLayout tabs={TEAM_TABS} label={tr("Secciones de Equipos")}>
+    <Suspense fallback={null}>
       <TeamsPage />
-    </SectionLayout>
+    </Suspense>
   );
 }

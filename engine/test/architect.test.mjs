@@ -506,7 +506,7 @@ test("instalar la propuesta: queda como un pack del proyecto (.opensoma/packs/<n
     const id = await design();
     const r = await applyProposalAsPack(root, id, { installPack });
     assert.equal(r.pack, "estudio-demandas-2");
-    assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", "PACK.json")), "se ve en Equipos → Packs");
+    assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", "PACK.json")), "se ve en Equipos");
     assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", ".opensoma", "skills", "redaccion-escritos", "SKILL.md")));
     assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas"], "el proyecto no tenía equipo: queda como el por defecto");
     assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /^packs: \[estudio-demandas-2\]$/m);

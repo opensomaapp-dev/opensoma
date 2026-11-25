@@ -170,7 +170,7 @@ export async function extractPackZip(zipPath) {
 
 /**
  * Zip a pack directory so the archive root is `<packName>/...`
- * (listo para importar en Equipos → Packs).
+ * (listo para importar en Equipos).
  */
 export async function zipPackDirectory(packRoot, outZipPath) {
   const root = resolve(packRoot);

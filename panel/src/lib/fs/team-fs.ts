@@ -8,7 +8,7 @@ import { ensureGitignore, listPackTeams, projectContext } from "@opensoma/team/b
 import { buildTeamAsync } from "@/lib/fs/team-build";
 import { installedToolsAsync } from "@/lib/fs/tools-overview";
 import { installedPacks, packLibraryDir } from "@opensoma/lib/pack-library.mjs";
-import { packContentDir } from "@opensoma/lib/pack.mjs";
+import { packContentDir, panelPacksDir } from "@opensoma/lib/pack.mjs";
 import { bundleFileName, exportTeam, importTeam } from "@opensoma/team/share.mjs";
 import { resolveRole } from "@opensoma/team/adapters.mjs";
 import { planTeam } from "@opensoma/run/engine.mjs";
@@ -182,6 +182,8 @@ export async function readTeamEditor(): Promise<TeamEditorData> {
       skills: [...new Set(scopeDirs.flatMap((d) => listDir(path.join(d, "skills"), (x) => fs.existsSync(path.join(d, "skills", x, "SKILL.md")))))].sort(),
       rules: [...new Set(scopeDirs.flatMap((d) => listDir(path.join(d, "rules"), (f) => f.endsWith(".md"))))].sort(),
       templates: ctx.templates().map((t: { id: string; name: string; description: string }) => ({ id: t.id, name: t.name, description: t.description })),
+      // Para qué sirve cada skill y cada regla (las tarjetas del equipo)
+      descriptions: libraryDescriptions(),
       packs: installedPacks(root).map((name: string) => ({ name, area: packAreaOf(root, name) })),
       bases,
       areas,
@@ -231,9 +233,11 @@ export async function saveTeam(team: TeamYaml) {
     }
     throw err;
   }
-  const header =
-    "# Equipo de agentes de opensoma (editado desde opensoma).\n" +
-    "# Se puede editar a mano; opensoma lo vuelve a leer.\n";
+  // La primera línea es para qué sirve el equipo (se ve en su tarjeta): la que tenía se conserva
+  const GENERIC = "Equipo de agentes de opensoma (editado desde opensoma).";
+  const before = fs.existsSync(teamPath()) ? (fs.readFileSync(teamPath(), "utf8").split(/\r?\n/)[0] ?? "") : "";
+  const kept = before.startsWith("#") ? before.replace(/^#\s*/, "").trim() : "";
+  const header = `# ${kept && kept !== GENERIC ? kept : GENERIC}\n# Se puede editar a mano; opensoma lo vuelve a leer.\n`;
   fs.writeFileSync(teamPath(), header + toYaml(team, { lineWidth: 0 }));
   const result = await buildTeamAsync(getProjectRoot(), { frameworkPackRoot: frameworkPackRoot(), force: false });
   return {
@@ -308,3 +312,119 @@ function asApiError(err: unknown) {
 
 /** El encabezado `---` de un agente de un pack (lo que no son sus instrucciones). */
 const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
+
+/* ── Las skills y reglas del equipo: leerlas, cambiarlas, crearlas y borrarlas desde la pantalla del equipo ── */
+
+export type LibraryKind = "skill" | "rule";
+export type LibraryItem = { kind: LibraryKind; id: string; content: string; description: string };
+
+const ITEM_ID = /^[a-z0-9][a-z0-9-]*$/;
+const cleanId = (kind: LibraryKind, id: string) => {
+  const bare = kind === "rule" ? id.replace(/\.md$/i, "") : id;
+  if (!ITEM_ID.test(bare)) throw new ApiError(tr("Nombre inválido: va en minúsculas, con guiones en vez de espacios"), 400);
+  return bare;
+};
+const relOf = (kind: LibraryKind, bare: string) => (kind === "skill" ? path.join("skills", bare, "SKILL.md") : path.join("rules", `${bare}.md`));
+
+/** Las carpetas de donde saca sus cosas el equipo del proyecto: las de sus packs y la común (en ese orden). */
+function teamScope(): { dir: string; pack: string | null }[] {
+  const root = getProjectRoot();
+  let raw: TeamYaml | null = null;
+  try {
+    raw = parseYaml(fs.readFileSync(teamPath(), "utf8")) as TeamYaml;
+  } catch {
+    raw = null;
+  }
+  const ctx = projectContext(root, frameworkPackRoot(), { packs: Array.isArray(raw?.packs) ? raw.packs : null });
+  return [...(ctx.packs as string[]).map((p) => ({ dir: packLibraryDir(root, p), pack: p })), { dir: libraryDir(root), pack: null }];
+}
+
+function findItem(kind: LibraryKind, id: string): { file: string; pack: string | null; bare: string } | null {
+  const bare = cleanId(kind, id);
+  for (const s of teamScope()) {
+    const file = path.join(s.dir, relOf(kind, bare));
+    if (fs.existsSync(file)) return { file, pack: s.pack, bare };
+  }
+  return null;
+}
+
+/** La primera línea útil de un archivo (su descripción del encabezado, o el primer párrafo). */
+function itemDescription(content: string): string {
+  const fm = content.match(FRONT);
+  if (fm) {
+    try {
+      const d = (parseYaml(fm[0].replace(/^---\r?\n/, "").replace(/\r?\n---\r?\n?$/, "")) as { description?: unknown } | null)?.description;
+      if (typeof d === "string" && d.trim()) return d.replace(/\s+/g, " ").trim();
+    } catch {
+      /* sin encabezado válido: el primer párrafo */
+    }
+  }
+  // Sin descripción en el encabezado: el primer párrafo que no sea un título
+  const para = content
+    .replace(FRONT, "")
+    .replace(/\r\n/g, "\n")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .find((p) => p && !p.startsWith("#"));
+  return (para ?? "").replace(/\s+/g, " ").replace(/^[-*]\s+/, "").slice(0, 200);
+}
+
+/** Para qué sirve cada skill y cada regla del equipo (para sus tarjetas). */
+export function libraryDescriptions(): { skills: Record<string, string>; rules: Record<string, string> } {
+  const out = { skills: {} as Record<string, string>, rules: {} as Record<string, string> };
+  // (de la común hacia los packs: si se repite un nombre, gana la del pack, como al armar los agentes)
+  for (const s of teamScope().reverse()) {
+    for (const id of listDir(path.join(s.dir, "skills"), (x) => fs.existsSync(path.join(s.dir, "skills", x, "SKILL.md")))) {
+      out.skills[id] = itemDescription(fs.readFileSync(path.join(s.dir, "skills", id, "SKILL.md"), "utf8"));
+    }
+    for (const f of listDir(path.join(s.dir, "rules"), (x) => x.endsWith(".md"))) {
+      out.rules[f] = itemDescription(fs.readFileSync(path.join(s.dir, "rules", f), "utf8"));
+    }
+  }
+  return out;
+}
+
+export function readLibraryItem(kind: LibraryKind, id: string): LibraryItem {
+  const found = findItem(kind, id);
+  if (!found) throw new ApiError(tr("No se encontró {id}", { id }), 404);
+  const content = fs.readFileSync(found.file, "utf8");
+  return { kind, id: found.bare, content, description: itemDescription(content) };
+}
+
+/** La copia del pack que se exporta (si la hay) lleva el mismo cambio, así el archivo que se baja está al día. */
+function mirrorToPackCopy(pack: string | null, kind: LibraryKind, bare: string, content: string | null) {
+  if (!pack) return;
+  const packRoot = path.join(panelPacksDir(getProjectRoot()), pack);
+  if (!fs.existsSync(packRoot)) return;
+  const copy = path.join(packContentDir(packRoot), relOf(kind, bare));
+  if (content === null) fs.rmSync(kind === "skill" ? path.dirname(copy) : copy, { recursive: true, force: true });
+  else {
+    fs.mkdirSync(path.dirname(copy), { recursive: true });
+    fs.writeFileSync(copy, content);
+  }
+}
+
+/** Guarda una skill o una regla (nueva o no) y vuelve a armar los agentes, que las llevan adentro. */
+export async function saveLibraryItem(kind: LibraryKind, id: string, content: string, { create = false } = {}): Promise<LibraryItem> {
+  const bare = cleanId(kind, id);
+  if (!content.trim()) throw new ApiError(tr("No puede quedar vacía"), 400);
+  const found = findItem(kind, bare);
+  if (create && found) throw new ApiError(tr("Ya hay una con ese nombre"), 409);
+  if (!create && !found) throw new ApiError(tr("No se encontró {id}", { id }), 404);
+  // Las nuevas van a lo común del proyecto: las ve cualquier equipo
+  const file = found?.file ?? path.join(libraryDir(getProjectRoot()), relOf(kind, bare));
+  const text = content.endsWith("\n") ? content : `${content}\n`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  mirrorToPackCopy(found?.pack ?? null, kind, bare, text);
+  await rebuildTeamAgents();
+  return readLibraryItem(kind, bare);
+}
+
+export async function deleteLibraryItem(kind: LibraryKind, id: string): Promise<void> {
+  const found = findItem(kind, id);
+  if (!found) return;
+  fs.rmSync(kind === "skill" ? path.dirname(found.file) : found.file, { recursive: true, force: true });
+  mirrorToPackCopy(found.pack, kind, found.bare, null);
+  await rebuildTeamAgents();
+}

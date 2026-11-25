@@ -798,7 +798,7 @@ export async function writePackMeta(
 }
 
 function buildPackReadme(name: string, description: string): string {
-  return [`# ${name}`, "", description || tr("Un pack de opensoma: agentes, skills, reglas y plantillas para un tipo de trabajo."), "", tr("Para usarlo en otro proyecto: en opensoma, **Equipos → Packs → Importar pack** y elegí el archivo de este pack."), ""].join("\n");
+  return [`# ${name}`, "", description || tr("Un pack de opensoma: agentes, skills, reglas y plantillas para un tipo de trabajo."), "", tr("Para usarlo en otro proyecto: en opensoma, **Equipos → Importar equipo** y elegí el archivo de este pack."), ""].join("\n");
 }
 
 export async function createPackOnDisk(input: PackCreateInput): Promise<Pack> {

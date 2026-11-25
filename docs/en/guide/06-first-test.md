@@ -27,7 +27,7 @@ first time, opensoma offers to prepare it: accept. It creates `.opensoma/` (boar
 `project.yaml`, `AGENTS.md` and writes the exclusions to `.git/info/exclude` (local: nothing of opensoma goes into the
 repository, and `.gitignore` is not touched).
 
-Install the backend team's pack: **Equipos → Packs → Importar pack** (Teams → Packs → Import pack) →
+Install the backend team's pack: **Equipos → Importar equipo** (Teams → Import team) →
 `java-v8.4.zip`. The `backend-java` team is created from the pack.
 
 ## 6.2 Fill in the project's identity

@@ -35,8 +35,7 @@ const GROUPS: { title: "work" | "teams" | null; items: Item[] }[] = [
   {
     title: "teams",
     items: [
-      // Equipos incluye sus packs y plantillas (pestañas de la misma sección)
-      { href: "/teams", key: "teams", icon: Users, match: (p) => (under(p, "/teams") && !under(p, "/teams/architect")) || under(p, "/packs", "/templates") },
+      { href: "/teams", key: "teams", icon: Users, match: (p) => under(p, "/teams") && !under(p, "/teams/architect") },
       { href: "/teams/architect", key: "architect", icon: Sparkles, match: (p) => under(p, "/teams/architect") },
     ],
   },

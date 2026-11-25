@@ -14,3 +14,7 @@ export type PackTeam = { id: string; name: string; pack: string | null; roles: n
 export const listInstalledTeams = async () => parseJson<{ items: InstalledTeam[]; fromPacks: PackTeam[]; working: boolean }>(await fetch("/api/teams"));
 export const teamAction = async (action: "default" | "remove" | "install", name: string) =>
   parseJson<{ ok: true; conflicts: string[]; promoted?: string | null }>(await fetch("/api/teams", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, name }) }));
+
+/** Un equipo nuevo (vacío o como copia de otro): queda como el equipo abierto. */
+export const createTeam = async (input: { name: string; description: string; from?: string }) =>
+  parseJson<{ ok: true; name: string; conflicts: string[] }>(await fetch("/api/teams", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", ...input }) }));

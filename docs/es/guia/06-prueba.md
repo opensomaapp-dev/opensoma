@@ -26,7 +26,7 @@ agentes escriben el código **en esta misma carpeta**. La primera vez opensoma o
 `.opensoma/` (tablero, especificaciones y biblioteca), `project.yaml`, `AGENTS.md` y anota las exclusiones en
 `.git/info/exclude` (local: nada de opensoma va al repositorio, y el `.gitignore` no se toca).
 
-Instalá el pack del equipo backend: **Equipos → Packs → Importar pack** → `java-v8.4.zip`. El equipo
+Instalá el pack del equipo backend: **Equipos → Importar equipo** → `java-v8.4.zip`. El equipo
 `backend-java` queda creado desde el pack.
 
 ## 6.2 Completar la identidad del proyecto
