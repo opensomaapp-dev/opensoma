@@ -24,7 +24,7 @@ Only if you are going to work on opensoma itself: [build and run](../development
 
 Teams come in **packs** (a `.zip` with agents, skills, rules, templates and ready-made teams), for example
 `java-v8.4.zip` for the backend team (document 5). In each project: opensoma → **Abrir carpeta…** (Open folder…) → the
-folder (the first time it offers to prepare it) → **Proyecto → Importar pack** (Project → Import pack). The pack's
+folder (the first time it offers to prepare it) → **Proyecto → Importar pack** (Project → Import pack; or **Equipos → Importar pack**, which is the same). The pack's
 team is installed and compiled; the variants are added from **Equipos → Equipos de tus packs** (Teams → Teams from
 your packs).
 

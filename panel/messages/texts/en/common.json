@@ -126,6 +126,7 @@
   "Ir a configuración": "Go to settings",
   "Crear pack": "Create pack",
   "Importar pack": "Import pack",
+  "Sumá un pack de agentes (.zip o .rar): los equipos que trae aparecen en Equipos de tus packs para instalarlos": "Add an agent pack (.zip or .rar): the teams it brings show up in Teams from your packs so you can install them",
   "Enfocar búsqueda": "Focus search",
   "Ver atajos": "See shortcuts",
   "useShortcutUi requiere ShortcutProvider": "useShortcutUi requires ShortcutProvider",

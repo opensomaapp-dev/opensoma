@@ -37,10 +37,10 @@ function isPackArchiveFile(file: File): boolean {
 
 /**
  * Después de instalar un pack: lo que puede haber cambiado (packs, y el equipo si el pack lo trajo). Lo usan Proyecto →
- * Packs y el "Importar" de Armar equipo.
+ * Packs, el "Importar" de Armar equipo y el «Importar pack» de Equipos.
  */
 export function refreshAfterPackImport(queryClient: QueryClient) {
-  for (const key of ["packs", "pack", "pack-skills", "pack-rules", "team", "equipos", "tools-catalog", "onboarding", "inicio"]) {
+  for (const key of ["packs", "pack", "pack-skills", "pack-rules", "team", "equipos", "tools-catalog", "onboarding", "inicio", "installed-teams"]) {
     queryClient.invalidateQueries({ queryKey: [key] });
   }
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, Plus, Settings2, Sparkles, Trash2, Users } from "lucide-react";
+import { Package, Plus, Settings2, Sparkles, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
+import { ImportPackDialog } from "@/components/packs/ImportPackDialog";
 import { ToolBadge } from "@/components/runs/run-parts";
 import { PlanUsage } from "@/components/runs/PlanUsage";
 import { type InstalledTeam, type PackTeam, listInstalledTeams, teamAction } from "@/lib/api/teams";
@@ -18,7 +19,8 @@ import { tr } from "@/i18n/text";
 
 /**
  * Equipos: el equipo por defecto (el que se edita), los demás instalados (para elegir en cada sesión) y el uso de
- * los planes de las herramientas. Las sesiones están en Sesiones.
+ * los planes de las herramientas. Las sesiones están en Sesiones. «Importar pack» suma un pack de agentes (.zip o
+ * .rar, el mismo diálogo que Packs): los equipos que trae aparecen en «Equipos de tus packs» para instalarlos.
  */
 export function TeamsPage() {
   // Con los avisos de cambios conectados, preguntar es solo el respaldo (ver lib/live/live.tsx)
@@ -26,11 +28,18 @@ export function TeamsPage() {
   const qc = useQueryClient();
   const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: 30_000 });
   const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
+  const [importing, setImporting] = useState(false);
+  const importButton = (
+    <Button size="sm" variant="secondary" onClick={() => setImporting(true)} title={tr("Sumá un pack de agentes (.zip o .rar): los equipos que trae aparecen en Equipos de tus packs para instalarlos")}>
+      <Upload aria-hidden /> {tr("Importar pack")}
+    </Button>
+  );
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4 sm:p-6">
-        <TeamSummary data={team.data} loading={team.isLoading} />
+        <TeamSummary data={team.data} loading={team.isLoading} importButton={importButton} />
         <InstalledTeams
+          importButton={importButton}
           items={teams.data?.items ?? []}
           working={Boolean(teams.data?.working)}
           onChange={() => {
@@ -47,12 +56,20 @@ export function TeamsPage() {
         />
         <PlanUsage />
       </div>
+      <ImportPackDialog
+        open={importing}
+        onOpenChange={setImporting}
+        onImported={() => {
+          qc.invalidateQueries({ queryKey: ["installed-teams"] });
+          qc.invalidateQueries({ queryKey: ["team"] });
+        }}
+      />
     </div>
   );
 }
 
 /** Resumen del equipo del proyecto, con acceso al editor. */
-function TeamSummary({ data, loading }: { data?: TeamEditorData; loading: boolean }) {
+function TeamSummary({ data, loading, importButton }: { data?: TeamEditorData; loading: boolean; importButton: ReactNode }) {
   if (loading || !data) return null;
   if (!data.exists) {
     return (
@@ -68,6 +85,7 @@ function TeamSummary({ data, loading }: { data?: TeamEditorData; loading: boolea
         <Link href="/teams/build" className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover">
           <Users size={16} aria-hidden /> {tr("Armar a mano")}
         </Link>
+        {importButton}
       </section>
     );
   }
@@ -103,7 +121,7 @@ function TeamSummary({ data, loading }: { data?: TeamEditorData; loading: boolea
 }
 
 /** Los equipos instalados: el por defecto (el que se edita en Editar equipo) y los demás, para elegir en cada sesión. */
-function InstalledTeams({ items, working, onChange }: { items: InstalledTeam[]; working: boolean; onChange: () => void }) {
+function InstalledTeams({ items, working, onChange, importButton }: { items: InstalledTeam[]; working: boolean; onChange: () => void; importButton: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
   if (!items.length) return null;
   const act = async (action: "default" | "remove", name: string, isDefault = false) => {
@@ -135,6 +153,7 @@ function InstalledTeams({ items, working, onChange }: { items: InstalledTeam[]; 
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <h2 className="text-[15px] font-semibold text-ink">{tr("Equipos instalados ·")} {items.length}</h2>
         <span className="text-meta text-ink-faint">{tr("En cada sesión elegís con cuál trabajar. Editar equipo cambia el por defecto.")}</span>
+        <span className="ml-auto">{importButton}</span>
       </div>
       <ul className="divide-y divide-line">
         {items.map((t) => (
