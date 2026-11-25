@@ -19,7 +19,6 @@
       "floors": "Pisos",
       "teams": "Equipos",
       "architect": "Armar con IA",
-      "project": "Proyecto",
       "settings": "Configuración"
     }
   },
@@ -36,24 +35,15 @@
     "office": "Oficina",
     "floors": "Este proyecto en todas tus PCs",
     "teams": "Equipos",
-    "teamBuild": "Armar equipo",
+    "teamBuild": "Editar equipo",
     "architect": "Armar el equipo con IA",
-    "packs": "Packs",
-    "pack": "Pack",
-    "packNew": "Crear pack",
-    "packEdit": "Editar pack",
-    "skills": "Skills",
-    "skillNew": "Crear skill",
-    "skillEdit": "Editar skill",
-    "rules": "Rules",
-    "ruleNew": "Crear rule",
-    "ruleEdit": "Editar rule",
-    "templates": "Plantillas",
     "settings": "Configuración · Apariencia",
     "integrations": "Integraciones",
     "consoles": "Consolas",
     "mobile": "Mobile",
-    "welcome": "Herramientas de IA"
+    "welcome": "Herramientas de IA",
+    "specs": "Especificaciones",
+    "keys": "Claves"
   },
   "Settings": {
     "language": {

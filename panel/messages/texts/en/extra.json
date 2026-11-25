@@ -67,7 +67,6 @@
   "Si se agota: espera a que se renueve": "If it runs out: waits for renewal",
   "Quien planifica la usa para darle las tareas que le tocan. Ej.: contratos de clientes, notas de prensa, la parte de pagos.": "Whoever plans uses it to give it the tasks that are its own. E.g.: client contracts, press releases, the payments part.",
   "Para repartir el uso entre planes: cuando el plan de esta herramienta se agota, el mismo paso sigue en otra, sin perder nada.": "To spread usage across plans: when this tool's plan runs out, the same step continues in another, without losing anything.",
-  "Ya recibe: {v1} (por su base o sus skills)": "Already gets: {v1} (from its base or its skills)",
   "Ej.: quien revisa le devuelve el trabajo a quien lo hizo, con la lista de correcciones.": "E.g.: whoever reviews sends the work back to whoever did it, with the list of corrections.",
   "Equipo {name} importado · {generated} archivo(s) de agentes generados": "Team {name} imported · {generated} agent file(s) generated",
   "Tu equipo anterior quedó en {backup}.": "Your previous team was saved in {backup}.",
@@ -572,5 +571,6 @@
   "recibiendo {a} de {b}": "receiving {a} of {b}",
   "Guardar {archivo}": "Save {archivo}",
   "Guardarlo: elegís dónde": "Save it: you choose where",
-  "Guardar": "Save"
+  "Guardar": "Save",
+  "Ya recibe: {v1} (por sus skills)": "It already gets: {v1} (through its skills)"
 }

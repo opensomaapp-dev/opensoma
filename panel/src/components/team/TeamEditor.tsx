@@ -179,7 +179,7 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
             </p>
             {!data.available.packTeams.length && !data.available.bases.length ? (
               <p className="mt-3 rounded border border-line bg-surface-hover p-3 text-ui text-ink-muted">
-                {tr("Todavía no hay agentes en este proyecto. Importá un pack (abajo,")} <strong className="text-ink">{tr("Importar")}</strong>{tr(") o creá tus agentes, skills y reglas en Proyecto.")}
+                {tr("Todavía no hay agentes en este proyecto. Importá un equipo (abajo,")} <strong className="text-ink">{tr("Importar")}</strong>{tr(") o creá tus agentes, skills y reglas en Equipos.")}
               </p>
             ) : null}
             {data.available.packTeams.filter((t) => !t.error).length ? (
@@ -994,14 +994,14 @@ export function RoleFields({
         onChange={(templates) => onChange({ templates })}
         emptyHint={
           data.effective[role.id]?.templates.length
-            ? tr("Ya recibe: {v1} (por su base o sus skills)", { v1: data.effective[role.id].templates.join(", ") })
+            ? tr("Ya recibe: {v1} (por sus skills)", { v1: data.effective[role.id].templates.join(", ") })
             : data.available.templates.length
               ? tr("Ninguna")
-              : tr("Todavía no hay plantillas: crealas en la sección Plantillas")
+              : tr("Todavía no hay plantillas: crealas en Equipos, en el bloque Plantillas")
         }
       />
 
-      <Field label={tr("Integraciones (MCP)")} hint={mcpNames.length ? tr("Qué puede usar este agente.") : tr("Agregá integraciones (ej. Notion) en el panel de la derecha.")}>
+      <Field label={tr("Integraciones (MCP)")} hint={mcpNames.length ? tr("Qué puede usar este agente.") : tr("Sumá integraciones (ej. Notion) en Equipos, en el bloque Integraciones.")}>
         <div className="flex flex-wrap gap-3">
           {mcpNames.map((m) => (
             <label key={m} className="flex items-center gap-1.5 text-ui text-ink">

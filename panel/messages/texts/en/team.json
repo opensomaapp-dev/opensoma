@@ -140,9 +140,7 @@
   "Cargando equipo…": "Loading team…",
   "Armá tu equipo": "Build your team",
   "Cada rol es un agente autónomo en la herramienta que elijas (Claude Code, Codex, Cursor, OpenCode o Kiro), con sus skills, reglas y herramientas. Trabajan solos, se consultan entre ellos y entregan el resultado revisado.": "Each role is an autonomous agent in the tool you choose (Claude Code, Codex, Cursor, OpenCode or Kiro), with its skills, rules and tools. They work on their own, ask each other questions and deliver the reviewed result.",
-  "Todavía no hay agentes en este proyecto. Importá un pack (abajo,": "There are no agents in this project yet. Import a pack (below,",
   "Importar": "Import",
-  ") o creá tus agentes, skills y reglas en Proyecto.": ") or create your agents, skills and rules in Project.",
   "Equipos listos de tus packs (con sus skills y rules):": "Ready-made teams from your packs (with their skills and rules):",
   "roles, listos para usar": "roles, ready to use",
   "Empezar de cero": "Start from scratch",
@@ -219,10 +217,8 @@
   "Sin respaldo: si se agota, espera a que se renueve.": "No backup: if it runs out, it waits for renewal.",
   "Ninguna": "None",
   "Las del framework (core…) se aplican siempre": "The framework's (core…) always apply",
-  "Todavía no hay plantillas: crealas en la sección Plantillas": "No templates yet: create them in the Templates section",
   "Integraciones (MCP)": "Integrations (MCP)",
   "Qué puede usar este agente.": "What this agent can use.",
-  "Agregá integraciones (ej. Notion) en el panel de la derecha.": "Add integrations (e.g. Notion) in the panel on the right.",
   "Acceso a archivos": "File access",
   "Puede modificar archivos": "Can modify files",
   "Solo lectura": "Read only",
@@ -502,5 +498,9 @@
   "Sumar al equipo": "Add to the team",
   "lista": "ready",
   "se conecta en cada herramienta": "connects in each tool",
-  "Sumando…": "Adding…"
+  "Sumando…": "Adding…",
+  "Todavía no hay agentes en este proyecto. Importá un equipo (abajo,": "There are no agents in this project yet. Import a team (below,",
+  ") o creá tus agentes, skills y reglas en Equipos.": ") or create your agents, skills and rules in Teams.",
+  "Todavía no hay plantillas: crealas en Equipos, en el bloque Plantillas": "There are no templates yet: create them in Teams, in the Templates block",
+  "Sumá integraciones (ej. Notion) en Equipos, en el bloque Integraciones.": "Add integrations (e.g. Notion) in Teams, in the Integrations block."
 }
