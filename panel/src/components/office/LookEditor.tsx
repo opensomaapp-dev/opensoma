@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Dices, RotateCcw, Shirt } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CLOTH_COLORS, HAIR_COLORS, SHOE_COLORS, SKINS, loadLightPack, person, resolveLook, type LightArt, type Look, VOS_KEY } from "@/lib/office/people";
+import { CLOTH_COLORS, HAIR_COLORS, SHOE_COLORS, SKINS, ensureLook, loadLightPack, person, resolveLook, type LightArt, type Look, VOS_KEY } from "@/lib/office/people";
 import { vosLook } from "@/lib/office/draw";
 import type { OfficeLooks } from "@/lib/hooks/office-style";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ const NAMES: Record<string, () => string> = {
 const nameOf = (id: string) => NAMES[id]?.() ?? id;
 
 /** La persona elegida, grande y parada, y al lado caminando de frente, de espaldas y festejando. */
-function Preview({ pack, look }: { pack: LightArt | null; look: Look }) {
+export function Preview({ pack, look }: { pack: LightArt | null; look: Look }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const live = useRef(look);
   useEffect(() => {
@@ -143,6 +143,111 @@ function Swatches({ label, value, colors, onPick }: { label: string; value: stri
   );
 }
 
+/** Un aspecto al azar, con lo que tiene el arte. */
+export function randomLook(atlas: LightArt["atlas"]["personas"] | null): Partial<Look> {
+  const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+  return {
+    body: pick(atlas?.cuerpos ?? ["a", "b"]),
+    top: pick(atlas?.arribas ?? ["camisa"]),
+    bottom: pick(atlas?.abajos ?? ["pantalon"]),
+    hair: pick([...(atlas?.pelos ?? ["corto"]), null]),
+    skin: pick(SKINS),
+    hairColor: pick(HAIR_COLORS),
+    topColor: pick(CLOTH_COLORS),
+    bottomColor: pick(CLOTH_COLORS),
+    shoes: pick(SHOE_COLORS),
+  };
+}
+
+/** Las opciones de cómo se ve una persona: silueta, peinado, ropa y colores. */
+export function LookFields({ look, atlas, onChange }: { look: Look; atlas: LightArt["atlas"]["personas"] | null; onChange: (patch: Partial<Look>) => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <Options label={tr("Género")} value={look.body} options={atlas?.cuerpos ?? ["a", "b"]} onPick={(v) => v && onChange({ body: v })} />
+      <Swatches label={tr("Piel")} value={look.skin} colors={SKINS} onPick={(v) => onChange({ skin: v })} />
+      <Options label={tr("Peinado")} value={look.hair} options={[...(atlas?.pelos ?? ["corto"]), null]} onPick={(v) => onChange({ hair: v })} />
+      <Swatches label={tr("Color del pelo")} value={look.hairColor} colors={HAIR_COLORS} onPick={(v) => onChange({ hairColor: v })} />
+      <Options label={tr("Ropa de arriba")} value={look.top} options={atlas?.arribas ?? ["camisa"]} onPick={(v) => v && onChange({ top: v })} />
+      <Swatches label={tr("Color de arriba")} value={look.topColor} colors={CLOTH_COLORS} onPick={(v) => onChange({ topColor: v })} />
+      <Options label={tr("Ropa de abajo")} value={look.bottom} options={atlas?.abajos ?? ["pantalon"]} onPick={(v) => v && onChange({ bottom: v })} />
+      <Swatches label={tr("Color de abajo")} value={look.bottomColor} colors={CLOTH_COLORS} onPick={(v) => onChange({ bottomColor: v })} />
+      <Swatches label={tr("Calzado")} value={look.shoes} colors={SHOE_COLORS} onPick={(v) => onChange({ shoes: v })} />
+    </div>
+  );
+}
+
+/** Los dos botones de abajo de la vista previa: un aspecto al azar o volver al que le toca. */
+export function LookButtons({ onRandom, onReset }: { onRandom: () => void; onReset: () => void }) {
+  return (
+    <div className="flex flex-wrap justify-center gap-2">
+      <button type="button" onClick={onRandom} className="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-panel px-3 text-meta text-ink hover:bg-surface-hover">
+        <Dices size={13} aria-hidden /> {tr("Al azar")}
+      </button>
+      <button
+        type="button"
+        onClick={onReset}
+        title={tr("Volver al aspecto que le toca por su nombre")}
+        className="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-panel px-3 text-meta text-ink hover:bg-surface-hover"
+      >
+        <RotateCcw size={13} aria-hidden /> {tr("Como estaba")}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * La persona de un agente, parada y de cuerpo entero (como en la oficina), para las tarjetas del equipo: como la vistió
+ * la persona (`saved`) o, si no, la que le toca por su nombre y su orden en el equipo (`index`). Mientras carga el arte, nada.
+ */
+const FIGURE_ZOOM = 1.45;
+
+export function AgentFigure({ role, index, saved, height = 72, className }: { role: string; index: number; saved?: Partial<Look> | null; height?: number; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [pack, setPack] = useState<LightArt | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadLightPack().then((p) => alive && setPack(p));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const look = pack ? resolveLook(saved, role, index, pack.atlas.personas) : null;
+  const key = JSON.stringify(look);
+  const [cw, ch] = pack?.atlas.personas.celda ?? [1, 1];
+  const width = Math.round((height * cw) / ch);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx || !pack || !look) return;
+    let alive = true;
+    // (cada persona trae su hoja de imágenes: se espera antes de dibujarla)
+    void ensureLook(pack, look).then(() => {
+      if (!alive) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const k = (height / ch) * dpr;
+      canvas.width = Math.round(cw * k);
+      canvas.height = Math.round(ch * k);
+      // (la celda del arte deja aire arriba para los brazos en alto: se la agranda un poco, con los pies abajo)
+      const z = k * FIGURE_ZOOM;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(z, 0, 0, z, canvas.width / 2 - (cw / 2) * z, canvas.height - ch * z);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.fillStyle = "rgba(40, 60, 100, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(cw / 2, ch - 3, 9, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      person(ctx, pack, look, { row: 1, col: 0, flip: false }, cw / 2, ch - 3);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pack, key, height]);
+  return <canvas ref={ref} role="img" aria-label={tr("Cómo se ve este agente")} className={className} style={{ width, height }} />;
+}
+
 export function LookEditor({
   open,
   onOpenChange,
@@ -183,20 +288,6 @@ export function LookEditor({
     setDraft((d) => ({ ...d, [role]: next ?? {} }));
     void onSave(role, next).catch((err) => toast.error(err instanceof Error ? err.message : tr("No se pudo guardar")));
   };
-  const random = () => {
-    const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
-    change({
-      body: pick(atlas?.cuerpos ?? ["a", "b"]),
-      top: pick(atlas?.arribas ?? ["camisa"]),
-      bottom: pick(atlas?.abajos ?? ["pantalon"]),
-      hair: pick([...(atlas?.pelos ?? ["corto"]), null]),
-      skin: pick(SKINS),
-      hairColor: pick(HAIR_COLORS),
-      topColor: pick(CLOTH_COLORS),
-      bottomColor: pick(CLOTH_COLORS),
-      shoes: pick(SHOE_COLORS),
-    });
-  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] w-[min(1080px,calc(100vw-2rem))] max-w-none overflow-auto sm:max-w-none">
@@ -226,32 +317,10 @@ export function LookEditor({
           {/* Cómo se ve */}
           <div className="flex flex-col items-center gap-3 rounded border border-line bg-surface p-3">
             <Preview pack={pack} look={look} />
-            <div className="flex flex-wrap justify-center gap-2">
-              <button type="button" onClick={random} className="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-panel px-3 text-meta text-ink hover:bg-surface-hover">
-                <Dices size={13} aria-hidden /> {tr("Al azar")}
-              </button>
-              <button
-                type="button"
-                onClick={() => change(null)}
-                title={tr("Volver al aspecto que le toca por su nombre")}
-                className="inline-flex h-8 items-center gap-1.5 rounded border border-line bg-panel px-3 text-meta text-ink hover:bg-surface-hover"
-              >
-                <RotateCcw size={13} aria-hidden /> {tr("Como estaba")}
-              </button>
-            </div>
+            <LookButtons onRandom={() => change(randomLook(atlas))} onReset={() => change(null)} />
           </div>
           {/* Las opciones */}
-          <div className="flex flex-col gap-3">
-            <Options label={tr("Género")} value={look.body} options={atlas?.cuerpos ?? ["a", "b"]} onPick={(v) => v && change({ body: v })} />
-            <Swatches label={tr("Piel")} value={look.skin} colors={SKINS} onPick={(v) => change({ skin: v })} />
-            <Options label={tr("Peinado")} value={look.hair} options={[...(atlas?.pelos ?? ["corto"]), null]} onPick={(v) => change({ hair: v })} />
-            <Swatches label={tr("Color del pelo")} value={look.hairColor} colors={HAIR_COLORS} onPick={(v) => change({ hairColor: v })} />
-            <Options label={tr("Ropa de arriba")} value={look.top} options={atlas?.arribas ?? ["camisa"]} onPick={(v) => v && change({ top: v })} />
-            <Swatches label={tr("Color de arriba")} value={look.topColor} colors={CLOTH_COLORS} onPick={(v) => change({ topColor: v })} />
-            <Options label={tr("Ropa de abajo")} value={look.bottom} options={atlas?.abajos ?? ["pantalon"]} onPick={(v) => v && change({ bottom: v })} />
-            <Swatches label={tr("Color de abajo")} value={look.bottomColor} colors={CLOTH_COLORS} onPick={(v) => change({ bottomColor: v })} />
-            <Swatches label={tr("Calzado")} value={look.shoes} colors={SHOE_COLORS} onPick={(v) => change({ shoes: v })} />
-          </div>
+          <LookFields look={look} atlas={atlas} onChange={change} />
         </div>
       </DialogContent>
     </Dialog>

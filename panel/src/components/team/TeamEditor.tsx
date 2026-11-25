@@ -805,6 +805,306 @@ function RoleCard({
 
 // ─── Editor de un rol ───────────────────────────────────────────────────────
 
+/**
+ * Todo lo que se puede cambiar de un rol (nombre, qué hace, herramienta y modelo, skills, reglas, integraciones,
+ * instrucciones…). Lo usan la ficha de Armar equipo y la ventana «Editar» de cada agente en Equipos.
+ */
+export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; draft: TeamDraft; data: TeamEditorData; onChange: (patch: Partial<RoleDraft>) => void }) {
+  const base = data.available.bases.find((b) => b.id === role.base);
+  const inherited = role.inherit ? inheritedFor(base, role.area) : null;
+  const dev = isDev(draft, role);
+  const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && !isDev(draft, r));
+  const mcpNames = draft.mcp.map((m) => m.name).filter(Boolean);
+  const idTaken = draft.roles.some((r) => r.key !== role.key && r.id === role.id);
+  return (
+    <div className="flex flex-col gap-5 px-5 py-4">
+      <Field label={tr("Nombre del rol")} hint={tr("Minúsculas y guiones (ej. dev-backend).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
+        <Input
+          value={role.id}
+          onChange={(e) => onChange({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
+        />
+      </Field>
+
+      <Field
+        label={tr("Área o responsabilidad")}
+        hint={dev ? tr("El tech lead la usa para asignarle las tareas. Ej.: servicio users (services/users), UI en React (ui/).") : tr("Qué hace este rol en el equipo.")}
+      >
+        <Input value={role.description} onChange={(e) => onChange({ description: e.target.value })} placeholder={dev ? tr("ej. servicio de pagos en services/payments") : ""} />
+      </Field>
+
+      <Field
+        label={tr("Especialidad (opcional)")}
+        hint={tr("backend, frontend, mobile… Los packs de otra especialidad no le llegan (ej. el pack de Java no le llega a un dev frontend). Vacío: recibe los de todos.")}
+      >
+        <Input
+          list="team-areas"
+          value={role.area}
+          onChange={(e) => onChange({ area: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
+          placeholder={tr("sin especialidad")}
+        />
+        <datalist id="team-areas">
+          {data.available.areas.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+      </Field>
+
+      {role.stage === "task" ? (
+        <label className="flex items-start gap-2 text-ui text-ink">
+          <input type="checkbox" className="mt-1" checked={role.receivesTasks} onChange={(e) => onChange({ receivesTasks: e.target.checked })} />
+          <span>
+            {tr("Es desarrollador: recibe tareas del tech lead")}
+            <span className="block text-meta text-ink-faint">
+              {tr("Podés tener varios (backend, frontend, uno por servicio). Los demás roles de esta etapa (tester, revisor) revisan lo de todos.")}
+            </span>
+          </span>
+        </label>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={<span className="inline-flex items-center gap-1.5"><ToolIcon tool={role.tool} size={14} /> {tr("Herramienta")}</span>}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.tool}
+            onChange={(e) => onChange({ tool: e.target.value as ToolId, model: "" })}
+          >
+            <ToolOptions data={data} current={role.tool} />
+          </select>
+        </Field>
+        <Field label={tr("Modelo")} hint={tr("La lista la da la herramienta instalada. Automático: el que use por defecto.")}>
+          <ModelPicker tool={role.tool} value={role.model} onChange={(model) => onChange({ model })} size="md" ollamaUrl={draft.ollamaUrl} />
+        </Field>
+      </div>
+
+      <Field
+        label={role.model.startsWith("ollama/") ? tr("Si el modelo local no logra terminar su parte, sigue con…") : tr("Si {v1} se queda sin uso, el trabajo sigue con…", { v1: TOOL_NAMES[role.tool] })}
+        hint={
+          role.model.startsWith("ollama/")
+            ? tr("Un modelo local no se agota, pero puede no poder con una parte (falla o no contesta con RESULTADO). Ahí el paso pasa a estas herramientas, con su modelo.")
+            : tr("Para repartir el uso entre planes: cuando el plan de esta herramienta se agota, el mismo paso sigue en otra, sin perder nada.")
+        }
+      >
+        <select
+          className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+          value={role.fallback ? "custom" : "auto"}
+          onChange={(e) =>
+            onChange({
+              fallback: e.target.value === "auto" ? null : role.model.startsWith("ollama/") ? [] : backupsOf(draft, { ...role, fallback: null }),
+            })
+          }
+        >
+          <option value="auto">
+            {role.model.startsWith("ollama/")
+              ? tr("Con nadie (se reintenta con el modelo local)")
+              : draft.failover === "off"
+                ? tr("Lo que diga el equipo (esperar)")
+                : tr("Cualquier otra instalada (automático)")}
+          </option>
+          <option value="custom">{tr("Elegir cuáles y en qué orden")}</option>
+        </select>
+        {role.fallback ? (
+          <div className="mt-2 flex flex-col gap-1.5">
+            {[...new Set([...verifiedChoices(data), ...experimentalChoices(data), ...role.fallback])]
+              .filter((t) => t !== role.tool)
+              .map((t) => {
+              const i = role.fallback!.indexOf(t);
+              return (
+                <label key={t} className="flex items-center gap-2 text-ui text-ink">
+                  <input
+                    type="checkbox"
+                    checked={i !== -1}
+                    onChange={(e) =>
+                      onChange({ fallback: e.target.checked ? [...role.fallback!, t] : role.fallback!.filter((x) => x !== t) })
+                    }
+                  />
+                  {i !== -1 ? <span className="text-meta text-accent-text">{i + 1}.</span> : null}
+                  {TOOL_NAMES[t]}
+                  {data.available.tools[t] ? "" : <span className="text-meta text-ink-faint">{tr("(no instalado)")}</span>}
+                </label>
+              );
+            })}
+            {!role.fallback.length ? <span className="text-meta text-warn">{tr("Sin respaldo: si se agota, espera a que se renueve.")}</span> : null}
+          </div>
+        ) : null}
+      </Field>
+
+      <Field
+        label={tr("Puede hacerle preguntas a…")}
+        hint={tr("Si necesita una definición para seguir, le pregunta a otro agente, que responde en solo lectura viendo lo que lleva hecho.")}
+      >
+        <select
+          className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+          value={role.consult ? "custom" : "auto"}
+          onChange={(e) => onChange({ consult: e.target.value === "auto" ? null : defaultConsult(draft, role) })}
+        >
+          <option value="auto">{tr("Automático: planificación")}{role.stage === "task" ? " " + tr("y compañeros de su etapa") : ""}</option>
+          <option value="custom">{tr("Elegir a quiénes")}</option>
+        </select>
+        {role.consult ? (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+            {draft.roles
+              .filter((r) => r.key !== role.key)
+              .map((r) => (
+                <label key={r.key} className="flex items-center gap-1.5 text-ui text-ink">
+                  <input
+                    type="checkbox"
+                    checked={role.consult!.includes(r.id)}
+                    onChange={(e) =>
+                      onChange({ consult: e.target.checked ? [...role.consult!, r.id] : role.consult!.filter((x) => x !== r.id) })
+                    }
+                  />
+                  {r.id}
+                </label>
+              ))}
+            {!role.consult.length ? <span className="text-meta text-ink-faint">{tr("No le pregunta a nadie: decide solo.")}</span> : null}
+          </div>
+        ) : null}
+      </Field>
+
+      <Field label={tr("Agente base del framework")} hint={tr("Hereda su forma de trabajar y lo que tu training pack le asigna.")}>
+        <select
+          className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+          value={role.base}
+          onChange={(e) => onChange({ base: e.target.value })}
+        >
+          <option value="">{tr("Ninguno (solo mis instrucciones)")}</option>
+          {data.available.bases.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.id}
+              {b.binding?.pack ? " " + tr("· pack {pack}", { pack: b.binding.pack }) : ""}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {base?.binding || inherited ? (
+        <div className="rounded border border-line bg-surface-sunk p-3">
+          <label className="flex items-center gap-2 text-ui text-ink">
+            <input type="checkbox" checked={role.inherit} onChange={(e) => onChange({ inherit: e.target.checked })} />
+            {tr("Heredar de los packs")} <strong>{(inherited ?? base?.binding)?.pack}</strong>
+            {role.area ? <span className="text-ink-muted"> {tr("(especialidad")} {role.area})</span> : null}
+          </label>
+          {inherited ? (
+            <div className="mt-2 flex flex-col gap-1 text-meta text-ink-muted">
+              <span>{tr("skills:")} {inherited.skills.join(", ") || "—"}</span>
+              <span>{tr("rules:")} {inherited.rules.map((r) => r.replace(/\.md$/, "")).join(", ") || "—"}</span>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <ChipMultiSelect
+        id="role-skills"
+        label={tr("Skills adicionales")}
+        options={data.available.skills}
+        value={role.skills}
+        onChange={(skills) => onChange({ skills })}
+        emptyHint={inherited ? tr("Solo las heredadas del pack") : tr("Ninguna")}
+      />
+      <ChipMultiSelect
+        id="role-rules"
+        label={tr("Rules adicionales")}
+        options={data.available.rules}
+        value={role.rules}
+        onChange={(rules) => onChange({ rules })}
+        emptyHint={tr("Las del framework (core…) se aplican siempre")}
+      />
+      <ChipMultiSelect
+        id="role-templates"
+        label={tr("Plantillas adicionales")}
+        options={data.available.templates.map((t) => t.id)}
+        value={role.templates}
+        onChange={(templates) => onChange({ templates })}
+        emptyHint={
+          data.effective[role.id]?.templates.length
+            ? tr("Ya recibe: {v1} (por su base o sus skills)", { v1: data.effective[role.id].templates.join(", ") })
+            : data.available.templates.length
+              ? tr("Ninguna")
+              : tr("Todavía no hay plantillas: crealas en la sección Plantillas")
+        }
+      />
+
+      <Field label={tr("Integraciones (MCP)")} hint={mcpNames.length ? tr("Qué puede usar este agente.") : tr("Agregá integraciones (ej. Notion) en el panel de la derecha.")}>
+        <div className="flex flex-wrap gap-3">
+          {mcpNames.map((m) => (
+            <label key={m} className="flex items-center gap-1.5 text-ui text-ink">
+              <input
+                type="checkbox"
+                checked={role.mcp.includes(m)}
+                onChange={(e) => onChange({ mcp: e.target.checked ? [...role.mcp, m] : role.mcp.filter((x) => x !== m) })}
+              />
+              <IntegrationIcon name={m} size={18} />
+              {m}
+            </label>
+          ))}
+        </div>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={tr("Acceso a archivos")}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.access}
+            onChange={(e) => onChange({ access: e.target.value as RoleDraft["access"] })}
+          >
+            <option value="write">{tr("Puede modificar archivos")}</option>
+            <option value="read-only">{tr("Solo lectura")}</option>
+          </select>
+        </Field>
+        {dev ? (
+          <Field label={tr("Trabajando a la vez")} hint={tr("Réplicas de este desarrollador: cada una toma una tarea distinta.")}>
+            <Input
+              type="number"
+              min={1}
+              max={8}
+              value={role.replicas}
+              onChange={(e) => onChange({ replicas: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })}
+            />
+          </Field>
+        ) : null}
+      </div>
+
+      <label className="flex items-start gap-2 text-ui text-ink">
+        <input type="checkbox" className="mt-1" checked={role.gate} onChange={(e) => onChange({ gate: e.target.checked })} />
+        <span>
+          {tr("Pedir mi aprobación cuando este rol termine")}
+          <span className="block text-meta text-ink-faint">{tr("El equipo se frena hasta que apruebes o pidas cambios.")}</span>
+        </span>
+      </label>
+
+      {(role.stage === "task" && !dev) || role.stage === "publish" ? (
+        <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: el revisor devuelve al desarrollador con la lista de correcciones.")}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.returnsTo ?? ""}
+            onChange={(e) => onChange({ returnsTo: e.target.value || null })}
+          >
+            <option value="">{tr("No devuelve")}</option>
+            <option value={RETURN_TO_DEV}>{tr("Al desarrollador que hizo la tarea")}</option>
+            {returnTargets.map((r) => (
+              <option key={r.key} value={r.id}>
+                {r.id}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+
+      <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: usá siempre MapStruct para los DTO.")}>
+        <Textarea rows={5} value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
+      </Field>
+
+      {data.effective[role.id]?.missing.length ? (
+        <div className="rounded border border-warn bg-warn-tint p-3 text-meta text-warn">
+          {data.effective[role.id].missing.map((m) => (
+            <div key={m}>{m}</div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function RoleSheet({
   role,
   draft,
@@ -818,13 +1118,6 @@ function RoleSheet({
   onClose: () => void;
   onChange: (patch: Partial<RoleDraft>) => void;
 }) {
-  const base = data.available.bases.find((b) => b.id === role?.base);
-  const inherited = role?.inherit ? inheritedFor(base, role?.area ?? "") : null;
-  const dev = role ? isDev(draft, role) : false;
-  const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role?.key && !isDev(draft, r));
-  const mcpNames = draft.mcp.map((m) => m.name).filter(Boolean);
-  const idTaken = role ? draft.roles.some((r) => r.key !== role.key && r.id === role.id) : false;
-
   return (
     <Sheet open={Boolean(role)} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
@@ -837,291 +1130,7 @@ function RoleSheet({
               <SheetTitle className="text-[17px] text-ink">{tr("Rol:")} {role.id}</SheetTitle>
               <SheetDescription className="text-ui text-ink-muted">{STAGE_LABEL[role.stage].title} · {STAGE_LABEL[role.stage].hint}</SheetDescription>
             </SheetHeader>
-            <div className="flex flex-col gap-5 px-5 py-4">
-              <Field label={tr("Nombre del rol")} hint={tr("Minúsculas y guiones (ej. dev-backend).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
-                <Input
-                  value={role.id}
-                  onChange={(e) => onChange({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
-                />
-              </Field>
-
-              <Field
-                label={tr("Área o responsabilidad")}
-                hint={dev ? tr("El tech lead la usa para asignarle las tareas. Ej.: servicio users (services/users), UI en React (ui/).") : tr("Qué hace este rol en el equipo.")}
-              >
-                <Input value={role.description} onChange={(e) => onChange({ description: e.target.value })} placeholder={dev ? tr("ej. servicio de pagos en services/payments") : ""} />
-              </Field>
-
-              <Field
-                label={tr("Especialidad (opcional)")}
-                hint={tr("backend, frontend, mobile… Los packs de otra especialidad no le llegan (ej. el pack de Java no le llega a un dev frontend). Vacío: recibe los de todos.")}
-              >
-                <Input
-                  list="team-areas"
-                  value={role.area}
-                  onChange={(e) => onChange({ area: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
-                  placeholder={tr("sin especialidad")}
-                />
-                <datalist id="team-areas">
-                  {data.available.areas.map((a) => (
-                    <option key={a} value={a} />
-                  ))}
-                </datalist>
-              </Field>
-
-              {role.stage === "task" ? (
-                <label className="flex items-start gap-2 text-ui text-ink">
-                  <input type="checkbox" className="mt-1" checked={role.receivesTasks} onChange={(e) => onChange({ receivesTasks: e.target.checked })} />
-                  <span>
-                    {tr("Es desarrollador: recibe tareas del tech lead")}
-                    <span className="block text-meta text-ink-faint">
-                      {tr("Podés tener varios (backend, frontend, uno por servicio). Los demás roles de esta etapa (tester, revisor) revisan lo de todos.")}
-                    </span>
-                  </span>
-                </label>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={<span className="inline-flex items-center gap-1.5"><ToolIcon tool={role.tool} size={14} /> {tr("Herramienta")}</span>}>
-                  <select
-                    className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                    value={role.tool}
-                    onChange={(e) => onChange({ tool: e.target.value as ToolId, model: "" })}
-                  >
-                    <ToolOptions data={data} current={role.tool} />
-                  </select>
-                </Field>
-                <Field label={tr("Modelo")} hint={tr("La lista la da la herramienta instalada. Automático: el que use por defecto.")}>
-                  <ModelPicker tool={role.tool} value={role.model} onChange={(model) => onChange({ model })} size="md" ollamaUrl={draft.ollamaUrl} />
-                </Field>
-              </div>
-
-              <Field
-                label={role.model.startsWith("ollama/") ? tr("Si el modelo local no logra terminar su parte, sigue con…") : tr("Si {v1} se queda sin uso, el trabajo sigue con…", { v1: TOOL_NAMES[role.tool] })}
-                hint={
-                  role.model.startsWith("ollama/")
-                    ? tr("Un modelo local no se agota, pero puede no poder con una parte (falla o no contesta con RESULTADO). Ahí el paso pasa a estas herramientas, con su modelo.")
-                    : tr("Para repartir el uso entre planes: cuando el plan de esta herramienta se agota, el mismo paso sigue en otra, sin perder nada.")
-                }
-              >
-                <select
-                  className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                  value={role.fallback ? "custom" : "auto"}
-                  onChange={(e) =>
-                    onChange({
-                      fallback: e.target.value === "auto" ? null : role.model.startsWith("ollama/") ? [] : backupsOf(draft, { ...role, fallback: null }),
-                    })
-                  }
-                >
-                  <option value="auto">
-                    {role.model.startsWith("ollama/")
-                      ? tr("Con nadie (se reintenta con el modelo local)")
-                      : draft.failover === "off"
-                        ? tr("Lo que diga el equipo (esperar)")
-                        : tr("Cualquier otra instalada (automático)")}
-                  </option>
-                  <option value="custom">{tr("Elegir cuáles y en qué orden")}</option>
-                </select>
-                {role.fallback ? (
-                  <div className="mt-2 flex flex-col gap-1.5">
-                    {[...new Set([...verifiedChoices(data), ...experimentalChoices(data), ...role.fallback])]
-                      .filter((t) => t !== role.tool)
-                      .map((t) => {
-                      const i = role.fallback!.indexOf(t);
-                      return (
-                        <label key={t} className="flex items-center gap-2 text-ui text-ink">
-                          <input
-                            type="checkbox"
-                            checked={i !== -1}
-                            onChange={(e) =>
-                              onChange({ fallback: e.target.checked ? [...role.fallback!, t] : role.fallback!.filter((x) => x !== t) })
-                            }
-                          />
-                          {i !== -1 ? <span className="text-meta text-accent-text">{i + 1}.</span> : null}
-                          {TOOL_NAMES[t]}
-                          {data.available.tools[t] ? "" : <span className="text-meta text-ink-faint">{tr("(no instalado)")}</span>}
-                        </label>
-                      );
-                    })}
-                    {!role.fallback.length ? <span className="text-meta text-warn">{tr("Sin respaldo: si se agota, espera a que se renueve.")}</span> : null}
-                  </div>
-                ) : null}
-              </Field>
-
-              <Field
-                label={tr("Puede hacerle preguntas a…")}
-                hint={tr("Si necesita una definición para seguir, le pregunta a otro agente, que responde en solo lectura viendo lo que lleva hecho.")}
-              >
-                <select
-                  className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                  value={role.consult ? "custom" : "auto"}
-                  onChange={(e) => onChange({ consult: e.target.value === "auto" ? null : defaultConsult(draft, role) })}
-                >
-                  <option value="auto">{tr("Automático: planificación")}{role.stage === "task" ? " " + tr("y compañeros de su etapa") : ""}</option>
-                  <option value="custom">{tr("Elegir a quiénes")}</option>
-                </select>
-                {role.consult ? (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
-                    {draft.roles
-                      .filter((r) => r.key !== role.key)
-                      .map((r) => (
-                        <label key={r.key} className="flex items-center gap-1.5 text-ui text-ink">
-                          <input
-                            type="checkbox"
-                            checked={role.consult!.includes(r.id)}
-                            onChange={(e) =>
-                              onChange({ consult: e.target.checked ? [...role.consult!, r.id] : role.consult!.filter((x) => x !== r.id) })
-                            }
-                          />
-                          {r.id}
-                        </label>
-                      ))}
-                    {!role.consult.length ? <span className="text-meta text-ink-faint">{tr("No le pregunta a nadie: decide solo.")}</span> : null}
-                  </div>
-                ) : null}
-              </Field>
-
-              <Field label={tr("Agente base del framework")} hint={tr("Hereda su forma de trabajar y lo que tu training pack le asigna.")}>
-                <select
-                  className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                  value={role.base}
-                  onChange={(e) => onChange({ base: e.target.value })}
-                >
-                  <option value="">{tr("Ninguno (solo mis instrucciones)")}</option>
-                  {data.available.bases.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.id}
-                      {b.binding?.pack ? " " + tr("· pack {pack}", { pack: b.binding.pack }) : ""}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-
-              {base?.binding || inherited ? (
-                <div className="rounded border border-line bg-surface-sunk p-3">
-                  <label className="flex items-center gap-2 text-ui text-ink">
-                    <input type="checkbox" checked={role.inherit} onChange={(e) => onChange({ inherit: e.target.checked })} />
-                    {tr("Heredar de los packs")} <strong>{(inherited ?? base?.binding)?.pack}</strong>
-                    {role.area ? <span className="text-ink-muted"> {tr("(especialidad")} {role.area})</span> : null}
-                  </label>
-                  {inherited ? (
-                    <div className="mt-2 flex flex-col gap-1 text-meta text-ink-muted">
-                      <span>{tr("skills:")} {inherited.skills.join(", ") || "—"}</span>
-                      <span>{tr("rules:")} {inherited.rules.map((r) => r.replace(/\.md$/, "")).join(", ") || "—"}</span>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <ChipMultiSelect
-                id="role-skills"
-                label={tr("Skills adicionales")}
-                options={data.available.skills}
-                value={role.skills}
-                onChange={(skills) => onChange({ skills })}
-                emptyHint={inherited ? tr("Solo las heredadas del pack") : tr("Ninguna")}
-              />
-              <ChipMultiSelect
-                id="role-rules"
-                label={tr("Rules adicionales")}
-                options={data.available.rules}
-                value={role.rules}
-                onChange={(rules) => onChange({ rules })}
-                emptyHint={tr("Las del framework (core…) se aplican siempre")}
-              />
-              <ChipMultiSelect
-                id="role-templates"
-                label={tr("Plantillas adicionales")}
-                options={data.available.templates.map((t) => t.id)}
-                value={role.templates}
-                onChange={(templates) => onChange({ templates })}
-                emptyHint={
-                  data.effective[role.id]?.templates.length
-                    ? tr("Ya recibe: {v1} (por su base o sus skills)", { v1: data.effective[role.id].templates.join(", ") })
-                    : data.available.templates.length
-                      ? tr("Ninguna")
-                      : tr("Todavía no hay plantillas: crealas en la sección Plantillas")
-                }
-              />
-
-              <Field label={tr("Integraciones (MCP)")} hint={mcpNames.length ? tr("Qué puede usar este agente.") : tr("Agregá integraciones (ej. Notion) en el panel de la derecha.")}>
-                <div className="flex flex-wrap gap-3">
-                  {mcpNames.map((m) => (
-                    <label key={m} className="flex items-center gap-1.5 text-ui text-ink">
-                      <input
-                        type="checkbox"
-                        checked={role.mcp.includes(m)}
-                        onChange={(e) => onChange({ mcp: e.target.checked ? [...role.mcp, m] : role.mcp.filter((x) => x !== m) })}
-                      />
-                      <IntegrationIcon name={m} size={18} />
-                      {m}
-                    </label>
-                  ))}
-                </div>
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={tr("Acceso a archivos")}>
-                  <select
-                    className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                    value={role.access}
-                    onChange={(e) => onChange({ access: e.target.value as RoleDraft["access"] })}
-                  >
-                    <option value="write">{tr("Puede modificar archivos")}</option>
-                    <option value="read-only">{tr("Solo lectura")}</option>
-                  </select>
-                </Field>
-                {dev ? (
-                  <Field label={tr("Trabajando a la vez")} hint={tr("Réplicas de este desarrollador: cada una toma una tarea distinta.")}>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={8}
-                      value={role.replicas}
-                      onChange={(e) => onChange({ replicas: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })}
-                    />
-                  </Field>
-                ) : null}
-              </div>
-
-              <label className="flex items-start gap-2 text-ui text-ink">
-                <input type="checkbox" className="mt-1" checked={role.gate} onChange={(e) => onChange({ gate: e.target.checked })} />
-                <span>
-                  {tr("Pedir mi aprobación cuando este rol termine")}
-                  <span className="block text-meta text-ink-faint">{tr("El equipo se frena hasta que apruebes o pidas cambios.")}</span>
-                </span>
-              </label>
-
-              {(role.stage === "task" && !dev) || role.stage === "publish" ? (
-                <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: el revisor devuelve al desarrollador con la lista de correcciones.")}>
-                  <select
-                    className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                    value={role.returnsTo ?? ""}
-                    onChange={(e) => onChange({ returnsTo: e.target.value || null })}
-                  >
-                    <option value="">{tr("No devuelve")}</option>
-                    <option value={RETURN_TO_DEV}>{tr("Al desarrollador que hizo la tarea")}</option>
-                    {returnTargets.map((r) => (
-                      <option key={r.key} value={r.id}>
-                        {r.id}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ) : null}
-
-              <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: usá siempre MapStruct para los DTO.")}>
-                <Textarea rows={5} value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
-              </Field>
-
-              {data.effective[role.id]?.missing.length ? (
-                <div className="rounded border border-warn bg-warn-tint p-3 text-meta text-warn">
-                  {data.effective[role.id].missing.map((m) => (
-                    <div key={m}>{m}</div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <RoleFields role={role} draft={draft} data={data} onChange={onChange} />
           </>
         ) : null}
       </SheetContent>

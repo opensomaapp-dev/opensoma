@@ -148,7 +148,8 @@ export function duplicateRole(r: RoleDraft, taken: string[]): RoleDraft {
 export function draftFromEditor(data: TeamEditorData, fallbackName: string): TeamDraft | null {
   const t = data.team;
   if (!t?.roles) return null;
-  const ids = data.order.length ? data.order : Object.keys(t.roles);
+  // (en el orden del trabajo; los desactivados no están en el recorrido: van al final, si no, al guardar se perdían)
+  const ids = [...data.order, ...Object.keys(t.roles).filter((id) => !data.order.includes(id))];
   const devIds = new Set(ids.filter((id) => t.roles[id]?.consumes?.includes("tasks")));
   const loops = new Map<string, string>();
   for (const item of t.flow ?? []) {

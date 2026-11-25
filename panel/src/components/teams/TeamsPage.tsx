@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
 import { ImportPackDialog } from "@/components/packs/ImportPackDialog";
 import { ToolBadge } from "@/components/runs/run-parts";
-import { RoleAvatar, agentColors } from "@/components/runs/RoleAvatar";
+import { AgentFigure } from "@/components/office/LookEditor";
+import { AgentDialog } from "@/components/teams/AgentDialog";
+import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { type InstalledTeam, type PackTeam, listInstalledTeams, teamAction } from "@/lib/api/teams";
 import { getTeam, saveTeam } from "@/lib/api/team";
 import { STAGE_LABEL, draftFromEditor, draftToYaml } from "@/lib/team-draft";
@@ -78,9 +80,11 @@ export function TeamsPage() {
   );
 }
 
-/** El equipo del proyecto: una tarjeta por agente, con editarlo (en Editar equipo, abierto en ese agente) o sacarlo. */
+/** El equipo del proyecto: una tarjeta por agente (la persona de la oficina), con editarlo en una ventana o sacarlo. */
 function TeamSummary({ data, loading, importButton, working, onChange }: { data?: TeamEditorData; loading: boolean; importButton: ReactNode; working: boolean; onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const { looks } = useOfficeLooks();
   if (loading || !data) return null;
   if (!data.exists) {
     return (
@@ -103,7 +107,6 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
   const roles = Object.entries(data.team?.roles ?? {});
   // (en el orden del trabajo; los desactivados no están en el recorrido: van al final, para poder editarlos o sacarlos)
   const ordered = [...data.order.map((id) => [id, data.team!.roles[id]] as const).filter(([, r]) => r), ...roles.filter(([id]) => !data.order.includes(id))];
-  const colors = agentColors(ordered.map(([id]) => id));
   // Sacar un agente: lo mismo que «Quitar» en Editar equipo y guardar (el recorrido se rearma sin él)
   const remove = async (id: string) => {
     if (!window.confirm(tr("¿Sacar a {id} del equipo? Se borran sus agentes generados; sus skills y reglas quedan en la biblioteca.", { id }))) return;
@@ -145,9 +148,12 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
           const stage = data.stages[id] ?? r.stage;
           return (
             <li key={id} className={cn("flex flex-col gap-2 rounded border border-line bg-surface p-3", off && "border-dashed opacity-60")}>
-              <div className="flex items-start gap-2.5">
-                <RoleAvatar roleId={id} color={colors.get(id)} size={40} />
-                <div className="min-w-0 flex-1">
+              <div className="flex items-end gap-3">
+                {/* La persona del agente, como se ve en la oficina */}
+                <span className="flex h-[76px] w-14 shrink-0 items-end justify-center overflow-hidden rounded bg-gradient-to-b from-panel to-surface-hover">
+                  <AgentFigure role={id} index={Math.max(0, data.order.indexOf(id))} saved={looks[id]} height={72} />
+                </span>
+                <div className="min-w-0 flex-1 pb-1">
                   <p className={cn("break-words text-[14px] font-semibold leading-5 text-ink", off && "line-through")}>{id}</p>
                   <p className="mt-0.5 flex flex-wrap gap-1">
                     {stage ? <span className="rounded bg-neutral-tint px-1.5 py-0.5 text-[11px] text-ink-muted">{STAGE_LABEL[stage].title}</span> : null}
@@ -166,9 +172,9 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
                 {data.effective[id]?.fromPack ? <span className="text-[11px] text-accent-text">{data.effective[id].fromPack}</span> : null}
               </div>
               <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
-                <Link href={`/teams/build?role=${encodeURIComponent(id)}`} className="inline-flex h-7 items-center gap-1 rounded px-2 text-[12px] font-medium text-ink hover:bg-surface-hover">
-                  <Pencil size={13} aria-hidden /> {tr("Editar")}
-                </Link>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(id)} title={tr("Cambiar cómo se ve y todo lo que hace")}>
+                  <Pencil aria-hidden /> {tr("Editar")}
+                </Button>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -184,6 +190,7 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
           );
         })}
       </ul>
+      <AgentDialog data={data} roleId={editing} onClose={() => setEditing(null)} onSaved={onChange} />
     </section>
   );
 }
