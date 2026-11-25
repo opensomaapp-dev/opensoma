@@ -261,8 +261,9 @@ function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolea
   const age = t - since;
   const col = (ms: number) => Math.floor(age / ms) % 4;
   // La biblioteca: de espaldas, buscando y sacando un libro; el sillón de lectura: sentado de frente, leyendo
-  if (spot.kind === "libros") return { row: 14, col: col(350), flip: true, lift: 0 };
-  if (spot.kind === "lectura") return has(17) ? { row: 17, col: col(900), flip: false, lift: -1 } : { row: 12, col: col(640), flip: false, lift: -1 };
+  // (de espaldas a la izquierda, a la biblioteca del costado; o al fondo, a las de atrás. Leyendo, de frente o a la derecha)
+  if (spot.kind === "libros") return { row: 14, col: col(350), flip: spot.face === "left", lift: 0 };
+  if (spot.kind === "lectura") return { row: has(17) ? 17 : 12, col: col(has(17) ? 900 : 640), flip: spot.face === "right", lift: -1 };
   // Solo, de a ratos con el celular (un rato sí y otro no, empezando distinto cada uno)
   const phase = (Math.floor(age / PHONE_MS) + key) % 3;
   const use = KITCHEN_USE_MS[spot.kind];
@@ -698,17 +699,22 @@ function drawTvGame(ctx: Ctx, t: number, on: boolean) {
   ctx.restore();
 }
 
-const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta", biblioteca: "biblioteca-alta", "sillon-lectura": "sillon-lectura", lampara: "lampara" };
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta", biblioteca: "biblioteca-alta", "biblioteca-frente": "biblioteca-frente", "sillon-lectura": "sillon-lectura", lampara: "lampara", alfombra: "alfombra" };
 
-/** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
-function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
+/**
+ * Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la
+ * heladera, enciende la cafetera o el microondas). `gap`: es la biblioteca de la que alguien sacó el libro que tiene.
+ */
+function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number], gap = false) {
   const o = iso(it.x, it.y);
   const open = it.kind === "heladera" && using.heladera !== undefined;
-  if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
-  // (a la biblioteca le falta el libro mientras alguien lo tiene: lo está llevando o leyendo)
-  const piece = open ? "heladera-abierta" : it.kind === "biblioteca" && using.lectura !== undefined && light.atlas.piezas["biblioteca-alta-sin-libro"] ? "biblioteca-alta-sin-libro" : KITCHEN_PIECE[it.kind];
+  if (!clip && it.kind !== "banqueta" && it.kind !== "silla" && it.kind !== "alfombra") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
+  // (a la biblioteca le falta el libro mientras alguien lo tiene: lo está llevando o leyendo; el sillón del costado
+  // tiene su propio dibujo, mirando a la derecha)
+  const base = KITCHEN_PIECE[it.kind] === "sillon-lectura" && it.flip && light.atlas.piezas["sillon-lectura-lado"] ? "sillon-lectura-lado" : KITCHEN_PIECE[it.kind];
+  const piece = open ? "heladera-abierta" : gap && light.atlas.piezas[`${base}-sin-libro`] ? `${base}-sin-libro` : base;
   if (!light.atlas.piezas[piece]) return;
-  lightPiece(ctx, light, piece, o.x, o.y, Boolean(it.flip), clip);
+  lightPiece(ctx, light, piece, o.x, o.y, Boolean(it.flip) && piece !== "sillon-lectura-lado", clip);
   if (it.kind === "gaseosas" || it.kind === "snacks") {
     // La máquina, mientras alguien compra: la boca se enciende y, al final, cae lo que eligió
     const since = it.kind === "gaseosas" ? using.gaseosa : using.snack;
@@ -1009,6 +1015,7 @@ export function drawOffice(
   if (kitchen) {
     // Lo que alguien está usando ahora (recién llegó a ese lugar): abre la heladera, enciende la cafetera…
     const using: Partial<Record<KitchenSpot["kind"], number>> = {};
+    const gaps = new Set<number>();
     // (Vos también: en su rato libre usa la cocina como cualquiera)
     const vosAt = bossLounge(world);
     if (vosAt?.seated) {
@@ -1021,23 +1028,35 @@ export function drawOffice(
       if (r && ms !== undefined && t - r.since < ms) using[r.spot.kind] = r.since;
       // (la tele está prendida mientras haya alguien sentado a jugar)
       if (r?.spot.kind === "juego") using.juego = r.since;
-      // (y a la biblioteca le falta un libro mientras alguien lo tiene)
-      if (a.book && !a.away) using.lectura = world.t;
+      // (y a la biblioteca de donde lo sacó le falta un libro mientras alguien lo tiene)
+      if (a.book && !a.away && a.bookFrom !== undefined) gaps.add(a.bookFrom);
     }
-    for (const it of kitchen.items) {
+    kitchen.items.forEach((it, index) => {
+      const gap = gaps.has(index);
+      // La alfombra, en el piso: antes que todo lo demás
+      if (it.kind === "alfombra") return void items.push({ depth: -1e6, draw: () => drawKitchenItem(ctx, light, it, t, using) });
+      // La biblioteca de frente es larga a lo ancho: por tramos, como el desayunador (quien pasa por detrás queda detrás)
+      if (it.kind === "biblioteca-frente") {
+        for (let x = it.box.x; x < it.box.x + it.box.w - 0.01; x += 1.1) {
+          const p0 = iso(x - (x === it.box.x ? 0.6 : 0), it.y).x;
+          const p1 = iso(x + 1.1 + (x + 1.1 >= it.box.x + it.box.w - 0.01 ? 0.6 : 0), it.y).x;
+          items.push({ depth: x + 0.55 + it.box.y + it.box.h / 2, draw: () => drawKitchenItem(ctx, light, it, t, using, [p0, p1], gap) });
+        }
+        return;
+      }
       if (it.kind === "desayunador") {
         for (let x = it.box.x; x < it.box.x + it.box.w; x += 1) {
           const p0 = iso(x - (x === it.box.x ? 0.4 : 0), it.y).x;
           const p1 = iso(x + 1 + (x + 1 >= it.box.x + it.box.w ? 0.4 : 0), it.y).x;
           items.push({ depth: x + 0.5 + it.box.y + it.box.h + 0.25, draw: () => drawKitchenItem(ctx, light, it, t, using, [p0, p1]) });
         }
-        continue;
+        return;
       }
       // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
       // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
       const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" || it.kind === "sillon-lectura" ? it.x + it.y - 0.6 : it.kind === "biblioteca" || it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
-      items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
-    }
+      items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using, undefined, gap) });
+    });
   }
   // La sala de reuniones: la pantalla, la mesa (por tramos: los del fondo quedan detrás y los de adelante, delante) y
   // una silla por asiento (la del fondo va antes de quien se sienta; la de adelante, que se ve de espaldas, después)

@@ -258,12 +258,16 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   hand) and while someone is there the TV shows an original platform game, drawn with code (`drawTvGame`); with nobody,
   it stays off. The breakfast bar is drawn in slices, so
   whoever sits behind it or walks in front looks right.
-  At the end of the left wall is the **reading corner**: a tall cube bookshelf (binders, books and small plants) and,
-  next to it, two armchairs with a floor lamp. Whoever goes to the bookshelf takes a book with their back to you
-  (`BOOK_PICK_MS`), carries it in both hands (`a.book`: row 5 with the book, `heldBook`) to a free armchair and reads
-  it (row 17: holds it open and turns the pages); while someone has it, the bookshelf is missing that book (the
-  `biblioteca-alta-sin-libro` piece). The reading armchairs are reached only from the bookshelf (`freeKitchenSpot`
-  skips them), You does not use them (`pickLounge`) and whoever has to go back to work leaves the book.
+  In the front right corner (the one that was empty) is the **reading corner**: tall cube bookshelves (binders, books
+  and small plants) in an L — two at the back, facing front (`biblioteca-frente`, drawn in slices like the breakfast
+  bar), and one on the left, facing right — open towards the camera so nothing hides whoever reads; inside, on a rug,
+  three armchairs (two facing front and one sideways, `sillon-lectura-lado`) with a floor lamp. Whoever goes to a
+  bookshelf takes a book with their back to you (`BOOK_PICK_MS`; facing left at the side one, facing back at the back
+  one), carries it in both hands (`a.book`: row 5 with the book, `heldBook`) to a free armchair and reads it (row 17:
+  holds it open and turns the pages); while they have it, **that** bookshelf is missing the book (`shelf` on the spot,
+  `a.bookFrom` on whoever carries it; the `…-sin-libro` pieces). The reading armchairs are reached only from a
+  bookshelf (`freeKitchenSpot` skips them), You does not use them (`pickLounge`) and whoever has to go back to work
+  leaves the book.
   **The phone**: whoever is alone — standing at a chat spot without a partner, or sitting with nobody next to them —
   picks up the phone now and then (`PHONE_MS`, each one starting differently): standing they talk (row 18) or text
   (19), sitting they text (20); the rest of the time, their mug. These animations are only for free time: whoever is

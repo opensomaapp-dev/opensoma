@@ -253,12 +253,16 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   un sillón que se ve de atrás; los dos que se sientan ahí juegan (de espaldas, con el mando) y mientras haya alguien la
   tele muestra un juego de plataformas propio, dibujado con código (`drawTvGame`); sin nadie, queda apagada. El desayunador se dibuja por tramos, para que quien se sienta detrás o pasa
   por delante quede bien.
-  En la punta de la pared izquierda está el **rincón de lectura**: una biblioteca alta de cubos (carpetas, libros y
-  plantitas) y, al lado, dos sillones individuales con una lámpara de pie. Quien va a la biblioteca saca un libro de
-  espaldas (`BOOK_PICK_MS`), lo lleva con las dos manos (`a.book`: la fila 5 con el libro, `heldBook`) a un sillón
-  libre y lo lee (fila 17: lo sostiene abierto y da vuelta las hojas); mientras alguien lo tiene, a la biblioteca le
-  falta ese libro (la pieza `biblioteca-alta-sin-libro`). A los sillones de lectura se llega solo desde la biblioteca
-  (`freeKitchenSpot` los saltea), Vos no los usa (`pickLounge`) y quien tiene que volver a trabajar deja el libro.
+  En la esquina de adelante a la derecha (la que quedaba libre) está el **rincón de lectura**: bibliotecas altas de
+  cubos (carpetas, libros y plantitas) en L —dos al fondo, de frente (`biblioteca-frente`, que se dibuja por tramos como
+  el desayunador), y una a la izquierda, mirando a la derecha—, abiertas hacia la cámara para que nada tape a quien lee;
+  adentro, sobre una alfombra, tres sillones individuales (dos de frente y uno de costado, `sillon-lectura-lado`) con
+  una lámpara de pie. Quien va a una biblioteca saca un libro de espaldas (`BOOK_PICK_MS`; a la del costado mirando a
+  la izquierda, a la del fondo mirando atrás), lo lleva con las dos manos (`a.book`: la fila 5 con el libro,
+  `heldBook`) a un sillón libre y lo lee (fila 17: lo sostiene abierto y da vuelta las hojas); mientras lo tiene, a
+  **esa** biblioteca le falta el libro (`shelf` en el lugar, `a.bookFrom` en quien lo lleva; las piezas
+  `…-sin-libro`). A los sillones de lectura se llega solo desde una biblioteca (`freeKitchenSpot` los saltea), Vos no
+  los usa (`pickLounge`) y quien tiene que volver a trabajar deja el libro.
   **El celular**: quien está solo —parado en un lugar de charla sin compañero, o sentado sin nadie al lado— agarra el
   celular de a ratos (`PHONE_MS`, empezando distinto cada uno): parado habla (fila 18) o escribe (19), sentado escribe
   (20); el resto del tiempo, su taza. Son animaciones solo para el rato libre: quien trabaja no las usa.

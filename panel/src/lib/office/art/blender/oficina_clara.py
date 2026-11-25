@@ -5,7 +5,8 @@ pizarra y las sillas de tres colores (de frente y de espaldas). Y la **cocina**,
 abierta), la mesada con la cafetera, la pileta, el microondas y las alacenas, el desayunador con sus banquetas, las
 mesas con sus sillas, el sillón con su mesita, el dispenser de agua y el rincón de juegos (la tele con la consola y su
 sillón, visto de atrás), las dos máquinas expendedoras (de gaseosas y de snacks) y el **rincón de lectura** (la
-biblioteca alta de cubos —completa y sin el libro que alguien se llevó—, el sillón individual y la lámpara de pie). La **biblioteca** baja va de
+biblioteca alta de cubos —completa y sin el libro que alguien se llevó, de costado y de frente—, el sillón individual
+—de frente y de costado—, la lámpara de pie y la alfombra). La **biblioteca** baja va de
 adorno contra la pared. Y la **aspiradora** robot (despierta, dormida y contenta), su base y el **dron** de cuatro
 hélices, blancos con detalles azules. Blancos y grises claros con
 acentos de color, sin contorno oscuro y con sombras suaves: una oficina de día.
@@ -525,8 +526,20 @@ def biblioteca_alta(raiz, sin_libro=False):
                 b.rotation_euler = (g(dy * 300), g(dx * 300), 0)
 
 
-def sillon_lectura(raiz):
-    # Un sillón de un cuerpo que mira hacia −Y (de frente), mullido, verde azulado; con un almohadón
+def biblioteca_frente(raiz, sin_libro=False):
+    # La misma biblioteca alta, girada para que mire hacia −Y (de frente): la del fondo del rincón de lectura
+    eje = R.vacio("girado", (0, 0, 0), raiz)
+    eje.rotation_euler = (0, 0, g(-90))
+    biblioteca_alta(eje, sin_libro)
+
+
+def sillon_lectura(raiz, giro=0.0):
+    # Un sillón de un cuerpo que mira hacia −Y (de frente), mullido, verde azulado; con un almohadón. `giro=90`: mira
+    # hacia +X (el del costado del rincón)
+    if giro:
+        eje = R.vacio("girado", (0, 0, 0), raiz)
+        eje.rotation_euler = (0, 0, g(giro))
+        raiz = eje
     tela = (0.36, 0.62, 0.62)
     almohadon = (0.52, 0.76, 0.74)
     caja("base", (0.98, 0.86, 0.26), (0, 0, 0.19), tela, raiz, bisel=0.07)
@@ -538,6 +551,14 @@ def sillon_lectura(raiz):
     caja("almohadon", (0.30, 0.12, 0.26), (0.20, 0.18, 0.56), NARANJA, raiz, bisel=0.05, giro=-12)
     for x, y in ((-0.40, -0.34), (0.40, -0.34), (-0.40, 0.34), (0.40, 0.34)):
         cilindro("pata", 0.03, 0.07, (x, y, 0.035), GRIS_OSCURO, raiz)
+
+
+def alfombra(raiz):
+    # La alfombra del rincón de lectura: un rectángulo de puntas redondeadas, color arena, con un borde más oscuro
+    caja("borde", (3.8, 2.0, 0.02), (0, 0, 0.01), (0.78, 0.62, 0.46), raiz, bisel=0.008)
+    caja("centro", (3.5, 1.7, 0.024), (0, 0, 0.013), (0.92, 0.82, 0.66), raiz, bisel=0.006)
+    for x in (-1.2, 0, 1.2):
+        caja("rombo", (0.30, 0.30, 0.026), (x, 0, 0.014), (0.40, 0.64, 0.64), raiz, giro=45)
 
 
 def lampara(raiz):
@@ -728,6 +749,11 @@ PIEZAS = {
     "biblioteca-alta": (biblioteca_alta, 2.8, 3.4, 1.0),
     "biblioteca-alta-sin-libro": (lambda raiz: biblioteca_alta(raiz, True), 2.8, 3.4, 1.0),
     "sillon-lectura": (sillon_lectura, 1.8, 1.8, 0.4),
+    # (el rincón está en la esquina de adelante: las bibliotecas del fondo miran de frente, y un sillón, a la derecha)
+    "biblioteca-frente": (biblioteca_frente, 2.8, 3.4, 1.0),
+    "biblioteca-frente-sin-libro": (lambda raiz: biblioteca_frente(raiz, True), 2.8, 3.4, 1.0),
+    "sillon-lectura-lado": (lambda raiz: sillon_lectura(raiz, 90), 1.8, 1.8, 0.4),
+    "alfombra": (alfombra, 4.6, 2.6, 0.0),
     "lampara": (lampara, 1.0, 2.4, 0.85),
     # La aspiradora (despierta con los cepillos en dos posiciones, dormida y contenta), su base y el dron
     "aspiradora": (aspiradora, 1.4, 1.0, 0.08),

@@ -309,6 +309,30 @@
     90.5,
     350.12
    ]
+  },
+  "biblioteca-frente": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "biblioteca-frente-sin-libro": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "sillon-lectura-lado": {
+   "origen": [
+    163.0,
+    225.74
+   ]
+  },
+  "alfombra": {
+   "origen": [
+    416.5,
+    235.5
+   ]
   }
  },
  "px_por_unidad": 181.01933598375615
