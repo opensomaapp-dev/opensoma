@@ -17,6 +17,7 @@ import { AgentFigure } from "@/components/office/LookEditor";
 import { AgentDialog, NEW_AGENT } from "@/components/teams/AgentDialog";
 import { NewTeamDialog } from "@/components/teams/NewTeamDialog";
 import { TeamKnowledge } from "@/components/teams/TeamKnowledge";
+import { TeamIntegrations } from "@/components/teams/TeamIntegrations";
 import { ExportTeamButton } from "@/components/team/TeamShare";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
@@ -96,6 +97,7 @@ export function TeamsPage() {
         <PackTeams items={(teams.data?.fromPacks ?? []).filter((t) => t.pack !== installing)} onChange={refresh} />
         <TeamSummary data={team.data} loading={team.isLoading} importButton={importButton} working={working} onChange={refresh} />
         {team.data?.exists ? <TeamKnowledge data={team.data} working={working} onChange={refresh} /> : null}
+        {team.data?.exists ? <TeamIntegrations data={team.data} working={working} onChange={refresh} /> : null}
       </div>
       <NewTeamDialog open={creating} onOpenChange={setCreating} teams={teams.data?.items ?? []} onCreated={refresh} />
       <ImportPackDialog
