@@ -818,7 +818,7 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
   const idTaken = draft.roles.some((r) => r.key !== role.key && r.id === role.id);
   return (
     <div className="flex flex-col gap-5 px-5 py-4">
-      <Field label={tr("Nombre del rol")} hint={tr("Minúsculas y guiones (ej. dev-backend).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
+      <Field label={tr("Nombre del rol")} hint={tr("Minúsculas, números y guiones (ej. redactor-1).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
         <Input
           value={role.id}
           onChange={(e) => onChange({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
@@ -827,14 +827,14 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
 
       <Field
         label={tr("Área o responsabilidad")}
-        hint={dev ? tr("El tech lead la usa para asignarle las tareas. Ej.: servicio users (services/users), UI en React (ui/).") : tr("Qué hace este rol en el equipo.")}
+        hint={dev ? tr("Quien planifica la usa para darle las tareas que le tocan. Ej.: contratos de clientes, notas de prensa, la parte de pagos.") : tr("Qué hace este rol en el equipo.")}
       >
-        <Input value={role.description} onChange={(e) => onChange({ description: e.target.value })} placeholder={dev ? tr("ej. servicio de pagos en services/payments") : ""} />
+        <Input value={role.description} onChange={(e) => onChange({ description: e.target.value })} placeholder={dev ? tr("ej. contratos de clientes") : ""} />
       </Field>
 
       <Field
         label={tr("Especialidad (opcional)")}
-        hint={tr("backend, frontend, mobile… Los packs de otra especialidad no le llegan (ej. el pack de Java no le llega a un dev frontend). Vacío: recibe los de todos.")}
+        hint={tr("Por ejemplo legal, diseño, ventas, backend… Los packs de otra especialidad no le llegan. Vacío: recibe los de todos.")}
       >
         <Input
           list="team-areas"
@@ -853,9 +853,9 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
         <label className="flex items-start gap-2 text-ui text-ink">
           <input type="checkbox" className="mt-1" checked={role.receivesTasks} onChange={(e) => onChange({ receivesTasks: e.target.checked })} />
           <span>
-            {tr("Es desarrollador: recibe tareas del tech lead")}
+            {tr("Hace las tareas: recibe las que reparte quien planifica")}
             <span className="block text-meta text-ink-faint">
-              {tr("Podés tener varios (backend, frontend, uno por servicio). Los demás roles de esta etapa (tester, revisor) revisan lo de todos.")}
+              {tr("Puede haber varios (uno por especialidad o por parte del trabajo). Los demás roles de esta etapa revisan o controlan lo que hacen todos.")}
             </span>
           </span>
         </label>
@@ -1052,7 +1052,7 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
           </select>
         </Field>
         {dev ? (
-          <Field label={tr("Trabajando a la vez")} hint={tr("Réplicas de este desarrollador: cada una toma una tarea distinta.")}>
+          <Field label={tr("Trabajando a la vez")} hint={tr("Copias de este agente trabajando a la vez: cada una toma una tarea distinta.")}>
             <Input
               type="number"
               min={1}
@@ -1073,14 +1073,14 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
       </label>
 
       {(role.stage === "task" && !dev) || role.stage === "publish" ? (
-        <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: el revisor devuelve al desarrollador con la lista de correcciones.")}>
+        <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: quien revisa le devuelve el trabajo a quien lo hizo, con la lista de correcciones.")}>
           <select
             className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
             value={role.returnsTo ?? ""}
             onChange={(e) => onChange({ returnsTo: e.target.value || null })}
           >
             <option value="">{tr("No devuelve")}</option>
-            <option value={RETURN_TO_DEV}>{tr("Al desarrollador que hizo la tarea")}</option>
+            <option value={RETURN_TO_DEV}>{tr("A quien hizo la tarea")}</option>
             {returnTargets.map((r) => (
               <option key={r.key} value={r.id}>
                 {r.id}
@@ -1090,7 +1090,7 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
         </Field>
       ) : null}
 
-      <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: usá siempre MapStruct para los DTO.")}>
+      <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: respetá siempre el formato de la empresa.")}>
         <Textarea rows={5} value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
       </Field>
 
@@ -1188,7 +1188,7 @@ function TeamSummary({ draft }: { draft: TeamDraft }) {
   return (
     <div className="flex flex-col gap-1 text-meta text-ink-muted">
       <span>
-        {draft.roles.length} {tr("roles ·")} {tr("{n, plural, one {# desarrollador} other {# desarrolladores}}", { n: devs.length })} · {tr("{n, plural, one {# réplica} other {# réplicas}}", { n: replicas })}
+        {draft.roles.length} {tr("roles ·")} {tr("{n, plural, one {# hace tareas} other {# hacen tareas}}", { n: devs.length })} · {tr("{n, plural, one {# réplica} other {# réplicas}}", { n: replicas })}
       </span>
       <span className={atOnce > 1 ? "text-accent-text" : "text-ink-faint"}>
         {atOnce > 1 ? tr("Hasta {atOnce} tareas a la vez", { atOnce }) : tr("Una tarea por vez, directo en el proyecto")}
@@ -1453,7 +1453,7 @@ function LimitsPanel({
       <div className="flex flex-col gap-4 p-4">
         <Field
           label={tr("Comando que prueba el proyecto")}
-          hint={tr("Se corre al integrar cada tarea (si falla, vuelve al desarrollador con el error) y antes de la entrega.")}
+          hint={tr("Se corre al integrar cada tarea (si falla, vuelve a quien la hizo con el error) y antes de la entrega.")}
         >
           <Input
             value={draft.verify}
@@ -1525,7 +1525,7 @@ function LimitsPanel({
         </Field>
         <p className={cn("text-meta", draft.verify.trim() ? "text-ink-faint" : "text-warn")}>
           {draft.verify.trim()
-            ? tr("Tope: la sesión se frena si supera ese gasto. Intentos: vueltas máximas por tarea antes de bloquearla. Máx. a la vez: tope de desarrolladores trabajando al mismo tiempo.")
+            ? tr("Tope: la sesión se frena si supera ese gasto. Intentos: vueltas máximas por tarea antes de bloquearla. Máx. a la vez: tope de agentes haciendo tareas al mismo tiempo.")
             : tr("Sin comando de pruebas el equipo no puede garantizar que la entrega funcione.")}
         </p>
       </div>
