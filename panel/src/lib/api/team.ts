@@ -169,3 +169,20 @@ export async function importTeamFile(bundle: TeamBundleSummary, overwrite: boole
     }),
   );
 }
+
+/** Las instrucciones de un agente base, como las usa el equipo. */
+export type BaseAgentDoc = { id: string; body: string; source: "pack" | "library" | "framework"; pack: string | null; editable: boolean };
+
+export async function getBaseAgent(id: string): Promise<BaseAgentDoc> {
+  return parse(await fetch(`/api/team/agent/${encodeURIComponent(id)}`));
+}
+
+export async function saveBaseAgent(id: string, body: string): Promise<BaseAgentDoc> {
+  return parse(
+    await fetch(`/api/team/agent/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    }),
+  );
+}

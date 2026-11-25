@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -817,6 +817,7 @@ export function RoleFields({
   data,
   onChange,
   stageField = true,
+  beforePrompt,
 }: {
   role: RoleDraft;
   draft: TeamDraft;
@@ -824,6 +825,8 @@ export function RoleFields({
   onChange: (patch: Partial<RoleDraft>) => void;
   /** Mostrar la etapa (Nuevo agente la elige aparte, con de qué agente parte). */
   stageField?: boolean;
+  /** Lo que va antes de las instrucciones propias (la ventana de un agente muestra ahí las de su agente base). */
+  beforePrompt?: ReactNode;
 }) {
   const base = data.available.bases.find((b) => b.id === role.base);
   const inherited = role.inherit ? inheritedFor(base, role.area) : null;
@@ -1134,6 +1137,8 @@ export function RoleFields({
           </select>
         </Field>
       ) : null}
+
+      {beforePrompt}
 
       <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: respetá siempre el formato de la empresa.")}>
         <Textarea rows={5} value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />

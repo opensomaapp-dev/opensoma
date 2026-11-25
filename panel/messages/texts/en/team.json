@@ -417,5 +417,13 @@
   ": cambiá la herramienta de esos roles a": ": change those roles' tool to",
   "Tildá los agentes que la usan para ver con qué herramientas conectarla.": "Tick the agents that use it to see which tools to connect it with.",
   "Después de iniciar sesión, tocá Probar conexión para ver qué herramientas ya quedaron conectadas.": "After signing in, click Test connection to see which tools are already connected.",
-  "El acceso queda guardado en cada herramienta, en tu PC: no en el proyecto ni en git.": "Access stays saved in each tool, on your PC: not in the project or in git."
+  "El acceso queda guardado en cada herramienta, en tu PC: no en el proyecto ni en git.": "Access stays saved in each tool, on your PC: not in the project or in git.",
+  "Instrucciones del agente base · {base}": "Base agent instructions · {base}",
+  "Es un agente de opensoma: se puede leer, no cambiar. Lo tuyo va en las instrucciones propias, abajo.": "This is an opensoma agent: you can read it, not change it. Your own additions go in the role's instructions, below.",
+  "Vienen del pack {pack}. Si las cambiás, cambian para todos los agentes que usan {base}, también en otros equipos.": "They come from the {pack} pack. If you change them, they change for every agent that uses {base}, in other teams too.",
+  "Si las cambiás, cambian para todos los agentes que usan {base}.": "If you change them, they change for every agent that uses {base}.",
+  "Agente inválido": "Invalid agent",
+  "No se encontró el agente base {id}": "Base agent {id} not found",
+  "Los agentes de opensoma no se editan: sumá lo tuyo en las instrucciones propias del rol": "opensoma's agents can't be edited: add your own in the role's instructions",
+  "Las instrucciones no pueden quedar vacías": "Instructions can't be empty"
 }
