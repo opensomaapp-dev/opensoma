@@ -3,14 +3,14 @@
 import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, Pencil, Plus, Settings2, Sparkles, Trash2, Upload, Users } from "lucide-react";
+import { Package, Pencil, Plus, Settings2, Sparkles, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
 import { ImportPackDialog } from "@/components/packs/ImportPackDialog";
 import { ToolBadge } from "@/components/runs/run-parts";
 import { AgentFigure } from "@/components/office/LookEditor";
-import { AgentDialog } from "@/components/teams/AgentDialog";
+import { AgentDialog, NEW_AGENT } from "@/components/teams/AgentDialog";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { type InstalledTeam, type PackTeam, listInstalledTeams, teamAction } from "@/lib/api/teams";
 import { getTeam, saveTeam } from "@/lib/api/team";
@@ -134,6 +134,9 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
         <div className="ml-auto">
           <DoctorButton />
         </div>
+        <Button variant="secondary" onClick={() => setEditing(NEW_AGENT)} disabled={working} title={working ? tr("Hay sesiones trabajando: esperá a que terminen") : tr("Sumar un agente al equipo")}>
+          <UserPlus aria-hidden /> {tr("Nuevo agente")}
+        </Button>
         <Link href="/teams/architect" className="inline-flex h-control items-center gap-1.5 rounded border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink hover:bg-surface-hover" title={tr("Proponer otro equipo con IA a partir de tu empresa y tu proceso")}>
           <Sparkles size={16} aria-hidden /> {tr("Rediseñar con IA")}
         </Link>
