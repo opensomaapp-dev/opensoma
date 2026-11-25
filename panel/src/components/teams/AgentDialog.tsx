@@ -170,7 +170,7 @@ function AgentForm({ data, roleId, onClose, onSaved }: { data: TeamEditorData; r
               <p className="text-meta text-ink-faint sm:col-span-2">{STAGE_LABEL[role.stage].hint} {tr("Cambiar la etapa o de qué agente parte vuelve a armarlo.")}</p>
             </div>
           ) : null}
-          <RoleFields role={role} draft={draft} data={data} onChange={patchRole} />
+          <RoleFields role={role} draft={draft} data={data} onChange={patchRole} stageField={!creating} />
         </section>
       </div>
       <DialogFooter className="m-0 flex items-center gap-2 border-t border-line px-5 py-3">

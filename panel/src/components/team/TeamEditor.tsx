@@ -811,7 +811,20 @@ function RoleCard({
  * Todo lo que se puede cambiar de un rol (nombre, qué hace, herramienta y modelo, skills, reglas, integraciones,
  * instrucciones…). Lo usan la ficha de Armar equipo y la ventana «Editar» de cada agente en Equipos.
  */
-export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; draft: TeamDraft; data: TeamEditorData; onChange: (patch: Partial<RoleDraft>) => void }) {
+export function RoleFields({
+  role,
+  draft,
+  data,
+  onChange,
+  stageField = true,
+}: {
+  role: RoleDraft;
+  draft: TeamDraft;
+  data: TeamEditorData;
+  onChange: (patch: Partial<RoleDraft>) => void;
+  /** Mostrar la etapa (Nuevo agente la elige aparte, con de qué agente parte). */
+  stageField?: boolean;
+}) {
   const base = data.available.bases.find((b) => b.id === role.base);
   const inherited = role.inherit ? inheritedFor(base, role.area) : null;
   const dev = isDev(draft, role);
@@ -822,6 +835,26 @@ export function RoleFields({ role, draft, data, onChange }: { role: RoleDraft; d
   const idTaken = draft.roles.some((r) => r.key !== role.key && r.id === role.id);
   return (
     <div className="flex flex-col gap-5 px-5 py-4">
+      {stageField ? (
+        // La etapa dice cuándo trabaja: lo que solo tiene sentido en una etapa (a quién pasa la tarea, a quién la
+        // devuelve) se limpia al cambiarla
+        <Field label={tr("Etapa")} hint={STAGE_LABEL[role.stage].hint}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.stage}
+            onChange={(e) => {
+              const stage = e.target.value as Stage;
+              onChange({ stage, passesTo: stage === "task" ? role.passesTo : null, returnsTo: stage === "task" || stage === "publish" ? role.returnsTo : null });
+            }}
+          >
+            {STAGES.map((st) => (
+              <option key={st} value={st}>
+                {STAGE_LABEL[st].title}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
       <Field label={tr("Nombre del rol")} hint={tr("Minúsculas, números y guiones (ej. redactor-1).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
         <Input
           value={role.id}
