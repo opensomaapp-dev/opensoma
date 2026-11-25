@@ -180,7 +180,7 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
             <li key={id} className={cn("flex flex-col gap-2 rounded border border-line bg-surface p-3", off && "border-dashed opacity-60")}>
               <div className="flex items-end gap-3">
                 {/* La persona del agente, como se ve en la oficina */}
-                <span className="flex h-[76px] w-14 shrink-0 items-end justify-center overflow-hidden rounded bg-gradient-to-b from-panel to-surface-hover">
+                <span className="flex h-[76px] w-14 shrink-0 items-end justify-center overflow-hidden">
                   <AgentFigure role={id} index={Math.max(0, data.order.indexOf(id))} saved={looks[id]} height={72} />
                 </span>
                 <div className="min-w-0 flex-1 pb-1">
