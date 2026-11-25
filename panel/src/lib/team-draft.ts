@@ -119,21 +119,22 @@ export function packAssigned(data: TeamEditorData, base: string, area: string): 
   return { skills: a?.skills ?? [], rules: (a?.rules ?? []).map(ruleName), templates: a?.templates ?? [] };
 }
 
-/** Cambió el agente base o la especialidad: se saca lo que le asignaba el pack antes y se marca lo del nuevo. */
-export function reassign(data: TeamEditorData, role: RoleDraft, base: string, area: string): Partial<RoleDraft> {
-  const before = packAssigned(data, role.base, role.area);
-  const after = packAssigned(data, base, area);
-  const swap = (cur: string[], old: string[], neu: string[]) => union(cur.filter((x) => !old.includes(x)), neu);
-  return {
-    base,
-    area,
-    skills: swap(role.skills, before.skills, after.skills),
-    rules: swap(role.rules, before.rules, after.rules),
-    templates: swap(role.templates, before.templates, after.templates),
-  };
+/**
+ * Lo que un agente nuevo copia del agente del pack del que parte: sus instrucciones y lo que el pack le asigna. Desde
+ * ahí son suyas (no queda atado a ese agente: no hay «agente base» ni herencias).
+ */
+export function fromPack(data: TeamEditorData, base: string, area: string): { assigned: Assigned; instructions: string } {
+  return { assigned: packAssigned(data, base, area), instructions: data.available.bases.find((b) => b.id === base)?.body ?? "" };
 }
 
-export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken: string[], mcpNames: string[], assigned?: Assigned): RoleDraft {
+export function roleFromPreset(
+  p: Preset,
+  tools: Record<ToolId, boolean>,
+  taken: string[],
+  mcpNames: string[],
+  from?: { assigned: Assigned; instructions: string },
+): RoleDraft {
+  const assigned = from?.assigned;
   let id = p.id;
   for (let i = 2; taken.includes(id); i++) id = `${p.id}-${i}`;
   const tool = p.toolPref.find((t) => tools[t]) ?? p.toolPref[0];
@@ -145,9 +146,10 @@ export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken:
     // Cursor en modo auto: elige el modelo de cada paso según el plan
     // Cursor y Kiro en modo auto: eligen el modelo de cada paso
     model: tool === "cursor" || tool === "kiro" || tool === "copilot" ? "auto" : "",
-    base: p.base,
-    prompt: "",
-    // Lo del preset más lo que el pack le asigna a su agente base
+    // Las instrucciones se copian (si no se encontró el agente del pack, queda con él como antes)
+    base: from?.instructions || !p.base ? "" : p.base,
+    prompt: from?.instructions ?? "",
+    // Lo del preset más lo que el pack le asigna a ese agente
     skills: union(p.skills, assigned?.skills ?? []),
     rules: [...(assigned?.rules ?? [])],
     templates: [...(assigned?.templates ?? [])],
@@ -201,6 +203,9 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
     .filter((id) => t.roles[id])
     .map((id) => {
       const r = t.roles[id];
+      // Un rol con agente base (formato anterior, o armado por un pack): sus instrucciones pasan a ser suyas, con lo
+      // que se le había sumado debajo. Si no se encuentra ese agente, queda como estaba
+      const baseBody = r.base ? data.available.bases.find((b) => b.id === r.base)?.body : undefined;
       return {
         key: newKey(),
         id,
@@ -208,14 +213,16 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         // tool: ollama (formato anterior) = OpenCode con un modelo local
         tool: r.tool === "ollama" ? "opencode" : r.tool,
         model: r.tool === "ollama" ? `ollama/${r.model ?? t.ollama?.model ?? ""}`.replace(/^ollama\/ollama\//, "ollama/") : (r.model ?? ""),
-        base: r.base ?? "",
-        prompt: r.prompt ?? "",
+        base: baseBody === undefined ? (r.base ?? "") : "",
+        prompt: baseBody ? [baseBody, r.prompt?.trim()].filter(Boolean).join("\n\n") : (r.prompt ?? ""),
         // Un rol que todavía «hereda» (formato anterior, o armado por un pack o con IA): lo del pack queda marcado
         ...(() => {
           const own = { skills: r.skills ?? [], rules: (r.rules ?? []).map(ruleName), templates: r.templates ?? [] };
           if (r.inherit === false || !r.base) return own;
           const p = packAssigned(data, r.base, r.area ?? "");
-          return { skills: union(p.skills, own.skills), rules: union(p.rules, own.rules), templates: union(p.templates, own.templates) };
+          // (y las plantillas que le llegaban por ser ese agente)
+          const viaBase = baseBody !== undefined ? (data.effective[id]?.templates ?? []) : [];
+          return { skills: union(p.skills, own.skills), rules: union(p.rules, own.rules), templates: union(union(p.templates, own.templates), viaBase) };
         })(),
         replicas: r.replicas ?? 1,
         access: r.access ?? "read-only",

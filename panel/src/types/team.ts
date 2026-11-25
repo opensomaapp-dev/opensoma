@@ -91,6 +91,8 @@ export type TeamEditorData = {
     bases: {
       id: string;
       description: string;
+      /** Sus instrucciones (sin el encabezado): un agente que parte de este se las copia. */
+      body: string;
       /** Lo que el pack le asigna (skills, rules y plantillas): se le marca al elegirlo. */
       binding: { pack: string | null; skills: string[]; rules: string[]; templates?: string[] } | null;
       /** Lo mismo para un rol de cada especialidad (backend, frontend…). */

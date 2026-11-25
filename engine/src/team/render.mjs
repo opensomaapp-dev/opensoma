@@ -92,7 +92,9 @@ export function renderRoleInstructions(team, role, ctx) {
     lines.push(teamBase(ctx.baseBody), "");
   }
   if (role.prompt) {
-    lines.push("## Instrucciones del rol", "", role.prompt, "");
+    // Las instrucciones completas de un agente (copiadas de un pack) ya traen su título: van tal cual
+    if (/^#\s/.test(role.prompt.trimStart())) lines.push(role.prompt.trim(), "");
+    else lines.push("## Instrucciones del rol", "", role.prompt, "");
   }
 
   if (ctx.skills.length) {

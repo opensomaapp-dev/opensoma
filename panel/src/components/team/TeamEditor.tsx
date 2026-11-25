@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -47,8 +47,7 @@ import {
   draftToYaml,
   duplicateRole,
   newKey,
-  packAssigned,
-  reassign,
+  fromPack,
   roleFromPreset,
 } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
@@ -332,7 +331,7 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
                 onAdd={(presetId) => {
                   const p = presetId === "custom" ? customPreset(stage) : (availablePresets(data).find((x) => presetKey(x) === presetId) ?? customPreset(stage));
                   const taken = draft.roles.map((r) => r.id);
-                  const role: RoleDraft = roleFromPreset(p, data.available.tools, taken, mcpNames, packAssigned(data, p.base, p.area ?? ""));
+                  const role: RoleDraft = roleFromPreset(p, data.available.tools, taken, mcpNames, fromPack(data, p.base, p.area ?? ""));
                   update((d) => ({ ...d, roles: [...d.roles, role] }));
                   setEditing(role.key);
                 }}
@@ -647,8 +646,6 @@ function RoleCard({
   onDuplicate: () => void;
   isDev: boolean;
 }) {
-  const base = data.available.bases.find((b) => b.id === role.base);
-  const pack = (role.area ? base?.byArea[role.area] : base?.binding)?.pack ?? null;
   const skills = new Set(role.skills);
   const rules = new Set(role.rules);
   const installed = data.available.tools[role.tool];
@@ -781,11 +778,10 @@ function RoleCard({
 
       {/* Abajo: sus skills y reglas (abre la ficha) y las acciones, en fila */}
       <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
-        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-wrap gap-x-2 text-left text-[11px] text-ink-muted" title={role.base ? `Agente base: ${role.base}` : tr("Sin agente base")}>
+        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-wrap gap-x-2 text-left text-[11px] text-ink-muted" title={tr("Editar")}>
           <span>
             {tr("{n, plural, one {# skill} other {# skills}}", { n: skills.size })} · {tr("{n, plural, one {# regla} other {# reglas}}", { n: rules.size })}
           </span>
-          {pack ? <span className="text-accent-text">{tr("pack")} {pack}</span> : null}
         </button>
         <Button variant="ghost" size="icon-xs" onClick={() => onMove(-1)} disabled={first} aria-label={tr("Subir")} title={tr("Subir")}>
           <ArrowUp aria-hidden />
@@ -819,7 +815,6 @@ export function RoleFields({
   data,
   onChange,
   stageField = true,
-  beforePrompt,
 }: {
   role: RoleDraft;
   draft: TeamDraft;
@@ -827,8 +822,6 @@ export function RoleFields({
   onChange: (patch: Partial<RoleDraft>) => void;
   /** Mostrar la etapa (Nuevo agente la elige aparte, con de qué agente parte). */
   stageField?: boolean;
-  /** Lo que va antes de las instrucciones propias (la ventana de un agente muestra ahí las de su agente base). */
-  beforePrompt?: ReactNode;
 }) {
   const dev = isDev(draft, role);
   const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && !isDev(draft, r));
@@ -874,12 +867,12 @@ export function RoleFields({
 
       <Field
         label={tr("Especialidad (opcional)")}
-        hint={tr("Por ejemplo legal, diseño, ventas, backend… Al cambiarla se le marcan las skills, reglas y plantillas que el pack da a esa especialidad.")}
+        hint={tr("Por ejemplo legal, diseño, ventas, backend…")}
       >
         <Input
           list="team-areas"
           value={role.area}
-          onChange={(e) => onChange(reassign(data, role, role.base, e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")))}
+          onChange={(e) => onChange({ area: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
           placeholder={tr("sin especialidad")}
         />
         <datalist id="team-areas">
@@ -974,22 +967,6 @@ export function RoleFields({
             {!role.fallback.length ? <span className="text-meta text-warn">{tr("Sin respaldo: si se agota, espera a que se renueve.")}</span> : null}
           </div>
         ) : null}
-      </Field>
-
-      <Field label={tr("Agente base del framework")} hint={tr("Su forma de trabajar. Al elegirlo se le marcan las skills, reglas y plantillas que el pack le asigna.")}>
-        <select
-          className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-          value={role.base}
-          onChange={(e) => onChange(reassign(data, role, e.target.value, role.area))}
-        >
-          <option value="">{tr("Ninguno (solo mis instrucciones)")}</option>
-          {data.available.bases.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.id}
-              {b.binding?.pack ? " " + tr("· pack {pack}", { pack: b.binding.pack }) : ""}
-            </option>
-          ))}
-        </select>
       </Field>
 
       <ChipMultiSelect
@@ -1089,10 +1066,8 @@ export function RoleFields({
         </Field>
       ) : null}
 
-      {beforePrompt}
-
-      <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: respetá siempre el formato de la empresa.")}>
-        <Textarea rows={5} value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
+      <Field label={tr("Instrucciones")} hint={tr("Qué hace este agente y cómo trabaja: sus pasos, lo que entrega y lo que no hace.")}>
+        <Textarea rows={16} className="font-mono text-meta" value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
       </Field>
 
       {data.effective[role.id]?.missing.length ? (

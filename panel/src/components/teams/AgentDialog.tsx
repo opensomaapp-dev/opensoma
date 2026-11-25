@@ -1,18 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Save, Shirt, UserCog, UserPlus } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Save, Shirt, UserCog, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RoleFields } from "@/components/team/TeamEditor";
 import { LookButtons, LookFields, Preview, randomLook } from "@/components/office/LookEditor";
-import { TeamSaveError, getBaseAgent, saveBaseAgent, saveTeam } from "@/lib/api/team";
-import { Textarea } from "@/components/ui/textarea";
+import { TeamSaveError, saveTeam } from "@/lib/api/team";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { loadLightPack, resolveLook, type LightArt, type Look } from "@/lib/office/people";
-import { STAGE_LABEL, type RoleDraft, type TeamDraft, customPreset, draftFromEditor, draftToYaml, packAssigned, roleFromPreset } from "@/lib/team-draft";
+import { STAGE_LABEL, type RoleDraft, type TeamDraft, customPreset, draftFromEditor, draftToYaml, fromPack, roleFromPreset } from "@/lib/team-draft";
 import type { RolePreset, Stage, TeamEditorData } from "@/types/team";
 import { tr } from "@/i18n/text";
 
@@ -43,7 +41,7 @@ const presetKey = (p: RolePreset) => `${p.base}#${p.id}`;
 function newRole(data: TeamEditorData, draft: TeamDraft, stage: Stage, preset: string, key: string): RoleDraft {
   const p = data.available.bases.flatMap((b) => b.presets ?? []).find((x) => presetKey(x) === preset) ?? customPreset(stage);
   const others = draft.roles.filter((r) => r.key !== key);
-  const role = roleFromPreset({ ...p, stage }, data.available.tools, others.map((r) => r.id), draft.mcp.map((m) => m.name).filter(Boolean), packAssigned(data, p.base, p.area ?? ""));
+  const role = roleFromPreset({ ...p, stage }, data.available.tools, others.map((r) => r.id), draft.mcp.map((m) => m.name).filter(Boolean), fromPack(data, p.base, p.area ?? ""));
   return { ...role, key };
 }
 
@@ -67,11 +65,6 @@ function AgentForm({ data, roleId, onClose, onSaved }: { data: TeamEditorData; r
   // El aspecto que se va eligiendo: undefined = no se tocó; null = volver al que le toca
   const [look, setLook] = useState<Partial<Look> | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
-  // Las instrucciones del agente base: lo que hace de verdad (vienen de su pack); lo editado, por agente base
-  const qc = useQueryClient();
-  const baseId = role?.base ?? "";
-  const baseDoc = useQuery({ queryKey: ["base-agent", baseId], queryFn: () => getBaseAgent(baseId), enabled: !!baseId, staleTime: 30_000 });
-  const [baseEdit, setBaseEdit] = useState<{ base: string; text: string } | null>(null);
   useEffect(() => {
     let alive = true;
     void loadLightPack().then((p) => alive && setPack(p));
@@ -97,19 +90,12 @@ function AgentForm({ data, roleId, onClose, onSaved }: { data: TeamEditorData; r
     setPreset(from);
     setDraft((d) => (d ? { ...d, roles: d.roles.map((r) => (r.key === key ? newRole(data, d, stage, from, key!) : r)) } : d));
   };
-  const baseText = baseEdit?.base === role.base ? baseEdit.text : (baseDoc.data?.body ?? "");
-  const baseChanged = !!baseDoc.data?.editable && baseEdit?.base === role.base && baseEdit.text.trim() !== baseDoc.data.body.trim();
-  const changed = roleChanged || look !== undefined || baseChanged;
+  const changed = roleChanged || look !== undefined;
 
   async function save() {
     if (!draft || !role) return;
     setSaving(true);
     try {
-      // Primero las del agente base (si el equipo se vuelve a armar, ya las lleva)
-      if (baseChanged) {
-        await saveBaseAgent(role.base, baseText);
-        await qc.invalidateQueries({ queryKey: ["base-agent", role.base] });
-      }
       if (roleChanged) {
         // (si le cambió el nombre, lo que le devolvían o le pasaban le sigue llegando)
         const roles = renamed
@@ -184,44 +170,7 @@ function AgentForm({ data, roleId, onClose, onSaved }: { data: TeamEditorData; r
               <p className="text-meta text-ink-faint sm:col-span-2">{STAGE_LABEL[role.stage].hint} {tr("Cambiar la etapa o de qué agente parte vuelve a armarlo.")}</p>
             </div>
           ) : null}
-          <RoleFields
-            role={role}
-            draft={draft}
-            data={data}
-            onChange={patchRole}
-            stageField={!creating}
-            beforePrompt={
-              role.base ? (
-                <div className="flex flex-col gap-1.5">
-                  <span className="flex items-center gap-1.5 text-ui font-semibold text-ink">
-                    <BookOpen size={15} className="text-accent" aria-hidden /> {tr("Instrucciones del agente base · {base}", { base: role.base })}
-                  </span>
-                  {baseDoc.isLoading ? (
-                    <p className="text-meta text-ink-faint">{tr("Cargando…")}</p>
-                  ) : baseDoc.error ? (
-                    <p className="text-meta text-danger">{baseDoc.error instanceof Error ? baseDoc.error.message : String(baseDoc.error)}</p>
-                  ) : (
-                    <>
-                      <Textarea
-                        rows={14}
-                        className="font-mono text-meta"
-                        value={baseText}
-                        readOnly={!baseDoc.data?.editable}
-                        onChange={(e) => setBaseEdit({ base: role.base, text: e.target.value })}
-                      />
-                      <p className="text-meta text-ink-faint">
-                        {!baseDoc.data?.editable
-                          ? tr("Es un agente de opensoma: se puede leer, no cambiar. Lo tuyo va en las instrucciones propias, abajo.")
-                          : baseDoc.data.pack
-                            ? tr("Vienen del pack {pack}. Si las cambiás, cambian para todos los agentes que usan {base}, también en otros equipos.", { pack: baseDoc.data.pack, base: role.base })
-                            : tr("Si las cambiás, cambian para todos los agentes que usan {base}.", { base: role.base })}
-                      </p>
-                    </>
-                  )}
-                </div>
-              ) : null
-            }
-          />
+          <RoleFields role={role} draft={draft} data={data} onChange={patchRole} stageField={!creating} />
         </section>
       </div>
       <DialogFooter className="m-0 flex items-center gap-2 border-t border-line px-5 py-3">

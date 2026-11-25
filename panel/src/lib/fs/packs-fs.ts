@@ -1216,7 +1216,7 @@ async function mergePackOpencodeIntoProject(
  * Los agentes del equipo (team.yaml → team-*.md) llevan las skills/rules adentro:
  * al instalar un pack se regeneran, igual que con `installPackArchive` del motor.
  */
-export function refreshTeamAgents() {
+function refreshTeamAgents() {
   const frameworkPack = path.resolve(process.cwd(), "..", "engine", "pack");
   // Aparte y sin esperar: instalar el pack no depende de esto y armar el equipo puede tardar
   rebuildTeamIfPresentAsync(getProjectRoot(), existsSync(frameworkPack) ? frameworkPack : null)

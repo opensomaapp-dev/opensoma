@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stringify as toYaml, parse as parseYaml } from "yaml";
 import { ApiError } from "@/lib/api/client";
-import { agentFile, getProjectRoot, refreshTeamAgents, resolvePackName, syncPackFileToLibrary, writeTextFile } from "@/lib/fs/packs-fs";
+import { getProjectRoot } from "@/lib/fs/packs-fs";
 import { TOOLS as ENGINE_TOOLS, TeamSpecError, normalizeTeam } from "@opensoma/team/spec.mjs";
 import { ensureGitignore, listPackTeams, projectContext } from "@opensoma/team/build.mjs";
 import { buildTeamAsync } from "@/lib/fs/team-build";
@@ -158,7 +158,9 @@ export async function readTeamEditor(): Promise<TeamEditorData> {
     const id = f.replace(/\.md$/, "");
     const md = fs.readFileSync(agentFile.get(f)!, "utf8");
     const byArea = Object.fromEntries(areas.map((a) => [a, ctx.binding(id, a)]));
-    return { id, description: firstParagraph(md), binding: ctx.binding(id), byArea, presets: agentPresets(id, md) };
+    // (sus instrucciones: un agente nuevo que parte de este se las copia; son suyas desde ahí)
+    const body = md.replace(FRONT, "").trim();
+    return { id, description: firstParagraph(md), body, binding: ctx.binding(id), byArea, presets: agentPresets(id, md) };
   });
 
   // Secretos referenciados por las herramientas: solo si están o no (nunca el valor)
@@ -304,67 +306,5 @@ function asApiError(err: unknown) {
   return new ApiError(err instanceof Error ? err.message : String(err), 400);
 }
 
-/**
- * Las instrucciones de un agente base, como las usa este equipo: de la carpeta de su pack en la biblioteca, de la
- * biblioteca común o del framework (en ese orden, como el editor). Solo el cuerpo: el encabezado (`---`) queda como está.
- */
-export type BaseAgentDoc = { id: string; body: string; source: "pack" | "library" | "framework"; pack: string | null; editable: boolean };
-
+/** El encabezado `---` de un agente de un pack (lo que no son sus instrucciones). */
 const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
-
-function findBaseAgent(id: string): { file: string; source: BaseAgentDoc["source"]; pack: string | null } {
-  if (!/^[a-z0-9][a-z0-9_-]*$/i.test(id)) throw new ApiError(tr("Agente inválido"), 400);
-  const root = getProjectRoot();
-  let raw: TeamYaml | null = null;
-  try {
-    raw = parseYaml(fs.readFileSync(teamPath(), "utf8")) as TeamYaml;
-  } catch {
-    raw = null;
-  }
-  const ctx = projectContext(root, frameworkPackRoot(), { packs: Array.isArray(raw?.packs) ? raw.packs : null });
-  for (const p of ctx.packs as string[]) {
-    const file = path.join(packLibraryDir(root, p), "agents", `${id}.md`);
-    if (fs.existsSync(file)) return { file, source: "pack", pack: p };
-  }
-  const lib = path.join(libraryDir(root), "agents", `${id}.md`);
-  if (fs.existsSync(lib)) return { file: lib, source: "library", pack: null };
-  const fw = path.join(packContentDir(frameworkPackRoot()), "agents", `${id}.md`);
-  if (fs.existsSync(fw)) return { file: fw, source: "framework", pack: null };
-  throw new ApiError(tr("No se encontró el agente base {id}", { id }), 404);
-}
-
-export function readBaseAgent(id: string): BaseAgentDoc {
-  const { file, source, pack } = findBaseAgent(id);
-  const md = fs.readFileSync(file, "utf8");
-  // (los del framework son de opensoma: se leen, no se cambian)
-  return { id, body: md.replace(FRONT, "").replace(/^\s+/, ""), source, pack, editable: source !== "framework" };
-}
-
-/** Guarda el cuerpo nuevo (con el encabezado de antes). Si es de un pack, en el pack y en su copia del proyecto. */
-export async function saveBaseAgent(id: string, body: string): Promise<BaseAgentDoc> {
-  const { file, source, pack } = findBaseAgent(id);
-  if (source === "framework") throw new ApiError(tr("Los agentes de opensoma no se editan: sumá lo tuyo en las instrucciones propias del rol"), 400);
-  const md = fs.readFileSync(file, "utf8");
-  const head = md.match(FRONT)?.[0] ?? "";
-  // (el encabezado, una línea en blanco y el cuerpo)
-  const top = head ? `${head.trimEnd()}\n\n` : "";
-  const content = `${top}${body.trim()}\n`;
-  let inPack = false;
-  if (pack) {
-    // El pack de la biblioteca de packs (si está): así lo ven también los otros proyectos que lo instalen
-    try {
-      const name = await resolvePackName(pack);
-      if (fs.existsSync(agentFile(name, id))) {
-        await writeTextFile(agentFile(name, id), content);
-        inPack = await syncPackFileToLibrary(name, "agent", id, content);
-      }
-    } catch {
-      inPack = false;
-    }
-  }
-  if (!inPack) {
-    await writeTextFile(file, content);
-    refreshTeamAgents();
-  }
-  return readBaseAgent(id);
-}
