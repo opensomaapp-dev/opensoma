@@ -9,7 +9,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
 import { ImportPackDialog } from "@/components/packs/ImportPackDialog";
-import { ToolBadge } from "@/components/runs/run-parts";
+import { ToolIcon } from "@/components/runs/ToolIcon";
+import { ModelPicker } from "@/components/team/ModelPicker";
+import { ToolOptions } from "@/components/team/TeamEditor";
+import { TOOL_NAMES } from "@/lib/tools";
 import { AgentFigure } from "@/components/office/LookEditor";
 import { AgentDialog, NEW_AGENT } from "@/components/teams/AgentDialog";
 import { NewTeamDialog } from "@/components/teams/NewTeamDialog";
@@ -18,10 +21,10 @@ import { ExportTeamButton } from "@/components/team/TeamShare";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { type InstalledTeam, type PackTeam, listInstalledTeams, teamAction } from "@/lib/api/teams";
-import { getTeam, saveTeam } from "@/lib/api/team";
+import { TeamSaveError, getTeam, saveTeam } from "@/lib/api/team";
 import { STAGE_LABEL, draftFromEditor, draftToYaml } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
-import type { TeamEditorData } from "@/types/team";
+import type { TeamEditorData, ToolId } from "@/types/team";
 import { useCada } from "@/lib/live/live";
 import { tr } from "@/i18n/text";
 
@@ -151,6 +154,24 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
       setBusy(null);
     }
   };
+  // Cambiar la herramienta o el modelo desde la tarjeta: lo mismo que cambiarlo en su ventana y guardar
+  const quick = async (id: string, patch: { tool?: ToolId; model?: string }) => {
+    const draft = draftFromEditor(data, data.projectName);
+    if (!draft) return;
+    const now = draft.roles.find((x) => x.id === id);
+    if (!now || ((patch.tool ?? now.tool) === now.tool && (patch.model ?? now.model) === now.model)) return;
+    setBusy(id);
+    try {
+      const res = await saveTeam(draftToYaml({ ...draft, roles: draft.roles.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+      toast.success(patch.tool ? tr("{id} ahora corre en {tool}", { id, tool: TOOL_NAMES[patch.tool] ?? patch.tool }) : tr("{id}: modelo cambiado", { id }));
+      if (res.conflicts.length) toast.warning(tr("{length} archivo(s) de agentes no se tocaron porque los editaste a mano", { length: res.conflicts.length }));
+      onChange();
+    } catch (err) {
+      toast.error(err instanceof TeamSaveError && err.problems.length ? err.problems.join(" · ") : err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <section className="rounded-container border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -196,9 +217,31 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
               <p className="line-clamp-3 text-meta text-ink-muted" title={r.description}>
                 {r.description || <span className="text-ink-faint">{tr("Sin descripción")}</span>}
               </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <ToolBadge tool={r.tool} />
-                {r.model ? <span className="truncate font-mono text-[11px] text-ink-muted" title={r.model}>{r.model}</span> : null}
+              {/* La herramienta y el modelo se cambian acá mismo, sin abrir la ventana del agente (se guarda al elegir) */}
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
+                <label htmlFor={`card-tool-${id}`} className="flex items-center gap-1.5 text-meta text-ink-muted">
+                  <ToolIcon tool={r.tool} size={14} /> {tr("Corre en")}
+                </label>
+                <select
+                  id={`card-tool-${id}`}
+                  value={r.tool}
+                  disabled={busy !== null || working}
+                  title={working ? tr("Hay sesiones trabajando: esperá a que terminen") : tr("Cambiar la herramienta de este agente")}
+                  onChange={(e) => {
+                    const tool = e.target.value as ToolId;
+                    // (cada herramienta tiene sus modelos: el modelo vuelve al de esa herramienta)
+                    void quick(id, { tool, model: tool === "cursor" || tool === "kiro" || tool === "copilot" ? "auto" : "" });
+                  }}
+                  className="h-7 min-w-0 rounded border border-line-strong bg-surface px-1.5 text-meta font-medium text-ink disabled:opacity-60"
+                >
+                  <ToolOptions data={data} current={r.tool} />
+                </select>
+                <label htmlFor={`card-model-${id}`} className="text-meta text-ink-muted">
+                  {tr("Modelo")}
+                </label>
+                <div className={cn(busy !== null || working ? "pointer-events-none opacity-60" : "")}>
+                  <ModelPicker id={`card-model-${id}`} tool={r.tool} value={r.model ?? ""} onChange={(model) => void quick(id, { model })} ollamaUrl={data.team?.ollama?.url ?? ""} compact />
+                </div>
               </div>
               <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
                 <Button size="sm" variant="ghost" onClick={() => setEditing(id)} title={tr("Cambiar cómo se ve y todo lo que hace")}>

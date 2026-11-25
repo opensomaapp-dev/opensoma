@@ -74,7 +74,8 @@ function verifiedChoices(data: TeamEditorData, current?: ToolId): ToolId[] {
   return [...TOOLS, ...tested].filter((t) => data.available.tools[t] || t === current);
 }
 
-function ToolOptions({ data, current }: { data: TeamEditorData; current: ToolId }) {
+/** Las herramientas para elegir en un combo (las probadas y, aparte, las experimentales). */
+export function ToolOptions({ data, current }: { data: TeamEditorData; current: ToolId }) {
   const extra = experimentalChoices(data, current);
   return (
     <>
