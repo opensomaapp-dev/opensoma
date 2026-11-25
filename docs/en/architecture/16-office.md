@@ -229,7 +229,7 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   animations (the 9 that `frameOf` picks and those of the kitchen, the meeting room and the filing cabinet, which
   `draw.ts` picks), painted with **marker colours** (one per zone). `personSheet`
   builds the sheet for each look —the body, with the hair on top— and `recolor` swaps each marker for the chosen
-  colour keeping shadow and highlight. That way no colour combination has to be drawn: 24 bodies and 7 hairstyles are
+  colour keeping shadow and highlight. That way no colour combination has to be drawn: 24 bodies and 5 hairstyles (short, shaved, long, ponytail and mane) are
   enough for any colour.
 - **The default look** comes from the role's name and its place in the team (`defaultLook`): always the same, and two
   neighbours do not end up identical. **Vestir al equipo** (Dress the team, `LookEditor.tsx`) changes it: it is saved

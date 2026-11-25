@@ -69,7 +69,7 @@ async function personas() {
   // (`personas.json` lo escribe persona.py al terminar: sin él, lo de siempre, para probar con lo que ya salió)
   const datos = existsSync(file)
     ? JSON.parse(readFileSync(file, "utf8"))
-    : { celda: [96, 128], filas: [1, 2, 3, 4, 5, 6, 7, 8, 9], cuerpos: ["a", "b"], arribas: ["remera", "camisa", "saco", "buzo"], abajos: ["pantalon", "short", "pollera"], pelos: ["corto", "rapado", "largo", "colita", "rodete", "rulos", "melena"], marcadores: { piel: [0.85, 0.25, 0.85], pelo: [0.25, 0.8, 0.25], arriba: [0.9, 0.25, 0.25], abajo: [0.25, 0.35, 0.9], calzado: [0.85, 0.8, 0.2] } };
+    : { celda: [96, 128], filas: [1, 2, 3, 4, 5, 6, 7, 8, 9], cuerpos: ["a", "b"], arribas: ["remera", "camisa", "saco", "buzo"], abajos: ["pantalon", "short", "pollera"], pelos: ["corto", "rapado", "largo", "colita", "melena"], marcadores: { piel: [0.85, 0.25, 0.85], pelo: [0.25, 0.8, 0.25], arriba: [0.9, 0.25, 0.25], abajo: [0.25, 0.35, 0.9], calzado: [0.85, 0.8, 0.2] } };
   const [cw, ch] = datos.celda;
   const hojas = [];
   const nombres = [];

@@ -83,7 +83,8 @@ CUERPOS = {
 }
 ARRIBAS = ("remera", "camisa", "saco", "buzo")
 ABAJOS = ("pantalon", "short", "pollera")
-PELOS = ("corto", "rapado", "largo", "colita", "rodete", "rulos", "melena")
+# (sin rodete ni rulos: se veían mal y se sacaron)
+PELOS = ("corto", "rapado", "largo", "colita", "melena")
 
 g = math.radians
 
@@ -220,11 +221,6 @@ class Persona:
         if pelo == "rapado":
             mas("pelo", (0.49, 0.49, 0.36), (0, 0.035, 0.10), PELO, h)
             return
-        if pelo == "rulos":
-            mas("pelo", (0.70, 0.66, 0.58), (0, 0.07, 0.13), PELO, h)
-            for x, y, z in ((-0.26, 0.0, 0.26), (0.26, 0.0, 0.26), (0.0, -0.10, 0.36), (0.0, 0.26, 0.30)):
-                mas("rulo", (0.26, 0.26, 0.24), (x, y, z), PELO, h)
-            return
         # El casco de todos los demás: cubre arriba y atrás, con el flequillo al costado
         mas("pelo", (0.52, 0.52, 0.40), (0, 0.04, 0.11), PELO, h)
         mas("pelo_atras", (0.50, 0.36, 0.44), (0, 0.09, 0.0), PELO, h)
@@ -240,8 +236,6 @@ class Persona:
             cola = R.esfera("cola", (0.16, 0.18, 0.46), (0, 0.34, -0.10), PELO, h, contorno=0)
             cola.rotation_euler = (g(-18), 0, 0)
             self.pelo.append(cola)
-        elif pelo == "rodete":
-            mas("rodete", (0.24, 0.24, 0.22), (0, 0.10, 0.36), PELO, h)
         elif pelo == "melena":
             mas("melena", (0.60, 0.50, 0.46), (0, 0.10, -0.06), PELO, h)
 

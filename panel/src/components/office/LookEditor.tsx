@@ -32,8 +32,6 @@ const NAMES: Record<string, () => string> = {
   rapado: () => tr("Rapado"),
   largo: () => tr("Largo"),
   colita: () => tr("Colita"),
-  rodete: () => tr("Rodete"),
-  rulos: () => tr("Rulos"),
   melena: () => tr("Melena"),
 };
 const nameOf = (id: string) => NAMES[id]?.() ?? id;

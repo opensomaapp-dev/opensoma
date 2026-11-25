@@ -227,7 +227,7 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   archivador, que elige `draw.ts`), pintadas con **colores marcadores**
   (uno por zona). `personSheet` arma la hoja de cada aspecto —el cuerpo, con el pelo encima— y `recolor` cambia cada
   marcador por el color elegido conservando la sombra y el brillo. Así no hay que dibujar cada combinación de colores:
-  24 cuerpos y 7 peinados alcanzan para cualquier color.
+  24 cuerpos y 5 peinados (corto, rapado, largo, colita y melena) alcanzan para cualquier color.
 - **El aspecto por defecto** sale del nombre del rol y de su lugar en el equipo (`defaultLook`): siempre el mismo, y
   dos vecinos no quedan iguales. **Vestir al equipo** (`LookEditor.tsx`) lo cambia: se guarda por rol en el proyecto
   (`.opensoma/oficina/aspectos.json`, `engine/src/lib/office-looks.mjs`, `/api/office/looks`), así vale para todas
