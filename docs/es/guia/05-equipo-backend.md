@@ -9,8 +9,8 @@ equipos armados** que reparten el trabajo según lo que cuesta cada herramienta:
 - **`backend-java-local`** (opcional): DevOps y documentador trabajan con **modelos locales** (Ollama). Solo si
   tenés una PC que los corra bien (documento 4).
 
-Las variantes se suman desde **Equipos → Equipos de tus packs → Instalar** y se eligen al crear la sesión (o se
-dejan como el equipo por defecto).
+Las variantes quedan instaladas al importar (las ves en **Equipos → Equipos instalados**) y se eligen al crear la sesión (o se
+dejan como el equipo por defecto con **Usar por defecto**).
 
 ## 5.1 Cómo trabaja el equipo
 
@@ -171,9 +171,9 @@ agentes usan para no empezar de cero: leen la plantilla, reemplazan cada placeho
 | `pom.xml`, `application.yml`, `Application.java` | la skill `backend-java-scaffold` (arquitecto y dev, al crear el servicio) |
 | `Dockerfile`, `Dockerfile.native`, `docker-compose.yml` | DevOps (la nativa, solo con `service.optimization: native`) |
 
-En el panel, sección **Plantillas**: ver, crear, editar y borrar. Cada plantilla se asigna a **skills** (todo rol con
-esa skill la recibe) o a **agentes base** (ej. todos los DevOps); y a un rol puntual, desde **Equipo → Armar equipo**
-(ficha del rol → Plantillas adicionales). Al guardar, los agentes se regeneran solos. Viven en
+En **Equipos**, el bloque **Plantillas**: verlas, crear una, editarla y borrarla. Cada tarjeta dice qué agentes la
+usan; al abrirla marcás quién la usa (también se marca en la ventana de cada agente, en **Plantillas**). Al guardar,
+los agentes se regeneran solos. Viven en
 `.opensoma/library/templates/` y viajan cuando exportás el equipo.
 
 Los parámetros del scaffold van en `project.yaml`:

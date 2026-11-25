@@ -55,22 +55,21 @@ arquitecto los aplica) y **Guardar como pack**.
 **Instalar** (o **Instalar los N equipos** si propuso varios) los suma como equipos más: los que ya tenías siguen
 igual. En cada sesión elegís con qué equipo trabajar.
 
-Lo que armó la IA queda además como un **pack** del proyecto, con el nombre del equipo: lo ves en **Proyecto →
-Packs** (también desde **Ver el pack** en la propuesta instalada). Ahí abrís y cambiás las instrucciones de cada
-agente, sus skills y sus reglas, o sumás nuevas; lo que guardás le llega al equipo instalado. Y lo exportás a `.zip`
-como cualquier pack.
+El equipo que armó la IA lo ves y lo editás en **Equipos** (también desde **Ver el equipo** en la propuesta
+instalada): ahí abrís y cambiás las instrucciones de cada agente, sus skills, sus reglas y sus plantillas, o sumás
+nuevas. Y lo exportás como archivo con **Exportar**, para llevarlo a otro proyecto.
 
 Si instalaste un equipo antes de que se instalaran como pack, abrí su propuesta en **Armar con IA** (Propuestas
-anteriores) y tocá **Pasar a pack**: el mismo equipo, con el mismo nombre, queda atado a su pack y aparece en Packs.
+anteriores) y tocá **Pasar a pack**: el mismo equipo, con el mismo nombre, queda guardado también como archivo exportable.
 
 ## 5. Guardar como pack (para usarlo en otro proyecto)
 
-**Guardar como pack** → nombre y versión. Queda en la carpeta `.opensoma/packs/` del proyecto (lo ves en **Equipos**)
-con su `.zip` al lado. Ese `.zip` se instala en cualquier otro proyecto como cualquier pack:
+**Guardar como pack** → nombre y versión. Queda en la carpeta `.opensoma/packs/` del proyecto,
+con su `.zip` al lado. Ese `.zip` se importa en cualquier otro proyecto:
 
 1. En el otro proyecto: **Equipos → Importar equipo**.
-2. Si ese proyecto no tenía equipo, el del pack queda como el suyo. Si ya tenía, agregalo en **Equipos** (equipos
-   listos de los packs).
+2. Queda instalado solo. Si ese proyecto no tenía equipo, queda por defecto; si ya tenía, lo ves en **Equipos
+   instalados** y lo ponés con **Usar por defecto**.
 
 El pack trae todo lo que necesita (también las skills de tu proyecto que el equipo reutiliza) y no se mezcla con
 otros packs.

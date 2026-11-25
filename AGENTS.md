@@ -56,6 +56,7 @@ Las rutas del motor son desde `engine/`.
 | Idiomas de la app (castellano e inglés) | Panel: `panel/src/i18n/`, `panel/messages/`; opensoma por fuera del panel: `desktop/lib/i18n.cjs`, `desktop/ui/i18n.js`, `desktop/ui/locales/en.json` |
 | La **Oficina** (el equipo como juego) | El juego en `panel/src/lib/office/` (sin React; está solo en el panel, no en el celular), sus pantallas en `panel/src/components/office/`, [doc 16](docs/es/arquitectura/16-oficina.md) |
 | Pantallas | `panel/src/components/<área>/`, rutas en `panel/src/app/(app)/`, APIs en `panel/src/app/api/` |
+| **Equipos** (los equipos instalados y cuál es el por defecto, crear o importar uno, sus agentes y lo que saben: skills, reglas, plantillas e integraciones, con qué agentes usan cada cosa) | `panel/src/components/teams/` (`TeamsPage.tsx`, `AgentDialog.tsx`, `NewTeamDialog.tsx`, `TeamKnowledge.tsx`, `TeamItemDialog.tsx`, `TeamIntegrations.tsx`), `panel/src/lib/team-draft.ts`, `panel/src/lib/fs/team-fs.ts` y `teams-fs.ts`, `/api/team`, `/api/team/library`, `/api/teams`; el orden del trabajo y los límites, en `panel/src/components/team/TeamEditor.tsx` (**Editar equipo**) |
 | Servidor del panel (lee el proyecto) | `panel/src/lib/fs/*-fs.ts` (importa el motor con `@opensoma/*` → `engine/src/*`) |
 | opensoma: proceso principal / IPC | `desktop/main.cjs`, `desktop/preload.cjs`, `desktop/lib/` |
 | El celular y el puente | `mobile/app/src/`, `desktop/lib/mobile.cjs` (listas cerradas `allowed()` y `allowedRemote()`), `mobile/bridge/src/`; el cifrado de punta a punta en `desktop/lib/e2e.cjs` y `mobile/app/src/lib/e2e.ts` (el mismo formato) |
@@ -129,6 +130,13 @@ cd mobile/bridge && npm test         # el puente (levanta el simulador de Cloudf
   (el tablero del proyecto), **ítem** (cada tarea de ese tablero), **sprint**, **cerrar el sprint** y **retro**;
   nunca «frente» ni «integrar los frentes». En el código siguen `fronts`, `integrate` y `withProgram` (y «frente» en
   comentarios viejos): no se renombran. Con una sola PC nada de esto aparece.
+- **Un equipo es una sola cosa: sus agentes y lo que saben.** En la interfaz y en la documentación de usuario no se
+  dice «pack» ni hay pantallas de packs o de plantillas: todo está en **Equipos** (los equipos instalados y cuál es el
+  por defecto; sus agentes; sus skills, reglas, plantillas e integraciones, cada cosa con qué agentes la usan). Se
+  importa y se exporta un **equipo**. En el código siguen los packs (`packs-fs.ts`, `pack-*.mjs`, `.opensoma/packs/`):
+  es el formato del archivo, no se renombra. Cada agente tiene **sus propias instrucciones** y su lista de skills,
+  reglas y plantillas: en la pantalla no hay «agente base», herencias ni a quién puede preguntarle (le pregunta a
+  cualquiera del equipo y elige él). El motor sigue entendiendo `base:`, `inherit` y `consult:` de los archivos de antes.
 - **La interfaz, en castellano (la referencia) y en inglés.** Cada texto nuevo va en los dos en el mismo cambio: en
   el panel, `tr("texto en castellano")` de `panel/src/i18n/text.ts` y su línea en `panel/messages/texts/en/` (nunca en
   clases, comparaciones, comandos ni encabezados); en opensoma por fuera del panel (menú, avisos,

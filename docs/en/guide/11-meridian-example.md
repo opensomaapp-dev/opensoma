@@ -84,8 +84,9 @@ step's session: that way each team starts with what the others already did.
 | 13 | Delivery — start everything with Docker | `implementacion-docker` | [End-to-end delivery](https://app.notion.com/p/Entrega-punta-a-punta-Meridian-3ab75bb08ca78173bc14ca5d6639187a) | No |
 | 14 | Delivery — end-to-end tests | `qa-integral` | [End-to-end delivery](https://app.notion.com/p/Entrega-punta-a-punta-Meridian-3ab75bb08ca78173bc14ca5d6639187a) | No |
 
-**Install each team:** the first time you need it, **Equipos → Equipos de tus packs → Instalar**. When you launch the
-session, choose it in **Equipo** (Team).
+**Install each team:** the first time you need it, **Equipos → Importar equipo** (it gets installed by itself; if you
+had already imported it and it shows in **Equipos para sumar**, click **Sumar**). When you launch the session, choose
+it in **Equipo** (Team).
 
 > **Watch out for similar names.** H2 and H2.2, or H3 and H8, are different pages. When you paste the specification,
 > opensoma shows the page's name and warns you if another session already worked on that page: if it is already done,

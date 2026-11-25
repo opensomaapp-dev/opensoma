@@ -24,16 +24,16 @@ Solo si vas a trabajar sobre opensoma mismo: [compilar y levantar](../desarrollo
 
 Los equipos llegan en **packs** (`.zip` con agentes, skills, reglas, plantillas y equipos armados), por ejemplo
 `java-v8.4.zip` para el equipo backend (documento 5). En cada proyecto: opensoma → **Abrir carpeta…** → la carpeta
-(la primera vez te ofrece prepararla) → **Proyecto → Importar pack** (o **Equipos → Importar pack**, que es lo mismo). El equipo del pack queda instalado y compilado;
-las variantes se suman desde **Equipos → Equipos de tus packs**.
+(la primera vez te ofrece prepararla) → **Equipos → Importar equipo**. Los equipos que trae el archivo quedan instalados y compilados (los ves en
+**Equipos instalados**); si el proyecto no tenía ninguno, el primero queda por defecto.
 
 ## 2.4 Actualizar más adelante
 
 - **opensoma:** instalá el `.exe` nuevo encima. Tus proyectos y tu configuración (`C:\Users\<vos>\.opensoma`) no se
   tocan.
-- **Un pack nuevo** (ej. `java-v8.5.zip`): importalo de nuevo en el proyecto (**Proyecto → Importar pack**). Si el
-  proyecto ya tenía equipo, no se reemplaza: para tomar el del pack, **Equipos → Equipos de tus packs → Instalar** y
-  elegilo como el por defecto.
+- **Un pack nuevo** (ej. `java-v8.5.zip`): importalo de nuevo en el proyecto (**Equipos → Importar equipo**). El equipo
+  que ya tenías no se reemplaza: el del archivo queda en **Equipos instalados**; para trabajar con él, tocá **Usar por
+  defecto** en su tarjeta (o elegilo al crear la sesión).
 
 ---
 

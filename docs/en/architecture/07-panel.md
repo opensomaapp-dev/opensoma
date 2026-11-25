@@ -55,7 +55,6 @@ app/
   (app)/specs                       specifications
   (app)/memory                      Project memory: Brain, Architecture, Explore, Galaxy and Notes (see doc 06)
   (app)/code                        VS Code-like editor (Monaco + terminals + chat with an agent + comments)
-  (app)/chat                        direct chat with a tool
   (app)/observability               AI usage: KPIs, charts, calls (paged 25 at a time on the server) and file reads
                                     (how much the agents reread)
   (app)/office                      the Office: a session's team as an isometric office (see «The Office» and doc 16)
@@ -64,14 +63,14 @@ app/
   (app)/tools                       old address: redirects to /integrations (Settings → Integrations)
   (app)/phone                       old address: redirects to /mobile (Settings → Mobile, connect the phone)
   (app)/(config)/…                  Settings with tabs: settings, keys, integrations, consoles, mobile, welcome
-  (app)/(project)/…                 Project with tabs: packs, templates
+  (app)/packs, (app)/templates      older links: they lead to /teams (everything is in Teams)
   mini                              a single session's office, without menu or bar (?run=<id>): opensoma's home shows
                                     it in its little window (it goes outside (app))
   api/…                             one folder per resource (runs, team, teams, board, shared-board, audit, specs, code,
                                     observability, …)
 ```
 
-The `(config)` and `(project)` groups do not change the URL: they share a `layout.tsx` with `SectionTabs`.
+The `(config)` group does not change the URL: it shares a `layout.tsx` with `SectionTabs`.
 
 ## Menu
 

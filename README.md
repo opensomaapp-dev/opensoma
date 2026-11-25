@@ -27,7 +27,7 @@ cuenta.
 ## Cómo se trabaja
 
 1. **Abrí un proyecto** en opensoma (una carpeta, mejor con git). La primera vez lo prepara.
-2. **Armá el equipo:** importá un pack (Proyecto → Packs), armalo a mano (Equipos → Armar equipo) o **con IA**
+2. **Armá el equipo:** importá uno (Equipos → Importar equipo), armalo a mano (Equipos → Armar equipo) o **con IA**
    (Equipos → Armar con IA).
 3. **Dale una orden** (Sesiones → Nueva sesión): qué hay que hacer y, si hay, la especificación (un link de Notion, un
    archivo o un texto).

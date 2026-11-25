@@ -22,8 +22,8 @@ A session can **start from what another one did**. It works for any kind of team
 
 ### How it is done
 
-First, each team has to be **installed** in the project. The ones your packs bring are added in **Equipos → Equipos de
-tus packs → Instalar** (Teams → Teams from your packs → Install): they become one more, without changing the default
+First, each team has to be **installed** in the project. The ones you import (**Equipos → Importar equipo**,
+Teams → Import team) get installed by themselves, as one more, without changing the default
 team.
 
 In **Sesiones → Nueva sesión** (Sessions → New session):

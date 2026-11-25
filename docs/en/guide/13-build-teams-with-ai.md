@@ -57,23 +57,22 @@ dictate the changes in your own words and the architect applies them) and **Guar
 **Instalar** (or **Instalar los N equipos**, Install the N teams, if it proposed several) adds them as extra teams: the
 ones you already had stay the same. In each session you choose which team to work with.
 
-What the AI built also stays as a project **pack**, with the team's name: you see it in **Equipos** (also from
-**Ver el pack**, See the pack, in the installed proposal). There you open and change each agent's instructions, its
-skills and its rules, or add new ones; what you save reaches the installed team. And you export it to `.zip` like any
-pack.
+You see and edit the team the AI built in **Equipos** (Teams; also from **Ver el equipo**, See the team, in the
+installed proposal): there you open and change each agent's instructions, its skills, its rules and its templates, or
+add new ones. And you export it as a file with **Exportar** (Export), to take it to another project.
 
 If you installed a team before they were installed as a pack, open its proposal in **Armar con IA** (Propuestas
-anteriores, Previous proposals) and click **Pasar a pack** (Turn into a pack): the same team, with the same name, stays
-tied to its pack and appears in Packs.
+anteriores, Previous proposals) and click **Pasar a pack** (Turn into a pack): the same team, with the same name, is
+also saved as an exportable file.
 
 ## 5. Save as pack (to use it in another project)
 
-**Guardar como pack** → name and version. It stays in the project's `.opensoma/packs/` folder (you see it in **Proyecto
-→ Packs**) with its `.zip` next to it. That `.zip` is installed in any other project like any pack:
+**Guardar como pack** → name and version. It stays in the project's `.opensoma/packs/` folder,
+with its `.zip` next to it. That `.zip` is imported in any other project:
 
-1. In the other project: **Equipos → Importar equipo** (Import pack).
-2. If that project had no team, the pack's one becomes its own. If it already had one, add it in **Equipos** (Teams,
-   ready-made teams from the packs).
+1. In the other project: **Equipos → Importar equipo** (Teams → Import team).
+2. It gets installed by itself. If that project had no team, it becomes the default; if it already had one, you see
+   it in **Equipos instalados** (Installed teams) and set it with **Usar por defecto** (Use as default).
 
 The pack brings everything it needs (also your project's skills the team reuses) and does not mix with other packs.
 

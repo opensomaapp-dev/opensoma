@@ -27,8 +27,8 @@ first time, opensoma offers to prepare it: accept. It creates `.opensoma/` (boar
 `project.yaml`, `AGENTS.md` and writes the exclusions to `.git/info/exclude` (local: nothing of opensoma goes into the
 repository, and `.gitignore` is not touched).
 
-Install the backend team's pack: **Equipos → Importar equipo** (Teams → Import team) →
-`java-v8.4.zip`. The `backend-java` team is created from the pack.
+Import the backend team: **Equipos → Importar equipo** (Teams → Import team) →
+`java-v8.4.zip`. The `backend-java` team (and its variants) ends up installed.
 
 ## 6.2 Fill in the project's identity
 
@@ -258,8 +258,8 @@ Useful data:
 
 ## 6.9 Second test (optional: compare with local models)
 
-Only if you have a PC that runs local models (document 4). Switch to the `backend-java-local` team (**Equipos →
-Equipos de tus packs → Instalar**, and choose it as the default) and repeat a similar order to compare in the
+Only if you have a PC that runs local models (document 4). Switch to the `backend-java-local` team (in **Equipos →
+Equipos instalados**, **Usar por defecto** on its card) and repeat a similar order to compare in the
 spreadsheet. Then you can try other models:
 
 Change only the documenter and repeat a similar order:
