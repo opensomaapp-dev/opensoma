@@ -14,7 +14,6 @@ export default function TabsLayout() {
   return (
     <Tabs key={project?.id ?? 'abierto'} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: C.bg } }} tabBar={(props) => <TabBar {...props} badges={{ questions: pending }} />}>
       <Tabs.Screen name="index" options={{ title: 'Inicio' }} />
-      <Tabs.Screen name="chat" options={{ title: 'Chat' }} />
       <Tabs.Screen name="new" options={{ title: 'Nueva' }} />
       <Tabs.Screen name="questions" options={{ title: 'Consultas' }} />
       <Tabs.Screen name="more" options={{ title: 'Más' }} />

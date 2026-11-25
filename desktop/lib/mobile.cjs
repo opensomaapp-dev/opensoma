@@ -42,7 +42,6 @@ const ARCHITECT_ACTIONS = new Set(["changes", "retry", "install"]);
 // de un pedido, la videollamada entre las dos oficinas)
 const REQUEST_OPS = new Set(["ask", "hold", "answer", "cancel", "say", "auto"]);
 const RUN_ID = "[A-Za-z0-9][A-Za-z0-9-]{2,80}";
-const CHAT_ID = "[a-z0-9]{10}";
 /** Chat con un agente de una sesión (el de la Oficina y la pantalla de la sesión): `chat.mjs` le da 8 caracteres. */
 const RUN_CHAT_ID = "[a-f0-9]{8}";
 
@@ -175,11 +174,8 @@ function allowed(method, route, body) {
     if (is("/api/teams")) return null; // los equipos instalados, para elegir con cuál trabajar (instalar o quitar, solo en la PC)
     // Integraciones: solo ver qué tiene cada agente y si está conectada (sin claves; no se editan desde el celular)
     if (is("/api/tools") || is("/api/tools/flows")) return null;
-    // Adjuntos de los chats: solo la imagen achicada (?ancho=N), que entra en un mensaje del puente
-    if (is("/api/attachments/[a-z0-9]{16}")) return /[?&]ancho=\d+/.test(String(route)) ? null : "Desde el celular los adjuntos se ven achicados (ancho)";
     if (is("/api/architect") || is(`/api/architect/${RUN_ID}`)) return null;
     if (is("/api/questions")) return null;
-    if (is("/api/agent-chats") || is(`/api/agent-chats/${CHAT_ID}`)) return null; // chat con una herramienta
     if (is(`/api/runs/${RUN_ID}/chat`) || is(`/api/runs/${RUN_ID}/chat/${RUN_CHAT_ID}`)) return null; // chat con un agente de la sesión (Oficina)
     // Las cartas de los agentes de una sesión (su herramienta, sus skills y sus integraciones, sin claves): solo verlas
     if (is(`/api/runs/${RUN_ID}/cards`)) return null;
@@ -201,17 +197,14 @@ function allowed(method, route, body) {
     // Del tablero del proyecto, solo los pedidos entre oficinas: pedirle algo a otra, responder lo que le piden a
     // esta PC, dejarlo en espera de un frente o retirarlo. Los frentes (tomar, terminar, mover) siguen siendo de la PC.
     if (is("/api/shared-board")) return REQUEST_OPS.has(body?.op) ? null : "No permitido desde el celular: del tablero solo se manejan los pedidos entre oficinas";
-    if (is("/api/agent-chats") || is(`/api/agent-chats/${CHAT_ID}`)) return null; // chatear con una herramienta
     // Chat con un agente de la sesión (Oficina): empezarlo, mandar un mensaje o reintentar (nada más)
     if (is(`/api/runs/${RUN_ID}/chat`)) return null;
     if (is(`/api/runs/${RUN_ID}/chat/${RUN_CHAT_ID}`)) return ["send", "retry"].includes(body?.action) ? null : "Esa acción del chat no se puede hacer desde el celular";
-    if (is("/api/attachments")) return null; // subir un adjunto del chat, en partes (cada una entra en un mensaje del puente)
     return "No permitido desde el celular";
   }
   if (m === "DELETE") {
     // Eliminar una sesión: desde el celular nunca borra la rama de git (eso solo desde la PC)
     if (is(`/api/runs/${RUN_ID}`)) return /[?&]rama=/.test(String(route)) ? "Desde el celular no se borra la rama" : null;
-    if (is(`/api/agent-chats/${CHAT_ID}`)) return null; // eliminar un chat con una herramienta
     return "No permitido desde el celular";
   }
   return "Método no permitido";

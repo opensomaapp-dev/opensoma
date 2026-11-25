@@ -83,8 +83,6 @@ function Nav() {
         <Stack.Screen name="run/[id]" options={{ title: '' }} />
         <Stack.Screen name="run/agent" options={{ title: '' }} />
         <Stack.Screen name="task/[task]" options={{ title: 'Tarea', presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="chat/new" options={{ title: 'Nuevo chat', presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="chat/[id]" options={{ title: '' }} />
         <Stack.Screen name="architect/index" options={{ title: 'Armar el equipo con IA' }} />
         <Stack.Screen name="architect/[id]" options={{ title: 'Propuesta' }} />
         <Stack.Screen name="integrations" options={{ title: 'Integraciones' }} />

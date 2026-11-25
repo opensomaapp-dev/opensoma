@@ -43,8 +43,8 @@ import {
   startProposal,
 } from "@/lib/api/architect";
 import { Markdown } from "@/components/ui/markdown";
-import { AttachButton, AttachDropZone, AttachmentTray, MessageAttachments, useAttachments } from "@/components/chat/attachments";
-import { VoiceButton } from "@/components/chat/VoiceButton";
+import { AttachButton, AttachDropZone, AttachmentTray, MessageAttachments, useAttachments } from "@/components/compose/attachments";
+import { VoiceButton } from "@/components/compose/VoiceButton";
 import { ModelPicker } from "@/components/team/ModelPicker";
 import { ToolSelect } from "@/components/runs/ToolSelect";
 import { listAgentChats } from "@/lib/api/agent-chats";

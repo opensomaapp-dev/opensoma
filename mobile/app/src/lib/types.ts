@@ -91,35 +91,3 @@ export type ProposalDetail = {
   hasCurrentTeam: boolean;
 };
 
-/** Chat directo con una herramienta instalada en la PC (Claude Code, Codex…). */
-export type ChatTool = { id: string; name: string; installed: boolean; ready: boolean };
-export type ChatSummary = {
-  id: string;
-  tool: string;
-  access: 'read-only' | 'write';
-  status: 'lista' | 'pendiente' | 'trabajando' | 'fallo';
-  createdAt: string;
-  updatedAt: string;
-  title: string;
-  last: { from: 'persona' | 'agente'; text: string } | null;
-  count: number;
-};
-export type ChatMessage = {
-  from: 'persona' | 'agente';
-  text: string;
-  at: string;
-  tool?: string;
-  costUsd?: number | null;
-  durationMs?: number | null;
-  adjuntos?: { id: string; nombre: string; tipo: string; bytes: number }[];
-};
-export type ChatDetail = {
-  id: string;
-  tool: string;
-  access: 'read-only' | 'write';
-  status: ChatSummary['status'];
-  error?: string | null;
-  messages: ChatMessage[];
-  activity: { at: string; turn: number; type: string; kind?: string; text: string }[];
-  stale: boolean;
-};

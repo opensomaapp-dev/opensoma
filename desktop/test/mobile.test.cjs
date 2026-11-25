@@ -10,9 +10,9 @@ const { createMobileLink, allowed, allowedRemote, meetProblem } = require("../li
 test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, terminales o abrir cosas en la PC no", () => {
   assert.equal(allowed("GET", "/api/runs"), null);
   assert.equal(allowed("GET", "/api/tools"), null);
-  assert.equal(allowed("POST", "/api/attachments", { nombre: "a.png" }), null);
-  assert.equal(allowed("GET", "/api/attachments/0123456789abcdef?ancho=320&proyecto=x"), null);
-  assert.match(allowed("GET", "/api/attachments/0123456789abcdef"), /achicados/);
+  // El chat con las herramientas ya no existe en el celular: ni sus chats ni sus adjuntos
+  assert.match(allowed("POST", "/api/attachments", { nombre: "a.png" }), /No permitido/);
+  assert.match(allowed("GET", "/api/attachments/0123456789abcdef?ancho=320&proyecto=x"), /No permitido/);
   assert.equal(allowed("GET", "/api/tools/flows"), null);
   assert.match(allowed("POST", "/api/tools", { name: "notion" }), /No permitido/);
   assert.match(allowed("PUT", "/api/tools/flows"), /Método/);
@@ -50,7 +50,7 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   // Ni tomar una tarea del proyecto de costado, lanzando una sesión atada a ella
   assert.match(allowed("POST", "/api/runs", { order: "Hacer el backend de turnos", projectTask: "P-1" }), /desde la PC/);
   assert.match(allowed("DELETE", "/api/team"), /No permitido/);
-  assert.equal(allowed("DELETE", "/api/agent-chats/abc123def0"), null);
+  assert.match(allowed("DELETE", "/api/agent-chats/abc123def0"), /No permitido/);
   assert.equal(allowed("GET", "/api/runs/20261010-0faa?since=10"), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "approve" }), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "reject", feedback: "x" }), null);
@@ -68,9 +68,8 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("POST", "/api/runs", { order: "x", spec: { kind: "file", value: "~/notas.md" } }), /archivo del proyecto/);
   assert.equal(allowed("POST", "/api/architect/20261010-abcd", { action: "install" }), null);
   assert.equal(allowed("GET", "/api/questions?run=20261010-0faa"), null);
-  assert.equal(allowed("GET", "/api/agent-chats"), null);
-  assert.equal(allowed("POST", "/api/agent-chats/abcdef1234", { text: "hola" }), null);
-  assert.match(allowed("GET", "/api/agent-chats/../keys"), /No permitido/);
+  assert.match(allowed("GET", "/api/agent-chats"), /No permitido/);
+  assert.match(allowed("POST", "/api/agent-chats/abcdef1234", { text: "hola" }), /No permitido/);
   // «Cómo seguir» desde el celular (la Oficina): indicación, saltear una tarea y otra herramienta para un rol
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "guide", text: "usá la v2", task: null, resume: true }), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "skip", task: "TASK-3", reason: "ya no hace falta" }), null);

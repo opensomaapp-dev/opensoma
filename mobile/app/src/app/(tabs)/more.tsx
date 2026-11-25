@@ -123,7 +123,6 @@ export default function Mas() {
       <Appear index={2}>
         <View style={{ flexDirection: 'row', gap: Space.md }}>
           <Shortcut icon="sparkles" title="Armar equipo con IA" colors={G.aurora} onPress={() => router.push('/architect')} />
-          <Shortcut icon="chatbubbles" title="Chatear con un agente" colors={G.sunset} onPress={() => router.push('/chat/new')} />
         </View>
       </Appear>
       <Appear index={2}>

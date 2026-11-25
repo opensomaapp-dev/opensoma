@@ -43,12 +43,11 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   sobre sesiones (aprobar, pedir cambios, retomar, detener, nueva orden y destrabarla: indicación, saltear una tarea,
   otra herramienta para un rol); el chat con un agente de una sesión (el de la
   Oficina de la PC: `GET`/`POST /api/runs/<id>/chat` y `/chat/<chat>` solo con `send` o `retry`, sin borrar); y las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`: su herramienta, sus skills y sus integraciones, sin claves; solo leerlas). **No** se permite Revisor/editor, archivos,
-  claves ni terminales. Adjuntos solo achicados (`?ancho=N`). También: la lista de proyectos y crear uno nuevo
+  claves ni terminales. También: la lista de proyectos y crear uno nuevo
   (`GET`/`POST /api/mobile/projects`, solo el nombre); ver el tablero del proyecto (`GET /api/shared-board`) y,
   de él, cambiar **solo los pedidos entre oficinas** (`POST` con `op` `ask`, `hold`, `answer`, `cancel`, `say` o `auto`: los
-  frentes siguen siendo de la PC), y cambiarle la herramienta a un agente de una sesión (`action: "role"`, desde su ficha); ver las integraciones y los flujos (`GET /api/tools`, `/api/tools/flows`); subir un adjunto de un chat en
-  partes (`POST /api/attachments`); eliminar una sesión (sin borrar su rama: `?rama=` se rechaza) y eliminar un chat con
-  una herramienta. No se puede: buscar ni traer sesiones de otras PCs (`/api/runs/published`) ni lanzar una sesión
+  frentes siguen siendo de la PC), y cambiarle la herramienta a un agente de una sesión (`action: "role"`, desde su ficha); ver las integraciones y los flujos (`GET /api/tools`, `/api/tools/flows`); y eliminar una sesión (sin borrar su rama: `?rama=` se rechaza). No se puede: chatear con
+  una herramienta ni subir adjuntos (esa pantalla ya no existe); buscar ni traer sesiones de otras PCs (`/api/runs/published`) ni lanzar una sesión
   atada a una tarea del proyecto (`projectTask`).
 - La orden nueva lleva lo mismo que en el panel: equipo (`GET /api/teams` para elegirlo; instalar o quitar equipos
   solo desde la PC), sesión de la que parte y especificación. `specFromPhone` deja archivos **solo del proyecto**

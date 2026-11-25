@@ -42,13 +42,14 @@ asked from the runtime (`getWebSockets("pc")`) and not stored in the object.
   (`GET /api/observability` only with `pagina`) and the tools; act on sessions (approve, ask for changes, resume, stop,
   new order and unblock it: hint, skip a task, another tool for a role); the chat with a session's agent (the PC Office's:
   `GET`/`POST /api/runs/<id>/chat` and `/chat/<chat>` only with `send` or `retry`, without deleting); and the cards of a session's agents (`GET /api/runs/<id>/cards`: their tool, skills and integrations, without keys; read only). The
-  Reviewer/editor, files, keys and terminals are **not** allowed. Attachments only shrunk (`?ancho=N`). Also: the list
+  Reviewer/editor, files, keys and terminals are **not** allowed. Also: the list
   of projects and creating a new one (`GET`/`POST /api/mobile/projects`, only the name); seeing the project's board
   (`GET /api/shared-board`) and, on it, changing **only the requests between offices** (`POST` with `op` `ask`, `hold`,
   `answer`, `cancel`, `say` or `auto`: the fronts still belong to the PC), and changing the tool of an agent in a session
   (`action: "role"`, from its card); seeing the integrations and the flows (`GET /api/tools`,
-  `/api/tools/flows`); uploading a chat attachment in parts (`POST /api/attachments`); deleting a session (without
-  deleting its branch: `?rama=` is rejected) and deleting a chat with a tool. Not possible: looking for or bringing
+  `/api/tools/flows`); and deleting a session (without
+  deleting its branch: `?rama=` is rejected). Not possible: chatting with a tool or uploading attachments (that
+  screen no longer exists); looking for or bringing
   sessions from other PCs (`/api/runs/published`) or launching a session tied to a project task (`projectTask`).
 - The new order carries the same as in the panel: team (`GET /api/teams` to choose it; installing or removing teams
   only from the PC), the session it starts from and the specification. `specFromPhone` leaves files **only from the

@@ -10,7 +10,7 @@ import {
   AttachmentTray,
   MessageAttachments,
   useAttachments,
-} from "@/components/chat/attachments";
+} from "@/components/compose/attachments";
 import {
   getChat,
   listChats,

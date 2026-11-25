@@ -19,7 +19,6 @@ const TITLES: Record<string, string> = {
   "/integrations": "integrations",
   "/tasks": "tasks",
   "/memory": "memory",
-  "/chat": "chat",
   "/templates": "templates",
   "/consoles": "consoles",
   "/office": "office",

@@ -97,7 +97,7 @@ cuenta las que pasaron y fallaron, `consumption_alert` → la pantalla de consum
 festejan frente al pizarrón. Sin trabajo un rato, cada agente va a descansar a la cocina. Lee los eventos de forma
 defensiva (un evento nuevo o incompleto se ignora) y **solo lee** (`GET /api/runs`, `GET /api/runs/<id>?since=N`,
 `GET /api/observability`), salvo el **chat con un agente** (`AgentChat.tsx`, se abre desde la ficha): usa la misma
-API que el chat de la pantalla de la sesión (`/api/runs/<id>/chat`) y sus adjuntos (`components/chat/attachments.tsx`),
+API que el chat de la pantalla de la sesión (`/api/runs/<id>/chat`) y sus adjuntos (`components/compose/attachments.tsx`),
 así que la conversación queda en la sesión. Puede haber un chat por agente: la página guarda la lista; el desplegado va
 al costado y los demás son pastillas abajo, todos en el mismo contenedor (minimizar no los reinicia) y todos siguen
 leyendo, también con la ventana en segundo plano: si llega una respuesta del agente con el chat minimizado, la pastilla

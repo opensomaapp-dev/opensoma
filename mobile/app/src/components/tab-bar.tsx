@@ -11,7 +11,6 @@ type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tab
 
 const ICONS: Record<string, [IconName, IconName]> = {
   index: ['planet-outline', 'planet'],
-  chat: ['chatbubbles-outline', 'chatbubbles'],
   questions: ['help-buoy-outline', 'help-buoy'],
   more: ['grid-outline', 'grid'],
 };

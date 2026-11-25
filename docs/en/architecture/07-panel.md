@@ -101,7 +101,7 @@ tests screen counts the ones that passed and failed, `consumption_alert` → the
 the kitchen. It reads the events defensively (a new or incomplete event is ignored) and **only reads** (`GET /api/runs`,
 `GET /api/runs/<id>?since=N`, `GET /api/observability`), except the **chat with an agent** (`AgentChat.tsx`, opened from
 the card): it uses the same API as the session screen's chat (`/api/runs/<id>/chat`) and its attachments
-(`components/chat/attachments.tsx`), so the conversation stays in the session. There can be one chat per agent: the
+(`components/compose/attachments.tsx`), so the conversation stays in the session. There can be one chat per agent: the
 page keeps the list; the unfolded one goes on the side and the others are pills at the bottom, all in the same
 container (minimizing does not restart them) and all keep reading, also with the window in the background: if an
 answer from the agent arrives with the chat minimized, the pill notifies until you open it.

@@ -392,25 +392,20 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/teams` | Installed teams, to choose which one to work with in a new order (installing or removing teams, only from the PC) |
 | GET | `/api/shared-board` | The project's board and its costs (view only) |
 | GET | `/api/tools`, `/api/tools/flows` | Each agent's integrations and whether they are connected (without keys) |
-| GET | `/api/attachments/<id>?ancho=N` | A chat attachment, shrunk (without `ancho` it is not allowed) |
 | GET | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>`, `/api/runs/<id>/cards` | Chat with an agent of the session (Office) and the agents' cards |
 | GET | `/api/architect`, `/api/architect/<id>` | The architect's proposals |
 | GET | `/api/questions` | Pending questions |
-| GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats with the PC's tools |
 | GET | `/api/mobile/projects` | opensoma's recent projects and the projects folder (opensoma answers it) |
 | GET | `/api/mobile/summary` | AI usage (30 days, per day and tool), sessions and tasks of all the recent projects: the same summary as opensoma's home dashboard (opensoma answers it, with `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | AI usage of the project or of a session (`&sesiones=<id>`), with date filters. Only with `pagina`: the list of calls comes 25 at a time (without it they would all come and not fit in a bridge message) |
 | POST | `/api/runs` | New order, with `team`, `from` (session it starts from) and `spec`. A file specification can only be from **inside the project** (relative paths, without `..`): that way nobody with the linked phone reads other files on the PC |
 | POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Approve, ask for changes, resume, stop, give a hint, skip a task, change a role's tool for that session |
 | POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` with `action`: `send`, `retry` | Start the chat with an agent of the session, write to it or retry |
-| POST | `/api/attachments` | Upload a chat attachment, in parts |
 | POST | `/api/architect` | New proposal |
 | POST | `/api/architect/<id>` with `action`: `changes`, `retry`, `install` | Ask for changes, retry, install |
 | POST | `/api/questions` | Answer a question |
 | POST | `/api/mobile/projects` | New project: only the name (opensoma answers it) |
-| POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Start a chat with a tool and write to it |
 | DELETE | `/api/runs/<id>` | Delete a session (never with `?rama=`: the git branch is only deleted from the PC) |
-| DELETE | `/api/agent-chats/<id>` | Delete a chat with a tool |
 
 Any of these routes can carry `?proyecto=<id>` for another recent project (section 3.5 bis).
 
@@ -717,7 +712,6 @@ opensoma/
 │           │   ├── (tabs)/_layout.tsx  tabs: Home, Chat, New (center button), Questions (with a count), More
 │           │   ├── (tabs)/index.tsx    dashboard of all the projects (like opensoma's home) and the PC
 │           │   ├── (tabs)/new.tsx      new order: specification, team and which session it starts from
-│           │   ├── (tabs)/chat.tsx     chat with a tool or a role
 │           │   ├── (tabs)/questions.tsx pending questions from all the sessions
 │           │   ├── (tabs)/more.tsx     team, tools, notices, switch PC or link another, unlink
 │           │   ├── sessions.tsx        a project's sessions
