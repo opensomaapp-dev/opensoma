@@ -19,7 +19,7 @@ type Start = "empty" | "copy" | "ai";
 /**
  * **Nuevo equipo**, en tres pasos cortos: cómo se llama y para qué sirve; si arranca con dos agentes de ejemplo, como
  * copia de otro equipo (para hacer una variante) o lo arma la IA; y el resumen antes de crearlo. El equipo nuevo queda
- * abierto para completarlo. «Con IA» lleva a Armar con IA.
+ * como el por defecto, para completarlo. «Con IA» lleva a Armar con IA.
  */
 export function NewTeamDialog({ open, onOpenChange, teams, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; teams: InstalledTeam[]; onCreated: () => void }) {
   return (
@@ -131,7 +131,7 @@ function Steps({ teams, onClose, onCreated }: { teams: InstalledTeam[]; onClose:
             <dd className="text-ink">{description.trim() || <span className="text-ink-faint">{tr("Sin descripción (la podés poner después)")}</span>}</dd>
             <dt className="text-ink-muted">{tr("Arranca")}</dt>
             <dd className="text-ink">{start === "copy" ? tr("Como copia de {name}", { name: from }) : tr("De cero, con dos agentes de ejemplo")}</dd>
-            <dt className="col-span-2 mt-2 text-meta text-ink-faint">{tr("Queda abierto para que le sumes agentes, skills, reglas y plantillas. Los otros equipos siguen instalados.")}</dt>
+            <dt className="col-span-2 mt-2 text-meta text-ink-faint">{tr("Queda como el equipo por defecto, para que le sumes agentes, skills, reglas y plantillas. Los otros siguen instalados.")}</dt>
           </dl>
         )}
       </div>

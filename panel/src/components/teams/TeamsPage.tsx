@@ -27,8 +27,8 @@ import { tr } from "@/i18n/text";
 
 /**
  * **Equipos**: todo lo del equipo en una pantalla (no hay «packs» aparte: un equipo son sus agentes y lo que saben).
- * Arriba, **tus equipos** (el abierto es el que se ve y se edita; «Abrir» trae otro), con **Nuevo equipo** e
- * **Importar equipo** (lo importado se instala solo). Debajo, el equipo abierto: sus **agentes** (una tarjeta por
+ * Arriba, **tus equipos** (el por defecto es el que se ve y se edita; «Usar por defecto» pone otro), con **Nuevo equipo** e
+ * **Importar equipo** (lo importado se instala solo). Debajo, el equipo por defecto: sus **agentes** (una tarjeta por
  * agente, con la persona de la oficina) y lo que sabe —**skills**, **reglas** y **plantillas**—, cada cosa con qué
  * agentes la usan (`TeamKnowledge`).
  */
@@ -58,7 +58,7 @@ export function TeamsPage() {
       const now = await listInstalledTeams();
       const fresh = now.fromPacks.filter((t) => t.pack === pack && !t.error);
       for (const t of fresh) await teamAction("install", t.id);
-      if (fresh.length) toast.success(fresh.length === 1 ? tr("Equipo {name} instalado: abrilo para verlo o elegilo en Nueva sesión", { name: fresh[0].name }) : tr("{n} equipos instalados", { n: fresh.length }));
+      if (fresh.length) toast.success(fresh.length === 1 ? tr("Equipo {name} instalado: ponelo por defecto para verlo o elegilo en Nueva sesión", { name: fresh[0].name }) : tr("{n} equipos instalados", { n: fresh.length }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -220,20 +220,20 @@ function TeamSummary({ data, loading, importButton, working, onChange }: { data?
 const NO_DESCRIPTION = "Equipo de agentes de opensoma";
 
 /**
- * **Tus equipos**: una tarjeta por equipo del proyecto. El **abierto** es el que se ve y se edita abajo (y el que usan
- * las sesiones si no elegís otro); «Abrir» pasa otro a ese lugar. Arriba, importar uno o crear uno nuevo.
+ * **Equipos instalados**: una tarjeta por equipo del proyecto. El **por defecto** es el que se ve y se edita abajo (y el que usan
+ * las sesiones si no elegís otro); «Usar por defecto» pasa otro a ese lugar. Arriba, importar uno o crear uno nuevo.
  */
 function InstalledTeams({ items, working, onChange, actions }: { items: InstalledTeam[]; working: boolean; onChange: () => void; actions: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
   const { rows, pager } = usePaged(items, 9);
   const act = async (action: "default" | "remove", name: string, isDefault = false) => {
     const others = items.filter((t) => t.name !== name && !t.error);
-    const after = isDefault ? (others.length ? " " + tr("{name} pasa a ser el equipo abierto.", { name: others[0].name }) : " " + tr("El proyecto queda sin equipo.")) : "";
+    const after = isDefault ? (others.length ? " " + tr("{name} pasa a ser el equipo por defecto.", { name: others[0].name }) : " " + tr("El proyecto queda sin equipo.")) : "";
     if (action === "remove" && !window.confirm(tr("¿Eliminar el equipo {name}? Se borran sus agentes.{after} Las sesiones que hizo quedan en su historial. No se puede deshacer.", { name, after }))) return;
     setBusy(name);
     try {
       const r = await teamAction(action, name);
-      toast.success(action === "default" ? tr("Equipo {name} abierto", { name }) : tr("Se eliminó el equipo {name}{v2}", { name, v2: r.promoted ? `: ${tr("ahora está abierto {name}", { name: r.promoted })}` : "" }));
+      toast.success(action === "default" ? tr("{name} es ahora el equipo por defecto", { name }) : tr("Se eliminó el equipo {name}{v2}", { name, v2: r.promoted ? `: ${tr("{name} es ahora el por defecto", { name: r.promoted })}` : "" }));
       if (r.conflicts.length) toast.warning(tr("{length} archivo(s) de agentes no se tocaron porque los editaste a mano", { length: r.conflicts.length }));
       onChange();
     } catch (err) {
@@ -247,9 +247,9 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold text-ink">
-            {tr("Tus equipos")} <span className="ml-1 rounded-full bg-surface-sunk px-1.5 text-[11px] font-normal tabular-nums text-ink-muted">{items.length}</span>
+            {tr("Equipos instalados")} <span className="ml-1 rounded-full bg-surface-sunk px-1.5 text-[11px] font-normal tabular-nums text-ink-muted">{items.length}</span>
           </h2>
-          <p className="text-meta text-ink-faint">{tr("El equipo abierto es el que ves y editás abajo. En cada sesión elegís con cuál trabajar.")}</p>
+          <p className="text-meta text-ink-faint">{tr("El equipo por defecto es el que ves y editás abajo, y el que usa una sesión si no elegís otro.")}</p>
         </div>
         {actions}
       </div>
@@ -263,7 +263,7 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
                 <span className="flex items-center gap-2">
                   <Users size={15} className={cn("shrink-0", t.isDefault ? "text-accent" : "text-ink-muted")} aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{t.name}</span>
-                  {t.isDefault ? <span className="rounded-full border border-accent px-2 text-[11px] font-medium text-accent-text">{tr("abierto")}</span> : null}
+                  {t.isDefault ? <span className="rounded-full border border-accent px-2 text-[11px] font-medium text-accent-text">{tr("por defecto")}</span> : null}
                 </span>
                 <span className="line-clamp-2 min-h-[2.4em] text-meta text-ink-muted">{t.error ? <span className="text-danger">{t.error}</span> : (t.description && !t.description.startsWith(NO_DESCRIPTION) ? t.description : tr("Sin descripción"))}</span>
                 <span className="mt-auto flex items-center gap-1 border-t border-line pt-2">
@@ -273,10 +273,10 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
                       size="sm"
                       variant="secondary"
                       disabled={busy !== null || working || Boolean(t.error)}
-                      title={working ? tr("Hay sesiones trabajando: esperá a que terminen") : tr("Lo trae abajo para verlo y editarlo; es el que usan las sesiones si no elegís otro")}
+                      title={working ? tr("Hay sesiones trabajando: esperá a que terminen") : tr("Pasa a ser el que ves y editás abajo, y el que usan las sesiones si no elegís otro")}
                       onClick={() => act("default", t.name)}
                     >
-                      {busy === t.name ? tr("Abriendo…") : tr("Abrir")}
+                      {busy === t.name ? tr("Cambiando…") : tr("Usar por defecto")}
                     </Button>
                   ) : null}
                   <Button
@@ -294,7 +294,7 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
               </li>
             ))}
           </ul>
-          <Pager {...pager} label={tr("Tus equipos")} className="border-t border-line px-4 py-2" />
+          <Pager {...pager} label={tr("Equipos instalados")} className="border-t border-line px-4 py-2" />
         </>
       )}
     </section>
@@ -309,7 +309,7 @@ function PackTeams({ items, onChange }: { items: PackTeam[]; onChange: () => voi
     setBusy(t.id);
     try {
       const r = await teamAction("install", t.id);
-      toast.success(tr("Equipo {name} instalado: abrilo para verlo o elegilo en Nueva sesión", { name: t.name }));
+      toast.success(tr("Equipo {name} instalado: ponelo por defecto para verlo o elegilo en Nueva sesión", { name: t.name }));
       if (r.conflicts.length) toast.warning(tr("{length} archivo(s) de agentes no se tocaron porque los editaste a mano", { length: r.conflicts.length }));
       onChange();
     } catch (err) {
