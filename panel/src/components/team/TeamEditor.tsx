@@ -47,6 +47,8 @@ import {
   draftToYaml,
   duplicateRole,
   newKey,
+  packAssigned,
+  reassign,
   roleFromPreset,
 } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
@@ -330,7 +332,7 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
                 onAdd={(presetId) => {
                   const p = presetId === "custom" ? customPreset(stage) : (availablePresets(data).find((x) => presetKey(x) === presetId) ?? customPreset(stage));
                   const taken = draft.roles.map((r) => r.id);
-                  const role: RoleDraft = roleFromPreset(p, data.available.tools, taken, mcpNames);
+                  const role: RoleDraft = roleFromPreset(p, data.available.tools, taken, mcpNames, packAssigned(data, p.base, p.area ?? ""));
                   update((d) => ({ ...d, roles: [...d.roles, role] }));
                   setEditing(role.key);
                 }}
@@ -646,9 +648,9 @@ function RoleCard({
   isDev: boolean;
 }) {
   const base = data.available.bases.find((b) => b.id === role.base);
-  const inherited = role.inherit ? inheritedFor(base, role.area) : null;
-  const skills = new Set([...(inherited?.skills ?? []), ...role.skills]);
-  const rules = new Set([...(inherited?.rules ?? []), ...role.rules]);
+  const pack = (role.area ? base?.byArea[role.area] : base?.binding)?.pack ?? null;
+  const skills = new Set(role.skills);
+  const rules = new Set(role.rules);
   const installed = data.available.tools[role.tool];
   const backups = backupsOf(draft, role);
   const local = role.model.startsWith("ollama/");
@@ -777,13 +779,13 @@ function RoleCard({
         </div>
       ) : null}
 
-      {/* Abajo: lo que hereda (abre la ficha) y las acciones, en fila */}
+      {/* Abajo: sus skills y reglas (abre la ficha) y las acciones, en fila */}
       <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
         <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-wrap gap-x-2 text-left text-[11px] text-ink-muted" title={role.base ? `Agente base: ${role.base}` : tr("Sin agente base")}>
           <span>
             {tr("{n, plural, one {# skill} other {# skills}}", { n: skills.size })} · {tr("{n, plural, one {# regla} other {# reglas}}", { n: rules.size })}
           </span>
-          {inherited?.pack ? <span className="text-accent-text">{tr("pack")} {inherited.pack}</span> : null}
+          {pack ? <span className="text-accent-text">{tr("pack")} {pack}</span> : null}
         </button>
         <Button variant="ghost" size="icon-xs" onClick={() => onMove(-1)} disabled={first} aria-label={tr("Subir")} title={tr("Subir")}>
           <ArrowUp aria-hidden />
@@ -828,8 +830,6 @@ export function RoleFields({
   /** Lo que va antes de las instrucciones propias (la ventana de un agente muestra ahí las de su agente base). */
   beforePrompt?: ReactNode;
 }) {
-  const base = data.available.bases.find((b) => b.id === role.base);
-  const inherited = role.inherit ? inheritedFor(base, role.area) : null;
   const dev = isDev(draft, role);
   const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && !isDev(draft, r));
   // A quién le puede pasar cada tarea terminada: otro de su etapa
@@ -874,12 +874,12 @@ export function RoleFields({
 
       <Field
         label={tr("Especialidad (opcional)")}
-        hint={tr("Por ejemplo legal, diseño, ventas, backend… Los packs de otra especialidad no le llegan. Vacío: recibe los de todos.")}
+        hint={tr("Por ejemplo legal, diseño, ventas, backend… Al cambiarla se le marcan las skills, reglas y plantillas que el pack da a esa especialidad.")}
       >
         <Input
           list="team-areas"
           value={role.area}
-          onChange={(e) => onChange({ area: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
+          onChange={(e) => onChange(reassign(data, role, role.base, e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")))}
           placeholder={tr("sin especialidad")}
         />
         <datalist id="team-areas">
@@ -1009,11 +1009,11 @@ export function RoleFields({
         ) : null}
       </Field>
 
-      <Field label={tr("Agente base del framework")} hint={tr("Hereda su forma de trabajar y lo que tu training pack le asigna.")}>
+      <Field label={tr("Agente base del framework")} hint={tr("Su forma de trabajar. Al elegirlo se le marcan las skills, reglas y plantillas que el pack le asigna.")}>
         <select
           className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
           value={role.base}
-          onChange={(e) => onChange({ base: e.target.value })}
+          onChange={(e) => onChange(reassign(data, role, e.target.value, role.area))}
         >
           <option value="">{tr("Ninguno (solo mis instrucciones)")}</option>
           {data.available.bases.map((b) => (
@@ -1025,33 +1025,17 @@ export function RoleFields({
         </select>
       </Field>
 
-      {base?.binding || inherited ? (
-        <div className="rounded border border-line bg-surface-sunk p-3">
-          <label className="flex items-center gap-2 text-ui text-ink">
-            <input type="checkbox" checked={role.inherit} onChange={(e) => onChange({ inherit: e.target.checked })} />
-            {tr("Heredar de los packs")} <strong>{(inherited ?? base?.binding)?.pack}</strong>
-            {role.area ? <span className="text-ink-muted"> {tr("(especialidad")} {role.area})</span> : null}
-          </label>
-          {inherited ? (
-            <div className="mt-2 flex flex-col gap-1 text-meta text-ink-muted">
-              <span>{tr("skills:")} {inherited.skills.join(", ") || "—"}</span>
-              <span>{tr("rules:")} {inherited.rules.map((r) => r.replace(/\.md$/, "")).join(", ") || "—"}</span>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
       <ChipMultiSelect
         id="role-skills"
-        label={tr("Skills adicionales")}
+        label={tr("Skills")}
         options={data.available.skills}
         value={role.skills}
         onChange={(skills) => onChange({ skills })}
-        emptyHint={inherited ? tr("Solo las heredadas del pack") : tr("Ninguna")}
+        emptyHint={tr("Ninguna")}
       />
       <ChipMultiSelect
         id="role-rules"
-        label={tr("Rules adicionales")}
+        label={tr("Rules")}
         options={data.available.rules}
         value={role.rules}
         onChange={(rules) => onChange({ rules })}
@@ -1059,7 +1043,7 @@ export function RoleFields({
       />
       <ChipMultiSelect
         id="role-templates"
-        label={tr("Plantillas adicionales")}
+        label={tr("Plantillas")}
         options={data.available.templates.map((t) => t.id)}
         value={role.templates}
         onChange={(templates) => onChange({ templates })}
@@ -1205,12 +1189,6 @@ function defaultConsult(draft: TeamDraft, role: RoleDraft): string[] {
   if (i !== -1) return plan.slice(0, i).map((r) => r.id);
   const peers = role.stage === "task" ? draft.roles.filter((r) => r.stage === "task" && r.key !== role.key) : [];
   return [...plan, ...peers].map((r) => r.id);
-}
-
-/** Lo que un rol hereda de los packs según su agente base y su especialidad. */
-function inheritedFor(base: TeamEditorData["available"]["bases"][number] | undefined, area: string) {
-  if (!base) return null;
-  return area ? (base.byArea[area] ?? null) : base.binding;
 }
 
 /** Borrador a partir de un equipo que trae un pack (biblioteca de opensoma: teams/). */

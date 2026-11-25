@@ -19,7 +19,6 @@ export type RoleDraft = {
   rules: string[];
   /** Plantillas propias del rol (además de las que recibe por su base y sus skills). */
   templates: string[];
-  inherit: boolean;
   replicas: number;
   access: "read-only" | "write";
   mcp: string[];
@@ -106,7 +105,37 @@ export const NOTION_MCP: Omit<McpDraft, "key"> = {
   env: [],
 };
 
-export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken: string[], mcpNames: string[]): RoleDraft {
+/** Skills, rules y plantillas de un agente. */
+export type Assigned = { skills: string[]; rules: string[]; templates: string[] };
+
+const ruleName = (x: string) => (x.endsWith(".md") ? x : `${x}.md`);
+const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+
+/**
+ * Lo que el pack le asigna a un agente base (en esa especialidad). Se le marca al agente cuando lo elige; desde ahí la
+ * persona marca y desmarca: lo que usa el agente es exactamente lo que tiene marcado.
+ */
+export function packAssigned(data: TeamEditorData, base: string, area: string): Assigned {
+  const b = data.available.bases.find((x) => x.id === base);
+  const a = !b ? null : area ? (b.byArea[area] ?? null) : b.binding;
+  return { skills: a?.skills ?? [], rules: (a?.rules ?? []).map(ruleName), templates: a?.templates ?? [] };
+}
+
+/** Cambió el agente base o la especialidad: se saca lo que le asignaba el pack antes y se marca lo del nuevo. */
+export function reassign(data: TeamEditorData, role: RoleDraft, base: string, area: string): Partial<RoleDraft> {
+  const before = packAssigned(data, role.base, role.area);
+  const after = packAssigned(data, base, area);
+  const swap = (cur: string[], old: string[], neu: string[]) => union(cur.filter((x) => !old.includes(x)), neu);
+  return {
+    base,
+    area,
+    skills: swap(role.skills, before.skills, after.skills),
+    rules: swap(role.rules, before.rules, after.rules),
+    templates: swap(role.templates, before.templates, after.templates),
+  };
+}
+
+export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken: string[], mcpNames: string[], assigned?: Assigned): RoleDraft {
   let id = p.id;
   for (let i = 2; taken.includes(id); i++) id = `${p.id}-${i}`;
   const tool = p.toolPref.find((t) => tools[t]) ?? p.toolPref[0];
@@ -120,10 +149,10 @@ export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken:
     model: tool === "cursor" || tool === "kiro" || tool === "copilot" ? "auto" : "",
     base: p.base,
     prompt: "",
-    skills: [...p.skills],
-    rules: [],
-    templates: [],
-    inherit: true,
+    // Lo del preset más lo que el pack le asigna a su agente base
+    skills: union(p.skills, assigned?.skills ?? []),
+    rules: [...(assigned?.rules ?? [])],
+    templates: [...(assigned?.templates ?? [])],
     replicas: p.replicas,
     access: p.access,
     mcp: (p.mcp ?? []).filter((m) => mcpNames.includes(m)),
@@ -184,10 +213,13 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         model: r.tool === "ollama" ? `ollama/${r.model ?? t.ollama?.model ?? ""}`.replace(/^ollama\/ollama\//, "ollama/") : (r.model ?? ""),
         base: r.base ?? "",
         prompt: r.prompt ?? "",
-        skills: r.skills ?? [],
-        rules: (r.rules ?? []).map((x) => (x.endsWith(".md") ? x : `${x}.md`)),
-        templates: r.templates ?? [],
-        inherit: r.inherit ?? true,
+        // Un rol que todavía «hereda» (formato anterior, o armado por un pack o con IA): lo del pack queda marcado
+        ...(() => {
+          const own = { skills: r.skills ?? [], rules: (r.rules ?? []).map(ruleName), templates: r.templates ?? [] };
+          if (r.inherit === false || !r.base) return own;
+          const p = packAssigned(data, r.base, r.area ?? "");
+          return { skills: union(p.skills, own.skills), rules: union(p.rules, own.rules), templates: union(p.templates, own.templates) };
+        })(),
         replicas: r.replicas ?? 1,
         access: r.access ?? "read-only",
         mcp: r.mcp ?? [],
@@ -243,7 +275,8 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     if (r.skills.length) y.skills = r.skills;
     if (r.rules.length) y.rules = r.rules;
     if (r.templates.length) y.templates = r.templates;
-    if (!r.inherit) y.inherit = false;
+    // Lo marcado es todo lo que usa: el motor no le suma nada del pack por su cuenta
+    y.inherit = false;
     if (!r.enabled) y.enabled = false;
     if (r.mcp.length) y.mcp = r.mcp;
     if (r.fallback) y.fallback = r.fallback.filter((t) => t !== r.tool);

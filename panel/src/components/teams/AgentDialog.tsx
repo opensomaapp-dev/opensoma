@@ -12,7 +12,7 @@ import { TeamSaveError, getBaseAgent, saveBaseAgent, saveTeam } from "@/lib/api/
 import { Textarea } from "@/components/ui/textarea";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { loadLightPack, resolveLook, type LightArt, type Look } from "@/lib/office/people";
-import { STAGE_LABEL, type RoleDraft, type TeamDraft, customPreset, draftFromEditor, draftToYaml, roleFromPreset } from "@/lib/team-draft";
+import { STAGE_LABEL, type RoleDraft, type TeamDraft, customPreset, draftFromEditor, draftToYaml, packAssigned, roleFromPreset } from "@/lib/team-draft";
 import type { RolePreset, Stage, TeamEditorData } from "@/types/team";
 import { tr } from "@/i18n/text";
 
@@ -43,7 +43,7 @@ const presetKey = (p: RolePreset) => `${p.base}#${p.id}`;
 function newRole(data: TeamEditorData, draft: TeamDraft, stage: Stage, preset: string, key: string): RoleDraft {
   const p = data.available.bases.flatMap((b) => b.presets ?? []).find((x) => presetKey(x) === preset) ?? customPreset(stage);
   const others = draft.roles.filter((r) => r.key !== key);
-  const role = roleFromPreset({ ...p, stage }, data.available.tools, others.map((r) => r.id), draft.mcp.map((m) => m.name).filter(Boolean));
+  const role = roleFromPreset({ ...p, stage }, data.available.tools, others.map((r) => r.id), draft.mcp.map((m) => m.name).filter(Boolean), packAssigned(data, p.base, p.area ?? ""));
   return { ...role, key };
 }
 

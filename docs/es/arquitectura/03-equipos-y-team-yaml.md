@@ -83,7 +83,7 @@ Reglas que valida `normalizeTeam` (los errores salen juntos en un `TeamSpecError
 - `tool: ollama` es el formato viejo: se convierte a OpenCode con `model: ollama/<modelo>`.
 - `auth` de un servidor MCP: `oauth` (login desde Integraciones → Conectar) o `tool` (cada herramienta inicia sesión por
   su cuenta, ej. Figma); solo para servidores con `url`. También acepta `headers`.
-- Rol: `inherit: false` deja de heredar lo que los packs asignan a su agente base; `description` es opcional; sin
+- Rol: `inherit: false` deja de sumarle lo que los packs asignan a su agente base. El panel siempre guarda así: al elegir el agente base (o la especialidad) le marca lo que el pack le asigna (`packAssigned`/`reassign` en `panel/src/lib/team-draft.ts`) y guarda la lista completa, así el agente usa exactamente lo que tiene marcado. Sin `inherit` (formato anterior, equipos de los packs o armados con IA) el motor le suma lo del pack, y al abrirlo en el panel eso aparece ya marcado; `description` es opcional; sin
   `access`, es `write` si produce `code` y `read-only` si no.
 - `verify` y `ollama` aceptan también un texto solo (`verify: "mvn -q test"`, `ollama: "http://localhost:11434"`).
 

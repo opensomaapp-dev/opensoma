@@ -91,9 +91,10 @@ export type TeamEditorData = {
     bases: {
       id: string;
       description: string;
-      binding: { pack: string | null; skills: string[]; rules: string[] } | null;
-      /** Lo que recibe de los packs un rol de cada especialidad (backend, frontend…). */
-      byArea: Record<string, { pack: string | null; skills: string[]; rules: string[] } | null>;
+      /** Lo que el pack le asigna (skills, rules y plantillas): se le marca al elegirlo. */
+      binding: { pack: string | null; skills: string[]; rules: string[]; templates?: string[] } | null;
+      /** Lo mismo para un rol de cada especialidad (backend, frontend…). */
+      byArea: Record<string, { pack: string | null; skills: string[]; rules: string[]; templates?: string[] } | null>;
       /** Presets que declara el agente (bloque team:). */
       presets: RolePreset[];
     }[];
