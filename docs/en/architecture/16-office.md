@@ -268,7 +268,10 @@ mode is «follow an agent» and `art/blender/robot.py` holds the art's base part
   holds it open and turns the pages); while they have it, **that** bookshelf is missing the book (`shelf` on the spot,
   `a.bookFrom` on whoever carries it; the `…-sin-libro` pieces). The reading armchairs are reached only from a
   bookshelf (`freeKitchenSpot` skips them), You does not use them (`pickLounge`) and whoever has to go back to work
-  leaves the book.
+  leaves the book (and the armchair). So the corner is seen in use, if nobody is reading or going for a book and an
+  armchair is free, whoever arrives at the kitchen (after the two who play) or changes spot goes to a bookshelf
+  (`libraryFor`); whoever finishes reading leaves the turn to someone else. With the session stopped nobody changes
+  spot, except whoever already took the book, who carries it to the armchair.
   **The phone**: whoever is alone — standing at a chat spot without a partner, or sitting with nobody next to them —
   picks up the phone now and then (`PHONE_MS`, each one starting differently): standing they talk (row 18) or text
   (19), sitting they text (20); the rest of the time, their mug. These animations are only for free time: whoever is

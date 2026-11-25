@@ -263,7 +263,10 @@ mueble `mesa` del motor es el **archivador** (y `world.table`, lo que hay en él
   `heldBook`) a un sillón libre y lo lee (fila 17: lo sostiene abierto y da vuelta las hojas); mientras lo tiene, a
   **esa** biblioteca le falta el libro (`shelf` en el lugar, `a.bookFrom` en quien lo lleva; las piezas
   `…-sin-libro`). A los sillones de lectura se llega solo desde una biblioteca (`freeKitchenSpot` los saltea), Vos no
-  los usa (`pickLounge`) y quien tiene que volver a trabajar deja el libro.
+  los usa (`pickLounge`) y quien tiene que volver a trabajar deja el libro (y el sillón). Para que el rincón se vea en
+  uso, si nadie está leyendo ni yendo a buscar un libro y queda un sillón libre, quien llega a la cocina (después de
+  los dos que juegan) o cambia de lugar va a una biblioteca (`libraryFor`); quien termina de leer le deja el turno a
+  otro. Con la sesión parada nadie cambia de lugar, salvo quien ya sacó el libro, que se lo lleva al sillón.
   **El celular**: quien está solo —parado en un lugar de charla sin compañero, o sentado sin nadie al lado— agarra el
   celular de a ratos (`PHONE_MS`, empezando distinto cada uno): parado habla (fila 18) o escribe (19), sentado escribe
   (20); el resto del tiempo, su taza. Son animaciones solo para el rato libre: quien trabaja no las usa.

@@ -1056,14 +1056,28 @@ function kitchenSpotOf(world: OfficeWorld, a: Actor): Pt {
   const k = world.kitchen!;
   let i = k.at[a.key];
   if (i === undefined || !k.spots[i]) {
-    // Los primeros en quedar libres van derecho al rincón de juegos (así la tele se prende enseguida); los demás, a
-    // un lugar libre cualquiera
+    // Los primeros en quedar libres van derecho al rincón de juegos (así la tele se prende enseguida); el siguiente, a
+    // buscar un libro si nadie está leyendo (así el rincón de lectura se ve en uso); los demás, a un lugar libre cualquiera
     const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
     const game = k.spots.findIndex((s, j) => s.kind === "juego" && !taken.has(j));
-    i = game >= 0 ? game : freeKitchenSpot(world, a, seed(a.key));
+    i = game >= 0 ? game : (libraryFor(world, a) ?? freeKitchenSpot(world, a, seed(a.key)));
     k.at[a.key] = i;
   }
   return { x: k.spots[i].x, y: k.spots[i].y };
+}
+
+/**
+ * La biblioteca libre a la que va quien descansa, si nadie está leyendo ni yendo a buscar un libro y queda un sillón
+ * de lectura libre (si no, `null`): así siempre hay uno leyendo mientras haya quien descansa, sin que se junten todos.
+ */
+function libraryFor(world: OfficeWorld, a: Actor): number | null {
+  const k = world.kitchen!;
+  const others = world.actors.filter((x) => x !== a && !x.away);
+  if (others.some((x) => x.book || k.spots[k.at[x.key]]?.kind === "libros" || k.spots[k.at[x.key]]?.kind === "lectura")) return null;
+  const taken = new Set(others.map((x) => k.at[x.key]));
+  if (!k.spots.some((s, j) => s.kind === "lectura" && !taken.has(j))) return null;
+  const i = k.spots.findIndex((s, j) => s.kind === "libros" && !taken.has(j) && j !== k.at[a.key]);
+  return i >= 0 ? i : null;
 }
 
 function freeKitchenSpot(world: OfficeWorld, a: Actor, from: number): number {
@@ -1109,7 +1123,8 @@ function kitchenTick(world: OfficeWorld, a: Actor): boolean {
     // En la biblioteca, solo lo que tarda en elegir y sacar el libro; leyendo, un rato más largo que en otro lado
     k.next[a.key] = world.t + (here.spot.kind === "libros" ? BOOK_PICK_MS : here.spot.kind === "lectura" ? stay * 1.5 : stay);
   }
-  if (world.t < (k.next[a.key] ?? 0) || world.status !== "running") return false;
+  // (con la sesión parada cada uno se queda donde está; salvo quien sacó un libro, que se lo lleva a un sillón)
+  if (world.t < (k.next[a.key] ?? 0) || (world.status !== "running" && here.spot.kind !== "libros")) return false;
   // Sacó un libro: va con él a un sillón libre (si están los dos ocupados, lo deja y hace otra cosa)
   let i = -1;
   if (here.spot.kind === "libros") {
@@ -1120,6 +1135,8 @@ function kitchenTick(world: OfficeWorld, a: Actor): boolean {
   } else {
     a.book = false;
     a.bookFrom = undefined;
+    // (si nadie está leyendo, va a buscar un libro; quien termina de leer, no: le deja el turno a otro)
+    if (here.spot.kind !== "lectura") i = libraryFor(world, a) ?? -1;
   }
   if (i < 0) i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
   if (i === here.index) return false;
@@ -4032,6 +4049,9 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
     if (a.book && a.state !== "idle") {
       a.book = false;
       a.bookFrom = undefined;
+      // (y el sillón de lectura queda libre: sin libro no vuelve a sentarse ahí)
+      const k = world.kitchen;
+      if (k && k.spots[k.at[a.key]]?.kind === "lectura") delete k.at[a.key];
     }
     if (a.path.length) {
       const target = a.path[0];

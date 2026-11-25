@@ -305,7 +305,7 @@ and delivery):
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
   microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; whoever is alone picks
   up the phone now and then (talks or texts). In the **reading corner**, in the front corner (two bookshelves in an L and, on a
-  rug, two armchairs with a small table and a lamp), someone takes a book from a bookshelf, carries it to an armchair and sits down to read it. Every so often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
+  rug, two armchairs with a small table and a lamp), whenever someone is resting, one of them takes a book from a bookshelf, carries it to an armchair and sits down to read it. Every so often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
   platform game. The office starts fully in view and you can zoom with the wheel, move it by
   dragging and use the minimap and the **+** and **−** buttons at the top right.
 - **With the project on two or more PCs**, the Office starts in that building with the real offices, one per PC, and

@@ -89,12 +89,23 @@ test("el rincón de lectura: se saca un libro de la biblioteca y se lo lee en un
   const shelf = k.spots.findIndex((s) => s.kind === "libros");
   const seats = k.spots.map((s, i) => (s.kind === "lectura" ? i : -1)).filter((i) => i >= 0);
   assert.equal(seats.length, 2);
-  runFor(w, 24_000);
-  // Nadie va derecho a un sillón de lectura
-  for (const a of w.actors) assert.ok(!seats.includes(k.at[a.key]), `${a.key} no se sentó a leer sin libro`);
+  // Nadie va derecho a un sillón de lectura; y si nadie está leyendo, uno va solo a buscar un libro (el rincón se ve
+  // en uso)
+  let read = false;
+  for (let t = 0; t < 90_000; t += 500) {
+    runFor(w, 500);
+    for (const a of w.actors) if (seats.includes(k.at[a.key])) assert.ok(a.book, `${a.key} no se sentó a leer sin libro`);
+    read ||= w.actors.some((a) => kitchenAt(w, a)?.spot.kind === "lectura");
+  }
+  assert.ok(read, "alguien fue solo a leer");
+  assert.ok(w.actors.filter((a) => a.book).length <= 1, "sin juntarse todos a leer");
   // Uno va a la biblioteca: saca el libro y, al rato, lo lleva a un sillón libre
+  for (const x of w.actors) {
+    if (!seats.includes(k.at[x.key]) && k.spots[k.at[x.key]]?.kind !== "libros") continue;
+    k.at[x.key] = undefined;
+    x.book = false;
+  }
   const a = w.actors.find((x) => k.at[x.key] !== shelf);
-  for (const x of w.actors) if (k.at[x.key] === shelf) k.at[x.key] = undefined;
   k.at[a.key] = shelf;
   k.next[a.key] = 0;
   delete k.since[a.key];
