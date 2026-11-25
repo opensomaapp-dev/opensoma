@@ -471,5 +471,6 @@
   "Usar por defecto": "Use as default",
   "Pasa a ser el que ves y editás abajo, y el que usan las sesiones si no elegís otro": "It becomes the one you see and edit below, and the one sessions use unless you pick another",
   "Equipo {name} instalado: ponelo por defecto para verlo o elegilo en Nueva sesión": "Team {name} installed: make it the default to see it or pick it in New session",
-  "Queda como el equipo por defecto, para que le sumes agentes, skills, reglas y plantillas. Los otros siguen instalados.": "It becomes the default team, so you can add agents, skills, rules and templates. The others remain installed."
+  "Queda como el equipo por defecto, para que le sumes agentes, skills, reglas y plantillas. Los otros siguen instalados.": "It becomes the default team, so you can add agents, skills, rules and templates. The others remain installed.",
+  "Instalando el equipo importado…": "Installing the imported team…"
 }

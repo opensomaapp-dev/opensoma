@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Settings2, Sparkles, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import { Loader2, Pencil, Plus, Settings2, Sparkles, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
@@ -53,7 +53,10 @@ export function TeamsPage() {
     </Button>
   );
   // Lo que se importa trae sus equipos ya armados: se instalan solos, así queda listo para usar
+  // (mientras se instalan no se ofrecen «para sumar»: aparecían un instante y desaparecían)
+  const [installing, setInstalling] = useState<string | null>(null);
   const installImported = async (pack: string) => {
+    setInstalling(pack);
     try {
       const now = await listInstalledTeams();
       const fresh = now.fromPacks.filter((t) => t.pack === pack && !t.error);
@@ -62,7 +65,8 @@ export function TeamsPage() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
-      refresh();
+      await Promise.all([qc.invalidateQueries({ queryKey: ["installed-teams"] }), qc.invalidateQueries({ queryKey: ["team"] })]);
+      setInstalling(null);
     }
   };
   return (
@@ -81,7 +85,12 @@ export function TeamsPage() {
             </>
           }
         />
-        <PackTeams items={teams.data?.fromPacks ?? []} onChange={refresh} />
+        {installing ? (
+          <p className="flex items-center gap-2 rounded-container border border-line bg-panel px-4 py-3 text-ui text-ink-muted" role="status">
+            <Loader2 size={15} className="animate-spin text-accent" aria-hidden /> {tr("Instalando el equipo importado…")}
+          </p>
+        ) : null}
+        <PackTeams items={(teams.data?.fromPacks ?? []).filter((t) => t.pack !== installing)} onChange={refresh} />
         <TeamSummary data={team.data} loading={team.isLoading} importButton={importButton} working={working} onChange={refresh} />
         {team.data?.exists ? <TeamKnowledge data={team.data} working={working} onChange={refresh} /> : null}
       </div>
@@ -90,7 +99,6 @@ export function TeamsPage() {
         open={importing}
         onOpenChange={setImporting}
         onImported={(pack) => {
-          refresh();
           void installImported(pack.name);
         }}
       />
