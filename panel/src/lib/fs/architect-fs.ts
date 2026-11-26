@@ -7,6 +7,7 @@ import { frameworkPackRoot } from "@/lib/fs/team-fs";
 import { TeamSpecError } from "@opensoma/team/spec.mjs";
 import { isAlive } from "@opensoma/run/engine.mjs";
 import {
+  answerProposalQuestions,
   applyProposalAsPack,
   createProposal,
   listProposals,
@@ -70,6 +71,16 @@ export function proposal(id: string) {
 export function changeProposal(id: string, text: string, adjuntos: string[] = []) {
   try {
     requestProposalChanges(getProjectRoot(), id, text, adjuntos);
+  } catch (err) {
+    throw asApi(err);
+  }
+  launch(id);
+}
+
+/** La persona contestó las preguntas del arquitecto (o le dijo que siga con lo que suponga): ahora diseña. */
+export function answerProposal(id: string, answers: Record<string, string>) {
+  try {
+    answerProposalQuestions(getProjectRoot(), id, answers);
   } catch (err) {
     throw asApi(err);
   }

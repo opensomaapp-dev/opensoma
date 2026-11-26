@@ -36,7 +36,8 @@ const e2e = require("./e2e.cjs");
 // Actuar sobre una sesión. guide/skip/role son los de «Cómo seguir» (indicación al rol, saltear una tarea, otra
 // herramienta solo para esa sesión): la Oficina del celular destraba igual que la de la PC
 const RUN_ACTIONS = new Set(["approve", "reject", "resume", "stop", "guide", "skip", "role"]);
-const ARCHITECT_ACTIONS = new Set(["changes", "retry", "install"]);
+// (answers: contestar lo que el arquitecto pregunta antes de armar el equipo)
+const ARCHITECT_ACTIONS = new Set(["changes", "answers", "retry", "install"]);
 // Del tablero del proyecto, lo único que cambia el celular: los pedidos entre oficinas
 // («auto»: prender o apagar que esa PC conteste sola los pedidos que ya puede resolver; «say»: un mensaje en la charla
 // de un pedido, la videollamada entre las dos oficinas)

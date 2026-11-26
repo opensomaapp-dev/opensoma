@@ -397,7 +397,7 @@ Está en `desktop/lib/mobile.cjs` → `allowed()`.
 | POST | `/api/runs/<id>` con `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Aprobar, pedir cambios, retomar, detener, dar una indicación, saltear una tarea, cambiar la herramienta de un rol para esa sesión |
 | POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` con `action`: `send`, `retry` | Empezar el chat con un agente de la sesión, escribirle o reintentar |
 | POST | `/api/architect` | Nueva propuesta |
-| POST | `/api/architect/<id>` con `action`: `changes`, `retry`, `install` | Pedir cambios, reintentar, instalar |
+| POST | `/api/architect/<id>` con `action`: `changes`, `answers`, `retry`, `install` | Pedir cambios, contestar lo que el arquitecto pregunta antes de armar el equipo, reintentar, instalar |
 | POST | `/api/questions` | Responder una consulta |
 | POST | `/api/mobile/projects` | Proyecto nuevo: solo el nombre (lo contesta opensoma) |
 | DELETE | `/api/runs/<id>` | Eliminar una sesión (nunca con `?rama=`: la rama de git solo se borra desde la PC) |
@@ -716,7 +716,7 @@ opensoma/
 │           │   ├── consumption/index.tsx   consumo de IA del proyecto o de una sesión
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx propuestas y nueva propuesta
-│           │   └── architect/[id].tsx  una propuesta: equipo, pedir cambios, instalar
+│           │   └── architect/[id].tsx  una propuesta: contestar sus preguntas, equipo, pedir cambios, instalar
 │           ├── components/
 │           │   ├── ui.tsx              componentes visuales (tarjetas, botones, campos, estados)
 │           │   ├── tab-bar.tsx         barra de pestañas flotante

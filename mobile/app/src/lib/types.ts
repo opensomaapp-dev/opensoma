@@ -81,7 +81,14 @@ export type PersonQuestion = {
 export type ProposalSummary = { id: string; status: string; createdAt: string; updatedAt: string; company: string; tool: string | null };
 
 export type ProposalDetail = {
-  state: { id: string; status: string; error?: string | null; input?: { company?: string; process?: string } };
+  state: {
+    id: string;
+    status: string;
+    error?: string | null;
+    input?: { company?: string; process?: string };
+    /** Lo que el arquitecto pregunta antes de armar el equipo (estado `preguntas`). */
+    questions?: { id: string; text: string; options: string[]; suggested: string }[];
+  };
   proposal: string | null;
   team: { name?: string; roles?: Record<string, { tool?: string; description?: string }> } | null;
   skills: { name: string }[];

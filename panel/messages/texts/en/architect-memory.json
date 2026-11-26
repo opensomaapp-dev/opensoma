@@ -206,5 +206,21 @@
   "Encuadrar": "Fit",
   "Salir de pantalla completa (Esc)": "Exit full screen (Esc)",
   "Pantalla completa": "Full screen",
-  "Salir de pantalla completa": "Exit full screen"
+  "Salir de pantalla completa": "Exit full screen",
+  "Te hizo preguntas": "It asked you questions",
+  "El arquitecto sigue con lo que suponga": "The architect goes on with what it assumes",
+  "Respuestas enviadas: el arquitecto arma el equipo": "Answers sent: the architect is building the team",
+  "Antes de armar el equipo, una pregunta": "Before building the team, one question",
+  "Antes de armar el equipo, {n} preguntas": "Before building the team, {n} questions",
+  "Con esto el equipo sale mejor a la primera. Tocá una opción o escribí la tuya; lo que no contestes, el arquitecto lo supone y te lo deja anotado.": "With this the team comes out better the first time. Click an option or write your own; whatever you don't answer, the architect assumes and leaves noted for you.",
+  "(lo que supondría)": "(what it would assume)",
+  "Otra cosa…": "Something else…",
+  "Contalo con tus palabras": "Tell it in your own words",
+  "Si no contestás, supone: {x}": "If you don't answer, it assumes: {x}",
+  "{given} de {n} contestadas": "{given} of {n} answered",
+  "Arma el equipo sin esperar tus respuestas; lo que suponga te lo deja anotado para que lo corrijas": "It builds the team without waiting for your answers; what it assumes is left noted so you can correct it",
+  "Seguí con lo que supongas": "Go on with what you assume",
+  "Enviando…": "Sending…",
+  "Enviar y armar el equipo": "Send and build the team",
+  "respuestas": "answers"
 }

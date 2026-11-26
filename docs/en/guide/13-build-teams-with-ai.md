@@ -23,6 +23,20 @@ Before touching anything, the architect **looks at your project**: the code, the
 you already have and how each one verifies. That way it designs for what exists and does not redo what another team
 already does.
 
+### If it is missing something, it asks you
+
+You don't need to know what to tell it. If what you wrote is not enough, after a few minutes the proposal moves to
+**Te hizo preguntas** (It asked you questions) and shows you up to five short ones (how the material reaches you, who
+gets what comes out, who reviews, what must not fail, how often it repeats). Each one is answered with a click: it
+has options, **Otra cosa…** (Something else…) to write your own (or dictate it), and what the architect would assume
+is already marked.
+
+- **Enviar y armar el equipo** (Send and build the team): it designs with your answers. You can answer only some.
+- **Seguí con lo que supongas** (Go on with what you assume): it designs without waiting; what it assumed is left
+  noted in the explanation, to correct later with **Pedir cambios** (Ask for changes).
+
+If what you told is already enough, it asks nothing and designs right away. They can also be answered from the phone.
+
 ## 2. What it does while it works
 
 It takes a few minutes (it continues even if you close opensoma). Besides designing:

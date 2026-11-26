@@ -22,6 +22,19 @@ faltan la parte de IA (Google ADK, PostgreSQL con pgvector y Redis), la integrac
 Antes de tocar nada, el arquitecto **mira tu proyecto**: el código, las especificaciones, los packs y equipos que ya
 tenés y cómo verifica cada uno. Así diseña para lo que existe y no rehace lo que ya hace otro equipo.
 
+### Si le falta un dato, te pregunta
+
+No hace falta que sepas qué contar. Si con lo que escribiste no le alcanza, a los pocos minutos la propuesta pasa a
+**Te hizo preguntas** y te muestra hasta cinco, cortas (cómo te llega el material, a quién va lo que sale, quién
+revisa, qué no puede fallar, cuánto se repite). Cada una se contesta con un toque: tiene opciones, **Otra cosa…**
+para escribir la tuya (o dictarla), y ya viene marcado lo que el arquitecto supondría.
+
+- **Enviar y armar el equipo**: diseña con tus respuestas. Podés contestar solo algunas.
+- **Seguí con lo que supongas**: diseña sin esperar; lo que supuso te lo deja anotado en la explicación, para
+  corregirlo después con **Pedir cambios**.
+
+Si lo que contaste ya alcanza, no pregunta nada y diseña directo. También se contestan desde el celular.
+
 ## 2. Qué hace mientras trabaja
 
 Tarda unos minutos (sigue aunque cierres opensoma). Además de diseñar:

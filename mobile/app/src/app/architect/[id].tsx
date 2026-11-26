@@ -8,7 +8,7 @@ import { usePoll } from '@/lib/use-poll';
 import type { ProposalDetail } from '@/lib/types';
 import { PROPOSAL_STATUS } from '@/components/proposal-status';
 
-/** Una propuesta del arquitecto: el equipo que propone, y pedir cambios o instalarla. */
+/** Una propuesta del arquitecto: contestar lo que pregunta antes de armar, ver el equipo que propone, y pedir cambios o instalarla. */
 export default function Propuesta() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api } = useSession();
@@ -16,8 +16,10 @@ export default function Propuesta() {
   const [changes, setChanges] = useState('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // Lo que se va contestando a las preguntas del arquitecto (por id de pregunta)
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
-  async function act(action: 'changes' | 'retry' | 'install', extra: Record<string, unknown> = {}) {
+  async function act(action: 'changes' | 'retry' | 'install' | 'answers', extra: Record<string, unknown> = {}) {
     setBusy(action);
     try {
       await api('POST', `/api/architect/${encodeURIComponent(id)}`, { action, ...extra });
@@ -52,6 +54,42 @@ export default function Propuesta() {
         {working ? <T kind="muted">El arquitecto está armando el equipo: {activity.at(-1)?.text?.slice(0, 160) ?? 'pensando…'}</T> : null}
         {state.status === 'fallo' || p.data.stale ? <Btn title="Reintentar" icon="refresh" busy={busy === 'retry'} onPress={() => act('retry')} /> : null}
       </Card>
+
+      {state.status === 'preguntas' && state.questions?.length ? (
+        <Card glow="warn">
+          <T kind="h2">Antes de armar el equipo</T>
+          <T kind="muted">Tocá una opción o escribí la tuya. Lo que no contestes, el arquitecto lo supone y te lo deja anotado.</T>
+          {state.questions.map((q, n) => {
+            const value = answers[q.id] ?? '';
+            return (
+              <Card key={q.id}>
+                <T style={{ fontWeight: '600' }}>
+                  {n + 1}. {q.text}
+                </T>
+                {q.options.map((o) => (
+                  <Btn
+                    key={o}
+                    title={o === q.suggested ? `${o} (lo que supondría)` : o}
+                    variant={value === o ? 'primary' : 'ghost'}
+                    onPress={() => setAnswers((a) => ({ ...a, [q.id]: value === o ? '' : o }))}
+                  />
+                ))}
+                <Field value={q.options.includes(value) ? '' : value} onChangeText={(t) => setAnswers((a) => ({ ...a, [q.id]: t }))} placeholder="Otra cosa: contalo con tus palabras" multiline />
+              </Card>
+            );
+          })}
+          <Row>
+            <Btn
+              title="Enviar y armar el equipo"
+              icon="send"
+              busy={busy === 'answers'}
+              disabled={!Object.values(answers).some((v) => v.trim())}
+              onPress={() => act('answers', { answers: Object.fromEntries(Object.entries(answers).filter(([, v]) => v.trim())) })}
+            />
+            <Btn title="Seguí con lo que supongas" variant="ghost" disabled={busy !== null} onPress={() => act('answers', { answers: {} })} />
+          </Row>
+        </Card>
+      ) : null}
 
       {roles.length ? (
         <Card>

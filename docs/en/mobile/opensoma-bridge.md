@@ -402,7 +402,7 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Approve, ask for changes, resume, stop, give a hint, skip a task, change a role's tool for that session |
 | POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` with `action`: `send`, `retry` | Start the chat with an agent of the session, write to it or retry |
 | POST | `/api/architect` | New proposal |
-| POST | `/api/architect/<id>` with `action`: `changes`, `retry`, `install` | Ask for changes, retry, install |
+| POST | `/api/architect/<id>` with `action`: `changes`, `answers`, `retry`, `install` | Ask for changes, answer what the architect asks before building the team, retry, install |
 | POST | `/api/questions` | Answer a question |
 | POST | `/api/mobile/projects` | New project: only the name (opensoma answers it) |
 | DELETE | `/api/runs/<id>` | Delete a session (never with `?rama=`: the git branch is only deleted from the PC) |
@@ -722,7 +722,7 @@ opensoma/
 │           │   ├── consumption/index.tsx   AI usage of the project or of a session
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx proposals and new proposal
-│           │   └── architect/[id].tsx  a proposal: team, ask for changes, install
+│           │   └── architect/[id].tsx  a proposal: answer its questions, team, ask for changes, install
 │           ├── components/
 │           │   ├── ui.tsx              visual components (cards, buttons, fields, states)
 │           │   ├── tab-bar.tsx         floating tab bar

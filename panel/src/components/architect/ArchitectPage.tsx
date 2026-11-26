@@ -14,6 +14,7 @@ import {
   CornerDownLeft,
   FileCode2,
   Loader2,
+  MessageCircleQuestion,
   MessageSquare,
   Package,
   PauseCircle,
@@ -34,6 +35,7 @@ import {
   type ProposalRole,
   type ProposalTeam,
   type ProposalStatus,
+  answerQuestions,
   getProposal,
   installProposal,
   listProposals,
@@ -57,6 +59,7 @@ import { tr, intlLocale } from "@/i18n/text";
 
 const STATUS: Record<ProposalStatus, { label: string; cls: string }> = {
   pendiente: { label: tr("Por empezar"), cls: "border-line-strong text-ink-muted" },
+  preguntas: { label: tr("Te hizo preguntas"), cls: "border-warn bg-warn-tint text-warn" },
   trabajando: { label: tr("Diseñando"), cls: "border-accent text-accent-text" },
   lista: { label: tr("Lista para revisar"), cls: "border-ok text-ok" },
   fallo: { label: tr("No pudo terminar"), cls: "border-danger text-danger" },
@@ -354,6 +357,8 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
     <>
       {working ? <WorkingPanel d={d} /> : null}
 
+      {s === "preguntas" ? <QuestionsPanel id={id} d={d} onChange={onChange} /> : null}
+
       {d.stale || s === "fallo" ? (
         <section className="rounded-container border border-danger bg-danger-tint p-4" role="alert">
           <p className="font-medium text-danger">{d.stale ? tr("El arquitecto se cortó antes de terminar.") : (d.state.error ?? tr("No pudo terminar."))}</p>
@@ -493,6 +498,98 @@ function WorkingPanel({ d }: { d: ProposalDetail }) {
           ))}
         </ol>
       ) : null}
+    </section>
+  );
+}
+
+/**
+ * **Las preguntas del arquitecto**, antes de armar el equipo: lo que le falta saber y cambia el diseño. Cada una se
+ * contesta con un toque (sus opciones) o escribiendo otra cosa; viene marcado lo que el arquitecto supondría. Se
+ * pueden dejar sin contestar: «Seguí con lo que supongas» arma el equipo igual.
+ */
+function QuestionsPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
+  const questions = d.state.questions ?? [];
+  // Arranca con lo que el arquitecto supondría (si es una de las opciones): confirmar es un toque
+  const [answers, setAnswers] = useState<Record<string, string>>(() => Object.fromEntries(questions.filter((q) => q.options.includes(q.suggested)).map((q) => [q.id, q.suggested])));
+  const [other, setOther] = useState<Record<string, boolean>>({});
+  const send = useMutation({
+    mutationFn: (skip: boolean) => answerQuestions(id, skip ? {} : answers),
+    onSuccess: (_r, skip) => (toast.success(skip ? tr("El arquitecto sigue con lo que suponga") : tr("Respuestas enviadas: el arquitecto arma el equipo")), onChange()),
+    onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
+  });
+  const set = (q: string, v: string) => setAnswers((a) => ({ ...a, [q]: v }));
+  const given = questions.filter((q) => (answers[q.id] ?? "").trim()).length;
+  return (
+    <section className="rounded-container border border-accent bg-panel">
+      <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+        <MessageCircleQuestion size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-semibold text-ink">{questions.length === 1 ? tr("Antes de armar el equipo, una pregunta") : tr("Antes de armar el equipo, {n} preguntas", { n: questions.length })}</h2>
+          <p className="mt-0.5 text-ui text-ink-muted">{tr("Con esto el equipo sale mejor a la primera. Tocá una opción o escribí la tuya; lo que no contestes, el arquitecto lo supone y te lo deja anotado.")}</p>
+        </div>
+      </div>
+      <ol className="flex flex-col divide-y divide-line">
+        {questions.map((q, n) => {
+          const value = answers[q.id] ?? "";
+          const custom = other[q.id] || (Boolean(value) && !q.options.includes(value));
+          return (
+            <li key={q.id} className="flex flex-col gap-2.5 px-5 py-4">
+              <p className="flex gap-2 text-ui font-medium text-ink">
+                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-line-strong text-[11px] tabular-nums text-ink-muted">{n + 1}</span>
+                {q.text}
+              </p>
+              <div className="flex flex-wrap gap-2 pl-7" role="radiogroup" aria-label={q.text}>
+                {q.options.map((o) => {
+                  const on = !custom && value === o;
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => {
+                        setOther((x) => ({ ...x, [q.id]: false }));
+                        set(q.id, on ? "" : o);
+                      }}
+                      className={cn("rounded border px-3 py-1.5 text-left text-ui transition-colors", on ? "border-accent bg-accent-tint text-ink" : "border-line-strong bg-surface text-ink hover:bg-surface-hover")}
+                    >
+                      {o}
+                      {o === q.suggested ? <span className="ml-1.5 text-[11px] text-ink-faint">{tr("(lo que supondría)")}</span> : null}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={custom}
+                  onClick={() => {
+                    setOther((x) => ({ ...x, [q.id]: !custom }));
+                    set(q.id, "");
+                  }}
+                  className={cn("rounded border px-3 py-1.5 text-ui transition-colors", custom ? "border-accent bg-accent-tint text-ink" : "border-dashed border-line-strong text-ink-muted hover:bg-surface-hover")}
+                >
+                  {tr("Otra cosa…")}
+                </button>
+              </div>
+              {custom ? (
+                <div className="pl-7">
+                  <VoiceArea value={value} onChange={(v) => set(q.id, v)} rows={2} placeholder={tr("Contalo con tus palabras")} />
+                </div>
+              ) : null}
+              {!q.options.includes(q.suggested) && q.suggested ? <p className="pl-7 text-meta text-ink-faint">{tr("Si no contestás, supone: {x}", { x: q.suggested })}</p> : null}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
+        <span className="mr-auto text-meta text-ink-faint">{tr("{given} de {n} contestadas", { given, n: questions.length })}</span>
+        <Button variant="ghost" onClick={() => send.mutateAsync(true).catch(() => {})} disabled={send.isPending} title={tr("Arma el equipo sin esperar tus respuestas; lo que suponga te lo deja anotado para que lo corrijas")}>
+          {tr("Seguí con lo que supongas")}
+        </Button>
+        <Button variant="primary" onClick={() => send.mutateAsync(false).catch(() => {})} disabled={send.isPending || !given}>
+          <Wand2 aria-hidden /> {send.isPending ? tr("Enviando…") : tr("Enviar y armar el equipo")}
+        </Button>
+      </div>
     </section>
   );
 }
@@ -865,7 +962,7 @@ function HistoryView({ d }: { d: ProposalDetail }) {
       <ol className="flex flex-col gap-3">
         {d.state.history.map((h, i) => (
           <li key={i} className="flex gap-3 text-meta">
-            <span className={cn("mt-0.5 h-fit shrink-0 rounded px-1.5 text-[11px]", h.kind === "pedido" ? "bg-accent-tint text-accent-text" : "bg-warn-tint text-warn")}>{h.kind === "pedido" ? tr("pedido") : tr("cambios")}</span>
+            <span className={cn("mt-0.5 h-fit shrink-0 rounded px-1.5 text-[11px]", h.kind === "pedido" ? "bg-accent-tint text-accent-text" : "bg-warn-tint text-warn")}>{h.kind === "pedido" ? tr("pedido") : h.kind === "respuestas" ? tr("respuestas") : tr("cambios")}</span>
             <span className="min-w-0 flex-1">
               <span className="block font-mono text-[11px] text-ink-faint">{new Date(h.at).toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short", hourCycle: "h23" })}</span>
               <span className="mt-0.5 block whitespace-pre-wrap text-ink">{h.text}</span>

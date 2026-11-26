@@ -10,17 +10,24 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
 
 1. Contás la empresa, el proceso de punta a punta y, si querés, más contexto. Podés pegar el link de la fuente (una
    página de Notion, un tablero): el arquitecto la lee.
-2. El arquitecto (un agente que corre en la herramienta que elijas para esa propuesta o, si no elegís, en tu agente
+2. **Antes de diseñar, pregunta lo que le falta.** El arquitecto lee lo que contaste (y los adjuntos, la fuente, el
+   proyecto) y, solo si le falta algo que cambia el diseño, te deja **hasta cinco preguntas** cortas: cada una con
+   opciones para tocar, «Otra cosa…» para escribir la tuya, y marcado lo que él supondría. La propuesta queda en
+   **Te hizo preguntas** hasta que contestás (las que quieras) o tocás **Seguí con lo que supongas**. Si lo que
+   contaste alcanza, no pregunta nada. Pregunta una sola vez por propuesta, y si ese paso falla, diseña igual
+   (`readQuestions`, `answerProposalQuestions`; el arquitecto las deja en `preguntas.json` y quedan en el estado).
+   Lo que contestaste manda sobre lo que había supuesto; lo que no, lo supone y te lo deja anotado en la explicación.
+3. El arquitecto (un agente que corre en la herramienta que elijas para esa propuesta o, si no elegís, en tu agente
    por defecto; si esa no tiene sesión, en otra que sí) diseña el equipo. Tarda unos minutos y sigue aunque cierres
    opensoma.
-3. opensoma revisa la propuesta y le devuelve al arquitecto lo que encuentra, para que lo corrija (hasta 3 veces).
+4. opensoma revisa la propuesta y le devuelve al arquitecto lo que encuentra, para que lo corrija (hasta 3 veces).
    Revisa **lo roto** (formato, flujo, skills y reglas que usa y existen, que no pise lo que ya tiene el proyecto) y
    también **lo flojo**: instrucciones de una línea o que hablan de la coordinación (eso lo agrega opensoma), un
    agente sin descripción, un equipo sin la línea que dice para qué sirve, tareas repartidas por más de uno o por quien
    no planifica, skills sin encabezado o casi vacías, y skills o reglas que no usa ningún agente. Del diseño te
    **avisa** (sin impedir instalar): si nadie revisa el trabajo, si el equipo no te pide aprobación nunca, si son más
    de 8 agentes o si todos trabajan con la misma herramienta.
-4. Revisás la propuesta: cada equipo por etapas, las instrucciones de cada rol, las skills y reglas nuevas y la
+5. Revisás la propuesta: cada equipo por etapas, las instrucciones de cada rol, las skills y reglas nuevas y la
    explicación (PROPUESTA.md). Si algo no te sirve, **pedís cambios** con tus palabras.
 5. **Instalar**: la instala **como un pack del proyecto** (`applyProposalAsPack`): la guarda en `.opensoma/packs/<nombre>/`
    (con su `.zip`), la importa igual que un pack subido (biblioteca del pack, bindings, la copia editable de

@@ -11,17 +11,25 @@ AI).
 
 1. You tell about the company, the process end to end and, if you want, more context. You can paste the source's link
    (a Notion page, a board): the architect reads it.
-2. The architect (an agent that runs in the tool you choose for that proposal or, if you do not choose, in your default
+2. **Before designing, it asks for what is missing.** The architect reads what you told it (and the attachments, the
+   source, the project) and, only if something that changes the design is missing, leaves you **up to five** short
+   **questions**: each with options to click, «Otra cosa…» (Something else…) to write your own, and what it would
+   assume already marked. The proposal stays in **Te hizo preguntas** (It asked you questions) until you answer (the
+   ones you want) or click **Seguí con lo que supongas** (Go on with what you assume). If what you told is enough, it
+   asks nothing. It asks only once per proposal, and if that step fails, it designs anyway (`readQuestions`,
+   `answerProposalQuestions`; the architect leaves them in `preguntas.json` and they stay in the state). What you
+   answered overrides what it had assumed; what you did not, it assumes and leaves noted in the explanation.
+3. The architect (an agent that runs in the tool you choose for that proposal or, if you do not choose, in your default
    agent; if that one has no session, in another that does) designs the team. It takes a few minutes and continues
    even if you close opensoma.
-3. opensoma reviews the proposal and sends what it finds back to the architect to fix (up to 3 times). It reviews
+4. opensoma reviews the proposal and sends what it finds back to the architect to fix (up to 3 times). It reviews
    **what is broken** (format, flow, skills and rules it uses and that exist, that it does not overwrite what the
    project already has) and also **what is weak**: one-line instructions or ones that talk about coordination (opensoma
    adds that), an agent without a description, a team without the line that says what it is for, tasks handed out by
    more than one agent or by one that does not plan, skills without a header or almost empty, and skills or rules no
    agent uses. About the design it **warns** you (without blocking the install): if nobody reviews the work, if the
    team never asks for your approval, if there are more than 8 agents or if they all work with the same tool.
-4. You review the proposal: each team by stages, each role's instructions, the new skills and rules and the explanation
+5. You review the proposal: each team by stages, each role's instructions, the new skills and rules and the explanation
    (PROPUESTA.md). If something does not work for you, you **ask for changes** in your own words.
 5. **Instalar** (Install): it installs it **as a project pack** (`applyProposalAsPack`): it saves it in
    `.opensoma/packs/<name>/` (with its `.zip`), imports it the same as an uploaded pack (the pack's library, bindings,

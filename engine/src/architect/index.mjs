@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
@@ -39,6 +39,9 @@ const MAX_FIXES = 3;
 // qué recibe, cómo trabaja ni qué entrega
 const MIN_PROMPT = 350;
 const MIN_SKILL = 300;
+// Antes de diseñar el arquitecto puede preguntar lo que le falta: pocas preguntas, que se contestan con un toque
+const MAX_QUESTIONS = 5;
+const QUESTIONS_FILE = "preguntas.json";
 const STEP_TIMEOUT_MS = 30 * 60_000;
 const STEP_IDLE_MS = 20 * 60_000;
 
@@ -129,6 +132,46 @@ export function requestProposalChanges(projectRoot, id, text, adjuntoIds = []) {
     status: "pendiente",
     pendingChange: t,
     history: [...(s.history ?? []), { kind: "cambios", at, text: t, ...(adjuntos.length ? { adjuntos } : {}) }],
+  });
+}
+
+/**
+ * Las preguntas que dejó el arquitecto antes de diseñar (`preguntas.json` en la propuesta): como mucho cinco, cada una
+ * con su texto, hasta cuatro opciones para tocar y lo que supondría si no se la contestan. Lo mal formado se descarta
+ * (si el archivo no sirve, no hay preguntas: se diseña con lo que hay).
+ * @returns {{ id: string, text: string, options: string[], suggested: string }[]}
+ */
+export function readQuestions(dir) {
+  const raw = readJson(join(dir, QUESTIONS_FILE));
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.preguntas) ? raw.preguntas : [];
+  const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const out = [];
+  for (const q of list) {
+    const text = clean(q?.pregunta ?? q?.text, 300);
+    if (text.length < 8) continue;
+    const options = [...new Set((Array.isArray(q?.opciones ?? q?.options) ? (q.opciones ?? q.options) : []).map((o) => clean(o, 120)).filter(Boolean))].slice(0, 4);
+    out.push({ id: `p${out.length + 1}`, text, options, suggested: clean(q?.supuesto ?? q?.suggested, 300) });
+    if (out.length === MAX_QUESTIONS) break;
+  }
+  return out;
+}
+
+/**
+ * La persona contesta las preguntas del arquitecto (las que quiera: lo que no contesta, el arquitecto lo supone), o no
+ * contesta ninguna para que siga con lo que suponga. La propuesta queda lista para que el arquitecto diseñe.
+ * @param {Record<string, string>} [answers]  por id de pregunta
+ */
+export function answerProposalQuestions(projectRoot, id, answers = {}) {
+  const s = readProposal(projectRoot, id);
+  if (!s) throw new Error(`No existe la propuesta ${id}`);
+  if (s.status !== "preguntas") throw new Error("Esta propuesta no está esperando respuestas");
+  const questions = (s.questions ?? []).map((q) => ({ ...q, answer: String(answers?.[q.id] ?? "").replace(/\s+/g, " ").trim().slice(0, 1000) || null }));
+  const given = questions.filter((q) => q.answer).length;
+  const at = new Date().toISOString();
+  return saveState(projectRoot, id, {
+    status: "pendiente",
+    questions,
+    history: [...(s.history ?? []), { kind: "respuestas", at, text: given ? `Contestó ${given} de ${questions.length} pregunta(s)` : "Que siga con lo que suponga" }],
   });
 }
 
@@ -425,11 +468,20 @@ function writeArchitectAgent(dir, tool) {
 /** Todo lo que adjuntó la persona: al pedir el equipo y en cada pedido de cambios. */
 const allAttachments = (state) => [...(state.input.adjuntos ?? []), ...(state.history ?? []).flatMap((h) => h.adjuntos ?? [])];
 
-function architectPrompt({ projectRoot, state, tools, catalog, problems, change, isGit, integrations = {}, connected = [], context = [] }) {
+function architectPrompt({ projectRoot, state, tools, catalog, problems, change, isGit, integrations = {}, connected = [], context = [], interview = false }) {
   const current = readText(join(projectRoot, TEAM_FILE));
   const L = [];
   L.push("# Tu tarea", "");
-  if (problems?.length) {
+  if (interview) {
+    L.push(
+      "**Todavía no diseñes el equipo.** Este paso es solo para ver si te falta algún dato. Hacé el paso 1 de tu método " +
+        "(skill `opensoma-entender-el-pedido`): leé lo que escribió la persona, lo que adjuntó, las fuentes que nombra y el proyecto.",
+      "",
+      "Después dejá en esta carpeta el archivo `preguntas.json` con las preguntas que le harías, como dice esa skill " +
+        `(«Preguntar lo que falta»): como mucho ${MAX_QUESTIONS}, solo las que cambian el diseño, cada una con opciones y con lo que supondrías. ` +
+        "Si con lo que hay te alcanza, dejá la lista vacía. No escribas team.yaml, skills, reglas ni PROPUESTA.md en este paso.",
+    );
+  } else if (problems?.length) {
     L.push(
       "opensoma revisó tu propuesta y encontró problemas. Corregilos en los archivos de esta carpeta (no empieces de cero). " +
         "Cada uno dice dónde está; si nombra una skill tuya, abrila: ahí está cómo se hace bien.",
@@ -451,6 +503,14 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
   }
   L.push("", "## La empresa", "", state.input.company, "", "## El proceso a automatizar", "", state.input.process);
   if (state.input.context) L.push("", "## Más contexto", "", state.input.context);
+  // Lo que la persona le contestó al arquitecto antes de diseñar (lo que no contestó, lo supone)
+  const asked = interview ? [] : (state.questions ?? []);
+  if (asked.length) {
+    L.push("", "## Lo que le preguntaste a la persona antes de diseñar", "");
+    for (const q of asked) {
+      L.push(`- **${q.text}**`, q.answer ? `  - Contestó: ${q.answer}` : `  - No contestó: seguí con lo que supusiste${q.suggested ? ` (${q.suggested})` : ""} y anotalo como supuesto en PROPUESTA.md.`);
+    }
+  }
   const changes = (state.history ?? []).filter((h) => h.kind === "cambios");
   if (changes.length && !change) {
     L.push("", "## Cambios que ya pidió la persona (respetalos)", "");
@@ -493,7 +553,7 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
     for (const t of teams) L.push(`- ${t.name}${t.isDefault ? " (el por defecto)" : ""}: ${t.roles} roles${t.description ? ` — ${t.description}` : ""}`);
   }
   if (current) L.push("", "Como referencia, el equipo por defecto (tomá lo que sirva):", "", "```yaml", current.trim(), "```");
-  L.push("", "Trabajá solo en esta carpeta. Cuando termines, cerrá con la línea:", "RESULTADO: ok");
+  L.push("", interview ? "Dejá solo `preguntas.json` en esta carpeta. Cuando termines, cerrá con la línea:" : "Trabajá solo en esta carpeta. Cuando termines, cerrá con la línea:", "RESULTADO: ok");
   return L.join("\n");
 }
 
@@ -559,31 +619,20 @@ export async function runArchitect(projectRoot, id, deps = {}) {
   let tools = [...chain];
   let costUsd = state.costUsd ?? 0;
   let step = (state.steps ?? 0);
-  for (let fix = 0; ; ) {
-    const tool = tools[0];
-    if (!tool) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar" });
+  const promptArgs = { projectRoot, tools: overview, catalog, isGit, integrations, connected: servers.map((m) => m.name), context };
+  // Un paso del arquitecto en una herramienta (el de las preguntas, el de diseñar o uno de corrección)
+  const call = async (tool, text, prompt) => {
     writeArchitectAgent(dir, tool);
     step += 1;
     const stepDir = join(dir, ".pasos", String(step).padStart(2, "0"));
     mkdirSync(stepDir, { recursive: true });
-    emit({ type: "paso", tool, text: problems ? `Corrigiendo ${problems.length} problema(s)` : change ? "Aplicando los cambios" : "Diseñando el equipo" });
+    emit({ type: "paso", tool, text });
     log(`▶ arquitecto (${tool})`);
     const res = await runStep({
       tool,
       agent: "team-arquitecto",
       roleId: "arquitecto",
-      prompt: architectPrompt({
-        projectRoot,
-        state,
-        tools: overview,
-        catalog,
-        problems,
-        change: problems ? null : change,
-        isGit,
-        integrations,
-        connected: servers.map((m) => m.name),
-        context,
-      }),
+      prompt,
       promptFile: join(stepDir, "prompt.md"),
       cwd: dir,
       mcp: servers,
@@ -604,6 +653,46 @@ export async function runArchitect(projectRoot, id, deps = {}) {
       },
     });
     costUsd += res.costUsd ?? 0;
+    return res;
+  };
+  // Sin uso, sin sesión o colgada: se puede seguir con la próxima herramienta
+  const canMoveOn = (res) => (detectUsageLimit(res) ? "se quedó sin uso" : detectAuthFailure(res) ? "no tiene la sesión iniciada" : res.idle ? "se colgó" : null);
+
+  // **Antes de diseñar, preguntar lo que falta.** Quien pide el equipo no sabe qué datos importan: el arquitecto lee lo
+  // que le contaron y, solo si le falta algo que cambia el diseño, deja hasta cinco preguntas (con opciones y con lo
+  // que supondría). La propuesta espera a la persona, que contesta o le dice que siga con lo que suponga. Una sola
+  // vez por propuesta, y si este paso falla se diseña igual: nunca frena.
+  const fresh = !change && !problems && !state.asked && !proposalTeamFiles(dir).length;
+  if (fresh && deps.interview !== false) {
+    let questions = [];
+    while (tools.length) {
+      const res = await call(tools[0], "Viendo si falta algún dato para armar el equipo", architectPrompt({ ...promptArgs, state, interview: true }));
+      if (res.ok) {
+        questions = readQuestions(dir);
+        break;
+      }
+      const why = canMoveOn(res);
+      emit({ type: "falla", tool: tools[0], text: why ? `${tools[0]} ${why}` : res.error ?? "falló" });
+      if (!why) break;
+      tools = tools.slice(1);
+    }
+    rmSync(join(dir, QUESTIONS_FILE), { force: true });
+    if (!tools.length) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar", costUsd, steps: step });
+    state = saveState(projectRoot, id, { asked: true, questions, costUsd, steps: step });
+    if (questions.length) {
+      emit({ type: "preguntas", text: questions.length === 1 ? "El arquitecto tiene una pregunta antes de armar el equipo" : `El arquitecto tiene ${questions.length} preguntas antes de armar el equipo` });
+      return saveState(projectRoot, id, { status: "preguntas", pid: null });
+    }
+  }
+
+  for (let fix = 0; ; ) {
+    const tool = tools[0];
+    if (!tool) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar" });
+    const res = await call(
+      tool,
+      problems ? `Corrigiendo ${problems.length} problema(s)` : change ? "Aplicando los cambios" : "Diseñando el equipo",
+      architectPrompt({ ...promptArgs, state, problems, change: problems ? null : change }),
+    );
     if (!res.ok) {
       // Sin uso, sin sesión o colgada: sigue con la próxima herramienta; otra falla: se informa
       const why = detectUsageLimit(res) ? "se quedó sin uso" : detectAuthFailure(res) ? "no tiene la sesión iniciada" : res.idle ? "se colgó" : null;

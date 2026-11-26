@@ -87,6 +87,7 @@ test("el arquitecto propone el equipo: queda lista, con su explicación y sin pr
     const prompts = [];
     const s = await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       runStep: async (step) => {
         prompts.push(step);
         writeGood(step.cwd);
@@ -121,6 +122,7 @@ test("opensoma revisa la propuesta y le devuelve los problemas al arquitecto has
     const prompts = [];
     const s = await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       runStep: async (step) => {
         prompts.push(step.prompt);
         if (prompts.length === 1) {
@@ -147,6 +149,7 @@ test("si la herramienta se queda sin uso, el arquitecto sigue en la siguiente", 
     const used = [];
     const s = await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       runStep: async (step) => {
         used.push(step.tool);
         if (step.tool === "claude-code") return { ok: false, text: "", error: "You've hit your limit · resets 11pm", costUsd: 0, durationMs: 1, exitCode: 1 };
@@ -178,7 +181,7 @@ test("la persona pide cambios: el arquitecto los recibe sobre la propuesta que y
   const root = project();
   try {
     const id = createProposal(root, INPUT);
-    const run = (fn) => runArchitect(root, id, { toolsOverview: TOOLS, runStep: fn });
+    const run = (fn) => runArchitect(root, id, { toolsOverview: TOOLS, interview: false, runStep: fn });
     await run(async (step) => (writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }));
     requestProposalChanges(root, id, "Agregá un rol de compliance antes de entregar");
     assert.equal(readProposal(root, id).status, "pendiente");
@@ -214,7 +217,7 @@ test("instalar la propuesta: se suma como un equipo más (no reemplaza), copia s
     writeFileSync(join(root, "team.yaml"), "version: 1\nname: viejo\nroles:\n  dev:\n    tool: claude-code\n");
     const id = createProposal(root, INPUT);
     assert.throws(() => applyProposal(root, id), /todavía no está lista/);
-    await runArchitect(root, id, { toolsOverview: TOOLS, runStep: async (step) => (writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }) });
+    await runArchitect(root, id, { toolsOverview: TOOLS, interview: false, runStep: async (step) => (writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }) });
     const r = applyProposal(root, id);
     assert.deepEqual([r.team, r.isDefault], ["estudio-demandas", false]);
     assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /name: viejo/, "el equipo que había sigue siendo el por defecto");
@@ -278,7 +281,7 @@ test("adjuntos y modelo: el arquitecto lee los archivos de la persona y usa el m
     const id = createProposal(root, { ...INPUT, tool: "codex", model: "gpt-6-astra", adjuntos: [up("demanda-ejemplo.txt", "Señor juez…")] });
     assert.equal(readProposal(root, id).input.adjuntos[0].nombre, "demanda-ejemplo.txt");
     const steps = [];
-    await runArchitect(root, id, { toolsOverview: TOOLS, runStep: async (step) => (steps.push(step), writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0.42, durationMs: 1 }) });
+    await runArchitect(root, id, { toolsOverview: TOOLS, interview: false, runStep: async (step) => (steps.push(step), writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0.42, durationMs: 1 }) });
     assert.equal(steps[0].tool, "codex", "la herramienta elegida primero");
     assert.equal(steps[0].model, "gpt-6-astra");
     assert.match(steps[0].prompt, /Archivos que adjuntó la persona[\s\S]*demanda-ejemplo\.txt/);
@@ -286,7 +289,7 @@ test("adjuntos y modelo: el arquitecto lee los archivos de la persona y usa el m
 
     requestProposalChanges(root, id, "Sumá la planilla de honorarios", [up("honorarios.csv", "rubro,monto")]);
     let prompt = "";
-    await runArchitect(root, id, { toolsOverview: TOOLS, runStep: async (step) => ((prompt = step.prompt), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }) });
+    await runArchitect(root, id, { toolsOverview: TOOLS, interview: false, runStep: async (step) => ((prompt = step.prompt), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }) });
     assert.match(prompt, /demanda-ejemplo\.txt[\s\S]*honorarios\.csv/, "también los de los pedidos de cambios");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -300,6 +303,7 @@ test("sin herramienta elegida, el arquitecto usa el agente por defecto de la per
     const steps = [];
     await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       preferences: { defaultTool: "codex", defaultModel: "gpt-6-luna" },
       runStep: async (step) => (steps.push(step), writeGood(step.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
     });
@@ -324,6 +328,7 @@ test("el arquitecto conoce el proyecto: sus integraciones (con acceso), el conte
     let step;
     const s = await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       getAccessToken: async () => "token-de-prueba",
       runStep: async (x) => {
         step = x;
@@ -353,6 +358,7 @@ test("una propuesta con varios equipos (equipos/*.yaml): se valida cada uno y se
     const id = createProposal(root, INPUT);
     await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       runStep: async (x) => {
         writeGood(x.cwd);
         rmSync(join(x.cwd, "team.yaml"));
@@ -423,6 +429,7 @@ test("ensayo: la propuesta se instala y compila en una copia; un choque con la s
     let rehearsed = 0;
     const s = await runArchitect(root, id2, {
       toolsOverview: TOOLS,
+      interview: false,
       rehearse: () => (rehearsed++, rehearsed === 1 ? { problems: ["ensayo: algo"], warnings: [] } : { problems: [], warnings: ["Al instalarla: aviso"] }),
       runStep: async (x) => {
         writeGood(x.cwd);
@@ -447,6 +454,7 @@ test("guardar como pack: el pack se importa en otro proyecto y sus roles reciben
     const id = createProposal(root, INPUT);
     await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       rehearse: () => ({ problems: [], warnings: [] }),
       runStep: async (x) => {
         writeGood(x.cwd);
@@ -501,6 +509,7 @@ test("instalar la propuesta: queda como un pack del proyecto (.opensoma/packs/<n
       const id = createProposal(root, INPUT);
       await runArchitect(root, id, {
         toolsOverview: TOOLS,
+      interview: false,
         rehearse: () => ({ problems: [], warnings: [] }),
         runStep: async (x) => {
           writeGood(x.cwd);
@@ -547,6 +556,7 @@ test("pasar a pack una propuesta instalada de la forma anterior: el mismo equipo
     const id = createProposal(root, INPUT);
     await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       rehearse: () => ({ problems: [], warnings: [] }),
       runStep: async (x) => {
         writeGood(x.cwd);
@@ -596,6 +606,7 @@ test("el arquitecto trabaja con su método y sus seis skills: opensoma se las da
     let step;
     await runArchitect(root, id, {
       toolsOverview: TOOLS,
+      interview: false,
       runStep: async (x) => {
         step = x;
         writeGood(x.cwd);
@@ -669,6 +680,103 @@ test("opensoma devuelve lo flojo, no solo lo roto: instrucciones de una línea, 
     assert.ok(v.warnings.some((w) => /no te pide aprobación/.test(w)));
     assert.ok(v.warnings.some((w) => /nadie revisa el trabajo/.test(w)));
     assert.ok(v.warnings.some((w) => /todos los agentes trabajan con claude-code/.test(w)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("antes de diseñar el arquitecto pregunta lo que le falta: la propuesta espera, la persona contesta y recién ahí arma el equipo", async () => {
+  const { answerProposalQuestions, readQuestions } = await import("../src/architect/index.mjs");
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const steps = [];
+    const runStep = async (step) => {
+      steps.push(step.prompt);
+      if (steps.length === 1) {
+        writeFileSync(
+          join(step.cwd, "preguntas.json"),
+          JSON.stringify({
+            preguntas: [
+              { pregunta: "¿Cómo llegan los datos del cliente?", opciones: ["Una entrevista grabada", "Un formulario", "Un formulario"], supuesto: "Una entrevista grabada" },
+              { pregunta: "¿Quién revisa la demanda antes de presentarla?", opciones: ["Un socio", "Nadie"], supuesto: "Un socio" },
+              { pregunta: "corta" },
+              "no es una pregunta",
+            ],
+          }),
+        );
+      } else writeGood(step.cwd);
+      return { ok: true, text: "RESULTADO: ok", costUsd: 0.1, durationMs: 1 };
+    };
+    // Primer paso: solo ver qué falta. Deja las preguntas y la propuesta queda esperando a la persona
+    let s = await runArchitect(root, id, { toolsOverview: TOOLS, runStep });
+    assert.equal(s.status, "preguntas");
+    assert.equal(steps.length, 1);
+    assert.match(steps[0], /Todavía no diseñes el equipo/);
+    assert.match(steps[0], /preguntas\.json/);
+    assert.deepEqual(s.questions.map((q) => q.id), ["p1", "p2"], "lo mal formado se descarta");
+    assert.deepEqual(s.questions[0].options, ["Una entrevista grabada", "Un formulario"], "sin opciones repetidas");
+    assert.ok(!existsSync(join(root, ".opensoma", "propuestas", id, "preguntas.json")), "las preguntas quedan en el estado, no en la propuesta");
+    assert.ok(proposalDetail(root, id).activity.some((a) => a.type === "preguntas"));
+    assert.throws(() => answerProposalQuestions(root, "20260101-zzzz", {}), /No existe/);
+
+    // La persona contesta una y deja la otra: el arquitecto diseña con eso
+    s = answerProposalQuestions(root, id, { p1: "Un formulario web que completa el cliente", p9: "no existe" });
+    assert.equal(s.status, "pendiente");
+    assert.equal(s.questions[1].answer, null);
+    assert.throws(() => answerProposalQuestions(root, id, {}), /no está esperando respuestas/);
+    s = await runArchitect(root, id, { toolsOverview: TOOLS, runStep });
+    assert.equal(s.status, "lista", s.error);
+    assert.equal(steps.length, 2, "no vuelve a preguntar");
+    assert.match(steps[1], /Lo que le preguntaste a la persona antes de diseñar/);
+    assert.match(steps[1], /Contestó: Un formulario web que completa el cliente/);
+    assert.match(steps[1], /No contestó: seguí con lo que supusiste \(Un socio\)/);
+    assert.doesNotMatch(steps[1], /Todavía no diseñes/);
+
+    // Como mucho cinco; un archivo que no sirve es «sin preguntas»
+    const dir = join(root, ".opensoma", "propuestas", id);
+    writeFileSync(join(dir, "preguntas.json"), JSON.stringify(Array.from({ length: 9 }, (_, i) => ({ pregunta: `¿Pregunta número ${i}?` }))));
+    assert.equal(readQuestions(dir).length, 5);
+    writeFileSync(join(dir, "preguntas.json"), "{ roto");
+    assert.deepEqual(readQuestions(dir), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("si no le falta nada, no pregunta y diseña de corrido; y si el paso de preguntas falla, diseña igual", async () => {
+  const root = project();
+  try {
+    // Sin preguntas (lista vacía): sigue en la misma corrida
+    let id = createProposal(root, INPUT);
+    let n = 0;
+    let s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (step) => {
+        n += 1;
+        if (n === 1) writeFileSync(join(step.cwd, "preguntas.json"), '{ "preguntas": [] }');
+        else writeGood(step.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", s.error);
+    assert.equal(n, 2);
+    assert.deepEqual(s.questions, []);
+
+    // El paso de preguntas falla (no por falta de uso): no frena, se diseña con lo que hay
+    id = createProposal(root, INPUT);
+    n = 0;
+    s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (step) => {
+        n += 1;
+        if (n === 1) return { ok: false, error: "se cortó", costUsd: 0, durationMs: 1 };
+        writeGood(step.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", s.error);
+    assert.equal(n, 2);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

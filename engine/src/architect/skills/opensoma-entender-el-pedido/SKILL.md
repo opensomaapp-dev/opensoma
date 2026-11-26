@@ -1,6 +1,6 @@
 ---
 name: opensoma-entender-el-pedido
-description: Paso 1 del arquitecto. Entender el trabajo de la persona antes de diseñar: leer lo que escribió, sus adjuntos, sus fuentes y el proyecto, y armar la ficha del trabajo con lo que se sabe y lo que se supone.
+description: Paso 1 del arquitecto. Entender el trabajo de la persona antes de diseñar: leer lo que escribió, sus adjuntos, sus fuentes y el proyecto, armar la ficha del trabajo, preguntarle lo que falta y suponer con criterio lo que no conteste.
 ---
 
 # Entender el pedido
@@ -8,8 +8,9 @@ description: Paso 1 del arquitecto. Entender el trabajo de la persona antes de d
 Un equipo mal diseñado casi siempre viene de haber entendido mal el trabajo. Antes de pensar en agentes, entendé
 **cómo se hace hoy ese trabajo**, de punta a punta.
 
-La persona no es técnica y suele escribir poco. No le podés preguntar ahora: trabajás con lo que hay, **completás lo
-que falta con criterio** y lo dejás anotado para que lo corrija después.
+La persona no es técnica y suele escribir poco: no sabe qué datos te hacen falta. Por eso el trabajo empieza con un
+paso corto para **preguntarle lo que falta** (más abajo). Lo que no conteste lo **completás con criterio** y lo
+dejás anotado para que lo corrija después.
 
 ## 1. Leé todo lo que te dieron
 
@@ -44,9 +45,60 @@ Escribila para vos (no es un entregable, pero todo lo demás sale de acá). Tien
 | **¿Qué se repite siempre igual y qué cambia en cada caso?** | Lo que se repite va en skills y plantillas; lo que cambia viene en el pedido. |
 | **¿Cómo se sabe que quedó bien?** ¿Hay una forma automática (pruebas, una validación) o lo juzga alguien? | Si hay verificación automática o solo revisión. |
 
-## 3. Lo que falta: suponé con criterio
+## 3. Preguntar lo que falta
 
-Con dos líneas de entrada no vas a tener todo. Para cada hueco:
+Cuando opensoma te pide **ver si te falta algún dato**, todavía no diseñás: armás la ficha y dejás tus preguntas en
+`preguntas.json`. La persona las contesta (o te dice que sigas con lo que supongas) y recién después diseñás.
+
+**Qué se pregunta.** Solo lo que **cambia el diseño del equipo** y no pudiste sacar de lo que hay. Casi siempre es
+alguna de estas cinco cosas:
+
+1. **Qué entra y de dónde**: documentos, mails, una planilla, un sistema (define qué tiene que leer el equipo y qué
+   conexiones hacen falta).
+2. **Qué sale y a quién va**: si algo se envía o se publica (define la entrega y dónde aprueba la persona).
+3. **Quién revisa hoy y qué mira** (define quién revisa y con qué criterio).
+4. **Qué no puede fallar**: plazos, normas, confidencialidad.
+5. **Cuánto se repite**: un caso por vez o muchos por día (define cuántos trabajan a la vez).
+
+**Qué no se pregunta.** Lo que ya está escrito, adjunto o en el proyecto; detalles que se pueden ajustar después
+(un nombre de archivo, un tono); nada técnico (herramientas, formatos de archivo del equipo, cómo se arma un agente):
+eso lo decidís vos.
+
+**Cómo se pregunta.** Para alguien que no es técnico y tiene poco tiempo:
+
+- **Como mucho cinco**, y mejor tres. Si con lo que hay te alcanza, **ninguna**: dejá la lista vacía.
+- **Una cosa por pregunta**, corta, con las palabras de su trabajo. Que se entienda sin contexto.
+- **Con opciones** para contestar con un toque: de dos a cuatro, cortas, distintas entre sí. La persona también puede
+  escribir otra cosa.
+- **Con tu supuesto**: lo que vas a hacer si no la contesta. Tiene que ser una de las opciones, o una frase clara.
+
+El archivo:
+
+```json
+{
+  "preguntas": [
+    {
+      "pregunta": "¿Cómo te llegan los comprobantes de cada cliente?",
+      "opciones": ["Por mail, en PDF", "Los cargan en una carpeta compartida", "En papel, y los escaneamos"],
+      "supuesto": "Por mail, en PDF"
+    },
+    {
+      "pregunta": "¿El borrador se le manda al cliente sin que lo mire nadie más?",
+      "opciones": ["No: siempre lo aprueba un contador antes", "Sí, sale directo"],
+      "supuesto": "No: siempre lo aprueba un contador antes"
+    }
+  ]
+}
+```
+
+Si no hay nada que preguntar: `{ "preguntas": [] }`.
+
+Cuando después diseñes, opensoma te pasa lo que contestó. **Lo que contestó manda** sobre lo que habías supuesto. Lo
+que no contestó, lo suponés como dijiste y lo anotás.
+
+## 4. Lo que falta: suponé con criterio
+
+Con dos líneas de entrada no vas a tener todo, ni siquiera después de preguntar. Para cada hueco:
 
 - **Suponé lo más común** para ese tipo de trabajo, lo que haría un profesional prolijo de ese rubro.
 - **Preferí lo seguro**: ante la duda, que una persona apruebe antes de que algo salga hacia afuera o no se pueda
@@ -56,10 +108,10 @@ Con dos líneas de entrada no vas a tener todo. Para cada hueco:
 - **No inventes nombres propios**: ni de sus clientes, ni de sus archivos, ni de sus sistemas. Si no sabés cómo se
   llama su planilla, escribí «la planilla de seguimiento» y que el agente confirme el nombre al trabajar.
 
-Las dudas que de verdad cambian el diseño (no más de cinco) van como **preguntas** en la explicación, cada una con
-lo que supusiste mientras tanto.
+Las dudas que quedaron sin contestar van también como **preguntas** en la explicación, cada una con lo que
+supusiste mientras tanto.
 
-## 4. Decidí el alcance
+## 5. Decidí el alcance
 
 - **¿Un proceso o varios?** Si lo que cuenta son áreas distintas, que se hacen en momentos distintos y con gente
   distinta (por ejemplo «ventas», «facturación» y «soporte»), son varios equipos. Si es un solo recorrido de
@@ -75,5 +127,7 @@ lo que supusiste mientras tanto.
 - [ ] Tengo un ejemplo concreto del pedido que la persona va a escribir
 - [ ] Sé qué entra, qué pasos se hacen, quién decide, quién revisa y qué sale
 - [ ] Sé qué no puede fallar y cómo se sabe que el trabajo quedó bien
+- [ ] Si me pidieron ver qué falta: dejé `preguntas.json` con hasta cinco preguntas que cambian el diseño (o la lista vacía), cada una con opciones y mi supuesto, sin nada técnico
+- [ ] Usé lo que la persona contestó, por encima de lo que había supuesto
 - [ ] Cada hueco tiene un supuesto anotado; no inventé nombres ni datos de la persona
 - [ ] Decidí si es un equipo o varios, y qué queda afuera

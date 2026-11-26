@@ -67,6 +67,9 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("POST", "/api/runs", { order: "x", spec: { kind: "file", value: "/etc/passwd" } }), /archivo del proyecto/);
   assert.match(allowed("POST", "/api/runs", { order: "x", spec: { kind: "file", value: "~/notas.md" } }), /archivo del proyecto/);
   assert.equal(allowed("POST", "/api/architect/20261010-abcd", { action: "install" }), null);
+  // Contestar lo que el arquitecto pregunta antes de armar el equipo; guardar la propuesta como archivo, no
+  assert.equal(allowed("POST", "/api/architect/20261010-abcd", { action: "answers", answers: { p1: "Por mail" } }), null);
+  assert.match(allowed("POST", "/api/architect/20261010-abcd", { action: "pack", name: "x" }), /no se puede hacer desde el celular/);
   assert.equal(allowed("GET", "/api/questions?run=20261010-0faa"), null);
   assert.match(allowed("GET", "/api/agent-chats"), /No permitido/);
   assert.match(allowed("POST", "/api/agent-chats/abcdef1234", { text: "hola" }), /No permitido/);
