@@ -55,6 +55,19 @@ export default function Propuesta() {
         {state.status === 'fallo' || p.data.stale ? <Btn title="Reintentar" icon="refresh" busy={busy === 'retry'} onPress={() => act('retry')} /> : null}
       </Card>
 
+      {state.status === 'preguntas' && state.access?.length ? (
+        <Card glow="warn">
+          <T kind="h2">Necesita acceso para leer lo que pasaste</T>
+          {state.access.map((a) => (
+            <T key={a.service}>
+              {a.service}: {a.links.join(', ')}
+            </T>
+          ))}
+          <T kind="muted">Conectalo en opensoma, en la PC (Configuración → Integraciones, una sola vez): el arquitecto sigue solo. O que siga sin leerlo.</T>
+          <Btn title="Seguí sin leerlo" variant="ghost" busy={busy === 'answers'} onPress={() => act('answers', { answers: {} })} />
+        </Card>
+      ) : null}
+
       {state.status === 'preguntas' && state.questions?.length ? (
         <Card glow="warn">
           <T kind="h2">Antes de armar el equipo</T>

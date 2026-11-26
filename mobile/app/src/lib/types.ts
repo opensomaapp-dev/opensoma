@@ -88,6 +88,8 @@ export type ProposalDetail = {
     input?: { company?: string; process?: string };
     /** Lo que el arquitecto pregunta antes de armar el equipo (estado `preguntas`). */
     questions?: { id: string; text: string; options: string[]; suggested: string }[];
+    /** Pegó links de un servicio sin acceso: espera que lo conecten en la PC (o que siga sin leerlo). */
+    access?: { service: string; links: string[] }[] | null;
   };
   proposal: string | null;
   team: { name?: string; roles?: Record<string, { tool?: string; description?: string }> } | null;

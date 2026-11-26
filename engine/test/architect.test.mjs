@@ -782,8 +782,9 @@ test("si no le falta nada, no pregunta y diseña de corrido; y si el paso de pre
   }
 });
 
-test("las conexiones del proyecto: sin equipo, el arquitecto lee la fuente con ellas (el link que dio la persona)", async () => {
+test("las conexiones del proyecto: sin equipo, el arquitecto lee los links del pedido con ellas, y si falta acceso lo pide", async () => {
   const { readConnections, saveConnections, addConnection } = await import("../src/lib/connections.mjs");
+  const { answerProposalQuestions, requestLinks } = await import("../src/architect/index.mjs");
   const { projectIntegrations } = await import("../src/architect/context.mjs");
   const root = project();
   try {
@@ -796,32 +797,45 @@ test("las conexiones del proyecto: sin equipo, el arquitecto lee la fuente con e
     assert.throws(() => saveConnections(root, { vacia: {} }), /necesita un comando o una dirección/);
     assert.match(readFileSync(join(root, ".opensoma", "conexiones.yaml"), "utf8"), /notion/);
 
-    // La propuesta guarda de dónde sale el trabajo, y el arquitecto lo lee con esa conexión
-    assert.throws(() => createProposal(root, { ...INPUT, source: { service: "notion", link: "notion.so/x" } }), /http/);
-    const id = createProposal(root, { ...INPUT, source: { service: "notion", link: "https://www.notion.so/Proyecto-123" } });
-    assert.deepEqual(readProposal(root, id).input.source, { service: "notion", link: "https://www.notion.so/Proyecto-123" });
+    // El link va en el pedido mismo: si ya está conectado, el arquitecto lo lee sin preguntar nada
+    const id = createProposal(root, { ...INPUT, process: `${INPUT.process} Está todo en https://www.notion.so/Proyecto-123.` });
+    assert.deepEqual(requestLinks(readProposal(root, id)), [{ link: "https://www.notion.so/Proyecto-123", service: "notion" }]);
     process.env.OPENSOMA_OAUTH_NOTION = "";
     let step;
-    await runArchitect(root, id, {
-      toolsOverview: TOOLS,
-      interview: false,
-      getAccessToken: async () => "token-de-prueba",
-      runStep: async (x) => ((step = x), writeGood(x.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
-    });
+    const run = (pid, token = async () => "token-de-prueba") =>
+      runArchitect(root, pid, {
+        toolsOverview: TOOLS,
+        interview: false,
+        getAccessToken: token,
+        runStep: async (x) => ((step = x), writeGood(x.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
+      });
+    await run(id);
     assert.deepEqual(step.mcp.map((m) => m.name), ["notion"], "el arquitecto tiene la conexión aunque no haya equipo");
-    assert.match(step.prompt, /## De dónde sale el trabajo/);
-    assert.match(step.prompt, /está en \*\*notion\*\*: https:\/\/www\.notion\.so\/Proyecto-123/);
-    assert.match(step.prompt, /leelo entero/);
+    assert.match(step.prompt, /## Links que pasó la persona/);
+    assert.match(step.prompt, /https:\/\/www\.notion\.so\/Proyecto-123: leelo con la integración `notion`/);
 
-    // Un servicio que no se pudo conectar: no inventa, avisa
-    const other = createProposal(root, { ...INPUT, source: { service: "atlassian", link: "https://x.atlassian.net/browse/A-1" } });
-    await runArchitect(root, other, {
-      toolsOverview: TOOLS,
-      interview: false,
-      getAccessToken: async () => "token-de-prueba",
-      runStep: async (x) => ((step = x), writeGood(x.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
+    // Sin acceso (un servicio sin conectar, o la sesión vencida): se le pide a la persona antes de leer
+    const other = createProposal(root, { ...INPUT, context: "El backlog: https://acme.atlassian.net/browse/A-1" });
+    step = null;
+    await run(other);
+    let s = readProposal(root, other);
+    assert.equal(s.status, "preguntas");
+    assert.deepEqual(s.access, [{ service: "atlassian", links: ["https://acme.atlassian.net/browse/A-1"] }]);
+    assert.equal(step, null, "no corre nada hasta tener acceso");
+    // La persona lo conecta (o le dice que siga): no se vuelve a preguntar, y si sigue sin acceso no inventa
+    answerProposalQuestions(root, other, {});
+    s = readProposal(root, other);
+    assert.equal(s.status, "pendiente");
+    assert.equal(s.access, null);
+    await run(other);
+    assert.match(step.prompt, /es de `atlassian`, que no está conectada: no inventes/);
+
+    // La sesión de Notion venció: también se pide
+    const expired = createProposal(root, { ...INPUT, process: `${INPUT.process} https://notion.so/x` });
+    await run(expired, async () => {
+      throw new Error("venció");
     });
-    assert.match(step.prompt, /no está conectada en este paso/);
+    assert.deepEqual(readProposal(root, expired).access.map((a) => a.service), ["notion"]);
   } finally {
     delete process.env.OPENSOMA_OAUTH_NOTION;
     rmSync(root, { recursive: true, force: true });

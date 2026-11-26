@@ -11,11 +11,13 @@ AI).
 
 1. You tell about the company, the process end to end and, if you want, more context. You can paste the source's link
    (a Notion page, a board): the architect reads it.
-   **Where the work comes from**: if it is written in a service (Notion, Jira…), you choose it and paste the link; if
-   it isn't connected, you connect it right there (`SourcePicker.tsx`). It stays in the proposal (`input.source`),
-   and the architect reads all of it with that connection **even if the project has no team**: connections belong to
-   the project (`.opensoma/conexiones.yaml`, `engine/src/lib/connections.mjs`) and `projectIntegrations` adds them to
-   the teams' ones.
+   **The links in the request**: if what needs to be done is in Notion, Jira…, the person pastes the link in the
+   request. `requestLinks` (`engine/src/architect/index.mjs`) finds them and recognizes the service by the address; the
+   architect reads them all with the project's connections (`.opensoma/conexiones.yaml`,
+   `engine/src/lib/connections.mjs`, which `projectIntegrations` adds to the teams' ones), **even without a team**. If a
+   link belongs to a service without access (not connected or with an expired session), before reading the proposal
+   stays in `preguntas` with `access` and the screen asks for it (`AccessPanel.tsx`): you connect it there and it goes
+   on by itself, or «Seguí sin leerlo» (Go on without reading it). It's asked only once (`accessAsked`).
 2. **Before designing, it asks for what is missing.** The architect reads what you told it (and the attachments, the
    source, the project) and, only if something that changes the design is missing, leaves you **up to five** short
    **questions**: each with options to click, «Otra cosa…» (Something else…) to write your own, and what it would

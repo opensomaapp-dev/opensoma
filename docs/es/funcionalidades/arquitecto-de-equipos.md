@@ -10,10 +10,13 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
 
 1. Contás la empresa, el proceso de punta a punta y, si querés, más contexto. Podés pegar el link de la fuente (una
    página de Notion, un tablero): el arquitecto la lee.
-   **De dónde sale el trabajo**: si está escrito en un servicio (Notion, Jira…), se elige y se pega el link; si no
-   está conectado, se conecta ahí mismo (`SourcePicker.tsx`). Queda en la propuesta (`input.source`), y el
-   arquitecto la lee entera con esa conexión **aunque el proyecto no tenga equipo**: las conexiones son del proyecto
-   (`.opensoma/conexiones.yaml`, `engine/src/lib/connections.mjs`) y `projectIntegrations` las suma a las de los equipos.
+   **Los links del pedido**: si lo que hay que hacer está en Notion, Jira…, la persona pega el link en el pedido.
+   `requestLinks` (`engine/src/architect/index.mjs`) los encuentra y reconoce el servicio por la dirección; el
+   arquitecto los lee enteros con las conexiones del proyecto (`.opensoma/conexiones.yaml`,
+   `engine/src/lib/connections.mjs`, que `projectIntegrations` suma a las de los equipos), **aunque no haya equipo**.
+   Si un link es de un servicio sin acceso (no conectado o con la sesión vencida), antes de leer la propuesta queda en
+   `preguntas` con `access` y la pantalla lo pide (`AccessPanel.tsx`): se conecta ahí y sigue sola, o «Seguí sin
+   leerlo». Se pide una sola vez (`accessAsked`).
 2. **Antes de diseñar, pregunta lo que le falta.** El arquitecto lee lo que contaste (y los adjuntos, la fuente, el
    proyecto) y, solo si le falta algo que cambia el diseño, te deja **hasta cinco preguntas** cortas: cada una con
    opciones para tocar, «Otra cosa…» para escribir la tuya, y marcado lo que él supondría. La propuesta queda en

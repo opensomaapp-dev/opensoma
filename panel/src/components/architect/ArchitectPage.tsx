@@ -45,7 +45,7 @@ import {
   startProposal,
 } from "@/lib/api/architect";
 import { Markdown } from "@/components/ui/markdown";
-import { type Source, SourcePicker } from "@/components/architect/SourcePicker";
+import { AccessPanel } from "@/components/architect/AccessPanel";
 import { AttachButton, AttachDropZone, AttachmentTray, MessageAttachments, useAttachments } from "@/components/compose/attachments";
 import { VoiceButton } from "@/components/compose/VoiceButton";
 import { ModelPicker } from "@/components/team/ModelPicker";
@@ -94,7 +94,6 @@ function NewProposal() {
   const [context, setContext] = useState("");
   const [tool, setTool] = useState("");
   const [model, setModel] = useState("");
-  const [source, setSource] = useState<Source>({ kind: "texto", service: null, link: "" });
   const att = useAttachments();
   const tools = useQuery({ queryKey: ["agent-chats"], queryFn: listAgentChats, staleTime: 60_000 });
   const ready = (tools.data?.tools ?? []).filter((t) => t.ready);
@@ -110,15 +109,13 @@ function NewProposal() {
         tool: tool || null,
         model: tool && model ? model : null,
         adjuntos: att.ids,
-        ...(source.kind === "servicio" && source.service ? { source: { service: source.service, link: source.link.trim() || null } } : {}),
       }),
     onSuccess: ({ id }) => router.push(`/teams/architect?id=${encodeURIComponent(id)}`),
     onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
   });
   const companyOk = company.trim().length >= 10;
   const processOk = process.trim().length >= 10;
-  const linkBad = source.kind === "servicio" && Boolean(source.link.trim()) && !/^https?:\/\/\S+$/i.test(source.link.trim());
-  const missing = linkBad ? tr("El link tiene que empezar con https://") : !companyOk ? tr("Contá qué hace tu empresa") : !processOk ? tr("Contá el proceso a automatizar") : att.uploading ? tr("Esperá a que suban los archivos") : att.failed ? tr("Quitá el archivo que no se pudo subir") : null;
+  const missing = !companyOk ? tr("Contá qué hace tu empresa") : !processOk ? tr("Contá el proceso a automatizar") : att.uploading ? tr("Esperá a que suban los archivos") : att.failed ? tr("Quitá el archivo que no se pudo subir") : null;
   const previous = list.data?.items ?? [];
 
   return (
@@ -148,31 +145,15 @@ function NewProposal() {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* El pedido, en tres pasos */}
         <section className="rounded-container border border-line bg-panel">
-          <Step
-            n={1}
-            done={source.kind !== "texto" && (source.kind === "documento" ? att.ids.length > 0 : Boolean(source.link.trim()))}
-            optional
-            title={tr("¿Dónde está lo que hay que hacer?")}
-            hint={tr("Si ya lo tenés escrito (en Notion, Jira, un Drive o un documento), el arquitecto lo lee entero y arma el equipo a partir de eso.")}
-          >
-            <SourcePicker
-              value={source}
-              onChange={setSource}
-              documents={
-                <AttachDropZone state={att} className="flex flex-wrap items-center gap-2 rounded border border-dashed border-line px-3 py-2">
-                  <AttachButton state={att} />
-                  <span className="text-meta text-ink-faint">{tr("Adjuntá, arrastrá o pegá el documento: Word, PDF, planillas o capturas.")}</span>
-                  <div className="w-full empty:hidden">
-                    <AttachmentTray state={att} />
-                  </div>
-                </AttachDropZone>
-              }
-            />
-          </Step>
-          <Step n={2} done={companyOk} title={tr("Tu empresa")} hint={tr("Rubro, tamaño y para quién trabajan.")}>
+          <Step n={1} done={companyOk} title={tr("Tu empresa")} hint={tr("Rubro, tamaño y para quién trabajan.")}>
             <VoiceArea value={company} onChange={setCompany} rows={3} placeholder={tr("Ej.: Estudio contable con 10 personas; llevamos la contabilidad de 80 pymes.")} />
           </Step>
-          <Step n={3} done={processOk} title={tr("El proceso a automatizar")} hint={tr("De punta a punta: qué entra, qué pasos se hacen hoy, quién revisa y qué sale al final.")}>
+          <Step
+            n={2}
+            done={processOk}
+            title={tr("El proceso a automatizar")}
+            hint={tr("De punta a punta: qué entra, qué pasos se hacen hoy, quién revisa y qué sale al final. Si ya está escrito en Notion, Jira, un Drive…, pegá el link: el arquitecto lo lee entero.")}
+          >
             <VoiceArea
               value={process}
               onChange={setProcess}
@@ -180,18 +161,15 @@ function NewProposal() {
               placeholder={tr("Ej.: Cada mes recibimos los comprobantes del cliente, los clasificamos, armamos el borrador de IVA, lo revisa un contador y se lo mandamos al cliente para que lo apruebe.")}
             />
           </Step>
-          <Step n={4} done={Boolean(context.trim() || att.ids.length)} optional title={tr("Contexto y material")} hint={tr("Formatos, normas, herramientas que usan, lo que no puede fallar. Y archivos de ejemplo: un modelo de lo que entregan, planillas, capturas.")}>
+          <Step n={3} done={Boolean(context.trim() || att.ids.length)} optional title={tr("Contexto y material")} hint={tr("Formatos, normas, herramientas que usan, lo que no puede fallar. Y archivos de ejemplo: un modelo de lo que entregan, planillas, capturas.")}>
             <VoiceArea value={context} onChange={setContext} rows={3} placeholder={tr("Ej.: Usamos la plantilla de IVA de AFIP; el contador aprueba siempre antes de enviar; nada sale sin su firma.")} />
-            {/* (si el trabajo está en un documento, se adjunta arriba: acá no se repite) */}
-            {source.kind === "documento" ? null : (
-              <AttachDropZone state={att} className="mt-2 flex flex-wrap items-center gap-2 rounded border border-dashed border-line px-3 py-2">
-                <AttachButton state={att} />
-                <span className="text-meta text-ink-faint">{tr("Adjuntá, arrastrá o pegá archivos: el arquitecto los lee para diseñar mejor.")}</span>
-                <div className="w-full empty:hidden">
-                  <AttachmentTray state={att} />
-                </div>
-              </AttachDropZone>
-            )}
+            <AttachDropZone state={att} className="mt-2 flex flex-wrap items-center gap-2 rounded border border-dashed border-line px-3 py-2">
+              <AttachButton state={att} />
+              <span className="text-meta text-ink-faint">{tr("Adjuntá, arrastrá o pegá archivos: el arquitecto los lee para diseñar mejor.")}</span>
+              <div className="w-full empty:hidden">
+                <AttachmentTray state={att} />
+              </div>
+            </AttachDropZone>
           </Step>
         </section>
 
@@ -393,7 +371,7 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
     <>
       {working ? <WorkingPanel d={d} /> : null}
 
-      {s === "preguntas" ? <QuestionsPanel id={id} d={d} onChange={onChange} /> : null}
+      {s === "preguntas" ? d.state.access?.length ? <AccessPanel id={id} d={d} onChange={onChange} /> : <QuestionsPanel id={id} d={d} onChange={onChange} /> : null}
 
       {d.stale || s === "fallo" ? (
         <section className="rounded-container border border-danger bg-danger-tint p-4" role="alert">

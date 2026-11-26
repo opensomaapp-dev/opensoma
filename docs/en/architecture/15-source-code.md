@@ -136,7 +136,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `lib/office-looks.mjs` | Each agent's **look** in the bright office (how the person dressed it), per role, in `.opensoma/oficina/aspectos.json`: `readOfficeLooks`, `writeOfficeLook`, `cleanLook` |
 | `lib/secrets.mjs` | Encrypted keys in the user's folder; never in the project |
 | `lib/secret-scope.mjs` | Which integration keys do not reach an agent: those of the MCP servers its role does not have (`secretsOutOfScope`), for the tools that load MCP servers per agent; and the environment without them (`withoutSecrets`) |
-| `lib/connections.mjs` | **The project's connections** (`.opensoma/conexiones.yaml`): the services set up as MCP without depending on any team (Settings → Integrations, or when choosing where the work comes from in Build with AI). The architect (`projectIntegrations`) and the teams use them; without keys, only `${NAME}` |
+| `lib/connections.mjs` | **The project's connections** (`.opensoma/conexiones.yaml`): the services set up as MCP without depending on any team (Settings → Integrations, or from Build with AI when the architect asks for access to a link in the request). The architect (`projectIntegrations`) and the teams use them; without keys, only `${NAME}` |
 | `lib/mcp-oauth.mjs` | OAuth login of remote MCP servers (Notion, Linear, Atlassian…) and their current access |
 | `lib/mcp-tool-login.mjs`, `lib/mcp-login-hosts.mjs` | MCP servers where each tool signs in (Figma…) |
 | `lib/mcp-probe.mjs` | Tests an integration's connection |

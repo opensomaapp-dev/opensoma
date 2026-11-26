@@ -60,6 +60,42 @@ const readJson = (p) => {
 };
 const readText = (p) => (existsSync(p) ? readFileSync(p, "utf8") : null);
 
+/** De qué servicio es cada link (por su dirección): el arquitecto lo lee con esa conexión del proyecto. */
+const LINK_SERVICES = [
+  [/(^|\.)notion\.(so|site)$/, () => "notion"],
+  [/\.atlassian\.net$/, () => "atlassian"],
+  [/(^|\.)linear\.app$/, () => "linear"],
+  [/^drive\.google\.com$/, () => "google-drive"],
+  [/^docs\.google\.com$/, (path) => (path.startsWith("/spreadsheets") ? "google-sheets" : path.startsWith("/presentation") ? "google-slides" : "google-docs")],
+  [/(^|\.)github\.com$/, () => "github"],
+  [/(^|\.)figma\.com$/, () => "figma"],
+];
+
+/**
+ * Los links que pegó la persona en el pedido (o en los cambios que pidió), con el servicio de cada uno si se conoce.
+ * Así no hay que elegir «de dónde sale el trabajo»: se pega el link de Notion, Jira… donde sea y el arquitecto lo lee.
+ * @returns {{ link: string, service: string|null }[]}
+ */
+export function requestLinks(state) {
+  const texts = [state?.input?.company, state?.input?.process, state?.input?.context, ...(state?.history ?? []).filter((h) => h.kind === "cambios").map((h) => h.text)];
+  const out = [];
+  for (const m of texts.join("\n").matchAll(/https?:\/\/[^\s<>"'`)\]]+/gi)) {
+    const link = m[0].replace(/[.,;:!?]+$/, "");
+    if (out.some((l) => l.link === link)) continue;
+    let service = null;
+    try {
+      const u = new URL(link);
+      const host = u.hostname.toLowerCase();
+      for (const [re, pick] of LINK_SERVICES) if (re.test(host)) service = pick(u.pathname);
+    } catch {
+      continue;
+    }
+    out.push({ link, service });
+    if (out.length === 10) break;
+  }
+  return out;
+}
+
 /** Nuevo id de propuesta: fecha + 4 letras. */
 export function newProposalId(now = new Date()) {
   const d = now.toISOString().slice(0, 10).replace(/-/g, "");
@@ -69,7 +105,7 @@ export function newProposalId(now = new Date()) {
 /**
  * Crea la propuesta con lo que contó la persona (sin correr nada todavía).
  * @param {string} projectRoot
- * @param {{ company: string, process: string, context?: string, tool?: string|null, model?: string|null, adjuntos?: string[], source?: { service?: string|null, link?: string|null } }} input
+ * @param {{ company: string, process: string, context?: string, tool?: string|null, model?: string|null, adjuntos?: string[] }} input
  *   adjuntos: ids de archivos ya subidos (ejemplos del proceso, planillas, documentos) que el arquitecto lee
  */
 export function createProposal(projectRoot, input, id = newProposalId()) {
@@ -80,12 +116,6 @@ export function createProposal(projectRoot, input, id = newProposalId()) {
   const model = String(input.model ?? "").trim() || null;
   if (model && (model.length > 200 || !/^[\w.:/@+-]+$/.test(model))) throw new Error(`Modelo inválido: ${model}`);
   const adjuntos = claimAttachments(projectRoot, input.adjuntos ?? []);
-  // De dónde sale el trabajo: un servicio conectado (Notion, Jira…) y el link a la página, el tablero o la carpeta
-  const service = String(input.source?.service ?? "").trim();
-  const link = String(input.source?.link ?? "").trim();
-  if (service && !/^[a-z][a-z0-9_-]{0,40}$/.test(service)) throw new Error(`Servicio inválido: ${service}`);
-  if (link && (link.length > 2000 || !/^https?:\/\/\S+$/i.test(link))) throw new Error("El link tiene que empezar con http:// o https://");
-  const source = service || link ? { service: service || null, link: link || null } : null;
   const dir = proposalDir(projectRoot, id);
   mkdirSync(dir, { recursive: true });
   const now = new Date().toISOString();
@@ -97,7 +127,7 @@ export function createProposal(projectRoot, input, id = newProposalId()) {
         status: "pendiente",
         createdAt: now,
         updatedAt: now,
-        input: { company, process, context: String(input.context ?? "").trim(), tool: input.tool ?? null, model, ...(adjuntos.length ? { adjuntos } : {}), ...(source ? { source } : {}) },
+        input: { company, process, context: String(input.context ?? "").trim(), tool: input.tool ?? null, model, ...(adjuntos.length ? { adjuntos } : {}) },
         history: [{ kind: "pedido", at: now, text: process }],
         pendingChange: null,
         tool: null,
@@ -171,6 +201,15 @@ export function answerProposalQuestions(projectRoot, id, answers = {}) {
   const s = readProposal(projectRoot, id);
   if (!s) throw new Error(`No existe la propuesta ${id}`);
   if (s.status !== "preguntas") throw new Error("Esta propuesta no está esperando respuestas");
+  // Esperaba acceso a un servicio (los links que pegó): la persona lo conectó o le dice que siga sin leerlo
+  if (s.access?.length) {
+    return saveState(projectRoot, id, {
+      status: "pendiente",
+      access: null,
+      accessAsked: true,
+      history: [...(s.history ?? []), { kind: "respuestas", at: new Date().toISOString(), text: `Acceso a ${s.access.map((a) => a.service).join(", ")}` }],
+    });
+  }
   const questions = (s.questions ?? []).map((q) => ({ ...q, answer: String(answers?.[q.id] ?? "").replace(/\s+/g, " ").trim().slice(0, 1000) || null }));
   const given = questions.filter((q) => q.answer).length;
   const at = new Date().toISOString();
@@ -509,18 +548,20 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
   }
   L.push("", "## La empresa", "", state.input.company, "", "## El proceso a automatizar", "", state.input.process);
   if (state.input.context) L.push("", "## Más contexto", "", state.input.context);
-  // La fuente: lo que hay que hacer está escrito en un servicio (o en un link). Se lee entero, antes que nada
-  const src = state.input.source;
-  if (src?.service || src?.link) {
-    L.push("", "## De dónde sale el trabajo", "");
-    const usable = src.service && connected.includes(src.service);
-    L.push(
-      src.service
-        ? usable
-          ? `La persona dice que lo que hay que hacer está en **${src.service}**${src.link ? `: ${src.link}` : ""}. Tenés esa integración conectada en este paso: **leelo entero** (con las subpáginas o tarjetas que importan) antes de entender el pedido. El equipo sale de ahí. Y sumá esa integración al equipo (\`mcp:\`) para los agentes que tengan que leerlo o actualizarlo.`
-          : `La persona dice que lo que hay que hacer está en **${src.service}**${src.link ? `: ${src.link}` : ""}, pero esa integración no está conectada en este paso: trabajá con lo que te contó, no inventes el contenido, y avisá en PROPUESTA.md que hay que conectarla. Igual sumala al equipo (\`mcp:\`) para los agentes que la necesiten.`
-        : `La persona dice que lo que hay que hacer está en: ${src.link}. Si lo podés abrir, **leelo entero** antes de entender el pedido; si no, avisalo en PROPUESTA.md.`,
-    );
+  // Los links que pegó (Notion, Jira…): lo que hay que hacer suele estar escrito ahí. Se leen enteros, antes que nada
+  const links = requestLinks(state);
+  if (links.length) {
+    L.push("", "## Links que pasó la persona", "", "Lo que hay que hacer puede estar escrito ahí: **leelos enteros** (con las subpáginas o tarjetas que importan) antes de entender el pedido. El equipo sale de ahí.", "");
+    for (const l of links) {
+      L.push(
+        `- ${l.link}: ` +
+          (!l.service
+            ? "abrilo si podés; si no, avisalo en PROPUESTA.md."
+            : connected.includes(l.service)
+              ? `leelo con la integración \`${l.service}\` (la tenés conectada). Sumala al equipo (\`mcp:\`) para los agentes que trabajen con eso.`
+              : `es de \`${l.service}\`, que no está conectada: no inventes su contenido, trabajá con lo que te contó y avisá en PROPUESTA.md que hay que conectarla. Igual sumala al equipo (\`mcp:\`) para los agentes que la necesiten.`),
+      );
+    }
   }
   // Lo que la persona le contestó al arquitecto antes de diseñar (lo que no contestó, lo supone)
   const asked = interview ? [] : (state.questions ?? []);
@@ -676,6 +717,19 @@ export async function runArchitect(projectRoot, id, deps = {}) {
   };
   // Sin uso, sin sesión o colgada: se puede seguir con la próxima herramienta
   const canMoveOn = (res) => (detectUsageLimit(res) ? "se quedó sin uso" : detectAuthFailure(res) ? "no tiene la sesión iniciada" : res.idle ? "se colgó" : null);
+
+  // **Si pegó un link y no hay acceso, se le pide a la persona** (una vez): lo conecta ahí mismo y el arquitecto sigue,
+  // o le dice que siga sin leerlo. Si ya está conectado (Configuración → Integraciones), no se pregunta nada.
+  const links = requestLinks(state);
+  const missing = [...new Set(links.filter((l) => l.service && !servers.some((m) => m.name === l.service)).map((l) => l.service))];
+  if (missing.length && !state.accessAsked && !change) {
+    emit({ type: "preguntas", text: `Para leer lo que pasaste necesito acceso a ${missing.join(", ")}` });
+    return saveState(projectRoot, id, {
+      status: "preguntas",
+      pid: null,
+      access: missing.map((service) => ({ service, links: links.filter((l) => l.service === service).map((l) => l.link) })),
+    });
+  }
 
   // **Antes de diseñar, preguntar lo que falta.** Quien pide el equipo no sabe qué datos importan: el arquitecto lee lo
   // que le contaron y, solo si le falta algo que cambia el diseño, deja hasta cinco preguntas (con opciones y con lo
