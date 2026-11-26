@@ -435,7 +435,7 @@ export async function runStep(step) {
       : res.idle
       ? `colgado: ${Math.round(step.idleMs / 60000)} min sin ninguna actividad de ${step.tool}; se cortó`
       : res.timedOut
-      ? `sin respuesta después de ${Math.round(step.timeoutMs / 60000)} min`
+      ? `no terminó en ${Math.round(step.timeoutMs / 60000)} min (seguía trabajando): se cortó por tiempo`
       : parsed.error ??
         (res.exitCode !== 0 ? tailOf(res.stderr) : undefined) ??
         (res.exitCode === 0 && !parsed.isError ? undefined : `${step.tool} terminó sin respuesta (código ${res.exitCode ?? "?"})`),

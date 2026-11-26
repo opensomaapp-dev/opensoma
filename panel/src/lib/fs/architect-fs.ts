@@ -91,7 +91,8 @@ export function answerProposal(id: string, answers: Record<string, string>) {
 export function retryProposal(id: string) {
   const s = readProposal(getProjectRoot(), id);
   if (!s) throw new ApiError(tr("No existe esa propuesta"), 404);
-  if (s.status === "trabajando" && s.pid && isAlive(s.pid)) throw new ApiError(tr("El arquitecto ya está trabajando"), 409);
+  // Ya arrancó (un segundo toque, o la pantalla todavía no se actualizó): no es un error, ya está en eso
+  if (s.status === "trabajando" && s.pid && isAlive(s.pid)) return;
   if (s.status === "instalada") throw new ApiError(tr("Esta propuesta ya se instaló"), 409);
   launch(id);
 }

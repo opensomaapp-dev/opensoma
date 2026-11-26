@@ -102,6 +102,15 @@ packs, equipos y `project.yaml`; sin el código), como lo haría "Instalar", y r
 Lo que encuentra vuelve al arquitecto como cualquier otro problema. El proyecto real no se toca (unos 5 s con un
 proyecto con el pack java).
 
+## Tiempo y reintentos
+
+Un paso del arquitecto se corta si pasa **20 minutos sin ninguna actividad** (colgado: sigue con la próxima
+herramienta) o, como tope, a las **2 horas** (un programa grande, con varios equipos y una fuente larga, lleva más de
+media hora de trabajo real). Si se corta por tiempo con la propuesta ya escrita, **no se pierde**: opensoma revisa lo
+que dejó y, si falta algo, se lo devuelve. Y **Reintentar** sobre una propuesta que ya tiene sus equipos no arranca
+de cero: si está completa, solo se revisa y se ensaya (sin volver a llamar a la IA); si tiene problemas, arranca
+corrigiéndolos. Un segundo toque de Reintentar mientras ya arrancó no es un error.
+
 ## Guardar como pack (`engine/src/architect/export-pack.mjs`)
 
 **Guardar como pack** (en la propuesta, antes o después de instalarla) arma un pack con el formato de los packs que

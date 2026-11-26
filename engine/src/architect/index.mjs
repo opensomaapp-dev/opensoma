@@ -47,7 +47,9 @@ const WORK_PLAN = /^##\s+(tu trabajo,? parte por parte|your work,? part by part)
 // Antes de diseñar el arquitecto puede preguntar lo que le falta: pocas preguntas, que se contestan con un toque
 const MAX_QUESTIONS = 5;
 const QUESTIONS_FILE = "preguntas.json";
-const STEP_TIMEOUT_MS = 30 * 60_000;
+// Un programa grande (varios equipos, muchas skills, una fuente larga en Notion) lleva más de media hora de trabajo
+// real: el tope total es amplio, y lo que corta a uno colgado es el de inactividad
+const STEP_TIMEOUT_MS = 120 * 60_000;
 const STEP_IDLE_MS = 20 * 60_000;
 
 export const proposalsDir = (projectRoot) => join(projectRoot, ".opensoma", "propuestas");
@@ -751,11 +753,14 @@ export async function runArchitect(projectRoot, id, deps = {}) {
     servers.push(m);
   }
   const context = (deps.projectContext ?? projectContextLines)(projectRoot);
-  // Reintento sobre una propuesta que quedó con problemas: se arranca corrigiéndolos (no de cero)
+  // Reintento sobre una propuesta que ya tiene lo suyo (un equipo o varios): no se arranca de cero. Si está completa,
+  // solo se revisa y se ensaya (sin volver a llamar a la IA); si tiene problemas, se arranca corrigiéndolos
   let problems = null;
-  if (!change && existsSync(join(dir, TEAM_FILE))) {
+  let alreadyDone = false;
+  if (!change && proposalTeamFiles(dir).length) {
     const v = validateProposal(projectRoot, id);
     if (v.problems.length) problems = v.problems;
+    else alreadyDone = true;
   }
   let tools = [...chain];
   let costUsd = state.costUsd ?? 0;
@@ -848,12 +853,18 @@ export async function runArchitect(projectRoot, id, deps = {}) {
   for (let fix = 0; ; ) {
     const tool = tools[0];
     if (!tool) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar" });
-    const res = await call(
-      tool,
-      problems ? `Corrigiendo ${problems.length} problema(s)` : change ? "Aplicando los cambios" : "Diseñando el equipo",
-      architectPrompt({ ...promptArgs, state, problems, change: problems ? null : change }),
-    );
-    if (!res.ok) {
+    const res = alreadyDone
+      ? { ok: true }
+      : await call(
+          tool,
+          problems ? `Corrigiendo ${problems.length} problema(s)` : change ? "Aplicando los cambios" : "Diseñando el equipo",
+          architectPrompt({ ...promptArgs, state, problems, change: problems ? null : change }),
+        );
+    alreadyDone = false;
+    // Se cortó por el tope de tiempo pero ya había dejado la propuesta: se revisa lo que hizo (si falta algo, la
+    // revisión se lo devuelve) en vez de perder el trabajo
+    if (!res.ok && res.timedOut && proposalTeamFiles(dir).length) emit({ type: "actividad", kind: "text", text: "Se cortó por tiempo: reviso lo que dejó" });
+    else if (!res.ok) {
       // Sin uso, sin sesión o colgada: sigue con la próxima herramienta; otra falla: se informa
       const why = detectUsageLimit(res) ? "se quedó sin uso" : detectAuthFailure(res) ? "no tiene la sesión iniciada" : res.idle ? "se colgó" : null;
       emit({ type: "falla", tool, text: why ? `${tool} ${why}` : res.error ?? "falló" });

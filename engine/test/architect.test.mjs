@@ -133,6 +133,42 @@ test("el arquitecto propone el equipo: queda lista, con su explicación y sin pr
   }
 });
 
+test("se cortó por tiempo con la propuesta ya escrita: no se pierde el trabajo, y reintentar no arranca de cero", async () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    let calls = 0;
+    const s = await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      interview: false,
+      rehearse: () => ({ problems: [], warnings: [] }),
+      runStep: async (step) => {
+        calls += 1;
+        writeGood(step.cwd);
+        return { ok: false, timedOut: true, error: "no terminó en 120 min", costUsd: 0, durationMs: 1 };
+      },
+    });
+    assert.equal(s.status, "lista", "lo que dejó se revisa y sirve");
+    assert.equal(calls, 1);
+
+    // Reintentar una que quedó en fallo pero con todo escrito: se revisa y se ensaya, sin volver a llamar a la IA
+    const id2 = createProposal(root, INPUT);
+    const dir2 = join(root, ".opensoma", "propuestas", id2);
+    writeGood(dir2);
+    let again = 0;
+    const s2 = await runArchitect(root, id2, {
+      toolsOverview: TOOLS,
+      interview: false,
+      rehearse: () => ({ problems: [], warnings: [] }),
+      runStep: async () => ((again += 1), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
+    });
+    assert.equal(s2.status, "lista");
+    assert.equal(again, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("opensoma revisa la propuesta y le devuelve los problemas al arquitecto hasta que la corrige", async () => {
   const root = project();
   try {

@@ -106,6 +106,15 @@ teams and `project.yaml`; without the code), as "Instalar" would, and checks:
 What it finds goes back to the architect like any other problem. The real project is not touched (about 5 s with a
 project with the java pack).
 
+## Time and retries
+
+An architect step is cut if it goes **20 minutes without any activity** (hung: it moves on to the next tool) or, as a
+cap, at **2 hours** (a large program, with several teams and a long source, takes more than half an hour of real
+work). If it's cut by time with the proposal already written, **it's not lost**: opensoma reviews what it left and, if
+something is missing, sends it back. And **Reintentar** (Retry) on a proposal that already has its teams doesn't start
+from scratch: if it's complete, it's only reviewed and rehearsed (without calling the AI again); if it has problems,
+it starts by fixing them. A second tap on Reintentar while it already started isn't an error.
+
 ## Save as pack (`engine/src/architect/export-pack.mjs`)
 
 **Guardar como pack** (Save as pack; in the proposal, before or after installing it) builds a pack with the format of
