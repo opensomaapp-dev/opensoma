@@ -836,6 +836,27 @@ test("las conexiones del proyecto: sin equipo, el arquitecto lee los links del p
       throw new Error("venció");
     });
     assert.deepEqual(readProposal(root, expired).access.map((a) => a.service), ["notion"]);
+
+    // Los links de Notion nuevos (app.notion.com) también se reconocen
+    assert.equal(requestLinks({ input: { process: "https://app.notion.com/p/Roadmap-36875bb08ca7" } })[0].service, "notion");
+
+    // Conectado, pero el arquitecto no pudo abrir el link (privado): pide el acceso, no hace preguntas
+    const closed = createProposal(root, { ...INPUT, process: `${INPUT.process} https://www.notion.so/Privada-1 y https://ejemplo.com/doc` });
+    await runArchitect(root, closed, {
+      toolsOverview: TOOLS,
+      getAccessToken: async () => "token-de-prueba",
+      runStep: async (x) => {
+        writeFileSync(join(x.cwd, "preguntas.json"), JSON.stringify({ sin_acceso: ["https://www.notion.so/Privada-1", "https://ejemplo.com/doc"], preguntas: [{ pregunta: "¿Con qué tecnología?", opciones: ["A", "B"] }] }));
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    s = readProposal(root, closed);
+    assert.equal(s.status, "preguntas");
+    assert.deepEqual(s.access, [
+      { service: "notion", links: ["https://www.notion.so/Privada-1"] },
+      { service: "web", links: ["https://ejemplo.com/doc"] },
+    ]);
+    assert.deepEqual(s.questions ?? [], [], "sin leer la fuente no pregunta nada");
   } finally {
     delete process.env.OPENSOMA_OAUTH_NOTION;
     rmSync(root, { recursive: true, force: true });

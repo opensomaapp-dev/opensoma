@@ -17,7 +17,10 @@ AI).
    `engine/src/lib/connections.mjs`, which `projectIntegrations` adds to the teams' ones), **even without a team**. If a
    link belongs to a service without access (not connected or with an expired session), before reading the proposal
    stays in `preguntas` with `access` and the screen asks for it (`AccessPanel.tsx`): you connect it there and it goes
-   on by itself, or «Seguí sin leerlo» (Go on without reading it). It's asked only once (`accessAsked`).
+   on by itself, or «Seguí sin leerlo» (Go on without reading it). It's asked only once (`accessAsked`). And if, even
+   connected, the architect couldn't open a link (a private page, a website without permission), it doesn't ask
+   anything: it leaves `sin_acceso` in `preguntas.json` (`unreadLinks`) and opensoma asks for access first; asking
+   without having read the source is pointless.
 2. **Before designing, it asks for what is missing.** The architect reads what you told it (and the attachments, the
    source, the project) and, only if something that changes the design is missing, leaves you **up to five** short
    **questions**: each with options to click, «Otra cosa…» (Something else…) to write your own, and what it would

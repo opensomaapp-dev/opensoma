@@ -16,7 +16,9 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
    `engine/src/lib/connections.mjs`, que `projectIntegrations` suma a las de los equipos), **aunque no haya equipo**.
    Si un link es de un servicio sin acceso (no conectado o con la sesión vencida), antes de leer la propuesta queda en
    `preguntas` con `access` y la pantalla lo pide (`AccessPanel.tsx`): se conecta ahí y sigue sola, o «Seguí sin
-   leerlo». Se pide una sola vez (`accessAsked`).
+   leerlo». Se pide una sola vez (`accessAsked`). Y si, aun conectado, el arquitecto no pudo abrir un link (una página
+   privada, una web sin permiso), no pregunta nada: deja `sin_acceso` en `preguntas.json` (`unreadLinks`) y opensoma
+   pide el acceso primero; preguntar sin haber leído la fuente no sirve.
 2. **Antes de diseñar, pregunta lo que le falta.** El arquitecto lee lo que contaste (y los adjuntos, la fuente, el
    proyecto) y, solo si le falta algo que cambia el diseño, te deja **hasta cinco preguntas** cortas: cada una con
    opciones para tocar, «Otra cosa…» para escribir la tuya, y marcado lo que él supondría. La propuesta queda en

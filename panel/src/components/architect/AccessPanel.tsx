@@ -49,14 +49,17 @@ export function AccessPanel({ id, d, onChange }: { id: string; d: ProposalDetail
     onSuccess: () => onChange(),
     onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
   });
-  // En cuanto queda todo conectado, el arquitecto sigue solo (sin otro toque)
+  // En cuanto queda todo conectado, el arquitecto sigue solo (sin otro toque). Si ya estaba conectado y aun así no pudo
+  // abrirlo (la página no es de tu cuenta, un link de otra web), no sigue solo: espera «Reintentar».
   const sent = useRef(false);
+  const [readyAtStart, setReadyAtStart] = useState<boolean | null>(null);
+  if (tools.data && readyAtStart === null) setReadyAtStart(allReady);
   useEffect(() => {
-    if (!allReady || sent.current) return;
+    if (!allReady || sent.current || readyAtStart !== false) return;
     sent.current = true;
     toast.success(tr("Conectado: el arquitecto sigue"));
     go.mutate();
-  }, [allReady, go]);
+  }, [allReady, go, readyAtStart]);
 
   // Mientras el inicio de sesión está abierto aparte, se mira cada tanto si ya quedó conectado
   useEffect(() => {
@@ -106,14 +109,14 @@ export function AccessPanel({ id, d, onChange }: { id: string; d: ProposalDetail
       <ul className="flex flex-col divide-y divide-line">
         {access.map((a) => {
           const c = catalog.find((x) => x.name === a.service);
-          const title = c?.title ?? a.service;
+          const title = c?.title ?? (a.service === "web" ? tr("Página web") : a.service);
           const st = status(a.service);
           return (
             <li key={a.service} className="flex flex-col gap-2 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <IntegrationIcon name={a.service} size={18} />
                 <span className="min-w-0 flex-1 text-ui font-medium text-ink">{title}</span>
-                {st === "ready" ? (
+                {st === "ready" && readyAtStart ? null : st === "ready" ? (
                   <span className="inline-flex items-center gap-1.5 text-meta text-ok">
                     <CheckCircle2 size={14} aria-hidden /> {tr("Conectado")}
                   </span>
@@ -131,6 +134,11 @@ export function AccessPanel({ id, d, onChange }: { id: string; d: ProposalDetail
                   </Button>
                 ) : null}
               </div>
+              {st === "ready" && readyAtStart ? (
+                <p className="pl-7 text-meta text-warn">{tr("Está conectado, pero no pudo abrirlo: fijate que tu cuenta tenga acceso a esa página y tocá Reintentar.")}</p>
+              ) : !c ? (
+                <p className="pl-7 text-meta text-warn">{tr("No pudo abrirlo: hacelo público (o compartilo con tu cuenta) y tocá Reintentar.")}</p>
+              ) : null}
               {a.links.map((l) => (
                 <a key={l} href={l} target="_blank" rel="noreferrer" className="truncate pl-7 text-meta text-ink-faint hover:text-accent">
                   {l}
@@ -144,6 +152,9 @@ export function AccessPanel({ id, d, onChange }: { id: string; d: ProposalDetail
         <span className="mr-auto text-meta text-ink-faint">{tr("Sin acceso, arma el equipo con lo que le contaste (no inventa lo que no pudo leer).")}</span>
         <Button variant="ghost" onClick={() => ((sent.current = true), go.mutate())} disabled={go.isPending}>
           {tr("Seguí sin leerlo")}
+        </Button>
+        <Button variant="primary" onClick={() => ((sent.current = true), go.mutate())} disabled={go.isPending}>
+          {tr("Reintentar")}
         </Button>
       </div>
     </section>

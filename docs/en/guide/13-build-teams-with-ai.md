@@ -22,7 +22,8 @@ Access to those services is set up **only once** in **Configuración → Integra
 for the whole project. If you pasted a link from a service that isn't connected yet (or whose session expired), the
 architect **asks you for it** before reading: you click **Conectar** (Connect), sign in separately and it goes on by
 itself. If you prefer, **Seguí sin leerlo** (Go on without reading it): it builds the team with what you told it, without
-making up what it couldn't read.
+making up what it couldn't read. Same if it couldn't open the link (a private page): it asks you for access **before**
+asking you any question.
 
 On the right, in **El arquitecto** (The architect), you choose which tool and model designs it (by default, your
 default agent). Then, **Diseñar el equipo** (Design the team).

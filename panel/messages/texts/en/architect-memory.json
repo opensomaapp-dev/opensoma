@@ -230,5 +230,8 @@
   "Conectalo una vez y queda para todo el proyecto: no te lo vuelve a pedir. En cuanto quede conectado, el arquitecto sigue solo.": "Connect it once and it stays for the whole project: it won't ask again. As soon as it's connected, the architect goes on by itself.",
   "Cargá su clave en Configuración → Integraciones": "Enter its key in Settings → Integrations",
   "Sin acceso, arma el equipo con lo que le contaste (no inventa lo que no pudo leer).": "Without access, it builds the team with what you told it (it doesn't make up what it couldn't read).",
-  "Seguí sin leerlo": "Go on without reading it"
+  "Seguí sin leerlo": "Go on without reading it",
+  "Está conectado, pero no pudo abrirlo: fijate que tu cuenta tenga acceso a esa página y tocá Reintentar.": "It's connected, but it couldn't open it: check that your account has access to that page and click Retry.",
+  "No pudo abrirlo: hacelo público (o compartilo con tu cuenta) y tocá Reintentar.": "It couldn't open it: make it public (or share it with your account) and click Retry.",
+  "Página web": "Web page"
 }

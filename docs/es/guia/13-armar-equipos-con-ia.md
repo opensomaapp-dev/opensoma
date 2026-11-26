@@ -20,7 +20,8 @@ partir de eso. Si es un documento (Word, PDF, planillas, capturas), adjuntalo en
 El acceso a esos servicios se configura **una sola vez** en **Configuración → Integraciones** y queda para todo el
 proyecto. Si pegaste un link de un servicio que todavía no está conectado (o cuya sesión venció), el arquitecto **te lo
 pide** antes de leer: tocás **Conectar**, iniciás sesión aparte y sigue solo. Si preferís, **Seguí sin leerlo**: arma el
-equipo con lo que le contaste, sin inventar lo que no pudo leer.
+equipo con lo que le contaste, sin inventar lo que no pudo leer. Lo mismo si no pudo abrir el link (una página privada):
+te pide el acceso **antes** de hacerte cualquier pregunta.
 
 A la derecha, en **El arquitecto**, elegís con qué herramienta y modelo se diseña (por defecto, tu agente por
 defecto). Después, **Diseñar el equipo**.

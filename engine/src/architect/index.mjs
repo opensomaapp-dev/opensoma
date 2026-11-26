@@ -62,7 +62,7 @@ const readText = (p) => (existsSync(p) ? readFileSync(p, "utf8") : null);
 
 /** De qué servicio es cada link (por su dirección): el arquitecto lo lee con esa conexión del proyecto. */
 const LINK_SERVICES = [
-  [/(^|\.)notion\.(so|site)$/, () => "notion"],
+  [/(^|\.)notion\.(so|site|com)$/, () => "notion"],
   [/\.atlassian\.net$/, () => "atlassian"],
   [/(^|\.)linear\.app$/, () => "linear"],
   [/^drive\.google\.com$/, () => "google-drive"],
@@ -92,6 +92,25 @@ export function requestLinks(state) {
     }
     out.push({ link, service });
     if (out.length === 10) break;
+  }
+  return out;
+}
+
+/**
+ * Los links que el arquitecto no pudo abrir (`sin_acceso` en `preguntas.json`), agrupados por servicio, para pedirle el
+ * acceso a la persona. Un link que no es de un servicio conocido va como `web` (se comparte público o se adjunta).
+ * @returns {{ service: string, links: string[] }[]}
+ */
+export function unreadLinks(dir, state) {
+  const raw = readJson(join(dir, QUESTIONS_FILE));
+  const list = Array.isArray(raw?.sin_acceso) ? raw.sin_acceso : [];
+  const known = requestLinks(state);
+  const out = [];
+  for (const l of list.map((x) => String(x ?? "").trim()).filter((x) => /^https?:\/\//i.test(x)).slice(0, 10)) {
+    const service = known.find((k) => k.link === l)?.service ?? requestLinks({ input: { process: l } })[0]?.service ?? "web";
+    const g = out.find((a) => a.service === service);
+    if (g) g.links.includes(l) || g.links.push(l);
+    else out.push({ service, links: [l] });
   }
   return out;
 }
@@ -525,6 +544,9 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
       "Después dejá en esta carpeta el archivo `preguntas.json` con las preguntas que le harías, como dice esa skill " +
         `(«Preguntar lo que falta»): como mucho ${MAX_QUESTIONS}, solo las que cambian el diseño, cada una con opciones y con lo que supondrías. ` +
         "Si con lo que hay te alcanza, dejá la lista vacía. No escribas team.yaml, skills, reglas ni PROPUESTA.md en este paso.",
+      "",
+      "**Si un link que pasó la persona no lo podés abrir** (privado, sin permiso, sin la integración), no preguntes nada: " +
+        'dejá solo `{ "sin_acceso": ["<link>", …] }` en `preguntas.json` y opensoma le pide el acceso. Sin leer la fuente, cualquier pregunta sobra.',
     );
   } else if (problems?.length) {
     L.push(
@@ -749,7 +771,13 @@ export async function runArchitect(projectRoot, id, deps = {}) {
       if (!why) break;
       tools = tools.slice(1);
     }
+    // No pudo abrir un link de la persona: primero el acceso (preguntar sin haber leído la fuente no sirve)
+    const blocked = unreadLinks(dir, state);
     rmSync(join(dir, QUESTIONS_FILE), { force: true });
+    if (blocked.length && tools.length && !state.accessAsked) {
+      emit({ type: "preguntas", text: "No pude abrir lo que pasaste: necesito acceso" });
+      return saveState(projectRoot, id, { status: "preguntas", pid: null, costUsd, steps: step, access: blocked });
+    }
     if (!tools.length) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar", costUsd, steps: step });
     state = saveState(projectRoot, id, { asked: true, questions, costUsd, steps: step });
     if (questions.length) {

@@ -93,6 +93,14 @@ El archivo:
 
 Si no hay nada que preguntar: `{ "preguntas": [] }`.
 
+**Si no pudiste abrir un link que pasó la persona** (una página privada de Notion, un tablero de Jira, un Drive sin
+permiso), **no hagas ninguna pregunta todavía**: sin leer la fuente, cualquier pregunta es al pedo. Dejá solo los links
+que no pudiste abrir, y opensoma le pide a la persona que conecte el acceso; cuando lo conecta, volvés a empezar:
+
+```json
+{ "sin_acceso": ["https://www.notion.so/…"] }
+```
+
 Cuando después diseñes, opensoma te pasa lo que contestó. **Lo que contestó manda** sobre lo que habías supuesto. Lo
 que no contestó, lo suponés como dijiste y lo anotás.
 
@@ -127,6 +135,7 @@ supusiste mientras tanto.
 - [ ] Tengo un ejemplo concreto del pedido que la persona va a escribir
 - [ ] Sé qué entra, qué pasos se hacen, quién decide, quién revisa y qué sale
 - [ ] Sé qué no puede fallar y cómo se sabe que el trabajo quedó bien
+- [ ] Si no pude abrir un link de la persona, dejé solo `sin_acceso` con esos links (ninguna pregunta)
 - [ ] Si me pidieron ver qué falta: dejé `preguntas.json` con hasta cinco preguntas que cambian el diseño (o la lista vacía), cada una con opciones y mi supuesto, sin nada técnico
 - [ ] Usé lo que la persona contestó, por encima de lo que había supuesto
 - [ ] Cada hueco tiene un supuesto anotado; no inventé nombres ni datos de la persona
