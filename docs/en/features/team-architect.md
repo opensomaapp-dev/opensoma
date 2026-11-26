@@ -45,7 +45,12 @@ AI).
    in detail. It includes **«Tu trabajo, parte por parte»** (Your work, part by part): each milestone, story or item
    of what you passed (Notion, Jira, attachments), in order, with which team to run it and the request ready to copy.
    opensoma checks it (`checkManual`): if it's missing, too short, lacks that plan or doesn't name one of them, it
-   goes back to the architect. It travels with the pack (`export-pack.mjs`) and in **Equipos** (Teams) it opens with **Manual**
+   goes back to the architect.
+   **Names sound like a real team**: agents are named like job titles of the trade (`tech-lead`, `dev-backend`, `qa`,
+   `abogado-redactor`) and skills and rules like a company's documents (`convenciones-de-codigo`,
+   `checklist-de-release`). The `opensoma-disenar-el-equipo` skill teaches it («Cómo se llaman», how they're named),
+   and opensoma sends back an agent whose name carries a machine word (`agente`, `orquestador`, `pipeline`,
+   `ejecutor`…; `checkNames`). It travels with the pack (`export-pack.mjs`) and in **Equipos** (Teams) it opens with **Manual**
    (`teamManual` in `team/build.mjs`).
 5. **Instalar** (Install): it installs it **as a project pack** (`applyProposalAsPack`): it saves it in
    `.opensoma/packs/<name>/` (with its `.zip`), imports it the same as an uploaded pack (the pack's library, bindings,

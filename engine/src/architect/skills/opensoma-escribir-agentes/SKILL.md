@@ -11,7 +11,9 @@ escrito ahí (o en sus skills y reglas), no lo sabe. Un agente con instrucciones
 ## El nombre y la descripción
 
 - **Nombre** (`id`): el rol, como lo llamaría la persona, en minúsculas y con guiones: `redactor`,
-  `analista-de-reclamos`, `revisor-contable`. No `agente-1` ni `worker`.
+  `analista-de-reclamos`, `revisor-contable`, `tech-lead`, `dev-backend`, `qa`: el puesto que tendría en un equipo
+  de verdad. No `agente-1`, `worker`, `orquestador`, `agente-de-pruebas` ni `pipeline-de-…` (ver «Cómo se llaman»
+  en opensoma-disenar-el-equipo; opensoma devuelve los nombres de máquina).
 - **Descripción**: **una línea** que diga qué resuelve, para alguien que no es técnico. La persona la ve en la
   tarjeta del agente, y quien reparte el trabajo la usa para saber qué darle. «Redacta el escrito a partir de los
   hechos y el enfoque aprobado», no «Agente de redacción».

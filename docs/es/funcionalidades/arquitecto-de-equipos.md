@@ -43,6 +43,11 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
    orden, con qué equipo correrlo y el pedido listo para copiar.
    opensoma lo revisa (`checkManual`): si falta, si es muy corto, si no tiene ese plan o si no nombra a alguno, se lo
    devuelve al arquitecto.
+   **Los nombres suenan a un equipo de verdad**: los agentes se llaman como puestos de su oficio (`tech-lead`,
+   `dev-backend`, `qa`, `abogado-redactor`) y las skills y reglas como documentos de una empresa
+   (`convenciones-de-codigo`, `checklist-de-release`). Lo enseña la skill `opensoma-disenar-el-equipo` («Cómo se
+   llaman»), y opensoma devuelve el agente cuyo nombre lleva una palabra de máquina (`agente`, `orquestador`,
+   `pipeline`, `ejecutor`…; `checkNames`).
    Viaja con el pack (`export-pack.mjs`) y en **Equipos** se abre con **Manual** (`teamManual` en `team/build.mjs`).
 5. **Instalar**: la instala **como un pack del proyecto** (`applyProposalAsPack`): la guarda en `.opensoma/packs/<nombre>/`
    (con su `.zip`), la importa igual que un pack subido (biblioteca del pack, bindings, la copia editable de

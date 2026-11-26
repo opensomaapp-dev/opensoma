@@ -98,6 +98,27 @@ Si un agente tiene que leer o escribir en un servicio de afuera (Notion, un tabl
 integración. Te paso las que el proyecto ya tiene. Dásela **solo a los que la usan**. Si hace falta una que el
 proyecto no tiene, sumala igual y avisá que hay que conectarla antes.
 
+## Cómo se llaman
+
+Los nombres los ve la persona todos los días (en **Equipos**, en la **Oficina**, en el manual). Tienen que sonar a
+**un equipo de verdad de su oficio**, no a un sistema de IA. Preguntate: *¿cómo se llamaría este puesto en su empresa?*
+
+- **Agentes: el puesto, como en un organigrama.** En software: `tech-lead`, `analista-funcional`, `dev-backend`,
+  `dev-frontend`, `qa`, `revisor-de-codigo`, `devops`. En un estudio jurídico: `abogado-senior`, `abogado-redactor`,
+  `procurador`. En contabilidad: `contador`, `liquidador-de-sueldos`, `auditor`. En marketing: `redactor`,
+  `disenador`, `community-manager`. Si su material ya nombra los puestos (su organigrama, su Notion, su Jira), usá
+  **esos**.
+- **Nunca** palabras de máquina: `agente-…`, `…-agent`, `orquestador`, `ejecutor`, `pipeline`, `subagente`,
+  `autonomo`, `procesador-de-…`, `generador-de-…`, `validador-automatico`, `coordinador-ia`. opensoma devuelve los
+  agentes que se llaman así.
+- **Skills, reglas y plantillas: como los documentos de una empresa.** Lo que tendría su manual interno o su wiki:
+  `convenciones-de-codigo`, `guia-de-estilo`, `checklist-de-release`, `estructura-de-la-demanda`,
+  `politica-de-confidencialidad`, `plantilla-de-informe-mensual`. Nunca `skill-de-…`, `prompt-…`,
+  `instrucciones-del-agente`, `contexto-ia`.
+- **El equipo: lo que hace**, como se llamaría esa área: `desarrollo-backend`, `escritos-laborales`, `cierre-contable`.
+- Cortos (una a tres palabras) y en el idioma de la persona, salvo los puestos que en su oficio se dicen en inglés
+  (`tech-lead`, `qa`, `devops`).
+
 ## Un equipo o varios
 
 Si el trabajo tiene **áreas distintas que se hacen por separado**, proponé un equipo por área en vez de uno gigante,
@@ -135,5 +156,6 @@ Son puntos de partida, no moldes: adaptalos al trabajo real.
 - [ ] Hay un agente de Planificación que reparte las tareas, y definí qué es «una tarea» en este trabajo
 - [ ] El recorrido de cada tarea es una fila, y alguien que no la hizo la revisa y puede devolverla
 - [ ] La persona aprueba después de entender el pedido y antes de que algo salga hacia afuera
+- [ ] Cada agente se llama como un puesto de su oficio (nada de «agente», «orquestador», «pipeline»…), y el equipo como esa área
 - [ ] Cada agente corre en una herramienta disponible, con respaldo, y no están todos en la misma
 - [ ] Cada integración la tiene solo quien la usa

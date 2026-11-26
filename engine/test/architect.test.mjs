@@ -716,6 +716,24 @@ test("opensoma devuelve lo flojo, no solo lo roto: instrucciones de una línea, 
   }
 });
 
+test("los agentes se llaman como puestos de un equipo de verdad: opensoma devuelve los nombres de máquina", async () => {
+  const { validateProposal, aiWordIn } = await import("../src/architect/index.mjs");
+  for (const ok of ["tech-lead", "dev-backend", "qa", "analista-funcional", "abogado-redactor", "ingeniero-ia"]) assert.equal(aiWordIn(ok), null, ok);
+  for (const bad of ["agente-redactor", "test-agent", "orquestador", "pipeline-de-datos", "ejecutor-de-tareas"]) assert.ok(aiWordIn(bad), bad);
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const dir = join(root, ".opensoma", "propuestas", id);
+    writeGood(dir);
+    const yaml = readFileSync(join(dir, "team.yaml"), "utf8").replace(/^  revisor:/m, "  agente-revisor:").replaceAll("**revisor**", "**agente-revisor**");
+    writeFileSync(join(dir, "team.yaml"), yaml);
+    writeFileSync(join(dir, "MANUAL.md"), readFileSync(join(dir, "MANUAL.md"), "utf8").replace("**revisor**", "**agente-revisor**"));
+    assert.ok(validateProposal(root, id).problems.some((p) => /el agente "agente-revisor" suena a sistema de IA/.test(p)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("el arquitecto deja el manual de uso: opensoma lo pide y devuelve el que no nombra a cada agente, skill y regla", async () => {
   const { validateProposal, proposalDetail } = await import("../src/architect/index.mjs");
   const root = project();

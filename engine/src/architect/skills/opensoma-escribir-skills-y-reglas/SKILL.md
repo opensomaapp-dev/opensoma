@@ -28,7 +28,9 @@ No crees otra con el mismo nombre.
 ## Cómo se escribe una skill
 
 Va en `skills/<nombre>/SKILL.md`. El nombre, en minúsculas, números y guiones, dice de qué trata:
-`estructura-del-escrito`, `calculo-de-liquidacion`.
+`estructura-del-escrito`, `calculo-de-liquidacion`. Se llama como un documento del manual interno de una empresa, no
+como algo de IA: nada de `skill-de-…`, `prompt-…`, `instrucciones-del-agente` (ver «Cómo se llaman» en
+opensoma-disenar-el-equipo). Lo mismo las reglas: `confidencialidad.md`, `tono-del-estudio.md`.
 
 ````markdown
 ---
@@ -121,6 +123,7 @@ citás una ley o un trámite, verificalo o marcalo «a confirmar con la persona�
 ## Checklist
 
 - [ ] Cada cosa está donde corresponde: cómo se hace en una skill, lo que se cumple siempre en una regla, lo propio del agente en sus instrucciones
+- [ ] Cada skill y regla se llama como un documento de la empresa, sin palabras de IA
 - [ ] No creé nada que el proyecto ya tenía, ni usé un nombre que ya existe
 - [ ] Cada skill tiene su encabezado con `name` (igual a su carpeta) y `description` de una línea
 - [ ] Cada skill tiene pasos concretos, un ejemplo y su sección `## Checklist` con puntos comprobables

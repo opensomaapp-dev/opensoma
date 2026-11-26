@@ -327,6 +327,7 @@ export function validateProposal(projectRoot, id, { tools = null } = {}) {
   for (const n of new Set(names)) if (names.filter((x) => x === n).length > 1) problems.push(`hay dos equipos con el nombre "${n}": cada equipo necesita un name distinto`);
   if (!readText(join(dir, "PROPUESTA.md"))?.trim()) problems.push("falta PROPUESTA.md (la explicación para la persona)");
   checkManual(dir, problems);
+  checkNames(dir, teams, problems);
   return { problems, warnings, team: teams[0]?.team ?? null, teams };
 }
 
@@ -423,6 +424,24 @@ function checkManual(dir, problems) {
   }
   for (const [kind, set] of Object.entries(missing)) {
     if (set.size) problems.push(`${MANUAL_FILE} no describe ${kind === "agentes" ? "a los agentes" : `las ${kind}`} ${[...set].join(", ")}: cada uno va con su nombre, qué hace y cuándo entra en juego ${how}`);
+  }
+}
+
+/**
+ * Palabras de «sistema de IA» en el nombre de un agente. Los agentes se llaman como los puestos de un equipo de verdad
+ * (tech-lead, dev-backend, qa, analista-funcional, abogado-redactor): la persona los ve en Equipos y en la Oficina, y
+ * tienen que sonarle a su trabajo, no a una máquina. Solo palabras que no son un puesto en ningún oficio («ia», «bot» o
+ * «llm» pueden ser del negocio de la persona, si arma un producto de IA: esas las cuida la skill, no esta revisión).
+ */
+const AI_WORDS = new Set(["agente", "agentes", "agent", "agents", "subagente", "subagent", "multiagente", "multiagent", "orquestador", "orquestadora", "orchestrator", "pipeline", "ejecutor", "ejecutora", "executor", "autonomo", "autonoma", "autonomous"]);
+export const aiWordIn = (name) => String(name).toLowerCase().split(/[^a-z0-9]+/).find((w) => AI_WORDS.has(w)) ?? null;
+
+function checkNames(dir, teams, problems) {
+  for (const t of teams) {
+    for (const id of Object.keys(readRawRoles(readText(join(dir, t.file))))) {
+      const w = aiWordIn(id);
+      if (w) problems.push(`el agente "${id}" suena a sistema de IA («${w}»): ponele el nombre de un puesto de un equipo de verdad, como se llamaría esa persona en la empresa (skill opensoma-disenar-el-equipo, «Cómo se llaman»)`);
+    }
   }
 }
 
