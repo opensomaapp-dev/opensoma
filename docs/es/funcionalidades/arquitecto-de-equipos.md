@@ -10,6 +10,10 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
 
 1. Contás la empresa, el proceso de punta a punta y, si querés, más contexto. Podés pegar el link de la fuente (una
    página de Notion, un tablero): el arquitecto la lee.
+   **De dónde sale el trabajo**: si está escrito en un servicio (Notion, Jira…), se elige y se pega el link; si no
+   está conectado, se conecta ahí mismo (`SourcePicker.tsx`). Queda en la propuesta (`input.source`), y el
+   arquitecto la lee entera con esa conexión **aunque el proyecto no tenga equipo**: las conexiones son del proyecto
+   (`.opensoma/conexiones.yaml`, `engine/src/lib/connections.mjs`) y `projectIntegrations` las suma a las de los equipos.
 2. **Antes de diseñar, pregunta lo que le falta.** El arquitecto lee lo que contaste (y los adjuntos, la fuente, el
    proyecto) y, solo si le falta algo que cambia el diseño, te deja **hasta cinco preguntas** cortas: cada una con
    opciones para tocar, «Otra cosa…» para escribir la tuya, y marcado lo que él supondría. La propuesta queda en

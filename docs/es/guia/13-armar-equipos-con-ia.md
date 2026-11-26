@@ -13,6 +13,18 @@ Panel → **Armar con IA** → contá:
   base de Notion, un tablero): el arquitecto la lee completa, con sus subpáginas.
 - **Contexto y material** (opcional): más contexto o archivos de ejemplo.
 
+**Si lo que hay que hacer ya está escrito**, empezá por el paso 1, **¿Dónde está lo que hay que hacer?**:
+
+- **En un documento** (Word, PDF, planillas, capturas): lo adjuntás ahí mismo.
+- **En Notion, Jira, Linear, Google Drive, Google Docs o GitHub**: elegís el servicio y pegás el link de la página,
+  el tablero o la carpeta. Si todavía no está conectado, tocá **Conectar**: se abre el inicio de sesión del servicio
+  aparte (no perdés lo que escribiste) y la pantalla se entera sola cuando terminás. Si pide una clave (GitHub), se
+  carga una vez en Configuración → Integraciones.
+
+El arquitecto lee esa fuente entera (con sus subpáginas), arma el equipo a partir de ella y le deja la conexión a los
+agentes que trabajen con eso. **No hace falta tener un equipo antes**: la conexión queda en el proyecto. Para otro
+servicio, conectalo en Configuración → Integraciones y aparece en la lista.
+
 A la derecha, en **El arquitecto**, elegís con qué herramienta y modelo se diseña (por defecto, tu agente por
 defecto). Después, **Diseñar el equipo**.
 

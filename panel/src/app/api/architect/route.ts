@@ -22,9 +22,11 @@ const startSchema = z.object({
   tool: z.string().regex(/^[a-z-]+$/).nullable().optional(),
   model: z.string().trim().max(200).nullable().optional(),
   adjuntos: z.array(z.string().regex(/^[a-z0-9]{16}$/)).max(5, tr("Hasta 5 archivos")).default([]),
+  // De dónde sale el trabajo: un servicio conectado y el link (la página de Notion, el tablero de Jira…)
+  source: z.object({ service: z.string().regex(/^[a-z][a-z0-9_-]{0,40}$/).nullable().optional(), link: z.string().trim().max(2000).nullable().optional() }).optional(),
 });
 
-/** POST { company, process, context?, tool?, model?, adjuntos? } → crea la propuesta y pone a trabajar al arquitecto. */
+/** POST { company, process, context?, tool?, model?, adjuntos?, source? } → crea la propuesta y pone a trabajar al arquitecto. */
 export async function POST(req: Request) {
   try {
     const body = startSchema.parse(await req.json());

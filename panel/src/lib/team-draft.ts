@@ -103,6 +103,38 @@ export const NOTION_MCP: Omit<McpDraft, "key"> = {
   env: [],
 };
 
+/** Las integraciones como se editan (una por fila) a partir de como se guardan (`mcp:` de un equipo o las conexiones). */
+export function mcpDrafts(map: Record<string, McpYaml>): McpDraft[] {
+  return Object.entries(map).map(([name, s]) => ({
+    key: newKey(),
+    name,
+    kind: s.auth === "tool" || (s.auth === "oauth" && s.url && needsToolLogin(s.url)) ? "tool" : s.auth === "oauth" ? "oauth" : s.url ? "url" : "command",
+    command: s.command ?? "",
+    args: (s.args ?? []).join(" "),
+    url: s.url ?? "",
+    env: Object.entries(s.env ?? s.headers ?? {}).map(([k, v]) => ({ k, v })),
+  }));
+}
+
+/** Lo inverso: las filas como se guardan. */
+export function mcpYaml(list: McpDraft[]): Record<string, McpYaml> {
+  const mcp: Record<string, McpYaml> = {};
+  for (const m of list.filter((x) => x.name.trim())) {
+    const env = Object.fromEntries(m.env.filter((e) => e.k.trim()).map((e) => [e.k.trim(), e.v]));
+    mcp[m.name.trim()] =
+      m.kind === "oauth" || m.kind === "tool"
+        ? { url: m.url.trim(), auth: m.kind }
+        : m.kind === "url"
+        ? { url: m.url.trim(), ...(Object.keys(env).length ? { headers: env } : {}) }
+        : {
+            command: m.command.trim(),
+            args: m.args.trim() ? m.args.trim().split(/\s+/) : [],
+            ...(Object.keys(env).length ? { env } : {}),
+          };
+  }
+  return mcp;
+}
+
 /** Skills, rules y plantillas de un agente. */
 export type Assigned = { skills: string[]; rules: string[]; templates: string[] };
 
@@ -250,15 +282,7 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
     packs: Array.isArray(t.packs) ? t.packs : null,
     ollamaUrl: t.ollama?.url ?? "",
     ollamaModel: t.ollama?.model ?? "",
-    mcp: Object.entries(t.mcp ?? {}).map(([name, s]) => ({
-      key: newKey(),
-      name,
-      kind: s.auth === "tool" || (s.auth === "oauth" && s.url && needsToolLogin(s.url)) ? "tool" : s.auth === "oauth" ? "oauth" : s.url ? "url" : "command",
-      command: s.command ?? "",
-      args: (s.args ?? []).join(" "),
-      url: s.url ?? "",
-      env: Object.entries(s.env ?? s.headers ?? {}).map(([k, v]) => ({ k, v })),
-    })),
+    mcp: mcpDrafts(t.mcp ?? {}),
     roles,
   };
 }
@@ -324,20 +348,7 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
   }
 
-  const mcp: Record<string, McpYaml> = {};
-  for (const m of d.mcp.filter((x) => x.name.trim())) {
-    const env = Object.fromEntries(m.env.filter((e) => e.k.trim()).map((e) => [e.k.trim(), e.v]));
-    mcp[m.name.trim()] =
-      m.kind === "oauth" || m.kind === "tool"
-        ? { url: m.url.trim(), auth: m.kind }
-        : m.kind === "url"
-        ? { url: m.url.trim(), ...(Object.keys(env).length ? { headers: env } : {}) }
-        : {
-            command: m.command.trim(),
-            args: m.args.trim() ? m.args.trim().split(/\s+/) : [],
-            ...(Object.keys(env).length ? { env } : {}),
-          };
-  }
+  const mcp = mcpYaml(d.mcp);
 
   const num = (s: string) => (s.trim() && Number.isFinite(Number(s)) ? Number(s) : undefined);
   const limits: TeamYaml["limits"] = {};

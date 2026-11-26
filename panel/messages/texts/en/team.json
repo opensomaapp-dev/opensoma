@@ -319,8 +319,6 @@
   "se le pasan en cada paso (codex exec -c mcp_servers…)": "passed on each step (codex exec -c mcp_servers…)",
   "opencode.json (corre por OpenCode)": "opencode.json (runs through OpenCode)",
   "Cargando integraciones…": "Loading integrations…",
-  "Las integraciones se asignan a los roles del equipo.": "Integrations are assigned to the team's roles.",
-  "Armar equipo": "Build team",
   "{ok} conectado. El acceso se renueva solo.": "{ok} connected. Access renews on its own.",
   "Integraciones guardadas y agentes actualizados": "Integrations saved and agents updated",
   "Automatizaciones": "Automations",
@@ -329,10 +327,7 @@
   "Para que un agente publique o programe posts. Cada servicio usa su propia cuenta (y su plan).": "So an agent can publish or schedule posts. Each service uses its own account (and plan).",
   "Google": "Google",
   "Desarrollo y documentación": "Development and documentation",
-  "Integraciones del equipo (MCP)": "Team integrations (MCP)",
-  "Conectá redes sociales, Gmail, Drive, Calendar, Notion, GitHub y más, y elegí qué agentes pueden usar cada una. opensoma las configura en cada herramienta (Claude Code, OpenCode, Cursor) y los tokens quedan solo en tu máquina.": "Connect social media, Gmail, Drive, Calendar, Notion, GitHub and more, and choose which agents can use each one. opensoma sets them up in each tool (Claude Code, OpenCode, Cursor) and the tokens stay only on your machine.",
   "Hay cambios sin guardar. Guardá para que los agentes los reciban y para poder probar la conexión.": "There are unsaved changes. Save so the agents get them and so you can test the connection.",
-  "El equipo todavía no tiene integraciones. Agregá una del catálogo de abajo.": "The team has no integrations yet. Add one from the catalog below.",
   "Agregar integración": "Add integration",
   "Conectás uno o varios flujos; cada uno con su clave si la pide": "You connect one or several flows; each with its key if it asks for one",
   "Se conecta con tu cuenta, desde cada herramienta que la usa (una vez)": "It connects with your account, from each tool that uses it (once)",
@@ -502,5 +497,9 @@
   "Todavía no hay agentes en este proyecto. Importá un equipo (abajo,": "There are no agents in this project yet. Import a team (below,",
   ") o creá tus agentes, skills y reglas en Equipos.": ") or create your agents, skills and rules in Teams.",
   "Todavía no hay plantillas: crealas en Equipos, en el bloque Plantillas": "There are no templates yet: create them in Teams, in the Templates block",
-  "Sumá integraciones (ej. Notion) en Equipos, en el bloque Integraciones.": "Add integrations (e.g. Notion) in Teams, in the Integrations block."
+  "Sumá integraciones (ej. Notion) en Equipos, en el bloque Integraciones.": "Add integrations (e.g. Notion) in Teams, in the Integrations block.",
+  "Integraciones guardadas": "Integrations saved",
+  "Conectá Notion, Jira, GitHub, Gmail, Drive, redes sociales y más. Quedan listas para el proyecto: Armar con IA las usa para leer de dónde sale el trabajo (aunque todavía no tengas equipo), y en Equipos elegís qué agentes las usan. Los accesos quedan solo en tu máquina.": "Connect Notion, Jira, GitHub, Gmail, Drive, social networks and more. They stay ready for the project: Build with AI uses them to read where the work comes from (even if you don't have a team yet), and in Teams you choose which agents use them. Access stays only on your machine.",
+  "Todavía no hay integraciones. Agregá una del catálogo de abajo.": "There are no integrations yet. Add one from the catalog below.",
+  "Todavía no hay agentes. Queda lista para Armar con IA; cuando tengas equipo, elegís quién la usa en Equipos → Integraciones.": "There are no agents yet. It stays ready for Build with AI; once you have a team, you choose who uses it in Teams → Integrations."
 }

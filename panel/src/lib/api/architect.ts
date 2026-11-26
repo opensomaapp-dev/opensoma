@@ -51,7 +51,7 @@ export type ProposalDetail = {
     status: ProposalStatus;
     createdAt: string;
     updatedAt: string;
-    input: { company: string; process: string; context: string; tool: string | null; model?: string | null; adjuntos?: Adjunto[] };
+    input: { company: string; process: string; context: string; tool: string | null; model?: string | null; adjuntos?: Adjunto[]; source?: { service: string | null; link: string | null } };
     history: { kind: "pedido" | "cambios" | "respuestas"; at: string; text: string; adjuntos?: Adjunto[] }[];
     questions?: ProposalQuestion[];
     tool: string | null;
@@ -87,6 +87,7 @@ export async function startProposal(input: {
   tool?: string | null;
   model?: string | null;
   adjuntos?: string[];
+  source?: { service: string | null; link: string | null };
 }): Promise<{ id: string }> {
   return parseJson(await fetch("/api/architect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
 }

@@ -160,12 +160,12 @@
   "Hay sesiones trabajando: esperá a que terminen (o detenelas) para cambiar el equipo por defecto.": "Sessions are working: wait for them to finish (or stop them) to change the default team.",
   "Hay sesiones trabajando: esperá a que terminen (o detenelas) para eliminar un equipo.": "Sessions are working: wait for them to finish (or stop them) to delete a team.",
   "Esa herramienta no está instalada o no tiene la sesión iniciada en la PC": "That tool isn't installed or isn't signed in on the PC",
-  "\"{name}\" no está guardada en el equipo. Guardá los cambios y probá de nuevo.": "\"{name}\" isn't saved in the team. Save the changes and try again.",
   "el servicio no acepta esta herramienta": "the service doesn't accept this tool",
   "Ningún agente la usa todavía": "No agent uses it yet",
   "\"{name}\" no se conecta con login": "\"{name}\" doesn't connect with login",
   "{role} está trabajando en la sesión: escribile cuando termine su paso": "{role} is working on the session: write to it when its step finishes",
   "Sesión inválida": "Invalid session",
   "No se pudieron leer las cartas del equipo": "Could not read the team's cards",
-  "Ya se está arrancando una sesión: esperá un momento.": "A session is already starting: wait a moment."
+  "Ya se está arrancando una sesión: esperá un momento.": "A session is already starting: wait a moment.",
+  "\"{name}\" no está guardada. Guardá los cambios y probá de nuevo.": "\"{name}\" isn't saved. Save the changes and try again."
 }

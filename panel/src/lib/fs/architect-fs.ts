@@ -38,7 +38,7 @@ function launch(id: string) {
   launchDetached(path.join(proposalDir(getProjectRoot(), id), "cli.log"), ["team", "propose", id]);
 }
 
-export function startProposal(input: { company: string; process: string; context?: string; tool?: string | null; model?: string | null; adjuntos?: string[] }) {
+export function startProposal(input: { company: string; process: string; context?: string; tool?: string | null; model?: string | null; adjuntos?: string[]; source?: { service?: string | null; link?: string | null } }) {
   let id: string;
   try {
     id = createProposal(getProjectRoot(), input);

@@ -13,6 +13,19 @@ Panel → **Armar con IA** (Build with AI) → tell it:
   Notion page or database, a board): the architect reads it whole, with its subpages.
 - **Contexto y material** (Context and material, optional): more context or example files.
 
+**If what needs to be done is already written down**, start with step 1, **¿Dónde está lo que hay que hacer?** (Where
+is what needs to be done?):
+
+- **In a document** (Word, PDF, spreadsheets, screenshots): you attach it right there.
+- **In Notion, Jira, Linear, Google Drive, Google Docs or GitHub**: you choose the service and paste the link to the
+  page, the board or the folder. If it isn't connected yet, click **Conectar** (Connect): the service's sign-in opens
+  separately (you don't lose what you wrote) and the screen notices by itself when you finish. If it asks for a key
+  (GitHub), you enter it once in Configuración → Integraciones (Settings → Integrations).
+
+The architect reads that whole source (with its subpages), builds the team from it and leaves the connection to the
+agents that work with it. **You don't need a team first**: the connection stays in the project. For another service,
+connect it in Settings → Integrations and it shows up in the list.
+
 On the right, in **El arquitecto** (The architect), you choose which tool and model designs it (by default, your
 default agent). Then, **Diseñar el equipo** (Design the team).
 

@@ -11,6 +11,11 @@ AI).
 
 1. You tell about the company, the process end to end and, if you want, more context. You can paste the source's link
    (a Notion page, a board): the architect reads it.
+   **Where the work comes from**: if it is written in a service (Notion, Jira…), you choose it and paste the link; if
+   it isn't connected, you connect it right there (`SourcePicker.tsx`). It stays in the proposal (`input.source`),
+   and the architect reads all of it with that connection **even if the project has no team**: connections belong to
+   the project (`.opensoma/conexiones.yaml`, `engine/src/lib/connections.mjs`) and `projectIntegrations` adds them to
+   the teams' ones.
 2. **Before designing, it asks for what is missing.** The architect reads what you told it (and the attachments, the
    source, the project) and, only if something that changes the design is missing, leaves you **up to five** short
    **questions**: each with options to click, «Otra cosa…» (Something else…) to write your own, and what it would

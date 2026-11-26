@@ -69,7 +69,7 @@ export function newProposalId(now = new Date()) {
 /**
  * Crea la propuesta con lo que contó la persona (sin correr nada todavía).
  * @param {string} projectRoot
- * @param {{ company: string, process: string, context?: string, tool?: string|null, model?: string|null, adjuntos?: string[] }} input
+ * @param {{ company: string, process: string, context?: string, tool?: string|null, model?: string|null, adjuntos?: string[], source?: { service?: string|null, link?: string|null } }} input
  *   adjuntos: ids de archivos ya subidos (ejemplos del proceso, planillas, documentos) que el arquitecto lee
  */
 export function createProposal(projectRoot, input, id = newProposalId()) {
@@ -80,6 +80,12 @@ export function createProposal(projectRoot, input, id = newProposalId()) {
   const model = String(input.model ?? "").trim() || null;
   if (model && (model.length > 200 || !/^[\w.:/@+-]+$/.test(model))) throw new Error(`Modelo inválido: ${model}`);
   const adjuntos = claimAttachments(projectRoot, input.adjuntos ?? []);
+  // De dónde sale el trabajo: un servicio conectado (Notion, Jira…) y el link a la página, el tablero o la carpeta
+  const service = String(input.source?.service ?? "").trim();
+  const link = String(input.source?.link ?? "").trim();
+  if (service && !/^[a-z][a-z0-9_-]{0,40}$/.test(service)) throw new Error(`Servicio inválido: ${service}`);
+  if (link && (link.length > 2000 || !/^https?:\/\/\S+$/i.test(link))) throw new Error("El link tiene que empezar con http:// o https://");
+  const source = service || link ? { service: service || null, link: link || null } : null;
   const dir = proposalDir(projectRoot, id);
   mkdirSync(dir, { recursive: true });
   const now = new Date().toISOString();
@@ -91,7 +97,7 @@ export function createProposal(projectRoot, input, id = newProposalId()) {
         status: "pendiente",
         createdAt: now,
         updatedAt: now,
-        input: { company, process, context: String(input.context ?? "").trim(), tool: input.tool ?? null, model, ...(adjuntos.length ? { adjuntos } : {}) },
+        input: { company, process, context: String(input.context ?? "").trim(), tool: input.tool ?? null, model, ...(adjuntos.length ? { adjuntos } : {}), ...(source ? { source } : {}) },
         history: [{ kind: "pedido", at: now, text: process }],
         pendingChange: null,
         tool: null,
@@ -503,6 +509,19 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
   }
   L.push("", "## La empresa", "", state.input.company, "", "## El proceso a automatizar", "", state.input.process);
   if (state.input.context) L.push("", "## Más contexto", "", state.input.context);
+  // La fuente: lo que hay que hacer está escrito en un servicio (o en un link). Se lee entero, antes que nada
+  const src = state.input.source;
+  if (src?.service || src?.link) {
+    L.push("", "## De dónde sale el trabajo", "");
+    const usable = src.service && connected.includes(src.service);
+    L.push(
+      src.service
+        ? usable
+          ? `La persona dice que lo que hay que hacer está en **${src.service}**${src.link ? `: ${src.link}` : ""}. Tenés esa integración conectada en este paso: **leelo entero** (con las subpáginas o tarjetas que importan) antes de entender el pedido. El equipo sale de ahí. Y sumá esa integración al equipo (\`mcp:\`) para los agentes que tengan que leerlo o actualizarlo.`
+          : `La persona dice que lo que hay que hacer está en **${src.service}**${src.link ? `: ${src.link}` : ""}, pero esa integración no está conectada en este paso: trabajá con lo que te contó, no inventes el contenido, y avisá en PROPUESTA.md que hay que conectarla. Igual sumala al equipo (\`mcp:\`) para los agentes que la necesiten.`
+        : `La persona dice que lo que hay que hacer está en: ${src.link}. Si lo podés abrir, **leelo entero** antes de entender el pedido; si no, avisalo en PROPUESTA.md.`,
+    );
+  }
   // Lo que la persona le contestó al arquitecto antes de diseñar (lo que no contestó, lo supone)
   const asked = interview ? [] : (state.questions ?? []);
   if (asked.length) {

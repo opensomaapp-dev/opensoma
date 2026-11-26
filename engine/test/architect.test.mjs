@@ -781,3 +781,49 @@ test("si no le falta nada, no pregunta y diseña de corrido; y si el paso de pre
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("las conexiones del proyecto: sin equipo, el arquitecto lee la fuente con ellas (el link que dio la persona)", async () => {
+  const { readConnections, saveConnections, addConnection } = await import("../src/lib/connections.mjs");
+  const { projectIntegrations } = await import("../src/architect/context.mjs");
+  const root = project();
+  try {
+    // Sin equipo: la conexión vive en el proyecto y la ven el arquitecto y los equipos
+    addConnection(root, "notion", { url: "https://mcp.notion.com/mcp", auth: "oauth" });
+    assert.deepEqual(Object.keys(readConnections(root)), ["notion"]);
+    assert.deepEqual(Object.keys(projectIntegrations(root)), ["notion"]);
+    assert.throws(() => saveConnections(root, { "Mal Nombre": { url: "https://x" } }), /Nombre de conexión inválido/);
+    assert.throws(() => saveConnections(root, { github: { url: "https://x", headers: { Authorization: "ghp_abc123" } } }), /trae una clave escrita/);
+    assert.throws(() => saveConnections(root, { vacia: {} }), /necesita un comando o una dirección/);
+    assert.match(readFileSync(join(root, ".opensoma", "conexiones.yaml"), "utf8"), /notion/);
+
+    // La propuesta guarda de dónde sale el trabajo, y el arquitecto lo lee con esa conexión
+    assert.throws(() => createProposal(root, { ...INPUT, source: { service: "notion", link: "notion.so/x" } }), /http/);
+    const id = createProposal(root, { ...INPUT, source: { service: "notion", link: "https://www.notion.so/Proyecto-123" } });
+    assert.deepEqual(readProposal(root, id).input.source, { service: "notion", link: "https://www.notion.so/Proyecto-123" });
+    process.env.OPENSOMA_OAUTH_NOTION = "";
+    let step;
+    await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      interview: false,
+      getAccessToken: async () => "token-de-prueba",
+      runStep: async (x) => ((step = x), writeGood(x.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
+    });
+    assert.deepEqual(step.mcp.map((m) => m.name), ["notion"], "el arquitecto tiene la conexión aunque no haya equipo");
+    assert.match(step.prompt, /## De dónde sale el trabajo/);
+    assert.match(step.prompt, /está en \*\*notion\*\*: https:\/\/www\.notion\.so\/Proyecto-123/);
+    assert.match(step.prompt, /leelo entero/);
+
+    // Un servicio que no se pudo conectar: no inventa, avisa
+    const other = createProposal(root, { ...INPUT, source: { service: "atlassian", link: "https://x.atlassian.net/browse/A-1" } });
+    await runArchitect(root, other, {
+      toolsOverview: TOOLS,
+      interview: false,
+      getAccessToken: async () => "token-de-prueba",
+      runStep: async (x) => ((step = x), writeGood(x.cwd), { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 }),
+    });
+    assert.match(step.prompt, /no está conectada en este paso/);
+  } finally {
+    delete process.env.OPENSOMA_OAUTH_NOTION;
+    rmSync(root, { recursive: true, force: true });
+  }
+});

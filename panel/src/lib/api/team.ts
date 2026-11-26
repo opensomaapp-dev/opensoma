@@ -1,4 +1,4 @@
-import type { TeamEditorData, TeamYaml } from "@/types/team";
+import type { McpYaml, TeamEditorData, TeamYaml } from "@/types/team";
 import { ApiError } from "./client";
 import { tr } from "@/i18n/text";
 
@@ -67,8 +67,13 @@ export type CatalogTool = {
 
 export type OAuthState = Record<string, { connected: boolean; expiresAt?: number | null; renewable?: boolean }>;
 
-export async function getToolsCatalog(): Promise<{ catalog: CatalogTool[]; oauth: OAuthState; secretsSet: Record<string, boolean> }> {
+export async function getToolsCatalog(): Promise<{ catalog: CatalogTool[]; oauth: OAuthState; secretsSet: Record<string, boolean>; connections: Record<string, McpYaml> }> {
   return parse(await fetch("/api/tools"));
+}
+
+/** Guarda las conexiones del proyecto (las que usan el arquitecto y los equipos, aunque no haya equipo). */
+export async function saveConnections(mcp: Record<string, McpYaml>): Promise<{ connections: Record<string, McpYaml> }> {
+  return parse(await fetch("/api/tools", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mcp }) }));
 }
 
 /** Inicia el login con el servicio; devuelve la URL a la que hay que ir. */

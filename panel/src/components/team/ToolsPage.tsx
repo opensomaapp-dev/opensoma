@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, PauseCircle, Plug, Plus, Save, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -17,14 +16,15 @@ import {
   disconnectTool,
   getTeam,
   getToolsCatalog,
+  saveConnections,
   saveTeam,
   startToolLogin,
   testTool,
 } from "@/lib/api/team";
-import { type McpDraft, type TeamDraft, draftFromEditor, draftToYaml, newKey } from "@/lib/team-draft";
+import { type McpDraft, type TeamDraft, draftFromEditor, draftToYaml, mcpDrafts, mcpYaml, newKey } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
 import type { Tool } from "@/types/run";
-import type { TeamEditorData, ToolId } from "@/types/team";
+import type { McpYaml, TeamEditorData, ToolId } from "@/types/team";
 import { SecretRow } from "./TeamEditor";
 import { FlowsEditor } from "./FlowsEditor";
 import { IntegrationIcon } from "./IntegrationIcon";
@@ -47,24 +47,13 @@ export function ToolsPage() {
   const catalog = useQuery({ queryKey: ["tools-catalog"], queryFn: getToolsCatalog, staleTime: Infinity });
   if (team.isError) return <p className="p-6 text-ui text-danger">{String(team.error)}</p>;
   if (!team.data || !catalog.data) return <Loading className="p-6" label={tr("Cargando integraciones…")} />;
-  if (!team.data.exists) {
-    return (
-      <div className="mx-auto max-w-3xl p-6">
-        <section className="rounded-container border border-accent bg-accent-tint p-5">
-          <h2 className="text-[16px] font-semibold text-ink">{tr("Primero armá el equipo")}</h2>
-          <p className="mt-1 text-ui text-ink-muted">{tr("Las integraciones se asignan a los roles del equipo.")}</p>
-          <Link href="/teams/build" className="mt-3 inline-flex h-control items-center rounded bg-accent px-3 text-[13px] font-medium text-white hover:bg-accent-hover">
-            {tr("Armar equipo")}
-          </Link>
-        </section>
-      </div>
-    );
-  }
+  // (sin equipo también: las conexiones son del proyecto y las usa el arquitecto para leer de dónde sale el trabajo)
   return (
     <Tools
       key={team.dataUpdatedAt}
       data={team.data}
       catalog={catalog.data.catalog}
+      connections={catalog.data.connections ?? {}}
       oauth={catalog.data.oauth}
       secretsSet={catalog.data.secretsSet ?? {}}
       reload={async () => {
@@ -91,6 +80,7 @@ function useLoginResult() {
 function Tools({
   data,
   catalog,
+  connections,
   oauth,
   secretsSet,
   reload,
@@ -98,13 +88,21 @@ function Tools({
 }: {
   data: TeamEditorData;
   catalog: CatalogTool[];
+  /** Las conexiones del proyecto (con las que el equipo por defecto ya tenía). */
+  connections: Record<string, McpYaml>;
   oauth: OAuthState;
   secretsSet: Record<string, boolean>;
   reload: () => Promise<void>;
   reloadConnections: () => Promise<void>;
 }) {
   useLoginResult();
-  const [draft, setDraft] = useState<TeamDraft>(() => draftFromEditor(data, data.projectName)!);
+  // Sin equipo, un borrador sin agentes: lo que se edita son las conexiones del proyecto
+  const [draft, setDraft] = useState<TeamDraft>(() => {
+    const d = draftFromEditor(data.exists ? data : { ...data, team: { version: 1, name: data.projectName || "proyecto", roles: {} }, order: [] }, data.projectName)!;
+    return { ...d, mcp: mcpDrafts(connections) };
+  });
+  // Las que el equipo ya tenía en su archivo: siguen ahí aunque ningún agente las use todavía
+  const [teamHad] = useState(() => new Set(Object.keys(data.team?.mcp ?? {})));
   // Las del equipo (${VAR} en team.yaml) y las que piden las herramientas del catálogo (ej. el cliente de Google)
   const [secrets, setSecrets] = useState(() => [
     ...data.secrets,
@@ -123,8 +121,14 @@ function Tools({
   async function save() {
     setSaving(true);
     try {
-      await saveTeam(draftToYaml(draft));
-      toast.success(tr("Integraciones guardadas y agentes actualizados"));
+      // Las conexiones quedan en el proyecto (las usan el arquitecto y cualquier equipo)…
+      await saveConnections(mcpYaml(draft.mcp));
+      // …y el equipo por defecto lleva las que usan sus agentes (o las que ya tenía)
+      if (data.exists) {
+        const used = new Set(draft.roles.flatMap((r) => r.mcp));
+        await saveTeam(draftToYaml({ ...draft, mcp: draft.mcp.filter((m) => used.has(m.name) || teamHad.has(m.name)) }));
+      }
+      toast.success(data.exists ? tr("Integraciones guardadas y agentes actualizados") : tr("Integraciones guardadas"));
       await reload();
     } catch (err) {
       const extra = err instanceof TeamSaveError && err.problems.length ? `: ${err.problems[0]}` : "";
@@ -165,9 +169,9 @@ function Tools({
       <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 sm:p-6">
         <header className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[17px] font-semibold text-ink">{tr("Integraciones del equipo (MCP)")}</h2>
+            <h2 className="text-[17px] font-semibold text-ink">{tr("Integraciones (MCP)")}</h2>
             <p className="mt-1 max-w-3xl text-ui text-ink-muted">
-              {tr("Conectá redes sociales, Gmail, Drive, Calendar, Notion, GitHub y más, y elegí qué agentes pueden usar cada una. opensoma las configura en cada herramienta (Claude Code, OpenCode, Cursor) y los tokens quedan solo en tu máquina.")}
+              {tr("Conectá Notion, Jira, GitHub, Gmail, Drive, redes sociales y más. Quedan listas para el proyecto: Armar con IA las usa para leer de dónde sale el trabajo (aunque todavía no tengas equipo), y en Equipos elegís qué agentes las usan. Los accesos quedan solo en tu máquina.")}
             </p>
           </div>
           <Button onClick={save} disabled={saving || !dirty}>
@@ -184,7 +188,7 @@ function Tools({
 
         {draft.mcp.length === 0 ? (
           <p className="rounded-container border border-line bg-panel p-4 text-ui text-ink-muted">
-            {tr("El equipo todavía no tiene integraciones. Agregá una del catálogo de abajo.")}
+            {tr("Todavía no hay integraciones. Agregá una del catálogo de abajo.")}
           </p>
         ) : null}
 
@@ -439,7 +443,9 @@ function ToolCard({
               </li>
             ))}
           </ul>
-          {tools.length ? (
+          {!draft.roles.length ? (
+            <p className="text-meta text-ink-faint">{tr("Todavía no hay agentes. Queda lista para Armar con IA; cuando tengas equipo, elegís quién la usa en Equipos → Integraciones.")}</p>
+          ) : tools.length ? (
             <p className="text-meta text-ink-faint">
               {tr("Se configura en")} {tools.map((t) => `${TOOL_NAMES[t] ?? t} (${WHERE[t]})`).join(", ")}.
             </p>

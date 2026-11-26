@@ -17,6 +17,7 @@ import {
   withOAuthHeader,
 } from "@opensoma/lib/mcp-oauth.mjs";
 import { ensureGitignore } from "@opensoma/team/build.mjs";
+import { readConnections, saveConnections } from "@opensoma/lib/connections.mjs";
 import { acceptedTools, loginStatus, needsToolLogin } from "@opensoma/lib/mcp-tool-login.mjs";
 import type { McpYaml, TeamYaml } from "@/types/team";
 import { tr } from "@/i18n/text";
@@ -36,6 +37,25 @@ export function readTeamMcp(): Record<string, McpYaml> {
   }
 }
 
+/**
+ * Las conexiones del proyecto (`.opensoma/conexiones.yaml`, sin depender de ningún equipo) más las que el equipo por
+ * defecto ya tenía escritas en su `mcp:` (los proyectos de antes las guardaban solo ahí). Con el mismo nombre, manda la del proyecto.
+ */
+export function readProjectMcp(): Record<string, McpYaml> {
+  return { ...readTeamMcp(), ...(readConnections(getProjectRoot()) as Record<string, McpYaml>) };
+}
+
+/** Guarda las conexiones del proyecto (las que se ven en Configuración → Integraciones). */
+export function saveProjectMcp(mcp: Record<string, McpYaml>) {
+  try {
+    saveConnections(getProjectRoot(), mcp);
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 400);
+  }
+  ensureGitignore(getProjectRoot());
+  return readProjectMcp();
+}
+
 /** El ejecutor del motor: el panel (panel/) y el motor (engine/) están uno al lado del otro. */
 function opensomaBin(): string {
   const candidates = [path.resolve(process.cwd(), "..", "engine", "bin", "opensoma.mjs"), path.resolve(process.cwd(), "bin", "opensoma.mjs")];
@@ -45,8 +65,8 @@ function opensomaBin(): string {
 }
 
 function savedServer(name: string) {
-  const s = readTeamMcp()[name];
-  if (!s) throw new ApiError(tr("\"{name}\" no está guardada en el equipo. Guardá los cambios y probá de nuevo.", { name }), 404);
+  const s = readProjectMcp()[name];
+  if (!s) throw new ApiError(tr("\"{name}\" no está guardada. Guardá los cambios y probá de nuevo.", { name }), 404);
   // command: opensoma (ej. n8n): el servidor lo trae opensoma; se corre con este mismo Node (o Electron como Node)
   const own = s.command === "opensoma";
   return {
@@ -102,13 +122,13 @@ async function testToolLogins(name: string, url: string) {
 export function toolsState() {
   const root = getProjectRoot();
   const oauth: Record<string, { connected: boolean; expiresAt?: number | null; renewable?: boolean }> = {};
-  for (const [name, s] of Object.entries(readTeamMcp())) {
+  for (const [name, s] of Object.entries(readProjectMcp())) {
     if (s.auth === "oauth") oauth[name] = oauthStatus(root, name);
   }
   // Claves que piden las herramientas del catálogo (ej. el cliente OAuth de Google): ¿ya están cargadas?
   const secretsSet: Record<string, boolean> = {};
   for (const c of MCP_CATALOG) for (const s of c.secrets) secretsSet[s.name] = hasSecret(s.name, root);
-  return { catalog: MCP_CATALOG, oauth, secretsSet };
+  return { catalog: MCP_CATALOG, oauth, secretsSet, connections: readProjectMcp() };
 }
 
 export async function testTool(name: string) {

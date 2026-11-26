@@ -138,6 +138,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | `lib/secrets.mjs` | Claves cifradas en la carpeta del usuario; nunca en el proyecto |
 | `lib/secret-scope.mjs` | Qué claves de integraciones no le llegan a un agente: las de los servidores MCP que su rol no tiene (`secretsOutOfScope`), en las herramientas que cargan los MCP por agente; y el entorno sin ellas (`withoutSecrets`) |
 | `lib/mcp-oauth.mjs` | Login OAuth de servidores MCP remotos (Notion, Linear, Atlassian…) y su acceso vigente |
+| `lib/connections.mjs` | **Las conexiones del proyecto** (`.opensoma/conexiones.yaml`): los servicios configurados como MCP sin depender de ningún equipo (Configuración → Integraciones, o al elegir de dónde sale el trabajo en Armar con IA). Las usan el arquitecto (`projectIntegrations`) y los equipos; sin claves, solo `${NOMBRE}` |
 | `lib/mcp-tool-login.mjs`, `lib/mcp-login-hosts.mjs` | Servidores MCP donde inicia sesión cada herramienta (Figma…) |
 | `lib/mcp-probe.mjs` | Prueba la conexión de una integración |
 | `lib/mcp-npx.mjs` | Preinstala los MCP de `npx` para herramientas que no pueden bajarlos (Codex) |
