@@ -33,7 +33,12 @@ import { panelPacksDir } from "../lib/pack.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ID = /^[a-z0-9][a-z0-9-]{2,60}$/;
 const NAME = /^[a-z0-9][a-z0-9._-]*$/i;
-const MAX_FIXES = 2;
+// Cuántas veces se le devuelve la propuesta al arquitecto para que corrija lo que opensoma encontró
+const MAX_FIXES = 3;
+// Unas instrucciones más cortas que esto casi siempre son genéricas («sos un experto en…»): no le dicen al agente
+// qué recibe, cómo trabaja ni qué entrega
+const MIN_PROMPT = 350;
+const MIN_SKILL = 300;
 const STEP_TIMEOUT_MS = 30 * 60_000;
 const STEP_IDLE_MS = 20 * 60_000;
 
@@ -241,9 +246,21 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
     const lib = libraryCatalog(projectRoot);
     const libSkills = new Set(lib.skills.map((s) => s.name));
     const libRules = new Set(lib.rules);
+    // La primera línea del archivo dice para qué sirve el equipo (se ve en su tarjeta)
+    if (!/^#\s*\S/.test(String(yamlText ?? "").trimStart())) problems.push("falta la primera línea de comentario (# …) que dice para qué sirve el equipo");
+    const rawRoles = readRawRoles(yamlText);
+    const taskGivers = team.roles.filter((r) => r.produces.includes("tasks"));
+    for (const r of taskGivers) if (r.stage && r.stage !== "plan") problems.push(`roles.${r.id}: produces: [tasks] va solo en el agente de planificación (stage: plan) que reparte las tareas`);
+    if (taskGivers.length > 1) problems.push(`produces: [tasks] va en un solo agente (el que reparte), y lo tienen ${taskGivers.map((r) => r.id).join(", ")}`);
     for (const r of team.roles) {
       if (r.base) problems.push(`roles.${r.id}: no uses base (escribí sus instrucciones en prompt)`);
-      if (!r.prompt?.trim()) problems.push(`roles.${r.id}: faltan sus instrucciones (prompt)`);
+      for (const k of ["inherit", "consult"]) if (rawRoles[r.id] && k in rawRoles[r.id]) problems.push(`roles.${r.id}: no uses ${k} (no se configura)`);
+      if (!r.description?.trim()) problems.push(`roles.${r.id}: falta su description (una línea que diga qué resuelve, para la persona)`);
+      if (!r.stage) problems.push(`roles.${r.id}: falta su stage (plan, task, close o publish)`);
+      const text = r.prompt?.trim() ?? "";
+      if (!text) problems.push(`roles.${r.id}: faltan sus instrucciones (prompt)`);
+      else if (text.length < MIN_PROMPT) problems.push(`roles.${r.id}: sus instrucciones son muy cortas (${text.length} caracteres): tienen que decir qué recibe, cómo trabaja paso a paso, qué entrega y dónde, cuándo preguntar y qué no hace (skill opensoma-escribir-agentes)`);
+      if (/RESULTADO:|\bPARA:\s/.test(text)) problems.push(`roles.${r.id}: sus instrucciones hablan de cómo terminar el paso (RESULTADO / PARA): eso lo agrega opensoma; dejá solo su trabajo`);
       for (const s of r.skills) {
         if (!existsSync(join(dir, "skills", s, "SKILL.md")) && !libSkills.has(s)) problems.push(`roles.${r.id}: usa la skill "${s}", que no existe (creala en skills/${s}/SKILL.md)`);
       }
@@ -257,8 +274,36 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
       }
     }
   }
+  if (team) warnings.push(...designWarnings(team, tools).map((w) => (many ? `${team.name}: ${w}` : w)));
   into.push(...problems.map((p) => (many && !p.startsWith(`${file}:`) ? `${file}: ${p}` : p)));
   return team;
+}
+
+/** Los roles como están escritos (para ver campos que el formato acepta de equipos de antes y el arquitecto no usa). */
+function readRawRoles(yamlText) {
+  try {
+    const roles = parseYaml(String(yamlText ?? ""))?.roles;
+    return roles && typeof roles === "object" && !Array.isArray(roles) ? roles : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Lo que conviene que la persona sepa del diseño (no impide instalarlo): nadie revisa, no hay dónde aprobar, son
+ * demasiados agentes o están todos en la misma herramienta.
+ */
+function designWarnings(team, tools) {
+  const out = [];
+  const tasks = team.roles.filter((r) => r.stage === "task");
+  const returns = team.flow.some((e) => e.when);
+  if (tasks.length && !tasks.some((r) => r.access === "read-only") && !returns && !team.verify) out.push("nadie revisa el trabajo: no hay un agente que lo mire y pueda devolverlo, ni una comprobación automática");
+  if (!team.gates.length) out.push("el equipo no te pide aprobación en ningún momento: trabaja de corrido hasta el final");
+  if (team.roles.length > 8) out.push(`son ${team.roles.length} agentes: con tantos se pierde tiempo coordinando (lo que mejor funciona es entre 3 y 7)`);
+  const ready = (tools ?? []).filter((t) => t.status === "lista").length;
+  const used = new Set(team.roles.map((r) => r.tool));
+  if (ready > 1 && team.roles.length > 2 && used.size === 1) out.push(`todos los agentes trabajan con ${[...used][0]}: si se queda sin uso, se frena todo el equipo`);
+  return out;
 }
 
 /** Lo nuevo de la propuesta (skills y reglas) no puede pisar lo que ya tiene el proyecto. */
@@ -273,11 +318,37 @@ function checkNewLibrary(projectRoot, dir, problems) {
     else if (libSkills.has(s)) problems.push(`skills/${s}: ya existe en el proyecto; usala por su nombre sin crearla, o elegí otro nombre`);
     else if (packOf.has(s)) problems.push(`skills/${s}: ya hay una skill con ese nombre en el pack ${packOf.get(s)}; usala por su nombre si sirve, o elegí otro nombre`);
     else if (!existsSync(join(dir, "skills", s, "SKILL.md"))) problems.push(`skills/${s}: falta SKILL.md`);
+    else {
+      // Bien formada: su encabezado (name y description) y contenido de verdad
+      const text = readText(join(dir, "skills", s, "SKILL.md")) ?? "";
+      const head = text.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+      let meta = null;
+      try {
+        meta = head ? parseYaml(head[1]) : null;
+      } catch {
+        meta = null;
+      }
+      if (!meta || typeof meta.name !== "string" || typeof meta.description !== "string" || !meta.description.trim()) {
+        problems.push(`skills/${s}: le falta el encabezado entre --- con name y description (una línea que diga cuándo usarla)`);
+      } else if (meta.name.trim() !== s) problems.push(`skills/${s}: en su encabezado name dice "${meta.name}", y tiene que ser "${s}" (igual a su carpeta)`);
+      if (head && head[2].trim().length < MIN_SKILL) problems.push(`skills/${s}: casi no tiene contenido: una skill explica cómo se hace algo, con pasos, un ejemplo y su checklist (skill opensoma-escribir-skills-y-reglas)`);
+    }
   }
   for (const f of listNames(join(dir, "rules"), false)) {
     if (!f.endsWith(".md") || !NAME.test(f)) problems.push(`rules/${f}: debe ser un archivo .md con nombre en minúsculas y guiones`);
     else if (libRules.has(f)) problems.push(`rules/${f}: ya existe en el proyecto; usala por su nombre sin crearla, o elegí otro nombre`);
+    else if (!(readText(join(dir, "rules", f)) ?? "").trim()) problems.push(`rules/${f}: está vacía`);
   }
+  // Lo que se crea se usa: una skill o una regla que no tiene ningún agente no sirve para nada
+  const used = { skills: new Set(), rules: new Set() };
+  for (const file of proposalTeamFiles(dir)) {
+    for (const r of Object.values(readRawRoles(readText(join(dir, file))))) {
+      for (const x of Array.isArray(r?.skills) ? r.skills : []) used.skills.add(String(x));
+      for (const x of Array.isArray(r?.rules) ? r.rules : []) used.rules.add(String(x).endsWith(".md") ? String(x) : `${x}.md`);
+    }
+  }
+  for (const s of listNames(join(dir, "skills"), true)) if (!used.skills.has(s)) problems.push(`skills/${s}: no la usa ningún agente (nombrala en skills: de quien la necesita, o sacala)`);
+  for (const f of listNames(join(dir, "rules"), false)) if (f.endsWith(".md") && !used.rules.has(f)) problems.push(`rules/${f}: no la usa ningún agente (nombrala en rules: de quien la tiene que cumplir, o sacala)`);
 }
 
 function listNames(dir, dirs) {
@@ -305,19 +376,36 @@ function architectServers(integrations) {
   }
 }
 
-/** Archivos del agente arquitecto para la herramienta elegida (los genera opensoma como a cualquier rol). */
+/**
+ * Las skills del arquitecto, en el orden de su método: entender, diseñar, escribir los agentes, escribir lo que saben,
+ * el formato del equipo y la explicación para la persona. Viven en `skills/` de esta carpeta (contenido, no lógica).
+ */
+export const ARCHITECT_SKILLS = [
+  "opensoma-entender-el-pedido",
+  "opensoma-disenar-el-equipo",
+  "opensoma-escribir-agentes",
+  "opensoma-escribir-skills-y-reglas",
+  "opensoma-formato-del-equipo",
+  "opensoma-propuesta-para-la-persona",
+];
+const architectSkill = (name) => (ARCHITECT_SKILLS.includes(name) ? readText(join(HERE, "skills", name, "SKILL.md")) : null);
+
+/**
+ * Archivos del agente arquitecto para la herramienta elegida (los genera opensoma como a cualquier rol): su prompt de
+ * sistema (`instructions.md`: quién es y su método) y sus skills, que cada herramienta carga como las de cualquier agente.
+ */
 function writeArchitectAgent(dir, tool) {
   const instructions = readFileSync(join(HERE, "instructions.md"), "utf8");
   const team = normalizeTeam({
     version: 1,
     name: "opensoma-arquitecto",
     failover: "off",
-    roles: { arquitecto: { tool, description: "Diseña equipos de agentes de opensoma", access: "write", prompt: instructions } },
+    roles: { arquitecto: { tool, description: "Diseña equipos de agentes de opensoma", access: "write", prompt: instructions, skills: ARCHITECT_SKILLS } },
   });
   const none = () => null;
   const ctx = {
     baseBody: none,
-    skillContent: none,
+    skillContent: architectSkill,
     skillFiles: () => [],
     ruleContent: none,
     binding: none,
@@ -342,7 +430,11 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
   const L = [];
   L.push("# Tu tarea", "");
   if (problems?.length) {
-    L.push("opensoma revisó tu propuesta y encontró problemas. Corregilos en los archivos de esta carpeta (no empieces de cero):", "");
+    L.push(
+      "opensoma revisó tu propuesta y encontró problemas. Corregilos en los archivos de esta carpeta (no empieces de cero). " +
+        "Cada uno dice dónde está; si nombra una skill tuya, abrila: ahí está cómo se hace bien.",
+      "",
+    );
     for (const p of problems) L.push(`- ${p}`);
   } else if (change) {
     L.push("La persona revisó tu propuesta (los archivos de esta carpeta) y pide estos cambios:", "", `> ${change.replace(/\n/g, "\n> ")}`, "");
@@ -350,7 +442,11 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
   } else {
     L.push(
       "Diseñá el equipo de agentes para esta empresa y este proceso (o los equipos, si el trabajo tiene áreas distintas). " +
+        "Seguí tu método en orden, abriendo la skill de cada paso antes de hacerlo: entender el pedido, diseñar el equipo, " +
+        "escribir los agentes, escribir sus skills y reglas, armar el archivo del equipo y explicarlo. " +
         "Dejá en esta carpeta team.yaml (o equipos/<nombre>.yaml si son varios), las skills y reglas nuevas, y PROPUESTA.md.",
+      "",
+      "Quien te escribe no sabe armar agentes: lo que no te contó, suponelo con criterio y anotalo en PROPUESTA.md para que lo corrija.",
     );
   }
   L.push("", "## La empresa", "", state.input.company, "", "## El proceso a automatizar", "", state.input.process);

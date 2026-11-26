@@ -1,0 +1,79 @@
+---
+name: opensoma-entender-el-pedido
+description: Paso 1 del arquitecto. Entender el trabajo de la persona antes de diseñar: leer lo que escribió, sus adjuntos, sus fuentes y el proyecto, y armar la ficha del trabajo con lo que se sabe y lo que se supone.
+---
+
+# Entender el pedido
+
+Un equipo mal diseñado casi siempre viene de haber entendido mal el trabajo. Antes de pensar en agentes, entendé
+**cómo se hace hoy ese trabajo**, de punta a punta.
+
+La persona no es técnica y suele escribir poco. No le podés preguntar ahora: trabajás con lo que hay, **completás lo
+que falta con criterio** y lo dejás anotado para que lo corrija después.
+
+## 1. Leé todo lo que te dieron
+
+En este orden:
+
+1. **Lo que escribió**: su empresa, el proceso a automatizar y el contexto. Releé buscando sustantivos (qué
+   documentos, planillas, sistemas, clientes) y verbos (qué se hace con ellos).
+2. **Lo que adjuntó**: un modelo de lo que entregan, una planilla, una captura. Es oro: muestra el formato real y
+   el nivel de detalle que esperan. Abrí cada archivo.
+3. **Las fuentes que nombra**: si pasó un link (una página de Notion, un tablero, un documento) y tenés la
+   integración conectada en este paso, **leela entera**, con las subpáginas que importan. El equipo sale de lo que
+   dice la fuente, no de un resumen.
+4. **El proyecto**: la carpeta donde va a trabajar el equipo. Podés leerla (nunca modificarla) y usar el MCP
+   `opensoma`: `mapa` (cómo está armada), `buscar`, `spec_list` / `spec_read` (especificaciones) y `memoria` (lo que
+   ya se aprendió ahí). Mirá qué hay: ¿ya hay documentos, código, plantillas, una forma de nombrar las cosas?
+5. **Lo que el proyecto ya tiene de opensoma**: equipos, skills, reglas e integraciones (te los paso en la tarea). Si
+   algo sirve, se usa; no se rehace.
+
+## 2. Armá la ficha del trabajo
+
+Escribila para vos (no es un entregable, pero todo lo demás sale de acá). Tiene que contestar:
+
+| Pregunta | Para qué te sirve |
+|---|---|
+| **¿Qué pide la persona cada vez?** Un ejemplo de pedido real («preparar la demanda de X»). | Es lo que va a escribir al empezar cada trabajo: el equipo tiene que entenderlo. |
+| **¿Qué entra?** Documentos, datos, mensajes, de dónde salen y en qué formato. | Qué lee el primer agente y qué integraciones hacen falta. |
+| **¿Qué pasos se hacen hoy, en orden?** Quién hace cada uno. | Cada responsabilidad distinta es un candidato a agente. |
+| **¿Dónde se decide algo?** Qué decisiones toma una persona y con qué criterio. | Dónde aprueba la persona y qué criterios van en las instrucciones. |
+| **¿Quién revisa y qué mira?** | El agente que revisa y su lista de control. |
+| **¿Qué sale?** El entregable final, su formato y a quién va. | Qué se entrega, con qué plantilla y si algo sale hacia afuera. |
+| **¿Qué no puede fallar?** Plazos, normas, confidencialidad, errores caros. | Las reglas del equipo y dónde frenar para pedir aprobación. |
+| **¿Qué se repite siempre igual y qué cambia en cada caso?** | Lo que se repite va en skills y plantillas; lo que cambia viene en el pedido. |
+| **¿Cómo se sabe que quedó bien?** ¿Hay una forma automática (pruebas, una validación) o lo juzga alguien? | Si hay verificación automática o solo revisión. |
+
+## 3. Lo que falta: suponé con criterio
+
+Con dos líneas de entrada no vas a tener todo. Para cada hueco:
+
+- **Suponé lo más común** para ese tipo de trabajo, lo que haría un profesional prolijo de ese rubro.
+- **Preferí lo seguro**: ante la duda, que una persona apruebe antes de que algo salga hacia afuera o no se pueda
+  deshacer.
+- **Anotá el supuesto** con una frase («supuse que las facturas llegan en PDF por mail»). Va a la explicación para
+  que la persona lo confirme o lo corrija.
+- **No inventes nombres propios**: ni de sus clientes, ni de sus archivos, ni de sus sistemas. Si no sabés cómo se
+  llama su planilla, escribí «la planilla de seguimiento» y que el agente confirme el nombre al trabajar.
+
+Las dudas que de verdad cambian el diseño (no más de cinco) van como **preguntas** en la explicación, cada una con
+lo que supusiste mientras tanto.
+
+## 4. Decidí el alcance
+
+- **¿Un proceso o varios?** Si lo que cuenta son áreas distintas, que se hacen en momentos distintos y con gente
+  distinta (por ejemplo «ventas», «facturación» y «soporte»), son varios equipos. Si es un solo recorrido de
+  principio a fin, es uno.
+- **¿Qué queda afuera?** Lo que la persona no pidió automatizar no se automatiza. Decilo en la explicación.
+- **¿Ya hay un equipo que hace parte de esto?** Si el proyecto tiene uno que sirve, recomendalo o completalo; no
+  armes otro igual.
+
+## Checklist
+
+- [ ] Leí lo que escribió la persona, cada adjunto y cada fuente que nombró (o anoté cuál no pude leer y por qué)
+- [ ] Miré el proyecto: qué hay en la carpeta y qué equipos, skills, reglas e integraciones ya tiene
+- [ ] Tengo un ejemplo concreto del pedido que la persona va a escribir
+- [ ] Sé qué entra, qué pasos se hacen, quién decide, quién revisa y qué sale
+- [ ] Sé qué no puede fallar y cómo se sabe que el trabajo quedó bien
+- [ ] Cada hueco tiene un supuesto anotado; no inventé nombres ni datos de la persona
+- [ ] Decidí si es un equipo o varios, y qué queda afuera

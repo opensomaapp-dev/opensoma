@@ -101,7 +101,7 @@ the window closes, and the AI tools use it as an MCP server.
 | File | What it does |
 |---------|----------|
 | `index.mjs` | Proposals: create, run the architect, validate (one or several teams), install as a project pack (`applyProposalAsPack`: `.opensoma/packs/<name>/`, imported like any pack and with the teams tied to it) and save as pack |
-| `instructions.md` | The architect's knowledge (content, not logic) |
+| `instructions.md`, `skills/<name>/SKILL.md` | The architect's knowledge (content, not logic): its system prompt (who it is and its six-step method) and its six skills, one per step (`ARCHITECT_SKILLS` in `index.mjs`, which gives them to it like to any agent). `validateProposal` reviews what is broken and what is weak in each proposal (short instructions, empty or unused skills…) and sends it back; `designWarnings`, what is worth telling the person |
 | `context.mjs` | What it knows about the project: integrations, map, specifications, packs, teams and how they verify |
 | `rehearse.mjs` | Rehearsal: installs and compiles the proposal in a copy of the project before showing it |
 | `export-pack.mjs` | Saves the proposal as a reusable pack (`.opensoma/packs/<name>/` + `.zip`, with its content in `.opensoma/`) |
@@ -305,5 +305,5 @@ committing).
 | An interface text or its translation | Panel: `tr("…")` and `panel/messages/texts/en/` (the menu, titles and Settings: `panel/messages/es.json` and `en.json`); opensoma outside the panel: `tr("…")` and `desktop/ui/locales/en.json` |
 | Let the phone ask for something new | `desktop/lib/mobile.cjs` (`allowed()` + its test) |
 | Let another PC ask for something new | `desktop/lib/mobile.cjs` (`allowedRemote()`, with the permission it requires + its test) |
-| Improve Build with AI's proposals | `engine/src/architect/instructions.md` |
+| Improve Build with AI's proposals | `engine/src/architect/instructions.md` (the method) and `engine/src/architect/skills/` (how each step is done); what opensoma sends back, in `validateProposal` in `index.mjs` |
 | Something the app launches in another process (sessions, architect) | `engine/src/runner/` and who launches it in the panel (`panel/src/lib/fs/runs-fs.ts`) |

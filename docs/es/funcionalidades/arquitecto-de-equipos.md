@@ -13,8 +13,13 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
 2. El arquitecto (un agente que corre en la herramienta que elijas para esa propuesta o, si no elegís, en tu agente
    por defecto; si esa no tiene sesión, en otra que sí) diseña el equipo. Tarda unos minutos y sigue aunque cierres
    opensoma.
-3. opensoma revisa la propuesta (formato, flujo, skills y reglas que usa, que no pise lo que ya tiene el proyecto)
-   y le devuelve los problemas al arquitecto para que los corrija (hasta 2 veces).
+3. opensoma revisa la propuesta y le devuelve al arquitecto lo que encuentra, para que lo corrija (hasta 3 veces).
+   Revisa **lo roto** (formato, flujo, skills y reglas que usa y existen, que no pise lo que ya tiene el proyecto) y
+   también **lo flojo**: instrucciones de una línea o que hablan de la coordinación (eso lo agrega opensoma), un
+   agente sin descripción, un equipo sin la línea que dice para qué sirve, tareas repartidas por más de uno o por quien
+   no planifica, skills sin encabezado o casi vacías, y skills o reglas que no usa ningún agente. Del diseño te
+   **avisa** (sin impedir instalar): si nadie revisa el trabajo, si el equipo no te pide aprobación nunca, si son más
+   de 8 agentes o si todos trabajan con la misma herramienta.
 4. Revisás la propuesta: cada equipo por etapas, las instrucciones de cada rol, las skills y reglas nuevas y la
    explicación (PROPUESTA.md). Si algo no te sirve, **pedís cambios** con tus palabras.
 5. **Instalar**: la instala **como un pack del proyecto** (`applyProposalAsPack`): la guarda en `.opensoma/packs/<nombre>/`
@@ -44,7 +49,7 @@ Antes no veía nada del proyecto y armaba equipos a ciegas. Ahora recibe:
 ## Varios equipos en una propuesta
 
 Si el trabajo tiene áreas que se hacen en sesiones distintas (ej. un programa con IA, integración, QA y seguridad),
-el arquitecto deja `teams/<nombre>.yaml` (uno por equipo) en lugar de `team.yaml`, con skills y reglas
+el arquitecto deja `equipos/<nombre>.yaml` (uno por equipo) en lugar de `team.yaml`, con skills y reglas
 compartidas. `proposalTeamFiles` los encuentra; `validateProposal` revisa cada uno (problemas con el archivo
 adelante) y que no repitan nombre; `applyProposalAsPack` (y `applyProposal`, la instalación sin pack que usa el
 ensayo) los instala todos (con "como predeterminado", el primero) y
@@ -80,10 +85,23 @@ Equipos) con `<nombre>-v<versión>.zip` al lado, listo para importar en otro pro
 
 ## Dónde queda cada cosa
 
-- `.opensoma/propuestas/<id>/`: la propuesta (team.yaml o teams/, skills/, rules/, PROPUESTA.md), su estado
+- `.opensoma/propuestas/<id>/`: la propuesta (team.yaml o equipos/, skills/, rules/, PROPUESTA.md), su estado
   (`estado.json`), la actividad del arquitecto (`actividad.jsonl`) y los pasos (`.pasos/`).
-- El conocimiento del arquitecto: `engine/src/architect/instructions.md`. Es contenido, no lógica: el motor sigue sin
-  saber nada del negocio de nadie. Para mejorar las propuestas, se mejora ese archivo.
+- El conocimiento del arquitecto es contenido, no lógica (el motor sigue sin saber nada del negocio de nadie), y está
+  en dos partes:
+  - **Su prompt de sistema**, `engine/src/architect/instructions.md`: quién es, para quién trabaja (alguien que no sabe
+    armar agentes), lo que tiene que saber de opensoma, **su método en seis pasos** y las reglas que no se rompen.
+  - **Sus seis skills**, en `engine/src/architect/skills/<nombre>/SKILL.md` (`ARCHITECT_SKILLS`), una por paso del
+    método; opensoma se las da como a cualquier agente (cada herramienta las carga a su manera):
+    `opensoma-entender-el-pedido` (leer lo que hay y armar la ficha del trabajo; lo que falta se supone y se anota),
+    `opensoma-disenar-el-equipo` (de los pasos a los agentes, las etapas, quién reparte, el recorrido de cada tarea,
+    quién revisa, dónde aprueba la persona, las herramientas), `opensoma-escribir-agentes` (las instrucciones de
+    cada uno, en seis partes, y lo que no va porque lo agrega opensoma), `opensoma-escribir-skills-y-reglas` (qué va
+    en cada lugar, cómo se escribe cada una, verificar las tecnologías), `opensoma-formato-del-equipo` (el archivo
+    del equipo campo por campo y lo que opensoma comprueba) y `opensoma-propuesta-para-la-persona` (la explicación,
+    sin jerga). Cada una cierra con su checklist.
+  Para mejorar las propuestas se mejoran esos archivos; si cambia lo que opensoma acepta, se actualiza
+  `opensoma-formato-del-equipo` en el mismo cambio.
 - Ejecutor interno: `team propose <id>` corre el arquitecto sobre una propuesta (el panel la crea y lo lanza).
 
 ## Próximas etapas

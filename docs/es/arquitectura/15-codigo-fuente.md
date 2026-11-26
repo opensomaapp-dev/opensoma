@@ -102,7 +102,7 @@ aunque se cierre la ventana, y las herramientas de IA lo usan como servidor MCP.
 | Archivo | Qué hace |
 |---------|----------|
 | `index.mjs` | Propuestas: crear, correr el arquitecto, validar (uno o varios equipos), instalar como pack del proyecto (`applyProposalAsPack`: `.opensoma/packs/<nombre>/`, importado como cualquier pack y con los equipos atados a él) y guardar como pack |
-| `instructions.md` | El conocimiento del arquitecto (contenido, no lógica) |
+| `instructions.md`, `skills/<nombre>/SKILL.md` | El conocimiento del arquitecto (contenido, no lógica): su prompt de sistema (quién es y su método en seis pasos) y sus seis skills, una por paso (`ARCHITECT_SKILLS` en `index.mjs`, que se las da como a cualquier agente). `validateProposal` revisa lo roto y lo flojo de cada propuesta (instrucciones cortas, skills vacías o sin usar…) y se lo devuelve; `designWarnings`, lo que conviene avisarle a la persona |
 | `context.mjs` | Lo que sabe del proyecto: integraciones, mapa, especificaciones, packs, equipos y cómo verifican |
 | `rehearse.mjs` | Ensayo: instala y compila la propuesta en una copia del proyecto antes de mostrarla |
 | `export-pack.mjs` | Guarda la propuesta como pack reutilizable (`.opensoma/packs/<nombre>/` + `.zip`, con su contenido en `.opensoma/`) |
@@ -305,5 +305,5 @@ corre todas (y `npm test` en la raíz, también las de opensoma y la Oficina: ti
 | Un texto de la interfaz o su traducción | Panel: `tr("…")` y `panel/messages/texts/en/` (el menú, los títulos y Configuración: `panel/messages/es.json` y `en.json`); opensoma por fuera del panel: `tr("…")` y `desktop/ui/locales/en.json` |
 | Que el celular pueda pedir algo nuevo | `desktop/lib/mobile.cjs` (`allowed()` + su prueba) |
 | Que otra PC pueda pedir algo nuevo | `desktop/lib/mobile.cjs` (`allowedRemote()`, con el permiso que pide + su prueba) |
-| Mejorar las propuestas de Armar con IA | `engine/src/architect/instructions.md` |
+| Mejorar las propuestas de Armar con IA | `engine/src/architect/instructions.md` (el método) y `engine/src/architect/skills/` (cómo se hace cada paso); lo que opensoma le devuelve, en `validateProposal` de `index.mjs` |
 | Algo que la app lanza en otro proceso (sesiones, arquitecto) | `engine/src/runner/` y quién lo lanza en el panel (`panel/src/lib/fs/runs-fs.ts`) |

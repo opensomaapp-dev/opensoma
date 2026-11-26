@@ -49,7 +49,7 @@ Las rutas del motor son desde `engine/`.
 | Ahorro de tokens: mapa, impacto de un cambio, memoria, índice de la especificación | `engine/src/map/`, `engine/src/memory/`, `engine/src/run/prompts.mjs` |
 | Rescate y respaldo entre herramientas; cuentas que cambian | `engine/src/run/engine.mjs` (`step`, `rescue`), `engine/src/run/limits.mjs`, `engine/src/run/accounts.mjs` |
 | Packs: instalar uno, su biblioteca | `engine/src/lib/pack-install.mjs`, `engine/src/lib/pack-library.mjs` |
-| Armar con IA (contexto, ensayo, guardar como pack) | `engine/src/architect/` |
+| Armar con IA (el arquitecto: su prompt de sistema y sus seis skills, el contexto del proyecto, lo que opensoma le devuelve, el ensayo, guardar como pack) | `engine/src/architect/` (`instructions.md`, `skills/`, `index.mjs`) |
 | Consumo de IA y lecturas de archivos | `engine/src/run/observability.mjs`, `engine/src/run/reads.mjs` |
 | Inicio de opensoma y del celular (todos los proyectos) | `engine/src/run/projects-overview.mjs`, `desktop/ui/home.html` |
 | Secretos / OAuth / ejecución segura | `engine/src/lib/secrets.mjs`, `engine/src/lib/mcp-oauth.mjs`, `engine/src/lib/spawn-safe.mjs` |

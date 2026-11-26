@@ -14,8 +14,13 @@ AI).
 2. The architect (an agent that runs in the tool you choose for that proposal or, if you do not choose, in your default
    agent; if that one has no session, in another that does) designs the team. It takes a few minutes and continues
    even if you close opensoma.
-3. opensoma reviews the proposal (format, flow, skills and rules it uses, that it does not overwrite what the project
-   already has) and sends the problems back to the architect to fix (up to 2 times).
+3. opensoma reviews the proposal and sends what it finds back to the architect to fix (up to 3 times). It reviews
+   **what is broken** (format, flow, skills and rules it uses and that exist, that it does not overwrite what the
+   project already has) and also **what is weak**: one-line instructions or ones that talk about coordination (opensoma
+   adds that), an agent without a description, a team without the line that says what it is for, tasks handed out by
+   more than one agent or by one that does not plan, skills without a header or almost empty, and skills or rules no
+   agent uses. About the design it **warns** you (without blocking the install): if nobody reviews the work, if the
+   team never asks for your approval, if there are more than 8 agents or if they all work with the same tool.
 4. You review the proposal: each team by stages, each role's instructions, the new skills and rules and the explanation
    (PROPUESTA.md). If something does not work for you, you **ask for changes** in your own words.
 5. **Instalar** (Install): it installs it **as a project pack** (`applyProposalAsPack`): it saves it in
@@ -46,7 +51,7 @@ Before, it saw nothing of the project and built teams blind. Now it receives:
 ## Several teams in one proposal
 
 If the work has areas that are done in different sessions (e.g. a program with AI, integration, QA and security), the
-architect leaves `teams/<name>.yaml` (one per team) instead of `team.yaml`, with shared skills and rules.
+architect leaves `equipos/<name>.yaml` (one per team) instead of `team.yaml`, with shared skills and rules.
 `proposalTeamFiles` finds them; `validateProposal` checks each one (problems with the file in front) and that they do
 not repeat names; `applyProposalAsPack` (and `applyProposal`, the install without a pack the rehearsal uses) installs
 them all (with "as default", the first one) and keeps the first comment line of each one (the one that says what it is
@@ -82,10 +87,24 @@ others; and it also brings the project's skills and rules the proposal reuses. I
 
 ## Where each thing stays
 
-- `.opensoma/propuestas/<id>/`: the proposal (team.yaml or teams/, skills/, rules/, PROPUESTA.md), its status
+- `.opensoma/propuestas/<id>/`: the proposal (team.yaml or equipos/, skills/, rules/, PROPUESTA.md), its status
   (`estado.json`), the architect's activity (`actividad.jsonl`) and the steps (`.pasos/`).
-- The architect's knowledge: `engine/src/architect/instructions.md`. It is content, not logic: the engine still knows
-  nothing about anyone's business. To improve the proposals, that file is improved.
+- The architect's knowledge is content, not logic (the engine still knows nothing about anyone's business), and it is
+  in two parts:
+  - **Its system prompt**, `engine/src/architect/instructions.md`: who it is, whom it works for (someone who does not
+    know how to build agents), what it has to know about opensoma, **its six-step method** and the rules that are never
+    broken.
+  - **Its six skills**, in `engine/src/architect/skills/<name>/SKILL.md` (`ARCHITECT_SKILLS`), one per step of the
+    method; opensoma gives them to it like to any agent (each tool loads them its own way):
+    `opensoma-entender-el-pedido` (read what there is and build the job sheet; what is missing is assumed and noted),
+    `opensoma-disenar-el-equipo` (from the steps to the agents, the stages, who hands out the work, each task's route,
+    who reviews, where the person approves, the tools), `opensoma-escribir-agentes` (each one's instructions, in six
+    parts, and what does not go there because opensoma adds it), `opensoma-escribir-skills-y-reglas` (what goes where,
+    how each is written, verifying technologies), `opensoma-formato-del-equipo` (the team file field by field and what
+    opensoma checks) and `opensoma-propuesta-para-la-persona` (the explanation, without jargon). Each one closes with
+    its checklist.
+  To improve the proposals, those files are improved; if what opensoma accepts changes, `opensoma-formato-del-equipo`
+  is updated in the same change.
 - Internal runner: `team propose <id>` runs the architect on a proposal (the panel creates it and launches it).
 
 ## Next stages

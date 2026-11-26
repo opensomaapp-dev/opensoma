@@ -24,7 +24,15 @@ const TOOLS = () => [
   { id: "cursor", name: "Cursor", status: "no-instalada" },
 ];
 
-const GOOD_TEAM = `version: 1
+// Lo que hace que unas instrucciones (o una skill) no sean una frase suelta: qué recibe, cómo trabaja, qué entrega
+const DETAIL =
+  "Recibís el material del caso en la carpeta del cliente y lo que dejó el paso anterior. Trabajás en orden: primero leés todo, " +
+  "después armás tu parte siguiendo los criterios del estudio y al final repasás que no falte nada. Dejás el resultado en la carpeta " +
+  "del caso, con un nombre que diga qué es, listo para que lo tome el siguiente. Si falta un dato que no podés suponer (una fecha, " +
+  "un monto), preguntás antes de seguir. No cambiás lo que ya aprobó el socio.";
+
+const GOOD_TEAM = `# Prepara las demandas del estudio, de los hechos al escrito revisado
+version: 1
 name: estudio-demandas
 versioning: carpeta
 roles:
@@ -35,7 +43,7 @@ roles:
     access: write
     produces: [tasks]
     prompt: |
-      Leé los hechos del caso y partí el escrito en secciones.
+      Leé los hechos del caso y partí el escrito en secciones. ${DETAIL}
   redactor:
     tool: codex
     stage: task
@@ -44,14 +52,14 @@ roles:
     skills: [redaccion-escritos]
     rules: [tono-estudio.md]
     prompt: |
-      Redactá la sección con el estilo del estudio.
+      Redactá la sección con el estilo del estudio. ${DETAIL}
   revisor:
     tool: claude-code
     stage: task
     description: Revisa y devuelve si hace falta
     access: read-only
     prompt: |
-      Revisá citas y coherencia.
+      Revisá citas y coherencia. ${DETAIL}
 flow:
   - analista -> redactor
   - redactor -> revisor
@@ -63,7 +71,7 @@ gates:
 function writeGood(dir) {
   writeFileSync(join(dir, "team.yaml"), GOOD_TEAM);
   mkdirSync(join(dir, "skills", "redaccion-escritos"), { recursive: true });
-  writeFileSync(join(dir, "skills", "redaccion-escritos", "SKILL.md"), "---\nname: redaccion-escritos\ndescription: Cómo redactar escritos\n---\n\n1. Hechos\n2. Derecho\n");
+  writeFileSync(join(dir, "skills", "redaccion-escritos", "SKILL.md"), `---\nname: redaccion-escritos\ndescription: Cómo redactar escritos\n---\n\n1. Hechos\n2. Derecho\n\n${DETAIL}\n`);
   mkdirSync(join(dir, "rules"), { recursive: true });
   writeFileSync(join(dir, "rules", "tono-estudio.md"), "Formal, sin adjetivos.\n");
   writeFileSync(join(dir, "PROPUESTA.md"), "# Equipo para demandas\n\nTres roles…\n");
@@ -243,14 +251,14 @@ test("dentro de una tarea el flujo es una fila; todo agente que no planifica hac
     const dir = join(root, ".opensoma", "propuestas", id);
     writeGood(dir);
     // El redactor sigue a la vez con el revisor y con un corrector: rama dentro de la tarea
-    const fork = GOOD_TEAM.replace("  revisor:\n", "  corrector:\n    tool: codex\n    stage: task\n    description: Corrige\n    access: write\n    prompt: |\n      Corregí.\n  revisor:\n").replace(
+    const fork = GOOD_TEAM.replace("  revisor:\n", "  corrector:\n    tool: codex\n    stage: task\n    description: Corrige\n    access: write\n    prompt: |\n      Corregí. " + DETAIL + "\n  revisor:\n").replace(
       "  - redactor -> revisor\n",
       "  - redactor -> revisor\n  - redactor -> corrector\n",
     );
     writeFileSync(join(dir, "team.yaml"), fork);
     assert.ok(validateProposal(root, id).problems.some((p) => /van en fila.*redactor/.test(p)));
     // Dos que hacen tareas en paralelo desde la planificación, sin ninguna marca: válido y sin avisos
-    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("  revisor:\n", "  redactor-b:\n    tool: codex\n    stage: task\n    description: Otro redactor\n    access: write\n    prompt: |\n      Redactá.\n  revisor:\n"));
+    writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("  revisor:\n", "  redactor-b:\n    tool: codex\n    stage: task\n    description: Otro redactor\n    access: write\n    prompt: |\n      Redactá. " + DETAIL + "\n  revisor:\n"));
     const v = validateProposal(root, id);
     assert.deepEqual(v.problems, []);
     assert.ok(!v.warnings.some((w) => /alternativas/.test(w)));
@@ -565,5 +573,103 @@ test("pasar a pack una propuesta instalada de la forma anterior: el mismo equipo
         /* tomada por el sistema */
       }
     }
+  }
+});
+
+test("el arquitecto trabaja con su método y sus seis skills: opensoma se las da como a cualquier agente", async () => {
+  const { ARCHITECT_SKILLS } = await import("../src/architect/index.mjs");
+  const { skillChecklist } = await import("../src/team/render.mjs");
+  assert.equal(ARCHITECT_SKILLS.length, 6);
+  const here = join(import.meta.dirname, "..", "src", "architect");
+  const system = readFileSync(join(here, "instructions.md"), "utf8");
+  for (const name of ARCHITECT_SKILLS) {
+    const text = readFileSync(join(here, "skills", name, "SKILL.md"), "utf8");
+    assert.match(text, new RegExp(`^---\r?\nname: ${name}\r?\ndescription: .+`), `${name}: su encabezado`);
+    assert.ok(skillChecklist(text).length >= 6, `${name}: trae su checklist`);
+    assert.ok(system.includes(`\`${name}\``), `el método nombra ${name}`);
+    // Lo que se le enseña al arquitecto es lo que opensoma acepta: nada de lo que ya no existe en pantalla
+    assert.doesNotMatch(text, /agente base|teams\/<nombre>/);
+  }
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    let step;
+    await runArchitect(root, id, {
+      toolsOverview: TOOLS,
+      runStep: async (x) => {
+        step = x;
+        writeGood(x.cwd);
+        return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
+      },
+    });
+    const agent = readFileSync(join(step.cwd, ".claude", "agents", "team-arquitecto.md"), "utf8");
+    for (const name of ARCHITECT_SKILLS) {
+      assert.ok(existsSync(join(step.cwd, ".claude", "skills", name, "SKILL.md")), `${name} queda donde la herramienta la carga`);
+      assert.ok(agent.includes(name), `el agente nombra ${name}`);
+    }
+    assert.match(step.prompt, /Seguí tu método en orden/);
+    // Sus skills no son parte de la propuesta: no se instalan en el proyecto
+    assert.deepEqual(proposalDetail(root, id).skills.map((s) => s.name), ["redaccion-escritos"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("opensoma devuelve lo flojo, no solo lo roto: instrucciones de una línea, skills vacías o sin usar, y avisa del diseño", () => {
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const dir = join(root, ".opensoma", "propuestas", id);
+    writeGood(dir);
+    assert.deepEqual(validateProposal(root, id, { tools: TOOLS() }).problems, []);
+    const has = (re) => validateProposal(root, id).problems.some((p) => re.test(p));
+    const put = (text) => writeFileSync(join(dir, "team.yaml"), text);
+
+    // Instrucciones genéricas, de una línea
+    put(GOOD_TEAM.replace(`Revisá citas y coherencia. ${DETAIL}`, "Sos un experto en revisión. Revisá con cuidado."));
+    assert.ok(has(/roles\.revisor: sus instrucciones son muy cortas/));
+    // La coordinación la agrega opensoma
+    put(GOOD_TEAM.replace("Revisá citas y coherencia.", "Revisá citas y coherencia. Terminá con RESULTADO: ok."));
+    assert.ok(has(/roles\.revisor: sus instrucciones hablan de cómo terminar el paso/));
+    // Sin la línea que dice para qué sirve el equipo, ni la descripción de un agente
+    put(GOOD_TEAM.replace(/^# .*\n/, ""));
+    assert.ok(has(/falta la primera línea de comentario/));
+    put(GOOD_TEAM.replace("    description: Redacta cada sección\n", ""));
+    assert.ok(has(/roles\.redactor: falta su description/));
+    // Las tareas las reparte uno solo, de planificación; y nada de lo que no se configura
+    put(GOOD_TEAM.replace("    skills: [redaccion-escritos]\n", "    skills: [redaccion-escritos]\n    produces: [tasks]\n"));
+    assert.ok(has(/roles\.redactor: produces: \[tasks\] va solo en el agente de planificación/));
+    put(GOOD_TEAM.replace("    skills: [redaccion-escritos]\n", "    skills: [redaccion-escritos]\n    consult: [analista]\n"));
+    assert.ok(has(/roles\.redactor: no uses consult/));
+
+    // Una skill sin encabezado o casi vacía, y lo que se crea y nadie usa
+    put(GOOD_TEAM);
+    const skill = join(dir, "skills", "redaccion-escritos", "SKILL.md");
+    writeFileSync(skill, "1. Hechos\n2. Derecho\n");
+    assert.ok(has(/skills\/redaccion-escritos: le falta el encabezado/));
+    writeFileSync(skill, "---\nname: redaccion-escritos\ndescription: Cómo redactar escritos\n---\n\n1. Hechos\n");
+    assert.ok(has(/skills\/redaccion-escritos: casi no tiene contenido/));
+    writeGood(dir);
+    mkdirSync(join(dir, "skills", "de-mas"), { recursive: true });
+    writeFileSync(join(dir, "skills", "de-mas", "SKILL.md"), `---\nname: de-mas\ndescription: No la usa nadie\n---\n\n${DETAIL}\n`);
+    writeFileSync(join(dir, "rules", "suelta.md"), "No la cumple nadie.\n");
+    assert.ok(has(/skills\/de-mas: no la usa ningún agente/));
+    assert.ok(has(/rules\/suelta\.md: no la usa ningún agente/));
+    rmSync(join(dir, "skills", "de-mas"), { recursive: true });
+    rmSync(join(dir, "rules", "suelta.md"));
+
+    // El diseño: son avisos para la persona (no impiden instalar)
+    const two = [
+      { id: "claude-code", name: "Claude Code", status: "lista" },
+      { id: "codex", name: "Codex", status: "lista" },
+    ];
+    put(GOOD_TEAM.replace("gates:\n  - after: analista\n", "").replace("    tool: codex\n", "    tool: claude-code\n").replace("  - revisor -> redactor: { when: changes_requested }\n", "").replace("    access: read-only\n", "    access: write\n"));
+    const v = validateProposal(root, id, { tools: two });
+    assert.deepEqual(v.problems, []);
+    assert.ok(v.warnings.some((w) => /no te pide aprobación/.test(w)));
+    assert.ok(v.warnings.some((w) => /nadie revisa el trabajo/.test(w)));
+    assert.ok(v.warnings.some((w) => /todos los agentes trabajan con claude-code/.test(w)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
