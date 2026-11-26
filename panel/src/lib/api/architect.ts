@@ -70,6 +70,8 @@ export type ProposalDetail = {
   /** Todos los equipos de la propuesta (uno, o varios en equipos/<nombre>.yaml); team y teamYaml son el primero. */
   teams?: { file: string; yaml: string | null; team: ProposalTeam | null }[];
   proposal: string | null;
+  /** El manual de uso del equipo para este pedido (MANUAL.md) */
+  manual?: string | null;
   skills: { name: string; content: string }[];
   rules: { name: string; content: string }[];
   activity: ProposalActivity[];

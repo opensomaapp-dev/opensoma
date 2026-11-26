@@ -501,5 +501,12 @@
   "Integraciones guardadas": "Integrations saved",
   "Conectá Notion, Jira, GitHub, Gmail, Drive, redes sociales y más. Quedan listas para el proyecto: Armar con IA las usa para leer de dónde sale el trabajo (aunque todavía no tengas equipo), y en Equipos elegís qué agentes las usan. Los accesos quedan solo en tu máquina.": "Connect Notion, Jira, GitHub, Gmail, Drive, social networks and more. They stay ready for the project: Build with AI uses them to read where the work comes from (even if you don't have a team yet), and in Teams you choose which agents use them. Access stays only on your machine.",
   "Todavía no hay integraciones. Agregá una del catálogo de abajo.": "There are no integrations yet. Add one from the catalog below.",
-  "Todavía no hay agentes. Queda lista para Armar con IA; cuando tengas equipo, elegís quién la usa en Equipos → Integraciones.": "There are no agents yet. It stays ready for Build with AI; once you have a team, you choose who uses it in Teams → Integrations."
+  "Todavía no hay agentes. Queda lista para Armar con IA; cuando tengas equipo, elegís quién la usa en Equipos → Integraciones.": "There are no agents yet. It stays ready for Build with AI; once you have a team, you choose who uses it in Teams → Integrations.",
+  "Manual de uso": "User manual",
+  "Cómo usar el equipo para tu pedido, y qué hace cada agente, skill, regla y plantilla. Queda guardado con el equipo: lo abrís cuando quieras desde Equipos.": "How to use the team for your request, and what each agent, skill, rule and template does. It's saved with the team: open it whenever you want from Teams.",
+  "Descargar": "Download",
+  "Manual de uso de {team}": "User manual for {team}",
+  "Lo escribió el arquitecto al armar el equipo, para tu pedido.": "The architect wrote it when building the team, for your request.",
+  "Este equipo no tiene manual.": "This team has no manual.",
+  "Cómo usar este equipo para tu pedido, y qué hace cada agente, skill, regla y plantilla": "How to use this team for your request, and what each agent, skill, rule and template does"
 }

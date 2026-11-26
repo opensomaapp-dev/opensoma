@@ -40,7 +40,11 @@ AI).
    agent uses. About the design it **warns** you (without blocking the install): if nobody reviews the work, if the
    team never asks for your approval, if there are more than 8 agents or if they all work with the same tool.
 5. You review the proposal: each team by stages, each role's instructions, the new skills and rules and the explanation
-   (PROPUESTA.md). If something does not work for you, you **ask for changes** in your own words.
+   (PROPUESTA.md). If something does not work for you, you **ask for changes** in your own words. And the **user
+   manual** (MANUAL.md): how to use the team for your request, step by step, and each agent, skill, rule and template
+   in detail. opensoma checks it (`checkManual`): if it's missing, too short or doesn't name one of them, it goes back
+   to the architect. It travels with the pack (`export-pack.mjs`) and in **Equipos** (Teams) it opens with **Manual**
+   (`teamManual` in `team/build.mjs`).
 5. **Instalar** (Install): it installs it **as a project pack** (`applyProposalAsPack`): it saves it in
    `.opensoma/packs/<name>/` (with its `.zip`), imports it the same as an uploaded pack (the pack's library, bindings,
    the editable copy of **Equipos**) and adds each team as one more team, tied to that pack
@@ -105,7 +109,7 @@ others; and it also brings the project's skills and rules the proposal reuses. I
 
 ## Where each thing stays
 
-- `.opensoma/propuestas/<id>/`: the proposal (team.yaml or equipos/, skills/, rules/, PROPUESTA.md), its status
+- `.opensoma/propuestas/<id>/`: the proposal (team.yaml or equipos/, skills/, rules/, PROPUESTA.md, MANUAL.md), its status
   (`estado.json`), the architect's activity (`actividad.jsonl`) and the steps (`.pasos/`).
 - The architect's knowledge is content, not logic (the engine still knows nothing about anyone's business), and it is
   in two parts:

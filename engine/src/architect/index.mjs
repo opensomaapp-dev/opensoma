@@ -39,6 +39,9 @@ const MAX_FIXES = 3;
 // qué recibe, cómo trabaja ni qué entrega
 const MIN_PROMPT = 350;
 const MIN_SKILL = 300;
+/** El manual de uso: cómo usar el equipo para este pedido y qué es cada cosa que trae. */
+const MANUAL_FILE = "MANUAL.md";
+const MIN_MANUAL = 1200;
 // Antes de diseñar el arquitecto puede preguntar lo que le falta: pocas preguntas, que se contestan con un toque
 const MAX_QUESTIONS = 5;
 const QUESTIONS_FILE = "preguntas.json";
@@ -321,6 +324,7 @@ export function validateProposal(projectRoot, id, { tools = null } = {}) {
   const names = teams.map((t) => t.team?.name).filter(Boolean);
   for (const n of new Set(names)) if (names.filter((x) => x === n).length > 1) problems.push(`hay dos equipos con el nombre "${n}": cada equipo necesita un name distinto`);
   if (!readText(join(dir, "PROPUESTA.md"))?.trim()) problems.push("falta PROPUESTA.md (la explicación para la persona)");
+  checkManual(dir, problems);
   return { problems, warnings, team: teams[0]?.team ?? null, teams };
 }
 
@@ -384,6 +388,37 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
   if (team) warnings.push(...designWarnings(team, tools).map((w) => (many ? `${team.name}: ${w}` : w)));
   into.push(...problems.map((p) => (many && !p.startsWith(`${file}:`) ? `${file}: ${p}` : p)));
   return team;
+}
+
+/**
+ * El manual de uso (`MANUAL.md`): cómo usar el equipo para lo que pidió la persona y, en detalle, cada agente, skill,
+ * regla y plantilla que trae. Tiene que estar, tener contenido de verdad y nombrar cada cosa (así no queda nada sin
+ * explicar). Skill opensoma-propuesta-para-la-persona.
+ */
+function checkManual(dir, problems) {
+  const text = readText(join(dir, MANUAL_FILE));
+  const how = "(skill opensoma-propuesta-para-la-persona, «El manual de uso»)";
+  if (!text?.trim()) return problems.push(`falta ${MANUAL_FILE}: el manual de uso del equipo para este pedido ${how}`);
+  if (text.trim().length < MIN_MANUAL) problems.push(`${MANUAL_FILE} es muy corto: tiene que explicar paso a paso cómo usar el equipo para este pedido y qué hace cada agente, skill, regla y plantilla ${how}`);
+  const low = text.toLowerCase();
+  const missing = { agentes: new Set(), skills: new Set(), reglas: new Set(), plantillas: new Set() };
+  for (const file of proposalTeamFiles(dir)) {
+    for (const [id, r] of Object.entries(readRawRoles(readText(join(dir, file))))) {
+      if (!low.includes(id.toLowerCase())) missing.agentes.add(id);
+      for (const x of Array.isArray(r?.skills) ? r.skills : []) if (!low.includes(String(x).toLowerCase())) missing.skills.add(String(x));
+      for (const x of Array.isArray(r?.rules) ? r.rules : []) {
+        const n = String(x).replace(/\.md$/, "");
+        if (!low.includes(n.toLowerCase())) missing.reglas.add(n);
+      }
+      for (const x of Array.isArray(r?.templates) ? r.templates : []) {
+        const n = String(x).replace(/\.md$/, "");
+        if (!low.includes(n.toLowerCase())) missing.plantillas.add(n);
+      }
+    }
+  }
+  for (const [kind, set] of Object.entries(missing)) {
+    if (set.size) problems.push(`${MANUAL_FILE} no describe ${kind === "agentes" ? "a los agentes" : `las ${kind}`} ${[...set].join(", ")}: cada uno va con su nombre, qué hace y cuándo entra en juego ${how}`);
+  }
 }
 
 /** Los roles como están escritos (para ver campos que el formato acepta de equipos de antes y el arquitecto no usa). */
@@ -543,7 +578,7 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
       "",
       "Después dejá en esta carpeta el archivo `preguntas.json` con las preguntas que le harías, como dice esa skill " +
         `(«Preguntar lo que falta»): como mucho ${MAX_QUESTIONS}, solo las que cambian el diseño, cada una con opciones y con lo que supondrías. ` +
-        "Si con lo que hay te alcanza, dejá la lista vacía. No escribas team.yaml, skills, reglas ni PROPUESTA.md en este paso.",
+        "Si con lo que hay te alcanza, dejá la lista vacía. No escribas team.yaml, skills, reglas, PROPUESTA.md ni MANUAL.md en este paso.",
       "",
       "**Si un link que pasó la persona no lo podés abrir** (privado, sin permiso, sin la integración), no preguntes nada: " +
         'dejá solo `{ "sin_acceso": ["<link>", …] }` en `preguntas.json` y opensoma le pide el acceso. Sin leer la fuente, cualquier pregunta sobra.',
@@ -557,13 +592,13 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
     for (const p of problems) L.push(`- ${p}`);
   } else if (change) {
     L.push("La persona revisó tu propuesta (los archivos de esta carpeta) y pide estos cambios:", "", `> ${change.replace(/\n/g, "\n> ")}`, "");
-    L.push("Modificá team.yaml, skills, reglas y PROPUESTA.md según lo que pide.");
+    L.push("Modificá team.yaml, skills, reglas, PROPUESTA.md y MANUAL.md según lo que pide.");
   } else {
     L.push(
       "Diseñá el equipo de agentes para esta empresa y este proceso (o los equipos, si el trabajo tiene áreas distintas). " +
         "Seguí tu método en orden, abriendo la skill de cada paso antes de hacerlo: entender el pedido, diseñar el equipo, " +
         "escribir los agentes, escribir sus skills y reglas, armar el archivo del equipo y explicarlo. " +
-        "Dejá en esta carpeta team.yaml (o equipos/<nombre>.yaml si son varios), las skills y reglas nuevas, y PROPUESTA.md.",
+        "Dejá en esta carpeta team.yaml (o equipos/<nombre>.yaml si son varios), las skills y reglas nuevas, PROPUESTA.md y MANUAL.md (el manual de uso del equipo para este pedido).",
       "",
       "Quien te escribe no sabe armar agentes: lo que no te contó, suponelo con criterio y anotalo en PROPUESTA.md para que lo corrija.",
     );
@@ -868,7 +903,7 @@ export function proposalDetail(projectRoot, id) {
     })
     .filter(Boolean)
     .slice(-300);
-  return { state, teamYaml: yamlText, team, teams, proposal: readText(join(dir, "PROPUESTA.md")), skills, rules, activity, hasCurrentTeam: existsSync(join(projectRoot, TEAM_FILE)) };
+  return { state, teamYaml: yamlText, team, teams, proposal: readText(join(dir, "PROPUESTA.md")), manual: readText(join(dir, MANUAL_FILE)), skills, rules, activity, hasCurrentTeam: existsSync(join(projectRoot, TEAM_FILE)) };
 }
 
 /**

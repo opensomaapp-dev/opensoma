@@ -46,6 +46,7 @@ import {
 } from "@/lib/api/architect";
 import { Markdown } from "@/components/ui/markdown";
 import { AccessPanel } from "@/components/architect/AccessPanel";
+import { ManualDoc } from "@/components/teams/ManualView";
 import { AttachButton, AttachDropZone, AttachmentTray, MessageAttachments, useAttachments } from "@/components/compose/attachments";
 import { VoiceButton } from "@/components/compose/VoiceButton";
 import { ModelPicker } from "@/components/team/ModelPicker";
@@ -346,7 +347,7 @@ function ProposalView({ id }: { id: string }) {
   );
 }
 
-type ProposalTab = "equipo" | "propuesta" | "conocimiento" | "pedidos";
+type ProposalTab = "equipo" | "propuesta" | "manual" | "conocimiento" | "pedidos";
 
 function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
   const s = d.state.status;
@@ -363,6 +364,7 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
   const tabs: { key: ProposalTab; label: string; count?: number }[] = [
     { key: "equipo", label: teams.length > 1 ? tr("Los equipos") : tr("El equipo") },
     { key: "propuesta", label: tr("La propuesta") },
+    ...(d.manual ? [{ key: "manual" as const, label: tr("Manual de uso") }] : []),
     { key: "conocimiento", label: tr("Skills y reglas"), count: knowledge },
     { key: "pedidos", label: tr("Lo que pediste"), count: d.state.history.length },
   ];
@@ -423,6 +425,8 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
                 <section className="rounded-container border border-line bg-panel px-6 py-5">
                   <Markdown text={d.proposal ?? tr("El arquitecto no dejó la explicación.")} />
                 </section>
+              ) : tab === "manual" && d.manual ? (
+                <ManualDoc text={d.manual} fileName={`manual-${teams[0]?.name ?? "equipo"}.md`} />
               ) : tab === "conocimiento" ? (
                 <SkillsView d={d} />
               ) : (

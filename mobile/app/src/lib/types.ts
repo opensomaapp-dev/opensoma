@@ -92,6 +92,8 @@ export type ProposalDetail = {
     access?: { service: string; links: string[] }[] | null;
   };
   proposal: string | null;
+  /** El manual de uso del equipo para este pedido */
+  manual?: string | null;
   team: { name?: string; roles?: Record<string, { tool?: string; description?: string }> } | null;
   skills: { name: string }[];
   rules: { name: string }[];

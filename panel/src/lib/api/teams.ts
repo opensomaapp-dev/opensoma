@@ -1,6 +1,6 @@
 import { tr } from "@/i18n/text";
 /** Equipos instalados en el proyecto: el por defecto primero. */
-export type InstalledTeam = { name: string; isDefault: boolean; roles: number; description: string; error?: string };
+export type InstalledTeam = { name: string; isDefault: boolean; roles: number; description: string; error?: string; /** Tiene manual de uso (lo armó el arquitecto) */ manual?: boolean };
 
 async function parseJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
@@ -10,6 +10,9 @@ async function parseJson<T>(res: Response): Promise<T> {
 
 /** Equipo listo de un pack que todavía no está instalado. */
 export type PackTeam = { id: string; name: string; pack: string | null; roles: number; error: string | null };
+
+/** El manual de uso de un equipo instalado (null si no tiene). */
+export const getTeamManual = async (name: string) => parseJson<{ content: string | null }>(await fetch(`/api/teams?manual=${encodeURIComponent(name)}`));
 
 export const listInstalledTeams = async () => parseJson<{ items: InstalledTeam[]; fromPacks: PackTeam[]; working: boolean }>(await fetch("/api/teams"));
 export const teamAction = async (action: "default" | "remove" | "install", name: string) =>

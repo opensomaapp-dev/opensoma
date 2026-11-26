@@ -143,6 +143,8 @@ export async function exportProposalAsPack(projectRoot, proposalDir, teamFiles, 
   );
   const readme = readFileSync(join(proposalDir, "PROPUESTA.md"), "utf8");
   writeFileSync(join(out, "README.md"), `# Pack ${name} (v${version})\n\n${readme.replace(/^#[^\n]*\n+/, "")}`);
+  // El manual de uso viaja con el equipo: se ve en Equipos después de instalarlo (y en otro proyecto, si se importa)
+  if (existsSync(join(proposalDir, "MANUAL.md"))) cpSync(join(proposalDir, "MANUAL.md"), join(out, "MANUAL.md"));
 
   const zip = join(packsRoot, `${name}-v${version}.zip`);
   await zipPackDirectory(out, zip);

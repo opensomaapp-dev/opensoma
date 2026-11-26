@@ -66,6 +66,10 @@ reglas nuevas, cuántas veces te pide aprobar y con qué comando se verifica el 
   completo**.
 - **La propuesta** (**PROPUESTA.md**): qué leyó, qué tecnologías verificó, en qué orden usar los equipos y qué
   preparar antes.
+- **Manual de uso** (**MANUAL.md**): cómo usar el equipo, paso a paso, **para lo que pediste** (qué escribir en cada
+  sesión, en qué orden, dónde aprobás, pedidos de ejemplo de tu trabajo) y qué es en detalle cada agente, skill, regla
+  y plantilla. Se puede **Descargar**, y queda guardado con el equipo: después de instalarlo lo abrís desde
+  **Equipos**, con el botón **Manual** de su tarjeta.
 - **Skills y reglas**: las nuevas, cada una con su descripción; tocándola, ves su contenido.
 - **Lo que pediste**: tu pedido y los cambios que le pediste después.
 

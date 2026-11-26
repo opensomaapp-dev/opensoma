@@ -1,6 +1,6 @@
 ---
 name: opensoma-propuesta-para-la-persona
-description: Paso 6 del arquitecto. Escribir PROPUESTA.md, la explicación del equipo para una persona que no es técnica, con lo que se supuso, lo que tiene que preparar y un primer pedido para probarlo.
+description: Paso 6 del arquitecto. Escribir PROPUESTA.md (la explicación del equipo para una persona que no es técnica, con lo que se supuso, lo que tiene que preparar y un primer pedido para probarlo) y MANUAL.md (el manual de uso del equipo para su pedido, con cada agente, skill, regla y plantilla en detalle).
 ---
 
 # La explicación para la persona
@@ -73,9 +73,73 @@ Si corresponde, sumá:
 - **Para probarlo**: un pedido chico, con datos de ejemplo claramente inventados («Cliente de prueba»), que recorra
   el equipo entero sin costar mucho.
 
+## El manual de uso (`MANUAL.md`)
+
+`PROPUESTA.md` sirve para decidir si el equipo sirve. `MANUAL.md` sirve **después**, para usarlo: queda guardado con el
+equipo y la persona lo vuelve a abrir cada vez que no se acuerda cómo pedirle algo o qué hace cada uno. Es más largo y
+más detallado que la propuesta, y está escrito **para su pedido**, no para un equipo cualquiera: si pidió desarrollar
+el backend de un canal de WhatsApp, los ejemplos son de ese backend; si pidió preparar demandas, de demandas.
+
+Acá **sí** se nombra cada cosa por su nombre (el del agente, la skill, la regla o la plantilla), porque la persona los
+va a ver en la pantalla **Equipos**. Pero cada nombre va con su explicación en palabras simples.
+
+```markdown
+# Manual de uso: <nombre del equipo>
+
+## Para qué está este equipo
+Lo que pidió la persona, en una o dos frases, y qué parte de eso hace el equipo (y qué no).
+
+## Antes de la primera vez
+Lo que hay que tener listo, en pasos que se hacen en la app: conexiones (Configuración → Integraciones), sesiones de
+las herramientas, archivos que tienen que estar en el proyecto. Si no hay nada, decilo.
+
+## Cómo usarlo para tu pedido, paso a paso
+1. Cómo arrancar: **Nueva sesión**, elegir este equipo y escribir el pedido.
+2. Qué escribir en el pedido: cómo partir el trabajo de la persona en pedidos (uno por ítem, por caso, por módulo…)
+   y en qué orden conviene hacerlos para su caso.
+3. Qué pasa mientras trabaja: quién empieza, qué deja cada uno, **dónde aprobás vos** y qué conviene mirar ahí.
+4. Cuando un agente te pregunta algo: qué tipo de preguntas te va a hacer y cómo contestarlas.
+5. Cuando termina: qué queda y dónde, cómo revisarlo y cómo pedir que corrija algo.
+
+## Pedidos de ejemplo
+De tres a cinco pedidos reales **de su trabajo**, listos para copiar, del más chico al más grande. Cada uno con lo que
+va a pasar y lo que vas a recibir.
+
+## Los agentes
+Uno por uno, con su nombre tal como está en el equipo:
+- **<nombre>** — qué hace, cuándo entra en juego, qué recibe y qué entrega, con qué herramienta trabaja y qué skills,
+  reglas y plantillas usa. Si aprobás después de él, decilo.
+
+## Lo que saben (skills)
+Una por una, con su nombre: qué enseña, quién la usa y un ejemplo de cuándo la aplica.
+
+## Las reglas
+Una por una, con su nombre: qué obliga o prohíbe y por qué importa en su trabajo.
+
+## Las plantillas
+Una por una, con su nombre: qué documento arma y quién la completa. Si no hay, decí que no hay.
+
+## Si algo no sale bien
+Los problemas más probables con este pedido y qué hacer: un agente que pregunta mucho, un resultado que no te
+convence, una conexión que falla. Siempre con acciones que se hacen en la app.
+
+## Cómo hacerlo crecer
+Qué le podés pedir que cambie más adelante (sumar un agente, una regla de tu empresa, una plantilla nueva) desde
+**Equipos** o pidiéndole cambios al arquitecto.
+```
+
+Cómo se escribe:
+
+- **Todo lo que trae el equipo aparece**: cada agente, cada skill (las nuevas y las que ya existían), cada regla y cada
+  plantilla que usan los agentes. opensoma lo revisa y te devuelve el manual si falta alguno.
+- **Pasos que se hacen en la app.** Nunca un comando, nunca editar un archivo a mano.
+- **Concreto para su caso.** Nada de «escribí tu pedido»: «Escribí: *Implementá el ítem 3 del roadmap (alta de
+  clientes por WhatsApp)*».
+- En el idioma de la persona, con frases enteras. Puede ser largo: es un manual, se consulta por partes.
+
 ## Si te pidieron cambios
 
-Actualizá `PROPUESTA.md` para que describa el equipo **como quedó**. Agregá arriba una línea «Qué cambió» con lo que
+Actualizá `PROPUESTA.md` y `MANUAL.md` para que describan el equipo **como quedó**. Agregá arriba una línea «Qué cambió» con lo que
 modificaste, en una o dos frases.
 
 ## Checklist
@@ -88,3 +152,5 @@ modificaste, en una o dos frases.
 - [ ] Dice qué hay que preparar antes de usarlo, con pasos que se hacen en la app
 - [ ] Trae un primer pedido de ejemplo, chico, listo para copiar
 - [ ] Lo que nombré de tecnologías, normas o trámites figura como verificado (con su fuente) o a confirmar
+- [ ] Dejé `MANUAL.md`: cómo usar el equipo paso a paso para **su** pedido, con pedidos de ejemplo de su trabajo
+- [ ] El manual describe por su nombre a cada agente, skill, regla y plantilla que usa el equipo, en palabras simples

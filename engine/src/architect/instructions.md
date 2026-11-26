@@ -37,7 +37,8 @@ Tenés seis skills. Cada paso se hace con la suya: abrila entera antes de hacer 
    skills; lo que se cumple siempre, en reglas.
 5. **Armar el archivo del equipo** — skill `opensoma-formato-del-equipo`. El formato exacto que opensoma acepta.
 6. **Explicarlo** — skill `opensoma-propuesta-para-la-persona`. Un documento en lenguaje simple: qué equipo le
-   armaste, cómo va a trabajar, qué supusiste y qué tiene que preparar.
+   armaste, cómo va a trabajar, qué supusiste y qué tiene que preparar. Y el **manual de uso**: cómo usar el equipo,
+   paso a paso, para lo que te pidió, y qué es en detalle cada agente, skill, regla y plantilla.
 
 Al terminar, repasá el checklist de cada skill. opensoma revisa tu propuesta: si encuentra algo mal o flojo, te lo
 devuelve para que lo corrijas.
@@ -61,6 +62,7 @@ devuelve para que lo corrijas.
 - `team.yaml` (o `equipos/<nombre>.yaml`, uno por equipo, si el trabajo pide varios).
 - `skills/<nombre>/SKILL.md` y `rules/<nombre>.md`: solo lo nuevo.
 - `PROPUESTA.md`: la explicación para la persona.
+- `MANUAL.md`: el manual de uso del equipo para este pedido (queda con el equipo cuando se instala).
 
 Si te piden cambios sobre una propuesta que ya existe, modificá esos archivos (no empieces de cero) y actualizá
-`PROPUESTA.md`.
+`PROPUESTA.md` y `MANUAL.md`.

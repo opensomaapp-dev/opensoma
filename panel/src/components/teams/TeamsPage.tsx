@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pencil, Plus, Settings2, Sparkles, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import { BookOpen, Loader2, Pencil, Plus, Settings2, Sparkles, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DoctorButton } from "@/components/runs/DoctorButton";
@@ -18,6 +18,7 @@ import { AgentDialog, NEW_AGENT } from "@/components/teams/AgentDialog";
 import { NewTeamDialog } from "@/components/teams/NewTeamDialog";
 import { TeamKnowledge } from "@/components/teams/TeamKnowledge";
 import { TeamIntegrations } from "@/components/teams/TeamIntegrations";
+import { ManualDialog } from "@/components/teams/ManualView";
 import { ExportTeamButton } from "@/components/team/TeamShare";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
@@ -278,6 +279,7 @@ const NO_DESCRIPTION = "Equipo de agentes de opensoma";
  */
 function InstalledTeams({ items, working, onChange, actions }: { items: InstalledTeam[]; working: boolean; onChange: () => void; actions: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [manual, setManual] = useState<string | null>(null);
   const { rows, pager } = usePaged(items, 9);
   const act = async (action: "default" | "remove", name: string, isDefault = false) => {
     const others = items.filter((t) => t.name !== name && !t.error);
@@ -321,6 +323,11 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
                 <span className="line-clamp-2 min-h-[2.4em] text-meta text-ink-muted">{t.error ? <span className="text-danger">{t.error}</span> : (t.description && !t.description.startsWith(NO_DESCRIPTION) ? t.description : tr("Sin descripción"))}</span>
                 <span className="mt-auto flex items-center gap-1 border-t border-line pt-2">
                   <span className="mr-auto text-meta text-ink-faint">{tr("{n, plural, one {# agente} other {# agentes}}", { n: t.roles })}</span>
+                  {t.manual ? (
+                    <Button size="sm" variant="ghost" onClick={() => setManual(t.name)} title={tr("Cómo usar este equipo para tu pedido, y qué hace cada agente, skill, regla y plantilla")}>
+                      <BookOpen aria-hidden /> {tr("Manual")}
+                    </Button>
+                  ) : null}
                   {!t.isDefault ? (
                     <Button
                       size="sm"
@@ -350,6 +357,7 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
           <Pager {...pager} label={tr("Equipos instalados")} className="border-t border-line px-4 py-2" />
         </>
       )}
+      {manual ? <ManualDialog team={manual} open onOpenChange={(o) => (o ? null : setManual(null))} /> : null}
     </section>
   );
 }

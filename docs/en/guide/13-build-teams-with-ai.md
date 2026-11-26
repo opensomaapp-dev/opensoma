@@ -71,6 +71,10 @@ tabs:
   **the complete route**.
 - **La propuesta** (The proposal, **PROPUESTA.md**): what it read, which technologies it verified, in which order to use
   the teams and what to prepare before.
+- **Manual de uso** (User manual, **MANUAL.md**): how to use the team, step by step, **for what you asked** (what to
+  write in each session, in which order, where you approve, example requests from your work) and what each agent,
+  skill, rule and template is, in detail. You can **Descargar** (Download) it, and it's saved with the team: after
+  installing it you open it from **Equipos** (Teams), with the **Manual** button on its card.
 - **Skills y reglas** (Skills and rules): the new ones, each with its description; clicking it, you see its content.
 - **Lo que pediste** (What you asked for): your request and the changes you asked for afterwards.
 

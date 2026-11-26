@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api/route-errors";
-import { addPackTeam, chooseDefaultTeam, createTeam, installedTeams, uninstallTeam } from "@/lib/fs/teams-fs";
+import { addPackTeam, chooseDefaultTeam, createTeam, installedTeamManual, installedTeams, uninstallTeam } from "@/lib/fs/teams-fs";
 import { tr } from "@/i18n/text";
 
 export const dynamic = "force-dynamic";
 
-/** GET → equipos instalados en el proyecto (el por defecto primero). */
-export async function GET() {
+/** GET → equipos instalados en el proyecto (el por defecto primero). GET ?manual=<equipo> → su manual de uso. */
+export async function GET(req: Request) {
   try {
+    const manual = new URL(req.url).searchParams.get("manual");
+    if (manual !== null) {
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(manual)) return NextResponse.json({ message: tr("Equipo inválido") }, { status: 400 });
+      return NextResponse.json({ content: installedTeamManual(manual) });
+    }
     return NextResponse.json(installedTeams());
   } catch (err) {
     return errorResponse(err);

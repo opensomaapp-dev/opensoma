@@ -75,7 +75,20 @@ function writeGood(dir) {
   mkdirSync(join(dir, "rules"), { recursive: true });
   writeFileSync(join(dir, "rules", "tono-estudio.md"), "Formal, sin adjetivos.\n");
   writeFileSync(join(dir, "PROPUESTA.md"), "# Equipo para demandas\n\nTres roles…\n");
+  writeFileSync(join(dir, "MANUAL.md"), MANUAL);
 }
+
+// Un manual de uso que nombra a cada agente, skill y regla del equipo de ejemplo
+const MANUAL = `# Manual de uso: estudio-demandas
+
+## Cómo usarlo para tu pedido
+${DETAIL}
+
+## Los agentes
+- **analista**: lee el caso y arma las tareas. ${DETAIL}
+- **redactor**: redacta cada sección con la skill redaccion-escritos y la regla tono-estudio. ${DETAIL}
+- **revisor**: revisa citas y coherencia. ${DETAIL}
+`;
 
 const project = () => mkdtempSync(join(tmpdir(), "osm-arq-"));
 const INPUT = { company: "Estudio jurídico laboral en Córdoba, 6 abogados", process: "Preparar demandas laborales a partir de la entrevista con el cliente" };
@@ -262,6 +275,7 @@ test("dentro de una tarea el flujo es una fila; todo agente que no planifica hac
     assert.ok(validateProposal(root, id).problems.some((p) => /van en fila.*redactor/.test(p)));
     // Dos que hacen tareas en paralelo desde la planificación, sin ninguna marca: válido y sin avisos
     writeFileSync(join(dir, "team.yaml"), GOOD_TEAM.replace("  revisor:\n", "  redactor-b:\n    tool: codex\n    stage: task\n    description: Otro redactor\n    access: write\n    prompt: |\n      Redactá. " + DETAIL + "\n  revisor:\n"));
+    writeFileSync(join(dir, "MANUAL.md"), `${MANUAL}- **redactor-b**: otro redactor. ${DETAIL}\n`);
     const v = validateProposal(root, id);
     assert.deepEqual(v.problems, []);
     assert.ok(!v.warnings.some((w) => /alternativas/.test(w)));
@@ -524,6 +538,11 @@ test("instalar la propuesta: queda como un pack del proyecto (.opensoma/packs/<n
     const r = await applyProposalAsPack(root, id, { installPack });
     assert.equal(r.pack, "estudio-demandas-2");
     assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", "PACK.json")), "se ve en Equipos");
+    assert.match(readFileSync(join(root, ".opensoma", "packs", "estudio-demandas-2", "MANUAL.md"), "utf8"), /Manual de uso/, "el manual queda con el equipo");
+    const { teamManual } = await import("../src/team/build.mjs");
+    const installed = listTeams(root).find((t) => t.manual);
+    assert.ok(installed, "Equipos sabe qué equipo tiene manual");
+    assert.match(teamManual(root, installed.name), /Manual de uso/);
     assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", ".opensoma", "skills", "redaccion-escritos", "SKILL.md")));
     assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas"], "el proyecto no tenía equipo: queda como el por defecto");
     assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /^packs: \[estudio-demandas-2\]$/m);
@@ -680,6 +699,28 @@ test("opensoma devuelve lo flojo, no solo lo roto: instrucciones de una línea, 
     assert.ok(v.warnings.some((w) => /no te pide aprobación/.test(w)));
     assert.ok(v.warnings.some((w) => /nadie revisa el trabajo/.test(w)));
     assert.ok(v.warnings.some((w) => /todos los agentes trabajan con claude-code/.test(w)));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("el arquitecto deja el manual de uso: opensoma lo pide y devuelve el que no nombra a cada agente, skill y regla", async () => {
+  const { validateProposal, proposalDetail } = await import("../src/architect/index.mjs");
+  const root = project();
+  try {
+    const id = createProposal(root, INPUT);
+    const dir = join(root, ".opensoma", "propuestas", id);
+    writeGood(dir);
+    assert.deepEqual(validateProposal(root, id).problems, []);
+    assert.match(proposalDetail(root, id).manual, /Manual de uso/);
+    rmSync(join(dir, "MANUAL.md"));
+    assert.ok(validateProposal(root, id).problems.some((p) => /falta MANUAL\.md/.test(p)));
+    writeFileSync(join(dir, "MANUAL.md"), "# Manual\n\nUsalo.\n");
+    const flojo = validateProposal(root, id).problems.join("\n");
+    assert.match(flojo, /MANUAL\.md es muy corto/);
+    assert.match(flojo, /no describe a los agentes analista, redactor, revisor/);
+    assert.match(flojo, /no describe las skills redaccion-escritos/);
+    assert.match(flojo, /no describe las reglas tono-estudio/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

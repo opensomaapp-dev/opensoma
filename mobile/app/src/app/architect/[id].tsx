@@ -15,6 +15,7 @@ export default function Propuesta() {
   const p = usePoll(() => api<ProposalDetail>('GET', `/api/architect/${encodeURIComponent(id)}`), 5000);
   const [changes, setChanges] = useState('');
   const [asking, setAsking] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   // Lo que se va contestando a las preguntas del arquitecto (por id de pregunta)
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -122,6 +123,14 @@ export default function Propuesta() {
       {proposal ? (
         <Card>
           <Prose text={proposal} />
+        </Card>
+      ) : null}
+
+      {p.data.manual ? (
+        <Card>
+          <T kind="h2">Manual de uso</T>
+          {showManual ? <Prose text={p.data.manual} /> : <T kind="muted">Cómo usar el equipo para tu pedido, y qué hace cada agente, skill y regla.</T>}
+          <Btn title={showManual ? 'Ocultar el manual' : 'Ver el manual'} icon="book" variant="ghost" onPress={() => setShowManual((v) => !v)} />
         </Card>
       ) : null}
 

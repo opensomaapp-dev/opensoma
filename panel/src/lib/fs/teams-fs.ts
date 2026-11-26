@@ -4,7 +4,7 @@ import { listRuns } from "@/lib/fs/runs-fs";
 import { frameworkPackRoot } from "@/lib/fs/team-fs";
 import fs from "node:fs";
 import path from "node:path";
-import { TEAMS_DIR, TEAM_FILE, defaultTeamName, installPackTeam, installTeam, listPackTeams, listTeams, removeTeam, setDefaultTeam } from "@opensoma/team/build.mjs";
+import { TEAMS_DIR, TEAM_FILE, defaultTeamName, installPackTeam, installTeam, listPackTeams, listTeams, removeTeam, setDefaultTeam, teamManual } from "@opensoma/team/build.mjs";
 import { installedToolsAsync } from "@/lib/fs/tools-overview";
 import { rebuildTeamIfPresentAsync } from "@/lib/fs/team-build";
 import { tr } from "@/i18n/text";
@@ -21,6 +21,11 @@ export function installedTeams() {
     .filter((t) => !names.has(t.name))
     .map((t) => ({ id: t.id, name: t.name, pack: t.pack, roles: t.roles, error: t.error }));
   return { items, fromPacks, working: listRuns().some((r) => r.working) };
+}
+
+/** El manual de uso de un equipo instalado (lo deja el arquitecto al armarlo), o null si no tiene. */
+export function installedTeamManual(name: string): string | null {
+  return teamManual(getProjectRoot(), name);
 }
 
 /** Suma un equipo de un pack como un equipo más (no cambia el por defecto) y genera sus agentes. */

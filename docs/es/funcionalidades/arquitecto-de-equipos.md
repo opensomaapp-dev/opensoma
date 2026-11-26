@@ -37,7 +37,10 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
    **avisa** (sin impedir instalar): si nadie revisa el trabajo, si el equipo no te pide aprobación nunca, si son más
    de 8 agentes o si todos trabajan con la misma herramienta.
 5. Revisás la propuesta: cada equipo por etapas, las instrucciones de cada rol, las skills y reglas nuevas y la
-   explicación (PROPUESTA.md). Si algo no te sirve, **pedís cambios** con tus palabras.
+   explicación (PROPUESTA.md). Si algo no te sirve, **pedís cambios** con tus palabras. Y el **manual de uso**
+   (MANUAL.md): cómo usar el equipo para tu pedido, paso a paso, y cada agente, skill, regla y plantilla en detalle.
+   opensoma lo revisa (`checkManual`): si falta, si es muy corto o si no nombra a alguno, se lo devuelve al arquitecto.
+   Viaja con el pack (`export-pack.mjs`) y en **Equipos** se abre con **Manual** (`teamManual` en `team/build.mjs`).
 5. **Instalar**: la instala **como un pack del proyecto** (`applyProposalAsPack`): la guarda en `.opensoma/packs/<nombre>/`
    (con su `.zip`), la importa igual que un pack subido (biblioteca del pack, bindings, la copia editable de
    **Equipos**) y suma cada equipo como un equipo más, atado a ese pack (`packs: [nombre]`), sin reemplazar a
@@ -101,7 +104,7 @@ Equipos) con `<nombre>-v<versión>.zip` al lado, listo para importar en otro pro
 
 ## Dónde queda cada cosa
 
-- `.opensoma/propuestas/<id>/`: la propuesta (team.yaml o equipos/, skills/, rules/, PROPUESTA.md), su estado
+- `.opensoma/propuestas/<id>/`: la propuesta (team.yaml o equipos/, skills/, rules/, PROPUESTA.md, MANUAL.md), su estado
   (`estado.json`), la actividad del arquitecto (`actividad.jsonl`) y los pasos (`.pasos/`).
 - El conocimiento del arquitecto es contenido, no lógica (el motor sigue sin saber nada del negocio de nadie), y está
   en dos partes:
