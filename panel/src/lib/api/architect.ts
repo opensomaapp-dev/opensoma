@@ -106,7 +106,7 @@ async function act<T>(id: string, body: object): Promise<T> {
 export const requestChanges = (id: string, text: string, adjuntos: string[] = []) => act<{ ok: true }>(id, { action: "changes", text, adjuntos });
 export const answerQuestions = (id: string, answers: Record<string, string>) => act<{ ok: true }>(id, { action: "answers", answers });
 export const retryProposal = (id: string) => act<{ ok: true }>(id, { action: "retry" });
-export const saveAsPack = (id: string, name: string, version: string) =>
-  act<{ dir: string; zip: string; name: string; version: string; agents: string[]; teams: string[] }>(id, { action: "pack", name, version });
+export const saveAsPack = (id: string, name: string, version: string, folder?: string) =>
+  act<{ dir: string; zip: string; name: string; version: string; agents: string[]; teams: string[] }>(id, { action: "pack", name, version, ...(folder ? { folder } : {}) });
 export const installProposal = (id: string, asDefault = false) =>
   act<{ written: number; conflicts: string[]; warnings: string[]; team: string; isDefault: boolean; pack: string }>(id, { action: "install", asDefault });

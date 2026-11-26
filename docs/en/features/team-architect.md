@@ -42,8 +42,10 @@ AI).
 5. You review the proposal: each team by stages, each role's instructions, the new skills and rules and the explanation
    (PROPUESTA.md). If something does not work for you, you **ask for changes** in your own words. And the **user
    manual** (MANUAL.md): how to use the team for your request, step by step, and each agent, skill, rule and template
-   in detail. opensoma checks it (`checkManual`): if it's missing, too short or doesn't name one of them, it goes back
-   to the architect. It travels with the pack (`export-pack.mjs`) and in **Equipos** (Teams) it opens with **Manual**
+   in detail. It includes **«Tu trabajo, parte por parte»** (Your work, part by part): each milestone, story or item
+   of what you passed (Notion, Jira, attachments), in order, with which team to run it and the request ready to copy.
+   opensoma checks it (`checkManual`): if it's missing, too short, lacks that plan or doesn't name one of them, it
+   goes back to the architect. It travels with the pack (`export-pack.mjs`) and in **Equipos** (Teams) it opens with **Manual**
    (`teamManual` in `team/build.mjs`).
 5. **Instalar** (Install): it installs it **as a project pack** (`applyProposalAsPack`): it saves it in
    `.opensoma/packs/<name>/` (with its `.zip`), imports it the same as an uploaded pack (the pack's library, bindings,
@@ -105,7 +107,9 @@ project with the java pack).
 the packs that are imported: each role becomes a pack agent (`<pack>-<role>`) with its instructions; its skills and
 rules reach it through `agent-bindings.json`; the roles carry the pack's specialty (`area`) so they do not mix with
 others; and it also brings the project's skills and rules the proposal reuses. It stays in `.opensoma/packs/<name>/`
-(what Equipos edits) with `<name>-v<version>.zip` next to it, ready to import in another project.
+(what Equipos edits) with `<name>-v<version>.zip` next to it, ready to import in another project. Inside opensoma you
+can **choose the folder** for the `.zip` (`zipDir`, with the system dialog; it's remembered for next time); the pack
+still stays in the project.
 
 ## Where each thing stays
 

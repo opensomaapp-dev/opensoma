@@ -39,7 +39,10 @@ opensoma → **Equipo → Armar con IA** (o **Primeros pasos → Armar con IA**)
 5. Revisás la propuesta: cada equipo por etapas, las instrucciones de cada rol, las skills y reglas nuevas y la
    explicación (PROPUESTA.md). Si algo no te sirve, **pedís cambios** con tus palabras. Y el **manual de uso**
    (MANUAL.md): cómo usar el equipo para tu pedido, paso a paso, y cada agente, skill, regla y plantilla en detalle.
-   opensoma lo revisa (`checkManual`): si falta, si es muy corto o si no nombra a alguno, se lo devuelve al arquitecto.
+   Trae **«Tu trabajo, parte por parte»**: cada hito, historia o ítem de lo que pasaste (Notion, Jira, adjuntos), en
+   orden, con qué equipo correrlo y el pedido listo para copiar.
+   opensoma lo revisa (`checkManual`): si falta, si es muy corto, si no tiene ese plan o si no nombra a alguno, se lo
+   devuelve al arquitecto.
    Viaja con el pack (`export-pack.mjs`) y en **Equipos** se abre con **Manual** (`teamManual` en `team/build.mjs`).
 5. **Instalar**: la instala **como un pack del proyecto** (`applyProposalAsPack`): la guarda en `.opensoma/packs/<nombre>/`
    (con su `.zip`), la importa igual que un pack subido (biblioteca del pack, bindings, la copia editable de
@@ -100,7 +103,9 @@ proyecto con el pack java).
 se importan: cada rol pasa a ser un agente del pack (`<pack>-<rol>`) con sus instrucciones; sus skills y reglas le
 llegan por `agent-bindings.json`; los roles llevan la especialidad del pack (`area`) para no mezclarse con otros; y
 trae también las skills y reglas del proyecto que la propuesta reutiliza. Queda en `.opensoma/packs/<nombre>/` (lo que edita
-Equipos) con `<nombre>-v<versión>.zip` al lado, listo para importar en otro proyecto.
+Equipos) con `<nombre>-v<versión>.zip` al lado, listo para importar en otro proyecto. Dentro de opensoma se puede
+**elegir la carpeta** del `.zip` (`zipDir`, con el diálogo del sistema; se recuerda para la próxima); el pack igual
+queda en el proyecto.
 
 ## Dónde queda cada cosa
 

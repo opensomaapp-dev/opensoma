@@ -38,7 +38,8 @@ Tenés seis skills. Cada paso se hace con la suya: abrila entera antes de hacer 
 5. **Armar el archivo del equipo** — skill `opensoma-formato-del-equipo`. El formato exacto que opensoma acepta.
 6. **Explicarlo** — skill `opensoma-propuesta-para-la-persona`. Un documento en lenguaje simple: qué equipo le
    armaste, cómo va a trabajar, qué supusiste y qué tiene que preparar. Y el **manual de uso**: cómo usar el equipo,
-   paso a paso, para lo que te pidió, y qué es en detalle cada agente, skill, regla y plantilla.
+   paso a paso, para lo que te pidió, con el plan de su trabajo (cada hito, historia o ítem de lo que te pasó, con qué
+   equipo correrlo y qué escribir en el pedido) y qué es en detalle cada agente, skill, regla y plantilla.
 
 Al terminar, repasá el checklist de cada skill. opensoma revisa tu propuesta: si encuentra algo mal o flojo, te lo
 devuelve para que lo corrijas.

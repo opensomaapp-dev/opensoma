@@ -32,6 +32,8 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("pack"),
     name: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,40}$/, tr("El nombre va en minúsculas, números y guiones")),
     version: z.string().trim().regex(/^\d+(\.\d+){0,2}$/, tr("La versión va como 1.0")).default("1.0"),
+    // La carpeta que eligió la persona para el .zip (sin ella, al lado del pack). Desde el celular no se puede guardar.
+    folder: z.string().trim().max(1000).optional(),
   }),
 ]);
 
@@ -43,7 +45,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (body.action === "changes") changeProposal(id, body.text, body.adjuntos);
     else if (body.action === "answers") answerProposal(id, body.answers);
     else if (body.action === "retry") retryProposal(id);
-    else if (body.action === "pack") return NextResponse.json(await packProposal(id, body.name, body.version));
+    else if (body.action === "pack") return NextResponse.json(await packProposal(id, body.name, body.version, body.folder));
     else return NextResponse.json(await installProposal(id, body.asDefault));
     return NextResponse.json({ ok: true });
   } catch (err) {

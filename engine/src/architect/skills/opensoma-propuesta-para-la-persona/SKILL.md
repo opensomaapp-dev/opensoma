@@ -101,6 +101,23 @@ las herramientas, archivos que tienen que estar en el proyecto. Si no hay nada, 
 4. Cuando un agente te pregunta algo: qué tipo de preguntas te va a hacer y cómo contestarlas.
 5. Cuando termina: qué queda y dónde, cómo revisarlo y cómo pedir que corrija algo.
 
+## Tu trabajo, parte por parte
+El plan para hacer **todo** lo que pasó la persona con este equipo. Vos leíste su material (la página de Notion, el
+tablero de Jira, los adjuntos): recorrelo y armá una tabla con **cada** hito, historia, épica o ítem, en el orden en
+que conviene hacerlos:
+
+| # | Hito / historia (como se llama en su material) | Equipo | Qué escribir en el pedido | Antes tiene que estar |
+|---|---|---|---|---|
+| 1 | <nombre exacto y su id o link, si tiene> | <nombre del equipo> | «<el pedido listo para copiar>» | — |
+| 2 | … | … | … | 1 |
+
+- Si la propuesta tiene **varios equipos**, esta tabla es la que dice cuál usar para cada cosa (y por qué, en pocas
+  palabras, cuando no es obvio).
+- Usá los nombres y los ids **tal como están** en su material, así la persona los encuentra.
+- Lo que el equipo **no** cubre (lo hace una persona, otro sector, falta un dato) también va, con «lo hacés vos» o
+  «falta: …».
+- Si no pasó material o no lo pudiste leer, armá la tabla con las partes de su pedido que entendiste y decilo arriba.
+
 ## Pedidos de ejemplo
 De tres a cinco pedidos reales **de su trabajo**, listos para copiar, del más chico al más grande. Cada uno con lo que
 va a pasar y lo que vas a recibir.
@@ -133,6 +150,9 @@ Cómo se escribe:
 - **Todo lo que trae el equipo aparece**: cada agente, cada skill (las nuevas y las que ya existían), cada regla y cada
   plantilla que usan los agentes. opensoma lo revisa y te devuelve el manual si falta alguno.
 - **Pasos que se hacen en la app.** Nunca un comando, nunca editar un archivo a mano.
+- **El plan cubre todo su material.** Cada hito, historia o ítem que leíste aparece en «Tu trabajo, parte por parte»
+  con su equipo: la persona no tiene que adivinar cuál usar. Si el manual va en inglés, la sección se llama «Your
+  work, part by part». opensoma revisa que esté.
 - **Concreto para su caso.** Nada de «escribí tu pedido»: «Escribí: *Implementá el ítem 3 del roadmap (alta de
   clientes por WhatsApp)*».
 - En el idioma de la persona, con frases enteras. Puede ser largo: es un manual, se consulta por partes.
@@ -153,4 +173,5 @@ modificaste, en una o dos frases.
 - [ ] Trae un primer pedido de ejemplo, chico, listo para copiar
 - [ ] Lo que nombré de tecnologías, normas o trámites figura como verificado (con su fuente) o a confirmar
 - [ ] Dejé `MANUAL.md`: cómo usar el equipo paso a paso para **su** pedido, con pedidos de ejemplo de su trabajo
+- [ ] El manual tiene «Tu trabajo, parte por parte»: cada hito, historia o ítem de su material, en orden, con su equipo y el pedido listo para copiar
 - [ ] El manual describe por su nombre a cada agente, skill, regla y plantilla que usa el equipo, en palabras simples

@@ -1,5 +1,5 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { parse as parseYaml, stringify } from "yaml";
 import { libraryDir } from "../lib/library.mjs";
 import { installedPacks, packLibraryDir } from "../lib/pack-library.mjs";
@@ -16,6 +16,14 @@ import { PACK_CONTENT, panelPacksDir } from "../lib/pack.mjs";
 
 const NAME = /^[a-z0-9][a-z0-9-]{1,40}$/;
 
+const isDir = (p) => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
 /** Primera línea de comentario de un equipo (dice para qué es). */
 const aboutOf = (text) => String(text).match(/^#\s*([^\n]+)/)?.[1]?.trim() ?? "";
 
@@ -31,7 +39,8 @@ function sourceOf(projectRoot, proposalDir, kind, name) {
  * @param {string} projectRoot
  * @param {string} proposalDir  carpeta de la propuesta
  * @param {string[]} teamFiles  equipos de la propuesta (rutas relativas a proposalDir)
- * @param {{ name: string, version?: string, area?: string, description?: string, packsRoot?: string }} opts
+ * @param {{ name: string, version?: string, area?: string, description?: string, packsRoot?: string, zipDir?: string }} opts
+ *   `zipDir`: la carpeta que eligió la persona para el `.zip` (sin ella, al lado del pack)
  * @returns {Promise<{ dir: string, zip: string, name: string, version: string, agents: string[], skills: string[], rules: string[], teams: string[] }>}
  */
 export async function exportProposalAsPack(projectRoot, proposalDir, teamFiles, opts) {
@@ -43,8 +52,12 @@ export async function exportProposalAsPack(projectRoot, proposalDir, teamFiles, 
   if (!NAME.test(area)) throw new Error("La especialidad va en minúsculas, números y guiones");
   if (!teamFiles.length) throw new Error("La propuesta no tiene equipos");
   const packsRoot = opts.packsRoot ?? panelPacksDir(projectRoot);
+  const zipDir = opts.zipDir ? String(opts.zipDir) : packsRoot;
+  if (opts.zipDir && (!isAbsolute(zipDir) || !isDir(zipDir))) throw new Error(`No se encuentra la carpeta ${zipDir}: elegí otra`);
   const out = join(packsRoot, name);
+  const zip = join(zipDir, `${name}-v${version}.zip`);
   if (existsSync(out)) throw new Error(`Ya hay un pack "${name}" en ${packsRoot}: elegí otro nombre`);
+  if (existsSync(zip)) throw new Error(`Ya hay un ${name}-v${version}.zip en ${zipDir}: cambiá la versión o elegí otra carpeta`);
 
   // Equipos → agentes del pack (uno por rol; con el nombre del equipo si dos equipos tienen un rol igual)
   const parsed = teamFiles.map((f) => {
@@ -146,7 +159,6 @@ export async function exportProposalAsPack(projectRoot, proposalDir, teamFiles, 
   // El manual de uso viaja con el equipo: se ve en Equipos después de instalarlo (y en otro proyecto, si se importa)
   if (existsSync(join(proposalDir, "MANUAL.md"))) cpSync(join(proposalDir, "MANUAL.md"), join(out, "MANUAL.md"));
 
-  const zip = join(packsRoot, `${name}-v${version}.zip`);
   await zipPackDirectory(out, zip);
   return { dir: out, zip, name, version, agents, skills: [...skills], rules: [...rules], teams };
 }

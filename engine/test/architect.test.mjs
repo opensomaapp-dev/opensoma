@@ -84,6 +84,11 @@ const MANUAL = `# Manual de uso: estudio-demandas
 ## Cómo usarlo para tu pedido
 ${DETAIL}
 
+## Tu trabajo, parte por parte
+| # | Parte | Equipo | Pedido |
+|---|---|---|---|
+| 1 | Demanda por despido | estudio-demandas | «Prepará la demanda del caso Pérez» |
+
 ## Los agentes
 - **analista**: lee el caso y arma las tareas. ${DETAIL}
 - **redactor**: redacta cada sección con la skill redaccion-escritos y la regla tono-estudio. ${DETAIL}
@@ -482,6 +487,13 @@ test("guardar como pack: el pack se importa en otro proyecto y sus roles reciben
     assert.deepEqual(bindings.bindings["estudio-redactor"], { skills: ["redaccion-escritos"], rules: ["tono-estudio.md"] });
     assert.match(readFileSync(join(r.dir, ".opensoma", "teams", "estudio-demandas.yaml"), "utf8"), /base: estudio-redactor/);
     await assert.rejects(() => saveProposalAsPack(root, id, { name: "estudio" }), /Ya hay un pack "estudio"/);
+    // El .zip en la carpeta que eligió la persona (el pack igual queda en el proyecto)
+    const elegida = join(home, "mis-packs");
+    mkdirSync(elegida);
+    const r2 = await saveProposalAsPack(root, id, { name: "estudio-b", version: "1.0", zipDir: elegida });
+    assert.equal(r2.zip, join(elegida, "estudio-b-v1.0.zip"));
+    assert.ok(existsSync(r2.zip) && existsSync(r2.dir));
+    await assert.rejects(() => saveProposalAsPack(root, id, { name: "estudio-c", zipDir: join(home, "no-existe") }), /No se encuentra la carpeta/);
 
     // En otro proyecto: se importa, se agrega el equipo y se compila
     const env = { ...process.env, OPENSOMA_HOME: home };
@@ -721,6 +733,7 @@ test("el arquitecto deja el manual de uso: opensoma lo pide y devuelve el que no
     assert.match(flojo, /no describe a los agentes analista, redactor, revisor/);
     assert.match(flojo, /no describe las skills redaccion-escritos/);
     assert.match(flojo, /no describe las reglas tono-estudio/);
+    assert.match(flojo, /no tiene la sección «## Tu trabajo, parte por parte»/, "el plan: qué equipo para cada hito o historia");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

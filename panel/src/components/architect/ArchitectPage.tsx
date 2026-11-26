@@ -13,6 +13,7 @@ import {
   ChevronRight,
   CornerDownLeft,
   FileCode2,
+  FolderOpen,
   Loader2,
   MessageCircleQuestion,
   MessageSquare,
@@ -731,14 +732,35 @@ const STAGES = [
   { key: "publish", label: tr("Entrega"), hint: tr("Al final, con todo verificado") },
 ] as const;
 
+const PACK_FOLDER_KEY = "opensoma.architect.packFolder";
+
 /** Guardar la propuesta como pack reutilizable (.opensoma/packs/<nombre>/ + .zip) para instalar los mismos equipos en otro proyecto. */
 function SaveAsPack({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(() => (d.team?.name ?? "mi-pack").toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 40));
   const [version, setVersion] = useState("1.0");
+  // Dónde queda el .zip: la carpeta que elija la persona (se recuerda para la próxima); sin elegir, la del proyecto
+  const [folder, setFolder] = useState<string>(() => {
+    try {
+      return localStorage.getItem(PACK_FOLDER_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const canPick = typeof window !== "undefined" && Boolean(window.studio?.pick);
+  async function pickFolder() {
+    const dir = await window.studio?.pick?.(tr("Carpeta donde guardar el pack"));
+    if (!dir) return;
+    setFolder(dir);
+    try {
+      localStorage.setItem(PACK_FOLDER_KEY, dir);
+    } catch {
+      /* sin almacenamiento: se elige cada vez */
+    }
+  }
   const save = useMutation({
-    mutationFn: () => saveAsPack(id, name.trim(), version.trim()),
-    onSuccess: (r) => (setOpen(false), toast.success(`Pack ${r.name} v${r.version} guardado: ${r.zip}`), onChange()),
+    mutationFn: () => saveAsPack(id, name.trim(), version.trim(), canPick ? folder || undefined : undefined),
+    onSuccess: (r) => (setOpen(false), toast.success(tr("Pack {name} v{version} guardado en {zip}", { name: r.name, version: r.version, zip: r.zip })), onChange()),
     onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
   });
   const saved = d.state.pack;
@@ -775,6 +797,19 @@ function SaveAsPack({ id, d, onChange }: { id: string; d: ProposalDetail; onChan
               <input className="h-8 min-w-0 rounded border border-line bg-panel px-2 font-mono text-ui text-ink" value={version} onChange={(e) => setVersion(e.target.value)} />
             </label>
           </div>
+          {canPick ? (
+            <div className="flex flex-col gap-1 text-meta text-ink-muted">
+              {tr("Carpeta")}
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate rounded border border-line px-2 py-1.5 font-mono text-[11px] text-ink" title={folder || undefined}>
+                  {folder || tr("La del proyecto")}
+                </span>
+                <Button size="sm" variant="secondary" type="button" onClick={() => pickFolder().catch(() => {})}>
+                  <FolderOpen aria-hidden /> {tr("Elegir…")}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <Button size="sm" type="submit" disabled={save.isPending || !name.trim()}>
               {save.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />} {tr("Guardar")}

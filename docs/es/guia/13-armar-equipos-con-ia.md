@@ -68,7 +68,8 @@ reglas nuevas, cuántas veces te pide aprobar y con qué comando se verifica el 
   preparar antes.
 - **Manual de uso** (**MANUAL.md**): cómo usar el equipo, paso a paso, **para lo que pediste** (qué escribir en cada
   sesión, en qué orden, dónde aprobás, pedidos de ejemplo de tu trabajo) y qué es en detalle cada agente, skill, regla
-  y plantilla. Se puede **Descargar**, y queda guardado con el equipo: después de instalarlo lo abrís desde
+  y plantilla. En **Tu trabajo, parte por parte** tenés cada hito, historia o ítem de lo que le pasaste (por ejemplo,
+  tu página de Notion), en orden, con qué equipo correrlo y qué escribir en el pedido. Se puede **Descargar**, y queda guardado con el equipo: después de instalarlo lo abrís desde
   **Equipos**, con el botón **Manual** de su tarjeta.
 - **Skills y reglas**: las nuevas, cada una con su descripción; tocándola, ves su contenido.
 - **Lo que pediste**: tu pedido y los cambios que le pediste después.
@@ -91,8 +92,8 @@ anteriores) y tocá **Pasar a pack**: el mismo equipo, con el mismo nombre, qued
 
 ## 5. Guardar como pack (para usarlo en otro proyecto)
 
-**Guardar como pack** → nombre y versión. Queda en la carpeta `.opensoma/packs/` del proyecto,
-con su `.zip` al lado. Ese `.zip` se importa en cualquier otro proyecto:
+**Guardar como pack** → nombre, versión y, si querés, **Carpeta → Elegir…** para dejar el `.zip` donde te sirva
+(la próxima vez te propone la misma). Sin elegir, queda en la carpeta `.opensoma/packs/` del proyecto. Ese `.zip` se importa en cualquier otro proyecto:
 
 1. En el otro proyecto: **Equipos → Importar equipo**.
 2. Queda instalado solo. Si ese proyecto no tenía equipo, queda por defecto; si ya tenía, lo ves en **Equipos

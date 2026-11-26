@@ -73,7 +73,9 @@ tabs:
   the teams and what to prepare before.
 - **Manual de uso** (User manual, **MANUAL.md**): how to use the team, step by step, **for what you asked** (what to
   write in each session, in which order, where you approve, example requests from your work) and what each agent,
-  skill, rule and template is, in detail. You can **Descargar** (Download) it, and it's saved with the team: after
+  skill, rule and template is, in detail. In **Tu trabajo, parte por parte** (Your work, part by part) you have each
+  milestone, story or item of what you passed it (for example, your Notion page), in order, with which team to run it
+  and what to write in the request. You can **Descargar** (Download) it, and it's saved with the team: after
   installing it you open it from **Equipos** (Teams), with the **Manual** button on its card.
 - **Skills y reglas** (Skills and rules): the new ones, each with its description; clicking it, you see its content.
 - **Lo que pediste** (What you asked for): your request and the changes you asked for afterwards.
@@ -97,8 +99,9 @@ also saved as an exportable file.
 
 ## 5. Save as pack (to use it in another project)
 
-**Guardar como pack** → name and version. It stays in the project's `.opensoma/packs/` folder,
-with its `.zip` next to it. That `.zip` is imported in any other project:
+**Guardar como pack** → name, version and, if you want, **Carpeta → Elegir…** (Folder → Choose…) to leave the `.zip`
+where it suits you (next time it offers the same one). Without choosing, it stays in the project's `.opensoma/packs/`
+folder. That `.zip` is imported in any other project:
 
 1. In the other project: **Equipos → Importar equipo** (Teams → Import team).
 2. It gets installed by itself. If that project had no team, it becomes the default; if it already had one, you see

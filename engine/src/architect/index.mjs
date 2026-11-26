@@ -42,6 +42,8 @@ const MIN_SKILL = 300;
 /** El manual de uso: cómo usar el equipo para este pedido y qué es cada cosa que trae. */
 const MANUAL_FILE = "MANUAL.md";
 const MIN_MANUAL = 1200;
+/** La sección del manual con el plan de trabajo (qué equipo para cada hito, historia o ítem). */
+const WORK_PLAN = /^##\s+(tu trabajo,? parte por parte|your work,? part by part)/im;
 // Antes de diseñar el arquitecto puede preguntar lo que le falta: pocas preguntas, que se contestan con un toque
 const MAX_QUESTIONS = 5;
 const QUESTIONS_FILE = "preguntas.json";
@@ -400,6 +402,9 @@ function checkManual(dir, problems) {
   const how = "(skill opensoma-propuesta-para-la-persona, «El manual de uso»)";
   if (!text?.trim()) return problems.push(`falta ${MANUAL_FILE}: el manual de uso del equipo para este pedido ${how}`);
   if (text.trim().length < MIN_MANUAL) problems.push(`${MANUAL_FILE} es muy corto: tiene que explicar paso a paso cómo usar el equipo para este pedido y qué hace cada agente, skill, regla y plantilla ${how}`);
+  // El plan de trabajo: qué equipo y qué pedido para cada hito, historia o ítem de lo que pasó la persona (el
+  // arquitecto lo leyó: es el que mejor sabe cómo partirlo)
+  if (!WORK_PLAN.test(text)) problems.push(`${MANUAL_FILE} no tiene la sección «## Tu trabajo, parte por parte»: cada hito, historia o ítem de lo que pasó la persona (o las partes de su pedido), en orden (si el manual va en inglés: «## Your work, part by part»), con qué equipo correrlo y qué escribir en el pedido ${how}`);
   const low = text.toLowerCase();
   const missing = { agentes: new Set(), skills: new Set(), reglas: new Set(), plantillas: new Set() };
   for (const file of proposalTeamFiles(dir)) {

@@ -37,6 +37,8 @@ declare global {
       panelNuevo?: { hay: () => Promise<boolean>; usar: () => Promise<boolean>; onListo: (cb: () => void) => () => void };
       /** Avisarle a opensoma que cambió el idioma: rearma el menú de la ventana y el inicio (el panel ya lo guardó) */
       idiomaCambiado?: () => Promise<void>;
+      /** Elegir una carpeta con el diálogo del sistema (null si la persona cancela) */
+      pick?: (title?: string) => Promise<string | null>;
     };
   }
 }

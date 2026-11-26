@@ -97,9 +97,9 @@ export function retryProposal(id: string) {
 }
 
 /** Guarda la propuesta como pack reutilizable en packs/ del proyecto (lo mismo que edita Equipos). */
-export async function packProposal(id: string, name: string, version: string) {
+export async function packProposal(id: string, name: string, version: string, folder?: string) {
   try {
-    return await saveProposalAsPack(getProjectRoot(), id, { name, version, packsRoot: getPacksRoot() });
+    return await saveProposalAsPack(getProjectRoot(), id, { name, version, packsRoot: getPacksRoot(), ...(folder ? { zipDir: folder } : {}) });
   } catch (err) {
     throw asApi(err);
   }
