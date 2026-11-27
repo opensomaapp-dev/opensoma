@@ -289,6 +289,7 @@ from the project folder has to work without asking for a user.
 
 | What happens | What to do |
 |----------|-----------|
+| When building the panel: `Cannot find module '../../src/app/.../page.js'` in `validator.ts` (screens that no longer exist) | Old types from another build folder (a weeks-old `panel/.next` that `rsync` doesn't delete). It no longer happens: the build checks types with `panel/tsconfig.instalador.json`, only the code and its own folder. If your copy is older, copy again (step 3) |
 | «No se pudo guardar en el tablero del proyecto … could not read Username … terminal prompts disabled» (or "git has no saved account allowed to push") when taking or creating a task | git does not have your repository account saved on that PC: section 6, "To work on several PCs" |
 | Compiling `node-pty` fails | The build tools are missing: `sudo apt install -y build-essential python3` and build again |
 | The `.AppImage` is built but the `.deb` fails with `Please specify project homepage` | `"homepage"` is missing in `desktop/package.json` (versions before 11/10/2026). It is already added: update the copy (section 1.1, step 3) and build again |

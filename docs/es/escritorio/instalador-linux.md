@@ -289,6 +289,7 @@ Con otro servidor (GitLab, Bitbucket, uno de la empresa), lo mismo con su herram
 
 | Qué pasa | Qué hacer |
 |----------|-----------|
+| Al compilar el panel: `Cannot find module '../../src/app/.../page.js'` en `validator.ts` (pantallas que ya no existen) | Tipos viejos de otra carpeta de compilados (un `panel/.next` de hace semanas que el `rsync` no borra). Ya no pasa: el armado revisa los tipos con `panel/tsconfig.instalador.json`, solo el código y su propia carpeta. Si tu copia es anterior, volvé a copiar (paso 3) |
 | «No se pudo guardar en el tablero del proyecto … could not read Username … terminal prompts disabled» (o «git no tiene guardada una cuenta con permiso para subir») al tomar o crear una tarea | git no tiene tu cuenta del repositorio guardada en esa PC: sección 6, «Para trabajar en varias PCs» |
 | Falla al compilar `node-pty` | Faltan las herramientas de compilación: `sudo apt install -y build-essential python3` y armá de nuevo |
 | Se arma el `.AppImage` pero el `.deb` falla con `Please specify project homepage` | Falta `"homepage"` en `desktop/package.json` (versiones de antes del 10/11/2026). Ya está agregado: actualizá la copia (sección 1.1, paso 3) y armá de nuevo |
