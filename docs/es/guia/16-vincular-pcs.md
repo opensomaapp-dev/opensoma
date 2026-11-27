@@ -328,7 +328,9 @@ tenga el rol que hace falta o, si no hay, instala el de la otra oficina desde su
 equipo, y en **Equipos** le cambiás las herramientas si querés). Si le falta algo para ayudar (por ejemplo, el pack),
 te lo dice ahí mismo. Abajo ves las **tareas prestadas**: de qué ítem, de qué oficina a cuál y en qué están. Prender
 la ayuda es el permiso para que esa PC suba al repositorio las ramas de la ayuda (nunca la rama principal). Si nadie
-toma una tarea prestada, la oficina dueña la hace igual: nunca espera a una ayuda que nadie tomó.
+toma una tarea prestada, la oficina dueña la hace igual: nunca espera a una ayuda que nadie tomó. Y si la PC que la
+tomó deja de dar señales (por ejemplo, se cerró opensoma ahí) y la dueña ya no tiene otra cosa que hacer, a los 20
+minutos la recupera y la hace ella; en la lista se ve «sin señales».
 
 **El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
 llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto

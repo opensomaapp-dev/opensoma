@@ -18,11 +18,11 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { activeRun, cleanHelp, planTeam } from "./engine.mjs";
+import { activeRun, cleanHelp, planTeam, stopRun } from "./engine.mjs";
 import { gitRemote, remoteOf } from "./relay.mjs";
-import { effortOf } from "./project-task.mjs";
+import { effortOf, launchedBy } from "./project-task.mjs";
 import { listPackTeams, listTeams, loadTeam, installPackTeam } from "../team/build.mjs";
-import { cancelHelp, finishHelp, lendTask, mergedHelp, offerHelp, sharedBoard, takeHelp, usesSharedBoard, withProgram } from "../board/shared.mjs";
+import { aliveHelp, cancelHelp, finishHelp, helpStale, lendTask, mergedHelp, offerHelp, sharedBoard, takeHelp, usesSharedBoard, withProgram } from "../board/shared.mjs";
 
 const MODES = ["auto", "manual"];
 const configFile = (projectRoot) => join(projectRoot, ".opensoma", "tablero", "ayuda.json");
@@ -62,7 +62,7 @@ const git1 = (root, args) => gitRemote(root, args, { allowFail: true, timeoutMs:
  * Lo que el motor usa para prestar (`createEngine(…, { help })`). Solo en un proyecto que ya usa el tablero
  * compartido; si esta PC tiene apagada la ayuda, no presta nada (pero junta lo que ya había prestado).
  * @param {string} projectRoot
- * @param {{ board?: typeof sharedBoard, lend?: typeof lendTask, cancel?: typeof cancelHelp, merged?: typeof mergedHelp, push?: (state: object) => { sha: string } }} [deps]  para las pruebas
+ * @param {{ board?: typeof sharedBoard, lend?: typeof lendTask, cancel?: typeof cancelHelp, merged?: typeof mergedHelp, alive?: typeof aliveHelp, push?: (state: object) => { sha: string } }} [deps]  para las pruebas
  */
 export function helpDeps(projectRoot, deps = {}) {
   if (!usesSharedBoard(projectRoot) && !deps.board) return null;
@@ -70,6 +70,7 @@ export function helpDeps(projectRoot, deps = {}) {
   const lend = deps.lend ?? lendTask;
   const cancel = deps.cancel ?? cancelHelp;
   const merged = deps.merged ?? mergedHelp;
+  const alive = deps.alive ?? aliveHelp;
   const push = deps.push ?? ((state) => pushBranch(projectRoot, state.branch));
   const by = (state) => ({ account: state.projectTask?.by?.account ?? null, floor: state.projectTask?.by?.floor ?? null });
   return {
@@ -98,7 +99,10 @@ export function helpDeps(projectRoot, deps = {}) {
       }
       return out;
     },
-    /** Cómo están las prestadas: `{ id, status, floor, ref, note }` (`ref`: lo que se junta, la rama en el remoto). */
+    /**
+     * Cómo están las prestadas: `{ id, status, floor, ref, note, stale }` (`ref`: lo que se junta, la rama en el
+     * remoto; `stale`: la tomó una PC que dejó de dar señales).
+     */
     async poll(state, ids) {
       const board = read(projectRoot);
       let remote = "origin";
@@ -109,12 +113,15 @@ export function helpDeps(projectRoot, deps = {}) {
       }
       return (board.helps ?? [])
         .filter((h) => ids.includes(h.id))
-        .map((h) => ({ id: h.id, status: h.status, floor: h.helper?.floor ?? null, ref: h.result?.branch ? `${remote}/${h.result.branch}` : null, note: h.result?.note ?? null }));
+        .map((h) => ({ id: h.id, status: h.status, floor: h.helper?.floor ?? null, ref: h.result?.branch ? `${remote}/${h.result.branch}` : null, note: h.result?.note ?? null, stale: helpStale(h) }));
     },
-    /** Recupera una que nadie tomó: true si se pudo (si ya la tomaron, sigue la otra PC). */
-    async cancel(state, id) {
+    /**
+     * Recupera una que nadie tomó, o (`stale`) una que tomó una PC que dejó de dar señales: true si se pudo (si la
+     * otra PC la está haciendo, sigue ella).
+     */
+    async cancel(state, id, { stale = false } = {}) {
       try {
-        const h = cancel(projectRoot, id, { by: by(state) });
+        const h = cancel(projectRoot, id, { by: by(state), stale });
         return h?.status === "cancelled";
       } catch {
         return false;
@@ -122,6 +129,11 @@ export function helpDeps(projectRoot, deps = {}) {
     },
     async merged(state, id) {
       merged(projectRoot, id, { by: by(state) });
+    },
+    /** La sesión que ayuda avisa que sigue trabajando (lo llama el motor cada tanto: `helpHeartbeat`). */
+    async alive(state) {
+      if (!state.help?.id) return;
+      alive(projectRoot, state.help.id, { by: launchedBy(projectRoot, state.id) });
     },
   };
 }
@@ -193,12 +205,15 @@ export function helpTeam(projectRoot, h, config = helpConfig(projectRoot), { ins
  * tarea prestada que pueda hacer, la toma con el id de la sesión que la va a hacer. El panel lanza esa sesión.
  * @param {string} projectRoot
  * @param {{ by: { account?: string|null, floor: string }, run: string }} opts  `run`: el id de la sesión que la va a hacer (lo elige el panel)
- * @returns {{ launch: { run: string, team: string, help: object, order: string } }|{ needs: string, help: string }|{ idle: boolean }|null}
+ * @returns {{ launch: { run: string, team: string, help: object, order: string } }|{ needs: string, help: string }|{ idle: boolean }|null|Promise<object|null>}  (una promesa solo si tuvo que detener una sesión de ayuda que la dueña recuperó)
  */
 export function helpTick(projectRoot, { by, run }, deps = {}) {
   const config = helpConfig(projectRoot);
   const board = (deps.board ?? sharedBoard)(projectRoot);
   if (!board.shared || board.offline || !by?.floor) return null;
+  // (detener una sesión es esperar a que se corte: se hace antes y se sigue con el tablero de nuevo)
+  const stopping = deps.stopped ? [] : stopRecovered(projectRoot, board, by, deps);
+  if (stopping.length) return Promise.all(stopping).then(() => helpTick(projectRoot, { by, run }, { ...deps, stopped: true }));
   settleHelps(projectRoot, board, by, deps);
   const offer = deps.offer ?? offerHelp;
   const take = deps.take ?? takeHelp;
@@ -259,6 +274,47 @@ export function settleHelps(projectRoot, board, by, deps = {}) {
       /* se reintenta en la próxima lectura */
     }
   }
+}
+
+/**
+ * Las ayudas de esta PC que la dueña recuperó porque esta PC no daba señales: su sesión ya no sirve (lo hace la
+ * dueña), así que se detiene y queda anotada como cerrada (no se intenta entregar).
+ * @returns {Promise<void>[]}  las que se están deteniendo
+ */
+export function stopRecovered(projectRoot, board, by, deps = {}) {
+  const stopping = [];
+  const gone = (board.helps ?? []).filter((h) => h.status === "cancelled" && h.helper?.floor === by.floor && h.helper?.run);
+  for (const h of gone) {
+    const file = join(projectRoot, ".opensoma", "runs", h.helper.run, "state.json");
+    let state;
+    try {
+      state = JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      continue;
+    }
+    if (state.helpClosed || state.help?.id !== h.id) continue;
+    const mark = () => {
+      try {
+        const s = JSON.parse(readFileSync(file, "utf8"));
+        s.helpClosed = new Date().toISOString();
+        s.helpRecovered = true;
+        writeFileSync(file, JSON.stringify(s, null, 2));
+      } catch {
+        /* se reintenta en la próxima lectura */
+      }
+    };
+    if (["running", "waiting_approval"].includes(state.status)) {
+      // (si no se pudo detener, igual queda cerrada: no se vuelve a intentar en cada lectura)
+      stopping.push(
+        Promise.resolve()
+          .then(() => (deps.stop ?? stopRun)(projectRoot, state.id, { by: `${h.owner?.floor ?? "la otra oficina"}, que la recuperó` }))
+          .then(mark, mark),
+      );
+    } else {
+      mark();
+    }
+  }
+  return stopping;
 }
 
 /** Lo que el panel le pasa a la sesión que ayuda (`OPENSOMA_RUN_HELP`): lo que lee `cleanHelp` del motor. */

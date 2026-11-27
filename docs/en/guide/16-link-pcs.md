@@ -351,7 +351,9 @@ installs the other office's team from its pack) or **Manual** (you pick the team
 change its tools if you want). If it is missing something to help (the pack, for instance), it tells you right there.
 Below you see the **lent tasks**: from which item, from which office to which, and how they are going. Turning help
 on is the permission for that PC to push the help branches to the repository (never the main branch). If nobody takes
-a lent task, the owner office does it anyway: it never waits for help nobody took.
+a lent task, the owner office does it anyway: it never waits for help nobody took. And if the PC that took it stops
+giving signs of life (for instance, opensoma was closed there) and the owner has nothing else to do, after 20 minutes
+it takes it back and does it itself; the list shows it as «sin señales» (no sign of life).
 
 **The summary of everything, on one sheet.** In **Pisos → Cierre del proyecto** (Project wrap-up; while the project
 is under way it is called **Project summary so far**) you see, adding up every session on every PC: how long it

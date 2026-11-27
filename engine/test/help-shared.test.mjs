@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEngine } from "../src/run/engine.mjs";
-import { cancelHelp, claimSharedTask, createSharedTask, finishHelp, lendTask, sharedBoard, takeHelp } from "../src/board/shared.mjs";
+import { HELP_STALE_MS, aliveHelp, cancelHelp, claimSharedTask, createSharedTask, finishHelp, lendTask, sharedBoard, takeHelp } from "../src/board/shared.mjs";
 import { closeHelp, helpDeps, helpTick, setHelpConfig } from "../src/run/help.mjs";
 
 const TEAM = `
@@ -78,6 +78,10 @@ test("el tablero: prestar, tomar, terminar y juntar; quién puede cada cosa; lo 
     takeHelp(b, "A-1", { by: B, run: "20261124-bbbb" });
     assert.throws(() => takeHelp(b, "A-1", { by: { floor: "PC-C" } }), /ya la tomó PC-B/);
     assert.throws(() => cancelHelp(a, "A-1", { by: A }), /ya la tomó PC-B/, "tomada, sigue la otra PC");
+    assert.throws(() => cancelHelp(a, "A-1", { by: A, stale: true }), /ya la tomó PC-B/, "da señales: no se recupera");
+    assert.throws(() => aliveHelp(a, "A-1", { by: A }), /la está haciendo PC-B/);
+    aliveHelp(b, "A-1", { by: B });
+    assert.ok(sharedBoard(a).helps[0].helper.seen, "quien ayuda avisa que sigue");
     assert.throws(() => finishHelp(a, "A-1", { by: A, ok: true, branch: "feature/x" }), /la está haciendo PC-B/);
     finishHelp(b, "A-1", { by: B, ok: true, branch: "feature/20261124-bbbb", sha: "1234567", note: "listo", run: "20261124-bbbb", tokens: 5000 });
     const board = sharedBoard(a);
@@ -132,13 +136,34 @@ test("de punta a punta: la dueña presta, la otra PC baja la rama del ítem, hac
 
     // La dueña la ve volver: con la rama en el remoto, para juntarla
     const back = await deps.poll(owner, ["A-1"]);
-    assert.deepEqual(back, [{ id: "A-1", status: "done", floor: "PC-B", ref: "origin/feature/20261124-bbbb", note: back[0].note }]);
+    assert.deepEqual(back, [{ id: "A-1", status: "done", floor: "PC-B", ref: "origin/feature/20261124-bbbb", note: back[0].note, stale: false }]);
     git(a, "fetch", "-q", "origin");
     assert.equal(git(a, "show", "origin/feature/20261124-bbbb:tests.md"), "tests");
     assert.equal(git(a, "show", "origin/feature/20261124-bbbb:pantalla.md"), "pantalla", "partió de lo que ya tenía el ítem");
     await deps.merged(owner, "A-1");
     assert.equal(sharedBoard(a).helps[0].status, "merged");
   } finally {
+    cleanup();
+  }
+});
+
+test("una ayuda tomada por una PC que dejó de dar señales: la dueña la recupera, y la otra PC ya no la puede entregar", () => {
+  const { a, b, cleanup } = twoOffices();
+  const realNow = Date.now;
+  try {
+    createSharedTask(a, { title: "Turnos", by: A });
+    claimSharedTask(a, "P-1", { by: A, run: "20261124-aaaa" });
+    lendTask(a, { by: A, item: "P-1", run: "20261124-aaaa", task: "TASK-2", base: "feature/20261124-aaaa", sha: "abcdef1" });
+    takeHelp(b, "A-1", { by: B, run: "20261124-bbbb" });
+    // Pasan más de HELP_STALE_MS sin avisos
+    const later = realNow() + HELP_STALE_MS + 60_000;
+    Date.now = () => later;
+    const h = cancelHelp(a, "A-1", { by: A, stale: true });
+    assert.equal(h.status, "cancelled");
+    assert.match(h.result.note, /PC-B no daba señales/);
+    assert.throws(() => finishHelp(b, "A-1", { by: B, ok: true, branch: "feature/20261124-bbbb", sha: "1234567" }), /ya no está en curso/);
+  } finally {
+    Date.now = realNow;
     cleanup();
   }
 });

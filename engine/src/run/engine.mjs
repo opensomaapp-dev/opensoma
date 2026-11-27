@@ -367,6 +367,28 @@ export function createEngine(projectRootIn, deps = {}) {
   const help = deps.help ?? null;
   const HELP_EVERY_MS = deps.helpEveryMs ?? 60_000;
   const helpChecked = new Map();
+  const HELP_ALIVE_EVERY_MS = deps.helpAliveMs ?? 5 * 60_000;
+  /** Las sesiones que están esperando una respuesta de la persona (cuántas consultas abiertas). */
+  const askingPerson = new Map();
+
+  /**
+   * Una sesión que ayuda a otra oficina avisa cada tanto que sigue trabajando, así la dueña no la recupera. Mientras
+   * espera a la persona no avisa: en esta PC puede no haber nadie, y la dueña, si ya no tiene otra cosa, la hace ella.
+   * @returns {() => void}  para dejar de avisar
+   */
+  function helpHeartbeat(state) {
+    if (!state.help || !help?.alive) return () => {};
+    const beat = () => {
+      if (state.status !== "running" || (askingPerson.get(state.id) ?? 0) > 0) return;
+      Promise.resolve()
+        .then(() => help.alive(state))
+        .catch((err) => log(`! ayuda: no se pudo avisar que sigue: ${firstLine(err.message)}`));
+    };
+    beat();
+    const timer = setInterval(beat, HELP_ALIVE_EVERY_MS);
+    timer.unref?.();
+    return () => clearInterval(timer);
+  }
 
   /** ¿Se puede prestar esta tarea? Una común (sin integrar ramas ni rutas de un pedido), sin empezar y que ninguna otra espere. */
   function lendable(state, t) {
@@ -400,6 +422,7 @@ export function createEngine(projectRootIn, deps = {}) {
     for (const r of news) {
       const task = lent.find((t) => t.lent.id === r.id);
       if (!task) continue;
+      if (r.status === "doing") task.lent.stale = Boolean(r.stale);
       if (r.status === "doing" && !task.lent.floor) {
         task.lent.floor = r.floor ?? null;
         emit(state, { type: "help_taken", task: task.id, help: r.id, floor: r.floor ?? null });
@@ -435,17 +458,21 @@ export function createEngine(projectRootIn, deps = {}) {
       }
     }
     // 2. Con lugar y nada para empezar: lo prestado que nadie tomó lo hace esta sesión (nunca espera a una ayuda
-    // que nadie tomó)
+    // que nadie tomó). Y lo que tomó otra PC que dejó de dar señales (se cerró opensoma, su sesión espera a alguien
+    // que no está), también: nunca espera para siempre a una ayuda que no avanza.
     if (free > 0 && !waiting.length) {
-      for (const t of Object.values(state.tasks).filter((x) => x.lent && !x.lent.floor && !x.helped && x.status === "running")) {
+      for (const t of Object.values(state.tasks).filter((x) => x.lent && (!x.lent.floor || x.lent.stale) && !x.helped && x.status === "running")) {
+        const stale = Boolean(t.lent.floor);
         let got = false;
         try {
-          got = await help.cancel(state, t.lent.id);
+          got = await help.cancel(state, t.lent.id, { stale });
         } catch {
           got = false;
         }
         if (!got) continue;
-        emit(state, { type: "help_returned", task: t.id, help: t.lent.id, floor: null, reason: "nadie la tomó y esta sesión tiene lugar" });
+        const reason = stale ? `${t.lent.floor} no daba señales y esta sesión tiene lugar` : "nadie la tomó y esta sesión tiene lugar";
+        emit(state, { type: "help_returned", task: t.id, help: t.lent.id, floor: stale ? t.lent.floor : null, reason });
+        if (stale) note(t.id, `${t.lent.floor} la había tomado (${t.lent.id}) pero no daba señales: la hace esta sesión.`);
         delete t.lent;
         t.noLend = true;
         t.status = "pending";
@@ -1354,7 +1381,13 @@ ${got.answer}` }];
     // (`board/requests.mjs`). Se carga recién acá: ese módulo importa este.
     const { watchRequests } = await import("../board/requests.mjs");
     // (deja de esperar si la sesión se detuvo: acá mismo, o desde la pantalla, que lo anota en su estado)
-    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" || stoppedOnDisk(state), tick: watchRequests(projectRoot, state.id) });
+    askingPerson.set(state.id, (askingPerson.get(state.id) ?? 0) + 1);
+    let got;
+    try {
+      got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" || stoppedOnDisk(state), tick: watchRequests(projectRoot, state.id) });
+    } finally {
+      askingPerson.set(state.id, (askingPerson.get(state.id) ?? 1) - 1);
+    }
     if (!got) return null;
     markUsed(projectRoot, state.id, q.id);
     emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
@@ -3062,6 +3095,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     // Qué proceso trabaja la corrida: si muere, se sabe que está colgada y se puede retomar
     state.pid = process.pid;
     save(state);
+    const stopBeat = helpHeartbeat(state);
     try {
       return await advance(state);
     } catch (err) {
@@ -3069,6 +3103,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       for (const t of Object.values(state.tasks)) if (t.status === "running" && !t.lent) t.status = "pending";
       return stop(state, "failed", `Error interno del orquestador: ${firstLine(err.message)}
 Retomá la corrida (panel → Retomar) cuando esté resuelto.`);
+    } finally {
+      stopBeat();
     }
   }
 

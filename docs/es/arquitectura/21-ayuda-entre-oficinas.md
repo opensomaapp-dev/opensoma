@@ -76,6 +76,13 @@ resuelve como cualquier conflicto al integrar (la tarea le llega a su rol con lo
   y lo hace ella.
 - Si lo prestado **ya lo tomó** otra PC, espera (revisando cada minuto) mientras sigue con lo demás. Si la detienen,
   deja de esperar; al retomarla, lo prestado sigue prestado.
+- **Mientras la sesión de ayuda trabaja, avisa que sigue** cada 5 minutos (`helpHeartbeat` en el motor →
+  `helpAlive`, que anota `helper.seen`). Mientras espera una respuesta de la persona no avisa: en esa PC puede no haber
+  nadie. Si la PC que ayuda pasa **20 minutos sin dar señales** (`HELP_STALE_MS`: se cerró opensoma, se cortó la
+  conexión, su sesión espera a alguien que no está) y la dueña se queda sin otra cosa que hacer, **la dueña la
+  recupera** (`helpCancel` con `stale`) y la hace ella. Si la PC que ayudaba vuelve, ya no la puede entregar, y al leer
+  el backlog detiene su sesión de ayuda (`stopRecovered`). En **Pisos → Ayuda entre oficinas** una así se ve «sin
+  señales».
 - Si la sesión de ayuda **no arranca** (no baja la rama, el equipo no sirve), el ejecutor le devuelve la tarea a la
   dueña enseguida. Si se cortó sin avisar (se cerró opensoma), la PC que ayuda lo revisa al leer el backlog
   (`settleHelps`): terminada, la entrega; si falló o nunca arrancó (5 minutos sin estado), la devuelve. Una sesión de

@@ -77,6 +77,13 @@ solved like any merge conflict (the task reaches its role with the conflicts mar
   (`helpCancel`) and does it itself.
 - If what it lent **was already taken** by another PC, it waits (checking every minute) while it goes on with the rest.
   If it is stopped, it stops waiting; when resumed, what was lent stays lent.
+- **While the help session works, it reports that it is still going** every 5 minutes (`helpHeartbeat` in the engine →
+  `helpAlive`, which records `helper.seen`). While it waits for an answer from the person it does not report: there
+  may be nobody at that PC. If the helping PC goes **20 minutes without a sign of life** (`HELP_STALE_MS`: opensoma was
+  closed, the connection dropped, its session waits for someone who is not there) and the owner runs out of other
+  things to do, **the owner takes it back** (`helpCancel` with `stale`) and does it itself. If the helping PC comes
+  back, it can no longer deliver it, and when it reads the backlog it stops its help session (`stopRecovered`). In
+  **Pisos → Ayuda entre oficinas** such a task shows as «sin señales» (no sign of life).
 - If the help session **does not start** (it cannot fetch the branch, the team does not fit), the runner returns the
   task to the owner right away. If it was cut off without reporting (opensoma was closed), the helping PC checks it when
   it reads the backlog (`settleHelps`): done, it delivers it; failed or never started (5 minutes without state), it

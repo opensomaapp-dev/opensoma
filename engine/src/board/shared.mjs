@@ -61,6 +61,19 @@ import { OfflineError, sharedRef } from "./shared-ref.mjs";
 export { OfflineError };
 
 export const BOARD_REF = "refs/opensoma/tablero";
+/** Cada cuánto avisa que sigue una PC que ayuda, y desde cuándo sin aviso la dueña puede recuperar la tarea. */
+export const HELP_ALIVE_MS = 5 * 60_000;
+export const HELP_STALE_MS = 20 * 60_000;
+/** La última señal de quien ayuda (al tomarla o su último aviso). */
+export function helpSeen(h) {
+  const t = Date.parse(h?.helper?.seen ?? h?.helper?.at ?? "");
+  return Number.isFinite(t) ? t : null;
+}
+/** ¿La PC que ayuda dejó de dar señales? */
+export function helpStale(h, at = Date.now()) {
+  const seen = helpSeen(h);
+  return h?.status === "doing" && (seen === null || at - seen >= HELP_STALE_MS);
+}
 const FILE = "tablero.json";
 const STATUSES = ["todo", "doing", "done"];
 const TASK_ID = /^P-\d{1,6}$/;
@@ -518,7 +531,7 @@ function cleanHelps(v) {
       base: branch(h.base),
       sha: sha(h.sha),
       owner: { ...person(h.owner), run: RUN_ID.test(String(h.owner?.run ?? "")) ? String(h.owner.run) : null },
-      helper: h.helper && typeof h.helper === "object" ? { ...person(h.helper), run: RUN_ID.test(String(h.helper.run ?? "")) ? String(h.helper.run) : null, at: text(h.helper.at, 40) } : null,
+      helper: h.helper && typeof h.helper === "object" ? { ...person(h.helper), run: RUN_ID.test(String(h.helper.run ?? "")) ? String(h.helper.run) : null, at: text(h.helper.at, 40), ...(text(h.helper.seen, 40) ? { seen: text(h.helper.seen, 40) } : {}) } : null,
       status: HELP_STATUSES.includes(h.status) ? h.status : "open",
       // Lo que entregó: su rama en el remoto y su commit; o por qué no pudo
       result: h.result && typeof h.result === "object" ? { branch: branch(h.result.branch), sha: sha(h.result.sha), note: text(h.result.note, 2000) } : null,
@@ -1179,15 +1192,33 @@ const OPS = {
     return h;
   },
   /** La sesión dueña recupera una ayuda que nadie tomó (la hace ella). Si ya la tomaron, no se puede: sigue la otra PC. */
-  helpCancel(doc, { id, by = {} }) {
+  helpCancel(doc, { id, by = {}, stale = false }) {
     const me = person(by);
     const h = findHelp(doc, id);
     if (!sameFloor(h.owner, me)) throw new BoardError(`${id} es de ${whoText(h.owner)}`);
-    if (h.status === "doing") throw new BoardError(`${id} ya la tomó ${whoText(h.helper)}`);
+    if (h.status === "doing") {
+      // Tomada, pero la otra PC no da señales hace rato (se cerró opensoma, su sesión espera a alguien que no está, se
+      // cortó la conexión): la dueña, que ya no tiene otra cosa que hacer, la recupera. Si quien ayudaba vuelve, ya no
+      // la puede entregar (`helpFinish`: «ya no está en curso») y su sesión se detiene (`settleHelps`).
+      if (!stale || !helpStale(h)) throw new BoardError(`${id} ya la tomó ${whoText(h.helper)}`);
+      h.status = "cancelled";
+      h.result = { branch: null, sha: null, note: `${whoText(h.helper)} no daba señales: la recuperó ${whoText(h.owner)}` };
+      h.updatedAt = now();
+      return h;
+    }
     if (h.status === "open") {
       h.status = "cancelled";
       h.updatedAt = now();
     }
+    return h;
+  },
+  /** Quien ayuda avisa que sigue trabajando (así la dueña no la recupera). */
+  helpAlive(doc, { id, by = {} }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.helper, me)) throw new BoardError(`${id} la está haciendo ${whoText(h.helper)}`);
+    if (h.status !== "doing") throw new BoardError(`${id} ya no está en curso`);
+    h.helper = { ...h.helper, seen: now() };
     return h;
   },
   /** Quien lo pidió lo retira (ya no hace falta). */
@@ -1292,6 +1323,7 @@ const MESSAGE = {
   helpFinish: (a) => `${a.id} ${a.ok ? "terminada" : "no se pudo"}`,
   helpMerged: (a) => `${a.id} juntada`,
   helpCancel: (a) => `${a.id} recuperada`,
+  helpAlive: (a) => `${a.id} sigue en curso`,
   reopen: (a) => `se reabrió ${a.id}`,
   remove: (a) => `se quitó ${a.id}`,
   office: (a) => `tope de gasto de ${a.floor}`,
@@ -1690,8 +1722,12 @@ export function finishHelp(projectRoot, id, args = {}, hooks) {
 export function mergedHelp(projectRoot, id, { by = {} } = {}, hooks) {
   return change(projectRoot, "helpMerged", { id, by }, hooks);
 }
-export function cancelHelp(projectRoot, id, { by = {} } = {}, hooks) {
-  return change(projectRoot, "helpCancel", { id, by }, hooks);
+export function cancelHelp(projectRoot, id, { by = {}, stale = false } = {}, hooks) {
+  return change(projectRoot, "helpCancel", { id, by, stale }, hooks);
+}
+/** Quien ayuda avisa que sigue (cada `HELP_ALIVE_MS` mientras su sesión trabaja). */
+export function aliveHelp(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "helpAlive", { id, by }, hooks);
 }
 
 export function setProjectDeadline(projectRoot, date, { by = {} } = {}, hooks) {

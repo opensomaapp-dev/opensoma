@@ -98,6 +98,7 @@
   "terminada: la junta la dueña": "done: the owner merges it",
   "juntada": "merged",
   "no se pudo: la hace la dueña": "could not be done: the owner does it",
+  "sin señales: la recupera la dueña": "no sign of life: the owner takes it back",
   "la hizo la dueña": "the owner did it",
   "Ayuda entre oficinas": "Help between offices",
   "Cuando una oficina termina lo suyo y no tiene qué tomar del sprint, ayuda a las que siguen: la sesión de un ítem le presta tareas que todavía no empezó, la otra PC las hace y la dueña las junta y las revisa.": "When an office finishes its own work and has nothing to take from the sprint, it helps the ones still working: an item's session lends it tasks it has not started yet, the other PC does them and the owner merges and reviews them.",

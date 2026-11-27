@@ -22,8 +22,17 @@ import { SettingSwitch } from "./SettingSwitch";
  */
 const card = "rounded-container border border-line bg-panel";
 
+/** Lo mismo que `HELP_STALE_MS` del motor: sin avisos de quien ayuda desde hace tanto, la dueña la puede recuperar. */
+const HELP_STALE_MS = 20 * 60_000;
+function quietHelp(h: BoardHelp): boolean {
+  const seen = Date.parse(h.helper?.seen ?? h.helper?.at ?? "");
+  return h.status === "doing" && (!Number.isFinite(seen) || Date.now() - seen >= HELP_STALE_MS);
+}
+
 /** Cómo va cada tarea prestada (con texto fijo para cada estado: así se traduce). */
-function statusOf(status: BoardHelp["status"]): { label: string; cls: string } {
+function statusOf(status: BoardHelp["status"], quiet = false): { label: string; cls: string } {
+  // Tomada por una PC que dejó de avisar que sigue: la dueña la recupera cuando se queda sin otra cosa
+  if (status === "doing" && quiet) return { label: tr("sin señales: la recupera la dueña"), cls: "text-warn" };
   switch (status) {
     case "open":
       return { label: tr("esperando quién la tome"), cls: "text-ink-muted" };
@@ -183,7 +192,7 @@ export function Help() {
                 {tr("de {owner}", { owner: floorLabel(h.owner.floor) || tr("otra oficina") })}
                 {h.helper?.floor ? ` → ${floorLabel(h.helper.floor)}` : ""}
               </span>
-              <span className={cn("text-meta", statusOf(h.status).cls)}>{statusOf(h.status).label}</span>
+              <span className={cn("text-meta", statusOf(h.status, quietHelp(h)).cls)}>{statusOf(h.status, quietHelp(h)).label}</span>
             </li>
           ))}
         </ul>

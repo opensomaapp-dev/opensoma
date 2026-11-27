@@ -218,7 +218,7 @@ export type BoardHelp = {
   team: string | null;
   status: "open" | "doing" | "done" | "failed" | "merged" | "cancelled";
   owner: SharedPerson & { run: string | null };
-  helper: (SharedPerson & { run: string | null; at: string | null }) | null;
+  helper: (SharedPerson & { run: string | null; at: string | null; seen?: string | null }) | null;
   result: { branch: string | null; sha: string | null; note: string | null } | null;
   createdAt: string | null;
   updatedAt: string | null;

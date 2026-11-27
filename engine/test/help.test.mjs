@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEngine } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
-import { closeHelp, helpConfig, helpTeam, helpTick, isIdle, setHelpConfig, settleHelps } from "../src/run/help.mjs";
+import { closeHelp, helpConfig, helpTeam, helpTick, isIdle, setHelpConfig, settleHelps, stopRecovered } from "../src/run/help.mjs";
 
 const TEAM = `
 version: 1
@@ -172,6 +172,55 @@ test("lo prestado que nadie tomó lo hace la sesión cuando se queda sin otra co
   }
 });
 
+test("lo prestado que tomó una PC que dejó de dar señales lo recupera la sesión cuando se queda sin otra cosa", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    let lent = false;
+    const cancelled = [];
+    const events = [];
+    const help = {
+      async lend(state, candidates) {
+        if (lent) return [];
+        lent = true;
+        return [{ task: candidates[0].id, id: "A-8" }];
+      },
+      // La tomó PC-B y no avisa más (se cerró opensoma, su sesión espera a alguien que no está)
+      async poll(state, ids) {
+        return ids.map((id) => ({ id, status: "doing", floor: "PC-B", stale: true }));
+      },
+      async cancel(state, id, opts) {
+        cancelled.push([id, opts?.stale]);
+        return true;
+      },
+      async merged() {},
+    };
+    const engine = createEngine(root, {
+      availableTools: () => ({ "claude-code": "x" }),
+      help,
+      helpEveryMs: 20,
+      onEvent: (_s, e) => events.push(e),
+      runStep: async (step) => {
+        if (step.roleId === "coordinadora") {
+          const b = createBoard(root);
+          for (const t of ["Uno", "Dos"]) b.createTask({ title: t, description: t, labels: [`run:${runIdOf(step)}`, "role:redactora"] });
+          return reply("RESULTADO: ok");
+        }
+        if (step.roleId === "redactora") writeFileSync(join(step.cwd, `${step.prompt.match(/TASK-\d+/)[0]}.md`), "x\n");
+        return reply("RESULTADO: ok");
+      },
+    });
+    const state = await engine.start("Dos escritos", { id: "h3", projectTask: { id: "P-5", title: "Escritos", by: { floor: "PC-A" } } });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(cancelled, [["A-8", true]]);
+    assert.ok(Object.values(state.tasks).every((t) => t.status === "done" && !t.helped && !t.lent));
+    const back = events.find((e) => e.type === "help_returned");
+    assert.equal(back?.floor, "PC-B");
+    assert.match(back.reason, /no daba señales/);
+  } finally {
+    cleanup();
+  }
+});
+
 test("una sesión que no es de un ítem (o sin la ayuda conectada) no presta nada", { timeout: 120000 }, async () => {
   const { root, cleanup } = setup();
   try {
@@ -209,8 +258,11 @@ test("la PC que ayuda hace solo la tarea prestada, partiendo de la rama del íte
     const sha = git(root, "rev-parse", "HEAD");
     git(root, "checkout", "-q", "main");
     const roles = [];
+    const alive = [];
     const engine = createEngine(root, {
       availableTools: () => ({ "claude-code": "x" }),
+      // Mientras trabaja, avisa que sigue (así la dueña no la recupera)
+      help: { alive: async (s) => alive.push(s.help.id) },
       runStep: async (step) => {
         roles.push(step.roleId);
         if (step.roleId === "redactora") {
@@ -226,6 +278,7 @@ test("la PC que ayuda hace solo la tarea prestada, partiendo de la rama del íte
     assert.equal(state.status, "done", state.reason);
     assert.deepEqual(roles, ["redactora", "revisora"], "no planifica: hace la tarea y la revisa su equipo");
     assert.equal(state.help.id, "A-2");
+    assert.ok(alive.length >= 1 && alive.every((id) => id === "A-2"), "avisa que sigue");
     assert.equal(git(root, "show", `${state.branch}:tests.md`), "tests");
     // Al terminar: sube la rama y le avisa al tablero, una sola vez
     const finished = [];
@@ -310,6 +363,35 @@ test("una ayuda que esta PC tomó y nunca arrancó vuelve a la dueña (no la esp
     const finished = [];
     settleHelps(root, { helps }, { floor: "PC-B" }, { finish: (_r, id, a) => finished.push([id, a.ok, a.note]) });
     assert.deepEqual(finished, [["A-1", false, "la sesión de ayuda no arrancó: No se pudo bajar la rama feature/x de la otra oficina"]], "la recién tomada todavía puede arrancar; la de otra PC no es de esta");
+  } finally {
+    cleanup();
+  }
+});
+
+test("una ayuda que la dueña recuperó: la sesión de esta PC se detiene y no se intenta entregar", async () => {
+  const { root, cleanup } = setup();
+  try {
+    const write = (id, status, helpId) => {
+      const dir = join(root, ".opensoma", "runs", id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "state.json"), JSON.stringify({ id, status, help: { id: helpId } }));
+    };
+    write("20261124-ffff", "running", "A-4");
+    write("20261124-gggg", "blocked", "A-5");
+    const helps = [
+      { id: "A-4", status: "cancelled", owner: { floor: "PC-A" }, helper: { floor: "PC-B", run: "20261124-ffff" } },
+      { id: "A-5", status: "cancelled", owner: { floor: "PC-A" }, helper: { floor: "PC-B", run: "20261124-gggg" } },
+      { id: "A-6", status: "cancelled", owner: { floor: "PC-A" }, helper: { floor: "PC-C", run: "20261124-hhhh" } },
+    ];
+    const stopped = [];
+    const stopping = stopRecovered(root, { helps }, { floor: "PC-B" }, { stop: async (_r, id) => stopped.push(id) });
+    await Promise.all(stopping);
+    assert.deepEqual(stopped, ["20261124-ffff"], "solo se detiene la que sigue trabajando");
+    for (const id of ["20261124-ffff", "20261124-gggg"]) {
+      const s = JSON.parse(readFileSync(join(root, ".opensoma", "runs", id, "state.json"), "utf8"));
+      assert.ok(s.helpClosed && s.helpRecovered, id);
+    }
+    assert.deepEqual(stopRecovered(root, { helps }, { floor: "PC-B" }, { stop: () => assert.fail("una vez") }), []);
   } finally {
     cleanup();
   }
