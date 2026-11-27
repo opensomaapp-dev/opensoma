@@ -1034,6 +1034,23 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
         </span>
       );
       break;
+    case "task_waiting":
+      icon = <PauseCircle size={13} />;
+      body = (
+        <span className="text-ink">
+          {e.task} · {e.title}: {tr("{role} espera a {tasks}, que hace lo que le falta. Sigue cuando termine.", { role: e.role, tasks: e.waitFor.join(", ") })}
+        </span>
+      );
+      break;
+    case "task_resumed":
+      icon = <Play size={13} />;
+      body = (
+        <span className="text-ink">
+          {e.task} · {e.title}: {tr("{tasks} terminó y {role} sigue con su trabajo ya junto.", { tasks: e.waited.join(", "), role: e.role })}
+          {e.conflicts.length ? <span className="block text-warn">{tr("Con conflictos para resolver en {files}", { files: e.conflicts.join(", ") })}</span> : null}
+        </span>
+      );
+      break;
     case "task":
       icon = <CircleDot size={13} />;
       body = (

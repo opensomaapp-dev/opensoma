@@ -199,6 +199,7 @@ test("cada rol de entrega tiene su tarea en el tablero: hecha si publica, bloque
       const engine = createEngine(root, {
         runStep: async (step) => {
           const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
+          if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
           prompts[step.roleId] = step.prompt;
           if (step.roleId === "tech-lead") createBoard(root).createTask({ title: "Alta", description: "x", labels: [`run:${runId}`, "role:dev"] });
           const text = step.roleId === "pr-publisher" ? (blocked ? "Sin permisos para hacer push.\nRESULTADO: bloqueado" : "ENTREGABLE: https://x/pull/1\nRESULTADO: ok") : "RESULTADO: ok";

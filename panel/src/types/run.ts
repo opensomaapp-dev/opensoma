@@ -213,6 +213,10 @@ export type RunEvent =
       cut?: boolean;
     })
   | (Base & { type: "task"; task: string; title: string; status: TaskStatus; reason?: string })
+  /** La tarea espera a otra de la sesión (lo que le falta lo hace esa): se pausa sin preguntarle nada a la persona. */
+  | (Base & { type: "task_waiting"; task: string; title: string; role: string; waitFor: string[] })
+  /** Volvió de esperar: la otra terminó y su trabajo ya está junto en la carpeta de la tarea. */
+  | (Base & { type: "task_resumed"; task: string; title: string; role: string; waited: string[]; conflicts: string[] })
   | (Base & { type: "handoff"; task: string | null; from: string; to: string; when: string; attempt: number; text: string })
   /** Pedido de la persona: la IA por defecto decide qué roles intervienen (route null = recorrido completo). */
   | (Base & { type: "dispatch_started"; task: string })

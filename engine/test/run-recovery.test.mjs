@@ -153,6 +153,7 @@ test("tarea trabada: la corrida frena antes del cierre, y al retomar termina tod
     let fixed = false;
     const closed = [];
     const fakeRunStep = async (step) => {
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 };
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       const taskId = step.prompt.match(/## Tu tarea: (TASK-\d+)/)?.[1];
       let text = "RESULTADO: ok";
@@ -196,6 +197,7 @@ test("una corrida vieja que terminó 'done' con tareas pendientes se puede retom
     let block = true;
     const closed = [];
     const fakeRunStep = async (step) => {
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 };
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       const taskId = step.prompt.match(/## Tu tarea: (TASK-\d+)/)?.[1];
       let text = "RESULTADO: ok";

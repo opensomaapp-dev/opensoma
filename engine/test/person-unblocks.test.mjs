@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEngine, loadRun, stopRun } from "../src/run/engine.mjs";
@@ -122,13 +122,14 @@ test("ninguna herramienta pudo hacer el paso (sin sesión iniciada): se le pide 
   }
 });
 
-test("muchas consultas entre agentes sin avanzar: decide la persona y el paso sigue (antes se frenaba la sesión)", { timeout: 120000 }, async () => {
+test("muchas consultas entre agentes sin avanzar: decide quien coordina y, si dice que es de la persona, le pregunta y el paso sigue", { timeout: 120000 }, async () => {
   const { root, cleanup } = setup();
   const p = person(root, "u3", () => "Usá la plantilla 3");
   try {
     const engine = createEngine(root, {
       availableTools: () => ({ "claude-code": "x" }),
       runStep: async (step) => {
+        if (step.roleId === "coordinadora" && /^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return reply("La plantilla la elige el estudio: no está en ningún lado.\nDECISION: persona\nRESULTADO: ok");
         if (step.roleId === "coordinadora") {
           createBoard(root).createTask({ title: "Escrito", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"] });
           return reply("RESULTADO: ok");
@@ -148,6 +149,7 @@ test("muchas consultas entre agentes sin avanzar: decide la persona y el paso si
     assert.equal(state.status, "done", state.reason);
     assert.equal(p.asked.length, 1);
     assert.match(p.asked[0], /redactora hizo 4 consultas y todavía no puede avanzar[\s\S]*¿Qué plantilla uso\?/);
+    assert.match(p.asked[0], /La plantilla la elige el estudio/, "le llega lo que dijo quien coordina");
   } finally {
     p.stop();
     cleanup();
@@ -167,6 +169,81 @@ test("si la persona detiene la sesión mientras le preguntan, la sesión deja de
     assert.notEqual(state.status, "running");
     assert.equal(loadRun(root, "u4").status, "stopped");
   } finally {
+    cleanup();
+  }
+});
+
+test("un agente se traba por algo del equipo: decide quien coordina y el paso sigue sin preguntarle a la persona", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  const p = person(root, "u5", () => "no debería preguntarme");
+  try {
+    const engine = createEngine(root, {
+      availableTools: () => ({ "claude-code": "x" }),
+      runStep: async (step) => {
+        if (step.roleId === "coordinadora" && /^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) {
+          assert.match(step.prompt, /No sé qué formato de fecha usar/, "ve lo que frenó al agente");
+          return reply("Es una decisión técnica.\nDECISION: seguir\nUsá fechas ISO 8601 (AAAA-MM-DD).\nRESULTADO: ok");
+        }
+        if (step.roleId === "coordinadora") {
+          createBoard(root).createTask({ title: "Escrito", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"] });
+          return reply("RESULTADO: ok");
+        }
+        if (step.roleId === "redactora") {
+          if (!/ISO 8601/.test(step.prompt)) return reply("No sé qué formato de fecha usar.\nRESULTADO: bloqueado");
+          writeFileSync(join(step.cwd, "escrito.md"), "Escrito 2026-11-27\n");
+        }
+        return reply("RESULTADO: ok");
+      },
+    });
+    const state = await engine.start("Preparar el escrito", { id: "u5" });
+    assert.equal(state.status, "done", state.reason);
+    assert.equal(p.asked.length, 0, "a la persona no le llegó nada");
+  } finally {
+    p.stop();
+    cleanup();
+  }
+});
+
+test("lo que le falta lo hace otra tarea de la sesión: espera a que termine, se junta su trabajo y sigue (la persona no se entera)", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  const p = person(root, "u6", () => "no debería preguntarme");
+  try {
+    const seen = [];
+    const engine = createEngine(root, {
+      availableTools: () => ({ "claude-code": "x" }),
+      runStep: async (step) => {
+        if (step.roleId === "coordinadora") {
+          const b = createBoard(root);
+          b.createTask({ title: "Medir los reintentos", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"] });
+          b.createTask({ title: "Hacer los reintentos", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"] });
+          return reply("RESULTADO: ok");
+        }
+        if (step.roleId === "redactora") {
+          const mine = step.prompt.split("## Las otras tareas")[0];
+          if (/Medir los reintentos/.test(mine)) {
+            const other = step.prompt.match(/^- (\S+) — Hacer los reintentos/m)?.[1];
+            const resumed = /Ya terminó y junté su trabajo/.test(step.prompt);
+            seen.push({ resumed, hasFile: existsSync(join(step.cwd, "reintentos.md")) });
+            if (!resumed) return reply(`Dejé lo que se puede; los reintentos los hace otra tarea.\nESPERA: ${other}\nRESULTADO: espera`);
+            writeFileSync(join(step.cwd, "medicion.md"), "Medición\n");
+            return reply("RESULTADO: ok");
+          }
+          writeFileSync(join(step.cwd, "reintentos.md"), "Reintentos\n");
+        }
+        return reply("RESULTADO: ok");
+      },
+    });
+    const state = await engine.start("Reintentos y su medición", { id: "u6" });
+    assert.equal(state.status, "done", state.reason);
+    assert.equal(p.asked.length, 0, "a la persona no le llegó nada");
+    assert.equal(seen.length, 2, "se pausó una vez y se retomó");
+    assert.equal(seen[1].resumed, true, "al retomar sabe que la otra terminó");
+    assert.equal(seen[1].hasFile, true, "y tiene su trabajo en la carpeta");
+    const events = readFileSync(join(root, ".opensoma", "runs", "u6", "events.jsonl"), "utf8");
+    assert.match(events, /"type":"task_waiting"/);
+    assert.match(events, /"type":"task_resumed"/);
+  } finally {
+    p.stop();
     cleanup();
   }
 });

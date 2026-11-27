@@ -12,6 +12,11 @@ import { extractSymbols } from "../map/index.mjs";
 export const RESULT_OK = "ok";
 export const RESULT_BLOCKED = "bloqueado";
 export const RESULT_QUESTION = "pregunta";
+/**
+ * Lo que le falta lo está haciendo otra tarea de la misma sesión: la tarea se pausa, se retoma cuando esa termina y
+ * su trabajo se junta en la carpeta. Es un tema interno del equipo: nunca se le pregunta a la persona.
+ */
+export const RESULT_WAIT = "espera";
 /** Quien arma las tareas revisó y todo lo pedido ya está hecho: la sesión termina sin trabajo (no es una falla). */
 export const RESULT_NOTHING = "nada_pendiente";
 
@@ -26,8 +31,14 @@ export function parseResult(text, outcomes = []) {
   const matches = [...String(text).matchAll(/RESULTADO:\s*\**\s*([a-z_]+)/gi)];
   if (!matches.length) return null;
   const token = matches[matches.length - 1][1].toLowerCase();
-  const known = [...new Set([...outcomes, RESULT_OK, RESULT_BLOCKED, RESULT_QUESTION])].sort((a, b) => b.length - a.length);
+  const known = [...new Set([...outcomes, RESULT_OK, RESULT_BLOCKED, RESULT_QUESTION, RESULT_WAIT])].sort((a, b) => b.length - a.length);
   return known.find((o) => token === o) ?? known.find((o) => token.startsWith(o)) ?? token;
+}
+
+/** A qué tareas espera: las líneas `ESPERA: TASK-3, TASK-5` (ids en mayúsculas, sin repetir). */
+export function parseWait(text) {
+  const lines = [...String(text).matchAll(/^\s*\**\s*ESPERA:\**\s*(.+)$/gim)].map((m) => m[1]);
+  return [...new Set(lines.flatMap((l) => l.toUpperCase().match(/[A-Z][A-Z0-9]*-\d+/g) ?? []))];
 }
 
 /** Pregunta a otro rol: línea `PARA: <rol>` + el texto de la pregunta (lo que no son marcas). */
@@ -56,7 +67,12 @@ const NO_TRACE = [
   "",
 ];
 
-function closing(outcomes, askable = []) {
+/**
+ * @param {string[]} outcomes
+ * @param {Array<string|{id: string, description?: string}>} [askable]
+ * @param {{ waitable?: boolean }} [opts]  waitable: el paso es de una tarea y hay otras en la sesión (puede esperarlas)
+ */
+function closing(outcomes, askable = [], { waitable = false } = {}) {
   const all = [RESULT_OK, ...outcomes.filter((o) => o !== RESULT_OK)];
   const lines = [
     ...NO_TRACE,
@@ -85,8 +101,19 @@ function closing(outcomes, askable = []) {
     }
   }
   const person = askable.some((r) => (typeof r === "string" ? r : r.id) === "persona");
+  if (waitable) {
+    lines.push(
+      `- \`RESULTADO: ${RESULT_WAIT}\` — lo que te falta lo está haciendo **otra tarea de esta sesión** que todavía no terminó (mirá «Las otras tareas de esta sesión»). ` +
+        "Dejá hecho lo que ya se puede, escribí una línea `ESPERA: <TASK-…>` con la tarea que necesitás y después la línea de resultado. " +
+        "opensoma pausa tu tarea, la retoma cuando esa termine y junta su trabajo en tu carpeta. Es un tema del equipo: no se lo preguntes a la persona.",
+    );
+  }
   lines.push(
-    `- \`RESULTADO: ${RESULT_BLOCKED}\` — no podés avanzar por algo que nadie del equipo puede resolver: instalar un programa, un permiso sobre una carpeta, iniciar sesión en algo, un dato o una decisión. opensoma se lo pregunta a la persona y te devuelve su respuesta: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés).` +
+    `- \`RESULTADO: ${RESULT_BLOCKED}\` — **solo** para lo que ningún agente puede hacer desde esta PC: instalar un programa o un servicio que no está (Docker, una base de datos), ` +
+      "darle permisos a una carpeta, iniciar sesión en una cuenta, una clave o credencial, o un dato o una decisión del negocio que no está escrito en ningún lado. " +
+      "**Lo demás lo resuelve el equipo:** una decisión técnica la tomás vos (o la consultás con quien sepa)" +
+      (waitable ? `, y lo que hace otra tarea se espera (\`${RESULT_WAIT}\`)` : "") +
+      ". Si te bloqueás, opensoma primero se lo pasa a quien coordina el equipo, y solo si de verdad hace falta se lo pide a la persona: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés)." +
       (person ? " Si la persona lo puede resolver con una respuesta, preguntale a `persona` en vez de bloquearte." : ""),
   );
   return lines.join("\n");
@@ -654,8 +681,31 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
       "",
     );
   }
-  lines.push(...feedbackBlock(feedback), closing(outcomes, askable));
+  const others = otherTasksBlock(run, task);
+  lines.push(...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
   return lines.join("\n");
+}
+
+const TASK_STATE = { done: "terminada", running: "en curso", pending: "sin empezar", blocked: "frenada" };
+
+/**
+ * Las otras tareas de la sesión, con su estado: para saber si lo que le falta lo está haciendo otra (y esperarla en
+ * vez de preguntarle a la persona). En wa-banking-channel, el dev de la observabilidad (TASK-4) necesitaba los
+ * reintentos y la DLQ que hacía TASK-3 al mismo tiempo, no lo sabía, y le preguntó a la persona si podía «integrar la
+ * implementación aprobada».
+ */
+function otherTasksBlock(run, task) {
+  const others = Object.entries(run.tasks ?? {}).filter(([id]) => id !== task.id);
+  if (!others.length) return [];
+  return [
+    "## Las otras tareas de esta sesión",
+    "",
+    "Las hace el equipo en paralelo o después de la tuya. Si lo que te falta lo hace una que no terminó, esperala (ver el cierre); si ya terminó, su trabajo ya está integrado en la rama de la sesión.",
+    "",
+    ...others.slice(0, 40).map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""})`),
+    ...(others.length > 40 ? [`- … y ${others.length - 40} más`] : []),
+    "",
+  ];
 }
 
 /**
@@ -797,6 +847,67 @@ export function arbitrationPrompt({ run, arbiter, task, taskText, reviewer, owne
     `- Escribí una lista corta y concreta de lo que ${owner} tiene que hacer para cerrar la tarea (puede ser "nada más").`,
     "- No modifiques archivos ni tareas: solo decidí.",
     "- Terminá con `RESULTADO: ok`.",
+  ].join("\n");
+}
+
+/** Lo que decide quien coordina cuando un agente se traba: `DECISION: seguir | esperar <TASK-…> | persona`. */
+export function parseTriage(text) {
+  const line = String(text).match(/^\s*\**\s*DECISI[OÓ]N:\**\s*(.+)$/im)?.[1]?.trim() ?? "";
+  const kind = /^esperar/i.test(line) ? "wait" : /^persona/i.test(line) ? "person" : /^seguir/i.test(line) ? "continue" : null;
+  const detail = String(text)
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*\**\s*(DECISI[OÓ]N|RESULTADO):/i.test(l))
+    .join("\n")
+    .trim();
+  return { kind, wait: kind === "wait" ? [...new Set(line.toUpperCase().match(/[A-Z][A-Z0-9]*-\d+/g) ?? [])] : [], detail };
+}
+
+/**
+ * **Antes de molestar a la persona, decide el equipo.** Un agente se trabó (se bloqueó, o consultó varias veces y no
+ * avanza): quien coordina el equipo mira qué le falta y decide si es algo del equipo (lo resuelve él: una decisión
+ * técnica, esperar a otra tarea) o algo que solo puede hacer la persona (instalar un programa, un permiso, iniciar
+ * sesión, una clave, un dato del negocio). Solo en ese caso llega a la persona, con el pedido ya claro.
+ */
+export function triagePrompt({ run, lead, role, task, taskText, blocker, cwd }) {
+  const tasks = Object.entries(run.tasks ?? {});
+  return [
+    `# Sesión ${run.id} — ${role.id} se trabó${task ? ` en ${task.id}` : ""}`,
+    "",
+    ...toolHint(lead),
+    `Coordinás el equipo. ${role.id} no puede avanzar y, antes de molestar a la persona, decidís vos cómo sigue. ` +
+      "El equipo es autónomo: a la persona solo le llega lo que **ningún agente puede hacer desde esta PC**.",
+    "",
+    ...(task
+      ? ["## La tarea", "", "```", String(taskText ?? task.title ?? "").trim(), "```", ""]
+      : []),
+    ...specBlock(run.spec, lead, run),
+    ...workdir(cwd, "solo lectura"),
+    "",
+    `## Lo que dice ${role.id}`,
+    "",
+    clip(String(blocker ?? ""), 6000),
+    "",
+    ...(tasks.length
+      ? [
+          "## Las tareas de esta sesión",
+          "",
+          ...tasks.slice(0, 40).map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""})`),
+          "",
+        ]
+      : []),
+    "## Qué tenés que decidir",
+    "",
+    "Elegí una sola y escribila en una línea `DECISION: …`:",
+    "",
+    `- \`DECISION: esperar <TASK-…>\` — lo que le falta lo hace otra tarea de esta sesión que no terminó${task ? "" : " (solo si es una tarea)"}. ` +
+      "Se pausa la suya y se retoma con ese trabajo ya junto.",
+    `- \`DECISION: seguir\` — es algo que el equipo resuelve: una decisión técnica (la tomás vos), un dato que está en la especificación o en el proyecto, ` +
+      `o hacer ahora lo que se puede y dejar lo demás anotado como pendiente. Debajo escribí **qué tiene que hacer ${role.id}**, concreto.`,
+    "- `DECISION: persona` — **solo** si nadie del equipo lo puede hacer: instalar un programa o un servicio que no está (por ejemplo Docker), un permiso sobre una carpeta, " +
+      "iniciar sesión en una cuenta, una clave o credencial, o un dato o decisión del negocio que no está escrito en ningún lado. Debajo escribí, para la persona y en " +
+      "palabras simples, **qué tiene que hacer** (con el programa, la carpeta o el dato exactos).",
+    "",
+    "No modifiques archivos ni tareas: solo decidí. Terminá con `RESULTADO: ok`.",
   ].join("\n");
 }
 

@@ -40,6 +40,10 @@ import {
   finalFixPrompt,
   RESULT_OK,
   RESULT_QUESTION,
+  RESULT_WAIT,
+  parseTriage,
+  parseWait,
+  triagePrompt,
   answerPrompt,
   closePrompt,
   publishPrompt,
@@ -78,6 +82,8 @@ import {
  */
 const STEP_MINUTES = { task: 30, other: 15 };
 const MAX_QUESTIONS_PER_STEP = 3;
+// Cuántas veces decide quien coordina por el mismo trabado (agente y tarea) antes de pasárselo a la persona
+const MAX_TRIAGES = 3;
 
 export function runsDir(projectRoot) {
   return join(projectRoot, ".opensoma", "runs");
@@ -1149,6 +1155,8 @@ export function createEngine(projectRootIn, deps = {}) {
     let extra = [];
     // Consultas a otros roles desde la última vez que intervino la persona (el tope es por tramo, no por paso)
     let asked = 0;
+    // Pedidos de esperar algo que no se puede esperar (una tarea que no existe, un paso que no es de una tarea)
+    let badWaits = 0;
     // Lo que contestó la persona cuando los agentes no podían seguir: vuelve al paso como indicación
     const help = (got) => ({ from: "persona (lo que resolviste)", text: `Lo que te frenaba:\n${got.question}\n\nLo que respondió la persona:\n${got.answer}` });
     for (let q = 0; ; q++) {
@@ -1178,20 +1186,36 @@ export function createEngine(projectRootIn, deps = {}) {
         extra = [...extra, help(got)];
         continue;
       }
-      // Se dio por bloqueado (después de que otra herramienta del rol también lo intentara): falta algo que los
-      // agentes no pueden hacer —instalar un programa, darle permisos a una carpeta, un dato, una decisión—. Se le
-      // pide a la persona y el paso sigue con su respuesta.
-      if (res.result === RESULT_BLOCKED) {
+      // **Espera a otra tarea de la sesión** (lo que le falta lo está haciendo otra): es interno del equipo, nunca se le
+      // pregunta a la persona. La tarea se pausa y se retoma con ese trabajo ya junto en su carpeta.
+      if (res.result === RESULT_WAIT || (res.result === RESULT_BLOCKED && parseWait(res.text).length)) {
+        const w = waitTargets(state, taskId, parseWait(res.text));
+        if (w.wait.length) return { ...res, result: RESULT_WAIT, waitFor: w.wait };
+        extra = [...extra, { from: "opensoma", text: w.note }];
+        // (si insiste en esperar algo que no se puede esperar, lo decide quien coordina, como un bloqueo)
+        if (res.result === RESULT_WAIT && ++badWaits < 3) continue;
+      }
+      // Se dio por bloqueado (después de que otra herramienta del rol también lo intentara). **Antes de la persona,
+      // decide el equipo**: quien coordina mira qué falta; si lo resuelve el equipo (una decisión técnica, esperar a
+      // otra tarea) el paso sigue sin molestar a nadie. Solo lo que ningún agente puede hacer (instalar un programa, un
+      // permiso, iniciar sesión, una clave, un dato del negocio) llega a la persona, con el pedido ya claro.
+      if (res.result === RESULT_BLOCKED || res.result === RESULT_WAIT) {
+        const t = await teamTriage(state, team, plan, { role, taskId, cwd, blocker: cleanText(res.text).slice(-6000) });
+        if (t?.kind === "wait") return { ...res, result: RESULT_WAIT, waitFor: t.wait };
+        if (t?.kind === "continue") {
+          extra = [...extra, t.help];
+          continue;
+        }
         const got = await personUnblocks(state, team, {
           role,
           taskId,
           label,
           why: `${role.id} no puede seguir solo: necesita que lo resuelvas vos.`,
           detail:
-            `${tail(res.text)}\n\nSi hace falta instalar algo, darle permisos a una carpeta o decidir algo, hacelo y respondé acá qué ` +
-            "hiciste (o la respuesta que necesita). El paso se vuelve a hacer con tu respuesta.",
+            `${t?.detail ? `${t.detail}\n\nLo que dijo ${role.id}:\n${tail(res.text)}` : tail(res.text)}\n\nSi hace falta instalar algo, darle permisos a una carpeta o ` +
+            "decidir algo, hacelo y respondé acá qué hiciste (o la respuesta que necesita). El paso se vuelve a hacer con tu respuesta.",
         });
-        if (!got) return res;
+        if (!got) return { ...res, result: RESULT_BLOCKED };
         extra = [...extra, help(got)];
         continue;
       }
@@ -1205,14 +1229,22 @@ export function createEngine(projectRootIn, deps = {}) {
         emit(state, { type: "question_to_return", from: role.id, to, task: taskId });
         return { ...res, result: RETURN_TO_OWNER, text: question };
       }
-      // Muchas consultas y todavía no avanza: antes se frenaba la sesión; ahora decide la persona y el paso sigue
+      // Muchas consultas y todavía no avanza: primero decide quien coordina el equipo (casi siempre es algo del equipo:
+      // una decisión técnica, esperar a otra tarea); solo si hace falta alguien de afuera, la persona
       if (asked >= MAX_QUESTIONS_PER_STEP) {
+        const t = await teamTriage(state, team, plan, { role, taskId, cwd, blocker: `${role.id} hizo ${asked + 1} consultas y todavía no puede avanzar. La última:\n\n${question}` });
+        if (t?.kind === "wait") return { ...res, result: RESULT_WAIT, waitFor: t.wait };
+        if (t?.kind === "continue") {
+          extra = [...extra, t.help];
+          asked = 0;
+          continue;
+        }
         const got = await personUnblocks(state, team, {
           role,
           taskId,
           label,
           why: `${role.id} hizo ${asked + 1} consultas y todavía no puede avanzar. Esta es la última:`,
-          detail: `${question}\n\nRespondé vos (o decidí cómo sigue): el paso se vuelve a hacer con tu respuesta.`,
+          detail: `${t?.detail ? `${t.detail}\n\nLa consulta de ${role.id}:\n${question}` : question}\n\nRespondé vos (o decidí cómo sigue): el paso se vuelve a hacer con tu respuesta.`,
         });
         if (!got) return { ...res, result: RESULT_BLOCKED, text: `Hizo ${asked + 1} consultas sin poder avanzar.\n\n${res.text}` };
         extra = [...extra, help(got)];
@@ -2100,7 +2132,67 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         emit(state, { type: "task_deps_ignored", task: id, deps: ignored, reason: "no son tareas de esta etapa" });
       }
     }
+    // Las que un agente pidió esperar mientras trabajaba (ver pauseTask): no están en el tablero, pero se esperan igual
+    for (const task of Object.values(state.tasks)) {
+      if (task.status !== "pending" || !task.waitsOn?.length) continue;
+      const waiting = task.waitsOn.filter((d) => state.tasks[d] && state.tasks[d].status !== "done");
+      if (!waiting.length) continue;
+      task.waitingFor = [...new Set([...(task.waitingFor ?? []), ...waiting])];
+      task.boardReady = false;
+    }
     save(state);
+  }
+
+  function resumeAfterWait(state, plan, task) {
+    task.syncPending = false;
+    const roleId = task.resumeAt ?? task.role ?? plan.taskRole;
+    const owner = task.role ?? plan.taskRole;
+    const waited = task.waitsOn ?? [];
+    const pending = waited.filter((id) => state.tasks[id] && state.tasks[id].status !== "done");
+    const sync = syncTask(state, task);
+    const parts = [
+      pending.length
+        ? `Pausé tu tarea esperando a ${waited.join(", ")}, pero ${pending.join(", ")} no pudo terminar. Seguí con lo que hay: hacé lo que se puede y dejá lo demás anotado como pendiente (no se lo preguntes a la persona).`
+        : `Pausé tu tarea hasta que terminara ${waited.join(", ")}. Ya terminó y junté su trabajo en tu carpeta.`,
+    ];
+    if (!sync.ok) parts.push(`No pude juntar lo integrado en tu carpeta (${firstLine(sync.detail)}): seguí con lo que hay.`);
+    else if (sync.files.length) {
+      if (roleId === owner) task.mergeConflict = sync.files;
+      parts.push(`Quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n${sync.files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna.`);
+    }
+    if (task.pausedNote) parts.push(`Lo que habías dicho al pausar:\n\n${task.pausedNote}`);
+    parts.push("Seguí desde donde la dejaste.");
+    task.feedback[roleId] = [...(task.feedback[roleId] ?? []), { from: "opensoma (la tarea que esperabas)", text: parts.join("\n\n") }];
+    task.waitsOn = [];
+    delete task.pausedNote;
+    save(state);
+    emit(state, { type: "task_resumed", task: task.id, title: task.title, role: roleId, waited, conflicts: sync.files ?? [] });
+    note(task.id, `Se retoma: ${waited.join(", ")} ${pending.length ? "no terminó" : "terminó"}${sync.files?.length ? `; conflictos en ${sync.files.join(", ")}` : ""}.`);
+  }
+
+  /**
+   * **Una tarea espera a otra de la sesión** (el agente dijo `ESPERA: TASK-…`, o lo decidió quien coordina): lo que le
+   * falta lo hace esa. Lo hecho ya quedó guardado en su rama; se pausa, se retoma cuando esa termina —con su trabajo ya
+   * junto en la carpeta— y sigue el mismo rol desde donde estaba. Nunca se le pregunta a la persona.
+   */
+  function pauseTask(state, task, roleId, ids, text) {
+    task.status = "pending";
+    task.waitsOn = [...new Set([...(task.waitsOn ?? []), ...ids])];
+    task.waitedOn = [...new Set([...(task.waitedOn ?? []), ...ids])];
+    task.waitingFor = ids.filter((id) => state.tasks[id]?.status !== "done");
+    task.boardReady = task.waitingFor.length === 0;
+    task.resumeAt = roleId;
+    task.syncPending = true;
+    task.pausedNote = handoff(text);
+    save(state);
+    emit(state, { type: "task_waiting", task: task.id, title: task.title, role: roleId, waitFor: ids });
+    note(task.id, `${roleId} espera a ${ids.join(", ")}: lo que le falta lo hace esa tarea. Se retoma cuando termine.`);
+    log(`⏸ ${task.id} espera a ${ids.join(", ")}`);
+    try {
+      board.setStatus(task.id, "todo");
+    } catch {
+      /* el tablero es informativo */
+    }
   }
 
   /**
@@ -2166,6 +2258,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     // Punto de partida de la tarea: sus cambios son los commits desde acá (para el reviewer y el panel)
     task.startSha = task.startSha ?? W(state).head(task.dir);
     save(state);
+    // Vuelve de esperar a otra tarea: se trae lo integrado (su trabajo) y el rol que esperaba sigue desde donde estaba
+    if (task.syncPending) resumeAfterWait(state, plan, task);
     // Tarea que integra una rama: el merge lo hace opensoma y al rol le quedan los conflictos marcados, si los hay. Así
     // ningún agente mergea ni commitea con git (los pasos lo tienen prohibido: opensoma guarda todo al terminar).
     if (task.integrate && !task.integrated) {
@@ -2215,6 +2309,11 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       const visited = new Set();
       // Una tarea para un rol del medio de la fila empieza ahí (y sigue el flujo desde ese rol)
       let current = route ? route[0] : task.startAt && plan.pipeline.has(task.startAt) ? task.startAt : owner;
+      // Volvió de esperar a otra tarea: sigue el rol que esperaba (no se rehace lo anterior de la fila)
+      if (task.resumeAt) {
+        if (inPath(task.resumeAt) || task.resumeAt === owner) current = task.resumeAt;
+        delete task.resumeAt;
+      }
       while (current) {
         visited.add(current);
         const role = escalatedRole(state, team, plan, task, current);
@@ -2279,6 +2378,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         }
         note(task.id, `${current}: ${res.result}. ${summary(res.text)}`);
 
+        if (res.result === RESULT_WAIT && res.waitFor?.length) return pauseTask(state, task, current, res.waitFor, res.text);
         if (res.result === RESULT_BLOCKED) return blockTask(state, task, `${current}: ${tail(res.text)}`);
 
         const out = team.flow.filter((e) => e.from === current && inPath(e.to));
@@ -2588,6 +2688,87 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     const accept = parseResult(res.text, ["ok", "changes_requested"]) !== "changes_requested";
     emit(state, { type: "answer", from: arbiterId, to: fixer, task: null, text: text.slice(0, 2000) });
     return { accept, by: arbiterId, text };
+  }
+
+  /**
+   * A qué tareas puede esperar un paso: las de la sesión que no terminaron (y que no esperó ya). Si lo que pidió ya
+   * terminó, su trabajo se junta en la carpeta de la tarea ahora mismo y el paso sigue.
+   * @returns {{ wait: string[], note: string }}
+   */
+  function waitTargets(state, taskId, ids) {
+    const task = taskId ? state.tasks[taskId] : null;
+    if (!task) return { wait: [], note: "Este paso no es de una tarea: no hay a quién esperar. Resolvelo con el equipo o decidilo vos." };
+    const waited = new Set(task.waitedOn ?? []);
+    const known = ids.filter((id) => id !== taskId && state.tasks[id]);
+    const wait = known.filter((id) => state.tasks[id].status !== "done" && !waited.has(id));
+    if (wait.length) return { wait, note: "" };
+    if (!known.length) {
+      return { wait: [], note: `No hay ${ids.length ? ids.join(", ") : "ninguna tarea indicada"} en esta sesión (las que hay: ${Object.keys(state.tasks).filter((id) => id !== taskId).join(", ") || "ninguna más"}). Si lo que falta no lo hace ninguna, decidilo vos o hacé lo que se puede y dejá lo demás anotado.` };
+    }
+    // Lo que esperaba ya terminó: se trae lo integrado a su carpeta y sigue
+    const sync = syncTask(state, task);
+    return {
+      wait: [],
+      note:
+        `${known.join(", ")} ya ${known.length > 1 ? "terminaron" : "terminó"}` +
+        (sync.ok
+          ? `: junté lo integrado en tu carpeta${sync.files.length ? `, con conflictos marcados (<<<<<<< ======= >>>>>>>) en ${sync.files.join(", ")}: resolvelos combinando las dos versiones` : ""}. Seguí con eso.`
+          : `, pero no pude juntar su trabajo en tu carpeta (${firstLine(sync.detail)}). Hacé lo que se puede y dejá lo demás anotado.`),
+    };
+  }
+
+  /** Trae a la carpeta de una tarea lo que ya integró la sesión (lo de las tareas terminadas). */
+  function syncTask(state, task) {
+    if (!task.dir || task.dir === state.integrationDir) return { ok: true, files: [] };
+    const sync = W(state).mergeForResolution(task.dir, state.branch, `Traer lo integrado a ${task.id}`, { regenerable: state.regenerated ?? [] });
+    if (!sync.ok && !sync.conflicts?.length) return { ok: false, files: [], detail: sync.detail };
+    return { ok: true, files: sync.ok ? [] : sync.conflicts };
+  }
+
+  /**
+   * **Antes de la persona, decide el equipo.** Un agente se trabó: quien coordina (el que arma las tareas o el último
+   * de planificación) decide si sigue (una decisión técnica, hacer lo que se puede), si espera a otra tarea o si de
+   * verdad hace falta la persona (y qué tiene que hacer, en palabras simples). Sin coordinador, si el trabado es él o
+   * si ya decidió varias veces en este paso, null: le toca a la persona como antes.
+   * @returns {Promise<null | { kind: "wait", wait: string[] } | { kind: "continue", help: { from: string, text: string } } | { kind: "person", detail: string }>}
+   */
+  async function teamTriage(state, team, plan, { role, taskId, cwd, blocker }) {
+    const leadId = plan.taskProducer ?? plan.runLevel.at(-1) ?? null;
+    const lead = leadId ? plan.byId.get(leadId) : null;
+    if (!lead || leadId === role.id) return null;
+    const key = `${taskId ?? "sesion"}:${role.id}`;
+    state.triages = state.triages ?? {};
+    if ((state.triages[key] ?? 0) >= MAX_TRIAGES) return null;
+    state.triages[key] = (state.triages[key] ?? 0) + 1;
+    save(state);
+    const task = taskId ? state.tasks[taskId] : null;
+    emit(state, { type: "question", from: role.id, to: leadId, task: taskId ?? null, text: `No puedo avanzar: ¿cómo sigo?\n\n${String(blocker).slice(0, 1800)}` });
+    const res = await stepWithRetries(
+      state,
+      {
+        role: lead,
+        cwd,
+        taskId,
+        access: "read-only",
+        label: `${(taskId ?? "sesion").toLowerCase()}-${role.id}-coordina-${leadId}`,
+        prompt: triagePrompt({ run: state, lead, role, task, taskText: task ? safeView(task.id) : null, blocker, cwd }),
+      },
+      team.limits.maxAttemptsPerTask,
+    );
+    if (!res.ok) return null;
+    const d = parseTriage(res.text);
+    emit(state, { type: "answer", from: leadId, to: role.id, task: taskId ?? null, text: cleanText(res.text).slice(0, 2000) });
+    if (taskId) note(taskId, `${role.id} se trabó; decidió ${leadId}: ${d.kind ?? "sin decisión"}. ${d.detail.slice(0, 400)}`);
+    if (d.kind === "wait" && taskId) {
+      const w = waitTargets(state, taskId, d.wait);
+      if (w.wait.length) return { kind: "wait", wait: w.wait };
+      return { kind: "continue", help: { from: `${leadId} (coordina el equipo)`, text: `${d.detail}\n\n${w.note}`.trim() } };
+    }
+    if (d.kind === "continue" || d.kind === "wait") {
+      return { kind: "continue", help: { from: `${leadId} (coordina el equipo)`, text: `Lo que te frenaba:\n${blocker}\n\nCómo seguís (lo decidió ${leadId}):\n${d.detail || "Decidilo vos con lo que sabés y seguí."}` } };
+    }
+    if (d.kind === "person") return { kind: "person", detail: d.detail };
+    return null;
   }
 
   async function arbitrate(state, team, plan, task, reviewer, owner) {

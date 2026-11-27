@@ -30,6 +30,27 @@ team, a law firm, a marketing agency or any other area.
 | An agent asks something to another role or to the person | Takes the question and comes back with the answer | `RESULTADO: pregunta` |
 | Whoever builds the tasks checks and there is nothing to do | It finishes well (`nada_pendiente`); with the specification in Notion, only if it read it | `RESULT_NOTHING` |
 
+## What belongs to the team, the team solves
+
+Before something reaches the person, the team tries to solve it alone. There are two mechanisms (`engine.mjs`):
+
+- **Waiting for another task** (`RESULTADO: espera` + `ESPERA: TASK-…`). Each task step sees «Las otras tareas de
+  esta sesión» (the other tasks of this session), with their status. If what it is missing is being done by another
+  one that has not finished, the agent leaves done what it can and waits for it: the task is paused (`pauseTask`,
+  event `task_waiting`), resumed when that one ends with its work already merged in the folder (`resumeAfterWait`,
+  event `task_resumed`), and **the same role** continues from where it was. If the awaited one had already finished,
+  what was integrated is merged right away and the step goes on. Real case: in wa-banking-channel, the observability
+  dev (TASK-4) needed the retries and DLQ that TASK-3 was doing at the same time, and asked the person whether they
+  could "integrate the approved implementation".
+- **Whoever coordinates decides** (`teamTriage`, `triagePrompt`). When an agent blocks, or asked 4 questions and does
+  not move on, whoever coordinates the team (the one that builds the tasks, or the last planning role) looks at it
+  first, read-only. It picks one of three (`DECISION: …`): **seguir** (go on: a technical decision, data that is in
+  the project, doing what can be done and leaving the rest noted: the agent goes on with that guidance), **esperar**
+  (wait) for another task, or **persona** (person), only if nobody on the team can do it (installing a program or
+  service, a permission, signing in, a key, a business fact); in that case the question to the person carries what it
+  said, already clear. Up to 3 times per agent and task (`MAX_TRIAGES`); with no coordinator, if the blocked one is
+  the coordinator, or if its tool did not work, it goes to the person as before.
+
 ## What the agents cannot solve, the person solves
 
 **A session does not stop over something the person can solve.** The agents sort things out among themselves
@@ -41,9 +62,9 @@ session → Consultas), in the Office and on the phone. While it waits, the othe
 
 | Before, the session stopped | Now |
 |-----------------------------|-----|
-| A role answers `RESULTADO: bloqueado` (after another tool of the role also tried) | The person is asked what is needed, with what the agent said |
+| A role answers `RESULTADO: bloqueado` (after another tool of the role also tried) | Whoever coordinates decides first; if it is the person's, they are asked what is needed, with what the agent and the coordinator said |
 | No tool of the role could do the step (no session, no quota, not installed) | The person is told what happened; when they answer, all tools are tried again (`state.noSession` is cleared) |
-| A role asked others 4 questions and still cannot move on | The person answers the last one (or decides how to go on) and the role can ask again |
+| A role asked others 4 questions and still cannot move on | Whoever coordinates decides first; if it is the person's, they answer the last one (or decide how to go on) and the role can ask again |
 | The role asked could not answer (its tool did not work) | The person answers instead |
 | In planning, a reviewer returns the work 3 times and they do not agree | The person decides; the decision rules in the next round |
 | In a task, reviewer and author do not agree and there is no tech lead (or it already decided once) | The person decides |
@@ -102,6 +123,8 @@ task does stay waiting for another one that got blocked, the reason says which (
 
 ## Rules for whoever touches the engine
 
+- **Before asking the person, let the team decide.** Every new path to `personUnblocks` for something an agent cannot
+  solve goes through `teamTriage` first; what another task does is waited for (`pauseTask`), not asked.
 - **Ask before stopping.** If what blocks the session can be solved by the person, it goes through `personUnblocks`
   (asks and waits), not `stop`. `stop` is for the spending cap, the person stopping it and teams with
   `ask_person: false`.

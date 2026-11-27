@@ -56,7 +56,11 @@ Los límites: lo que le toca a otro agente o a la persona.
 - **Qué entregás**: un agente que no sabe dónde dejar su trabajo lo deja en cualquier lado. Decí carpeta, nombre y
   formato. Si hay plantilla, nombrala.
 - **Cuándo preguntar**: lo que no puede suponer (un monto, una fecha, una decisión del cliente). Puede preguntarle a
-  cualquier compañero o a la persona; decile **qué** no se supone, no a quién preguntar.
+  cualquier compañero o a la persona; decile **qué** no se supone, no a quién preguntar. El equipo es **autónomo**:
+  las decisiones técnicas las toma el agente (o las consulta con un compañero), y si lo que le falta lo hace otro
+  agente u otra tarea, lo espera; a la persona solo le llega lo que ningún agente puede hacer (instalar un programa,
+  un permiso, iniciar sesión, una clave, un dato del negocio). No escribas «ante cualquier duda, consultá a la
+  persona».
 - **Lo que no hacés**: evita que pise a otro («No corregís el escrito: decís qué hay que corregir»).
 
 ### Lo que NO va en las instrucciones
