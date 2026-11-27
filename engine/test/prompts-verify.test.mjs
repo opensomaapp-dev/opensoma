@@ -80,3 +80,11 @@ test("especificación con varios archivos: el equipo recibe todos (el pedido y e
   assert.match(one, /Está en el archivo `docs\/pedido\.md` del proyecto\./);
   assert.equal(specInline({ kind: "file", value: "a.md\nb.pdf" }), "a.md, b.pdf");
 });
+
+test("el resultado: un id de tarea no es un resultado (RESULTADO: TASK-10 no es «task»), y manda el último que sea posible", async () => {
+  const { parseResult } = await import("../src/run/prompts.mjs");
+  assert.equal(parseResult("**RESULTADO:** TASK-10 aprobada\nRESULTADO: ok", ["changes_requested"]), "ok");
+  assert.equal(parseResult("RESULTADO: changes_requested\nEn la nota: RESULTADO: TASK-7", ["changes_requested"]), "changes_requested");
+  assert.equal(parseResult("RESULTADO: TASK-10", []), null, "solo un id: no respondió");
+  assert.equal(parseResult("RESULTADO: otra_cosa", []), "otra_cosa", "lo desconocido se sigue viendo (y se le vuelve a preguntar)");
+});

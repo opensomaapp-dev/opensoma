@@ -154,6 +154,21 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
   const myFloor = project.myFloor;
   rememberFloorColors(project.levels.map((l) => (l.mine ? (myFloor ?? l.name) : l.name)), myFloor);
   const [inBuilding, setInBuilding] = useState(!initialRun && !initialPiso);
+  // Una sesión que arranca en esta PC (la que lanzaste, o una que llegó sola: la ayuda a otra oficina, un pedido) se
+  // abre sola si «Abrir sola al iniciar una sesión» está prendido, aunque estuvieras mirando otra sesión o el edificio:
+  // si no, el equipo trabaja y la oficina sigue mostrando lo de antes.
+  const seenWorking = useRef<string | null | undefined>(undefined);
+  const workingId = piso ? null : (working?.id ?? null);
+  useEffect(() => {
+    const before = seenWorking.current;
+    seenWorking.current = workingId;
+    // (la primera lectura no cuenta: al entrar ya manda lo de arriba, o el enlace que trajo a esta pantalla)
+    if (before === undefined || !workingId || workingId === before || !autoOpen) return;
+    setPicked(workingId);
+    setMode("vivo");
+    setScreen("auto");
+    setInBuilding(false);
+  }, [workingId, autoOpen]);
   const [frontOpen, setFrontOpen] = useState<string | null>(null);
   const realLevels = useMemo(() => {
     const mine = project.levels.filter((l) => l.mine);

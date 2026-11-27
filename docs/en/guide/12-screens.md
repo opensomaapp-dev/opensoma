@@ -345,7 +345,8 @@ and delivery):
   **office diary**, paged; **Ir a la sesión** (Go to the session) takes you to answer or approve.
 - With **Abrir sola al iniciar una sesión** (Open on its own when a session starts) on, when a session starts a small
   window appears in the corner with the live office, on any screen: you can enlarge, minimize or close it for that
-  session.
+  session. If you are already in the Office (looking at another session or at the building), it switches on its own to
+  the one that started: also one that arrived without you launching it, like help for another office.
 
 ### Chatting with an agent
 

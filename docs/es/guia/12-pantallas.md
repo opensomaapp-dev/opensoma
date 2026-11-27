@@ -334,7 +334,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   sesión** muestra el resumen y **Diario** el **diario de la oficina**, paginado; **Ir a la sesión** lleva a responder o
   aprobar.
 - Con **Abrir sola al iniciar una sesión** prendido, cuando una sesión arranca aparece una ventanita en la esquina con
-  la oficina en vivo, en cualquier pantalla: la podés agrandar, minimizar o cerrar para esa sesión.
+  la oficina en vivo, en cualquier pantalla: la podés agrandar, minimizar o cerrar para esa sesión. Si ya estás en la
+  Oficina (mirando otra sesión o el edificio), pasa sola a la que arrancó: también a una que llegó sin que la lances
+  vos, como la ayuda a otra oficina.
 
 ### Chatear con un agente
 

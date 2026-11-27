@@ -28,11 +28,18 @@ export const RESULT_NOTHING = "nada_pendiente";
  * @param {string[]} [outcomes]  resultados propios del rol (ej. changes_requested), además de ok/bloqueado/pregunta
  */
 export function parseResult(text, outcomes = []) {
-  const matches = [...String(text).matchAll(/RESULTADO:\s*\**\s*([a-z_]+)/gi)];
-  if (!matches.length) return null;
-  const token = matches[matches.length - 1][1].toLowerCase();
+  // (un id de tarea no es un resultado: «RESULTADO: TASK-10 aprobada» no es «task»; los agentes a veces lo escriben
+  // así en su nota de revisión, y antes eso trababa la tarea)
+  const tokens = [...String(text).matchAll(/RESULTADO:\s*\**\s*`?([a-z_]+)(-\d+)?/gi)].filter((m) => !m[2]).map((m) => m[1].toLowerCase());
+  if (!tokens.length) return null;
   const known = [...new Set([...outcomes, RESULT_OK, RESULT_BLOCKED, RESULT_QUESTION, RESULT_WAIT])].sort((a, b) => b.length - a.length);
-  return known.find((o) => token === o) ?? known.find((o) => token.startsWith(o)) ?? token;
+  const read = (token) => known.find((o) => token === o) ?? known.find((o) => token.startsWith(o)) ?? null;
+  // El último que sea un resultado posible (el agente puede citar otra línea antes o después); si ninguno, el último
+  for (const token of tokens.toReversed()) {
+    const r = read(token);
+    if (r) return r;
+  }
+  return tokens.at(-1);
 }
 
 /** A qué tareas espera: las líneas `ESPERA: TASK-3, TASK-5` (ids en mayúsculas, sin repetir). */
