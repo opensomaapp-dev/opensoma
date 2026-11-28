@@ -186,7 +186,7 @@ export function RunLive({ id }: { id: string }) {
             </div>
             <VerEnLaOficina runId={id} />
             {/* Terminada, con su rama y hecha en esta PC: se puede publicar para que otra PC parta de ella */}
-            {state.status === "done" && !state.imported && state.branch?.startsWith("feature/") ? <PublishButton id={id} /> : null}
+            {state.status === "done" && !state.imported && state.branch?.startsWith("feature/") ? <PublishButton id={id} item={state.projectTask?.id ?? null} /> : null}
             {["failed", "stopped", "blocked"].includes(state.status) ||
             stale ||
             (state.status === "done" && Object.values(state.tasks).some((t) => t.status !== "done")) ? (
@@ -1627,18 +1627,22 @@ function uniqueLinks<T extends { value: string }>(items: T[]): T[] {
   });
 }
 
-export function PublishButton({ id }: { id: string }) {
+/**
+ * Sube la rama de la sesión al remoto. En la sesión de un ítem del backlog es **Entregar**: opensoma lo hace solo al
+ * terminar, y el botón queda por si no se pudo (sin red). No abre un pull request: sale uno solo al cerrar el sprint.
+ */
+export function PublishButton({ id, item = null }: { id: string; item?: string | null }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button
       variant="secondary"
       disabled={busy}
-      title={tr("Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella")}
+      title={item ? tr("Sube la rama de este ítem al repositorio remoto: entra en el pull request del sprint y lo que depende de él ya puede partir de ella") : tr("Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella")}
       onClick={async () => {
         setBusy(true);
         try {
           const r = await publishRun(id);
-          toast.success(tr("Publicada en {repo}: otra PC ya puede partir de esta sesión", { repo: r.repo }));
+          toast.success(item ? tr("{item} entregado: entra en el pull request del sprint al cerrarlo", { item }) : tr("Publicada en {repo}: otra PC ya puede partir de esta sesión", { repo: r.repo }));
         } catch (err) {
           toast.error(err instanceof Error ? err.message : String(err));
         } finally {
@@ -1646,7 +1650,7 @@ export function PublishButton({ id }: { id: string }) {
         }
       }}
     >
-      <UploadCloud aria-hidden /> {busy ? tr("Publicando…") : tr("Publicar para otras PCs")}
+      <UploadCloud aria-hidden /> {busy ? (item ? tr("Entregando…") : tr("Publicando…")) : item ? tr("Entregar {item}", { item }) : tr("Publicar para otras PCs")}
     </Button>
   );
 }

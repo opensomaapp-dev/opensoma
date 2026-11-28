@@ -8,13 +8,14 @@
  *
  * Va aparte del motor (`engine.mjs`) porque el tablero compartido usa el relevo, y el relevo usa el motor.
  */
-import { cleanProjectTask, noteProjectTask } from "./engine.mjs";
+import { RUN_BRANCH_PREFIX, cleanProjectTask, noteProjectTask } from "./engine.mjs";
+import { NETWORK_MS, gitRemote, publishRun, remoteOf } from "./relay.mjs";
 import { TOOL_CONFIG_PATHS, git } from "./git.mjs";
 import { changeImpact } from "../map/impact.mjs";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { finishSharedTask, reportSharedTask, spendShared, usesSharedBoard } from "../board/shared.mjs";
+import { finishSharedTask, reportSharedTask, sharedBoard, spendShared, usesSharedBoard } from "../board/shared.mjs";
 
 /** La tarea que eligió la persona al lanzar la sesión (el panel la pasa por entorno, como el equipo y la especificación). */
 export function projectTaskFromEnv() {
@@ -299,4 +300,76 @@ export function projectTaskEvents(projectRoot, { report = reportSharedTask, work
       send(extra);
     }
   };
+}
+
+/**
+ * **De dónde parte la sesión de un ítem del backlog.** Los ítems ya no esperan a que cierre el sprint para arrancar:
+ * lo que depende de un ítem se puede hacer apenas ese ítem se entregó. Entonces la sesión parte de:
+ *  1. **lo del último sprint cerrado**, si su pull request todavía no se mergeó (su rama `sprint/<n>` en el remoto);
+ *     si ya se mergeó, o no hay, de la rama principal;
+ *  2. más **las ramas de los ítems de los que depende** que se terminaron y todavía no están ahí (las publicó la PC
+ *     que los hizo al terminar; las de esta PC están acá).
+ * Juntar esas ramas lo hace el motor al arrancar (`newRun`, con `base`): si alguna choca, una tarea del dev la junta.
+ * @returns {{ ref: string, branch: string, label: string, merges: { id: string, ref: string, label: string }[] }|null}
+ *   null: sin tablero compartido o sin conexión (el motor parte de la rama principal, como siempre)
+ * @throws si un ítem del que depende se terminó en otra PC y su rama no está en el remoto (que lo entregue esa PC)
+ */
+export function itemBase(projectRoot, taskId, { board = sharedBoard } = {}) {
+  let b;
+  try {
+    b = board(projectRoot);
+  } catch {
+    return null;
+  }
+  if (!b?.shared || b.offline) return null;
+  const remote = remoteOf(projectRoot);
+  if (!gitRemote(projectRoot, ["fetch", "--no-tags", "--prune", remote], { allowFail: true, timeoutMs: NETWORK_MS }).ok) return null;
+  const has = (ref) => gitRemote(projectRoot, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { allowFail: true }).ok;
+  const within = (a, c) => gitRemote(projectRoot, ["merge-base", "--is-ancestor", a, c], { allowFail: true }).ok;
+  const head = gitRemote(projectRoot, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${remote}/HEAD`], { allowFail: true });
+  const mainRef = [head.ok ? head.out : null, `${remote}/main`, `${remote}/master`].find((r) => r && has(r));
+  if (!mainRef) return null;
+  let base = { ref: mainRef, branch: mainRef.slice(remote.length + 1), label: `lo último de ${mainRef}` };
+  // El último sprint cerrado con su rama: si su PR no se mergeó todavía, se parte de ahí (trae todo lo cerrado)
+  const last = [...(b.sprints?.history ?? [])].reverse().find((s) => s.branch);
+  if (last && has(`${remote}/${last.branch}`) && !within(`${remote}/${last.branch}`, mainRef)) {
+    base = { ref: `${remote}/${last.branch}`, branch: last.branch, label: `lo del sprint ${last.n} (${last.branch}, su PR todavía no se mergeó)` };
+  }
+  const task = b.tasks.find((t) => t.id === taskId);
+  const merges = [];
+  const missing = [];
+  for (const depId of task?.dependsOn ?? []) {
+    const dep = b.tasks.find((t) => t.id === depId);
+    const run = dep?.status === "done" && /^[\w-]{4,64}$/.test(String(dep.claim?.run ?? "")) ? dep.claim.run : null;
+    if (!run) continue; // sin terminar no se puede tomar; terminado a mano no tiene rama
+    const branch = `${RUN_BRANCH_PREFIX}${run}`;
+    const ref = has(`${remote}/${branch}`) ? `${remote}/${branch}` : has(`refs/heads/${branch}`) ? branch : null;
+    if (!ref) {
+      missing.push(`${depId} (${dep.doneBy?.floor ?? dep.claim?.floor ?? "otra PC"})`);
+      continue;
+    }
+    if (within(ref, base.ref)) continue;
+    merges.push({ id: depId, ref, label: branch });
+  }
+  if (missing.length) {
+    throw new Error(`Lo de ${missing.join(", ")} está terminado pero su rama no se entregó: entregalo desde esa PC (en su sesión, «Entregar») y volvé a lanzar este ítem`);
+  }
+  return { ...base, merges };
+}
+
+/**
+ * **Entregar el ítem**: al terminar su sesión, opensoma publica su rama (y su relevo) en el remoto, así lo puede
+ * juntar el cierre del sprint desde cualquier PC y los ítems que dependen de este parten de ella. No abre un pull
+ * request: el PR sale uno solo al cerrar el sprint. Si no se pudo (sin red), la sesión tiene el botón «Entregar».
+ * @returns {{ ok: boolean, branch?: string, error?: string }|null}  null: no es la sesión de un ítem terminado
+ */
+export function deliverItem(projectRoot, state, { publish = publishRun } = {}) {
+  if (!state?.projectTask?.id || state.status !== "done" || (state.versioning ?? "git") !== "git" || state.help) return null;
+  if (Object.values(state.tasks ?? {}).some((t) => t.status !== "done")) return null;
+  try {
+    const r = publish(projectRoot, state.id, { by: launchedBy(projectRoot, state.id) });
+    return { ok: true, branch: r.branch };
+  } catch (err) {
+    return { ok: false, error: firstLine(err.message) || "no se pudo" };
+  }
 }

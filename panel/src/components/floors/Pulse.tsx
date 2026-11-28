@@ -59,7 +59,7 @@ function stateText(f: FrontHealth): string {
     case "doing":
       return tr("En curso");
     case "blocked":
-      return f.waitingFor.length || !f.waitingClose?.length ? tr("Espera a {fronts}", { fronts: f.waitingFor.join(", ") }) : tr("Espera el cierre del sprint");
+      return tr("Espera a {fronts}", { fronts: f.waitingFor.join(", ") });
     case "ready":
       return tr("Listo para tomar");
     default:

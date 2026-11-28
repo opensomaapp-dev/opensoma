@@ -181,10 +181,11 @@ connection is **launching a session** from a task.
 **The backlog and the sprints.** The project board is its **backlog**: everything there is to do, in **items**. When
 creating an item (or with the pencil, to edit it) you can say **which ones it depends on**, **which PC it belongs to**
 and **what it delivers**. The **sprints** come out of the dependencies, by themselves: the **current sprint** is
-everything that can be done today, and any office takes it; what depends on another item belongs to the next sprint.
-Each item shows its sprint. One that waits for another shows "Espera a P-1" (Waiting for P-1) and cannot be taken; if
-that other one already finished but the sprint is still open, it shows "Espera el cierre del sprint" (Waiting for the
-sprint to close). One assigned to another PC shows "Le toca a …" and only that PC takes it.
+everything that can be done today, and any office takes it; what depends on another item that has not finished
+belongs to the next sprint. Each item shows its sprint. One that waits for another shows "Espera a P-1" (Waiting for
+P-1) and cannot be taken; **as soon as that other one is delivered, it can be taken**, in the same sprint (it shows
+"Parte de lo que entregó P-1", Starts from what P-1 delivered). There is no need to close the sprint to keep going.
+One assigned to another PC shows "Le toca a …" and only that PC takes it.
 
 **Have a team build the backlog.** For a big request, install the **scrum** pack and launch a session with the
 **scrum** team and your request. It does not do the work: the **Product Owner** understands the project and builds the
@@ -195,23 +196,32 @@ backlog; they all enter together and the other PCs see them) or **Descartar** (D
 you want, and each PC launches its session from its own.
 
 **Launch a session from an item.** On the item, press **Lanzar sesión** (Launch session): Sesiones opens with the item
-already chosen. If you don't write an order, the order is the item. The session starts on its own from the latest
-main branch of the repository, that is, from what the other PCs already delivered: there is no need to switch
-branches or pull anything first. On launch, this PC takes the task, and when the
-session finishes it is marked done on its own: the other PCs see it under "Terminadas" (Finished), with the session and
-the branch where the work is. If there is no connection at that moment, the session says so and you finish it from
-Pisos. This is done on the PC, not from the phone.
+already chosen. If you don't write an order, the order is the item. The session starts on its own from what is
+already done: from the last sprint's branch if you have not merged its pull request yet (if you did, from the main
+branch), plus what the items it depends on delivered, even from another PC. There is no need to switch branches or
+pull anything first. On launch, this PC takes the task.
+
+**Deliver the item.** When the session finishes, opensoma **delivers** the item by itself: it pushes its branch to the
+repository and marks it done. The other PCs see it under "Terminadas" (Finished), and what depended on it can be taken.
+**It does not open a pull request per item**: a single pull request, with the whole sprint, comes out when the sprint
+is closed. If there is no connection at that moment, the session shows **Entregar P-N** (Deliver P-N): press it when
+the connection is back. This is done on the PC, not from the phone.
 
 **Close the sprint.** **Pisos** has the **Sprint N** section, with its goal (change it with the pencil) and what
-happens to each item if you close it now. When the sprint's work is finished, press **Cerrar el sprint** (Close the
-sprint). opensoma:
+happens to each item if you close it now. You close it **whenever you want, from any PC**: press **Cerrar el sprint**
+(Close the sprint). opensoma:
 
-1. **joins** what is finished into a new branch, without touching the project folder, and leaves it as a finished
-   session (for another PC's work to get in, that PC must **publish** its session; otherwise it is left for the next
-   close);
-2. **unlocks** the items that depended on it: they move to the current sprint and can be taken;
+1. **joins** everything delivered into a new branch, without touching the project folder, and leaves it as a finished
+   session (if a PC did not deliver its item, it is left for the next close);
+2. pushes that branch as `sprint/N` and opens **a single pull request** with the whole sprint (it tells you which; it
+   stays under **Sprints cerrados**). You merge it on GitHub, whenever you want. If you did not merge the previous
+   sprint's one, this one already includes it: merging the last one is enough. To open it, it uses the GitHub tool
+   (`gh`) with your session; if you don't have it, the branch is pushed anyway and you open it from GitHub;
 3. moves to the next sprint what was **not finished**;
 4. builds the **retro**.
+
+**Which branch does the next sprint start from?** From the main branch if you already merged the sprint's pull
+request; if not yet, from the sprint's branch (`sprint/N`). opensoma chooses it by itself.
 
 If two items clash when joined, **the sprint is not closed** and nothing is left half-done: the backlog gets an item
 for the PC that did that, with the conflicting files; once it is resolved (with a session launched from that item,

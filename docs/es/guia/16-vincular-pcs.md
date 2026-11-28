@@ -174,9 +174,10 @@ tarea.
 **El backlog y los sprints.** El tablero del proyecto es su **backlog**: todo lo que hay que hacer, en **ítems**. Al
 crear un ítem (o con el lápiz, para editarlo) podés decir **de cuáles depende**, **a qué PC le toca** y **qué
 entrega**. De las dependencias salen los **sprints**, solos: el **sprint en curso** es todo lo que hoy se puede hacer,
-y lo toma cualquier oficina; lo que depende de otro ítem es del sprint que sigue. Cada ítem muestra su sprint. Uno que
-espera a otro muestra «Espera a P-1» y no se puede tomar; si ese otro ya terminó pero el sprint sigue abierto, muestra
-«Espera el cierre del sprint». Uno asignado a otra PC muestra «Le toca a …» y solo esa PC lo toma.
+y lo toma cualquier oficina; lo que depende de otro ítem que no terminó es del sprint que sigue. Cada ítem muestra su
+sprint. Uno que espera a otro muestra «Espera a P-1» y no se puede tomar; **apenas ese otro se entrega, ya se puede
+tomar**, en el mismo sprint (muestra «Parte de lo que entregó P-1»). No hace falta cerrar el sprint para seguir. Uno
+asignado a otra PC muestra «Le toca a …» y solo esa PC lo toma.
 
 **Que un equipo te arme el backlog.** Para un pedido grande, instalá el pack **scrum** y lanzá una sesión con el
 equipo **scrum** y tu pedido. No hace el trabajo: el **Product Owner** entiende el proyecto y arma el backlog (los
@@ -186,19 +187,31 @@ N ítems», agrupados por sprint: miralos y apretá **Sumar al backlog** (entran
 **Descartar**. Después asignás cada uno a una PC si querés, y cada PC lanza su sesión desde el suyo.
 
 **Lanzar una sesión desde un ítem.** En el ítem, apretá **Lanzar sesión**: se abre Sesiones con el ítem ya elegido.
-Si no escribís una orden, la orden es el ítem. La sesión arranca sola de lo último de la rama principal del
-repositorio, o sea, de lo que ya entregaron las otras PCs: no hay que cambiar de rama ni traer nada antes. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
-se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese
-momento no hay conexión, la sesión lo avisa y la terminás vos desde Pisos. Esto se hace en la PC, no desde el celular.
+Si no escribís una orden, la orden es el ítem. La sesión arranca sola de lo que ya está hecho: de la rama del último
+sprint si todavía no mergeaste su pull request (si ya lo mergeaste, de la rama principal), más lo que entregaron los
+ítems de los que depende, aunque sean de otra PC. No hay que cambiar de rama ni traer nada antes. Al lanzar, la tarea
+queda tomada por esta PC.
+
+**Entregar el ítem.** Cuando la sesión termina, opensoma **entrega** el ítem solo: sube su rama al repositorio y lo da
+por hecho. Las otras PCs lo ven en «Terminadas», y lo que dependía de él ya se puede tomar. **No abre un pull request
+por ítem**: el pull request sale uno solo, con todo el sprint, al cerrarlo. Si en ese momento no hay conexión, en la
+sesión aparece **Entregar P-N**: apretalo cuando vuelva. Esto se hace en la PC, no desde el celular.
 
 **Cerrar el sprint.** En **Pisos** está la sección **Sprint N**, con su objetivo (lo cambiás con el lápiz) y qué
-pasa con cada ítem si lo cerrás ahora. Cuando lo del sprint está terminado, apretá **Cerrar el sprint**. opensoma:
+pasa con cada ítem si lo cerrás ahora. Lo cerrás **cuando quieras, desde cualquier PC**: apretá **Cerrar el
+sprint**. opensoma:
 
-1. **junta** en una rama nueva lo terminado, sin tocar la carpeta del proyecto, y la deja como una sesión terminada
-   (para que entre lo que hizo otra PC, esa PC tiene que **publicar** su sesión; si no, queda para el próximo cierre);
-2. **destraba** los ítems que dependían de eso: pasan al sprint en curso y ya se pueden tomar;
+1. **junta** en una rama nueva todo lo entregado, sin tocar la carpeta del proyecto, y la deja como una sesión
+   terminada (si una PC no entregó su ítem, queda para el próximo cierre);
+2. sube esa rama como `sprint/N` y abre **un solo pull request** con todo el sprint (te avisa cuál; queda en
+   **Sprints cerrados**). Lo mergeás vos en GitHub, cuando quieras. Si no mergeaste el del sprint anterior, este ya lo
+   incluye: alcanza con mergear el último. Para abrirlo usa la herramienta de GitHub (`gh`) con tu sesión; si no la
+   tenés, la rama igual sube y lo abrís desde GitHub;
 3. pasa al sprint que sigue lo que **no se terminó**;
 4. arma la **retro**.
+
+**¿De qué rama parte el sprint que sigue?** De la rama principal si ya mergeaste el pull request del sprint; si
+todavía no, de la rama del sprint (`sprint/N`). Lo elige opensoma solo.
 
 Si dos ítems chocan al juntarse, **el sprint no se cierra** y no queda nada a medias: en el backlog aparece un ítem
 para la PC que hizo eso, con los archivos en conflicto; cuando lo resuelva (con una sesión lanzada desde ese ítem, que

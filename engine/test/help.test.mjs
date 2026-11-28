@@ -317,10 +317,12 @@ test("la PC libre se ofrece, toma una ayuda y devuelve qué lanzar; ocupada o ap
   try {
     const by = { floor: "PC-B", account: null };
     const tasks = [
-      { id: "P-1", title: "Lo mío", status: "done", sprint: null, dependsOn: [] },
+      { id: "P-1", title: "De la tercera", status: "doing", claim: { floor: "PC-C" }, dependsOn: [] },
       { id: "P-2", title: "Lo que sigue", status: "todo", dependsOn: ["P-1"] },
       { id: "P-3", title: "De otra", status: "doing", claim: { floor: "PC-A" }, dependsOn: [] },
     ];
+    // Lo terminado sin cerrar ya destraba lo que sigue: con P-1 terminado, PC-B puede tomar P-2 y no está libre
+    assert.equal(isIdle(root, { tasks: tasks.map((t) => (t.id === "P-1" ? { ...t, status: "done", sprint: null } : t)) }, "PC-B", { active: () => null }), false);
     const open = { id: "A-1", item: "P-3", task: "TASK-4", title: "Tests", text: "Escribir tests", role: "redactora", team: "autonomo", packs: [], owner: { floor: "PC-A", run: "20261124-aaaa" }, status: "open", base: "feature/20261124-aaaa", sha: "abcdef1234" };
     const board = { shared: true, offline: false, tasks, helps: [open], helpers: {} };
     const offers = [];
@@ -329,7 +331,7 @@ test("la PC libre se ofrece, toma una ayuda y devuelve qué lanzar; ocupada o ap
     assert.deepEqual(helpTick(root, { by, run: "20261124-bbbb" }, deps), { idle: false }, "apagada: no se ofrece");
     assert.deepEqual(offers, []);
     setHelpConfig(root, { on: true });
-    // P-2 espera el cierre del sprint: no hay nada que tomar, está libre
+    // P-2 espera a P-1, que no terminó: no hay nada que tomar, está libre
     assert.equal(isIdle(root, board, "PC-B", { active: () => null }), true);
     const r = helpTick(root, { by, run: "20261124-bbbb" }, deps);
     assert.deepEqual(offers, [true]);

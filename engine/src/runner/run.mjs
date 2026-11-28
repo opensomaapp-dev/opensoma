@@ -6,7 +6,7 @@ import { resolvePackRoot } from "../lib/pack.mjs";
 import { resolveProjectTarget } from "../lib/resolve-target.mjs";
 import { applyRoleOverrides, buildTeam, listTeams, loadTeam, runRoleOverrides } from "../team/build.mjs";
 import { createEngine, loadRun } from "../run/engine.mjs";
-import { closeProjectTask, launchedBy, projectTaskEvents, projectTaskFromEnv, reportLooseRuns } from "../run/project-task.mjs";
+import { closeProjectTask, deliverItem, itemBase, launchedBy, projectTaskEvents, projectTaskFromEnv, reportLooseRuns } from "../run/project-task.mjs";
 import { closeHelp, helpDeps, helpFromEnv } from "../run/help.mjs";
 import { finishHelp } from "../board/shared.mjs";
 import { syncMemory } from "../memory/shared.mjs";
@@ -126,8 +126,11 @@ export async function runRun(args) {
     // El panel elige el id para poder mostrar la sesión apenas arranca
     const id = /^[\w-]{4,64}$/.test(process.env.OPENSOMA_RUN_ID ?? "") ? process.env.OPENSOMA_RUN_ID : undefined;
     const helping = helpFromEnv();
+    const projectTask = projectTaskFromEnv();
+    // Un ítem del backlog parte de lo del sprint y de lo que ya entregaron los ítems de los que depende
+    const base = projectTask && !from && !helping ? itemBase(projectRoot, projectTask.id) : null;
     try {
-      state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from, projectTask: projectTaskFromEnv(), help: helping });
+      state = await engine.start(order, { id, spec: spec ?? specFromEnv(), team, from, projectTask, help: helping, base });
     } catch (err) {
       // Una sesión de ayuda que no llega a arrancar le devuelve la tarea a la otra oficina enseguida (si no, la
       // esperaría para siempre): la hace la dueña
@@ -142,6 +145,9 @@ export async function runRun(args) {
     }
   }
   shareMemory();
+  // La sesión de un ítem terminó: entrega su rama (sin PR: el PR sale uno solo al cerrar el sprint)
+  const delivered = deliverItem(projectRoot, state);
+  if (delivered) console.log(delivered.ok ? c.green(`  ✓ ${state.projectTask.id} entregado: su rama ${delivered.branch} quedó en el repositorio remoto`) : c.yellow(`  ! ${state.projectTask.id} no se pudo entregar (${delivered.error}): entregalo desde la sesión`));
   // La sesión trabajaba una tarea del tablero del proyecto y terminó: la da por hecha, así las otras PCs lo ven
   const closed = closeProjectTask(projectRoot, state);
   if (closed) console.log(closed.ok ? c.green(`  ✓ ${closed.task} terminada en el tablero del proyecto${closed.queued ? " (sin conexión: sube sola al volver)" : ""}`) : c.yellow(`  ! ${closed.task} no se pudo dar por terminada en el tablero del proyecto: ${closed.error}`));

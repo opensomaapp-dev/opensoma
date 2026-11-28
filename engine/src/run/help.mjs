@@ -153,13 +153,13 @@ export function pushBranch(projectRoot, branch) {
 
 /**
  * ¿Esta PC está libre? Sin una sesión trabajando, sin un ítem tomado sin terminar y sin ningún ítem que pueda tomar
- * en el sprint (todo lo que queda espera a otro ítem o al cierre del sprint).
+ * en el sprint (todo lo que queda espera a otro ítem que no terminó).
  */
 export function isIdle(projectRoot, board, floor, { active = activeRun } = {}) {
   if (active(projectRoot)) return false;
   const tasks = withProgram(board.tasks ?? []);
   if (tasks.some((t) => t.status === "doing" && t.claim?.floor === floor)) return false;
-  return !tasks.some((t) => t.status === "todo" && !t.claim && (!t.assignedTo || t.assignedTo === floor) && !t.waitingFor.length && !t.waitingClose.length);
+  return !tasks.some((t) => t.status === "todo" && !t.claim && (!t.assignedTo || t.assignedTo === floor) && !t.waitingFor.length);
 }
 
 /**

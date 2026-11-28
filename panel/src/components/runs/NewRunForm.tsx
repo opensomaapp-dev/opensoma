@@ -78,8 +78,6 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
               ? tr("El ítem {id} ya lo tomó {who}.", { id: projectTask, who: task.claim?.floor ?? tr("otra PC") })
               : task.waitingFor?.length
                 ? tr("El ítem {id} espera a {ids}: tienen que terminar antes.", { id: projectTask, ids: task.waitingFor.join(", ") })
-                : task.waitingClose?.length && !(task.status === "doing" && task.claim?.floor === board.data?.floor)
-                  ? tr("El ítem {id} es del sprint que sigue: {ids} ya terminó, falta cerrar el sprint.", { id: projectTask, ids: task.waitingClose.join(", ") })
                 : task.assignedTo && task.assignedTo !== board.data?.floor
                   ? tr("El ítem {id} le toca a {pc}.", { id: projectTask, pc: task.assignedTo })
                   : null;

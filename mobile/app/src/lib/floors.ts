@@ -234,7 +234,7 @@ export function boardSummary(board: Board | null) {
     todo: by('todo').length,
     doing: by('doing'),
     done: by('done').length,
-    ready: by('todo').filter((t) => !(t.waitingFor ?? []).length && !(t.waitingClose ?? []).length),
+    ready: by('todo').filter((t) => !(t.waitingFor ?? []).length),
     stalled: tasks.filter((t) => t.stalled),
     usd: board?.costs?.usd ?? 0,
     tokens: board?.costs?.tokens ?? 0,

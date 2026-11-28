@@ -207,8 +207,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
     const rank = { ready: 0, doing: 1, blocked: 2, done: 3 } as const;
     return project.tasks
       .map((t) => {
-        // (espera a los que no terminaron y a los que terminaron pero falta cerrar su sprint)
-        const waitingFor = [...(t.waitingFor ?? []), ...(t.waitingClose ?? [])];
+        // (espera a los que no terminaron: lo terminado sin cerrar no frena, la sesión parte de su rama)
+        const waitingFor = t.waitingFor ?? [];
         const state: BuildingFront["state"] = t.status === "done" ? "done" : t.status === "doing" ? "doing" : waitingFor.length ? "blocked" : "ready";
         return { id: t.id, title: t.title, state, office: t.claim?.floor ?? t.assignedTo ?? null, waitingFor, deliverables: t.deliverables ?? null, order: t.order ?? 0 };
       })
@@ -1128,8 +1128,8 @@ export function OficinaPage({ initialRun, initialPiso = null }: { initialRun: st
       <HoloDialog id="frente" open={Boolean(frontTask)} onOpenChange={(o) => !o && setFrontOpen(null)} width="w-[min(600px,calc(100vw-2rem))]">
           {frontTask &&
             (() => {
-              const waiting = [...(frontTask.waitingFor ?? []), ...(frontTask.waitingClose ?? [])];
-              const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : frontTask.waitingFor?.length ? tr("Espera a otro ítem") : waiting.length ? tr("Espera el cierre del sprint") : tr("Se puede empezar");
+              const waiting = frontTask.waitingFor ?? [];
+              const state = frontTask.status === "done" ? tr("Terminado") : frontTask.status === "doing" ? tr("En curso") : waiting.length ? tr("Espera a otro ítem") : tr("Se puede empezar");
               // (los mismos colores que los cubos de la vereda: hecho, en curso, esperando, listo para empezar)
               const stateColor = frontTask.status === "done" ? "#6ee7a8" : frontTask.status === "doing" ? "#1d74d6" : waiting.length ? "#b7791f" : "#2f6fed";
               const who = frontTask.claim?.floor ?? frontTask.assignedTo ?? null;

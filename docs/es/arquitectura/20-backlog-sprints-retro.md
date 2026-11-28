@@ -1,8 +1,9 @@
 # 20. Backlog, sprints y retro
 
 Cómo se ordena el trabajo de un proyecto que se hace entre **varias oficinas** (varias PCs con opensoma): un
-**backlog** que ven todas, **sprints** que salen solos de las dependencias, un **cierre de sprint** que junta lo hecho
-y destraba lo que sigue, y una **retro** automática después de cada cierre.
+**backlog** que ven todas, **sprints** que salen solos de las dependencias, ítems que **entregan su rama** (sin
+pull request propio), un **cierre de sprint** que junta lo entregado y abre **un solo pull request**, y una **retro**
+automática después de cada cierre.
 
 > **Estado:** hecho en el motor, el panel y el celular (noviembre de 2026), con sus pruebas. **Falta probarlo con
 > varias PCs de verdad** (ver [Lo que falta probar](#lo-que-falta-probar)).
@@ -17,8 +18,18 @@ las de nadie: quien viene de trabajar en equipo conoce **backlog**, **sprint**, 
 hueco: un ítem que dependía de otro se podía tomar apenas ese otro *terminaba*, antes de juntar lo hecho. La oficina
 siguiente arrancaba sobre ramas sueltas.
 
-Ahora las palabras son las de Scrum y el orden es el de la vida real: **se termina, se cierra el sprint (ahí se
-junta), se mira qué salió mal, y recién entonces arranca lo que sigue.**
+Ahora las palabras son las de Scrum. Primero el orden fue «se termina, se cierra el sprint, y recién ahí arranca lo
+que sigue», pero con dependencias en cadena eso daba **un sprint por ítem**: había que cerrar el sprint cada vez que
+se terminaba algo para destrabar lo siguiente. Y cada ítem abría su propio pull request contra `main`: la persona los
+mergeaba de a uno y el segundo chocaba con el primero (pasó en wa-banking-channel, con el PR #3).
+
+Desde el 28/11/2026 el orden es:
+
+1. **Cada oficina entrega su ítem**: al terminar, opensoma publica su rama. No abre un pull request.
+2. **Lo que dependía de ese ítem se destraba enseguida**, en el mismo sprint: su sesión parte de lo del último sprint
+   más las ramas de los ítems de los que depende.
+3. **La persona cierra el sprint cuando quiere**, desde cualquier PC: se junta todo lo entregado y se abre **un solo
+   pull request** con todo el sprint. Lo mergea cuando quiere.
 
 ## Las palabras, y cómo se llaman en el código
 
@@ -27,7 +38,8 @@ junta), se mira qué salió mal, y recién entonces arranca lo que sigue.**
 | **Backlog** del proyecto | Todo lo que hay que hacer, a la vista de todas las oficinas | El tablero compartido: `board/shared.mjs`, `refs/opensoma/tablero` |
 | **Ítem** | Una parte que una oficina hace de punta a punta | Una tarea del tablero (`P-1`); en comentarios viejos, «frente» |
 | **Sprint** | Lo que hoy se puede hacer | `sprint` en cada tarea, calculado por `withProgram` |
-| **Cerrar el sprint** | Juntar lo terminado y destrabar lo que sigue | `closeSprint` en `board/sprint.mjs` (integra con `run/integrate.mjs`) |
+| **Entregar** un ítem | Publicar su rama al terminar (sin PR) | `deliverItem` en `run/project-task.mjs` |
+| **Cerrar el sprint** | Juntar lo entregado y abrir un solo PR | `closeSprint` y `openSprintPr` en `board/sprint.mjs` (integra con `run/integrate.mjs`) |
 | **Retro** | Los hechos del sprint y qué cambiar | `board/retro.mjs`; se guarda en el sprint cerrado |
 | **Acuerdo** entre ítems | El archivo que un ítem le deja a otro | Los «contratos»: `contractFiles` |
 
@@ -54,17 +66,18 @@ flowchart LR
   P1 --> P3
   P2 --> P4
   P3 --> P5
-  S1 -. "cerrar el sprint:<br/>juntar, destrabar, retro" .-> S2
+  S1 -. "cerrar el sprint:<br/>juntar, un PR, retro" .-> S2
   S2 -. "cerrar el sprint" .-> S3
 ```
 
 Las flechas llenas son dependencias; las punteadas, los cierres. P-1 y P-2 no esperan a nada: las toma cualquier
-oficina hoy, en paralelo. P-3 no se puede tomar hasta que P-1 esté terminado **y** se cierre el sprint 1.
+oficina hoy, en paralelo. P-3 se puede tomar **apenas P-1 se entrega**: pasa al sprint en curso sin esperar al
+cierre. El dibujo muestra cómo se ve el backlog antes de que se entregue nada.
 
 - **Sprint en curso** (`current`): el que sigue al último cerrado. Empieza en 1.
-- **Un ítem es del sprint en curso** si no espera a ningún ítem sin cerrar. Cualquier oficina lo puede tomar.
-- **Un ítem es de un sprint futuro** si espera a otro: uno más por cada cierre que le falta, en cadena
-  (`sprint = current + ola`, donde la ola es la cadena más larga de dependencias sin cerrar).
+- **Un ítem es del sprint en curso** si no espera a ningún ítem **sin terminar**. Cualquier oficina lo puede tomar.
+- **Un ítem es de un sprint futuro** si espera a otro que no terminó: uno más por cada uno, en cadena
+  (`sprint = current + ola`, donde la ola es la cadena más larga de dependencias sin terminar).
 - **Un ítem cerrado** guarda el número del sprint en que cerró.
 
 Lo calcula `withProgram(tasks, current)` al leer el tablero, sin guardar nada: si cambian las dependencias, cambian
@@ -75,17 +88,34 @@ los sprints. Cada tarea sale con:
 | `sprint` | En cuál cerró o en cuál le toca |
 | `closed` | Ya entró en un cierre |
 | `waitingFor` | De las que depende, las que **no terminaron** |
-| `waitingClose` | De las que depende, las que terminaron pero **falta cerrar su sprint** |
+| `waitingClose` | De las que depende, las que terminaron y **todavía no se cerró su sprint**: no frena, la sesión parte de sus ramas |
 
-### La regla que cambió: terminado no alcanza
+### Terminado alcanza
 
-Un ítem no se toma (`claim`) hasta que aquellos de los que depende estén **terminados y cerrados**:
+Un ítem se toma (`claim`) cuando aquellos de los que depende están **terminados**: «P-3 espera a P-2: tiene que
+terminar antes» si no. No hace falta cerrar el sprint (antes sí, y eso daba un sprint por ítem).
 
-- si alguno no terminó: «P-3 espera a P-2: tiene que terminar antes» (como antes);
-- si terminaron pero no se cerró el sprint: «P-3 es del sprint que sigue: P-2 ya terminó, falta cerrar el sprint».
+### De dónde parte la sesión de un ítem
 
-La sesión que **ya tenía tomado** un ítem lo puede volver a tomar (retomarse) sin esa segunda espera: no se frena
-trabajo en curso.
+`itemBase` (`run/project-task.mjs`) lo calcula antes de lanzarla, en el ejecutor, contra el remoto:
+
+1. **La base**: si el último sprint cerrado tiene su rama (`sprint/<n>`) y su PR **todavía no se mergeó** (la rama no
+   está adentro de `main`), parte de ahí, que ya trae todo lo cerrado. Si ya se mergeó, o no hay, parte de `main`.
+2. **Las ramas de sus dependencias** que se terminaron y no están en esa base (la de esta PC, o la que publicó la
+   otra al entregar): el motor las junta al arrancar (`newRun` con `base`).
+3. Si alguna **choca** con la base, no se frena: se crea una tarea del dev con `integrar:<rama>` (el merge lo hace
+   opensoma y al dev le quedan los conflictos marcados), y la orden le avisa a quien planifica que lo que use eso
+   va después.
+4. Si una dependencia se terminó en otra PC y **su rama no está en el remoto**, no arranca: «entregalo desde esa PC».
+
+Así se responde la pregunta de qué rama toma el sprint que sigue: **`main` si la persona ya mergeó el PR del sprint
+anterior; si no, la rama de ese sprint.** Nadie tiene que traer nada a mano.
+
+### Entregar un ítem
+
+Al terminar la sesión de un ítem, el ejecutor publica su rama y su relevo (`deliverItem` → `publishRun`). Los roles
+del equipo que abren un pull request **no corren** en la sesión de un ítem (`itemDelivery` en `engine.mjs`: quedan
+como «no aplica: se entrega con el sprint»). Si no se pudo publicar (sin red), la sesión muestra **Entregar P-N**.
 
 ### Objetivos
 
@@ -99,25 +129,31 @@ Lo decide una persona, desde **Pisos → Sprint N → Cerrar el sprint**. `close
 orden:
 
 1. **Mira qué entra** (`sprintClosePlan`): los ítems terminados que todavía no están cerrados.
-   - con su rama en esta PC o publicada: entran;
+   - con su rama en esta PC o entregada: entran;
    - terminados **sin sesión** (a mano): entran, sin rama;
-   - de otra PC que **no publicó** su sesión: quedan afuera, para el próximo cierre.
+   - de otra PC que **no entregó** su ítem: quedan afuera, para el próximo cierre.
 2. **Integra** las ramas (`run/integrate.mjs`, sin cambios): en una copia aparte, en el orden de las dependencias.
    **Si dos ítems chocan, el sprint no se cierra**: no queda ninguna rama a medias, y el choque vuelve al backlog
    como un ítem para la PC dueña. Se resuelve y se cierra de nuevo.
-3. **Cierra en el tablero** (`closeSharedSprint`), en un solo cambio:
-   - los ítems que entraron quedan con `sprint = n`;
+3. **Abre el pull request del sprint** (`openSprintPr`): sube la rama integrada como `sprint/<n>` (forzado: si un
+   cierre anterior del mismo sprint chocó, se rehace) y abre **un solo PR** contra la rama principal con `gh`, con
+   los ítems y el informe de la integración. La integración junta todo lo terminado desde `main`, así que si el PR
+   del sprint anterior no se mergeó, este lo incluye: alcanza con mergear el último. Sin `gh` (o sin sesión), la
+   rama igual queda subida y la pantalla avisa que se abra desde GitHub. Si no se pudo subir la rama, el sprint no
+   se cierra.
+4. **Cierra en el tablero** (`closeSharedSprint`), en un solo cambio:
+   - los ítems que entraron quedan con `sprint = n`, y el sprint guarda su rama y su PR (`branch`, `pr`);
    - lo que era de este sprint y no se terminó pasa al que sigue (`carried`);
-   - lo que solo esperaba a esos ítems se destraba (`opened`);
+   - `opened` queda vacío casi siempre: lo que dependía de un ítem ya se destrabó cuando ese ítem se terminó;
    - se arma la **retro** con lo que hay en el tablero y lo que informó la integración;
    - queda el evento `sprint_closed` en la línea de tiempo.
-4. **Deja los hechos** en `specs/scrum/retro/sprint-<n>.md`, por si se le pide la retro al equipo Scrum.
+5. **Deja los hechos** en `specs/scrum/retro/sprint-<n>.md`, por si se le pide la retro al equipo Scrum.
 
 Como todo cambio del tablero, si otra PC subió algo en el medio se vuelve a aplicar sobre lo nuevo; y solo se cierra
 con conexión (hay que juntar ramas).
 
-Cerrar el sprint **no publica nada ni toca la carpeta del proyecto**: lo integrado queda como una sesión terminada,
-igual que antes.
+Cerrar el sprint **no toca la carpeta del proyecto**: lo integrado queda como una sesión terminada, igual que
+antes, y su rama sube como `sprint/<n>` con su pull request. No mergea nada: eso lo decide la persona en GitHub.
 
 ### Quién puede cerrar
 
@@ -256,18 +292,20 @@ Topes: 100 sprints cerrados (los más nuevos) y 40 acciones por retro, porque el
 ## En las pantallas
 
 - **Pisos → El backlog del proyecto** (`SharedBoard.tsx`): cada ítem con su sprint; lo de sprints futuros no se
-  puede tomar y dice a qué espera («Espera a P-4», o «Espera el cierre del sprint»). La propuesta del equipo se ve
-  agrupada por sprint, con sus objetivos.
+  puede tomar y dice a qué espera («Espera a P-4»). Lo que depende de un ítem entregado dice «Parte de lo que entregó
+  P-4». La propuesta del equipo se ve agrupada por sprint, con sus objetivos.
 - **Pisos → Sprint N** (`Sprint.tsx`): el objetivo (se edita ahí), qué pasa con cada ítem si se cierra ahora, el
-  botón **Cerrar el sprint**, cómo salió la última integración, y los **sprints cerrados** con su retro
-  (`Retro.tsx`).
-- **Marcha del proyecto**: un ítem que espera el cierre figura como trabado, con «Espera el cierre del sprint».
+  botón **Cerrar el sprint** (avisa el PR que abrió), cómo salió la última integración, y los **sprints cerrados**
+  con su retro y el link a su PR (`Retro.tsx`).
+- **La sesión de un ítem** tiene **Entregar P-N** si no se pudo entregar sola (`PublishButton` en `RunLive.tsx`).
+- **Marcha del proyecto**: un ítem figura como trabado solo si espera a uno que no terminó.
 - **Lanzar una sesión** desde un ítem de un sprint futuro avisa por qué no se puede.
 - **El celular** muestra el sprint en curso, su objetivo y cuánto hay terminado para cerrar. No cierra sprints.
 
 ## Lo que falta probar
 
-- Cerrar un sprint con **dos o más PCs de verdad**, cada una con su sesión publicada.
+- Cerrar un sprint con **dos o más PCs de verdad**, cada una con su ítem entregado, y que el PR se abra con `gh`.
+- Un ítem que parte de la rama de otro entregado en otra PC, y uno cuya dependencia choca con lo del sprint.
 - Dos PCs que cierran el sprint **a la vez** (una tiene que encontrar que ya no hay nada para cerrar).
 - Un choque real al integrar, resolverlo y volver a cerrar.
 - Una sesión del equipo `scrum` para armar el backlog y otra para una retro, con herramientas de verdad, de punta a

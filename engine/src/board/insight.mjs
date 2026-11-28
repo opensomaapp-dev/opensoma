@@ -64,8 +64,7 @@ const endOfDay = (date) => (/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? "")) ? ms(
 function frontHealth(t, byId, now) {
   const times = t.times ?? {};
   const waitingFor = (t.dependsOn ?? []).filter((d) => byId.has(d) && byId.get(d).status !== "done");
-  // Terminaron, pero falta cerrar su sprint: hasta entonces este ítem es del sprint que sigue (`sprint` solo lo llevan
-  // los tableros con sprints: en uno armado a mano, sin ese dato, terminado alcanza)
+  // Terminaron y todavía no se cerró su sprint: no frena (la sesión parte de sus ramas), se informa nomás
   const waitingClose = (t.dependsOn ?? []).filter((d) => byId.has(d) && byId.get(d).status === "done" && byId.get(d).sprint === null);
   const over = Boolean((t.budgetTokens && (t.spent?.tokens ?? 0) >= t.budgetTokens) || (t.budgetUsd && (t.spent?.usd ?? 0) >= t.budgetUsd));
   let state;
@@ -75,7 +74,7 @@ function frontHealth(t, byId, now) {
   else if (t.status === "doing" && t.waiting) [state, since] = ["person", t.waiting.at];
   else if (over) [state, since] = ["cap", t.updatedAt];
   else if (t.status === "doing") [state, since] = ["doing", t.claim?.at ?? t.updatedAt];
-  else if (waitingFor.length || waitingClose.length) [state, since] = ["blocked", t.createdAt];
+  else if (waitingFor.length) [state, since] = ["blocked", t.createdAt];
   else {
     // Listo desde que terminó lo último de lo que dependía (o desde que se soltó, o desde que se creó)
     const freed = (t.dependsOn ?? []).map((d) => ms(byId.get(d)?.doneAt)).filter((n) => n !== null);

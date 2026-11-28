@@ -200,6 +200,9 @@ export type ClosedSprint = {
   opened: string[];
   /** La sesión de la integración de ese cierre (null: lo terminado no tenía ramas) */
   run: string | null;
+  /** La rama con todo lo del sprint (`sprint/<n>`) y su pull request, si se pudo abrir */
+  branch?: string | null;
+  pr?: { url: string; number: number | null } | null;
   retro: { at: string | null; facts: RetroFacts; actions: RetroAction[] } | null;
 };
 /** Los sprints del proyecto: el que está en curso, los objetivos de los que vienen y los cerrados */
@@ -618,7 +621,18 @@ export type SprintClosePlan = {
 /** Lo que propone el equipo Scrum para la retro de un sprint (lo deja en `specs/scrum/retro.json`) */
 export type RetroProposal = { sprint: number | null; actions: { text: string; kind: string }[]; problems: string[] };
 export type SprintView = { plan: SprintClosePlan; last: IntegrationResult | null; proposal: RetroProposal | null };
-export type SprintCloseResult = { ok: boolean; sprint: number | null; items: string[]; carried: string[]; opened: string[]; left: string[]; integration: IntegrationResult | null; brief: string | null };
+export type SprintCloseResult = {
+  ok: boolean;
+  sprint: number | null;
+  items: string[];
+  carried: string[];
+  opened: string[];
+  left: string[];
+  integration: IntegrationResult | null;
+  brief: string | null;
+  /** El pull request del sprint: `url` si se abrió; si no, `link` para abrirlo en GitHub y por qué no se pudo */
+  pr?: { branch: string; url: string | null; number: number | null; link: string | null; error: string | null } | null;
+};
 
 export async function getSprint(): Promise<SprintView> {
   const root = getProjectRoot();

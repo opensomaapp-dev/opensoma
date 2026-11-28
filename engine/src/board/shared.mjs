@@ -41,9 +41,11 @@
  *
  * **Backlog y sprints.** Para la persona, este tablero es el **backlog** del proyecto y cada tarea un **ítem** (en el
  * código siguen siendo tareas y frentes). Los sprints **salen de las dependencias**: el sprint en curso es todo lo que
- * hoy se puede hacer; lo que espera a otro ítem es del sprint que sigue. **Cerrar el sprint** (`closeSprint`) junta lo
- * terminado, y recién ahí se destraba lo que dependía de eso: un ítem no arranca hasta que aquellos de los que depende
- * estén terminados **y cerrados** (`sprint` en la tarea: en qué sprint se cerró). Lo que no se terminó pasa al sprint
+ * hoy se puede hacer, y crece a medida que se entregan ítems: lo que esperaba a un ítem se destraba **cuando ese ítem
+ * se termina** (no hace falta cerrar el sprint), y su sesión parte de lo del último sprint más las ramas de aquellos de
+ * los que depende (`itemBase` en `run/project-task.mjs`). **Cerrar el sprint** (`closeSprint`) junta todo lo
+ * terminado en una rama y abre **un solo pull request** para la persona (`board/sprint.mjs`); `sprint` en la tarea dice
+ * en qué sprint se cerró, y el sprint guarda su rama y su PR (`branch`, `pr`). Lo que no se terminó pasa al sprint
  * que sigue. Cada cierre deja su **retro** (`board/retro.mjs`): los hechos del sprint y las acciones que una persona
  * acepta o descarta. Un tablero de antes de los sprints sigue andando: lo que ya estaba terminado cuenta como cerrado.
  *
@@ -142,25 +144,27 @@ export function contractFiles(deliverables) {
  * dependen de ella y no terminaron), su lugar en el **orden de integración** (primero lo que no depende de nada) y sus
  * **contratos**: los archivos que entrega y los que tiene que respetar (los de los frentes de los que depende).
  * Y su **sprint**: el número en que se cerró o, si todavía no, en cuál le toca (el que está en curso si ya se puede
- * hacer; uno más por cada ítem sin cerrar del que depende, en cadena).
+ * hacer, aunque aquello de lo que depende esté terminado y sin cerrar; uno más por cada ítem sin terminar del que
+ * depende, en cadena).
  * No toca el tablero: se calcula al leerlo.
  * @param {object[]} tasks
  * @param {number|null} [current]  el sprint en curso (si no se pasa, sale de las tareas: el último cerrado + 1)
  * @returns {object[]}  las mismas tareas con `waitingFor: string[]` (de las que depende y no terminaron),
- *   `waitingClose: string[]` (terminaron, pero falta cerrar su sprint), `closed: boolean`, `sprint: number`,
+ *   `waitingClose: string[]` (terminaron y todavía no se cerró su sprint: la sesión parte de sus ramas),
+ *   `closed: boolean`, `sprint: number`,
  *   `blocks: string[]`, `order: number` (1 = primero), `contracts: string[]` y `expects: { from: string, file: string }[]`
  */
 export function withProgram(tasks, current = null) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const deps = (t) => (t.dependsOn ?? []).filter((d) => byId.has(d));
   const cur = current ?? Math.max(0, ...tasks.map((t) => (isClosed(t) ? t.sprint : 0))) + 1;
-  // A cuántos cierres está de poder hacerse: 0 si no espera a nada sin cerrar (con un ciclo no se cuelga: corta ahí)
+  // A cuántas entregas está de poder hacerse: 0 si no espera a nada sin terminar (con un ciclo no se cuelga: corta ahí)
   const wave = new Map();
   const waveOf = (t, path = new Set()) => {
     if (wave.has(t.id)) return wave.get(t.id);
     if (path.has(t.id)) return 0;
     path.add(t.id);
-    const w = deps(t).map((d) => byId.get(d)).filter((d) => !isClosed(d)).reduce((m, d) => Math.max(m, waveOf(d, path) + 1), 0);
+    const w = deps(t).map((d) => byId.get(d)).filter((d) => d.status !== "done").reduce((m, d) => Math.max(m, waveOf(d, path) + 1), 0);
     path.delete(t.id);
     wave.set(t.id, w);
     return w;
@@ -291,6 +295,14 @@ const cleanRetro = (r) =>
 /** Números de ítems del tablero, sin repetir. */
 const cleanIds = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((id) => TASK_ID.test(id)))].slice(0, 500);
 /** Los sprints cerrados, saneados y en orden. */
+const SPRINT_BRANCH = /^[\w./-]{1,120}$/;
+/** El pull request de un sprint: `{ url, number }` (solo de GitHub y parecidos: un link https). */
+function cleanPr(v) {
+  const url = typeof v?.url === "string" && /^https:\/\/[^\s]{1,300}$/.test(v.url) ? v.url : null;
+  if (!url) return null;
+  const number = Number.isInteger(v.number) && v.number > 0 ? v.number : null;
+  return { url, number };
+}
 function cleanSprints(v) {
   const out = [];
   for (const s of Array.isArray(v) ? v : []) {
@@ -305,6 +317,9 @@ function cleanSprints(v) {
       carried: cleanIds(s.carried),
       opened: cleanIds(s.opened),
       run: RUN_ID.test(String(s.run ?? "")) ? String(s.run) : null,
+      // La rama con todo lo del sprint (la del pull request) y el pull request que se abrió
+      branch: typeof s.branch === "string" && SPRINT_BRANCH.test(s.branch) ? s.branch : null,
+      pr: cleanPr(s.pr),
       retro: cleanRetro(s.retro),
     });
   }
@@ -882,10 +897,7 @@ const OPS = {
     // Un frente no arranca hasta que estén terminados aquellos de los que depende
     const waiting = (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && o.status !== "done"));
     if (waiting.length) throw new BoardError(`${id} espera a ${waiting.join(", ")}: ${waiting.length > 1 ? "tienen" : "tiene"} que terminar antes`);
-    // …y cerrados: lo que sigue arranca sobre lo ya integrado (la sesión que ya lo tenía tomado sigue igual)
-    const mine = task.status === "doing" && task.claim && sameFloor(task.claim, me);
-    const unclosed = mine ? [] : (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && !isClosed(o)));
-    if (unclosed.length) throw new BoardError(`${id} es del sprint que sigue: ${unclosed.join(", ")} ya ${unclosed.length > 1 ? "terminaron" : "terminó"}, falta cerrar el sprint`);
+    // Terminados alcanza (no hace falta cerrar el sprint): la sesión parte de sus ramas (`itemBase`)
     // Volver a tomar la que ya se tiene (la sesión que se retoma) no es una novedad
     const fresh = task.status !== "doing" || !task.claim;
     closePauses(task);
@@ -1236,7 +1248,7 @@ const OPS = {
    * dependía de eso se destraba y lo que no se terminó pasa al que sigue. Deja la retro armada (`board/retro.mjs`).
    * `integration`: lo que informó la integración de este cierre, si hubo (`run/integrate.mjs`).
    */
-  closeSprint(doc, { ids = null, by = {}, run = null, integration = null }) {
+  closeSprint(doc, { ids = null, by = {}, run = null, integration = null, branch = null, pr = null }) {
     const n = currentSprint(doc);
     const open = doc.tasks.filter((t) => t.status === "done" && !isClosed(t));
     const wanted = Array.isArray(ids) ? open.filter((t) => ids.map(String).includes(t.id)) : open;
@@ -1250,11 +1262,11 @@ const OPS = {
     const opened = withProgram(doc.tasks, n + 1).filter((t) => t.status !== "done" && t.sprint === n + 1 && !carried.includes(t.id)).map((t) => t.id);
     doc.sprints ??= [];
     const since = doc.sprints.length ? doc.sprints[doc.sprints.length - 1].closedAt : null;
-    const sprint = { n, goal: doc.goals?.[n] ?? null, closedAt: now(), closedBy: person(by), items: wanted.map((t) => t.id), carried, opened, run: RUN_ID.test(String(run ?? "")) ? String(run) : null, retro: null };
+    const sprint = { n, goal: doc.goals?.[n] ?? null, closedAt: now(), closedBy: person(by), items: wanted.map((t) => t.id), carried, opened, run: RUN_ID.test(String(run ?? "")) ? String(run) : null, branch: typeof branch === "string" && SPRINT_BRANCH.test(branch) ? branch : null, pr: cleanPr(pr), retro: null };
     sprint.retro = cleanRetro(buildRetro(doc, { ...sprint, since }, integration, now()));
     doc.sprints = [...doc.sprints, sprint].slice(-MAX_SPRINTS);
     logEvent(doc, "sprint_closed", null, by, { text: String(n) });
-    return { sprint: n, items: sprint.items, carried, opened, retro: sprint.retro };
+    return { sprint: n, items: sprint.items, carried, opened, retro: sprint.retro, branch: sprint.branch, pr: sprint.pr };
   },
   /** El objetivo de un sprint (el que está en curso o uno que viene); vacío lo saca. */
   sprintGoal(doc, { n, text: body = null }) {
@@ -1581,8 +1593,8 @@ export function createSharedTasks(projectRoot, fronts, { by = {}, goals = [] } =
  * @param {{ ids?: string[]|null, by?: object, run?: string|null, integration?: object|null }} [opts]
  * @returns {{ sprint: number, items: string[], carried: string[], opened: string[], retro: object }}
  */
-export function closeSharedSprint(projectRoot, { ids = null, by = {}, run = null, integration = null } = {}, hooks) {
-  return change(projectRoot, "closeSprint", { ids, by, run, integration }, hooks);
+export function closeSharedSprint(projectRoot, { ids = null, by = {}, run = null, integration = null, branch = null, pr = null } = {}, hooks) {
+  return change(projectRoot, "closeSprint", { ids, by, run, integration, branch, pr }, hooks);
 }
 
 /** El objetivo de un sprint que todavía no cerró; vacío lo saca. */

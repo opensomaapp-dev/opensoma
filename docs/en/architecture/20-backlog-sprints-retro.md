@@ -1,8 +1,9 @@
 # 20. Backlog, sprints and retro
 
 How the work of a project done across **several offices** (several PCs with opensoma) is organized: a **backlog**
-they all see, **sprints** that come out of the dependencies by themselves, a **sprint close** that joins what was done
-and unlocks what comes next, and an automatic **retro** after each close.
+they all see, **sprints** that come out of the dependencies by themselves, items that **deliver their branch** (without
+a pull request of their own), a **sprint close** that joins what was delivered and opens **a single pull request**,
+and an automatic **retro** after each close.
 
 > **Status:** done in the engine, the panel and the phone (November 2026), with tests. **It still has to be tried
 > with several real PCs** (see [What is left to try](#what-is-left-to-try)).
@@ -17,8 +18,18 @@ anyone who has worked in a team knows **backlog**, **sprint**, **close** and **r
 that depended on another could be taken as soon as that other one *finished*, before joining what was done. The next
 office started on top of loose branches.
 
-Now the words are Scrum's and the order is the real-life one: **you finish, you close the sprint (that is where
-things are joined), you look at what went wrong, and only then does the next thing start.**
+Now the words are Scrum's. At first the order was "you finish, you close the sprint, and only then does the next
+thing start", but with chained dependencies that meant **one sprint per item**: the sprint had to be closed every time
+something finished to unlock the next one. And each item opened its own pull request against `main`: the person
+merged them one by one and the second clashed with the first (it happened in wa-banking-channel, with PR #3).
+
+Since 11/28/2026 the order is:
+
+1. **Each office delivers its item**: when it finishes, opensoma publishes its branch. It does not open a pull request.
+2. **What depended on that item is unlocked right away**, in the same sprint: its session starts from the last
+   sprint plus the branches of the items it depends on.
+3. **The person closes the sprint whenever they want**, from any PC: everything delivered is joined and **a single
+   pull request** with the whole sprint is opened. They merge it whenever they want.
 
 ## The words, and what they are called in the code
 
@@ -29,7 +40,8 @@ The interface is written in Spanish first; the Spanish word is shown in brackets
 | The project **backlog** | Everything there is to do, visible to every office | The shared board: `board/shared.mjs`, `refs/opensoma/tablero` |
 | **Item** (ítem) | A part one office does end to end | A board task (`P-1`); in older comments, "frente" (front) |
 | **Sprint** | What can be done today | `sprint` on each task, computed by `withProgram` |
-| **Close the sprint** (Cerrar el sprint) | Join what is finished and unlock what comes next | `closeSprint` in `board/sprint.mjs` (integrates with `run/integrate.mjs`) |
+| **Deliver** an item (Entregar) | Publish its branch when it finishes (no PR) | `deliverItem` in `run/project-task.mjs` |
+| **Close the sprint** (Cerrar el sprint) | Join what was delivered and open a single PR | `closeSprint` and `openSprintPr` in `board/sprint.mjs` (integrates with `run/integrate.mjs`) |
 | **Retro** | The sprint's facts and what to change | `board/retro.mjs`; stored in the closed sprint |
 | **Agreement** (acuerdo) between items | The file one item leaves for another | The "contracts": `contractFiles` |
 
@@ -56,17 +68,18 @@ flowchart LR
   P1 --> P3
   P2 --> P4
   P3 --> P5
-  S1 -. "close the sprint:<br/>join, unlock, retro" .-> S2
+  S1 -. "close the sprint:<br/>join, one PR, retro" .-> S2
   S2 -. "close the sprint" .-> S3
 ```
 
 Solid arrows are dependencies; dotted ones, the closes. P-1 and P-2 wait for nothing: any office can take them today,
-in parallel. P-3 cannot be taken until P-1 is finished **and** sprint 1 is closed.
+in parallel. P-3 can be taken **as soon as P-1 is delivered**: it moves to the current sprint without waiting for the
+close. The drawing shows the backlog before anything is delivered.
 
 - **Current sprint** (`current`): the one after the last closed one. It starts at 1.
-- **An item belongs to the current sprint** if it waits for no unclosed item. Any office can take it.
-- **An item belongs to a future sprint** if it waits for another: one more for each close it still needs, in a chain
-  (`sprint = current + wave`, where the wave is the longest chain of unclosed dependencies).
+- **An item belongs to the current sprint** if it waits for no **unfinished** item. Any office can take it.
+- **An item belongs to a future sprint** if it waits for another that has not finished: one more for each, in a chain
+  (`sprint = current + wave`, where the wave is the longest chain of unfinished dependencies).
 - **A closed item** keeps the number of the sprint it was closed in.
 
 `withProgram(tasks, current)` computes it when the board is read, without storing anything: if the dependencies
@@ -77,18 +90,36 @@ change, the sprints change. Each task comes out with:
 | `sprint` | Which one it closed in, or which one it belongs to |
 | `closed` | It already went into a close |
 | `waitingFor` | Of those it depends on, the ones that **have not finished** |
-| `waitingClose` | Of those it depends on, the ones that finished but **whose sprint is not closed yet** |
+| `waitingClose` | Of those it depends on, the ones that finished and **whose sprint is not closed yet**: it does not block, the session starts from their branches |
 
-### The rule that changed: finished is not enough
+### Finished is enough
 
-An item cannot be taken (`claim`) until those it depends on are **finished and closed**:
+An item is taken (`claim`) when those it depends on are **finished**: "P-3 espera a P-2: tiene que terminar antes"
+otherwise. The sprint does not have to be closed (it used to, and that meant one sprint per item).
 
-- if one has not finished: "P-3 espera a P-2: tiene que terminar antes" (as before);
-- if they finished but the sprint was not closed: "P-3 es del sprint que sigue: P-2 ya terminó, falta cerrar el
-  sprint".
+### Where an item's session starts from
 
-The session that **already held** an item can take it again (resume) without that second wait: work in progress is
-not stopped.
+`itemBase` (`run/project-task.mjs`) computes it before launching it, in the runner, against the remote:
+
+1. **The base**: if the last closed sprint has its branch (`sprint/<n>`) and its PR **has not been merged yet** (the
+   branch is not inside `main`), it starts from there, which already has everything closed. If it was merged, or
+   there is none, it starts from `main`.
+2. **The branches of its dependencies** that finished and are not in that base (this PC's own, or the one the other
+   PC published when delivering): the engine joins them at start (`newRun` with `base`).
+3. If one **clashes** with the base, nothing stops: a dev task with `integrar:<branch>` is created (opensoma does the
+   merge and the dev gets the conflicts marked), and the order tells whoever plans that what uses it goes after.
+4. If a dependency finished on another PC and **its branch is not on the remote**, it does not start: "deliver it
+   from that PC".
+
+That answers which branch the next sprint takes: **`main` if the person already merged the previous sprint's PR;
+otherwise, that sprint's branch.** Nobody has to bring anything by hand.
+
+### Delivering an item
+
+When an item's session finishes, the runner publishes its branch and its relay (`deliverItem` → `publishRun`). The
+team's roles that open a pull request **do not run** in an item's session (`itemDelivery` in `engine.mjs`: they are
+left as "does not apply: delivered with the sprint"). If it could not be published (no network), the session shows
+**Entregar P-N** (Deliver).
 
 ### Goals
 
@@ -101,25 +132,32 @@ close the goal is copied into the closed sprint.
 A person decides it, from **Pisos → Sprint N → Cerrar el sprint**. `closeSprint` (`board/sprint.mjs`) does, in order:
 
 1. **Looks at what goes in** (`sprintClosePlan`): the finished items that are not closed yet.
-   - with their branch on this PC or published: they go in;
+   - with their branch on this PC or delivered: they go in;
    - finished **without a session** (by hand): they go in, without a branch;
-   - from another PC that **did not publish** its session: they are left out, for the next close.
+   - from another PC that **did not deliver** its item: they are left out, for the next close.
 2. **Integrates** the branches (`run/integrate.mjs`, unchanged): in a separate copy, in dependency order. **If two
    items clash, the sprint is not closed**: no half-done branch is left, and the clash goes back to the backlog as an
    item for the owning PC. It is resolved and the sprint is closed again.
-3. **Closes on the board** (`closeSharedSprint`), in a single change:
-   - the items that went in get `sprint = n`;
+3. **Opens the sprint's pull request** (`openSprintPr`): pushes the integrated branch as `sprint/<n>` (forced: if an
+   earlier close of the same sprint clashed, it is redone) and opens **a single PR** against the main branch with
+   `gh`, with the items and the integration report. The integration joins everything finished from `main`, so if the
+   previous sprint's PR was not merged, this one includes it: merging the last one is enough. Without `gh` (or without
+   a session), the branch is still pushed and the screen says to open it from GitHub. If the branch could not be
+   pushed, the sprint is not closed.
+4. **Closes on the board** (`closeSharedSprint`), in a single change:
+   - the items that went in get `sprint = n`, and the sprint keeps its branch and its PR (`branch`, `pr`);
    - what belonged to this sprint and was not finished moves to the next one (`carried`);
-   - what was only waiting for those items is unlocked (`opened`);
+   - `opened` is almost always empty: what depended on an item was already unlocked when that item finished;
    - the **retro** is built from what is on the board and what the integration reported;
    - the `sprint_closed` event is left in the timeline.
-4. **Leaves the facts** in `specs/scrum/retro/sprint-<n>.md`, in case the Scrum team is asked for the retro.
+5. **Leaves the facts** in `specs/scrum/retro/sprint-<n>.md`, in case the Scrum team is asked for the retro.
 
 Like every board change, if another PC pushed something in between it is applied again on top of the new state; and
 it only closes with a connection (branches have to be joined).
 
-Closing the sprint **does not publish anything or touch the project folder**: what was integrated is left as a
-finished session, as before.
+Closing the sprint **does not touch the project folder**: what was integrated is left as a finished session, as
+before, and its branch is pushed as `sprint/<n>` with its pull request. It merges nothing: the person decides that on
+GitHub.
 
 ### Who can close
 
@@ -259,19 +297,23 @@ Limits: 100 closed sprints (the newest) and 40 actions per retro, because the bo
 ## On the screens
 
 - **Pisos → El backlog del proyecto** (`SharedBoard.tsx`): each item with its sprint; items of future sprints cannot
-  be taken and say what they wait for ("Espera a P-4", or "Espera el cierre del sprint"). The team's proposal is
-  shown grouped by sprint, with its goals.
+  be taken and say what they wait for ("Espera a P-4"). What depends on a delivered item says "Parte de lo que entregó
+  P-4" (starts from what P-4 delivered). The team's proposal is shown grouped by sprint, with its goals.
 - **Pisos → Sprint N** (`Sprint.tsx`): the goal (edited right there), what happens to each item if it is closed now,
-  the **Cerrar el sprint** button, how the last integration went, and the **closed sprints** with their retro
-  (`Retro.tsx`).
-- **Project pulse**: an item waiting for the close shows as stuck, with "Espera el cierre del sprint".
+  the **Cerrar el sprint** button (it reports the PR it opened), how the last integration went, and the **closed
+  sprints** with their retro and the link to their PR (`Retro.tsx`).
+- **An item's session** has **Entregar P-N** (Deliver) if it could not deliver by itself (`PublishButton` in
+  `RunLive.tsx`).
+- **Project pulse**: an item shows as stuck only if it waits for one that has not finished.
 - **Launching a session** from an item of a future sprint says why it cannot be done.
 - **The phone** shows the current sprint, its goal and how much is finished and ready to close. It does not close
   sprints.
 
 ## What is left to try
 
-- Closing a sprint with **two or more real PCs**, each with its session published.
+- Closing a sprint with **two or more real PCs**, each with its item delivered, and the PR opened with `gh`.
+- An item that starts from the branch of another delivered on another PC, and one whose dependency clashes with the
+  sprint.
 - Two PCs closing the sprint **at once** (one has to find there is nothing left to close).
 - A real clash when integrating, resolving it and closing again.
 - A session of the `scrum` team to build the backlog and another for a retro, with real tools, end to end.

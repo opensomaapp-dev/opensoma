@@ -253,7 +253,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
         <div className="grid grid-cols-1 gap-3 border-t border-line bg-surface-sunk p-3 lg:grid-cols-3">
           <Column title={tr("Por hacer")} count={todo.length} dot="bg-ink-faint">
             {todoPaged.rows.map((t) => {
-              const waiting = [...(t.waitingFor ?? []), ...(t.waitingClose ?? [])];
+              const waiting = t.waitingFor ?? [];
               const forOther = Boolean(t.assignedTo && t.assignedTo !== data.floor);
               const blocked = waiting.length > 0 || forOther;
               return (
@@ -467,8 +467,8 @@ function TaskChips({ task, mine }: { task: SharedTask; mine: string }) {
     {task.status !== "done" && (waiting.length || waitingClose.length || task.assignedTo || blocks.length) ? (
       <span className="flex flex-wrap gap-1.5 text-[11px]">
         {!waiting.length && waitingClose.length ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-warn-tint px-2 py-0.5 font-medium text-warn" title={tr("Lo que esperaba ya terminó: se puede tomar cuando se cierre el sprint")}>
-            <Hourglass size={11} aria-hidden /> {tr("Espera el cierre del sprint")}
+          <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-ink-muted" title={tr("Lo que esperaba ya se entregó: su sesión parte de esas ramas, sin esperar al cierre del sprint")}>
+            {tr("Parte de lo que entregó {ids}", { ids: waitingClose.join(", ") })}
           </span>
         ) : null}
         {waiting.length ? (

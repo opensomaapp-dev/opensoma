@@ -39,7 +39,7 @@ async function read(): Promise<SprintView> {
 const SOURCE: Record<IntegrationFront["source"], { text: string; tone: "ok" | "warn" | "muted" }> = {
   local: { text: tr("lista: su rama está en esta PC"), tone: "ok" },
   remote: { text: tr("lista: su rama está publicada"), tone: "ok" },
-  unpublished: { text: tr("falta que esa PC publique su sesión: queda para el próximo cierre"), tone: "warn" },
+  unpublished: { text: tr("falta que esa PC entregue el ítem: queda para el próximo cierre"), tone: "warn" },
   none: { text: tr("se terminó sin una sesión: se cierra sin rama"), tone: "muted" },
   pending: { text: tr("todavía no terminó"), tone: "muted" },
 };
@@ -93,6 +93,9 @@ export function Sprint() {
           { duration: 10_000 },
         );
         setOpen(r.sprint);
+        // El PR del sprint: el que se abrió, o el link para abrirlo a mano si no se pudo
+        if (r.pr?.url) toast.success(tr("Se abrió el pull request del sprint: {url}", { url: r.pr.url }), { duration: 15_000 });
+        else if (r.pr) toast.warning(tr("La rama {branch} quedó subida, pero no se pudo abrir el pull request ({error}). Abrilo desde GitHub.", { branch: r.pr.branch, error: r.pr.error ?? "" }), { duration: 20_000 });
       } else toast.error(tr("El sprint no se cerró: {front} choca con lo ya integrado. Quedó un ítem para resolverlo", { front: r.integration?.conflict?.front ?? "" }), { duration: 12_000 });
       await refresh();
     } catch (err) {
@@ -135,7 +138,7 @@ export function Sprint() {
             {tr("Sprint {n}", { n: current })}
             <span className="ml-2 text-meta font-normal text-ink-muted">{tr("{done} de {total} ítems terminados", { done: doneCount, total: inSprint.length })}</span>
           </h2>
-          <p className="text-meta text-ink-muted">{tr("En el sprint está todo lo que hoy se puede hacer. Cerrarlo junta lo terminado en una sola rama, destraba lo que dependía de eso y arma la retro. No toca la carpeta del proyecto ni publica nada.")}</p>
+          <p className="text-meta text-ink-muted">{tr("En el sprint está todo lo que hoy se puede hacer: cuando un ítem se entrega, lo que dependía de él ya se puede tomar. Cerrarlo junta lo entregado en una sola rama, abre un solo pull request con todo el sprint y arma la retro. No toca la carpeta del proyecto.")}</p>
         </div>
         {bases.length && plan.merge ? (
           <label className="flex items-center gap-1.5 text-meta text-ink-muted">
@@ -150,7 +153,7 @@ export function Sprint() {
             </select>
           </label>
         ) : null}
-        <Button type="button" disabled={busy || offline || plan.closing.length === 0} onClick={() => void close()} title={plan.closing.length === 0 ? (plan.left.length ? tr("Lo terminado todavía no se publicó: pediles a esas PCs que publiquen su sesión") : tr("Todavía no hay nada terminado para cerrar el sprint")) : undefined}>
+        <Button type="button" disabled={busy || offline || plan.closing.length === 0} onClick={() => void close()} title={plan.closing.length === 0 ? (plan.left.length ? tr("Lo terminado todavía no se entregó: pediles a esas PCs que entreguen el ítem") : tr("Todavía no hay nada terminado para cerrar el sprint")) : undefined}>
           <Flag aria-hidden /> {busy ? tr("Cerrando…") : tr("Cerrar el sprint")}
         </Button>
       </div>
@@ -246,6 +249,16 @@ function ClosedRow({ sprint, open, onToggle, offline }: { sprint: ClosedSprint; 
                   {tr("Ver lo integrado")}
                 </Link>
               </>
+            ) : null}
+            {sprint.pr?.url ? (
+              <>
+                {" · "}
+                <a href={sprint.pr.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                  {sprint.pr.number ? tr("Pull request #{n}", { n: sprint.pr.number }) : tr("Pull request")}
+                </a>
+              </>
+            ) : sprint.branch ? (
+              <span>{` · ${tr("rama {branch}", { branch: sprint.branch })}`}</span>
             ) : null}
           </p>
           <Retro sprint={sprint} offline={offline} />

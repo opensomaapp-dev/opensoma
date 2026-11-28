@@ -516,7 +516,7 @@ export function createEngine(projectRootIn, deps = {}) {
    * @returns {Promise<object|null>}  el estado si la sesión se frenó; null si sigue la entrega
    */
   async function syncWithBase(state, team, plan) {
-    if (state.help || !state.integrationDir || (state.publishIndex ?? 0) > 0 || gitDeliveryMissing(state)) return null;
+    if (state.help || itemDelivery(state) || !state.integrationDir || (state.publishIndex ?? 0) > 0 || gitDeliveryMissing(state)) return null;
     if (!plan.publish.some((id) => plan.byId.has(id) && needsGit(plan.byId.get(id)))) return null;
     const ws = W(state);
     const dir = state.integrationDir;
@@ -584,7 +584,7 @@ export function createEngine(projectRootIn, deps = {}) {
     return p;
   };
 
-  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null, help: helpIn = null } = {}) {
+  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null, help: helpIn = null, base: baseIn = null } = {}) {
     const helping = cleanHelp(helpIn);
     assertNoOtherActiveRun(projectRoot, null, "empezar otra");
     const team = loadTeam(projectRoot, teamName);
@@ -622,7 +622,31 @@ export function createEngine(projectRootIn, deps = {}) {
       fresh = { branch: helping.base, ref: helping.sha };
       log(`· ayuda a ${helping.owner ?? "otra oficina"}: parte de ${helping.base} (${helping.sha.slice(0, 8)})`);
     }
-    if (projectTask && !prev && runBranch && !helping) {
+    // Lo que esta sesión de un ítem no pudo juntar al arrancar (chocó): una tarea lo junta antes que las demás
+    const startConflicts = [];
+    if (projectTask && !prev && runBranch && !helping && baseIn?.ref) {
+      // Un ítem del backlog parte de lo del último sprint (si su PR no se mergeó todavía) y de las ramas de los ítems
+      // de los que depende que ya se entregaron (`itemBase` en project-task.mjs): no espera a que cierre el sprint
+      try {
+        ws.startBranchFrom(runBranch, baseIn.ref);
+        fresh = { branch: baseIn.branch ?? baseIn.ref, ref: baseIn.ref };
+        log(`· parte de ${baseIn.label ?? baseIn.ref}`);
+        for (const m of baseIn.merges ?? []) {
+          const r = ws.mergeForResolution(projectRoot, m.ref, `Merge ${m.id}: ${m.label ?? m.ref}`, {});
+          if (r.ok) {
+            log(`· se juntó lo de ${m.id} (${m.label ?? m.ref})`);
+            continue;
+          }
+          runGit(projectRoot, ["merge", "--abort"], { allowFail: true });
+          startConflicts.push({ ...m, files: r.conflicts ?? [] });
+          log(`! lo de ${m.id} choca con lo del sprint${r.conflicts?.length ? ` (${r.conflicts.join(", ")})` : ""}: lo junta una tarea antes que las demás`);
+        }
+      } catch (err) {
+        fresh = null;
+        log(`! no se pudo partir de lo del sprint: ${String(err.message).split("\n").slice(-1)[0]}`);
+      }
+    }
+    if (projectTask && !prev && runBranch && !helping && !fresh) {
       try {
         fresh = ws.freshBase();
         if (fresh) ws.startBranchFrom(runBranch, fresh.ref);
@@ -741,6 +765,29 @@ export function createEngine(projectRootIn, deps = {}) {
       });
       state.runLevel.index = plan.runLevel.length;
     }
+    // Lo que chocó al arrancar: una tarea del dev lo junta (el merge lo hace opensoma y le quedan los conflictos
+    // marcados), y la orden le avisa a quien planifica que lo que use eso va después
+    const integrator = plan.taskRole;
+    if (startConflicts.length && integrator) {
+      const made = [];
+      for (const m of startConflicts) {
+        try {
+          const taskId = board.createTask({
+            title: `Juntar lo de ${m.id} con lo del sprint`.slice(0, 200),
+            description: `La sesión parte de lo del sprint y de lo que ya entregaron los ítems de los que depende. Lo de **${m.id}** (\`${m.label ?? m.ref}\`) choca${m.files.length ? ` en:\n${m.files.map((f) => `- \`${f}\``).join("\n")}` : ""}\n\nJuntalo sin perder lo de ninguno de los dos lados.`,
+            labels: [runLabel(runId), `role:${integrator}`, `integrar:${m.ref}`],
+          });
+          made.push(`${taskId} (${m.id})`);
+        } catch (err) {
+          log(`! no se pudo crear la tarea para juntar ${m.id}: ${err.message}`);
+        }
+      }
+      if (made.length) {
+        state.order = `${order}\n\nAntes de empezar: ${made.join(", ")} junta lo que ya entregaron otros ítems y chocó con lo del sprint. Las tareas que usen eso tienen que depender de ${made.length > 1 ? "esas tareas" : "esa tarea"}.`;
+        state.startConflicts = startConflicts.map((m) => ({ id: m.id, ref: m.ref, files: m.files }));
+      }
+    }
+    if (baseIn?.ref && fresh) state.itemBase = { label: baseIn.label ?? baseIn.ref, merged: (baseIn.merges ?? []).filter((m) => !startConflicts.some((c) => c.ref === m.ref)).map((m) => m.id) };
     save(state);
     emit(state, { type: "run_started", order, spec: state.spec, ...(helping ? { help: helping.id } : {}), ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
     if (state.prReview) emit(state, { type: "pr_review_loaded", prs: state.prReview.prs, pending: state.prReview.pending, file: state.prReview.file, errors: state.prReview.errors });
@@ -1857,7 +1904,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const publishTask = ensureCloseTask(state, role, "publish");
         // Una entrega por git (publicar la rama, abrir o revisar el pull request) sin repositorio o sin remoto no tiene
         // adónde ir: no se lanza al agente para que se bloquee. Las demás entregas (un envío, una publicación) siguen.
-        const missing = needsGit(role) ? gitDeliveryMissing(state) : null;
+        const missing = needsGit(role) ? (gitDeliveryMissing(state) ?? (itemDelivery(state) ? ITEM_DELIVERY : null)) : null;
         if (missing) {
           if (publishTask) markStageTask(state, publishTask, "skipped", missing);
           emit(state, { type: "delivery_skipped", role: roleId, reason: missing });
@@ -3650,6 +3697,16 @@ export function needsGit(role) {
  * Por qué no se puede entregar por git (o null si se puede): el proyecto no usa git. (Un repositorio sin remoto sí
  * se lanza: el rol lo explica y la persona decide si agrega uno.)
  */
+/**
+ * ¿Es la sesión de un ítem del backlog (el tablero que comparten las PCs)? Esa no abre su propio pull request: entrega
+ * su rama (la publica opensoma al terminar) y el PR sale uno solo, con todo el sprint, al cerrarlo (`board/sprint.mjs`).
+ * Antes cada ítem abría el suyo contra main y chocaban entre ellos al mergearlos de a uno.
+ */
+function itemDelivery(state) {
+  return Boolean(state.projectTask?.id) && (state.versioning ?? "git") === "git";
+}
+const ITEM_DELIVERY = "se entrega con el sprint: opensoma publica la rama de este ítem y el pull request sale uno solo, con todo el sprint, al cerrarlo";
+
 function gitDeliveryMissing(state) {
   if ((state.versioning ?? "git") !== "git") return "el proyecto no usa git (sin repositorio no hay rama ni pull request que publicar; el trabajo quedó en la carpeta del proyecto)";
   return null;

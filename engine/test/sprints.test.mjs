@@ -41,13 +41,14 @@ const B = { account: "beto@empresa.test", floor: "PC-OFICINA-B" };
 const clean = (base) => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 const sprintOf = (root) => Object.fromEntries(sharedBoard(root).tasks.map((t) => [t.id, t.sprint]));
 
-test("el sprint de cada ítem sale de las dependencias: en curso lo que se puede hacer, uno más por cada cierre que falta", () => {
+test("el sprint de cada ítem sale de las dependencias: en curso lo que se puede hacer, uno más por cada ítem sin terminar del que depende", () => {
   const t = (id, dependsOn = [], extra = {}) => ({ id, title: id, dependsOn, status: "todo", ...extra });
   const view = withProgram([t("P-1"), t("P-2", ["P-1"]), t("P-3", ["P-2"]), t("P-4"), t("P-5", ["P-1", "P-3"])]);
   assert.deepEqual(view.map((x) => x.sprint), [1, 2, 3, 1, 4]);
-  // Terminado sin cerrar: sigue siendo de este sprint, y lo que depende de él espera al cierre
+  // Terminado sin cerrar: sigue siendo de este sprint, y lo que depende de él ya se puede hacer en este mismo sprint
+  // (parte de su rama: no espera al cierre)
   const done = withProgram([t("P-1", [], { status: "done", sprint: null }), t("P-2", ["P-1"])]);
-  assert.deepEqual([done[0].sprint, done[0].closed, done[1].sprint, done[1].waitingFor, done[1].waitingClose], [1, false, 2, [], ["P-1"]]);
+  assert.deepEqual([done[0].sprint, done[0].closed, done[1].sprint, done[1].waitingFor, done[1].waitingClose], [1, false, 1, [], ["P-1"]]);
   // Cerrado en el sprint 1: lo que dependía ya es del sprint en curso (el 2)
   const closed = withProgram([t("P-1", [], { status: "done", sprint: 1 }), t("P-2", ["P-1"]), t("P-3", ["P-2"])]);
   assert.deepEqual([closed[0].closed, closed.map((x) => x.sprint), closed[1].waitingClose], [true, [1, 2, 3], []]);
@@ -100,11 +101,14 @@ test("cerrar el sprint: lo terminado queda en su sprint, se destraba lo que sigu
     const after = sharedBoard(a).sprints.history[0].retro.actions;
     assert.deepEqual([after.find((x) => x.id === rework.id).by.floor, after.filter((x) => x.source === "equipo").map((x) => x.kind)], ["PC-OFICINA-A", ["skill"]]);
 
-    // Sprint 2: termina P-2, y recién al cerrar se destraba P-3
+    // Sprint 2: termina P-2 y P-3 se destraba enseguida, sin cerrar el sprint (su sesión parte de la rama de P-2)
     finishSharedTask(b, "P-2", { by: B });
-    assert.throws(() => claimSharedTask(a, "P-3", { by: A }), /P-3 es del sprint que sigue: P-2 ya terminó, falta cerrar el sprint/);
-    assert.deepEqual(closeSharedSprint(a, { by: A }).opened, ["P-3"]);
+    const p3 = sharedBoard(a).tasks.find((x) => x.id === "P-3");
+    assert.deepEqual([p3.sprint, p3.waitingFor, p3.waitingClose], [2, [], ["P-2"]]);
     assert.equal(claimSharedTask(a, "P-3", { by: A }).status, "doing");
+    const s2 = closeSharedSprint(a, { by: A, branch: "feature/20261121-cafe", pr: { url: "https://github.com/x/y/pull/9", number: 9 } });
+    assert.deepEqual([s2.items, s2.carried, s2.opened, s2.branch, s2.pr], [["P-2"], ["P-3"], [], "feature/20261121-cafe", { url: "https://github.com/x/y/pull/9", number: 9 }]);
+    assert.deepEqual(sharedBoard(b).sprints.history[1].pr, { url: "https://github.com/x/y/pull/9", number: 9 }, "el PR del sprint queda en el tablero");
     assert.throws(() => setSprintGoal(a, 2, "tarde"), /Ese sprint ya cerró/);
 
     // Reabrir un ítem cerrado lo devuelve al backlog; la sesión que ya tenía tomado lo que dependía sigue igual
@@ -231,9 +235,9 @@ test("cerrar el sprint de punta a punta: integra, cierra, deja los hechos para e
     claimSharedTask(a, "P-1", { by: A });
     finishSharedTask(a, "P-1", { by: A });
     const plan = sprintClosePlan(b);
-    assert.deepEqual([plan.current, plan.closing.map((f) => f.id), plan.merge, plan.carried.map((f) => f.id), plan.opens.map((f) => f.id)], [1, ["P-1"], 0, [], ["P-2"]]);
+    assert.deepEqual([plan.current, plan.closing.map((f) => f.id), plan.merge, plan.carried.map((f) => f.id), plan.opens.map((f) => f.id)], [1, ["P-1"], 0, ["P-2"], []], "P-2 ya es de este sprint: se destrabó al terminar P-1");
     const done = closeSprint(b, { by: B });
-    assert.deepEqual([done.ok, done.sprint, done.items, done.opened, done.integration, done.brief], [true, 1, ["P-1"], ["P-2"], null, "specs/scrum/retro/sprint-1.md"]);
+    assert.deepEqual([done.ok, done.sprint, done.items, done.opened, done.integration, done.brief], [true, 1, ["P-1"], [], null, "specs/scrum/retro/sprint-1.md"]);
     assert.match(readFileSync(join(b, "specs", "scrum", "retro", "sprint-1.md"), "utf8"), /# Retro del sprint 1/);
 
     // Con ramas: si la integración choca, el sprint sigue abierto
