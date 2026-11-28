@@ -53,6 +53,16 @@ the stage is enough.
 > so, `needsGit`) in a project **without git** (`versioning: carpeta`) is not launched: it stays as "does not apply" in
 > its task and in the activity (`delivery_skipped`). The other deliveries (send a brief, publish a campaign) run the
 > same.
+>
+> **Before a delivery through git, the latest of the main branch is merged in** (`syncWithBase`): while the session
+> was working, other sessions or other PCs of the project may have delivered things that touch the same files.
+> opensoma fetches the remote (`freshBase`) and, if the session's branch does not have the latest of `origin/main`,
+> merges it into the integrated folder. If conflicts remain, the tasks' dev resolves them (`baseConflictPrompt`, step
+> `entrega-base-<role>`, event `base_synced`), opensoma closes the merge and the final verification runs again with
+> everything together. That way the pull request does not reach the person with conflicts. It happened in
+> wa-banking-channel: PR #3 (P-6) clashed with what P-2 and P-3 had already delivered (`scripts/verify_java.py` and
+> `specs/fuentes/origen.md`, created by both sessions). Without a remote, without network or with the branch up to
+> date, it is delivered as is. It is repeated on every round of the delivery.
 
 ## The cycle
 

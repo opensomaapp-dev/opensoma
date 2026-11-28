@@ -1029,6 +1029,36 @@ export function finalFixPrompt({ run, role, cwd, command, output, attempt, feedb
   ].join("\n");
 }
 
+/**
+ * Antes de entregar, opensoma trajo lo último de la rama principal (lo que entregaron otras sesiones u otras PCs
+ * mientras esta trabajaba) y quedaron conflictos: que los resuelva un dev, así lo que se publica (el pull request)
+ * no llega con conflictos.
+ */
+export function baseConflictPrompt({ run, role, cwd, base, files, attempt, feedback, outcomes, askable }) {
+  return [
+    `# Sesión ${run.id} — antes de entregar: juntar lo último de ${base}${attempt > 1 ? ` (intento ${attempt})` : ""}`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...workdir(cwd, "la rama con todo el trabajo del equipo integrado"),
+    "",
+    `Mientras el equipo trabajaba, a \`${base}\` llegó trabajo de otras sesiones. Antes de publicar lo junté en la rama de la ` +
+      "sesión y quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:",
+    ...files.map((f) => `- ${f}`),
+    "",
+    "Resolvelos combinando las dos versiones, **sin perder lo de ninguna**: lo que hizo este equipo y lo que ya estaba en " +
+      `\`${base}\`. Si los dos crearon el mismo archivo (un índice, una tabla, un script común), dejá uno solo que sirva para ` +
+      "los dos. Que no quede ningún marcador y que la verificación del proyecto pase.",
+    "No uses git para terminar el merge (ni add, ni commit, ni merge --continue): opensoma lo cierra al guardar.",
+    "",
+    ...feedbackBlock(feedback),
+    closing(outcomes, askable),
+  ].join("\n");
+}
+
 /** Líneas `ENTREGABLE: <link o ruta>` de la respuesta de un rol de entrega. */
 export function parseDeliverables(text) {
   return [...String(text ?? "").matchAll(/^\s*\**ENTREGABLE:?\**:?\s*(.+?)\s*$/gim)].map((m) => m[1].replace(/^`|`$/g, "").trim()).filter(Boolean);

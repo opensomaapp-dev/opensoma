@@ -128,6 +128,8 @@ function gitWorkspace(projectRoot) {
     onlyCombined: (dir, files) => onlyCombined(dir, files),
     // Ramas de GitHub que una tarea pide integrar (ej. la de un PR): sin red o sin remoto sigue con las locales
     fetch: (dir) => void git(dir, ["fetch", "--quiet", "--all", "--prune"], { allowFail: true }),
+    // ¿Lo de `ref` ya está en la rama de esta carpeta?
+    contains: (dir, ref) => git(dir, ["merge-base", "--is-ancestor", ref, "HEAD"], { allowFail: true }).ok,
     // Archivos que cambiaron desde un commit, guardados o no (rutas desde la raíz del repositorio)
     changedSince: (dir, ref) => {
       if (!ref) return [];
@@ -259,6 +261,7 @@ function folderWorkspace(projectRoot) {
     mergeForResolution: noCopies,
     onlyCombined: () => false,
     fetch: () => {},
+    contains: () => true,
     changedSince: () => [],
     // Sin git: lo que cambia la verificación queda en la próxima versión que guarda opensoma
     dirty: () => [],

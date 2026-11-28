@@ -53,6 +53,15 @@ tareas»: alcanza con la etapa.
 > Una entrega **por git** (publicar la rama, abrir o revisar un PR: lo dice lo que produce el rol o su descripción,
 > `needsGit`) en un proyecto **sin git** (`versioning: carpeta`) no se lanza: queda como "no aplica" en su tarea y en
 > la actividad (`delivery_skipped`). Las demás entregas (enviar un escrito, publicar una campaña) corren igual.
+>
+> **Antes de una entrega por git, se junta lo último de la rama principal** (`syncWithBase`): mientras la sesión
+> trabajaba, otras sesiones u otras PCs del proyecto pudieron entregar cosas que tocan los mismos archivos. opensoma
+> baja el remoto (`freshBase`) y, si la rama de la sesión no tiene lo último de `origin/main`, lo mergea en la carpeta
+> integrada. Si quedan conflictos, el dev de las tareas los resuelve (`baseConflictPrompt`, paso `entrega-base-<rol>`,
+> evento `base_synced`), opensoma cierra el merge y la verificación final se vuelve a correr con todo junto. Así el
+> pull request no le llega con conflictos a la persona. Pasó en wa-banking-channel: el PR #3 (P-6) chocó con lo que
+> ya habían entregado P-2 y P-3 (`scripts/verify_java.py` y `specs/fuentes/origen.md`, creados por las dos sesiones).
+> Sin remoto, sin red o con la rama al día, se entrega como está. Se repite en cada vuelta de la entrega.
 
 ## El ciclo
 

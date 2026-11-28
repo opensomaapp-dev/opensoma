@@ -38,6 +38,7 @@ import {
   failingTests,
   verifySummary,
   finalFixPrompt,
+  baseConflictPrompt,
   RESULT_OK,
   RESULT_QUESTION,
   RESULT_WAIT,
@@ -506,6 +507,74 @@ export function createEngine(projectRootIn, deps = {}) {
   }
   /** ¿Quedan tareas prestadas que todavía no volvieron? */
   const helpPending = (state) => Object.values(state.tasks).some((t) => t.lent && !t.helped && t.status === "running");
+
+  /**
+   * Antes de entregar por git (publicar la rama, abrir el pull request): trae lo último de la rama principal del
+   * remoto y lo junta en la rama de la sesión. Mientras esta trabajaba, otras sesiones (u otras PCs del proyecto)
+   * entregaron cosas que tocan los mismos archivos; sin esto el pull request llegaba con conflictos para la persona.
+   * Si quedan conflictos los resuelve un dev, y la verificación final se vuelve a correr con todo junto.
+   * @returns {Promise<object|null>}  el estado si la sesión se frenó; null si sigue la entrega
+   */
+  async function syncWithBase(state, team, plan) {
+    if (state.help || !state.integrationDir || (state.publishIndex ?? 0) > 0 || gitDeliveryMissing(state)) return null;
+    if (!plan.publish.some((id) => plan.byId.has(id) && needsGit(plan.byId.get(id)))) return null;
+    const ws = W(state);
+    const dir = state.integrationDir;
+    let fresh = null;
+    try {
+      fresh = ws.freshBase?.() ?? null;
+    } catch {
+      fresh = null;
+    }
+    // Sin remoto, sin red o ya al día: se entrega como está
+    if (!fresh?.ref || !ws.contains || ws.contains(dir, fresh.ref)) return null;
+    const message = `Merge ${fresh.ref} antes de entregar`;
+    const sync = ws.mergeForResolution(dir, fresh.ref, message, { regenerable: state.regenerated ?? [] });
+    if (!sync.ok && !sync.conflicts?.length) {
+      log(`! no se pudo juntar ${fresh.ref} antes de entregar: ${firstLine(sync.detail ?? "")}`);
+      return null;
+    }
+    let files = sync.ok ? [] : sync.conflicts;
+    emit(state, { type: "base_synced", ref: fresh.ref, conflicts: files });
+    log(`· antes de entregar se juntó lo último de ${fresh.ref}${files.length ? `: conflictos en ${files.join(", ")}` : ""}`);
+    if (files.length) {
+      const fixer = plan.taskRole ? plan.byId.get(plan.taskRole) : null;
+      if (!fixer) {
+        // Sin un dev que los resuelva, se deja como estaba: el pull request mostrará los conflictos
+        runGit(dir, ["merge", "--abort"], { allowFail: true });
+        log(`! sin un rol que resuelva los conflictos con ${fresh.ref}: se entrega sin juntarlo`);
+        return null;
+      }
+      const marked = (f) => {
+        try {
+          return /^(<{7}|>{7})( |$)/m.test(readFileSync(join(dir, f), "utf8"));
+        } catch {
+          return false; // lo borró al resolver
+        }
+      };
+      for (let attempt = 1; ; attempt++) {
+        emit(state, { type: "handoff", task: null, from: `lo último de ${fresh.ref}`, to: fixer.id, when: "conflictos", attempt, text: files.join(", ") });
+        const res = await roleTurn(state, team, plan, {
+          role: fixer,
+          cwd: dir,
+          label: `entrega-base-${fixer.id}`,
+          feedback: [],
+          buildPrompt: (feedback, askable) => baseConflictPrompt({ run: state, role: fixer, cwd: dir, base: fresh.ref, files, attempt, feedback, outcomes: [], askable }),
+        });
+        if (!res.ok) return stop(state, res.budget ? "stopped" : "failed", `${fixer.id}: ${res.error}`);
+        if (res.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo juntar lo último de ${fresh.ref}:\n${tail(res.text)}`);
+        const left = files.filter(marked);
+        if (!left.length) break;
+        if (attempt >= team.limits.maxAttemptsPerTask) return stop(state, "blocked", `Quedan conflictos con ${fresh.ref} sin resolver en: ${left.join(", ")}`);
+        files = left;
+      }
+    }
+    // Cierra el merge (con conflictos resueltos) y lo entregado se verifica de nuevo con todo junto
+    ws.save(dir, message);
+    if (state.verify) state.verify.final = false;
+    save(state);
+    return null;
+  }
 
   // Integrar + verificar de a una tarea por vez (git y los tests no se pisan)
   let integrationLock = Promise.resolve();
@@ -1729,6 +1798,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
 
     // ── 4. Entrega: verificación final + informe; 5. roles de entrega. Si uno pide cambios, se corrige y se repite.
     delivery: for (;;) {
+      const halted = await syncWithBase(state, team, plan);
+      if (halted) return halted;
       if (team.verify && !state.verify?.final) {
         for (;;) {
           const { v } = await verifyWithRetry(state, team, null);
