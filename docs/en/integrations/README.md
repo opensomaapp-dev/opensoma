@@ -37,6 +37,7 @@ There is one document per integration:
 | | GitHub | Token | [github.md](github.md) |
 | | Playwright (browser) | Nothing (it runs on your PC; it needs Chrome) | [playwright.md](playwright.md) |
 | | Context7 (documentation) | Nothing (it runs on your PC) | [context7.md](context7.md) |
+| | SonarQube (code quality, on your PC) | Token (`SONAR_TOKEN`), with SonarQube in Docker | [sonarqube.md](sonarqube.md) |
 | Any other | One that is not in the list (SonarQube, an internal tool…) | By hand: command or address, and its keys | [custom-integration.md](custom-integration.md) |
 
 To add the icon of a new integration (or a new integration to the catalog): [add-an-icon.md](add-an-icon.md).

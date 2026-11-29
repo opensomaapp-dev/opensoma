@@ -79,6 +79,7 @@ change the other.
 | [`integraciones/notion-integracion.md`](es/integraciones/notion-integracion.md) | [`integrations/notion-integracion.md`](en/integrations/notion-integracion.md) |
 | [`integraciones/notion.md`](es/integraciones/notion.md) | [`integrations/notion.md`](en/integrations/notion.md) |
 | [`integraciones/grydex.md`](es/integraciones/grydex.md) | [`integrations/grydex.md`](en/integrations/grydex.md) |
+| [`integraciones/sonarqube.md`](es/integraciones/sonarqube.md) | [`integrations/sonarqube.md`](en/integrations/sonarqube.md) |
 | [`integraciones/integracion-personalizada.md`](es/integraciones/integracion-personalizada.md) | [`integrations/custom-integration.md`](en/integrations/custom-integration.md) |
 | [`integraciones/penpot.md`](es/integraciones/penpot.md) | [`integrations/penpot.md`](en/integrations/penpot.md) |
 | [`integraciones/playwright.md`](es/integraciones/playwright.md) | [`integrations/playwright.md`](en/integrations/playwright.md) |

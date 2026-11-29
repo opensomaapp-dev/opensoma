@@ -126,7 +126,7 @@ Generate Token**):
 | Variable `SONARQUBE_TOKEN` | `${SONAR_TOKEN}` |
 | Variable `SONARQUBE_URL` | `http://host.docker.internal:9100` |
 
-En **Credenciales** pegás el token en `SONAR_TOKEN`. Usá `host.docker.internal` y no `localhost`: el servidor MCP
+Todo el paso a paso (levantar SonarQube, crear el token y conectarlo): [sonarqube.md](sonarqube.md). En **Credenciales** pegás el token en `SONAR_TOKEN`. Usá `host.docker.internal` y no `localhost`: el servidor MCP
 corre adentro de un contenedor, y para él `localhost` es el propio contenedor. Si tu SonarQube está en otra máquina o
 en SonarCloud, poné esa dirección.
 
