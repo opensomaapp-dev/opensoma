@@ -7,7 +7,7 @@ import { callFrame, callSheet, loadCallArt } from "@/lib/office/call-art";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { floorHue } from "@/lib/floor-names";
 import { hueRgb } from "@/lib/office/building";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Minus, PhoneOff, Send, Video } from "lucide-react";
 import { toast } from "sonner";
 import { call } from "@/components/floors/SharedBoard";
@@ -44,8 +44,9 @@ export function CallChat({
   hue?: number | null;
 }) {
   const queryClient = useQueryClient();
-  // Mientras dura la llamada, el tablero se lee más seguido (así llega lo que te dicen)
-  useQuery({ queryKey: ["pisos", "tablero"], queryFn: () => call(), refetchInterval: 10_000, enabled: !demo });
+  // (mientras dura la llamada, quien lee el tablero seguido es la pantalla del juego)
+  // Lo que estás mandando: se ve en el momento, mientras viaja a la otra oficina
+  const [sending, setSending] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const incoming = request.from.floor !== me;
@@ -60,7 +61,7 @@ export function CallChat({
   const messages = request.messages ?? [];
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [messages.length]);
+  }, [messages.length, sending]);
 
   async function send(op: "say" | "answer") {
     if (demo) {
@@ -69,14 +70,19 @@ export function CallChat({
       return;
     }
     setBusy(true);
+    const mine = text;
+    setSending(mine);
+    setText("");
     try {
-      queryClient.setQueryData(["pisos", "tablero"], await call({ op, request: request.id, text }));
+      queryClient.setQueryData(["pisos", "tablero"], await call({ op, request: request.id, text: mine }));
       announceFloorNews("tablero");
-      setText("");
       if (op === "answer") toast.success(tr("Respuesta enviada a {pc}", { pc: otherName }));
     } catch (err) {
+      // No salió: vuelve al campo para mandarlo de nuevo
+      setText(mine);
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
+      setSending("");
       setBusy(false);
     }
   }
@@ -143,7 +149,17 @@ export function CallChat({
             </li>
           );
         })}
-        {!messages.length ? (
+        {sending ? (
+          <li className="ml-6 opacity-70">
+            <div className="rounded-lg px-2.5 py-1.5" style={{ background: "rgba(47,111,237,0.12)" }}>
+              <p className="text-[11px]" style={{ color: HOLO.muted }}>
+                {tr("Vos")} · {tr("enviando…")}
+              </p>
+              <p className="whitespace-pre-wrap break-words text-ui">{sending}</p>
+            </div>
+          </li>
+        ) : null}
+        {!messages.length && !sending ? (
           <li className="text-center text-meta" style={{ color: HOLO.muted }}>
             {plain ? tr("Ya están en la llamada: escribile a {pc}.", { pc: otherName }) : incoming ? tr("Contale lo que necesita: tu respuesta cierra el pedido.") : tr("Esperando que {pc} responda. Podés escribirle mientras.", { pc: otherName })}
           </li>
@@ -191,12 +207,12 @@ export function CallChat({
  * Se mueven como en una reunión: al conectarse saludan con la mano; quien dice algo habla (abre la boca y mueve las
  * manos, y su borde se enciende en verde); quien escucha respira, sonríe, parpadea y asiente.
  */
-function CallVideo({ name, suit, look, talking, mine }: { name: string; suit: number | null; look: Record<string, string | null> | null; talking: number; mine: number }) {
+export function CallVideo({ name, suit, look, talking, mine, tall = false }: { name: string; suit: number | null; look: Record<string, string | null> | null; talking: number; mine: number; /** con la ventanita agrandada, la cámara también es más alta */ tall?: boolean }) {
   const tint = suit === null ? "47, 111, 237" : hueRgb(suit);
   const { looks } = useOfficeLooks();
   const myLook = (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null;
   return (
-    <div className="relative h-[190px] shrink-0 overflow-hidden border-b" style={{ borderColor: HOLO.soft, background: `linear-gradient(180deg, #eef2f9, rgba(${tint}, 0.3))` }}>
+    <div className={`relative shrink-0 overflow-hidden border-b ${tall ? "h-[260px]" : "h-[190px]"}`} style={{ borderColor: HOLO.soft, background: `linear-gradient(180deg, #eef2f9, rgba(${tint}, 0.3))` }}>
       <style>{"@keyframes call-speak { 0%, 60% { box-shadow: inset 0 0 0 3px rgba(34, 197, 94, 0.95); } 100% { box-shadow: inset 0 0 0 3px rgba(34, 197, 94, 0); } }"}</style>
       {/* (su oficina, de fondo: una ventana y una repisa) */}
       <span className="absolute left-4 top-4 h-12 w-16 rounded-sm bg-white/60" aria-hidden />

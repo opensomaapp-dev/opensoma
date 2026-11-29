@@ -9,4 +9,4 @@ El pack del **framework** de opensoma: lo único que viaja dentro de opensoma.
   `agent-bindings.example.json`, de ejemplo para el proyecto.
 
 No incluye agentes, skills ni reglas de ningún rubro: llegan con los packs, que se instalan desde la app
-(Proyecto → Packs).
+(Equipos).

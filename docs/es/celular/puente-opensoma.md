@@ -387,25 +387,20 @@ Está en `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/teams` | Equipos instalados, para elegir con cuál trabajar en una orden nueva (instalar o quitar equipos, solo desde la PC) |
 | GET | `/api/shared-board` | El tablero del proyecto y sus costos (solo verlo) |
 | GET | `/api/tools`, `/api/tools/flows` | Integraciones de cada agente y si están conectadas (sin claves) |
-| GET | `/api/attachments/<id>?ancho=N` | Un adjunto de un chat, achicado (sin `ancho` no se puede) |
 | GET | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>`, `/api/runs/<id>/cards` | Chat con un agente de la sesión (Oficina) y las cartas de los agentes |
 | GET | `/api/architect`, `/api/architect/<id>` | Propuestas del arquitecto |
 | GET | `/api/questions` | Consultas pendientes |
-| GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats con las herramientas de la PC |
 | GET | `/api/mobile/projects` | Proyectos recientes de opensoma y la carpeta de proyectos (lo contesta opensoma) |
 | GET | `/api/mobile/summary` | Consumo de IA (30 días, por día y herramienta), sesiones y tareas de todos los proyectos recientes: el mismo resumen del tablero de inicio de opensoma (lo contesta opensoma, con `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | Consumo de IA del proyecto o de una sesión (`&sesiones=<id>`), con filtros de fecha. Solo con `pagina`: la lista de llamadas viene de a 25 (sin ella vendrían todas y no entran en un mensaje del puente) |
 | POST | `/api/runs` | Orden nueva, con `team` (equipo), `from` (sesión de la que parte) y `spec`. Una especificación de archivos solo puede ser de **adentro del proyecto** (rutas relativas, sin `..`): así nadie con el celular vinculado lee otros archivos de la PC |
 | POST | `/api/runs/<id>` con `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Aprobar, pedir cambios, retomar, detener, dar una indicación, saltear una tarea, cambiar la herramienta de un rol para esa sesión |
 | POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` con `action`: `send`, `retry` | Empezar el chat con un agente de la sesión, escribirle o reintentar |
-| POST | `/api/attachments` | Subir un adjunto del chat, en partes |
 | POST | `/api/architect` | Nueva propuesta |
-| POST | `/api/architect/<id>` con `action`: `changes`, `retry`, `install` | Pedir cambios, reintentar, instalar |
+| POST | `/api/architect/<id>` con `action`: `changes`, `answers`, `retry`, `install` | Pedir cambios, contestar lo que el arquitecto pregunta antes de armar el equipo, reintentar, instalar |
 | POST | `/api/questions` | Responder una consulta |
 | POST | `/api/mobile/projects` | Proyecto nuevo: solo el nombre (lo contesta opensoma) |
-| POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Empezar un chat con una herramienta y escribirle |
 | DELETE | `/api/runs/<id>` | Eliminar una sesión (nunca con `?rama=`: la rama de git solo se borra desde la PC) |
-| DELETE | `/api/agent-chats/<id>` | Eliminar un chat con una herramienta |
 
 Cualquiera de estas rutas puede llevar `?proyecto=<id>` para otro proyecto reciente (sección 3.5 bis).
 
@@ -703,7 +698,6 @@ opensoma/
 │       │                               extra.puente (el puente por defecto)
 │       ├── eas.json                    perfiles para armar el APK (preview) y la versión de tienda
 │       ├── README.md                   cómo probarla e instalarla
-│       ├── scripts/                    copy-office.mjs (copia la Oficina); los íconos los escribe assets/brand/generate.mjs
 │       └── src/
 │           ├── app/                    pantallas (cada archivo es una ruta de Expo Router)
 │           │   ├── _layout.tsx         raíz: sesión, avisos de todas las PCs (tocar uno pasa a esa PC),
@@ -712,18 +706,17 @@ opensoma/
 │           │   ├── (tabs)/_layout.tsx  pestañas: Inicio, Chat, Nueva (botón central), Consultas (con número), Más
 │           │   ├── (tabs)/index.tsx    tablero de todos los proyectos (como el inicio de opensoma) y la PC
 │           │   ├── (tabs)/new.tsx      orden nueva: especificación, equipo y de qué sesión parte
-│           │   ├── (tabs)/chat.tsx     chatear con una herramienta o un rol
 │           │   ├── (tabs)/questions.tsx consultas pendientes de todas las sesiones
 │           │   ├── (tabs)/more.tsx     equipo, herramientas, avisos, cambiar de PC o vincular otra, desvincular
 │           │   ├── sessions.tsx        sesiones de un proyecto
 │           │   ├── run/[id].tsx        una sesión en vivo: aprobar, consultas, tareas, actividad, informe
 │           │   ├── run/agent.tsx       lo que hizo un agente de la sesión
-│           │   ├── office.tsx          la Oficina (el mismo juego de opensoma, en src/office/)
+│           │   ├── meet/               Meet: tus PCs (index.tsx) y la llamada con el Vos de una ([office].tsx)
 │           │   ├── floors.tsx          los pisos: las otras PCs de la cuenta y de la organización
 │           │   ├── consumption/index.tsx   consumo de IA del proyecto o de una sesión
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx propuestas y nueva propuesta
-│           │   └── architect/[id].tsx  una propuesta: equipo, pedir cambios, instalar
+│           │   └── architect/[id].tsx  una propuesta: contestar sus preguntas, equipo, pedir cambios, instalar
 │           ├── components/
 │           │   ├── ui.tsx              componentes visuales (tarjetas, botones, campos, estados)
 │           │   ├── tab-bar.tsx         barra de pestañas flotante
@@ -736,7 +729,6 @@ opensoma/
 │           │   ├── events.ts           la actividad de una sesión en palabras simples
 │           │   ├── attachments.tsx, voice.tsx    adjuntos y dictado de los chats
 │           │   └── proposal-status.ts  estados de una propuesta del arquitecto
-│           ├── office/                 la Oficina: el juego copiado del panel (game/) y sus ventanas
 │           ├── constants/              theme.ts (colores), tool-catalog.ts, tool-icons.ts, integration-icons.ts
 │           └── lib/
 │               ├── account.ts          cuenta: pedir código, entrar, listar PCs, vincular, salir
@@ -744,6 +736,7 @@ opensoma/
 │               ├── api.ts              pedidos al panel a través del puente
 │               ├── e2e.ts              cifrado de punta a punta (mismo formato que desktop/lib/e2e.cjs)
 │               ├── attachments.ts, floors.ts  adjuntos de los chats; los pisos (otras PCs)
+│               ├── meet.ts, use-floors.ts  la línea de Meet desde el celular; el proyecto en todas las PCs (Pisos y Meet)
 │               ├── session.tsx         las PCs vinculadas, cuál se mira y el proyecto elegido en cada una
 │               ├── push.ts             registrar los avisos push y mandar el token al puente de cada PC
 │               ├── expo-go.ts          detecta Expo Go (ahí no se cargan las notificaciones)

@@ -96,7 +96,7 @@ export function QuestionCard({ q, onAnswered, showRun }: { q: PersonQuestion; on
             <Badge label={mine.status === 'waiting' && mine.waitingFor ? `Espera a ${mine.waitingFor}` : mine.status === 'answered' ? 'Respondido' : 'Sin responder'} tone={mine.status === 'answered' ? 'ok' : mine.status === 'waiting' ? 'warn' : 'neutral'} />
           </Row>
           <T kind="faint">
-            {mine.status === 'waiting' ? `${mine.hold?.by.floor ?? 'La otra oficina'} todavía no lo tiene: cuando termine ${mine.waitingFor ?? 'ese frente'}, esta consulta se contesta sola.` : 'Cuando llegue la respuesta, esta consulta se contesta sola y la sesión sigue. También podés responderla vos acá abajo.'}
+            {mine.status === 'waiting' ? `${mine.hold?.by.floor ?? 'La otra oficina'} todavía no lo tiene: cuando termine ${mine.waitingFor ?? 'ese ítem'}, esta consulta se contesta sola.` : 'Cuando llegue la respuesta, esta consulta se contesta sola y la sesión sigue. También podés responderla vos acá abajo.'}
           </T>
         </View>
       ) : null}

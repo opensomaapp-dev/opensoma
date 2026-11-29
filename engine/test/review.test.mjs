@@ -7,6 +7,7 @@ import { createEngine, loadRun } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
 import { getTask } from "../src/board/store.mjs";
 import { requestChanges, reviewText } from "../src/run/review.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 const TEAM = `
 version: 1
@@ -51,7 +52,10 @@ function engineFor(root, order, prompts, hook = () => {}) {
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       order.push(step.roleId);
       prompts.push(step.prompt);
-      if (step.roleId === "tech-lead") createBoard(root).createTask({ title: "Alta", description: "x", labels: [`run:${runId}`, "role:dev"] });
+      if (step.roleId === "tech-lead") {
+        createBoard(root).createTask({ title: "Alta", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        planCloseTasks(root, runId, step.prompt);
+      }
       if (step.roleId === "dev") writeFileSync(join(step.cwd, "App.java"), "class App {}\n");
       hook(step, runId);
       return { ok: true, text: step.roleId === "publicador" ? "ENTREGABLE: entrega.zip\nRESULTADO: ok" : "RESULTADO: ok", costUsd: 0, durationMs: 1 };

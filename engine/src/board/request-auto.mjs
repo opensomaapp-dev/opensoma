@@ -61,7 +61,7 @@ export function officeStatus(board, floor) {
   };
 }
 
-const STATE_ES = { done: "terminado", doing: "en curso", quota: "frenado por falta de cupo", person: "esperando a una persona", cap: "llegó a su tope de gasto", blocked: "esperando otro frente", ready: "listo para empezar" };
+const STATE_ES = { done: "terminado", doing: "en curso", quota: "frenado por falta de cupo", person: "esperando a una persona", cap: "llegó a su tope de gasto", blocked: "esperando otro ítem", ready: "listo para empezar" };
 const STATE_EN = { done: "done", doing: "in progress", quota: "stopped for lack of quota", person: "waiting for a person", cap: "reached its spending cap", blocked: "waiting for another front", ready: "ready to start" };
 
 /** ¿El pedido pregunta cómo viene la oficina (el avance, los tiempos, en qué está)? */
@@ -76,11 +76,11 @@ export function statusAnswer(request, board, floor) {
   const names = en ? STATE_EN : STATE_ES;
   if (fronts.length) {
     const done = fronts.filter((f) => f.status === "done").length;
-    lines.push(en ? `${floor}: ${done} of ${fronts.length} fronts done.` : `${floor}: ${done} de ${fronts.length} frentes terminados.`);
+    lines.push(en ? `${floor}: ${done} of ${fronts.length} items done.` : `${floor}: ${done} de ${fronts.length} ítems terminados.`);
     for (const f of fronts.slice(0, 8)) lines.push(`- ${f.id} ${f.title}: ${names[f.state ?? ""] ?? f.status}`);
-  } else lines.push(en ? `${floor} has no fronts on the project board yet.` : `${floor} todavía no tiene frentes en el tablero del proyecto.`);
+  } else lines.push(en ? `${floor} has no items on the project board yet.` : `${floor} todavía no tiene ítems en el tablero del proyecto.`);
   if (project?.total) {
-    lines.push(en ? `Whole project: ${project.done} of ${project.total} fronts done, ${project.doing} in progress.` : `Todo el proyecto: ${project.done} de ${project.total} frentes terminados, ${project.doing} en curso.`);
+    lines.push(en ? `Whole project: ${project.done} of ${project.total} items done, ${project.doing} in progress.` : `Todo el proyecto: ${project.done} de ${project.total} ítems terminados, ${project.doing} en curso.`);
     if (project.deadline) {
       const when = project.late === true ? (en ? "at this pace it does not make the date" : "a este ritmo no llega a la fecha") : project.late === false ? (en ? "at this pace it makes the date" : "a este ritmo llega a la fecha") : en ? "there is no pace to measure yet" : "todavía no hay ritmo para medir si llega";
       lines.push(en ? `Target date ${project.deadline} (${project.daysLeft} days left): ${when}.` : `Fecha objetivo ${project.deadline} (faltan ${project.daysLeft} días): ${when}.`);
@@ -93,12 +93,12 @@ export function statusAnswer(request, board, floor) {
 export function autoAnswerPrompt({ request, fronts, floor, status = null }) {
   const list = fronts.length
     ? fronts.map((t) => `- ${t.id} [${t.status === "done" ? "terminado" : t.status === "doing" ? "en curso" : "sin empezar"}] ${t.title}${t.deliverables ? ` — entrega: ${t.deliverables}` : ""}${t.note ? ` — nota: ${t.note}` : ""}`)
-    : ["- (esta oficina no tiene frentes en el tablero del proyecto)"];
+    : ["- (esta oficina no tiene ítems en el tablero del proyecto)"];
   return [
     `# Pedido ${request.id} de ${request.from?.floor ?? "otra oficina"} a ${floor}`,
     "",
     "Sos quien atiende esta oficina de un proyecto que se trabaja entre varias. Otra oficina necesita algo de esta para poder seguir. " +
-      "Fijate si **ya está hecho acá**: mirá los frentes de esta oficina y los archivos del proyecto (tu carpeta de trabajo). " +
+      "Fijate si **ya está hecho acá**: mirá los ítems de esta oficina y los archivos del proyecto (tu carpeta de trabajo). " +
       "Es de solo lectura: no modifiques nada ni crees tareas.",
     "",
     "## Lo que piden",
@@ -107,7 +107,7 @@ export function autoAnswerPrompt({ request, fronts, floor, status = null }) {
     String(request.text ?? "").trim(),
     "```",
     "",
-    "## Los frentes de esta oficina",
+    "## Los ítems de esta oficina",
     "",
     ...list,
     "",
@@ -115,7 +115,7 @@ export function autoAnswerPrompt({ request, fronts, floor, status = null }) {
       ? [
           "## Cómo viene el proyecto (del tablero)",
           "",
-          `- Frentes: ${status.project.done} terminados, ${status.project.doing} en curso, ${status.project.todo} sin empezar (de ${status.project.total}).`,
+          `- Ítems: ${status.project.done} terminados, ${status.project.doing} en curso, ${status.project.todo} sin empezar (de ${status.project.total}).`,
           `- Fecha objetivo: ${status.project.deadline ?? "sin fecha"}${status.project.deadline ? ` (faltan ${status.project.daysLeft} días)` : ""}.`,
           `- A este ritmo: ${status.project.late === true ? "no llega a la fecha" : status.project.late === false ? "llega a la fecha" : "todavía no hay ritmo para medirlo"}${status.project.etaAt ? ` (terminaría el ${status.project.etaAt.slice(0, 10)})` : ""}.`,
           ...(status.fronts.length ? ["- Los de esta oficina:", ...status.fronts.map((f) => `  - ${f.id} ${f.title}: ${STATE_ES[f.state ?? ""] ?? f.status}`)] : []),
@@ -124,7 +124,7 @@ export function autoAnswerPrompt({ request, fronts, floor, status = null }) {
       : []),
     "## Cómo contestar",
     "",
-    "Si lo que preguntan es **cómo viene esta oficina** (el avance, si llegan con el tiempo, en qué está cada frente), contestalo con los datos de arriba como `tiene`, con `archivos` vacío.",
+    "Si lo que preguntan es **cómo viene esta oficina** (el avance, si llegan con el tiempo, en qué está cada ítem), contestalo con los datos de arriba como `tiene`, con `archivos` vacío.",
     "",
     "Terminá con UNA línea `RESPUESTA:` seguida de un JSON, sin nada después:",
     "",

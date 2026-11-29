@@ -25,18 +25,24 @@ const e2e = require("./e2e.cjs");
  *
  * **Novedades**: cuando esta PC cambia el tablero del proyecto, avisa por el puente (`announce`) y las otras lo
  * vuelven a leer (`onNews`). El aviso no lleva contenido.
+ *
+ * **Meet** (`/api/meet`, `onMeet`): la línea directa entre dos PCs para hablarse: llamar, atender, mensajes de texto y
+ * de voz, cortar. Es un pedido más de otra PC (cifrado de punta a punta, por la conexión en vivo con el puente), pero
+ * no va al panel ni al repositorio: se le entrega a la pantalla en el momento. Qué puede traer lo dice `meetProblem`.
+ * El **celular** usa la misma línea para hablar con el Vos de una PC: manda con `POST /api/meet` y, como no tiene una
+ * conexión abierta por la que la PC le pueda escribir, recoge lo que la PC le dejó con `GET /api/meet` (`meetOutbox`).
  */
 
 // Actuar sobre una sesión. guide/skip/role son los de «Cómo seguir» (indicación al rol, saltear una tarea, otra
 // herramienta solo para esa sesión): la Oficina del celular destraba igual que la de la PC
 const RUN_ACTIONS = new Set(["approve", "reject", "resume", "stop", "guide", "skip", "role"]);
-const ARCHITECT_ACTIONS = new Set(["changes", "retry", "install"]);
+// (answers: contestar lo que el arquitecto pregunta antes de armar el equipo)
+const ARCHITECT_ACTIONS = new Set(["changes", "answers", "retry", "install"]);
 // Del tablero del proyecto, lo único que cambia el celular: los pedidos entre oficinas
 // («auto»: prender o apagar que esa PC conteste sola los pedidos que ya puede resolver; «say»: un mensaje en la charla
 // de un pedido, la videollamada entre las dos oficinas)
 const REQUEST_OPS = new Set(["ask", "hold", "answer", "cancel", "say", "auto"]);
 const RUN_ID = "[A-Za-z0-9][A-Za-z0-9-]{2,80}";
-const CHAT_ID = "[a-z0-9]{10}";
 /** Chat con un agente de una sesión (el de la Oficina y la pantalla de la sesión): `chat.mjs` le da 8 caracteres. */
 const RUN_CHAT_ID = "[a-f0-9]{8}";
 
@@ -51,6 +57,63 @@ function specFromPhone(spec) {
   // Absoluta en Windows (C:\…, \\servidor) o en Linux/macOS (/…, ~), o que sube de carpeta
   const outside = files.find((f) => path.isAbsolute(f) || /^[a-z]:/i.test(f) || f.startsWith("\\") || f.startsWith("~") || f.split(/[\\/]/).includes(".."));
   return outside ? `Desde el celular la especificación tiene que ser un archivo del proyecto (no ${outside})` : null;
+}
+
+// ── Meet: lo que una PC le puede decir a otra por la línea directa ────────────────────────────────────────────────
+// ring: te llama · accept: atendió · busy: no puede atender · say: un mensaje · voice: un mensaje de voz ·
+// end: cortó · auto: su Vos contestó solo (sin una persona) · typing: está escribiendo · recording: está grabando un
+// mensaje de voz · idle: dejó de escribir o de grabar (estos tres son solo un aviso: no llevan nada más) ·
+// file: un pedazo de un archivo que una persona le manda a la otra oficina (un contrato, un documento)
+const MEET_TYPES = new Set(["ring", "accept", "busy", "say", "voice", "end", "auto", "typing", "recording", "idle", "file"]);
+// Un archivo viaja en pedazos chicos (cada uno entra en un mensaje de la línea), de a uno. Solo tipos conocidos de
+// documentos, con un nombre sin carpetas, y hasta 4 MB. Quien lo recibe lo guarda donde elige: nunca se escribe solo
+const MEET_FILE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(md|txt|json|yaml|yml|xml|csv|pdf|png|jpg|jpeg|proto|graphql|sql|wsdl|xsd|docx|xlsx|log)$/i;
+const MEET_FILE_CHUNK = 240_000;
+const MEET_FILE_PARTS = 32;
+const MEET_FILE_MAX = 4 * 1024 * 1024;
+const MEET_FILE_KEYS = ["archivo", "nombre", "datos", "parte", "partes", "tamano"];
+const MEET_SIGNALS = new Set(["typing", "recording", "idle"]);
+const MEET_ID = /^[A-Za-z0-9][A-Za-z0-9-]{5,47}$/;
+const MEET_AUDIO = /^audio\/(webm|ogg|mp4)(;codecs=[a-z0-9.]+)?$/;
+/** Un mensaje de voz: hasta ~90 segundos (en base64). Más que eso no entra por la conexión con el puente. */
+const MEET_AUDIO_MAX = 420_000;
+const MEET_TEXT_MAX = 2000;
+
+/**
+ * ¿Ese mensaje de Meet se puede mandar o recibir? Devuelve el motivo si no. Lista cerrada: el tipo, a qué llamada
+ * pertenece y, según el tipo, un texto corto o un audio chico. Nada más pasa (ni rutas, ni archivos, ni HTML).
+ */
+function meetProblem(body) {
+  const b = body && typeof body === "object" ? body : null;
+  if (!b || !MEET_TYPES.has(b.tipo)) return "Mensaje de Meet desconocido";
+  if (!MEET_ID.test(String(b.llamada ?? ""))) return "Falta a qué llamada pertenece";
+  const extra = Object.keys(b).filter((k) => !["tipo", "llamada", "texto", "audio", "mime", "segundos", "proyecto", "aspecto", ...MEET_FILE_KEYS].includes(k));
+  if (extra.length) return `Meet no lleva «${extra[0]}»`;
+  if (MEET_SIGNALS.has(b.tipo) && Object.keys(b).some((k) => k !== "tipo" && k !== "llamada")) return "Ese aviso de Meet no lleva nada más";
+  if (b.tipo === "file") {
+    if (Object.keys(b).some((k) => k !== "tipo" && k !== "llamada" && !MEET_FILE_KEYS.includes(k))) return "Un archivo de Meet no lleva nada más";
+    if (!MEET_ID.test(String(b.archivo ?? ""))) return "Falta de qué archivo es el pedazo";
+    if (typeof b.nombre !== "string" || !MEET_FILE_NAME.test(b.nombre) || b.nombre.startsWith(".") || b.nombre.includes("..")) return "Ese tipo de archivo no se puede mandar por Meet";
+    if (!Number.isInteger(b.partes) || b.partes < 1 || b.partes > MEET_FILE_PARTS || !Number.isInteger(b.parte) || b.parte < 0 || b.parte >= b.partes) return "El archivo llegó mal partido";
+    if (!Number.isInteger(b.tamano) || b.tamano < 1 || b.tamano > MEET_FILE_MAX) return "El archivo es muy grande (hasta 4 MB)";
+    if (typeof b.datos !== "string" || !b.datos || b.datos.length > MEET_FILE_CHUNK || !/^[A-Za-z0-9+/=]+$/.test(b.datos)) return "El pedazo del archivo es muy grande o no se entiende";
+    return null;
+  }
+  if (MEET_FILE_KEYS.some((k) => b[k] != null)) return "Solo un archivo lleva esos datos";
+  if (b.texto != null && (typeof b.texto !== "string" || b.texto.length > MEET_TEXT_MAX)) return "El mensaje es muy largo";
+  if ((b.tipo === "say" || b.tipo === "auto") && !String(b.texto ?? "").trim()) return "Escribí el mensaje";
+  if (b.proyecto != null && (typeof b.proyecto !== "string" || b.proyecto.length > 120)) return "Proyecto inválido";
+  if (b.tipo === "voice") {
+    if (typeof b.audio !== "string" || !b.audio || b.audio.length > MEET_AUDIO_MAX || !/^[A-Za-z0-9+/=]+$/.test(b.audio)) return "El mensaje de voz es muy largo o no se entiende";
+    if (!MEET_AUDIO.test(String(b.mime ?? ""))) return "Ese formato de audio no se acepta";
+    if (!(Number(b.segundos) > 0 && Number(b.segundos) <= 120)) return "El mensaje de voz no dice cuánto dura";
+  } else if (b.audio != null || b.mime != null || b.segundos != null) return "Solo un mensaje de voz lleva audio";
+  // (cómo está vestido el Vos de quien llama: solo palabras y colores cortos)
+  if (b.aspecto != null) {
+    const a = b.aspecto;
+    if (typeof a !== "object" || Array.isArray(a) || Object.keys(a).length > 12 || Object.values(a).some((v) => v !== null && (typeof v !== "string" || !/^[#\w-]{1,24}$/.test(v)))) return "Aspecto inválido";
+  }
+  return null;
 }
 
 /** Lo que puede cada permiso, de menos a más: cada uno incluye lo de los anteriores. */
@@ -72,6 +135,8 @@ function allowedRemote(method, route, body, permiso) {
   const need = (level, what) => (can(permiso, level) ? null : `Para ${what} en esta PC hace falta el permiso «${level}» (tenés «${permiso}»)`);
   if (!PERMISSIONS.includes(permiso)) return "Ya no sos parte de la organización de esta PC";
   if (m === "GET") {
+    // (lo que se le deja dicho a un celular lo recoge ese celular: otra PC recibe por su propia conexión)
+    if (is("/api/meet")) return "No permitido desde otra PC";
     const why = allowed("GET", route, body);
     return why ? why.replace("desde el celular", "desde otra PC") : null;
   }
@@ -81,6 +146,8 @@ function allowedRemote(method, route, body, permiso) {
       return level ? need(level, level === "aprobar" ? "aprobar o pedir cambios" : "retomar, detener o destrabar una sesión") : "Esa acción no se puede hacer desde otra PC";
     }
     if (is("/api/questions")) return need("aprobar", "responder una consulta del equipo");
+    // Meet: hablarle a esta PC (cualquiera que la pueda mirar le puede hablar); qué lleva el mensaje, lista cerrada
+    if (is("/api/meet")) return need("mirar", "hablar por Meet") ?? meetProblem(body);
     if (is("/api/runs")) return need("lanzar", "lanzar una sesión") ?? (body?.projectTask ? "Las tareas del proyecto las toma y las lanza cada PC" : specFromPhone(body?.spec)?.replace("Desde el celular", "Desde otra PC") ?? null);
     return "No permitido desde otra PC";
   }
@@ -108,16 +175,15 @@ function allowed(method, route, body) {
     if (is("/api/teams")) return null; // los equipos instalados, para elegir con cuál trabajar (instalar o quitar, solo en la PC)
     // Integraciones: solo ver qué tiene cada agente y si está conectada (sin claves; no se editan desde el celular)
     if (is("/api/tools") || is("/api/tools/flows")) return null;
-    // Adjuntos de los chats: solo la imagen achicada (?ancho=N), que entra en un mensaje del puente
-    if (is("/api/attachments/[a-z0-9]{16}")) return /[?&]ancho=\d+/.test(String(route)) ? null : "Desde el celular los adjuntos se ven achicados (ancho)";
     if (is("/api/architect") || is(`/api/architect/${RUN_ID}`)) return null;
     if (is("/api/questions")) return null;
-    if (is("/api/agent-chats") || is(`/api/agent-chats/${CHAT_ID}`)) return null; // chat con una herramienta
     if (is(`/api/runs/${RUN_ID}/chat`) || is(`/api/runs/${RUN_ID}/chat/${RUN_CHAT_ID}`)) return null; // chat con un agente de la sesión (Oficina)
     // Las cartas de los agentes de una sesión (su herramienta, sus skills y sus integraciones, sin claves): solo verlas
     if (is(`/api/runs/${RUN_ID}/cards`)) return null;
     // Cómo está vestido cada agente en la oficina clara: solo verlo (se los viste en la PC)
     if (is("/api/office/looks")) return null;
+    // Meet: lo que esta PC le dejó dicho a ese celular (lo contesta opensoma, no el panel)
+    if (is("/api/meet")) return null;
     return "No permitido desde el celular";
   }
   if (m === "POST") {
@@ -127,20 +193,19 @@ function allowed(method, route, body) {
     if (is("/api/architect")) return null;
     if (is(`/api/architect/${RUN_ID}`)) return ARCHITECT_ACTIONS.has(body?.action) ? null : "Esa acción no se puede hacer desde el celular";
     if (is("/api/questions")) return null; // responder una consulta del equipo
+    // Meet: hablarle al Vos de esta PC (llamar, escribir, un mensaje de voz, cortar): la misma lista cerrada que entre PCs
+    if (is("/api/meet")) return meetProblem(body);
     // Del tablero del proyecto, solo los pedidos entre oficinas: pedirle algo a otra, responder lo que le piden a
     // esta PC, dejarlo en espera de un frente o retirarlo. Los frentes (tomar, terminar, mover) siguen siendo de la PC.
     if (is("/api/shared-board")) return REQUEST_OPS.has(body?.op) ? null : "No permitido desde el celular: del tablero solo se manejan los pedidos entre oficinas";
-    if (is("/api/agent-chats") || is(`/api/agent-chats/${CHAT_ID}`)) return null; // chatear con una herramienta
     // Chat con un agente de la sesión (Oficina): empezarlo, mandar un mensaje o reintentar (nada más)
     if (is(`/api/runs/${RUN_ID}/chat`)) return null;
     if (is(`/api/runs/${RUN_ID}/chat/${RUN_CHAT_ID}`)) return ["send", "retry"].includes(body?.action) ? null : "Esa acción del chat no se puede hacer desde el celular";
-    if (is("/api/attachments")) return null; // subir un adjunto del chat, en partes (cada una entra en un mensaje del puente)
     return "No permitido desde el celular";
   }
   if (m === "DELETE") {
     // Eliminar una sesión: desde el celular nunca borra la rama de git (eso solo desde la PC)
     if (is(`/api/runs/${RUN_ID}`)) return /[?&]rama=/.test(String(route)) ? "Desde el celular no se borra la rama" : null;
-    if (is(`/api/agent-chats/${CHAT_ID}`)) return null; // eliminar un chat con una herramienta
     return "No permitido desde el celular";
   }
   return "Método no permitido";
@@ -177,12 +242,13 @@ const CLOCK_SKEW_MS = 5 * 60_000;
  *   getSession?: () => string | null,
  *   health?: () => object,
  *   onNews?: (n: { tema: string, proyecto: string | null }) => void,
+ *   onMeet?: (m: { de: string, celular?: string, cuenta: string | null, equipo: string | null, cifrado: boolean, mensaje: object }) => boolean,
  *   getKeys?: () => ({ pub: string, sec: string } | null),
  *   trust?: { get: (id: string) => ({ clave: string, qr: boolean } | null), set: (id: string, v: { clave: string, qr: boolean } | null) => void },
  *   WebSocketImpl?: typeof WebSocket, fetchImpl?: typeof fetch, log?: (s: string) => void,
  * }} deps
  */
-function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
+function createMobileLink({ onMeet = null, getPanel, getTeam = () => null, getConfig, listProjects = () => [], panelFor = async () => null, projectsRoot = () => null, createProject = null, projectsSummary = null, getSession = () => null, health = () => ({}), onNews = () => {}, getKeys = () => null, trust = memoryTrust(), WebSocketImpl = globalThis.WebSocket, fetchImpl = globalThis.fetch, log = () => {} }) {
   let ws = null;
   let state = "desconectado"; // desconectado | conectando | conectado | error
   let lastError = null;
@@ -192,6 +258,17 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
   let retryTimer = null;
   let pingTimer = null;
   let stopped = true;
+  // Meet con un celular: lo que esta PC tiene para decirle y él todavía no recogió (celular → mensajes). Un celular
+  // no tiene una conexión abierta con la PC: pregunta cada poco. Se guarda poco y por poco tiempo.
+  const meetOutbox = new Map();
+  const MEET_KEEP_MS = 3 * 60_000;
+  const MEET_KEEP = 60;
+  const meetTake = (phone) => {
+    const now = Date.now();
+    const items = (meetOutbox.get(phone) ?? []).filter((x) => now - x.at < MEET_KEEP_MS);
+    meetOutbox.delete(phone);
+    return items.map((x) => x.mensaje);
+  };
   const waiting = new Map(); // tipo → [resolve]
   const listeners = new Set();
   const emit = () => {
@@ -324,6 +401,24 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
       } catch (err) {
         return reply(500, { error: err instanceof Error ? err.message : String(err) });
       }
+    }
+    // Meet: la línea directa. No va al panel ni toca el proyecto: se le entrega a la pantalla, que es quien sabe si
+    // hay alguien y en qué llamada está. Llega de otra PC o de un celular vinculado a esta
+    if (url.pathname === "/api/meet") {
+      // El celular recoge lo que esta PC le dejó dicho
+      if (String(msg.metodo).toUpperCase() === "GET") return reply(200, { items: meetTake(String(msg.celular ?? "")) });
+      if (!onMeet) return reply(501, { error: "Esa PC tiene un opensoma anterior: todavía no tiene Meet" });
+      let taken = false;
+      try {
+        // De otra PC (el puente dice su nombre) o de un celular vinculado a esta (su nombre lo sabe esta PC)
+        const from = msg.visor
+          ? { de: String(msg.visorNombre ?? "otra PC").slice(0, 80) }
+          : { de: String(phones.find((p) => p.id === msg.celular)?.nombre ?? "Celular").slice(0, 80), celular: String(msg.celular ?? "") };
+        taken = Boolean(onMeet({ ...from, cuenta: msg.miembro ?? account ?? null, equipo: msg.equipo ?? null, cifrado: Boolean(wire.cifrado), mensaje: msg.cuerpo }));
+      } catch {
+        taken = false;
+      }
+      return reply(taken ? 200 : 503, taken ? { ok: true } : { error: "Esa PC no tiene el proyecto abierto en opensoma" });
     }
     let panel;
     try {
@@ -553,6 +648,21 @@ function createMobileLink({ getPanel, getTeam = () => null, getConfig, listProje
       // Las de la cuenta y, si hay organización, las de los otros miembros (`de`: de quién es)
       return [...(r.pcs ?? []).filter((p) => p.id !== me).map(row), ...(r.deLaOrganizacion ?? []).map(row)];
     },
+    /**
+     * Meet: le deja dicho algo a un celular vinculado (lo recoge en su próxima consulta, cada 1 o 2 segundos mientras
+     * tiene la charla abierta). Devuelve el motivo si no se puede.
+     */
+    meetToPhone(phone, mensaje) {
+      const why = meetProblem(mensaje);
+      if (why) return why;
+      // (los archivos son entre PCs: el celular pasa a buscar lo suyo y no tiene dónde guardarlos)
+      if (mensaje.tipo === "file") return "Al celular no se le pueden mandar archivos";
+      const id = String(phone ?? "");
+      if (!phones.some((p) => p.id === id && !p.visor)) return "Ese celular ya no está vinculado a esta PC";
+      const now = Date.now();
+      meetOutbox.set(id, [...(meetOutbox.get(id) ?? []).filter((x) => now - x.at < MEET_KEEP_MS), { at: now, mensaje }].slice(-MEET_KEEP));
+      return null;
+    },
     /** Les avisa a las otras PCs (de la cuenta y de la organización) que algo cambió. Sin contenido: el tema y qué proyecto. */
     announce(tema, proyecto = null) {
       if (/^[a-z][a-z-]{1,30}$/.test(String(tema))) send({ tipo: "novedad", tema, proyecto: proyecto ? String(proyecto).slice(0, 80) : null });
@@ -638,4 +748,4 @@ function parseSaved(v) {
   return { t: String(v), k: null };
 }
 
-module.exports = { createMobileLink, allowed, allowedRemote, PERMISSIONS };
+module.exports = { createMobileLink, allowed, allowedRemote, meetProblem, PERMISSIONS };

@@ -55,7 +55,6 @@ app/
   (app)/specs                       specifications
   (app)/memory                      Project memory: Brain, Architecture, Explore, Galaxy and Notes (see doc 06)
   (app)/code                        VS Code-like editor (Monaco + terminals + chat with an agent + comments)
-  (app)/chat                        direct chat with a tool
   (app)/observability               AI usage: KPIs, charts, calls (paged 25 at a time on the server) and file reads
                                     (how much the agents reread)
   (app)/office                      the Office: a session's team as an isometric office (see «The Office» and doc 16)
@@ -64,14 +63,14 @@ app/
   (app)/tools                       old address: redirects to /integrations (Settings → Integrations)
   (app)/phone                       old address: redirects to /mobile (Settings → Mobile, connect the phone)
   (app)/(config)/…                  Settings with tabs: settings, keys, integrations, consoles, mobile, welcome
-  (app)/(project)/…                 Project with tabs: packs, templates
+  (app)/packs, (app)/templates      older links: they lead to /teams (everything is in Teams)
   mini                              a single session's office, without menu or bar (?run=<id>): opensoma's home shows
                                     it in its little window (it goes outside (app))
   api/…                             one folder per resource (runs, team, teams, board, shared-board, audit, specs, code,
                                     observability, …)
 ```
 
-The `(config)` and `(project)` groups do not change the URL: they share a `layout.tsx` with `SectionTabs`.
+The `(config)` group does not change the URL: it shares a `layout.tsx` with `SectionTabs`.
 
 ## Menu
 
@@ -81,7 +80,7 @@ Teams, Build with AI, Project) **· Configuración** (Settings). Each item has i
 
 ## The Office
 
-It is part of the panel: the game in `src/lib/office/` (without React, it is copied to the phone), its screens in
+It is part of the panel: the game in `src/lib/office/` (without React), its screens in
 `src/components/office/` and its hooks in `src/lib/hooks/` (`use-office.ts`, `office-preferences.ts`). What is in each
 file and how it is integrated: [16 · The Office](16-office.md). Here, how it works inside.
 
@@ -101,7 +100,7 @@ tests screen counts the ones that passed and failed, `consumption_alert` → the
 the kitchen. It reads the events defensively (a new or incomplete event is ignored) and **only reads** (`GET /api/runs`,
 `GET /api/runs/<id>?since=N`, `GET /api/observability`), except the **chat with an agent** (`AgentChat.tsx`, opened from
 the card): it uses the same API as the session screen's chat (`/api/runs/<id>/chat`) and its attachments
-(`components/chat/attachments.tsx`), so the conversation stays in the session. There can be one chat per agent: the
+(`components/compose/attachments.tsx`), so the conversation stays in the session. There can be one chat per agent: the
 page keeps the list; the unfolded one goes on the side and the others are pills at the bottom, all in the same
 container (minimizing does not restart them) and all keep reading, also with the window in the background: if an
 answer from the agent arrives with the chat minimized, the pill notifies until you open it.
@@ -147,8 +146,7 @@ resting behind); `NextSteps.tsx` is FR's bar and window, with the same component
 `ResumeButton` and `StopButton`, exported from `RunLive.tsx`; `PersonQuestions` and `RecoveryPanel`, from their own
 files in `components/runs/`; when an action goes
 well, `onActed` closes the window and the page puts `Cargando` (Loading) in its `glass` version, over the blurred game,
-until `world.version` goes up with the event of what you chose or what the session waits for changes, or after 15 s;
-on the phone, the same, with the scene blurred by `blur`), and `Informe` (Report) shows the `ENTREGA.md`
+until `world.version` goes up with the event of what you chose or what the session waits for changes, or after 15 s), and `Informe` (Report) shows the `ENTREGA.md`
 (`DeliveryReport`). The session's screen has «Ver en la Oficina» (See in the Office; `VerEnLaOficina`, in
 `components/office/ViewInOffice.tsx`). While you write to it and the agent answers, the screen tells the engine
 (`setChatting`): the agent goes to its workstation and works; when the chat ends, if it was the chat that put it to
@@ -207,8 +205,7 @@ from there ([16 · The Office](16-office.md), "The building"). **Large teams**
 ([`office/BIG-MAP.md`](office/BIG-MAP.md), step 1): if the whole room does not fit on the screen with the readable zoom
 (`LEGIBLE`, screen pixels per art pixel), the Office screen's canvas creates a camera (`camera.ts`) and notes it in the
 world (`attachCam`, a `WeakMap`: it is not saved and the engine does not see it). `draw.ts`'s `viewFor` uses it in the
-drawing, in `hitOffice` and in `actorScreen` (the terminals); without a camera (small team, the small window, the
-phone) it is `viewOf`, which fits the whole room. On each frame, `stepCam` decides who is in charge and travels smoothly
+drawing, in `hitOffice` and in `actorScreen` (the terminals); without a camera (small team, the small window) it is `viewOf`, which fits the whole room. On each frame, `stepCam` decides who is in charge and travels smoothly
 towards what it looks at: «follow the action» (`interest`: your approval, a question, something stuck, You, a hand-off
 or the rack, whoever just spoke; it stays `DWELL_MS` unless something more important appears), the touched agent or
 nothing if you moved it by hand (drag, arrows; the wheel zooms in or out with limits); the mode that follows an agent
@@ -396,7 +393,7 @@ doesn't change). `src/i18n/request.ts` decides the language of each request: the
 - When the language changes, Settings saves it and tells opensoma (`window.studio?.idiomaCambiado?.()`), which rebuilds
   its menu and **restarts the panel**: what the server built when loading each module comes out in the new language.
   Without opensoma (`next dev`), the page reloads.
-- **The Office game** (`lib/office/`) cannot use `tr` because it is copied to the phone: its texts are marked with «L»
+- **The Office game** (`lib/office/`) does not use `tr` (it is code without React, with its own texts): its texts are marked with «L»
   (``L`Me pongo con ${task}` ``; `tl(text)` for one that arrives in a variable) and its English is in `EN` in
   `engine.ts`; `test/lang.test.mjs` checks that none is missing.
 - Still in Spanish: the texts the engine builds (what needs your attention, tool catalog notes, session messages).

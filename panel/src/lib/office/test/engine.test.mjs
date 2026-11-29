@@ -82,8 +82,13 @@ test("handoff: camina por los pasillos hasta el otro escritorio, entrega la carp
   assert.notDeepEqual({ x: lider.x, y: lider.y }, home, "se movió");
   runFor(w, 7500);
   assert.equal(lider.carrying, null);
-  // Sin trabajo, no vuelve a sentarse: va directo a su base de carga; cuando le toca, vuelve a su puesto
-  runFor(w, 6000);
+  // Mientras la devolución sigue sin corregir, vuelve a su puesto y se queda: el hilo no llega a un puesto vacío
+  runFor(w, 16000);
+  assert.deepEqual({ x: lider.x, y: lider.y }, home, "espera en su puesto a que la corrijan");
+  // Corregida, ya no tiene nada que hacer: va a su base de carga; cuando le toca, vuelve a su puesto
+  applyEvent(w, { type: "step_started", step: 8, role: "dev", tool: "codex", task: "TASK-1" });
+  applyEvent(w, { type: "step_finished", step: 8, role: "dev", task: "TASK-1", ok: true });
+  runFor(w, 20000);
   assert.deepEqual({ x: lider.x, y: lider.y }, w.room.chargers[0], "en su base de carga");
   applyEvent(w, { type: "step_started", step: 9, role: "lider", tool: "claude-code", task: null });
   runFor(w, 12000);

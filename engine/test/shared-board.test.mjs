@@ -42,7 +42,7 @@ test("lo que crea una oficina lo ve la otra; se toma, se termina y queda quién 
   const { base, remote, a, b } = twoOffices();
   try {
     const { insight: _marcha, ...vacio } = sharedBoard(a);
-    assert.deepEqual(vacio, { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], offices: [], tools: [] }, deadline: null, requests: [], offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
+    assert.deepEqual(vacio, { tasks: [], offices: {}, costs: { usd: 0, tokens: 0, fronts: [], loose: { usd: 0, tokens: 0, runs: 0 }, offices: [], tools: [] }, deadline: null, requests: [], sprints: { current: 1, goal: null, goals: {}, closable: 0, history: [] }, helps: [], helpers: {}, offline: false, error: null, shared: true, queued: 0, notes: [] }, "vacío hasta la primera tarea");
     const t1 = createSharedTask(a, { title: "Backend de turnos", description: "API con las tres reglas", by: A });
     const t2 = createSharedTask(b, { title: "Pruebas de punta a punta", by: B });
     assert.deepEqual([t1.id, t2.id], ["P-1", "P-2"], "la numeración no choca entre PCs");
@@ -293,6 +293,7 @@ test("un frente no se toma hasta que termine aquello de lo que depende, ni desde
     claimSharedTask(a, "P-1", { by: A });
     assert.throws(() => editSharedTask(b, "P-1", { assignedTo: "PC-OFICINA-B" }), /soltala antes de asignarla a otra PC/);
     finishSharedTask(a, "P-1", { by: A });
+    // Terminado alcanza: el frontend arranca sin esperar a que cierre el sprint (su sesión parte de la rama del backend)
     assert.equal(claimSharedTask(b, "P-2", { by: B }).status, "doing", "terminado el backend, el frontend arranca");
 
     // Editar sin tocar el frente no lo borra; quitar una tarea libera a las que la esperaban
@@ -376,7 +377,8 @@ test("la marcha del proyecto: el registro de lo que pasó, los tiempos de cada f
       "cada cosa una vez, con la PC que la hizo",
     );
     const [ready, done] = view.insight.fronts;
-    assert.deepEqual([ready.id, ready.state, done.id, done.state, done.rework], ["P-2", "ready", "P-1", "done", 2], "lo que esperaba ya se puede tomar; el terminado, con sus vueltas");
+    assert.deepEqual([ready.id, ready.state, done.id, done.state, done.rework], ["P-2", "ready", "P-1", "done", 2], "lo que esperaba ya se puede tomar (terminado alcanza, no espera al cierre); el terminado, con sus vueltas");
+    assert.deepEqual(ready.waitingClose, ["P-1"]);
     assert.deepEqual([view.insight.progress.total, view.insight.progress.done, view.insight.progress.deadline], [2, 1, "2026-12-04"]);
     assert.ok(view.insight.progress.perDay > 0 && view.insight.progress.etaAt, "con uno terminado ya hay ritmo");
     // Entró en una integración: queda marcado (y uno que no existe no rompe nada); reabrirlo lo desmarca

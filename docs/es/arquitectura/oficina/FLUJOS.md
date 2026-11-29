@@ -2,7 +2,9 @@
 
 > **Cómo se ve en la Oficina cada cosa que pasa en una sesión**, de punta a punta. Empezó como borrador para decidir
 > (las casillas **❓ Decidí** quedaron marcadas con lo que elegiste) y hoy **todo lo de este documento está hecho**, en
-> el panel y en el celular. En cada flujo, «Hoy» y «Propuesta» quedaron como se diseñaron, pero contados como se ven
+> el panel. El juego estuvo también en el celular y después se sacó de la app: donde un flujo dice «en el celular»,
+> es de cuando estaba (hoy, desde el celular, la sesión se sigue en su pantalla y con las otras oficinas se habla por
+> Meet). En cada flujo, «Hoy» y «Propuesta» quedaron como se diseñaron, pero contados como se ven
 > en la sala de hoy (la oficina de día, con personas); las diferencias con lo diseñado están en la **sección 6**. Lo
 > que se sumó al juego después del diseño (la terminal de cada agente, las luces de ambiente, el fin de nivel, el
 > panel de consumo, los tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones…) está en la
@@ -25,9 +27,9 @@
    mismo agente (`dev·2`).
 4. **Se entiende de un vistazo.** Un globito por agente a la vez (el más importante gana); lo que pasa muy rápido se
    resume. Todo queda en el **Diario** y en el historial de cada tarea.
-5. **Mismo juego en la PC y en el celular.** Todo lo de este documento vale para los dos: el motor, el dibujo y el arte
-   son los mismos (se copian al celular). Cambia solo cómo se abren las ventanas, por el tamaño de la pantalla (ver
-   la sección 7).
+5. **El juego está solo en la PC.** Se diseñó igual para la PC y el celular (el motor, el dibujo y el arte se
+   copiaban a la app); después el juego se sacó del celular, y lo que este documento dice del celular quedó como
+   historia del diseño.
 6. **Tres formas de mirar:** *En vivo* (lo que ya pasó aparece de una, sin animar, y lo nuevo se anima), *Repetir*
    (la sesión desde el principio, con su ritmo comprimido, ×1 o ×3) y *Demo* (una sesión inventada que tiene que
    pasar por **todos** los flujos de este documento, así sirve para mostrar opensoma).
@@ -133,7 +135,7 @@ de atrás hacia adelante, el equipo va a sus puestos y Vos entra por tu puerta c
 sigue en vivo.
 
 **Sesiones y Oficina, ida y vuelta:** en el detalle de la sesión del panel suma un botón **«Ver en la Oficina»** (el
-celular ya lo tiene); en la Oficina, «Ir a la sesión» lleva al detalle (como hoy).
+celular lo tenía, cuando el juego estaba en la app); en la Oficina, «Ir a la sesión» lleva al detalle (como hoy).
 
 ❓ **Decidí — si la última sesión terminó bien hace poco, al entrar:**
 - [si] A. La pantalla de «Nueva sesión» (como cualquier vez que no hay una en marcha); la terminada se ve desde «Ver una
@@ -166,7 +168,7 @@ carga («Aplicando tu decisión») hasta que **cambia lo que la sesión espera**
 alcanza con que llegue un evento: «retomó la sesión» se anota al instante y el equipo arranca segundos después. A los
 40 s se saca igual). Mientras tanto no se puede tocar nada: el botón Retomar queda apagado y el servidor rechaza un
 segundo «retomar» de la misma sesión en esos segundos (`launchCli` en `runs-fs.ts`). Lo mismo en la pantalla de la
-sesión (`acted` y `Applying` en `RunLive.tsx`) y en la Oficina del celular. Solo bloquea lo que cambia la marcha de la
+sesión (`acted` y `Applying` en `RunLive.tsx`). Solo bloquea lo que cambia la marcha de la
 sesión (aprobar, pedir cambios, retomar, detener, una indicación que retoma): saltear una tarea no, porque falta
 retomar. Después:
 - **Reanudar:** se va la pausa y las luces vuelven a encenderse, cada uno sigue donde estaba (F18, «La retomaste»).
@@ -311,6 +313,13 @@ Trae el número de vuelta (`attempt`) y el motivo (`text`). Hay un tope de vuelt
 > marco celeste (consulta) o naranja (devolución), las barras de la voz de quien habla y la lucecita de la cámara
 > encendida. Al resolverse queda verde un momento y vuelve el monitor de siempre. Solo entre agentes del equipo: lo que
 > viene de la verificación, de opensoma o de la persona no abre llamada.
+
+> **Los dos en su puesto ✅ (F8, F9):** mientras la consulta o la devolución sigue pendiente, **ninguno de los dos deja
+> su puesto** (`inPendingLink` en `engine.ts`): quien preguntó y quien tiene que contestar, quien devolvió y quien
+> corrige. No se van a descansar, y una copia en paralelo no se desvanece; si ya se había desvanecido, vuelve (y la
+> devolución le toca a quien hizo la tarea, no al primero del rol). Al resolverse, cada uno sigue con lo suyo: a
+> descansar, o a desvanecerse si era una copia sin trabajo. Antes solo se quedaba quien preguntaba: el otro puesto
+> quedaba vacío con el hilo llegando, como si nadie fuera a contestar.
 
 > **Tubos de luz ✅ (F7, F8, F9):** los pases de tarea, las devoluciones y las consultas entre roles a veces viajan como
 > una cápsula por un tubo del techo, de puesto a puesto, en vez de caminando: siempre si quien la manda está ocupado y,
@@ -534,6 +543,7 @@ de …» y la entrega en mano es la de F10 (`person_answer`, que viene enseguida
 **Pedir desde el juego ✅:** el botón «Pedidos entre oficinas» (o «Pedirle algo a esta oficina», mirando la de otra PC).
 **Hacer una llamada ✅:** el botón «Videollamada» de la barra del juego abre la pantallita de inicio (`StartCall.tsx`): tu cámara y a quién llamás (sin escribir nada). Al apretar «Llamar» queda «Llamando a …» con la cámara de la otra oficina y el botón rojo para cortar, hasta que la otra oficina atiende de verdad; recién ahí se abre la charla y se le puede escribir. Si no atienden en 45 segundos, se corta y avisa. En la demo se puede llamar a Frontend, Diseño o QA.
 **Atender y cortar ✅:** al apretar **Atender**, Vos deja lo que estaba haciendo, va a **sentarse a la sala de reuniones** y se abre la charla (`CallChat`). Desde ahí es una llamada entre personas (`held`): los dos se escriben mensajes, no hay charla de relleno ni corte por tiempo, y Vos **no deja la sala** (lo que tuviera que hacer —leer una tarjeta trabada, dejar una nota— queda para cuando corten: `boss.later`). La llamada termina **solo** cuando alguien aprieta **Cortar** en la charla, de cualquiera de los dos lados (`closeCall`): viaja como un mensaje `ended`, que además cierra el pedido si era solo la llamada (`hungUp`); en la otra oficina se despiden y avisa «cortó la llamada». Un pedido que espera la consulta de una sesión sigue como antes: lo que manda quien lo recibe es la respuesta.
+**Por dónde viaja la llamada:** por la **línea directa** entre las dos PCs (Meet: la conexión en vivo con el puente, cifrada de punta a punta; ver [09 · El celular y el puente](../09-celular-y-puente.md)), no por el tablero del proyecto. Llamar, atender, cada mensaje y cortar llegan en el momento. La llamada vive arriba de todas las pantallas (`MeetProvider`): suena estés donde estés, y si la Oficina está abierta se ve además en el juego. En la charla se escribe o se graba un **mensaje de voz**. Antes la llamada iba por el tablero (archivos en el repositorio): tardaba en entrar y los mensajes llegaban tarde. Por el tablero siguen yendo solo los pedidos que esperan la consulta de una sesión.
 **Llamada entrante ✅:** cuando el Vos de otra oficina te escribe, arriba del juego aparece el aviso (`IncomingCall.tsx`) con su cámara, su nombre y de qué se trata, y suena hasta que la persona **atiende** (empieza la llamada en la sala y se abre la charla) o **corta** (se corta; a la otra oficina se le avisa que no pudiste atender y que intente más tarde —un mensaje `busy` en la charla del pedido, con el que su juego corta la llamada y lo avisa—; el pedido sigue esperando y se responde después desde la charla). Si nadie hace nada en 25 segundos, queda como llamada perdida. La demo lo muestra con su llamada de «Frontend», y el caso inverso con una llamada a «QA» que no atienden.
 **Otra oficina viene a pedir ✅:** su Vos (con la ropa del color de su oficina y su cartel) entra por tu puerta y se
 sienta en la sala de reuniones; Vos arma la reunión con quien lidera y los roles que nombra el pedido, conversan, y
@@ -577,12 +587,12 @@ haga falta. Los muebles y las personas son arte hecho en Blender (ver [16 · La 
    esto").
 2. **Después el dibujo** (`draw.ts`): carpetas de colores, plaquita de herramienta, carteles, el informe.
 3. **La demo** (`demo.ts`) pasa por todos los flujos, así se puede ver todo sin un proyecto.
-4. Se copia al celular (`scripts/copy-office.mjs`) y se prueba en los dos.
+4. Se prueba en el panel (antes también se copiaba al celular; el juego ya no está en la app).
 5. Por partes, en este orden (cada parte se puede ver y ajustar antes de la siguiente):
    - **Parte 1 ✅ hecha:** F5, F7, F8, F14 (el ciclo de una tarea: tomar, pasar, devolver, terminar) + pizarrón.
      Queda para más adelante de F5 la parte de la integración (F13, parte 5). En «Vuelta N» se muestra el número de
      vuelta, sin "de 3": el tope real depende del equipo (`max_attempts_per_task`) y la oficina no lo inventa.
-   - **Partes 2 a 5 ✅ hechas** (FA, FR, F0 a F21), en el panel y en el celular.
+   - **Partes 2 a 5 ✅ hechas** (FA, FR, F0 a F21).
 
 **Lo que quedó distinto de lo escrito arriba (para que lo sepas al probar):**
 - F6 / F11: la plaquita muestra el **nombre** de la herramienta con su color (no un logo: los logos no están en el
@@ -605,7 +615,7 @@ haga falta. Los muebles y las personas son arte hecho en Blender (ver [16 · La 
 ## 7. Lo que se sumó al juego después del diseño
 
 Todo sale de lo que ya pasa en la sesión (regla 1): nada de esto inventa datos. Lo que se dibuja en la escena viene
-con el motor y anda igual en el celular; lo que es una ventana tiene su versión para cada uno.
+con el motor. La columna «En el celular» de las tablas es de cuando el juego estaba en la app: hoy no aplica.
 
 ### Tocar las cosas de la escena (ventanas)
 
@@ -752,7 +762,7 @@ con sillas de colores y una pizarra (`meetingRoomOf`). Ahí se resuelve lo que n
 | *(paso de A termina + paso de B empieza en la misma tarea)* | F7 | ✅ lleva la carpeta caminando o por el tubo de luz |
 | `handoff` | F8 | ✅ carpeta naranja (caminando o por el tubo), «Vuelta N», ↺ en la tarjeta |
 | `question`, `answer`, `question_to_return` | F9 | ✅ quien pregunta espera en su puesto; la cápsula «?» va por el tubo; videollamada en los monitores |
-| `person_question`, `person_answer` | F10 | ✅ el agente te espera sentado en la sala de reuniones, burbuja en tu puerta, Vos le da la respuesta; si espera mucho, va por un café |
+| `person_question`, `person_answer` | F10 | ✅ el agente te espera sentado en la sala de reuniones, burbuja en tu puerta, Vos le da la respuesta; mientras espera **no deja la sala** (antes bajaba por un café y Vos quedaba hablando solo) |
 | `office_visit`, `office_visit_done` | F22 | ✅ el Vos de otra oficina entra por tu puerta y se arma la reunión en la sala |
 | `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ la plaquita gira y, con una de respaldo, el agente pasa por el ascensor; sin cupo, la reserva del panel de consumo se vacía, luz violeta, duerme en la cocina y, si espera mucho, va por un café |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack y dron, la vuelta grande al final |

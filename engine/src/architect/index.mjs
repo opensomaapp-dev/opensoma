@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
@@ -33,8 +33,23 @@ import { panelPacksDir } from "../lib/pack.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ID = /^[a-z0-9][a-z0-9-]{2,60}$/;
 const NAME = /^[a-z0-9][a-z0-9._-]*$/i;
-const MAX_FIXES = 2;
-const STEP_TIMEOUT_MS = 30 * 60_000;
+// Cuántas veces se le devuelve la propuesta al arquitecto para que corrija lo que opensoma encontró
+const MAX_FIXES = 3;
+// Unas instrucciones más cortas que esto casi siempre son genéricas («sos un experto en…»): no le dicen al agente
+// qué recibe, cómo trabaja ni qué entrega
+const MIN_PROMPT = 350;
+const MIN_SKILL = 300;
+/** El manual de uso: cómo usar el equipo para este pedido y qué es cada cosa que trae. */
+const MANUAL_FILE = "MANUAL.md";
+const MIN_MANUAL = 1200;
+/** La sección del manual con el plan de trabajo (qué equipo para cada hito, historia o ítem). */
+const WORK_PLAN = /^##\s+(tu trabajo,? parte por parte|your work,? part by part)/im;
+// Antes de diseñar el arquitecto puede preguntar lo que le falta: pocas preguntas, que se contestan con un toque
+const MAX_QUESTIONS = 5;
+const QUESTIONS_FILE = "preguntas.json";
+// Un programa grande (varios equipos, muchas skills, una fuente larga en Notion) lleva más de media hora de trabajo
+// real: el tope total es amplio, y lo que corta a uno colgado es el de inactividad
+const STEP_TIMEOUT_MS = 120 * 60_000;
 const STEP_IDLE_MS = 20 * 60_000;
 
 export const proposalsDir = (projectRoot) => join(projectRoot, ".opensoma", "propuestas");
@@ -51,6 +66,61 @@ const readJson = (p) => {
   }
 };
 const readText = (p) => (existsSync(p) ? readFileSync(p, "utf8") : null);
+
+/** De qué servicio es cada link (por su dirección): el arquitecto lo lee con esa conexión del proyecto. */
+const LINK_SERVICES = [
+  [/(^|\.)notion\.(so|site|com)$/, () => "notion"],
+  [/\.atlassian\.net$/, () => "atlassian"],
+  [/(^|\.)linear\.app$/, () => "linear"],
+  [/^drive\.google\.com$/, () => "google-drive"],
+  [/^docs\.google\.com$/, (path) => (path.startsWith("/spreadsheets") ? "google-sheets" : path.startsWith("/presentation") ? "google-slides" : "google-docs")],
+  [/(^|\.)github\.com$/, () => "github"],
+  [/(^|\.)figma\.com$/, () => "figma"],
+];
+
+/**
+ * Los links que pegó la persona en el pedido (o en los cambios que pidió), con el servicio de cada uno si se conoce.
+ * Así no hay que elegir «de dónde sale el trabajo»: se pega el link de Notion, Jira… donde sea y el arquitecto lo lee.
+ * @returns {{ link: string, service: string|null }[]}
+ */
+export function requestLinks(state) {
+  const texts = [state?.input?.company, state?.input?.process, state?.input?.context, ...(state?.history ?? []).filter((h) => h.kind === "cambios").map((h) => h.text)];
+  const out = [];
+  for (const m of texts.join("\n").matchAll(/https?:\/\/[^\s<>"'`)\]]+/gi)) {
+    const link = m[0].replace(/[.,;:!?]+$/, "");
+    if (out.some((l) => l.link === link)) continue;
+    let service = null;
+    try {
+      const u = new URL(link);
+      const host = u.hostname.toLowerCase();
+      for (const [re, pick] of LINK_SERVICES) if (re.test(host)) service = pick(u.pathname);
+    } catch {
+      continue;
+    }
+    out.push({ link, service });
+    if (out.length === 10) break;
+  }
+  return out;
+}
+
+/**
+ * Los links que el arquitecto no pudo abrir (`sin_acceso` en `preguntas.json`), agrupados por servicio, para pedirle el
+ * acceso a la persona. Un link que no es de un servicio conocido va como `web` (se comparte público o se adjunta).
+ * @returns {{ service: string, links: string[] }[]}
+ */
+export function unreadLinks(dir, state) {
+  const raw = readJson(join(dir, QUESTIONS_FILE));
+  const list = Array.isArray(raw?.sin_acceso) ? raw.sin_acceso : [];
+  const known = requestLinks(state);
+  const out = [];
+  for (const l of list.map((x) => String(x ?? "").trim()).filter((x) => /^https?:\/\//i.test(x)).slice(0, 10)) {
+    const service = known.find((k) => k.link === l)?.service ?? requestLinks({ input: { process: l } })[0]?.service ?? "web";
+    const g = out.find((a) => a.service === service);
+    if (g) g.links.includes(l) || g.links.push(l);
+    else out.push({ service, links: [l] });
+  }
+  return out;
+}
 
 /** Nuevo id de propuesta: fecha + 4 letras. */
 export function newProposalId(now = new Date()) {
@@ -124,6 +194,55 @@ export function requestProposalChanges(projectRoot, id, text, adjuntoIds = []) {
     status: "pendiente",
     pendingChange: t,
     history: [...(s.history ?? []), { kind: "cambios", at, text: t, ...(adjuntos.length ? { adjuntos } : {}) }],
+  });
+}
+
+/**
+ * Las preguntas que dejó el arquitecto antes de diseñar (`preguntas.json` en la propuesta): como mucho cinco, cada una
+ * con su texto, hasta cuatro opciones para tocar y lo que supondría si no se la contestan. Lo mal formado se descarta
+ * (si el archivo no sirve, no hay preguntas: se diseña con lo que hay).
+ * @returns {{ id: string, text: string, options: string[], suggested: string }[]}
+ */
+export function readQuestions(dir) {
+  const raw = readJson(join(dir, QUESTIONS_FILE));
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.preguntas) ? raw.preguntas : [];
+  const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const out = [];
+  for (const q of list) {
+    const text = clean(q?.pregunta ?? q?.text, 300);
+    if (text.length < 8) continue;
+    const options = [...new Set((Array.isArray(q?.opciones ?? q?.options) ? (q.opciones ?? q.options) : []).map((o) => clean(o, 120)).filter(Boolean))].slice(0, 4);
+    out.push({ id: `p${out.length + 1}`, text, options, suggested: clean(q?.supuesto ?? q?.suggested, 300) });
+    if (out.length === MAX_QUESTIONS) break;
+  }
+  return out;
+}
+
+/**
+ * La persona contesta las preguntas del arquitecto (las que quiera: lo que no contesta, el arquitecto lo supone), o no
+ * contesta ninguna para que siga con lo que suponga. La propuesta queda lista para que el arquitecto diseñe.
+ * @param {Record<string, string>} [answers]  por id de pregunta
+ */
+export function answerProposalQuestions(projectRoot, id, answers = {}) {
+  const s = readProposal(projectRoot, id);
+  if (!s) throw new Error(`No existe la propuesta ${id}`);
+  if (s.status !== "preguntas") throw new Error("Esta propuesta no está esperando respuestas");
+  // Esperaba acceso a un servicio (los links que pegó): la persona lo conectó o le dice que siga sin leerlo
+  if (s.access?.length) {
+    return saveState(projectRoot, id, {
+      status: "pendiente",
+      access: null,
+      accessAsked: true,
+      history: [...(s.history ?? []), { kind: "respuestas", at: new Date().toISOString(), text: `Acceso a ${s.access.map((a) => a.service).join(", ")}` }],
+    });
+  }
+  const questions = (s.questions ?? []).map((q) => ({ ...q, answer: String(answers?.[q.id] ?? "").replace(/\s+/g, " ").trim().slice(0, 1000) || null }));
+  const given = questions.filter((q) => q.answer).length;
+  const at = new Date().toISOString();
+  return saveState(projectRoot, id, {
+    status: "pendiente",
+    questions,
+    history: [...(s.history ?? []), { kind: "respuestas", at, text: given ? `Contestó ${given} de ${questions.length} pregunta(s)` : "Que siga con lo que suponga" }],
   });
 }
 
@@ -209,6 +328,8 @@ export function validateProposal(projectRoot, id, { tools = null } = {}) {
   const names = teams.map((t) => t.team?.name).filter(Boolean);
   for (const n of new Set(names)) if (names.filter((x) => x === n).length > 1) problems.push(`hay dos equipos con el nombre "${n}": cada equipo necesita un name distinto`);
   if (!readText(join(dir, "PROPUESTA.md"))?.trim()) problems.push("falta PROPUESTA.md (la explicación para la persona)");
+  checkManual(dir, problems);
+  checkNames(dir, teams, problems);
   return { problems, warnings, team: teams[0]?.team ?? null, teams };
 }
 
@@ -226,34 +347,14 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
   if (team) {
     try {
       const plan = planTeam(team);
-      const consumers = team.roles.filter((r) => r.consumes.includes("tasks"));
-      if (consumers.length && !plan.taskProducer) problems.push("hay roles con consumes: [tasks] pero ningún rol de planificación (stage: plan) con produces: [tasks]");
-      if (plan.taskProducer && !plan.taskRoles.length) problems.push(`${plan.taskProducer} produce tareas pero ningún rol por tarea las recibe (consumes: [tasks])`);
-      // Dentro de una tarea el flujo es una fila desde el rol que la recibe: sin ramas y sin pasar por otro que
-      // también recibe tareas (ese es una alternativa: cada tarea va a uno solo y el otro nunca la vería)
+      // Todo agente que no planifica trabaja con las tareas que le asigna quien planifica (`produces: [tasks]`)
+      if (plan.taskRoles.length && !plan.taskProducer) problems.push(`hay agentes por tarea (${plan.taskRoles.join(", ")}) pero ningún rol de planificación (stage: plan) con produces: [tasks] que les asigne sus tareas`);
+      if (plan.taskProducer && !plan.assignable.length) problems.push(`${plan.taskProducer} produce tareas pero no hay agentes fuera de planificación que las hagan`);
+      // Dentro de una tarea el flujo es una fila desde el rol que la hace: sin ramas
       const next = (id) => team.flow.filter((e) => e.from === id && !e.when && plan.pipeline.has(e.to)).map((e) => e.to);
       for (const id of plan.pipeline) {
         const out = next(id);
         if (out.length > 1) problems.push(`flujo: dentro de una tarea los roles van en fila, pero ${id} sigue a la vez con ${out.join(" y ")}; ponelos uno detrás del otro`);
-      }
-      if (plan.taskRoles.length > 1) {
-        warnings.push(
-          `Cada tarea la hace uno solo de estos roles: ${plan.taskRoles.join(", ")} (son alternativas). ` +
-            "Si querés que todos trabajen cada tarea, pedile al arquitecto que los ponga uno detrás del otro.",
-        );
-      }
-      for (const a of plan.taskRoles) {
-        const seen = new Set();
-        const stack = next(a);
-        while (stack.length) {
-          const id = stack.pop();
-          if (seen.has(id)) continue;
-          seen.add(id);
-          if (plan.taskRoles.includes(id)) {
-            problems.push(`${id} recibe tareas (consumes: [tasks]) pero viene después de ${a} en el flujo: cada tarea va a un solo rol, así que ${id} nunca la vería; sacale consumes: [tasks] (llega por el flujo)`);
-          }
-          stack.push(...next(id));
-        }
       }
     } catch (err) {
       problems.push(`flujo: ${err.message}`);
@@ -261,9 +362,21 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
     const lib = libraryCatalog(projectRoot);
     const libSkills = new Set(lib.skills.map((s) => s.name));
     const libRules = new Set(lib.rules);
+    // La primera línea del archivo dice para qué sirve el equipo (se ve en su tarjeta)
+    if (!/^#\s*\S/.test(String(yamlText ?? "").trimStart())) problems.push("falta la primera línea de comentario (# …) que dice para qué sirve el equipo");
+    const rawRoles = readRawRoles(yamlText);
+    const taskGivers = team.roles.filter((r) => r.produces.includes("tasks"));
+    for (const r of taskGivers) if (r.stage && r.stage !== "plan") problems.push(`roles.${r.id}: produces: [tasks] va solo en el agente de planificación (stage: plan) que reparte las tareas`);
+    if (taskGivers.length > 1) problems.push(`produces: [tasks] va en un solo agente (el que reparte), y lo tienen ${taskGivers.map((r) => r.id).join(", ")}`);
     for (const r of team.roles) {
       if (r.base) problems.push(`roles.${r.id}: no uses base (escribí sus instrucciones en prompt)`);
-      if (!r.prompt?.trim()) problems.push(`roles.${r.id}: faltan sus instrucciones (prompt)`);
+      for (const k of ["inherit", "consult"]) if (rawRoles[r.id] && k in rawRoles[r.id]) problems.push(`roles.${r.id}: no uses ${k} (no se configura)`);
+      if (!r.description?.trim()) problems.push(`roles.${r.id}: falta su description (una línea que diga qué resuelve, para la persona)`);
+      if (!r.stage) problems.push(`roles.${r.id}: falta su stage (plan, task, close o publish)`);
+      const text = r.prompt?.trim() ?? "";
+      if (!text) problems.push(`roles.${r.id}: faltan sus instrucciones (prompt)`);
+      else if (text.length < MIN_PROMPT) problems.push(`roles.${r.id}: sus instrucciones son muy cortas (${text.length} caracteres): tienen que decir qué recibe, cómo trabaja paso a paso, qué entrega y dónde, cuándo preguntar y qué no hace (skill opensoma-escribir-agentes)`);
+      if (/RESULTADO:|\bPARA:\s/.test(text)) problems.push(`roles.${r.id}: sus instrucciones hablan de cómo terminar el paso (RESULTADO / PARA): eso lo agrega opensoma; dejá solo su trabajo`);
       for (const s of r.skills) {
         if (!existsSync(join(dir, "skills", s, "SKILL.md")) && !libSkills.has(s)) problems.push(`roles.${r.id}: usa la skill "${s}", que no existe (creala en skills/${s}/SKILL.md)`);
       }
@@ -277,8 +390,88 @@ function checkTeam(projectRoot, dir, file, yamlText, { tools, problems: into, wa
       }
     }
   }
+  if (team) warnings.push(...designWarnings(team, tools).map((w) => (many ? `${team.name}: ${w}` : w)));
   into.push(...problems.map((p) => (many && !p.startsWith(`${file}:`) ? `${file}: ${p}` : p)));
   return team;
+}
+
+/**
+ * El manual de uso (`MANUAL.md`): cómo usar el equipo para lo que pidió la persona y, en detalle, cada agente, skill,
+ * regla y plantilla que trae. Tiene que estar, tener contenido de verdad y nombrar cada cosa (así no queda nada sin
+ * explicar). Skill opensoma-propuesta-para-la-persona.
+ */
+function checkManual(dir, problems) {
+  const text = readText(join(dir, MANUAL_FILE));
+  const how = "(skill opensoma-propuesta-para-la-persona, «El manual de uso»)";
+  if (!text?.trim()) return problems.push(`falta ${MANUAL_FILE}: el manual de uso del equipo para este pedido ${how}`);
+  if (text.trim().length < MIN_MANUAL) problems.push(`${MANUAL_FILE} es muy corto: tiene que explicar paso a paso cómo usar el equipo para este pedido y qué hace cada agente, skill, regla y plantilla ${how}`);
+  // El plan de trabajo: qué equipo y qué pedido para cada hito, historia o ítem de lo que pasó la persona (el
+  // arquitecto lo leyó: es el que mejor sabe cómo partirlo)
+  if (!WORK_PLAN.test(text)) problems.push(`${MANUAL_FILE} no tiene la sección «## Tu trabajo, parte por parte»: cada hito, historia o ítem de lo que pasó la persona (o las partes de su pedido), en orden (si el manual va en inglés: «## Your work, part by part»), con qué equipo correrlo y qué escribir en el pedido ${how}`);
+  const low = text.toLowerCase();
+  const missing = { agentes: new Set(), skills: new Set(), reglas: new Set(), plantillas: new Set() };
+  for (const file of proposalTeamFiles(dir)) {
+    for (const [id, r] of Object.entries(readRawRoles(readText(join(dir, file))))) {
+      if (!low.includes(id.toLowerCase())) missing.agentes.add(id);
+      for (const x of Array.isArray(r?.skills) ? r.skills : []) if (!low.includes(String(x).toLowerCase())) missing.skills.add(String(x));
+      for (const x of Array.isArray(r?.rules) ? r.rules : []) {
+        const n = String(x).replace(/\.md$/, "");
+        if (!low.includes(n.toLowerCase())) missing.reglas.add(n);
+      }
+      for (const x of Array.isArray(r?.templates) ? r.templates : []) {
+        const n = String(x).replace(/\.md$/, "");
+        if (!low.includes(n.toLowerCase())) missing.plantillas.add(n);
+      }
+    }
+  }
+  for (const [kind, set] of Object.entries(missing)) {
+    if (set.size) problems.push(`${MANUAL_FILE} no describe ${kind === "agentes" ? "a los agentes" : `las ${kind}`} ${[...set].join(", ")}: cada uno va con su nombre, qué hace y cuándo entra en juego ${how}`);
+  }
+}
+
+/**
+ * Palabras de «sistema de IA» en el nombre de un agente. Los agentes se llaman como los puestos de un equipo de verdad
+ * (tech-lead, dev-backend, qa, analista-funcional, abogado-redactor): la persona los ve en Equipos y en la Oficina, y
+ * tienen que sonarle a su trabajo, no a una máquina. Solo palabras que no son un puesto en ningún oficio («ia», «bot» o
+ * «llm» pueden ser del negocio de la persona, si arma un producto de IA: esas las cuida la skill, no esta revisión).
+ */
+const AI_WORDS = new Set(["agente", "agentes", "agent", "agents", "subagente", "subagent", "multiagente", "multiagent", "orquestador", "orquestadora", "orchestrator", "pipeline", "ejecutor", "ejecutora", "executor", "autonomo", "autonoma", "autonomous"]);
+export const aiWordIn = (name) => String(name).toLowerCase().split(/[^a-z0-9]+/).find((w) => AI_WORDS.has(w)) ?? null;
+
+function checkNames(dir, teams, problems) {
+  for (const t of teams) {
+    for (const id of Object.keys(readRawRoles(readText(join(dir, t.file))))) {
+      const w = aiWordIn(id);
+      if (w) problems.push(`el agente "${id}" suena a sistema de IA («${w}»): ponele el nombre de un puesto de un equipo de verdad, como se llamaría esa persona en la empresa (skill opensoma-disenar-el-equipo, «Cómo se llaman»)`);
+    }
+  }
+}
+
+/** Los roles como están escritos (para ver campos que el formato acepta de equipos de antes y el arquitecto no usa). */
+function readRawRoles(yamlText) {
+  try {
+    const roles = parseYaml(String(yamlText ?? ""))?.roles;
+    return roles && typeof roles === "object" && !Array.isArray(roles) ? roles : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Lo que conviene que la persona sepa del diseño (no impide instalarlo): nadie revisa, no hay dónde aprobar, son
+ * demasiados agentes o están todos en la misma herramienta.
+ */
+function designWarnings(team, tools) {
+  const out = [];
+  const tasks = team.roles.filter((r) => r.stage === "task");
+  const returns = team.flow.some((e) => e.when);
+  if (tasks.length && !tasks.some((r) => r.access === "read-only") && !returns && !team.verify) out.push("nadie revisa el trabajo: no hay un agente que lo mire y pueda devolverlo, ni una comprobación automática");
+  if (!team.gates.length) out.push("el equipo no te pide aprobación en ningún momento: trabaja de corrido hasta el final");
+  if (team.roles.length > 8) out.push(`son ${team.roles.length} agentes: con tantos se pierde tiempo coordinando (lo que mejor funciona es entre 3 y 7)`);
+  const ready = (tools ?? []).filter((t) => t.status === "lista").length;
+  const used = new Set(team.roles.map((r) => r.tool));
+  if (ready > 1 && team.roles.length > 2 && used.size === 1) out.push(`todos los agentes trabajan con ${[...used][0]}: si se queda sin uso, se frena todo el equipo`);
+  return out;
 }
 
 /** Lo nuevo de la propuesta (skills y reglas) no puede pisar lo que ya tiene el proyecto. */
@@ -293,11 +486,37 @@ function checkNewLibrary(projectRoot, dir, problems) {
     else if (libSkills.has(s)) problems.push(`skills/${s}: ya existe en el proyecto; usala por su nombre sin crearla, o elegí otro nombre`);
     else if (packOf.has(s)) problems.push(`skills/${s}: ya hay una skill con ese nombre en el pack ${packOf.get(s)}; usala por su nombre si sirve, o elegí otro nombre`);
     else if (!existsSync(join(dir, "skills", s, "SKILL.md"))) problems.push(`skills/${s}: falta SKILL.md`);
+    else {
+      // Bien formada: su encabezado (name y description) y contenido de verdad
+      const text = readText(join(dir, "skills", s, "SKILL.md")) ?? "";
+      const head = text.replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+      let meta = null;
+      try {
+        meta = head ? parseYaml(head[1]) : null;
+      } catch {
+        meta = null;
+      }
+      if (!meta || typeof meta.name !== "string" || typeof meta.description !== "string" || !meta.description.trim()) {
+        problems.push(`skills/${s}: le falta el encabezado entre --- con name y description (una línea que diga cuándo usarla)`);
+      } else if (meta.name.trim() !== s) problems.push(`skills/${s}: en su encabezado name dice "${meta.name}", y tiene que ser "${s}" (igual a su carpeta)`);
+      if (head && head[2].trim().length < MIN_SKILL) problems.push(`skills/${s}: casi no tiene contenido: una skill explica cómo se hace algo, con pasos, un ejemplo y su checklist (skill opensoma-escribir-skills-y-reglas)`);
+    }
   }
   for (const f of listNames(join(dir, "rules"), false)) {
     if (!f.endsWith(".md") || !NAME.test(f)) problems.push(`rules/${f}: debe ser un archivo .md con nombre en minúsculas y guiones`);
     else if (libRules.has(f)) problems.push(`rules/${f}: ya existe en el proyecto; usala por su nombre sin crearla, o elegí otro nombre`);
+    else if (!(readText(join(dir, "rules", f)) ?? "").trim()) problems.push(`rules/${f}: está vacía`);
   }
+  // Lo que se crea se usa: una skill o una regla que no tiene ningún agente no sirve para nada
+  const used = { skills: new Set(), rules: new Set() };
+  for (const file of proposalTeamFiles(dir)) {
+    for (const r of Object.values(readRawRoles(readText(join(dir, file))))) {
+      for (const x of Array.isArray(r?.skills) ? r.skills : []) used.skills.add(String(x));
+      for (const x of Array.isArray(r?.rules) ? r.rules : []) used.rules.add(String(x).endsWith(".md") ? String(x) : `${x}.md`);
+    }
+  }
+  for (const s of listNames(join(dir, "skills"), true)) if (!used.skills.has(s)) problems.push(`skills/${s}: no la usa ningún agente (nombrala en skills: de quien la necesita, o sacala)`);
+  for (const f of listNames(join(dir, "rules"), false)) if (f.endsWith(".md") && !used.rules.has(f)) problems.push(`rules/${f}: no la usa ningún agente (nombrala en rules: de quien la tiene que cumplir, o sacala)`);
 }
 
 function listNames(dir, dirs) {
@@ -325,19 +544,36 @@ function architectServers(integrations) {
   }
 }
 
-/** Archivos del agente arquitecto para la herramienta elegida (los genera opensoma como a cualquier rol). */
+/**
+ * Las skills del arquitecto, en el orden de su método: entender, diseñar, escribir los agentes, escribir lo que saben,
+ * el formato del equipo y la explicación para la persona. Viven en `skills/` de esta carpeta (contenido, no lógica).
+ */
+export const ARCHITECT_SKILLS = [
+  "opensoma-entender-el-pedido",
+  "opensoma-disenar-el-equipo",
+  "opensoma-escribir-agentes",
+  "opensoma-escribir-skills-y-reglas",
+  "opensoma-formato-del-equipo",
+  "opensoma-propuesta-para-la-persona",
+];
+const architectSkill = (name) => (ARCHITECT_SKILLS.includes(name) ? readText(join(HERE, "skills", name, "SKILL.md")) : null);
+
+/**
+ * Archivos del agente arquitecto para la herramienta elegida (los genera opensoma como a cualquier rol): su prompt de
+ * sistema (`instructions.md`: quién es y su método) y sus skills, que cada herramienta carga como las de cualquier agente.
+ */
 function writeArchitectAgent(dir, tool) {
   const instructions = readFileSync(join(HERE, "instructions.md"), "utf8");
   const team = normalizeTeam({
     version: 1,
     name: "opensoma-arquitecto",
     failover: "off",
-    roles: { arquitecto: { tool, description: "Diseña equipos de agentes de opensoma", access: "write", prompt: instructions } },
+    roles: { arquitecto: { tool, description: "Diseña equipos de agentes de opensoma", access: "write", prompt: instructions, skills: ARCHITECT_SKILLS } },
   });
   const none = () => null;
   const ctx = {
     baseBody: none,
-    skillContent: none,
+    skillContent: architectSkill,
     skillFiles: () => [],
     ruleContent: none,
     binding: none,
@@ -357,24 +593,67 @@ function writeArchitectAgent(dir, tool) {
 /** Todo lo que adjuntó la persona: al pedir el equipo y en cada pedido de cambios. */
 const allAttachments = (state) => [...(state.input.adjuntos ?? []), ...(state.history ?? []).flatMap((h) => h.adjuntos ?? [])];
 
-function architectPrompt({ projectRoot, state, tools, catalog, problems, change, isGit, integrations = {}, connected = [], context = [] }) {
+function architectPrompt({ projectRoot, state, tools, catalog, problems, change, isGit, integrations = {}, connected = [], context = [], interview = false }) {
   const current = readText(join(projectRoot, TEAM_FILE));
   const L = [];
   L.push("# Tu tarea", "");
-  if (problems?.length) {
-    L.push("opensoma revisó tu propuesta y encontró problemas. Corregilos en los archivos de esta carpeta (no empieces de cero):", "");
+  if (interview) {
+    L.push(
+      "**Todavía no diseñes el equipo.** Este paso es solo para ver si te falta algún dato. Hacé el paso 1 de tu método " +
+        "(skill `opensoma-entender-el-pedido`): leé lo que escribió la persona, lo que adjuntó, las fuentes que nombra y el proyecto.",
+      "",
+      "Después dejá en esta carpeta el archivo `preguntas.json` con las preguntas que le harías, como dice esa skill " +
+        `(«Preguntar lo que falta»): como mucho ${MAX_QUESTIONS}, solo las que cambian el diseño, cada una con opciones y con lo que supondrías. ` +
+        "Si con lo que hay te alcanza, dejá la lista vacía. No escribas team.yaml, skills, reglas, PROPUESTA.md ni MANUAL.md en este paso.",
+      "",
+      "**Si un link que pasó la persona no lo podés abrir** (privado, sin permiso, sin la integración), no preguntes nada: " +
+        'dejá solo `{ "sin_acceso": ["<link>", …] }` en `preguntas.json` y opensoma le pide el acceso. Sin leer la fuente, cualquier pregunta sobra.',
+    );
+  } else if (problems?.length) {
+    L.push(
+      "opensoma revisó tu propuesta y encontró problemas. Corregilos en los archivos de esta carpeta (no empieces de cero). " +
+        "Cada uno dice dónde está; si nombra una skill tuya, abrila: ahí está cómo se hace bien.",
+      "",
+    );
     for (const p of problems) L.push(`- ${p}`);
   } else if (change) {
     L.push("La persona revisó tu propuesta (los archivos de esta carpeta) y pide estos cambios:", "", `> ${change.replace(/\n/g, "\n> ")}`, "");
-    L.push("Modificá team.yaml, skills, reglas y PROPUESTA.md según lo que pide.");
+    L.push("Modificá team.yaml, skills, reglas, PROPUESTA.md y MANUAL.md según lo que pide.");
   } else {
     L.push(
       "Diseñá el equipo de agentes para esta empresa y este proceso (o los equipos, si el trabajo tiene áreas distintas). " +
-        "Dejá en esta carpeta team.yaml (o equipos/<nombre>.yaml si son varios), las skills y reglas nuevas, y PROPUESTA.md.",
+        "Seguí tu método en orden, abriendo la skill de cada paso antes de hacerlo: entender el pedido, diseñar el equipo, " +
+        "escribir los agentes, escribir sus skills y reglas, armar el archivo del equipo y explicarlo. " +
+        "Dejá en esta carpeta team.yaml (o equipos/<nombre>.yaml si son varios), las skills y reglas nuevas, PROPUESTA.md y MANUAL.md (el manual de uso del equipo para este pedido).",
+      "",
+      "Quien te escribe no sabe armar agentes: lo que no te contó, suponelo con criterio y anotalo en PROPUESTA.md para que lo corrija.",
     );
   }
   L.push("", "## La empresa", "", state.input.company, "", "## El proceso a automatizar", "", state.input.process);
   if (state.input.context) L.push("", "## Más contexto", "", state.input.context);
+  // Los links que pegó (Notion, Jira…): lo que hay que hacer suele estar escrito ahí. Se leen enteros, antes que nada
+  const links = requestLinks(state);
+  if (links.length) {
+    L.push("", "## Links que pasó la persona", "", "Lo que hay que hacer puede estar escrito ahí: **leelos enteros** (con las subpáginas o tarjetas que importan) antes de entender el pedido. El equipo sale de ahí.", "");
+    for (const l of links) {
+      L.push(
+        `- ${l.link}: ` +
+          (!l.service
+            ? "abrilo si podés; si no, avisalo en PROPUESTA.md."
+            : connected.includes(l.service)
+              ? `leelo con la integración \`${l.service}\` (la tenés conectada). Sumala al equipo (\`mcp:\`) para los agentes que trabajen con eso.`
+              : `es de \`${l.service}\`, que no está conectada: no inventes su contenido, trabajá con lo que te contó y avisá en PROPUESTA.md que hay que conectarla. Igual sumala al equipo (\`mcp:\`) para los agentes que la necesiten.`),
+      );
+    }
+  }
+  // Lo que la persona le contestó al arquitecto antes de diseñar (lo que no contestó, lo supone)
+  const asked = interview ? [] : (state.questions ?? []);
+  if (asked.length) {
+    L.push("", "## Lo que le preguntaste a la persona antes de diseñar", "");
+    for (const q of asked) {
+      L.push(`- **${q.text}**`, q.answer ? `  - Contestó: ${q.answer}` : `  - No contestó: seguí con lo que supusiste${q.suggested ? ` (${q.suggested})` : ""} y anotalo como supuesto en PROPUESTA.md.`);
+    }
+  }
   const changes = (state.history ?? []).filter((h) => h.kind === "cambios");
   if (changes.length && !change) {
     L.push("", "## Cambios que ya pidió la persona (respetalos)", "");
@@ -417,7 +696,7 @@ function architectPrompt({ projectRoot, state, tools, catalog, problems, change,
     for (const t of teams) L.push(`- ${t.name}${t.isDefault ? " (el por defecto)" : ""}: ${t.roles} roles${t.description ? ` — ${t.description}` : ""}`);
   }
   if (current) L.push("", "Como referencia, el equipo por defecto (tomá lo que sirva):", "", "```yaml", current.trim(), "```");
-  L.push("", "Trabajá solo en esta carpeta. Cuando termines, cerrá con la línea:", "RESULTADO: ok");
+  L.push("", interview ? "Dejá solo `preguntas.json` en esta carpeta. Cuando termines, cerrá con la línea:" : "Trabajá solo en esta carpeta. Cuando termines, cerrá con la línea:", "RESULTADO: ok");
   return L.join("\n");
 }
 
@@ -474,40 +753,32 @@ export async function runArchitect(projectRoot, id, deps = {}) {
     servers.push(m);
   }
   const context = (deps.projectContext ?? projectContextLines)(projectRoot);
-  // Reintento sobre una propuesta que quedó con problemas: se arranca corrigiéndolos (no de cero)
+  // Reintento sobre una propuesta que ya tiene lo suyo (un equipo o varios): no se arranca de cero. Si está completa,
+  // solo se revisa y se ensaya (sin volver a llamar a la IA); si tiene problemas, se arranca corrigiéndolos
   let problems = null;
-  if (!change && existsSync(join(dir, TEAM_FILE))) {
+  let alreadyDone = false;
+  if (!change && proposalTeamFiles(dir).length) {
     const v = validateProposal(projectRoot, id);
     if (v.problems.length) problems = v.problems;
+    else alreadyDone = true;
   }
   let tools = [...chain];
   let costUsd = state.costUsd ?? 0;
   let step = (state.steps ?? 0);
-  for (let fix = 0; ; ) {
-    const tool = tools[0];
-    if (!tool) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar" });
+  const promptArgs = { projectRoot, tools: overview, catalog, isGit, integrations, connected: servers.map((m) => m.name), context };
+  // Un paso del arquitecto en una herramienta (el de las preguntas, el de diseñar o uno de corrección)
+  const call = async (tool, text, prompt) => {
     writeArchitectAgent(dir, tool);
     step += 1;
     const stepDir = join(dir, ".pasos", String(step).padStart(2, "0"));
     mkdirSync(stepDir, { recursive: true });
-    emit({ type: "paso", tool, text: problems ? `Corrigiendo ${problems.length} problema(s)` : change ? "Aplicando los cambios" : "Diseñando el equipo" });
+    emit({ type: "paso", tool, text });
     log(`▶ arquitecto (${tool})`);
     const res = await runStep({
       tool,
       agent: "team-arquitecto",
       roleId: "arquitecto",
-      prompt: architectPrompt({
-        projectRoot,
-        state,
-        tools: overview,
-        catalog,
-        problems,
-        change: problems ? null : change,
-        isGit,
-        integrations,
-        connected: servers.map((m) => m.name),
-        context,
-      }),
+      prompt,
       promptFile: join(stepDir, "prompt.md"),
       cwd: dir,
       mcp: servers,
@@ -528,7 +799,72 @@ export async function runArchitect(projectRoot, id, deps = {}) {
       },
     });
     costUsd += res.costUsd ?? 0;
-    if (!res.ok) {
+    return res;
+  };
+  // Sin uso, sin sesión o colgada: se puede seguir con la próxima herramienta
+  const canMoveOn = (res) => (detectUsageLimit(res) ? "se quedó sin uso" : detectAuthFailure(res) ? "no tiene la sesión iniciada" : res.idle ? "se colgó" : null);
+
+  // **Si pegó un link y no hay acceso, se le pide a la persona** (una vez): lo conecta ahí mismo y el arquitecto sigue,
+  // o le dice que siga sin leerlo. Si ya está conectado (Configuración → Integraciones), no se pregunta nada.
+  const links = requestLinks(state);
+  const missing = [...new Set(links.filter((l) => l.service && !servers.some((m) => m.name === l.service)).map((l) => l.service))];
+  if (missing.length && !state.accessAsked && !change) {
+    emit({ type: "preguntas", text: `Para leer lo que pasaste necesito acceso a ${missing.join(", ")}` });
+    return saveState(projectRoot, id, {
+      status: "preguntas",
+      pid: null,
+      access: missing.map((service) => ({ service, links: links.filter((l) => l.service === service).map((l) => l.link) })),
+    });
+  }
+
+  // **Antes de diseñar, preguntar lo que falta.** Quien pide el equipo no sabe qué datos importan: el arquitecto lee lo
+  // que le contaron y, solo si le falta algo que cambia el diseño, deja hasta cinco preguntas (con opciones y con lo
+  // que supondría). La propuesta espera a la persona, que contesta o le dice que siga con lo que suponga. Una sola
+  // vez por propuesta, y si este paso falla se diseña igual: nunca frena.
+  const fresh = !change && !problems && !state.asked && !proposalTeamFiles(dir).length;
+  if (fresh && deps.interview !== false) {
+    let questions = [];
+    while (tools.length) {
+      const res = await call(tools[0], "Viendo si falta algún dato para armar el equipo", architectPrompt({ ...promptArgs, state, interview: true }));
+      if (res.ok) {
+        questions = readQuestions(dir);
+        break;
+      }
+      const why = canMoveOn(res);
+      emit({ type: "falla", tool: tools[0], text: why ? `${tools[0]} ${why}` : res.error ?? "falló" });
+      if (!why) break;
+      tools = tools.slice(1);
+    }
+    // No pudo abrir un link de la persona: primero el acceso (preguntar sin haber leído la fuente no sirve)
+    const blocked = unreadLinks(dir, state);
+    rmSync(join(dir, QUESTIONS_FILE), { force: true });
+    if (blocked.length && tools.length && !state.accessAsked) {
+      emit({ type: "preguntas", text: "No pude abrir lo que pasaste: necesito acceso" });
+      return saveState(projectRoot, id, { status: "preguntas", pid: null, costUsd, steps: step, access: blocked });
+    }
+    if (!tools.length) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar", costUsd, steps: step });
+    state = saveState(projectRoot, id, { asked: true, questions, costUsd, steps: step });
+    if (questions.length) {
+      emit({ type: "preguntas", text: questions.length === 1 ? "El arquitecto tiene una pregunta antes de armar el equipo" : `El arquitecto tiene ${questions.length} preguntas antes de armar el equipo` });
+      return saveState(projectRoot, id, { status: "preguntas", pid: null });
+    }
+  }
+
+  for (let fix = 0; ; ) {
+    const tool = tools[0];
+    if (!tool) return saveState(projectRoot, id, { status: "fallo", error: "Se probaron todas las herramientas disponibles y ninguna pudo terminar" });
+    const res = alreadyDone
+      ? { ok: true }
+      : await call(
+          tool,
+          problems ? `Corrigiendo ${problems.length} problema(s)` : change ? "Aplicando los cambios" : "Diseñando el equipo",
+          architectPrompt({ ...promptArgs, state, problems, change: problems ? null : change }),
+        );
+    alreadyDone = false;
+    // Se cortó por el tope de tiempo pero ya había dejado la propuesta: se revisa lo que hizo (si falta algo, la
+    // revisión se lo devuelve) en vez de perder el trabajo
+    if (!res.ok && res.timedOut && proposalTeamFiles(dir).length) emit({ type: "actividad", kind: "text", text: "Se cortó por tiempo: reviso lo que dejó" });
+    else if (!res.ok) {
       // Sin uso, sin sesión o colgada: sigue con la próxima herramienta; otra falla: se informa
       const why = detectUsageLimit(res) ? "se quedó sin uso" : detectAuthFailure(res) ? "no tiene la sesión iniciada" : res.idle ? "se colgó" : null;
       emit({ type: "falla", tool, text: why ? `${tool} ${why}` : res.error ?? "falló" });
@@ -602,7 +938,7 @@ export function proposalDetail(projectRoot, id) {
     })
     .filter(Boolean)
     .slice(-300);
-  return { state, teamYaml: yamlText, team, teams, proposal: readText(join(dir, "PROPUESTA.md")), skills, rules, activity, hasCurrentTeam: existsSync(join(projectRoot, TEAM_FILE)) };
+  return { state, teamYaml: yamlText, team, teams, proposal: readText(join(dir, "PROPUESTA.md")), manual: readText(join(dir, MANUAL_FILE)), skills, rules, activity, hasCurrentTeam: existsSync(join(projectRoot, TEAM_FILE)) };
 }
 
 /**
@@ -652,7 +988,7 @@ export function applyProposal(projectRoot, id, { frameworkPackRoot = null, asDef
 /**
  * Instala la propuesta **como un pack** del proyecto: la guarda en `packs/<nombre>/` (+ `.zip`), la instala con
  * `installPack` (lo mismo que importar un pack: biblioteca del pack, bindings, la copia editable que muestra
- * Proyecto → Packs) y suma sus equipos atados a ese pack (`packs: [nombre]`). Así lo que armó el arquitecto se ve,
+ * Equipos) y suma sus equipos atados a ese pack (`packs: [nombre]`). Así lo que armó el arquitecto se ve,
  * se edita (agentes, skills, reglas) y se exporta como cualquier pack, y los cambios llegan al equipo instalado.
  * El nombre sale del primer equipo; si ya hay un pack con ese nombre (un rediseño), se le suma -2, -3…
  * Una propuesta ya instalada de la forma anterior (sin pack) también se puede pasar a pack: sus equipos se reemplazan,

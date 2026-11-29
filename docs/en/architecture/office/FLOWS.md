@@ -2,7 +2,9 @@
 
 > **How each thing that happens in a session looks in the Office**, end to end. It started as a draft to decide (the
 > **❓ Decide** boxes were left marked with what you chose) and today **everything in this document is done**, in the
-> panel and on the phone. In each flow, «Today» and «Proposal» stayed as they were designed, but told as they look in
+> panel. The game was also on the phone and was later removed from the app: where a flow says "on the phone", it
+> is from when it was there (today, from the phone, the session is followed on its screen and you talk to the other
+> offices through Meet). In each flow, «Today» and «Proposal» stayed as they were designed, but told as they look in
 > today's room (the daytime office, with people); the differences from the design are in **section 6**. What was added
 > to the game after the design (each agent's terminal, the ambient lights, the end of level, the usage panel, the
 > light tubes, the vacuum cleaner, the elevator, the kitchen, the meeting room…) is in **section 7**. When something is
@@ -27,9 +29,9 @@
    appears (`dev·2`).
 4. **It is understood at a glance.** One bubble per agent at a time (the most important wins); what happens very fast
    is summarized. Everything stays in the **Diary** and in each task's history.
-5. **The same game on the PC and on the phone.** Everything in this document applies to both: the engine, the drawing
-   and the art are the same (they are copied to the phone). Only how the windows open changes, because of the screen
-   size (see section 7).
+5. **The game is only on the PC.** It was designed the same for the PC and the phone (the engine, the drawing and
+   the art were copied to the app); later the game was removed from the phone, and what this document says about the
+   phone stayed as design history.
 6. **Three ways of watching:** *Live* (what already happened appears at once, without animation, and the new is
    animated), *Replay* (the session from the beginning, with its pace compressed, ×1 or ×3) and *Demo* (an invented
    session that has to go through **all** the flows in this document, so it is useful to show opensoma).
@@ -138,7 +140,7 @@ the team goes to their workstations, and You come in through your door with the 
 continues live.
 
 **Sessions and Office, back and forth:** the panel's session detail adds a **«Ver en la Oficina»** (See in the Office)
-button (the phone already has it); in the Office, «Ir a la sesión» (Go to the session) takes you to the detail (as
+button (the phone had it, when the game was in the app); in the Office, «Ir a la sesión» (Go to the session) takes you to the detail (as
 today).
 
 ❓ **Decide — if the last session finished well recently, on entering:**
@@ -173,8 +175,7 @@ the loading screen («Aplicando tu decisión», Applying your decision) until **
 changes** (it started, it moved to another approval; an event arriving is not enough: "resumed the session" is
 recorded at once and the team starts seconds later. After 40 s it is removed anyway). Meanwhile nothing can be
 pressed: the Retomar button stays disabled and the server rejects a second "resume" of the same session during those
-seconds (`launchCli` in `runs-fs.ts`). The same on the session screen (`acted` and `Applying` in `RunLive.tsx`) and
-in the phone's Office. Only what changes the course of the session blocks (approve, ask for changes, resume, stop, an
+seconds (`launchCli` in `runs-fs.ts`). The same on the session screen (`acted` and `Applying` in `RunLive.tsx`). Only what changes the course of the session blocks (approve, ask for changes, resume, stop, an
 instruction that resumes): skipping a task does not, because resuming is still needed. Then:
 - **Resume:** the pause goes away and the lights turn on again, each one continues where it was (F18, «You resumed it»).
 - **Approve / Ask for changes:** F16's animations.
@@ -325,6 +326,13 @@ number (`attempt`) and the reason (`text`). There is a cap of rounds per task (3
 > with the light-blue (question) or orange (send-back) frame, the voice bars of whoever talks and the camera light on.
 > Once resolved it stays green for a moment and the usual monitor comes back. Only between team agents: what comes from
 > the verification, from opensoma or from the person does not open a call.
+
+> **Both at their desks ✅ (F8, F9):** while the question or the send-back is still pending, **neither of the two
+> leaves their workstation** (`inPendingLink` in `engine.ts`): whoever asked and whoever has to answer, whoever sent
+> it back and whoever fixes it. They do not go to rest, and a parallel copy does not fade away; if it had already
+> faded, it comes back (and the send-back goes to whoever did the task, not to the first of the role). Once resolved,
+> each carries on: to rest, or to fade if it was a copy without work. Before, only the one who asked stayed: the other
+> workstation was left empty with the thread arriving, as if nobody was going to answer.
 
 > **Light tubes ✅ (F7, F8, F9):** task hand-offs, send-backs and questions between roles sometimes travel as a capsule
 > through a ceiling tube, from workstation to workstation, instead of walking: always if the sender is busy and,
@@ -562,6 +570,7 @@ Everything is in the Diary.
 **Asking from the game ✅:** the "Pedidos entre oficinas" button (or "Pedirle algo a esta oficina", watching another PC's).
 **Making a call ✅:** the "Videollamada" (Meet) button in the game's bar opens the start screen (`StartCall.tsx`): your camera and who you call (nothing is typed). Pressing "Llamar" (Call) leaves "Llamando a …" (Calling) with the other office's camera and the red button to hang up, until the other office really answers; only then the chat opens and you can write. If they do not answer in 45 seconds, it hangs up and says so. In the demo you can call Frontend, Diseño or QA.
 **Answering and hanging up ✅:** on pressing **Atender** (Answer), You drop what You were doing, go **sit in the meeting room** and the chat opens (`CallChat`). From there it is a call between people (`held`): both write messages, there is no filler talk and no time-out, and You **do not leave the room** (whatever You had to do —read a stuck card, leave a note— waits until they hang up: `boss.later`). The call ends **only** when someone presses **Cortar** (Hang up) in the chat, on either side (`closeCall`): it travels as an `ended` message, which also closes the request if it was only the call (`hungUp`); in the other office they say goodbye and it says "hung up". A request waited for by a session's question works as before: what the receiver sends is the answer.
+**Where the call travels:** over the **direct line** between the two PCs (Meet: the live connection with the bridge, end-to-end encrypted; see [09 · Mobile and bridge](../09-mobile-and-bridge.md)), not through the project's board. Calling, answering, each message and hanging up arrive right away. The call lives above every screen (`MeetProvider`): it rings wherever you are, and if the Office is open it also shows in the game. In the chat you write or record a **voice message**. The call used to go through the board (files in the repository): it was slow to come in and messages arrived late. Only the requests a session's question is waiting for still go through the board.
 **Incoming call ✅:** when another office's You writes to you, the notice (`IncomingCall.tsx`) shows up above the game with their camera, their name and what it is about, and it rings until the person **answers** (the call starts in the room and the chat opens) or **hangs up** (it hangs up; the other office is told you couldn't take it and to try later —a `busy` message in the request's chat, with which their game ends the call and says so—; the request stays waiting and is answered later from the chat). If nobody does anything in 25 seconds, it becomes a missed call. The demo shows it with its call from "Frontend", and the reverse case with a call to "QA" that is not answered.
 **Another office comes to ask ✅:** its You (with clothes in its office's color and its sign) comes in through your
 door and sits in the meeting room; You set up the meeting with whoever leads and the roles the request names, they
@@ -604,12 +613,12 @@ needed. The furniture and the people are art made in Blender (see [16 · The Off
    give, wait, look), with tests per flow (`test/flows.test.mjs`: "this event arrives → the agent does this").
 2. **Then the drawing** (`draw.ts`): colored folders, tool plate, signs, the report.
 3. **The demo** (`demo.ts`) goes through all the flows, so everything can be seen without a project.
-4. It is copied to the phone (`scripts/copy-office.mjs`) and tested on both.
+4. It is tested in the panel (it used to be copied to the phone too; the game is no longer in the app).
 5. In parts, in this order (each part can be seen and adjusted before the next):
    - **Part 1 ✅ done:** F5, F7, F8, F14 (a task's cycle: take, pass, send back, finish) + whiteboard. F5's
      integration part was left for later (F13, part 5). «Vuelta N» shows the round number, without "de 3" (of 3): the
      real cap depends on the team (`max_attempts_per_task`) and the office does not invent it.
-   - **Parts 2 to 5 ✅ done** (FA, FR, F0 to F21), in the panel and on the phone.
+   - **Parts 2 to 5 ✅ done** (FA, FR, F0 to F21).
 
 **What ended up different from what is written above (so you know when testing):**
 - F6 / F11: the plate shows the tool's **name** with its color (not a logo: the logos are not in the game's art); the
@@ -634,7 +643,8 @@ needed. The furniture and the people are art made in Blender (see [16 · The Off
 ## 7. What was added to the game after the design
 
 Everything comes from what already happens in the session (rule 1): none of this invents data. What is drawn in the
-scene comes with the engine and works the same on the phone; what is a window has its version for each one.
+scene comes with the engine. The "On the phone" column of the tables is from when the game was in the app: it does not
+apply today.
 
 ### Touching the scene's things (windows)
 
@@ -785,7 +795,7 @@ chairs and a whiteboard (`meetingRoomOf`). What needs the person is solved there
 | *(A's step ends + B's step starts on the same task)* | F7 | ✅ carries the folder walking or through the light tube |
 | `handoff` | F8 | ✅ orange folder (walking or through the tube), «Vuelta N», ↺ on the card |
 | `question`, `answer`, `question_to_return` | F9 | ✅ whoever asks waits at its workstation; the «?» capsule goes through the tube; video call on the monitors |
-| `person_question`, `person_answer` | F10 | ✅ the agent waits for you seated in the meeting room, bubble at your door, You hand it the answer; if it waits a long time, it goes for a coffee |
+| `person_question`, `person_answer` | F10 | ✅ the agent waits for you seated in the meeting room, bubble at your door, You hand it the answer; while waiting it **does not leave the room** (it used to go down for a coffee and You were left talking alone) |
 | `office_visit`, `office_visit_done` | F22 | ✅ another office's You comes in through your door and the meeting takes place in the room |
 | `tool_limit`, `tool_failed`, `tool_no_session`, `tool_idle`, `tool_slow`, `console_storm`, `local_escalated`, `tool_rescue`, `escalated`, `role_changed`, `waiting_limit` | F11 | ✅ the plate spins and, with a fallback one, the agent goes through the elevator; without quota, the usage panel's reserve empties, violet light, it sleeps in the kitchen and, if it waits a long time, it goes for a coffee |
 | `verify_started`, `verify`, `regenerated_saved` | F12 | ✅ rack and drone, the big lap at the end |

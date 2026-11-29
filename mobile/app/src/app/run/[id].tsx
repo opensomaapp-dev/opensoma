@@ -182,8 +182,6 @@ export default function Corrida() {
               ) : null}
             </Row>
           ) : null}
-          {/* El equipo de esta sesión como robots, en la Oficina (de costado y a pantalla completa) */}
-          <Btn title="Ver en la Oficina" variant="secondary" icon="business" onPress={() => router.push({ pathname: '/office', params: { run: id } })} />
           {!working && s.status !== 'waiting_approval' ? <Btn title="Eliminar la sesión" variant="secondary" icon="trash-outline" busy={busy === 'delete'} onPress={remove} /> : null}
         </LinearGradient>
       </Appear>

@@ -92,7 +92,7 @@ const PACK_FILE = /\.(zip|rar)$/i;
 
 /**
  * Un solo "Importar" en Armar equipo: un pack (.zip o .rar: agentes, skills, reglas y sus equipos listos, igual que en
- * Proyecto → Packs) o un equipo exportado de otra PC (.soma-team.json). Se reconoce por el archivo.
+ * Equipos) o un equipo exportado de otra PC (.soma-team.json). Se reconoce por el archivo.
  */
 export function ImportTeamButton({ hasTeam, onImported, variant = "secondary" }: { hasTeam: boolean; onImported: () => Promise<void>; variant?: "secondary" | "default" }) {
   const queryClient = useQueryClient();

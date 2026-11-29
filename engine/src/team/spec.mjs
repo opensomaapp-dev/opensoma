@@ -61,7 +61,7 @@ export class TeamSpecError extends Error {
  *                                              (null = se deduce del flujo)
  * @property {string[]} mcp        herramientas externas (servidores MCP de `mcp:`) que puede usar
  * @property {string[]|null} fallback  herramientas de respaldo si la suya se queda sin uso (null = las del equipo)
- * @property {string[]|null} consult  a quién puede hacerle preguntas (null = planificación + compañeros de su etapa)
+ * @property {string[]|null} consult  (de antes: ya no se usa; cualquier rol le puede preguntar a cualquier otro)
  */
 
 /**
@@ -306,7 +306,6 @@ export function normalizeTeam(raw) {
   req(Number.isInteger(maxParallel) && maxParallel >= 1, "limits.max_parallel debe ser un entero ≥ 1");
 
   for (const r of roles) {
-    for (const c of r.consult ?? []) req(roles.some((x) => x.id === c), `roles.${r.id}.consult: no existe el rol "${c}"`);
   }
 
   // Cada cosa que alguien consume la tiene que producir otro rol.

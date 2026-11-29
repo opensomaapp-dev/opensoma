@@ -58,17 +58,14 @@ The phone app has the same home (see [9](09-mobile-app.md)).
 | **Especificaciones** (Specifications) | What the team has to build (`specs/`), written by the analyst |
 | **Memoria** (Memory) | The brain opensoma gives the agents, in five views. In all the drawings: the mouse wheel zooms in and out (or the **+** and **−** buttons in the corner), dragging the background moves you, dragging a node or a block moves it, **Encuadrar** (Fit) puts everything back as it was and **Pantalla completa** (Full screen) shows only that chart on the whole monitor (Esc to exit). The charts take the window's whole width and height. **Cerebro** (Brain): the project as neurons; each area glows according to how much the agents read it, connects to the ones read in the same step and shows how many notes it has; clicking it opens it inside, with its indexed files and what the team noted about it. **Arquitectura** (Architecture): the areas as blocks on a plane (in 3D or seen from above), with the height according to how much content they have; choose one to see whom it uses and who uses it, and open its files. **Explorar** (Explore): the file tree; the chosen file with what it defines (click a definition to go to its line), how many use it, how far a change reaches and how many tests are on the way, and on the side its small galaxy. **Galaxia** (Galaxy): a function, class or table in the center, who uses it and what it uses, from 1 to 3 layers; click another to center on it or open its file. **Notas** (Notes): what they learned and noted for the rest (how it builds, environment traps, decisions); you can search and delete what is no longer valid. The relations come from the text (who names what), so they also work for documents: they are a guide, not a compiler's analysis |
 | **Código** (Code) | The project's editor with terminals and comments for the team |
-| **Chat** | Talk directly with a tool (Claude Code, Codex…) without building a session |
 | **Oficina** (Office) | Your team of agents working as people in a daytime office, in isometric view. See [The Office](#the-office) below |
-| **Pisos** (Floors) | This project on all your PCs: what each one is doing, the board they share (**El trabajo del proyecto**, The project's work), the **Marcha del proyecto** (Project progress), the **Consumo del proyecto** (Project usage), the **Integración** (Integration) of the fronts, the organization and the **Auditoría** (Audit). From here you also approve, request changes, stop or resume a session of another PC. See [16](16-link-pcs.md) |
+| **Pisos** (Floors) | This project on all your PCs: what each one is doing, the **backlog** they share (**El backlog del proyecto**, The project backlog), the current **sprint** with its close and the retros, the **Marcha del proyecto** (Project progress), the **Consumo del proyecto** (Project usage), the organization and the **Auditoría** (Audit). From here you also approve, request changes, stop or resume a session of another PC. See [16](16-link-pcs.md) |
 | **Observabilidad** (Observability) | AI usage: tokens and credits (no money), per day, tool, session, team, role and model (each table with its pager); **Rendimiento** (Performance): what a finished task costs (tokens, time and steps), in which stage usage goes, how much is **rework**, the most expensive tasks and the errors, the time per step and the fallbacks of each tool and each role; **¿Funcionan los ahorros?** (Do the savings work?): per week (per day while all the sessions are from the same week), tokens per finished task, rework, re-reads and giant outputs; each number at the top says how much it changed against the previous period of the same length (in green or red when going up is good or bad); **Uso de los planes** (Plan usage), with at what time each plan runs out at the current pace; the list of calls (25 per page), **Lecturas de archivos** (File reads: how much the agents re-read) and **Salidas gigantes** (Giant outputs: commands that returned too much text to them); see [14](14-token-saving.md) |
-| **Equipos** (Teams) | The installed teams (choose the default, edit, remove) and the ready-made teams from the packs to add |
-| **Equipos → editar (Armar equipo)** (Teams → edit, Build team) | The team's stages one below the other, numbered in the order of the work (Planificación, Por cada tarea, Cierre, Entrega: Planning, Per task, Closing, Delivery), with the agents in compact cards: who it is, in which tool and with which model it runs (changed right there), its fallback and what it inherits. In **Por cada tarea** the ones that **do the tasks** are separated from the ones that **review them afterwards**. Agents of the same family (redactor-1 … redactor-8) go together in a group with its summary (how many and in which tools); from 4 on it starts folded: each one is seen as a small chip you click to edit it, and **Ver uno por uno** (See one by one) unfolds the cards. On the right, integrations, packs, and quality and limits |
+| **Equipos** (Teams) | Everything about the team on one screen (there are no separate «packs» or «templates»: a team is its agents and what they know). At the top, **Equipos instalados** (Installed teams): a card per team; the one marked **por defecto** (default) is the one you see and edit below (and the one sessions use unless you pick another), and **Usar por defecto** (Use as default) puts another in its place. The ones the architect built come with their **Manual**: how to use it for your request and what each agent, skill, rule and template does. **Nuevo equipo** (New team) guides you in three steps: what it is called and what it is for; whether it starts from scratch (two sample agents), as a copy of another team or with AI; and the summary. **Importar equipo** (Import team) brings one you were given (`.zip` or `.rar`) and leaves it installed. Below, the default team: its **agents**, a card per agent (the person that represents it in the Office, its stage, what it does, and its tool and model, which you change right there with two dropdowns, without opening anything: it saves when you choose); **Editar** (Edit) opens a window to change everything — its **appearance** and the agent itself: stage, name, what it does, tool, model, its **instructions** (a single field, the agent's own: there is no «base agent» and no inheritance) and its skills, rules and templates —; **Eliminar** (Delete) removes it; **Nuevo agente** (New agent) adds one (blank or starting from another). And what the team knows, in three blocks: **Skills**, **Reglas** (Rules) and **Plantillas** (Templates); each card says what it is for and which agents use it (or «sin usar», unused), and opens in a window where you change its content and check who uses it; each block has its button to create a new one. Below, the **Integraciones** (Integrations) block: the outside services the team uses (Notion, Jira, GitHub…), each showing whether it is **lista** (ready), **falta conectar** (needs connecting) or **falta la clave** (key missing), and which agents use it; it opens in a window to check who uses it or remove it from the team, and **Nueva integración** (New integration) adds one by picking it from the list and checking its agents. Connecting it (signing in or entering its key) is done once, in Configuración → Integraciones (the **Conectar** button in its window takes you there). Whom each agent asks is not configured: it can ask anyone on the team and chooses itself. **Exportar** (Export) downloads the team as a file, and **Editar equipo** (Edit team) opens the order of the work, the integrations, the approvals and the limits |
+| **Equipos → editar (Armar equipo)** (Teams → edit, Build team) | The team's stages one below the other, numbered in the order of the work (Planificación, Por cada tarea, Cierre, Entrega: Planning, Per task, Closing, Delivery), with the agents in compact cards: who it is, in which tool and with which model it runs (changed right there), its fallback and how many skills and rules it has. Every agent outside Planning does the tasks whoever plans assigns to it (if it has none, it asks for them); in **Por cada tarea**, **Cuando termina una tarea, se la pasa a…** (When it finishes a task, it passes it to…) builds the line (who reviews or tests it afterwards), and the ones that **do the tasks** are separated from the ones that **receive them afterwards**. Agents of the same family (redactor-1 … redactor-8) go together in a group with its summary (how many and in which tools); from 4 on it starts folded: each one is seen as a small chip you click to edit it, and **Ver uno por uno** (See one by one) unfolds the cards. On the right, integrations, packs, and quality and limits |
 | **Armar con IA** (Build with AI) | Have an agent propose one or several teams to you (see [13](13-build-teams-with-ai.md)) |
 | **Configuración → Herramientas de IA** (Settings → AI tools) | The installed AI tools, whether they are signed in and which account they use; from there you install them and sign in. Each one's models are seen on opensoma's home screen, clicking the tool |
-| **Proyecto → Packs** (Project → Packs) | The project's packs (their copy stays in `.opensoma/packs/`): **Importar pack** (Import pack: a `.zip` with agents, skills, rules and teams; the pack's team stays installed and compiled; it accepts old packs, with `.opencode/` inside), edit them and export them to `.zip`. The lists of agents, skills and rules go 25 per page |
-| **Proyecto → Plantillas** (Project → Templates) | The base files the agents use so they do not start from scratch: see, create, edit and delete them, and which skills or agents they are assigned to (see [5.7](05-backend-team.md#57-templates)) |
-| **Configuración** (Settings) | **Herramientas de IA** (AI tools: installed, session and account), **Consolas** (Consoles), **Integraciones** (Integrations: Notion, GitHub…), **Claves** (Keys, encrypted), **Mobile** (the phone and your opensoma account); in **Apariencia** (Appearance), the theme, the density and the **language** |
+| **Configuración** (Settings) | **Herramientas de IA** (AI tools: installed, session and account), **Consolas** (Consoles), **Integraciones** (Integrations: Notion, Jira, GitHub, Drive…: the **project's connections**, set up here even if you don't have a team yet; **Armar con IA**, Build with AI, uses them to read where the work comes from, and in **Equipos → Integraciones** you choose which agents use them), **Claves** (Keys, encrypted), **Mobile** (the phone and your opensoma account); in **Apariencia** (Appearance), the theme, the density and the **language** |
 
 Each card loads on its own and shows a spinning icon meanwhile (for example, **Herramientas de IA** (AI tools) may take a
 few seconds the first time: it asks each tool which account it uses). While it loads you can keep using the rest of the
@@ -108,30 +105,26 @@ with the controls in a bar at the top.
   question or a return) and the voice bars of whoever is speaking. It lasts while it is pending; once resolved it
   turns green for a moment and the usual content comes back.
 - A **small plate with the tool** appears over the workstation only when it changes or has a problem, and it spins with
-  a different effect if it ran out of quota, failed, had no session, hung, opened consoles, was rescued by the drone,
+  a different effect if it ran out of quota, failed, had no session, hung, opened consoles, was rescued by another tool,
   was escalated to a more capable one or you changed it (if all of them run out of quota, the agent falls asleep at its
   workstation with a clock until the renewal).
-- Each agent's words appear in a **dialogue bubble**, like in a game: a pixelated box with the color of what is going on
-  (cyan, green if it went well, yellow if it is a warning, red if it failed), the text that is typed letter by letter and
-  a little arrow that blinks at the end.
+- Each agent's words appear in a **dialogue bubble**, like in a comic: white and rounded, with the tail
+  pointing at the agent and a little circle with the color of what is going on (light blue, green with ✓ if it went well,
+  yellow with ! if it is a warning, red with ✕ if it failed). The text is typed letter by letter, with three dots while it
+  types. What Vos says appears in the same bubble.
 - Each agent is a **person** with their own clothes, hairstyle and colours (you can change them with **Vestir al
   equipo**, Dress the team, below). Its name is on its card.
 
 ### Each task's cycle
 
-- Whoever starts a task takes the task's **folder** out of the filing cabinet, goes to the **whiteboard**, touches its
-  card (only then it moves to «En curso», In progress) and goes back to its workstation with the folder. When another role follows (from whoever does it to whoever tests
-  or reviews it), it takes the folder to it.
-- A **send-back** is an **orange** folder with the reason in the bubble and the sign «Vuelta N» (Round N) over the
-  workstation of whoever fixes it (if the verification sends it back, the drone brings it from the rack).
-- When it finishes, the last one that had it takes the **green** folder to the whiteboard and the card moves to «Hechas»
+- Whoever starts a task takes the task's **tablet** out of the filing cabinet, goes to the **whiteboard**, touches its
+  card (only then it moves to «En curso», In progress) and goes back to its workstation with the tablet. When another role follows (from whoever does it to whoever tests
+  or reviews it), it takes the tablet to it.
+- A **send-back** is an **orange** tablet with the reason in the bubble and the sign «Vuelta N» (Round N) over the
+  workstation of whoever fixes it (if the verification sends it back, it reaches the workstation directly).
+- When it finishes, the last one that had it takes the **green** tablet to the whiteboard and the card moves to «Hechas»
   (Done). A stuck task stays red with the reason, and a skipped one gray. The cards show ↺ with how many times they were
   sent back and ✓ if the verification passed.
-- When a task reaches «Hechas», bits of paper stay on the floor in front of its workstation and a **robot vacuum**
-  comes out of its base (against the right wall, further forward than the meeting room, where it sleeps), sweeps them
-  (each one flies like a spark to the whiteboard's «Hechas» column), jumps happily and goes back to sleep.
-- Those bits of paper are **data fragments**: small colored plates that fall spinning, stay glowing on the floor
-  and, when the vacuum sweeps them, spiral toward it before leaving as a spark to the whiteboard.
 - **Vos** (You) is always in the office: it comes in once and stays. With nothing for you, it hangs out in the kitchen
   (a coffee, a sofa, the console). When a card reaches «Trabadas» (Stuck) it goes to the whiteboard and reads it for a
   moment (a bubble with lines that load, as if reading); with a «Hecha» (Done) one it no longer goes.
@@ -150,7 +143,7 @@ with the controls in a bar at the top.
   through the ceiling tube and the two see each other on the video call of their monitors.
 - Hand-offs and questions between agents also travel through the ceiling's **light tubes**: a bright capsule leaves the
   sender's workstation, crosses in an arc above and lands on the receiver's (cyan with «?» if it is a question, the
-  folder's color if it is a task or a send-back). It goes through the tube when the sender is busy with something else
+  tablet's color if it is a task or a send-back). It goes through the tube when the sender is busy with something else
   and, otherwise, once walking and the next one through the tube.
 
 ### You and your door
@@ -158,12 +151,12 @@ with the controls in a bar at the top.
 - The **raised hand** when someone has a question for you; whoever **waits for your approval seated in the meeting room** (and you
   appear next to it, animated: with the tablet if your approval is missing, thinking if there are questions, typing
   while you chat with an agent).
-- **Vos** (You) comes in through your door (a sliding glass door) to leave the order's folders in the **filing
+- **Vos** (You) comes in through your door (a sliding glass door) to leave the order's tablets in the **filing
   cabinet** (with the specification and what came from the previous session), to take your answers, to leave your
   hints, to take control of a step and to celebrate at the end. Each agent works at its desk, also the ones that plan,
   and while the tasks are created they **appear on their own on the whiteboard**.
 - Whoever asks you goes to your door and leaves the «?» bubble; whoever waits for your approval goes up to the meeting
-  room with the folder of the work done, Vos stands by the screen and the «Espera tu aprobación» sign stays above until
+  room with the tablet of the work done, Vos stands by the screen and the «Espera tu aprobación» sign stays above until
   you approve or ask for changes. Your door, with nothing to approve, shows its detail.
 - If an agent waits a long time (no quota or your answer) it goes to the **kitchen's coffee maker** and comes back with
   the cup.
@@ -182,9 +175,8 @@ with the controls in a bar at the top.
   - **tareas** (tasks): the progress and what each one consumed;
   - **calidad** (quality): tests that passed and failed, steps with errors and rework.
 - The **rack** (two white server cabinets with a dark glass door and blinking LEDs: green at rest, amber and cyan with a
-  light sweeping them while the verification runs, all green if it passed and red if it failed) and the four-rotor
-  **drone**, which circles above the room and hovers over the rack while the verification runs. The **verification and
-  the integration** are done in the rack (the final one, with a round of the drone).
+  light sweeping them while the verification runs, all green if it passed and red if it failed). The **verification
+  and the integration** are done in the rack.
 - The **kitchen**, at the front, where agents without work rest (see «The office and its team», below).
 - Through the **window** you see the city at your PC's time: sunrise, day (with sun and clouds), sunset and night
   (with moon and stars); the buildings' little windows light up as the sun goes down.
@@ -293,10 +285,10 @@ and delivery):
   building with two offices per floor (each one shows its team) and its lifts: hover an office to see whose it is,
   click it to go in and **Volver al edificio**, Back to the building, to leave; the wheel zooms and dragging moves it).
 - **The filing cabinet** (against the left wall): when an agent takes a task, it goes by, opens a drawer and takes
-  its folder out before going to the board; when it finishes, it files it there. You also leaves the order's folders
+  its tablet out before going to the board; when it finishes, it files it there. You also leaves the order's tablets
   there at the start, and the final report stays there (touch the cabinet to read it).
 - **Folders**: what the agents and You carry from one place to another (a task, a return, the order, your answer) is
-  a folder in the colour of what it is. The code map (which files each agent touches and whether two clash) is in the
+  a tablet in the colour of what it is. The code map (which files each agent touches and whether two clash) is in the
   **La sesión** window.
 - **The meeting room** (on the mezzanine at the back right, reached by the staircase): when an agent asks you something, it goes to sit there
   and You comes in and stands by the screen until you answer; and when another office of the project asks you for
@@ -308,12 +300,13 @@ and delivery):
   project (you see it the same in every session and on the phone); you can also dress **Vos** (You), first in the list; **Al azar** (Random) makes any one and **Como
   estaba** (As it was) goes back to the one it had. The team rests in the **kitchen**, at the front
   of the room: whoever has no work makes a coffee, takes something from the fridge and eats it, heats something in the
-  microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; every so
-  often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
+  microwave, buys a soft drink or a snack from the vending machines, sits at the breakfast bar, at a table or on the sofa, and chats with whoever is next to them; whoever is alone picks
+  up the phone now and then (talks or texts). In the **reading corner**, in the front corner (two bookshelves in an L and, on a
+  rug, two armchairs with a small table and a lamp), whenever someone is resting, one of them takes a book from a bookshelf, carries it to an armchair and sits down to read it. Every so often they move to another spot. There is also a games corner: when two sit in front of the TV, it turns on with a
   platform game. The office starts fully in view and you can zoom with the wheel, move it by
   dragging and use the minimap and the **+** and **−** buttons at the top right.
 - **With the project on two or more PCs**, the Office starts in that building with the real offices, one per PC, and
-  the project's fronts on the pavement to launch them from there. Each office has **its colour**: its You wears a
+  the project's items on the pavement to launch them from there. Each office has **its colour**: its You wears a
   jacket of that colour and a sign with its team ("Backend Java"), in the building and inside its office, so you know
   whose is the one crossing to deliver a request; the same colour marks its floor in Pisos and looks the same on the
   phone. It is explained in
@@ -352,7 +345,8 @@ and delivery):
   **office diary**, paged; **Ir a la sesión** (Go to the session) takes you to answer or approve.
 - With **Abrir sola al iniciar una sesión** (Open on its own when a session starts) on, when a session starts a small
   window appears in the corner with the live office, on any screen: you can enlarge, minimize or close it for that
-  session.
+  session. If you are already in the Office (looking at another session or at the building), it switches on its own to
+  the one that started: also one that arrived without you launching it, like help for another office.
 
 ### Chatting with an agent
 

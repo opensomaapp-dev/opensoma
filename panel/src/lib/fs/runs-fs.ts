@@ -476,7 +476,7 @@ export function newRunId(): string {
 /** `budgetUsd` y `budgetTokens`: lo que le queda para gastar a la sesión (el tope del frente o de su PC), en dólares y en tokens; null: sin tope */
 export type RunProjectTask = { id: string; title: string | null; by: { account: string | null; floor: string | null }; budgetUsd?: number | null; budgetTokens?: number | null };
 
-export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null, opts: { id?: string; projectTask?: RunProjectTask | null } = {}): string {
+export function startRun(order: string, spec: SpecInput = null, team: string | null = null, from: string | null = null, opts: { id?: string; projectTask?: RunProjectTask | null; by?: { account: string | null; floor: string | null } | null; help?: Record<string, unknown> | null } = {}): string {
   const text = order.trim();
   if (text.length < 10) throw new ApiError(tr("Escribí una orden un poco más detallada"), 400);
   if (text.length > 4000) throw new ApiError(tr("La orden es demasiado larga (máx. 4000 caracteres)"), 400);
@@ -517,6 +517,10 @@ export function startRun(order: string, spec: SpecInput = null, team: string | n
     ...(team ? { OPENSOMA_RUN_TEAM: team } : {}),
     ...(from ? { OPENSOMA_RUN_FROM: from } : {}),
     ...(opts.projectTask ? { OPENSOMA_RUN_PROJECT_TASK: JSON.stringify(opts.projectTask) } : {}),
+    // La ayuda a otra oficina que hace esta sesión (la tomó esta PC sola: `run/help.mjs`)
+    ...(opts.help ? { OPENSOMA_RUN_HELP: JSON.stringify(opts.help) } : {}),
+    // Quién la lanza (cuenta y PC): con eso, lo que gaste una sesión sin ítem suma a esta PC en el consumo del proyecto
+    ...(opts.by?.floor || opts.by?.account ? { OPENSOMA_RUN_BY: JSON.stringify({ account: opts.by.account ?? null, floor: opts.by.floor ?? null }) } : {}),
     ...(spec?.value.trim() ? { OPENSOMA_RUN_SPEC: JSON.stringify({ kind: spec.kind, value: spec.value.trim() }) } : {}),
   };
   // Cómo se lanzó: si el CLI falla antes de arrancar (ej. una integración sin acceso), se reintenta igual

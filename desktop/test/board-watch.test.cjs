@@ -43,3 +43,13 @@ test("un pedido atado a una sesión avisa por ella: que quedó en espera y que l
     ["20261118-ab12:entrega:R-1", "PC-B entregó lo que necesitaba dev", "docs/estados.md"],
   ]);
 });
+
+test("cuando esta PC empieza a ayudar a otra oficina, se avisa una vez", () => {
+  const w = createBoardWatch({ floor: "PC-B" });
+  const help = (status, helper) => ({ id: "A-1", item: "P-3", task: "TASK-4", title: "Tests", status, owner: { floor: "PC-A" }, helper });
+  assert.deepEqual(w.tick({ shared: true, floor: "PC-B", requests: [], helps: [help("open", null)] }), []);
+  assert.deepEqual(w.tick({ shared: true, floor: "PC-B", requests: [], helps: [help("doing", { floor: "PC-B" })] }).map((n) => [n.key, n.title, n.body]), [["tablero:ayuda:A-1", "Esta oficina ayuda a PC-A", "TASK-4: Tests (P-3)"]]);
+  assert.deepEqual(w.tick({ shared: true, floor: "PC-B", requests: [], helps: [help("doing", { floor: "PC-B" })] }), [], "una sola vez");
+  // La que toma otra PC no es de esta
+  assert.deepEqual(createBoardWatch({ floor: "PC-C" }).tick({ shared: true, floor: "PC-C", requests: [], helps: [help("doing", { floor: "PC-B" })] }), []);
+});

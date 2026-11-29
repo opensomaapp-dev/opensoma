@@ -56,7 +56,7 @@ export function answerText(r) {
   const lines = [`Respuesta de ${from} al pedido ${r.id} («${r.text.split("\n")[0].slice(0, 200)}»):`, r.answer?.text ?? ""];
   if (r.answer?.files?.length) lines.push("", "Archivos del proyecto donde está:", ...r.answer.files.map((f) => `- ${f}`));
   if (r.answer?.auto && !r.answer.front) lines.push("", `(La dio ${from} sola, mirando lo que su equipo ya hizo: no la revisó una persona. Si no cierra, verificala.)`);
-  if (r.answer?.auto && r.answer.front) lines.push("", `(Llegó sola al terminar el frente ${r.answer.front}. Si esos archivos todavía no están en tu copia, están en la rama que nombra la respuesta.)`);
+  if (r.answer?.auto && r.answer.front) lines.push("", `(Llegó sola al terminar el ítem ${r.answer.front}. Si esos archivos todavía no están en tu copia, están en la rama que nombra la respuesta.)`);
   return lines.join("\n");
 }
 
@@ -115,7 +115,7 @@ export function deliverRequests(projectRoot, board, me = {}) {
   for (const r of mine) {
     const run = r.run && existsSync(join(projectRoot, ".opensoma", "runs", r.run)) ? r.run : null;
     if (r.status === "waiting" && r.waitingFor && once(projectRoot, `${r.id}.espera-${r.waitingFor}`)) {
-      const text = `${r.hold?.by?.floor ?? "La otra oficina"} todavía no lo tiene: lo entrega el frente ${r.waitingFor}${r.hold?.text ? ` (${r.hold.text})` : ""}`;
+      const text = `${r.hold?.by?.floor ?? "La otra oficina"} todavía no lo tiene: lo entrega el ítem ${r.waitingFor}${r.hold?.text ? ` (${r.hold.text})` : ""}`;
       if (run) recordOfficeEvent(projectRoot, run, { type: "office_waiting", request: r.id, from: r.hold?.by?.floor ?? null, front: r.waitingFor, role: r.role, task: r.task, text });
       out.push({ id: r.id, kind: "waiting", run, text });
     }

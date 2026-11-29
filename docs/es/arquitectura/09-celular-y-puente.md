@@ -42,13 +42,12 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   `projects-overview.mjs`), el consumo (`GET /api/observability` solo con `pagina`) y las herramientas; actuar
   sobre sesiones (aprobar, pedir cambios, retomar, detener, nueva orden y destrabarla: indicación, saltear una tarea,
   otra herramienta para un rol); el chat con un agente de una sesión (el de la
-  Oficina: `GET`/`POST /api/runs/<id>/chat` y `/chat/<chat>` solo con `send` o `retry`, sin borrar); y las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`: su herramienta, sus skills y sus integraciones, sin claves; solo leerlas). **No** se permite Revisor/editor, archivos,
-  claves ni terminales. Adjuntos solo achicados (`?ancho=N`). También: la lista de proyectos y crear uno nuevo
+  Oficina de la PC: `GET`/`POST /api/runs/<id>/chat` y `/chat/<chat>` solo con `send` o `retry`, sin borrar); y las cartas de los agentes de una sesión (`GET /api/runs/<id>/cards`: su herramienta, sus skills y sus integraciones, sin claves; solo leerlas). **No** se permite Revisor/editor, archivos,
+  claves ni terminales. También: la lista de proyectos y crear uno nuevo
   (`GET`/`POST /api/mobile/projects`, solo el nombre); ver el tablero del proyecto (`GET /api/shared-board`) y,
-  de él, cambiar **solo los pedidos entre oficinas** (`POST` con `op` `ask`, `hold`, `answer`, `cancel` o `auto`: los
-  frentes siguen siendo de la PC), y cambiarle la herramienta a un agente de una sesión (`action: "role"`, desde su ficha); ver las integraciones y los flujos (`GET /api/tools`, `/api/tools/flows`); subir un adjunto de un chat en
-  partes (`POST /api/attachments`); eliminar una sesión (sin borrar su rama: `?rama=` se rechaza) y eliminar un chat con
-  una herramienta. No se puede: buscar ni traer sesiones de otras PCs (`/api/runs/published`) ni lanzar una sesión
+  de él, cambiar **solo los pedidos entre oficinas** (`POST` con `op` `ask`, `hold`, `answer`, `cancel`, `say` o `auto`: los
+  frentes siguen siendo de la PC), y cambiarle la herramienta a un agente de una sesión (`action: "role"`, desde su ficha); ver las integraciones y los flujos (`GET /api/tools`, `/api/tools/flows`); y eliminar una sesión (sin borrar su rama: `?rama=` se rechaza). No se puede: chatear con
+  una herramienta ni subir adjuntos (esa pantalla ya no existe); buscar ni traer sesiones de otras PCs (`/api/runs/published`) ni lanzar una sesión
   atada a una tarea del proyecto (`projectTask`).
 - La orden nueva lleva lo mismo que en el panel: equipo (`GET /api/teams` para elegirlo; instalar o quitar equipos
   solo desde la PC), sesión de la que parte y especificación. `specFromPhone` deja archivos **solo del proyecto**
@@ -77,8 +76,9 @@ queda nada en memoria, la conexión se pide al runtime (`getWebSockets("pc")`) y
   (DESKTOP-…)»; para una PC que no tiene este proyecto vale el equipo de su proyecto abierto (lo dice el puente). Y cada oficina
   del proyecto tiene **su color** (el traje y el cartel de su Vos en el juego, y un punto en Pisos): sale del nombre
   de la PC, así es el mismo en las PCs y en el celular (`lib/office-colors.ts` en la app; ver
-  [16 · La Oficina](16-oficina.md)). En el celular la Oficina es la misma que en la PC (de día, con personas): cómo está vestido cada agente se **lee** de la PC
-  (`GET /api/office/looks`, en la lista cerrada; vestirlos, solo en la PC).
+  [16 · La Oficina](16-oficina.md)). En el celular ese color es el punto de
+  cada oficina en Pisos y su círculo en Meet; el juego no está en la app (`GET /api/office/looks` sigue en la lista
+  cerrada, pero la app ya no lo pide).
 - Sin un proyecto abierto en opensoma, los pedidos van al más reciente (`listProjects()[0]`); sin ninguno, el error
   dice "abrí uno en tu PC".
 - **La identidad de la PC** (`lib/mobile-identity.cjs`): su id y su secreto, en `movil.json`, con el secreto cifrado
@@ -131,11 +131,11 @@ src/app/consumption/   consumo de IA del proyecto o de una sesión (parámetros 
                        Observabilidad en la PC, en cuatro pestañas (sus partes: components/consumption-sections.tsx)
 src/app/tools.tsx      herramientas soportadas e instaladas, con logos
 src/app/task/, chat/, architect/, link.tsx, integrations.tsx
-src/app/office.tsx     la Oficina (el equipo como personas en una oficina), apaisada y a pantalla completa: ver abajo
-src/app/building.tsx   el edificio del proyecto (una oficina por PC), también apaisado y a pantalla completa
-src/lib/use-building.ts  el proyecto en todas las PCs, listo para mostrar (lo usan Pisos y el edificio)
-src/office/           su escena (componente DOM), ventanas, chat y game/ (copiado del panel)
-src/components/task-detail.tsx  el detalle de una tarea (lo usan task/ y el pizarrón de la Oficina)
+src/app/meet/          Meet: index (lo que te necesitan y tus PCs) y [office] (la llamada con el Vos de
+                       una PC): ver abajo
+src/lib/meet.ts        la línea de Meet desde el celular: mandar, pasar a buscar y qué pasa con la charla
+src/lib/use-floors.ts  el proyecto en todas las PCs, listo para mostrar (lo usan Pisos y Meet)
+src/components/task-detail.tsx  el detalle de una tarea (lo usa task/)
 src/components/charts.tsx  gráficos hechos con Views (sin librería de SVG)
 src/lib/api.ts         pedidos al puente (siempre /celular/pedido con la ruta del panel)
 src/lib/dashboard.ts   cuentas del inicio (por herramienta, por proyecto, por día)
@@ -155,59 +155,31 @@ registra el token de avisos en todas. opensoma manda en cada aviso `datos.pc` (s
 empieza con el nombre de la PC: al tocarlo, la app pasa a esa PC (`switchPc`) antes de abrir la corrida. Vincular de
 nuevo una PC que ya estaba reemplaza su token y borra el viejo en el puente. Desvincular borra solo esa PC.
 
-**La Oficina en el celular:** el mismo juego del panel (`panel/src/lib/office/`, ver [16 · La Oficina](16-oficina.md)). El motor, el dibujo, el
-arte y la lectura de la sesión (`source.ts`) se **copian** a `src/office/game/` con `scripts/copy-office.mjs`
-(correrlo cuando cambie la Oficina del panel o su arte): la app se arma sola, sin importar de otra carpeta. La escena
-(`src/office/scene.tsx`) es un **componente DOM de Expo** (`'use dom'`): corre en su propio WebView y dibuja con el
-mismo Canvas 2D, así se ve igual que en la PC; en la web de Expo se muestra en la página. No tiene red propia: la
-pantalla le pasa `read` (lee la sesión por el puente, cada 4 s en vivo), el consumo (`/api/observability`, primera
-página) y con quién chateás; la escena le devuelve, siempre en JSON, una foto del mundo para las ventanas
-(`OfficeSnap`, en `src/office/types.ts`, a lo sumo dos veces por segundo), lo que se tocó y el retrato de cada agente
-y de Vos como PNG (`avatarsOf`: la persona, vestida como en esa oficina). Con un equipo grande usa la misma cámara del panel
-(`game/camera.ts`, con el umbral `LEGIBLE_MOVIL`: el tamaño con el que se ve un equipo de 12 en el teléfono
-apaisado): un dedo arrastra (`panBy`), dos pellizcan (`zoomAt` alrededor del punto medio), y el minimapa, «Seguir la
-acción» y los avisos al borde son HTML dentro del componente DOM, ubicados con `pad` (lo que tapan la barra y los
-bordes del teléfono). «Ver en la oficina» de la ficha manda `locate` y la escena llama a `focusOn`. La foto (`OfficeSnap.zones`) lleva las
-tareas de cada zona (`zoneTasks`): tocar el tablero de una zona (en la pared) da `{ kind: 'board', zone }` y el pizarrón se abre con solo esas. Las ventanas (pizarrón, ficha del agente,
-observabilidad, puerta, rack, la sesión y el diario) y el chat son nativas, con el estilo de
-`src/office/holo.tsx` (paneles claros, con los colores del juego, no los de `theme.ts`). La pantalla va apaisada (`orientation:
-'landscape'` en su `Stack.Screen`; el resto de la app queda vertical con `orientation: 'portrait'`, y `app.json` deja
-las dos) y los `Modal` de encima declaran `supportedOrientations` (si no, iOS gira la pantalla al abrirlos). El chat es
-el de la sesión (`/api/runs/<id>/chat`): opensoma lo deja leer, empezar, mandar y reintentar, nada más. Al entrar se
-pone en el estado de la sesión, como la del panel; sin ninguna en marcha muestra «Nueva sesión» (el formulario de la
-pestaña Nueva, `components/new-run-form.tsx`) y, frenada o esperándote, la barra y la ventana de **Cómo seguir**
-(`src/office/next-steps.tsx`: aprobar o pedir cambios, consultas con `QuestionCard`, retomar, detener y el
-diagnóstico de `?view=recovery` con indicación, saltear y otra herramienta: opensoma permite `guide`, `skip` y `role`
-desde el celular). La consola (`src/office/console.tsx`) lee los eventos de la sesión de a poco (`?since=N`, cada 4 s) y los muestra con `describe`, como la pantalla de la sesión, más las consultas entre agentes y las devoluciones.
-Tocar un agente abre su **terminal** (`src/office/terminal.tsx`): un panel de vidrio al costado, del lado contrario al
-agente (la escena manda con lo tocado dónde fue, `onHit(hit, x)`), con las últimas líneas de `Actor.term` que viajan en
-la foto (`actors[].term`, hasta 40); desde ella se abre la ficha. En la PC pueden ser tres y siguen al agente; en el
-celular, una y fija (la foto llega dos veces por segundo, no alcanza para seguirlo). Cuando la sesión termina bien, la
-foto trae `level` (`levelResult`, calculado en la escena) y aparece la **pantalla de fin de nivel**
-(`src/office/level-complete.tsx`) si la viste terminar; después, con «Resultado». Lo que se dibuja en la escena (luces de
-ambiente, panel de consumo, tubos de luz, la aspiradora, el ascensor, la cocina, la sala de reuniones) llega solo con
-`game/`, con el arte de la sala (`game/people.ts`, `game/art/atlas-clara.ts`).
+**Meet (llamar a tus PCs desde el celular):** desde el celular se llama al **Vos** de cada PC vinculada: para
+preguntarle cómo viene el trabajo y para contestarle lo que necesite cuando no estás frente a ella. Se entra desde
+**Inicio** (la tarjeta **Meet**), desde **Más** y desde **Pisos** («Meet: hablar con las oficinas»). Son dos pantallas:
 
-**El edificio del proyecto en el celular** (`src/app/building.tsx`, a pantalla completa y con el celular de costado;
-se entra desde **Inicio** y desde **Pisos**, con «Entrar al edificio»): con el proyecto en dos o más de las PCs
-vinculadas, es el edificio del juego (`src/office/building.tsx`, otro componente DOM). Tocar una oficina entra a esa
-oficina (si es de otra PC, primero pasa a mirarla). Antes iba en un recuadro dentro de Pisos: quedaba chico y, adentro
-de una pantalla que se desplaza, arrastrarlo movía la pantalla y no el edificio. Mientras su visor carga se ve la
-pantalla de carga del juego (`onReady`), no un recuadro en blanco. Su lógica,
-su dibujo y su arte también se copian del panel (`building.ts`, `building-draw.ts`, `art/building-atlas-clara.ts`). Las
-oficinas y los frentes se arman del lado nativo (`src/lib/use-building.ts`, lo mismo que usa Pisos) con el resumen de
-cada PC, por el puente, y el tablero del proyecto, y cruzan en JSON; de vuelta llega lo que se tocó. No pide nada nuevo a la PC: no hubo que
-sumar rutas a la lista cerrada. Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
+- `src/app/meet/index.tsx`: arriba, **Te necesitan** (las consultas de tus agentes que siguen sin responder, que llevan
+  a la pestaña Consultas, y lo que otra oficina te pidió por el tablero, que lleva a Pisos); abajo, **Tus PCs**, cada
+  una con su color y si está conectada. Tocar una la llama.
+- `src/app/meet/[office].tsx`: la llamada. Al abrirse llama a esa PC («Llamando…»); cuando atienden se escribe en
+  globos de chat, con preguntas de un toque («¿Cómo vienen?», «¿En qué está cada tarea?», «¿Hay algo frenado?») y el
+  micrófono para **dictar**. **Cortar** (o salir de la pantalla) termina la llamada; si no atendieron o se cortó,
+  **Llamar de nuevo**.
 
-**Lo que la Oficina del celular tiene igual que la del panel** (además del juego, que es el mismo código): el **mazo de
-cartas** de cada agente en su ficha y los **logros** al terminar (`src/office/cards.tsx`; las cartas las pide cada 15 s a
-`GET /api/runs/<id>/cards` y los logros salen de la foto del mundo, `OfficeSnap.achievements`), y el **chat como parte
-del juego** (`src/office/chat.tsx`): mientras el agente responde se ve lo que va haciendo y cuánto lleva (la actividad
-posterior a tu mensaje, con `tidyActivity`), hay **pedidos rápidos** arriba de donde escribís, y la pantalla le pasa a la
-escena (`chatSay`) lo que va haciendo y lo que respondió, para que su agente lo diga (`chatDoing`, `setChatting(…,
-answer)`). Con el chat minimizado, la respuesta aparece en un globo **sobre su pastilla** con «Ver completo» (en el
-panel el globo va sobre el agente: en el celular la escena es un componente aparte y la pastilla es nativa). Los puestos
-(el escritorio con sus monitores, la videollamada entre agentes) y todo el arte vienen con el juego copiado.
+El celular usa **la misma línea directa que las PCs** (abajo, y entera en [19 · Meet](19-meet-llamadas.md)): manda con
+`POST /api/meet` y, como no tiene una conexión abierta por la que la PC le pueda escribir, **pasa a buscar** lo que la
+PC le dejó dicho con `GET /api/meet`, cada 1,5 s mientras la llamada está abierta. `src/lib/meet.ts` tiene `sendMeet`,
+`takeMeet` y `meetApply` (función pura: qué pasa con la charla con lo que llegó). Como quien llama es la persona, que
+no está frente a la PC, **atiende el Vos de esa oficina en el momento** y contesta con lo que la oficina sabe (el
+tablero, sus sesiones, sus tareas y los archivos del proyecto); si esa oficina tiene apagado el contestar sola, suena
+en la PC como cualquier llamada. La charla no se guarda: dura lo que dura la llamada.
+
+Hoy el celular escribe y dicta; no graba ni reproduce mensajes de voz (si le llega uno, avisa que se escucha en la PC).
+`src/lib/use-floors.ts` sigue dando el proyecto en todas las PCs (lo usan Pisos y Meet).
+
+**El juego no está en el celular:** la Oficina y el edificio se sacaron de la app (con su copia del juego del panel);
+el juego está solo en el panel, o sea en la PC ([16 · La Oficina](16-oficina.md)).
 
 **Armar el APK (EAS):** EAS sube el repo desde la raíz de git y solo lee el `.easignore` de la raíz: ese archivo
 deja pasar solo `mobile/app` (sin `node_modules`, `.expo`, `android`, `ios`) e incluye `google-services.json` (~1 MB
@@ -218,3 +190,34 @@ Guías: [`docs/es/celular/desarrollo-local.md`](../celular/desarrollo-local.md),
 [`docs/es/celular/puente-opensoma.md`](../celular/puente-opensoma.md),
 [`docs/es/celular/notificaciones.md`](../celular/notificaciones.md),
 [`docs/es/guia/08-celular-puente.md`](../guia/08-celular-puente.md), [`docs/es/guia/09-celular-app.md`](../guia/09-celular-app.md).
+
+## Meet: la línea directa entre dos PCs
+
+> Todo Meet, con dibujos, mensajes, tiempos y el Vos que contesta solo: [19 · Meet: las llamadas entre
+> oficinas](19-meet-llamadas.md). Acá va el resumen.
+
+Una videollamada entre dos oficinas (llamar, atender, mensajes de texto y de voz, cortar) **no pasa por el
+repositorio**: viaja por la conexión en vivo que cada PC ya tiene con el puente (un WebSocket), como un pedido más de
+otra PC, cifrado de punta a punta. Llega en el momento.
+
+- **Qué se manda** (`MeetWire`, en `panel/src/lib/meet/state.ts`): `ring` te llama · `accept` atendió · `busy` no puede
+  atender · `end` cortó · `say` un mensaje · `voice` un mensaje de voz (Opus en base64, hasta ~90 s) · `auto` su Vos
+  contestó solo · `file` un pedazo de un archivo (documentos, hasta 4 MB, solo entre PCs) · `typing`, `recording`,
+  `idle` avisos de que escribe, graba o dejó. Siempre con la llamada a la que pertenece (`llamada`).
+- **Lista cerrada** (`meetProblem` en `desktop/lib/mobile.cjs`): `POST /api/meet` está en `allowedRemote()` (alcanza con
+  el permiso de mirar) y solo deja pasar esos tipos, un texto corto o un audio chico de formato conocido, el proyecto y
+  el aspecto del Vos de quien llama. Nada más (ni rutas, ni archivos, ni HTML). Lo revisa quien manda y quien recibe.
+  El **celular** usa la misma línea con su PC: `POST /api/meet` y `GET /api/meet` están en `allowed()`; con el `GET`
+  pasa a buscar lo que la PC le dejó dicho (`meetOutbox`, `meetToPhone`), porque la PC no le puede escribir. Otra PC
+  no puede pedir ese `GET`.
+- **A dónde llega**: la PC que recibe **no** se lo pasa al panel ni toca el proyecto; se lo entrega a la pantalla
+  (`onMeet` → `studio:meet` → `window.studio.meet.alRecibir`). Si no tiene el proyecto abierto, contesta 503 y quien
+  llama ve que no se pudo.
+- **Quién es quién**: el puente dice el **nombre** de la PC que manda (no el mensaje); con ese nombre la PC que recibe
+  sabe a cuál contestarle (su lista de pisos).
+- **En el panel**: `lib/meet/line.ts` (mandar y recibir), `lib/meet/state.ts` (qué pasa con la llamada, puro y con sus
+  pruebas), `lib/meet/use-meet.ts` (lo une con el juego) y `components/meet/MeetProvider.tsx`, que va arriba de todas
+  las pantallas: la llamada suena estés donde estés en la app.
+
+Para audio y video en vivo (hablar con cámara) hace falta WebRTC, que usaría esta misma línea para ponerse de acuerdo
+entre las dos PCs. Hoy la llamada es texto y mensajes de voz.

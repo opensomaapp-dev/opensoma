@@ -8,6 +8,7 @@ import { createEngine } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
 import { editTask } from "../src/board/store.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 // Lo que pasó en una corrida real: dos devs a la vez tocan el mismo archivo (conflicto al integrar)
 // y una tarea depende de otra que se traba.
@@ -29,7 +30,9 @@ roles:
     access: write
 flow:
   - tech-lead -> dev
+# (sin persona: así se prueba lo que pasa cuando algo se traba; por defecto, la sesión le pregunta a la persona)
 limits:
+  ask_person: false
   max_parallel: 2
 ${extra}`;
 
@@ -69,6 +72,7 @@ test("conflicto al integrar: vuelve al dev, lo resuelve y la tarea se integra", 
         const b = createBoard(root);
         b.createTask({ title: "Auditar altas", description: "x", labels: [`run:${runId}`, "role:dev"] });
         b.createTask({ title: "Auditar bajas", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId === "dev") {
         const file = join(step.cwd, "AuditService.java");
         if (step.prompt.includes("conflictos marcados")) {
@@ -114,6 +118,7 @@ test("conflicto solo de juntar las dos versiones de un documento: el dev lo resu
         const b = createBoard(root);
         b.createTask({ title: "Sección altas", description: "x", labels: [`run:${runId}`, "role:dev"] });
         b.createTask({ title: "Sección bajas", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId === "dev") {
         const file = join(step.cwd, "NOTAS.md");
         if (step.prompt.includes("conflictos marcados")) {
@@ -148,6 +153,7 @@ test("tarea trabada: la corrida frena antes del cierre, y al retomar termina tod
     let fixed = false;
     const closed = [];
     const fakeRunStep = async (step) => {
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 };
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       const taskId = step.prompt.match(/## Tu tarea: (TASK-\d+)/)?.[1];
       let text = "RESULTADO: ok";
@@ -155,6 +161,7 @@ test("tarea trabada: la corrida frena antes del cierre, y al retomar termina tod
         const b = createBoard(root);
         const t1 = b.createTask({ title: "UserService", description: "x", labels: [`run:${runId}`, "role:dev"] });
         b.createTask({ title: "UserController", description: "x", labels: [`run:${runId}`, "role:dev"], dependsOn: [t1] });
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId === "dev") {
         if (taskId === "TASK-1" && !fixed) text = "Falta una definición.\nRESULTADO: bloqueado";
         else writeFileSync(join(step.cwd, `${taskId}.txt`), "ok\n");
@@ -190,11 +197,13 @@ test("una corrida vieja que terminó 'done' con tareas pendientes se puede retom
     let block = true;
     const closed = [];
     const fakeRunStep = async (step) => {
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 };
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       const taskId = step.prompt.match(/## Tu tarea: (TASK-\d+)/)?.[1];
       let text = "RESULTADO: ok";
       if (step.roleId === "tech-lead") {
         createBoard(root).createTask({ title: "A", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId === "dev") {
         if (block) text = "RESULTADO: bloqueado";
         else writeFileSync(join(step.cwd, `${taskId}.txt`), "ok\n");

@@ -73,6 +73,13 @@ the role's skills (team.yaml)
 
 `area:` (backend, frontend…) keeps a role from receiving skills from packs of another specialty.
 
+**On screen there is no base agent and no inheritance.** The above is what the engine understands (and what the
+packs' teams bring). When a team is opened in **Equipos** (Teams), the panel copies its base agent's instructions
+into each role and checks what the pack assigns, and on save it writes everything into the role (`prompt`, `skills`,
+`rules`, `templates`), without `base:` and with `inherit: false`: each agent uses exactly what is checked (see
+[03](03-teams-and-team-yaml.md)). That is why a new skill from an updated pack does not reach an already saved agent
+by itself: the person checks it.
+
 ## The framework pack: `engine/pack/`
 
 The only thing that travels inside opensoma: `PACK.json` (`framework` profile), `.opensoma/` (the library's common
@@ -127,10 +134,17 @@ contract (`packs-fs.ts`):
 7. Adds to `project.yaml` the sections the pack asks to complete (`addPackProjectSections`) and warns about what is
    missing (`projectIdentityProblem`).
 
-The panel (Proyecto → Packs, Project → Packs) keeps a copy of each imported pack in the project's
-**`.opensoma/packs/<name>/`** (`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` changes it), with the rest of opensoma's data:
-there skills, rules, agents and teams are seen and edited, and exported to `.zip` (`zipPackDirectory`, always with
-`.opensoma/` inside). Code in `panel/src/lib/fs/packs-fs.ts` and `app/api/packs/`.
+The panel keeps a copy of each imported pack in the project's
+**`.opensoma/packs/<name>/`** (`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` changes it), with the rest of opensoma's data,
+so it can be exported to `.zip` (`zipPackDirectory`, always with `.opensoma/` inside). Code in
+`panel/src/lib/fs/packs-fs.ts` and `app/api/packs/`.
+
+**For the person there are no «packs»:** they have no screen of their own. A **team** is imported (**Equipos →
+Importar equipo**, Teams → Import team: internally it is `importPack`, and the teams it brings get installed by
+themselves) and what it knows —skills, rules and templates— is seen and edited in the blocks of **Equipos**
+(`TeamKnowledge`, `/api/team/library`). When a skill or a rule that came from a pack is changed there,
+`saveLibraryItem` also updates this copy, so what gets exported is up to date. New ones are created in the common
+part of the library (`.opensoma/library/skills|rules`).
 
 > **Old projects:** that copy went in `packs/` at the project's root. `migratePanelPacks` moves it on its own to
 > `.opensoma/packs/` (and puts the content in `.opensoma/`): the project preparation, a pack's installation, the team's

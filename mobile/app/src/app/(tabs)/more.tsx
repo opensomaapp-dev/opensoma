@@ -123,7 +123,6 @@ export default function Mas() {
       <Appear index={2}>
         <View style={{ flexDirection: 'row', gap: Space.md }}>
           <Shortcut icon="sparkles" title="Armar equipo con IA" colors={G.aurora} onPress={() => router.push('/architect')} />
-          <Shortcut icon="chatbubbles" title="Chatear con un agente" colors={G.sunset} onPress={() => router.push('/chat/new')} />
         </View>
       </Appear>
       <Appear index={2}>
@@ -134,8 +133,8 @@ export default function Mas() {
       </Appear>
       <Appear index={2}>
         <View style={{ flexDirection: 'row', gap: Space.md }}>
-          {/* Tu equipo trabajando como robots: el celular se pone de costado */}
-          <Shortcut icon="business" title="Oficina" colors={[C.cyan, C.brand]} onPress={() => router.push('/office')} />
+          {/* Hablar con el Vos de cada oficina: cómo viene y lo que necesita */}
+          <Shortcut icon="videocam" title="Meet" colors={[C.cyan, C.brand]} onPress={() => router.push('/meet')} />
           {/* El proyecto en todas tus PCs, como un edificio, con el tablero que comparten */}
           <Shortcut icon="layers" title="Pisos" colors={G.attention} onPress={() => router.push('/floors')} />
         </View>

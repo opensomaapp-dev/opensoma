@@ -24,6 +24,9 @@ roles:
     produces: [code]
 flow:
   - coordinadora -> redactora
+# (sin persona: así se prueba lo que pasa cuando algo se traba; por defecto, la sesión le pregunta a la persona)
+limits:
+  ask_person: false
 `;
 
 function setup() {
@@ -54,6 +57,8 @@ test("un rol de planificación se bloquea: el diagnóstico lo dice, la persona l
     const prompts = [];
     const runStep = async (step) => {
       prompts.push(step.prompt);
+      // Quien coordina decide sobre un trabado: sin decisión, sigue como antes (sin persona, se frena)
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return ok();
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       if (step.roleId === "coordinadora" && !/el cliente es ACME/.test(step.prompt)) return ok("No sé para qué cliente es el escrito.\nRESULTADO: bloqueado");
       if (step.roleId === "coordinadora") {
@@ -87,6 +92,8 @@ test("una tarea queda bloqueada: se puede saltear y la sesión llega a la entreg
   const { root, cleanup } = setup();
   try {
     const runStep = async (step) => {
+      // Quien coordina decide sobre un trabado: sin decisión, sigue como antes (sin persona, se frena)
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return ok();
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       if (step.roleId === "coordinadora") {
         const b = createBoard(root);
@@ -94,7 +101,7 @@ test("una tarea queda bloqueada: se puede saltear y la sesión llega a la entreg
         b.createTask({ title: "Escrito B", description: "x", labels: [`run:${runId}`, "role:redactora"] });
         return ok();
       }
-      if (/Escrito B/.test(step.prompt)) return ok("Falta el poder firmado.\nRESULTADO: bloqueado");
+      if (/Escrito B/.test(step.prompt.split("## Las otras tareas")[0])) return ok("Falta el poder firmado.\nRESULTADO: bloqueado");
       writeFileSync(join(step.cwd, "a.md"), "A\n");
       return ok();
     };
@@ -125,6 +132,8 @@ test("indicación a una tarea bloqueada: le llega a quien la trabaja", { timeout
     const prompts = [];
     const runStep = async (step) => {
       prompts.push(step.prompt);
+      // Quien coordina decide sobre un trabado: sin decisión, sigue como antes (sin persona, se frena)
+      if (/^# Sesión \S+ — \S+ se trabó/m.test(step.prompt)) return ok();
       const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
       if (step.roleId === "coordinadora") {
         createBoard(root).createTask({ title: "Escrito", description: "x", labels: [`run:${runId}`, "role:redactora"] });

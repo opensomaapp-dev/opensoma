@@ -77,9 +77,9 @@ Choose **one** of these three ways.
 
 The **qa v1.1** and **front v2.1** packs already have Playwright in the roles that use it:
 
-1. **Proyecto → Packs → Importar pack** (Project → Packs → Import pack) → `qa-v1.1.zip` and/or `front-v2.1.zip`.
-2. **Equipos** (Teams) → in **Equipos de tus packs** (Teams from your packs), **Instalar** (Install) on `qa-integral`
-   and/or `front-web`.
+1. **Equipos → Importar equipo** (Teams → Import team) → `qa-v1.1.zip` and/or `front-v2.1.zip`.
+2. They get installed by themselves: you see them in **Equipos → Equipos instalados** (Teams → Installed teams:
+   `qa-integral` and/or `front-web`).
 
 Done: there is no need to connect it in Integrations.
 

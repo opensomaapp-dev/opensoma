@@ -38,8 +38,13 @@ import {
   failingTests,
   verifySummary,
   finalFixPrompt,
+  baseConflictPrompt,
   RESULT_OK,
   RESULT_QUESTION,
+  RESULT_WAIT,
+  parseTriage,
+  parseWait,
+  triagePrompt,
   answerPrompt,
   closePrompt,
   publishPrompt,
@@ -64,7 +69,7 @@ import {
  * 3. Cierre — DevOps, documentación… trabajan sobre todo lo integrado.
  * 4. Entrega — verificación final + informe ENTREGA.md.
  *
- * Cualquier rol puede consultar a los roles de planificación (`RESULTADO: pregunta` + `PARA: <rol>`):
+ * Cualquier rol puede consultar a cualquier otro del equipo (`RESULTADO: pregunta` + `PARA: <rol>`):
  * el orquestador le lleva la pregunta, trae la respuesta y el rol sigue. Con `PARA: persona` le pregunta a la persona:
  * esa parte de la corrida espera su respuesta (panel, celular o CLI) y el resto del equipo sigue trabajando.
  * Aprobaciones (gates): la corrida se frena hasta `approve` / `reject`.
@@ -78,6 +83,8 @@ import {
  */
 const STEP_MINUTES = { task: 30, other: 15 };
 const MAX_QUESTIONS_PER_STEP = 3;
+// Cuántas veces decide quien coordina por el mismo trabado (agente y tarea) antes de pasárselo a la persona
+const MAX_TRIAGES = 3;
 
 export function runsDir(projectRoot) {
   return join(projectRoot, ".opensoma", "runs");
@@ -163,7 +170,7 @@ function parallelWorkRoot(projectRoot, runId) {
   return join(process.env.OPENSOMA_WORK_DIR || join(homedir(), ".opensoma", "work"), `${basename(projectRoot)}-${hash}`, runId);
 }
 
-/** Cuántos agentes pueden trabajar a la vez en tareas: réplicas de cada dev, con el tope del equipo. */
+/** Cuántos agentes pueden trabajar a la vez en tareas: réplicas de cada uno de «Por cada tarea», con el tope del equipo. */
 function parallelism(team, plan) {
   const replicas = plan.taskRoles.reduce((n, id) => n + (plan.byId.get(id).replicas ?? 1), 0);
   return Math.max(1, Math.min(team.limits.maxParallel, replicas));
@@ -189,32 +196,35 @@ function topo(ids, flow) {
 /**
  * Estructura del equipo para el orquestador: qué roles planifican, cuáles trabajan por tarea
  * y cuáles cierran. `stage` explícito manda; si no, se deduce del flujo.
+ *
+ * Todo agente que no es de planificación trabaja con las tareas que le asignó la planificación en el tablero
+ * (`role:<id>`): la etapa dice cuándo. Los de «Por cada tarea» (`taskRoles`) hacen las suyas y, si el recorrido lo
+ * dice (`a -> b` sin condición), le pasan cada tarea terminada al siguiente (revisar, probar…): esos son los
+ * `chained`, que además trabajan sobre lo que les pasan. Los de Cierre y Entrega hacen las suyas al final.
  */
 export function planTeam(team) {
   const byId = new Map(team.roles.map((r) => [r.id, r]));
   const stageOf = (id) => byId.get(id)?.stage ?? null;
-  // Quienes reciben tareas del tablero: uno o varios devs (por ejemplo backend y frontend, o uno por servicio)
-  let taskRoles = team.roles.filter((r) => !["plan", "close", "publish"].includes(r.stage) && r.consumes.includes("tasks")).map((r) => r.id);
-  if (!taskRoles.length) {
-    const first = team.roles.find((r) => r.stage === "task")?.id;
-    taskRoles = first ? [first] : [];
-  }
-  const taskRole = taskRoles[0] ?? null;
-
-  // Por tarea: alcanzables desde los devs (sin cruzar a roles de planificación o cierre) + los marcados "task"
+  const LATE = ["plan", "close", "publish"];
+  // Por tarea: los de esa etapa y los que se alcanzan desde ellos por el recorrido (sin cruzar a planificación o
+  // cierre). Un equipo viejo sin etapas escritas arranca de los que consumen "tasks"
+  const seeds = team.roles.filter((r) => r.stage === "task" || (!r.stage && r.consumes.includes("tasks"))).map((r) => r.id);
   const reached = new Set();
-  if (taskRole) {
-    const stack = [...taskRoles];
-    while (stack.length) {
-      const id = stack.pop();
-      if (reached.has(id) || ["plan", "close", "publish"].includes(stageOf(id))) continue;
-      reached.add(id);
-      for (const e of team.flow) if (e.from === id) stack.push(e.to);
-    }
-    for (const r of team.roles) if (r.stage === "task") reached.add(r.id);
+  const stack = [...seeds];
+  while (stack.length) {
+    const id = stack.pop();
+    if (reached.has(id) || LATE.includes(stageOf(id))) continue;
+    reached.add(id);
+    for (const e of team.flow) if (e.from === id) stack.push(e.to);
   }
-  // Los que reciben las tareas van primero; el resto (tester, reviewer…) en orden de flujo
-  const pipeline = new Set(taskRole ? [...taskRoles, ...topo([...reached].filter((id) => !taskRoles.includes(id)), team.flow)] : []);
+  // Los que reciben el trabajo de otro de su etapa cuando termina (el recorrido sin condición)
+  const chained = new Set([...reached].filter((id) => team.flow.some((e) => !e.when && e.to === id && e.from !== id && reached.has(e.from))));
+  // Primero los que arrancan las tareas, después los del recorrido, cada grupo en orden de flujo
+  // (empate: el orden del YAML)
+  const ordered = topo(team.roles.map((r) => r.id).filter((id) => reached.has(id)), team.flow);
+  const taskRoles = [...ordered.filter((id) => !chained.has(id)), ...ordered.filter((id) => chained.has(id))];
+  const taskRole = taskRoles[0] ?? null;
+  const pipeline = new Set(taskRoles);
 
   const close = topo(team.roles.filter((r) => r.stage === "close").map((r) => r.id), team.flow);
   // Entrega: al final, con todo terminado y verificado (publicar, enviar…)
@@ -226,22 +236,36 @@ export function planTeam(team) {
   const taskProducer = runLevel.find((id) => byId.get(id).produces.includes("tasks")) ?? null;
 
   /**
-   * A quién puede consultar un rol. `consult:` del rol manda; si no, a los de planificación (los anteriores,
-   * si él mismo planifica) y, si trabaja por tarea, a sus compañeros de etapa (dev ↔ tester ↔ reviewer, back ↔ front).
+   * A quién puede consultar un rol: a cualquier otro del equipo (los agentes se arreglan entre ellos; no se configura).
+   * Quien responde lo hace en solo lectura, viendo lo que lleva hecho, así que no hay riesgo en preguntarle a cualquiera.
+   * (`consult:` de un team.yaml de antes ya no se usa.)
    */
-  const askable = (id) => {
-    const own = byId.get(id)?.consult;
-    if (own) return own.filter((x) => x !== id && byId.has(x));
-    const i = runLevel.indexOf(id);
-    if (i !== -1) return runLevel.slice(0, i);
-    const peers = pipeline.has(id) ? [...pipeline].filter((x) => x !== id) : [];
-    return [...runLevel, ...peers];
-  };
-  return { byId, taskRole, taskRoles, pipeline, runLevel, close, publish, taskProducer, askable };
+  const askable = (id) => team.roles.map((r) => r.id).filter((x) => x !== id);
+  // A quiénes les asigna tareas la planificación: todos los que no planifican
+  const assignable = [...taskRoles, ...close, ...publish];
+  return { byId, taskRole, taskRoles, chained, pipeline, runLevel, close, publish, taskProducer, askable, assignable };
+}
+
+/** Lo que se le dice a quien planifica cuando hay agentes sin tareas: las piden. */
+function missingTasksText(state, plan, missing) {
+  const where = (id) => (plan.close.includes(id) ? "Cierre" : plan.publish.includes(id) ? "Entrega" : "Por cada tarea");
+  return (
+    "Estos agentes no tienen tareas asignadas en el tablero y te las piden: cada agente que no planifica trabaja con las " +
+    "tareas que le dejás vos.\n\n" +
+    missing.map((id) => `- \`role:${id}\` (${where(id)})${plan.byId.get(id)?.description ? ` — ${plan.byId.get(id).description}` : ""}`).join("\n") +
+    `\n\nCreales las suyas con \`task_create\` (etiquetas \`run:${state.id}\` y \`role:<agente>\`), según lo que hace cada uno y lo ` +
+    "que pide la orden; las de Cierre y Entrega, que dependan de las demás. Si a alguno de verdad no le toca nada en esta " +
+    "orden, decilo en tu respuesta (con el porqué) y no le inventes trabajo."
+  );
 }
 
 /** Devolución al desarrollador de la tarea: siempre posible para los roles que la trabajan después de él. */
 const RETURN_TO_OWNER = "changes_requested";
+/**
+ * Cuántas veces un rol de planificación le puede devolver el trabajo a uno anterior (el revisor del backlog al que lo
+ * escribió) antes de frenar la sesión para que lo mire una persona: si no se ponen de acuerdo, dar vueltas gasta.
+ */
+const MAX_PLAN_RETURNS = 3;
 
 /**
  * Resultados posibles de un rol = condiciones de sus caminos salientes. Además, los roles que trabajan una tarea
@@ -310,7 +334,8 @@ function usedMcp(logFile, server) {
 function outcomesFor(team, roleId) {
   const out = new Set(team.flow.filter((e) => e.from === roleId && e.when).map((e) => e.when));
   const plan = planTeam(team);
-  if (plan.pipeline.has(roleId) && !plan.taskRoles.includes(roleId)) out.add(RETURN_TO_OWNER);
+  // Quien recibe el trabajo de otro en el recorrido siempre se lo puede devolver a quien hizo la tarea
+  if (plan.chained.has(roleId)) out.add(RETURN_TO_OWNER);
   return [...out];
 }
 
@@ -336,6 +361,221 @@ export function createEngine(projectRootIn, deps = {}) {
   /** Proveedor de la corrida (las corridas de antes de los proveedores son git). */
   const W = (state) => (workspaces[state.versioning ?? "git"] ??= createWorkspace(projectRoot, state.versioning ?? "git"));
 
+
+  // ── La ayuda entre oficinas (docs/es/arquitectura/21-ayuda-entre-oficinas.md) ─────────────────────────────────
+  // `deps.help` lo pone el ejecutor (run/help.mjs): habla con el tablero del proyecto y con el remoto. Sin eso (las
+  // pruebas, una sola PC) la sesión trabaja como siempre.
+  const help = deps.help ?? null;
+  const HELP_EVERY_MS = deps.helpEveryMs ?? 60_000;
+  const helpChecked = new Map();
+  const HELP_ALIVE_EVERY_MS = deps.helpAliveMs ?? 5 * 60_000;
+  /** Las sesiones que están esperando una respuesta de la persona (cuántas consultas abiertas). */
+  const askingPerson = new Map();
+
+  /**
+   * Una sesión que ayuda a otra oficina avisa cada tanto que sigue trabajando, así la dueña no la recupera. Mientras
+   * espera a la persona no avisa: en esta PC puede no haber nadie, y la dueña, si ya no tiene otra cosa, la hace ella.
+   * @returns {() => void}  para dejar de avisar
+   */
+  function helpHeartbeat(state) {
+    if (!state.help || !help?.alive) return () => {};
+    const beat = () => {
+      if (state.status !== "running" || (askingPerson.get(state.id) ?? 0) > 0) return;
+      Promise.resolve()
+        .then(() => help.alive(state))
+        .catch((err) => log(`! ayuda: no se pudo avisar que sigue: ${firstLine(err.message)}`));
+    };
+    beat();
+    const timer = setInterval(beat, HELP_ALIVE_EVERY_MS);
+    timer.unref?.();
+    return () => clearInterval(timer);
+  }
+
+  /** ¿Se puede prestar esta tarea? Una común (sin integrar ramas ni rutas de un pedido), sin empezar y que ninguna otra espere. */
+  function lendable(state, t) {
+    if (t.status !== "pending" || !t.boardReady || t.integrate || t.dispatch || t.route || t.startAt || t.noLend || t.helped) return false;
+    if (Object.keys(t.attempts ?? {}).length || t.startSha) return false;
+    // Las que otras esperan las hace la dueña: prestarlas demoraría todo lo que viene atrás
+    return !Object.values(state.tasks).some((o) => o.waitingFor?.includes(t.id));
+  }
+
+  /**
+   * Una vuelta de la ayuda: junta lo que volvió de otra PC, recupera lo que nadie tomó si la sesión tiene lugar, y
+   * presta lo que no va a poder empezar ahora si hay una oficina libre. Cada `HELP_EVERY_MS` (va contra la red).
+   * @param {object[]} waiting  las tareas listas que esta vuelta no empezó (no hay lugar)
+   * @param {number} free  cuántas tareas más podría empezar ahora
+   * @returns {Promise<boolean>}  si alguna tarea volvió para hacerse acá
+   */
+  async function helpRound(state, plan, team, { waiting, free, force = false }) {
+    if (!help || !state.projectTask?.id || state.help) return false;
+    const lent = Object.values(state.tasks).filter((t) => t.lent && !t.helped);
+    const last = helpChecked.get(state.id) ?? 0;
+    if (!force && Date.now() - last < HELP_EVERY_MS) return false;
+    let changed = false;
+    helpChecked.set(state.id, Date.now());
+    // 1. Lo que volvió
+    let news = [];
+    try {
+      news = lent.length ? await help.poll(state, lent.map((t) => t.lent.id)) : [];
+    } catch (err) {
+      log(`! ayuda: no se pudo leer el tablero del proyecto: ${firstLine(err.message)}`);
+    }
+    for (const r of news) {
+      const task = lent.find((t) => t.lent.id === r.id);
+      if (!task) continue;
+      if (r.status === "doing") task.lent.stale = Boolean(r.stale);
+      if (r.status === "doing" && !task.lent.floor) {
+        task.lent.floor = r.floor ?? null;
+        emit(state, { type: "help_taken", task: task.id, help: r.id, floor: r.floor ?? null });
+        note(task.id, `La tomó ${r.floor ?? "otra oficina"} (${r.id}).`);
+      } else if (r.status === "done" && r.ref) {
+        // Vuelve como una tarea que integra la rama de quien ayudó: el dueño la junta y la revisa su equipo
+        task.helped = { id: r.id, floor: r.floor ?? null, ref: r.ref, note: r.note ?? null };
+        task.integrate = r.ref;
+        task.integrated = false;
+        task.status = "pending";
+        changed = true;
+        emit(state, { type: "help_back", task: task.id, help: r.id, floor: r.floor ?? null, ref: r.ref });
+        note(task.id, `${r.floor ?? "Otra oficina"} la terminó (${r.id}): se junta ${r.ref} y la revisa el equipo.`);
+      } else if (r.status === "failed" || r.status === "cancelled") {
+        // No pudo (o se recuperó): la hace esta sesión, y no se vuelve a prestar
+        delete task.lent;
+        task.noLend = true;
+        task.status = "pending";
+        changed = true;
+        emit(state, { type: "help_returned", task: task.id, help: r.id, floor: r.floor ?? null, reason: r.note ?? null });
+        note(task.id, `${r.floor ?? "La otra oficina"} no pudo terminarla (${r.id}): la hace esta sesión.${r.note ? ` ${r.note}` : ""}`);
+      }
+    }
+    // Lo que ya se juntó y pasó la revisión: queda anotado en el tablero del proyecto
+    for (const t of Object.values(state.tasks)) {
+      if (t.helped && t.status === "done" && !t.helped.merged) {
+        try {
+          await help.merged(state, t.helped.id);
+          t.helped.merged = true;
+        } catch {
+          /* informativo: se reintenta en la vuelta que sigue */
+        }
+      }
+    }
+    // 2. Con lugar y nada para empezar: lo prestado que nadie tomó lo hace esta sesión (nunca espera a una ayuda
+    // que nadie tomó). Y lo que tomó otra PC que dejó de dar señales (se cerró opensoma, su sesión espera a alguien
+    // que no está), también: nunca espera para siempre a una ayuda que no avanza.
+    if (free > 0 && !waiting.length) {
+      for (const t of Object.values(state.tasks).filter((x) => x.lent && (!x.lent.floor || x.lent.stale) && !x.helped && x.status === "running")) {
+        const stale = Boolean(t.lent.floor);
+        let got = false;
+        try {
+          got = await help.cancel(state, t.lent.id, { stale });
+        } catch {
+          got = false;
+        }
+        if (!got) continue;
+        const reason = stale ? `${t.lent.floor} no daba señales y esta sesión tiene lugar` : "nadie la tomó y esta sesión tiene lugar";
+        emit(state, { type: "help_returned", task: t.id, help: t.lent.id, floor: stale ? t.lent.floor : null, reason });
+        if (stale) note(t.id, `${t.lent.floor} la había tomado (${t.lent.id}) pero no daba señales: la hace esta sesión.`);
+        delete t.lent;
+        t.noLend = true;
+        t.status = "pending";
+        changed = true;
+      }
+    }
+    // 3. Prestar lo que no va a poder empezar ahora, si hay oficinas libres
+    const candidates = waiting.filter((t) => lendable(state, t));
+    if (candidates.length) {
+      let lentNow = [];
+      try {
+        lentNow = await help.lend(
+          state,
+          candidates.map((t) => ({ id: t.id, title: t.title, role: t.role ?? plan.taskRole, text: safeView(t.id) })),
+        );
+      } catch (err) {
+        log(`! ayuda: no se pudo prestar: ${firstLine(err.message)}`);
+      }
+      for (const l of lentNow) {
+        const task = state.tasks[l.task];
+        if (!task || task.status !== "pending") continue;
+        task.status = "running";
+        task.lent = { id: l.id, floor: null, at: new Date().toISOString() };
+        emit(state, { type: "help_lent", task: task.id, help: l.id, title: task.title });
+        note(task.id, `Prestada a otra oficina (${l.id}): la hace la PC que la tome; esta sesión sigue con las demás.`);
+        log(`🤝 ${task.id} prestada a otra oficina (${l.id})`);
+      }
+    }
+    save(state);
+    return changed;
+  }
+  /** ¿Quedan tareas prestadas que todavía no volvieron? */
+  const helpPending = (state) => Object.values(state.tasks).some((t) => t.lent && !t.helped && t.status === "running");
+
+  /**
+   * Antes de entregar por git (publicar la rama, abrir el pull request): trae lo último de la rama principal del
+   * remoto y lo junta en la rama de la sesión. Mientras esta trabajaba, otras sesiones (u otras PCs del proyecto)
+   * entregaron cosas que tocan los mismos archivos; sin esto el pull request llegaba con conflictos para la persona.
+   * Si quedan conflictos los resuelve un dev, y la verificación final se vuelve a correr con todo junto.
+   * @returns {Promise<object|null>}  el estado si la sesión se frenó; null si sigue la entrega
+   */
+  async function syncWithBase(state, team, plan) {
+    if (state.help || itemDelivery(state) || !state.integrationDir || (state.publishIndex ?? 0) > 0 || gitDeliveryMissing(state)) return null;
+    if (!plan.publish.some((id) => plan.byId.has(id) && needsGit(plan.byId.get(id)))) return null;
+    const ws = W(state);
+    const dir = state.integrationDir;
+    let fresh = null;
+    try {
+      fresh = ws.freshBase?.() ?? null;
+    } catch {
+      fresh = null;
+    }
+    // Sin remoto, sin red o ya al día: se entrega como está
+    if (!fresh?.ref || !ws.contains || ws.contains(dir, fresh.ref)) return null;
+    const message = `Merge ${fresh.ref} antes de entregar`;
+    const sync = ws.mergeForResolution(dir, fresh.ref, message, { regenerable: state.regenerated ?? [] });
+    if (!sync.ok && !sync.conflicts?.length) {
+      log(`! no se pudo juntar ${fresh.ref} antes de entregar: ${firstLine(sync.detail ?? "")}`);
+      return null;
+    }
+    let files = sync.ok ? [] : sync.conflicts;
+    emit(state, { type: "base_synced", ref: fresh.ref, conflicts: files });
+    log(`· antes de entregar se juntó lo último de ${fresh.ref}${files.length ? `: conflictos en ${files.join(", ")}` : ""}`);
+    if (files.length) {
+      const fixer = plan.taskRole ? plan.byId.get(plan.taskRole) : null;
+      if (!fixer) {
+        // Sin un dev que los resuelva, se deja como estaba: el pull request mostrará los conflictos
+        runGit(dir, ["merge", "--abort"], { allowFail: true });
+        log(`! sin un rol que resuelva los conflictos con ${fresh.ref}: se entrega sin juntarlo`);
+        return null;
+      }
+      const marked = (f) => {
+        try {
+          return /^(<{7}|>{7})( |$)/m.test(readFileSync(join(dir, f), "utf8"));
+        } catch {
+          return false; // lo borró al resolver
+        }
+      };
+      for (let attempt = 1; ; attempt++) {
+        emit(state, { type: "handoff", task: null, from: `lo último de ${fresh.ref}`, to: fixer.id, when: "conflictos", attempt, text: files.join(", ") });
+        const res = await roleTurn(state, team, plan, {
+          role: fixer,
+          cwd: dir,
+          label: `entrega-base-${fixer.id}`,
+          feedback: [],
+          buildPrompt: (feedback, askable) => baseConflictPrompt({ run: state, role: fixer, cwd: dir, base: fresh.ref, files, attempt, feedback, outcomes: [], askable }),
+        });
+        if (!res.ok) return stop(state, res.budget ? "stopped" : "failed", `${fixer.id}: ${res.error}`);
+        if (res.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo juntar lo último de ${fresh.ref}:\n${tail(res.text)}`);
+        const left = files.filter(marked);
+        if (!left.length) break;
+        if (attempt >= team.limits.maxAttemptsPerTask) return stop(state, "blocked", `Quedan conflictos con ${fresh.ref} sin resolver en: ${left.join(", ")}`);
+        files = left;
+      }
+    }
+    // Cierra el merge (con conflictos resueltos) y lo entregado se verifica de nuevo con todo junto
+    ws.save(dir, message);
+    if (state.verify) state.verify.final = false;
+    save(state);
+    return null;
+  }
+
   // Integrar + verificar de a una tarea por vez (git y los tests no se pisan)
   let integrationLock = Promise.resolve();
   const withIntegrationLock = (fn) => {
@@ -344,7 +584,8 @@ export function createEngine(projectRootIn, deps = {}) {
     return p;
   };
 
-  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null } = {}) {
+  function newRun(order, { id, spec, team: teamName = null, from = null, projectTask = null, help: helpIn = null, base: baseIn = null } = {}) {
+    const helping = cleanHelp(helpIn);
     assertNoOtherActiveRun(projectRoot, null, "empezar otra");
     const team = loadTeam(projectRoot, teamName);
     const versioning = chooseKind(projectRoot, team.versioning ?? null);
@@ -372,7 +613,40 @@ export function createEngine(projectRootIn, deps = {}) {
     // del repositorio: lo que ya entregaron las otras PCs. No de donde quedó parada esta carpeta (la rama de la sesión
     // anterior): así nadie tiene que cambiar de rama ni traer nada a mano entre un frente y el siguiente.
     let fresh = null;
-    if (projectTask && !prev && runBranch) {
+    // Una sesión que **ayuda a otra oficina** parte de la rama de la sesión dueña, en el commit en que se la prestó
+    if (helping) {
+      if (!runBranch) throw new Error("Para ayudar a otra oficina el proyecto tiene que trabajar con git y ramas");
+      const got = ws.fetchCommit(helping.sha);
+      if (!got) throw new Error(`No se pudo bajar la rama ${helping.base} de la otra oficina (¿hay conexión con el repositorio remoto?)`);
+      ws.startBranchFrom(runBranch, helping.sha);
+      fresh = { branch: helping.base, ref: helping.sha };
+      log(`· ayuda a ${helping.owner ?? "otra oficina"}: parte de ${helping.base} (${helping.sha.slice(0, 8)})`);
+    }
+    // Lo que esta sesión de un ítem no pudo juntar al arrancar (chocó): una tarea lo junta antes que las demás
+    const startConflicts = [];
+    if (projectTask && !prev && runBranch && !helping && baseIn?.ref) {
+      // Un ítem del backlog parte de lo del último sprint (si su PR no se mergeó todavía) y de las ramas de los ítems
+      // de los que depende que ya se entregaron (`itemBase` en project-task.mjs): no espera a que cierre el sprint
+      try {
+        ws.startBranchFrom(runBranch, baseIn.ref);
+        fresh = { branch: baseIn.branch ?? baseIn.ref, ref: baseIn.ref };
+        log(`· parte de ${baseIn.label ?? baseIn.ref}`);
+        for (const m of baseIn.merges ?? []) {
+          const r = ws.mergeForResolution(projectRoot, m.ref, `Merge ${m.id}: ${m.label ?? m.ref}`, {});
+          if (r.ok) {
+            log(`· se juntó lo de ${m.id} (${m.label ?? m.ref})`);
+            continue;
+          }
+          runGit(projectRoot, ["merge", "--abort"], { allowFail: true });
+          startConflicts.push({ ...m, files: r.conflicts ?? [] });
+          log(`! lo de ${m.id} choca con lo del sprint${r.conflicts?.length ? ` (${r.conflicts.join(", ")})` : ""}: lo junta una tarea antes que las demás`);
+        }
+      } catch (err) {
+        fresh = null;
+        log(`! no se pudo partir de lo del sprint: ${String(err.message).split("\n").slice(-1)[0]}`);
+      }
+    }
+    if (projectTask && !prev && runBranch && !helping && !fresh) {
       try {
         fresh = ws.freshBase();
         if (fresh) ws.startBranchFrom(runBranch, fresh.ref);
@@ -440,6 +714,8 @@ export function createEngine(projectRootIn, deps = {}) {
       continuesFrom: prev ? previousRunInfo(projectRoot, prev) : null,
       // La tarea del tablero del proyecto (el compartido entre PCs) que esta sesión trabaja: al terminar, la da por hecha
       projectTask: cleanProjectTask(projectTask),
+      // La ayuda a otra oficina que hace esta sesión (una tarea interna de la sesión de otra PC)
+      ...(helping ? { help: helping } : {}),
       teamSnapshot: {
         roles: team.roles.map((r) => ({
           id: r.id,
@@ -476,8 +752,44 @@ export function createEngine(projectRootIn, deps = {}) {
         log(`! no se pudo leer la revisión de los PRs: ${err.message}`);
       }
     }
+    // Una sesión de ayuda no planifica: su única tarea es la que le prestaron
+    if (helping) {
+      const role = plan.taskRoles.includes(helping.role) ? helping.role : plan.taskRole;
+      if (!role) throw new Error("El equipo elegido para ayudar no tiene un rol que haga tareas");
+      board.createTask({
+        title: `${helping.task}: ${helping.title}`.slice(0, 200),
+        description: `${helping.text ?? helping.title}
+
+(Ayuda a ${helping.owner ?? "otra oficina"}: es la tarea ${helping.task} del ítem ${helping.item} de su sesión.)`,
+        labels: [runLabel(runId), `role:${role}`],
+      });
+      state.runLevel.index = plan.runLevel.length;
+    }
+    // Lo que chocó al arrancar: una tarea del dev lo junta (el merge lo hace opensoma y le quedan los conflictos
+    // marcados), y la orden le avisa a quien planifica que lo que use eso va después
+    const integrator = plan.taskRole;
+    if (startConflicts.length && integrator) {
+      const made = [];
+      for (const m of startConflicts) {
+        try {
+          const taskId = board.createTask({
+            title: `Juntar lo de ${m.id} con lo del sprint`.slice(0, 200),
+            description: `La sesión parte de lo del sprint y de lo que ya entregaron los ítems de los que depende. Lo de **${m.id}** (\`${m.label ?? m.ref}\`) choca${m.files.length ? ` en:\n${m.files.map((f) => `- \`${f}\``).join("\n")}` : ""}\n\nJuntalo sin perder lo de ninguno de los dos lados.`,
+            labels: [runLabel(runId), `role:${integrator}`, `integrar:${m.ref}`],
+          });
+          made.push(`${taskId} (${m.id})`);
+        } catch (err) {
+          log(`! no se pudo crear la tarea para juntar ${m.id}: ${err.message}`);
+        }
+      }
+      if (made.length) {
+        state.order = `${order}\n\nAntes de empezar: ${made.join(", ")} junta lo que ya entregaron otros ítems y chocó con lo del sprint. Las tareas que usen eso tienen que depender de ${made.length > 1 ? "esas tareas" : "esa tarea"}.`;
+        state.startConflicts = startConflicts.map((m) => ({ id: m.id, ref: m.ref, files: m.files }));
+      }
+    }
+    if (baseIn?.ref && fresh) state.itemBase = { label: baseIn.label ?? baseIn.ref, merged: (baseIn.merges ?? []).filter((m) => !startConflicts.some((c) => c.ref === m.ref)).map((m) => m.id) };
     save(state);
-    emit(state, { type: "run_started", order, spec: state.spec, ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
+    emit(state, { type: "run_started", order, spec: state.spec, ...(helping ? { help: helping.id } : {}), ...(state.continuesFrom ? { continuesFrom: state.continuesFrom.id } : {}), ...(state.projectTask ? { projectTask: state.projectTask.id } : {}) });
     if (state.prReview) emit(state, { type: "pr_review_loaded", prs: state.prReview.prs, pending: state.prReview.pending, file: state.prReview.file, errors: state.prReview.errors });
     return state;
   }
@@ -968,19 +1280,89 @@ export function createEngine(projectRootIn, deps = {}) {
    * le lleva la pregunta al rol indicado, trae la respuesta y vuelve a correr el paso con ella.
    */
   async function roleTurn(state, team, plan, { role, cwd, taskId, label, feedback, buildPrompt }) {
-    // Con lo que hace cada uno, para que pregunte a quien corresponde
-    const askable = plan.askable(role.id).map((id) => ({ id, description: plan.byId.get(id)?.description ?? "" }));
+    // Le puede preguntar a cualquiera: para que elija bien, cada uno con lo que hace, su etapa y si ya trabajó (en esta
+    // tarea o en la sesión). El agente decide a quién; quien todavía no empezó suele no saber lo que se pregunta
+    const stageOf = (id) => (plan.runLevel.includes(id) ? "planificación" : plan.close.includes(id) ? "cierre" : plan.publish.includes(id) ? "entrega" : "por cada tarea");
+    const worked = (id) => {
+      const mine = state.steps.filter((s) => s.role === id && s.ok);
+      if (taskId && mine.some((s) => s.task === taskId)) return "ya trabajó en esta tarea";
+      return mine.length ? "ya trabajó en esta sesión" : "todavía no trabajó en esta sesión";
+    };
+    const askable = plan.askable(role.id).map((id) => {
+      const what = plan.byId.get(id)?.description ?? "";
+      return { id, description: `${what ? `${what} ` : ""}(${stageOf(id)}; ${worked(id)})` };
+    });
     if (team.limits.askPerson) {
       askable.push({ id: PERSON, description: "la persona que dio la orden. Solo para decisiones que nadie del equipo puede tomar (una preferencia, un dato que no está en ningún lado, un permiso); puede tardar en responder" });
     }
     let extra = [];
+    // Consultas a otros roles desde la última vez que intervino la persona (el tope es por tramo, no por paso)
+    let asked = 0;
+    // Pedidos de esperar algo que no se puede esperar (una tarea que no existe, un paso que no es de una tarea)
+    let badWaits = 0;
+    // Lo que contestó la persona cuando los agentes no podían seguir: vuelve al paso como indicación
+    const help = (got) => ({ from: "persona (lo que resolviste)", text: `Lo que te frenaba:\n${got.question}\n\nLo que respondió la persona:\n${got.answer}` });
     for (let q = 0; ; q++) {
       const res = await stepWithRetries(
         state,
         { role, cwd, taskId, label: q ? `${label}-sigue${q}` : label, prompt: buildPrompt([...(feedback ?? []), ...extra], askable) },
         team.limits.maxAttemptsPerTask,
       );
-      if (!res.ok || res.result !== RESULT_QUESTION) return res;
+      // **Nada frena la sesión si la persona lo puede resolver.** Ninguna herramienta pudo hacer el paso (sin sesión,
+      // sin cupo, no está instalada): se le dice a la persona qué pasó y se reintenta cuando responde. El tope de
+      // gasto sí frena: lo puso la persona a propósito.
+      if (!res.ok) {
+        if (res.budget || state.status !== "running") return res;
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} no pudo hacer su paso: ninguna de sus herramientas anduvo.`,
+          detail:
+            `${res.error}\n\nRevisá que la herramienta tenga la sesión iniciada y cupo, o que esté instalada (Configuración → Herramientas), ` +
+            "o cambiá la herramienta del rol en Equipo. Cuando esté, respondé acá (por ejemplo «listo») y el paso se vuelve a hacer.",
+        });
+        if (!got) return res;
+        // La persona lo arregló (inició sesión, instaló la herramienta): se vuelven a probar todas, como al retomar
+        state.noSession = {};
+        save(state);
+        extra = [...extra, help(got)];
+        continue;
+      }
+      // **Espera a otra tarea de la sesión** (lo que le falta lo está haciendo otra): es interno del equipo, nunca se le
+      // pregunta a la persona. La tarea se pausa y se retoma con ese trabajo ya junto en su carpeta.
+      if (res.result === RESULT_WAIT || (res.result === RESULT_BLOCKED && parseWait(res.text).length)) {
+        const w = waitTargets(state, taskId, parseWait(res.text));
+        if (w.wait.length) return { ...res, result: RESULT_WAIT, waitFor: w.wait };
+        extra = [...extra, { from: "opensoma", text: w.note }];
+        // (si insiste en esperar algo que no se puede esperar, lo decide quien coordina, como un bloqueo)
+        if (res.result === RESULT_WAIT && ++badWaits < 3) continue;
+      }
+      // Se dio por bloqueado (después de que otra herramienta del rol también lo intentara). **Antes de la persona,
+      // decide el equipo**: quien coordina mira qué falta; si lo resuelve el equipo (una decisión técnica, esperar a
+      // otra tarea) el paso sigue sin molestar a nadie. Solo lo que ningún agente puede hacer (instalar un programa, un
+      // permiso, iniciar sesión, una clave, un dato del negocio) llega a la persona, con el pedido ya claro.
+      if (res.result === RESULT_BLOCKED || res.result === RESULT_WAIT) {
+        const t = await teamTriage(state, team, plan, { role, taskId, cwd, blocker: cleanText(res.text).slice(-6000) });
+        if (t?.kind === "wait") return { ...res, result: RESULT_WAIT, waitFor: t.wait };
+        if (t?.kind === "continue") {
+          extra = [...extra, t.help];
+          continue;
+        }
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} no puede seguir solo: necesita que lo resuelvas vos.`,
+          detail:
+            `${t?.detail ? `${t.detail}\n\nLo que dijo ${role.id}:\n${tail(res.text)}` : tail(res.text)}\n\nSi hace falta instalar algo, darle permisos a una carpeta o ` +
+            "decidir algo, hacelo y respondé acá qué hiciste (o la respuesta que necesita). El paso se vuelve a hacer con tu respuesta.",
+        });
+        if (!got) return { ...res, result: RESULT_BLOCKED };
+        extra = [...extra, help(got)];
+        continue;
+      }
+      if (res.result !== RESULT_QUESTION) return res;
 
       const { to, question } = parseQuestion(res.text);
       // Un rol que trabaja la tarea después del dev le pregunta al dev: en una consulta solo se responde con texto
@@ -990,8 +1372,27 @@ export function createEngine(projectRootIn, deps = {}) {
         emit(state, { type: "question_to_return", from: role.id, to, task: taskId });
         return { ...res, result: RETURN_TO_OWNER, text: question };
       }
-      if (q >= MAX_QUESTIONS_PER_STEP) {
-        return { ...res, result: RESULT_BLOCKED, text: `Hizo ${q + 1} consultas sin poder avanzar.\n\n${res.text}` };
+      // Muchas consultas y todavía no avanza: primero decide quien coordina el equipo (casi siempre es algo del equipo:
+      // una decisión técnica, esperar a otra tarea); solo si hace falta alguien de afuera, la persona
+      if (asked >= MAX_QUESTIONS_PER_STEP) {
+        const t = await teamTriage(state, team, plan, { role, taskId, cwd, blocker: `${role.id} hizo ${asked + 1} consultas y todavía no puede avanzar. La última:\n\n${question}` });
+        if (t?.kind === "wait") return { ...res, result: RESULT_WAIT, waitFor: t.wait };
+        if (t?.kind === "continue") {
+          extra = [...extra, t.help];
+          asked = 0;
+          continue;
+        }
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} hizo ${asked + 1} consultas y todavía no puede avanzar. Esta es la última:`,
+          detail: `${t?.detail ? `${t.detail}\n\nLa consulta de ${role.id}:\n${question}` : question}\n\nRespondé vos (o decidí cómo sigue): el paso se vuelve a hacer con tu respuesta.`,
+        });
+        if (!got) return { ...res, result: RESULT_BLOCKED, text: `Hizo ${asked + 1} consultas sin poder avanzar.\n\n${res.text}` };
+        extra = [...extra, help(got)];
+        asked = 0;
+        continue;
       }
       if (!to || !askable.some((a) => a.id === to)) {
         extra = [
@@ -1018,6 +1419,7 @@ ${got.answer}` }];
       }
 
       const target = plan.byId.get(to);
+      asked += 1;
       state.questions = (state.questions ?? 0) + 1;
       emit(state, { type: "question", from: role.id, to, task: taskId ?? null, text: question.slice(0, 2000) });
       const answer = await stepWithRetries(
@@ -1034,13 +1436,46 @@ ${got.answer}` }];
         team.limits.maxAttemptsPerTask,
       );
       if (!answer.ok) {
-        return { ...res, result: RESULT_BLOCKED, text: `No se pudo obtener la respuesta de ${to}: ${answer.error}` };
+        // El rol consultado no pudo contestar (su herramienta no anduvo): contesta la persona en su lugar
+        const got = await personUnblocks(state, team, {
+          role,
+          taskId,
+          label,
+          why: `${role.id} le preguntó algo a ${to}, y ${to} no pudo contestar (${firstLine(answer.error)}). ¿Lo contestás vos?`,
+          detail: question,
+        });
+        if (!got) return { ...res, result: RESULT_BLOCKED, text: `No se pudo obtener la respuesta de ${to}: ${answer.error}` };
+        extra = [...extra, help(got)];
+        continue;
       }
       const answerText = String(answer.text).replace(/RESULTADO:.*$/im, "").trim();
       emit(state, { type: "answer", from: to, to: role.id, task: taskId ?? null, text: answerText.slice(0, 2000) });
       if (taskId) note(taskId, `Consulta de ${role.id} a ${to}: ${question.slice(0, 300)}\nRespuesta: ${answerText.slice(0, 600)}`);
       extra = [...extra, { from: `${to} (respuesta a tu consulta)`, text: `Tu pregunta:\n${question}\n\nRespuesta:\n${answerText}` }];
     }
+  }
+
+  /**
+   * **Lo que los agentes no pueden resolver lo resuelve la persona.** En vez de frenar la sesión, se le pregunta qué
+   * pasó y qué hace falta (instalar algo, dar un permiso, un dato, una decisión), y se espera: llega como cualquier
+   * consulta, al panel y al celular. Mientras espera, las otras tareas siguen. Devuelve null solo si la sesión se
+   * detuvo mientras esperaba.
+   */
+  /** ¿La detuvieron desde la pantalla mientras esperaba? (lo anota en su estado en disco) */
+  function stoppedOnDisk(state) {
+    try {
+      return loadRun(projectRoot, state.id).status === "stopped";
+    } catch {
+      return false;
+    }
+  }
+
+  async function personUnblocks(state, team, { role, taskId, label, why, detail }) {
+    // Un equipo armado para correr sin nadie (`limits.ask_person: false`) no pregunta: ahí sí se frena, como antes
+    if (!team.limits.askPerson) return null;
+    emit(state, { type: "run_status", status: "running", reason: `${why} Se le pregunta a la persona.` });
+    log(`🙋 ${role.id}: ${firstLine(why)} → se le pregunta a la persona`);
+    return askThePerson(state, { role, taskId, label: `${label}-ayuda`, question: `${why}\n\n${detail}`.slice(0, 6000) });
   }
 
   /**
@@ -1061,7 +1496,14 @@ ${got.answer}` }];
     // Mientras espera: si la persona se lo pidió a otra oficina, la respuesta llega por el tablero del proyecto
     // (`board/requests.mjs`). Se carga recién acá: ese módulo importa este.
     const { watchRequests } = await import("../board/requests.mjs");
-    const got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running", tick: watchRequests(projectRoot, state.id) });
+    // (deja de esperar si la sesión se detuvo: acá mismo, o desde la pantalla, que lo anota en su estado)
+    askingPerson.set(state.id, (askingPerson.get(state.id) ?? 0) + 1);
+    let got;
+    try {
+      got = await waitAnswer(projectRoot, state.id, q.id, { cancelled: () => state.status !== "running" || stoppedOnDisk(state), tick: watchRequests(projectRoot, state.id) });
+    } finally {
+      askingPerson.set(state.id, (askingPerson.get(state.id) ?? 1) - 1);
+    }
     if (!got) return null;
     markUsed(projectRoot, state.id, q.id);
     emit(state, { type: "person_answer", id: q.id, to: role.id, task: taskId ?? null, via: got.via, text: got.answer.slice(0, 2000) });
@@ -1093,8 +1535,14 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             cwd: state.integrationDir,
             role,
             taskRole: plan.taskRole,
-            taskRoles: plan.taskRoles.map((id) => ({ id, description: plan.byId.get(id).description, replicas: plan.byId.get(id).replicas })),
-            closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description })),
+            taskRoles: plan.taskRoles.map((id) => ({
+              id,
+              description: plan.byId.get(id).description,
+              replicas: plan.byId.get(id).replicas,
+              // (de quién recibe el trabajo en el recorrido, si recibe)
+              after: plan.chained.has(id) ? team.flow.filter((e) => !e.when && e.to === id && plan.pipeline.has(e.from)).map((e) => e.from) : [],
+            })),
+            closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description, stage: plan.close.includes(id) ? "close" : "publish" })),
             producesTasks: roleId === plan.taskProducer,
             earlier: plan.runLevel
               .slice(0, state.runLevel.index)
@@ -1115,7 +1563,21 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         if (notionMcp && !usedMcp(res.logFile, notionMcp)) {
           state.nothingUnchecked = { ...(state.nothingUnchecked ?? {}), [roleId]: (state.nothingUnchecked?.[roleId] ?? 0) + 1 };
           if (state.nothingUnchecked[roleId] > 1) {
-            return stop(state, "failed", `${roleId} dijo que no hay nada pendiente sin leer la especificación en Notion. Probá con una herramienta más capaz para ${roleId} (Equipo) y retomá.`);
+            // Insiste sin leerla (no puede entrar a Notion, o su herramienta no da): lo resuelve la persona
+            const got = await personUnblocks(state, team, {
+              role,
+              taskId: null,
+              label: `${roleId}-notion`,
+              why: `${roleId} dice que no hay nada pendiente, pero no leyó la especificación en Notion (${state.spec.value}).`,
+              detail:
+                "Revisá que la integración de Notion esté conectada y asignada a ese rol (Equipo → Armar equipo), o cambiale la herramienta. " +
+                "Respondé acá cuando esté, o pegá lo que dice la especificación.",
+            });
+            if (!got) return stop(state, "failed", `${roleId} dijo que no hay nada pendiente sin leer la especificación en Notion.`);
+            state.nothingUnchecked[roleId] = 0;
+            state.feedback[roleId] = [{ from: "persona (lo que resolviste)", text: got.answer }];
+            save(state);
+            continue;
           }
           state.feedback[roleId] = [
             {
@@ -1162,6 +1624,40 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // Para el rol siguiente (ver earlierBlock en prompts.mjs)
       state.planNotes = { ...(state.planNotes ?? {}), [roleId]: handoff(res.text) };
 
+      // Le devuelve el trabajo a un rol anterior de la planificación (`scrum-master -> product-owner: { when:
+      // changes_requested }`): ese rol lo corrige y la planificación sigue de ahí, pasando de nuevo por los que vienen
+      // después. Antes la condición se ofrecía pero no se seguía (la planificación seguía de largo), y el revisor, para
+      // que alguien corrigiera, terminaba haciendo consultas: quien responde una consulta no puede modificar archivos,
+      // así que preguntaba y preguntaba hasta bloquearse (pasó en wa-banking-channel con el equipo scrum).
+      const backIndex = (e) => plan.runLevel.indexOf(e.to);
+      const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : null;
+      if (back) {
+        const key = `${roleId}>${back.to}`;
+        state.planReturns = { ...(state.planReturns ?? {}), [key]: (state.planReturns?.[key] ?? 0) + 1 };
+        let decided = null;
+        if (state.planReturns[key] > MAX_PLAN_RETURNS) {
+          // No se ponen de acuerdo: decide la persona, y su decisión manda en la vuelta que sigue
+          decided = await personUnblocks(state, team, {
+            role,
+            taskId: null,
+            label: `${roleId}-devolucion`,
+            why: `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no se ponen de acuerdo. Decidí vos cómo sigue:`,
+            detail: `Lo que pide ${roleId}:\n${tail(res.text)}`,
+          });
+          if (!decided) return stop(state, "blocked", `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no cierra:\n${tail(res.text)}`);
+          state.planReturns[key] = 0;
+        }
+        state.feedback[back.to] = [
+          { from: roleId, text: tail(res.text) },
+          ...(decided ? [{ from: "persona (decisión: manda sobre lo anterior)", text: decided.answer }] : []),
+        ];
+        emit(state, { type: "handoff", task: null, from: roleId, to: back.to, when: res.result, attempt: state.planReturns[key], text: tail(res.text) });
+        log(`↺ ${roleId} → ${back.to} (${res.result}, vuelta ${state.planReturns[key]})`);
+        state.runLevel.index = backIndex(back);
+        save(state);
+        continue;
+      }
+
       if (roleId === plan.taskProducer && board.listRunTasks(state.id).length === 0) {
         state.feedback[roleId] = [
           {
@@ -1171,7 +1667,40 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               `Si todo lo que pide la orden ya está hecho, terminá con RESULTADO: ${RESULT_NOTHING}.`,
           },
         ];
-        return stop(state, "failed", `${roleId} no creó tareas en el tablero (etiqueta run:${state.id})`);
+        // No dejó tareas: se le pide una vez más con la indicación; si tampoco, la persona dice cómo sigue
+        state.noTasks = { ...(state.noTasks ?? {}), [roleId]: (state.noTasks?.[roleId] ?? 0) + 1 };
+        if (state.noTasks[roleId] > 1) {
+          const got = await personUnblocks(state, team, {
+            role,
+            taskId: null,
+            label: `${roleId}-sin-tareas`,
+            why: `${roleId} terminó su paso sin crear las tareas del trabajo.`,
+            detail: "Decí qué hay que hacer (las tareas, o qué le falta para armarlas) y se lo vuelvo a pedir con tu respuesta.",
+          });
+          if (!got) return stop(state, "failed", `${roleId} no creó tareas en el tablero (etiqueta run:${state.id})`);
+          state.noTasks[roleId] = 0;
+          state.feedback[roleId] = [...state.feedback[roleId], { from: "persona (lo que resolviste)", text: got.answer }];
+        }
+        save(state);
+        emit(state, { type: "run_status", status: "running", reason: `${roleId} no creó las tareas: se le vuelve a pedir` });
+        continue;
+      }
+
+      // Cada agente que no planifica trabaja con sus tareas del tablero: el que no tiene (y no recibe el trabajo de otro
+      // en el recorrido) se las pide a quien planifica, una vez. Si sigue sin, Cierre y Entrega igual trabajan con una
+      // tarea de su paso (`ensureCloseTask`) y los demás esperan a que alguien les pase algo.
+      if (roleId === plan.taskProducer && !(state.askedTasks?.[roleId] > 0)) {
+        const labels = boardTry(() => board.listRunTasks(state.id), []).flatMap((t) => t.labels ?? []);
+        const missing = plan.assignable.filter((id) => !plan.chained.has(id) && !labels.includes(`role:${id}`));
+        if (missing.length) {
+          state.askedTasks = { ...(state.askedTasks ?? {}), [roleId]: 1 };
+          state.feedback[roleId] = [{ from: "opensoma", text: missingTasksText(state, plan, missing) }];
+          for (const id of missing) emit(state, { type: "tasks_requested", role: id, to: roleId });
+          emit(state, { type: "run_status", status: "running", reason: `${missing.join(", ")} no tienen tareas: se las piden a ${roleId}` });
+          log(`↺ ${missing.join(", ")} piden tareas a ${roleId}`);
+          save(state);
+          continue;
+        }
       }
 
       state.runLevel.index += 1;
@@ -1190,19 +1719,35 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         registerCloseTasks(state, [...plan.close, ...plan.publish]);
         let ready = readyTasks(state);
         if (!ready.length && !pool.size && releaseDeadlock(state)) ready = readyTasks(state);
+        const started = new Set();
         for (const t of ready) {
           if (pool.size >= parallel || state.status !== "running") break;
           const role = t.role ?? plan.taskRole;
           if ((busy.get(role) ?? 0) >= (plan.byId.get(role)?.replicas ?? 1)) continue;
           busy.set(role, (busy.get(role) ?? 0) + 1);
+          started.add(t.id);
           const p = runTaskPipeline(state, team, plan, t).finally(() => {
             pool.delete(p);
             busy.set(role, busy.get(role) - 1);
           });
           pool.add(p);
         }
-        if (!pool.size) break;
-        await Promise.race(pool);
+        // La ayuda entre oficinas: prestar lo que no entra ahora y juntar lo que volvió de otra PC
+        if (state.status === "running") {
+          // (si volvió alguna para hacer acá, se arranca en la vuelta que sigue)
+          if (await helpRound(state, plan, team, { waiting: ready.filter((t) => !started.has(t.id) && t.status === "pending"), free: parallel - pool.size, force: !pool.size && !ready.length })) continue;
+        }
+        if (!pool.size) {
+          // Lo que volvió de otra oficina y ya se juntó: que quede anotado en el tablero del proyecto antes de seguir
+          if (Object.values(state.tasks).some((t) => t.helped && t.status === "done" && !t.helped.merged)) await helpRound(state, plan, team, { waiting: [], free: 0, force: true });
+          // Solo quedan tareas que hace otra oficina: se espera a que vuelvan (deja de esperar si se detiene la sesión)
+          if (helpPending(state) && state.status === "running" && !stoppedOnDisk(state)) {
+            await sleepMs(Math.min(HELP_EVERY_MS, 60_000));
+            continue;
+          }
+          break;
+        }
+        await Promise.race(helpPending(state) ? [...pool, sleepMs(HELP_EVERY_MS)] : pool);
       }
       // Copias temporales de las tareas ya integradas: no quedan carpetas sueltas
       if (state.mode !== "worktrees" && state.worktrees && Object.values(state.tasks).every((t) => t.status === "done")) {
@@ -1229,7 +1774,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
 
       // Aprobación de las tareas antes del cierre (si no hay cierre, se pide una sola vez en la entrega)
       const gateRole = team.gates.map((g) => g.after).find((r) => plan.pipeline.has(r));
-      if (gateRole && plan.close.length && !state.approvedGates.includes(`tasks:${gateRole}`)) {
+      if (gateRole && plan.close.length && !state.help && !state.approvedGates.includes(`tasks:${gateRole}`)) {
         const tasks = Object.values(state.tasks);
         const blocked = tasks.filter((t) => t.status === "blocked").length;
         return waitGate(
@@ -1239,6 +1784,13 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             (plan.close.length ? `Si aprobás, sigue el cierre (${plan.close.join(", ")}).` : "Si aprobás, se prepara la entrega."),
         );
       }
+    }
+
+    // Una sesión que ayuda a otra oficina hace solo su tarea: el cierre y la entrega los hace la sesión dueña, cuando
+    // junta lo que hizo (el ejecutor sube la rama y le avisa al tablero del proyecto: run/help.mjs)
+    if (state.help) {
+      writeReport(state, team);
+      return stop(state, "done", `Listo: ${state.help.task} de ${state.help.item} (para ${state.help.owner ?? "la otra oficina"}) quedó en la rama ${state.branch}. La junta y la revisa esa oficina.`);
     }
 
     // ── 3. Cierre
@@ -1265,7 +1817,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             askable,
             tasks: Object.values(state.tasks),
             verify: team.verify?.command ?? null,
-            task: closeTask ? { id: closeTask, text: boardTry(() => board.viewTask(closeTask), "") } : null,
+            task: closeTask ? { id: closeTask, text: stageTaskText(state, roleId, closeTask) } : null,
             changed: sessionChanges(W(state), state),
           }),
       });
@@ -1283,6 +1835,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         boardTry(() => board.setStatus(closeTask, "done"));
         setCloseInfo(state, closeTask, { status: "done", reason: undefined });
         emit(state, { type: "close_task_done", role: roleId, task: closeTask });
+        finishOtherStageTasks(state, roleId, closeTask);
       }
       delete state.feedback[roleId];
       state.closeIndex = (state.closeIndex ?? 0) + 1;
@@ -1292,6 +1845,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
 
     // ── 4. Entrega: verificación final + informe; 5. roles de entrega. Si uno pide cambios, se corrige y se repite.
     delivery: for (;;) {
+      const halted = await syncWithBase(state, team, plan);
+      if (halted) return halted;
       if (team.verify && !state.verify?.final) {
         for (;;) {
           const { v } = await verifyWithRetry(state, team, null);
@@ -1349,7 +1904,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const publishTask = ensureCloseTask(state, role, "publish");
         // Una entrega por git (publicar la rama, abrir o revisar el pull request) sin repositorio o sin remoto no tiene
         // adónde ir: no se lanza al agente para que se bloquee. Las demás entregas (un envío, una publicación) siguen.
-        const missing = needsGit(role) ? gitDeliveryMissing(state) : null;
+        const missing = needsGit(role) ? (gitDeliveryMissing(state) ?? (itemDelivery(state) ? ITEM_DELIVERY : null)) : null;
         if (missing) {
           if (publishTask) markStageTask(state, publishTask, "skipped", missing);
           emit(state, { type: "delivery_skipped", role: roleId, reason: missing });
@@ -1374,7 +1929,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               verify: team.verify ? { command: team.verify.command, ok: state.verify?.ok ?? null } : null,
               report: state.report ?? null,
               deliverables: state.deliverables ?? [],
-              task: publishTask ? { id: publishTask, text: boardTry(() => board.viewTask(publishTask), "") } : null,
+              task: publishTask ? { id: publishTask, text: stageTaskText(state, roleId, publishTask) } : null,
               // La pausa antes de este rol ya la aprobó la persona: que no vuelva a preguntar (el lanzador de una release
               // pedía "aprobación explícita" para mergear después de que la persona había aprobado en la app)
               approvedAfter: plan.publish.slice(0, state.publishIndex ?? 0).filter((r) => team.gates.some((g) => g.after === r) && state.approvedGates.includes(r)).at(-1) ?? null,
@@ -1458,6 +2013,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         if (publishTask) {
           markStageTask(state, publishTask, "done");
           emit(state, { type: "close_task_done", role: roleId, task: publishTask });
+          finishOtherStageTasks(state, roleId, publishTask);
         }
         delete state.feedback[roleId];
         state.publishIndex = (state.publishIndex ?? 0) + 1;
@@ -1633,6 +2189,27 @@ Respuesta: ${got.answer.slice(0, 600)}`);
   }
 
   /** Las tareas que el tech lead creó para los roles de cierre (role:<rol>): pendientes hasta que llegue su paso. */
+  /** Las otras tareas que la planificación le dejó a un agente de Cierre o Entrega (además de la de su paso), sin terminar. */
+  function otherStageTasks(state, roleId, main) {
+    return boardTry(() => board.listRunTasks(state.id), []).filter((t) => t.id !== main && !state.tasks[t.id] && t.status !== "done" && t.labels?.includes(`role:${roleId}`));
+  }
+
+  /** Lo que lee un agente de Cierre o Entrega en su paso: su tarea y, si la planificación le dejó más, todas. */
+  function stageTaskText(state, roleId, main) {
+    const text = boardTry(() => board.viewTask(main), "");
+    const more = otherStageTasks(state, roleId, main);
+    if (!more.length) return text;
+    return [text, ...more.map((t) => `---\n\nTambién es tuya: ${boardTry(() => board.viewTask(t.id), `${t.id} — ${t.title}`)}`)].join("\n\n");
+  }
+
+  /** Con el paso hecho, sus otras tareas también quedan hechas. */
+  function finishOtherStageTasks(state, roleId, main) {
+    for (const t of otherStageTasks(state, roleId, main)) {
+      boardTry(() => board.appendNotes(t.id, `Hecha por ${roleId} junto con ${main} (opensoma run ${state.id}).`));
+      boardTry(() => board.setStatus(t.id, "done"));
+    }
+  }
+
   function registerCloseTasks(state, closeRoles) {
     if (!closeRoles.length) return;
     state.closeTasks ??= {};
@@ -1658,10 +2235,10 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // Pedido de la persona con su ruta (decidida por el despachador o elegida por ella): cualquier rol del equipo
       const route = state.tasks[t.id]?.route ?? routeOf(t, team);
       let role = route ? route[0] : plan.taskRoles.find((r) => t.labels?.includes(`role:${r}`));
-      // Corrección de la revisión de una persona para un rol del medio de la fila (quien escribió ese archivo): la tarea
-      // es del dev de siempre (a quien se le devuelve), pero empieza en ese rol. Solo las de revisión: si un agente
-      // crea por error una tarea para otro rol, no se ejecuta.
-      const startAt = role || route || !t.labels?.includes("revision") ? null : ([...plan.pipeline].find((r) => t.labels?.includes(`role:${r}`)) ?? null);
+      // Corrección de la revisión de una persona para uno del medio de la fila (quien escribió ese archivo): la tarea es
+      // de quien arranca la fila (a quien se le devuelve), pero empieza en ese rol. Una tarea común para uno del medio
+      // es suya: la hace y sigue la fila desde ahí.
+      const startAt = !route && role && plan.chained.has(role) && t.labels?.includes("revision") ? role : null;
       if (startAt) role = plan.taskRole;
       if (!role) continue;
       if (!state.tasks[t.id]) {
@@ -1706,7 +2283,67 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         emit(state, { type: "task_deps_ignored", task: id, deps: ignored, reason: "no son tareas de esta etapa" });
       }
     }
+    // Las que un agente pidió esperar mientras trabajaba (ver pauseTask): no están en el tablero, pero se esperan igual
+    for (const task of Object.values(state.tasks)) {
+      if (task.status !== "pending" || !task.waitsOn?.length) continue;
+      const waiting = task.waitsOn.filter((d) => state.tasks[d] && state.tasks[d].status !== "done");
+      if (!waiting.length) continue;
+      task.waitingFor = [...new Set([...(task.waitingFor ?? []), ...waiting])];
+      task.boardReady = false;
+    }
     save(state);
+  }
+
+  function resumeAfterWait(state, plan, task) {
+    task.syncPending = false;
+    const roleId = task.resumeAt ?? task.role ?? plan.taskRole;
+    const owner = task.role ?? plan.taskRole;
+    const waited = task.waitsOn ?? [];
+    const pending = waited.filter((id) => state.tasks[id] && state.tasks[id].status !== "done");
+    const sync = syncTask(state, task);
+    const parts = [
+      pending.length
+        ? `Pausé tu tarea esperando a ${waited.join(", ")}, pero ${pending.join(", ")} no pudo terminar. Seguí con lo que hay: hacé lo que se puede y dejá lo demás anotado como pendiente (no se lo preguntes a la persona).`
+        : `Pausé tu tarea hasta que terminara ${waited.join(", ")}. Ya terminó y junté su trabajo en tu carpeta.`,
+    ];
+    if (!sync.ok) parts.push(`No pude juntar lo integrado en tu carpeta (${firstLine(sync.detail)}): seguí con lo que hay.`);
+    else if (sync.files.length) {
+      if (roleId === owner) task.mergeConflict = sync.files;
+      parts.push(`Quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n${sync.files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna.`);
+    }
+    if (task.pausedNote) parts.push(`Lo que habías dicho al pausar:\n\n${task.pausedNote}`);
+    parts.push("Seguí desde donde la dejaste.");
+    task.feedback[roleId] = [...(task.feedback[roleId] ?? []), { from: "opensoma (la tarea que esperabas)", text: parts.join("\n\n") }];
+    task.waitsOn = [];
+    delete task.pausedNote;
+    save(state);
+    emit(state, { type: "task_resumed", task: task.id, title: task.title, role: roleId, waited, conflicts: sync.files ?? [] });
+    note(task.id, `Se retoma: ${waited.join(", ")} ${pending.length ? "no terminó" : "terminó"}${sync.files?.length ? `; conflictos en ${sync.files.join(", ")}` : ""}.`);
+  }
+
+  /**
+   * **Una tarea espera a otra de la sesión** (el agente dijo `ESPERA: TASK-…`, o lo decidió quien coordina): lo que le
+   * falta lo hace esa. Lo hecho ya quedó guardado en su rama; se pausa, se retoma cuando esa termina —con su trabajo ya
+   * junto en la carpeta— y sigue el mismo rol desde donde estaba. Nunca se le pregunta a la persona.
+   */
+  function pauseTask(state, task, roleId, ids, text) {
+    task.status = "pending";
+    task.waitsOn = [...new Set([...(task.waitsOn ?? []), ...ids])];
+    task.waitedOn = [...new Set([...(task.waitedOn ?? []), ...ids])];
+    task.waitingFor = ids.filter((id) => state.tasks[id]?.status !== "done");
+    task.boardReady = task.waitingFor.length === 0;
+    task.resumeAt = roleId;
+    task.syncPending = true;
+    task.pausedNote = handoff(text);
+    save(state);
+    emit(state, { type: "task_waiting", task: task.id, title: task.title, role: roleId, waitFor: ids });
+    note(task.id, `${roleId} espera a ${ids.join(", ")}: lo que le falta lo hace esa tarea. Se retoma cuando termine.`);
+    log(`⏸ ${task.id} espera a ${ids.join(", ")}`);
+    try {
+      board.setStatus(task.id, "todo");
+    } catch {
+      /* el tablero es informativo */
+    }
   }
 
   /**
@@ -1716,7 +2353,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
    */
   function releaseDeadlock(state) {
     const all = Object.values(state.tasks);
-    if (all.some((t) => t.status === "running" || t.status === "blocked")) return false;
+    if (all.some((t) => t.status === "running" || t.status === "blocked")) return false; // (las prestadas cuentan como en curso)
     const stuck = all.filter((t) => t.status === "pending" && !t.boardReady);
     if (!stuck.length) return false;
     const first = stuck.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))[0];
@@ -1772,6 +2409,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     // Punto de partida de la tarea: sus cambios son los commits desde acá (para el reviewer y el panel)
     task.startSha = task.startSha ?? W(state).head(task.dir);
     save(state);
+    // Vuelve de esperar a otra tarea: se trae lo integrado (su trabajo) y el rol que esperaba sigue desde donde estaba
+    if (task.syncPending) resumeAfterWait(state, plan, task);
     // Tarea que integra una rama: el merge lo hace opensoma y al rol le quedan los conflictos marcados, si los hay. Así
     // ningún agente mergea ni commitea con git (los pasos lo tienen prohibido: opensoma guarda todo al terminar).
     if (task.integrate && !task.integrated) {
@@ -1788,8 +2427,12 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       task.mergeConflict = files.length ? files : null;
       task.feedback[owner] = [
         {
-          from: `integración de \`${ref}\``,
-          text: files.length
+          from: task.helped ? `la ayuda de ${task.helped.floor ?? "otra oficina"} (${task.helped.id})` : `integración de \`${ref}\``,
+          text: task.helped
+            ? `Esta tarea la hizo ${task.helped.floor ?? "otra oficina"} del proyecto, partiendo de la rama de esta sesión, y la junté en tu carpeta` +
+              (files.length ? ` con conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n${files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna.` : " sin conflictos.") +
+              `${task.helped.note ? `\n\nLo que dejó dicho: ${task.helped.note}` : ""}\n\nComprobá que cumpla la tarea y que la verificación del proyecto pase; completá lo que falte. No uses git: opensoma guarda al terminar.`
+            : files.length
             ? `Integré \`${ref}\` en la rama de la sesión y quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:\n` +
               `${files.map((f) => `- ${f}`).join("\n")}\n\nResolvelos combinando las dos versiones, sin perder lo de ninguna. Que no quede ` +
               "ningún marcador y que la verificación del proyecto pase. No uses git para terminar el merge: opensoma lo cierra al guardar."
@@ -1817,6 +2460,11 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       const visited = new Set();
       // Una tarea para un rol del medio de la fila empieza ahí (y sigue el flujo desde ese rol)
       let current = route ? route[0] : task.startAt && plan.pipeline.has(task.startAt) ? task.startAt : owner;
+      // Volvió de esperar a otra tarea: sigue el rol que esperaba (no se rehace lo anterior de la fila)
+      if (task.resumeAt) {
+        if (inPath(task.resumeAt) || task.resumeAt === owner) current = task.resumeAt;
+        delete task.resumeAt;
+      }
       while (current) {
         visited.add(current);
         const role = escalatedRole(state, team, plan, task, current);
@@ -1846,6 +2494,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         });
         if (!res.ok) {
           if (res.budget) return stop(state, "stopped", res.error);
+          // (roleTurn ya le preguntó a la persona; llega acá solo si la sesión se detuvo mientras esperaba)
           return blockTask(state, task, `${current} falló: ${res.error}`);
         }
         delete task.feedback[current];
@@ -1880,6 +2529,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         }
         note(task.id, `${current}: ${res.result}. ${summary(res.text)}`);
 
+        if (res.result === RESULT_WAIT && res.waitFor?.length) return pauseTask(state, task, current, res.waitFor, res.text);
         if (res.result === RESULT_BLOCKED) return blockTask(state, task, `${current}: ${tail(res.text)}`);
 
         const out = team.flow.filter((e) => e.from === current && inPath(e.to));
@@ -1887,7 +2537,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const loops = out.filter((e) => e.when && e.when === res.result);
         // Sin camino explícito, una devolución va al dev que hizo la tarea (ver outcomesFor)
         if (!loops.length && res.result === RETURN_TO_OWNER && current !== owner) loops.push({ from: current, to: owner, when: RETURN_TO_OWNER });
-        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to) && !plan.taskRoles.includes(e.to)) ?? loops.find((e) => !plan.taskRoles.includes(e.to)) ?? loops[0];
+        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
         if (loop) {
           const max = team.limits.maxAttemptsPerTask;
           task.attempts[loop.to] = (task.attempts[loop.to] ?? 0) + 1;
@@ -1897,7 +2547,18 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           if (task.attempts[loop.to] >= max) {
             // Sin acuerdo después de todas las vueltas: decide el líder técnico, y queda una última vuelta con esa decisión
             decision = task.arbitrated ? null : await arbitrate(state, team, plan, task, current, loop.to);
-            if (!decision) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
+            // Sin líder técnico (o ya decidió una vez): decide la persona, en vez de trabar la tarea
+            if (!decision) {
+              const got = await personUnblocks(state, team, {
+                role: plan.byId.get(current),
+                taskId: task.id,
+                label: `${task.id.toLowerCase()}-${current}-vueltas`,
+                why: `${task.id}: ${current} le devolvió la tarea a ${loop.to} ${max} veces y no se ponen de acuerdo. Decidí vos cómo sigue:`,
+                detail: `Lo que pide ${current}:\n${cleanText(res.text).slice(0, 3000)}`,
+              });
+              if (!got) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
+              decision = got.answer;
+            }
             task.arbitrated = true;
             task.attempts[loop.to] = max - 1;
           }
@@ -1959,7 +2620,9 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           break;
         }
         if (!route) {
-          current = out.find((e) => !e.when && !plan.taskRoles.includes(e.to))?.to ?? null;
+          // El siguiente del recorrido (revisar, probar…), nunca de vuelta a quien la hizo. Después de una devolución
+          // vuelve a pasar por los mismos: el que pidió el cambio lo mira de nuevo
+          current = out.find((e) => !e.when && e.to !== owner)?.to ?? null;
           continue;
         }
         current = route[route.indexOf(current) + 1] ?? null;
@@ -2178,6 +2841,87 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     return { accept, by: arbiterId, text };
   }
 
+  /**
+   * A qué tareas puede esperar un paso: las de la sesión que no terminaron (y que no esperó ya). Si lo que pidió ya
+   * terminó, su trabajo se junta en la carpeta de la tarea ahora mismo y el paso sigue.
+   * @returns {{ wait: string[], note: string }}
+   */
+  function waitTargets(state, taskId, ids) {
+    const task = taskId ? state.tasks[taskId] : null;
+    if (!task) return { wait: [], note: "Este paso no es de una tarea: no hay a quién esperar. Resolvelo con el equipo o decidilo vos." };
+    const waited = new Set(task.waitedOn ?? []);
+    const known = ids.filter((id) => id !== taskId && state.tasks[id]);
+    const wait = known.filter((id) => state.tasks[id].status !== "done" && !waited.has(id));
+    if (wait.length) return { wait, note: "" };
+    if (!known.length) {
+      return { wait: [], note: `No hay ${ids.length ? ids.join(", ") : "ninguna tarea indicada"} en esta sesión (las que hay: ${Object.keys(state.tasks).filter((id) => id !== taskId).join(", ") || "ninguna más"}). Si lo que falta no lo hace ninguna, decidilo vos o hacé lo que se puede y dejá lo demás anotado.` };
+    }
+    // Lo que esperaba ya terminó: se trae lo integrado a su carpeta y sigue
+    const sync = syncTask(state, task);
+    return {
+      wait: [],
+      note:
+        `${known.join(", ")} ya ${known.length > 1 ? "terminaron" : "terminó"}` +
+        (sync.ok
+          ? `: junté lo integrado en tu carpeta${sync.files.length ? `, con conflictos marcados (<<<<<<< ======= >>>>>>>) en ${sync.files.join(", ")}: resolvelos combinando las dos versiones` : ""}. Seguí con eso.`
+          : `, pero no pude juntar su trabajo en tu carpeta (${firstLine(sync.detail)}). Hacé lo que se puede y dejá lo demás anotado.`),
+    };
+  }
+
+  /** Trae a la carpeta de una tarea lo que ya integró la sesión (lo de las tareas terminadas). */
+  function syncTask(state, task) {
+    if (!task.dir || task.dir === state.integrationDir) return { ok: true, files: [] };
+    const sync = W(state).mergeForResolution(task.dir, state.branch, `Traer lo integrado a ${task.id}`, { regenerable: state.regenerated ?? [] });
+    if (!sync.ok && !sync.conflicts?.length) return { ok: false, files: [], detail: sync.detail };
+    return { ok: true, files: sync.ok ? [] : sync.conflicts };
+  }
+
+  /**
+   * **Antes de la persona, decide el equipo.** Un agente se trabó: quien coordina (el que arma las tareas o el último
+   * de planificación) decide si sigue (una decisión técnica, hacer lo que se puede), si espera a otra tarea o si de
+   * verdad hace falta la persona (y qué tiene que hacer, en palabras simples). Sin coordinador, si el trabado es él o
+   * si ya decidió varias veces en este paso, null: le toca a la persona como antes.
+   * @returns {Promise<null | { kind: "wait", wait: string[] } | { kind: "continue", help: { from: string, text: string } } | { kind: "person", detail: string }>}
+   */
+  async function teamTriage(state, team, plan, { role, taskId, cwd, blocker }) {
+    const leadId = plan.taskProducer ?? plan.runLevel.at(-1) ?? null;
+    const lead = leadId ? plan.byId.get(leadId) : null;
+    if (!lead || leadId === role.id) return null;
+    const key = `${taskId ?? "sesion"}:${role.id}`;
+    state.triages = state.triages ?? {};
+    if ((state.triages[key] ?? 0) >= MAX_TRIAGES) return null;
+    state.triages[key] = (state.triages[key] ?? 0) + 1;
+    save(state);
+    const task = taskId ? state.tasks[taskId] : null;
+    emit(state, { type: "question", from: role.id, to: leadId, task: taskId ?? null, text: `No puedo avanzar: ¿cómo sigo?\n\n${String(blocker).slice(0, 1800)}` });
+    const res = await stepWithRetries(
+      state,
+      {
+        role: lead,
+        cwd,
+        taskId,
+        access: "read-only",
+        label: `${(taskId ?? "sesion").toLowerCase()}-${role.id}-coordina-${leadId}`,
+        prompt: triagePrompt({ run: state, lead, role, task, taskText: task ? safeView(task.id) : null, blocker, cwd }),
+      },
+      team.limits.maxAttemptsPerTask,
+    );
+    if (!res.ok) return null;
+    const d = parseTriage(res.text);
+    emit(state, { type: "answer", from: leadId, to: role.id, task: taskId ?? null, text: cleanText(res.text).slice(0, 2000) });
+    if (taskId) note(taskId, `${role.id} se trabó; decidió ${leadId}: ${d.kind ?? "sin decisión"}. ${d.detail.slice(0, 400)}`);
+    if (d.kind === "wait" && taskId) {
+      const w = waitTargets(state, taskId, d.wait);
+      if (w.wait.length) return { kind: "wait", wait: w.wait };
+      return { kind: "continue", help: { from: `${leadId} (coordina el equipo)`, text: `${d.detail}\n\n${w.note}`.trim() } };
+    }
+    if (d.kind === "continue" || d.kind === "wait") {
+      return { kind: "continue", help: { from: `${leadId} (coordina el equipo)`, text: `Lo que te frenaba:\n${blocker}\n\nCómo seguís (lo decidió ${leadId}):\n${d.detail || "Decidilo vos con lo que sabés y seguí."}` } };
+    }
+    if (d.kind === "person") return { kind: "person", detail: d.detail };
+    return null;
+  }
+
   async function arbitrate(state, team, plan, task, reviewer, owner) {
     const arbiterId = plan.taskProducer ?? plan.runLevel.at(-1) ?? null;
     const arbiter = arbiterId ? plan.byId.get(arbiterId) : null;
@@ -2214,7 +2958,14 @@ Respuesta: ${got.answer.slice(0, 600)}`);
 
   /** Resultados posibles de un rol dentro de una tarea (en un pedido con ruta: devolver a quien la hizo). */
   function taskOutcomes(team, task, roleId) {
-    if (!task.route) return outcomesFor(team, roleId);
+    if (!task.route) {
+      // Devolver es para quien recibió el trabajo de otro: el dueño de la tarea no se la devuelve a sí mismo
+      const plan = planTeam(team);
+      const out = new Set(outcomesFor(team, roleId));
+      if (roleId === (task.role ?? plan.taskRole)) out.delete(RETURN_TO_OWNER);
+      else if (plan.pipeline.has(roleId)) out.add(RETURN_TO_OWNER);
+      return [...out];
+    }
     const owner = task.role ?? task.route[0];
     const out = new Set(team.flow.filter((e) => e.from === roleId && e.when && task.route.includes(e.to)).map((e) => e.when));
     if (roleId !== owner) out.add(RETURN_TO_OWNER);
@@ -2374,6 +3125,20 @@ Respuesta: ${got.answer.slice(0, 600)}`);
   }
 
   function stop(state, status, reason) {
+    // La detuvo la persona (desde la pantalla) mientras esperaba una respuesta: queda detenida, con su motivo
+    let disk = null;
+    try {
+      disk = loadRun(projectRoot, state.id);
+    } catch {
+      /* sin estado guardado todavía */
+    }
+    if (disk?.status === "stopped" && status !== "done") {
+      state.status = "stopped";
+      state.reason = disk.reason;
+      state.gate = null;
+      save(state);
+      return state;
+    }
     state.status = status;
     state.reason = reason;
     save(state);
@@ -2448,13 +3213,16 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     // Qué proceso trabaja la corrida: si muere, se sabe que está colgada y se puede retomar
     state.pid = process.pid;
     save(state);
+    const stopBeat = helpHeartbeat(state);
     try {
       return await advance(state);
     } catch (err) {
       log(`✗ error interno: ${err.message}`);
-      for (const t of Object.values(state.tasks)) if (t.status === "running") t.status = "pending";
+      for (const t of Object.values(state.tasks)) if (t.status === "running" && !t.lent) t.status = "pending";
       return stop(state, "failed", `Error interno del orquestador: ${firstLine(err.message)}
 Retomá la corrida (panel → Retomar) cuando esté resuelto.`);
+    } finally {
+      stopBeat();
     }
   }
 
@@ -2711,6 +3479,24 @@ export function personBy(by) {
  * @param {unknown} v
  * @returns {{ id: string, title: string|null, by: { account: string|null, floor: string|null }, doneAt: string|null, error: string|null }|null}
  */
+/** La ayuda que hace una sesión (la pasa el panel por entorno: OPENSOMA_RUN_HELP), saneada; null si no es una. */
+export function cleanHelp(v) {
+  if (!v || typeof v !== "object" || !/^A-\d{1,6}$/.test(String(v.id)) || !/^P-\d{1,6}$/.test(String(v.item))) return null;
+  const base = String(v.base ?? "");
+  if (!/^[\w./-]{1,200}$/.test(base) || base.includes("..") || !/^[0-9a-f]{7,64}$/.test(String(v.sha ?? ""))) return null;
+  return {
+    id: String(v.id),
+    item: String(v.item),
+    task: shortText(v.task, 40) ?? "tarea",
+    title: shortText(v.title, 200) ?? "",
+    text: typeof v.text === "string" ? v.text.slice(0, 8000) : null,
+    role: shortText(v.role, 60),
+    owner: shortText(v.owner, 80),
+    base,
+    sha: String(v.sha),
+  };
+}
+
 export function cleanProjectTask(v) {
   if (!v || typeof v !== "object" || !/^P-\d{1,6}$/.test(String(v.id))) return null;
   // `budgetUsd` y `budgetTokens`: lo que le queda para gastar a esta sesión (el tope del frente o de su PC, menos lo
@@ -2864,7 +3650,7 @@ export async function stopRun(projectRoot, id, { by = "vos" } = {}) {
   }
   // Se relee: el orquestador pudo guardar algo justo antes de cortarse
   const fresh = loadRun(projectRoot, id);
-  for (const t of Object.values(fresh.tasks)) if (t.status === "running") t.status = "pending";
+  for (const t of Object.values(fresh.tasks)) if (t.status === "running" && !t.lent) t.status = "pending";
   const when = new Date().toLocaleString("es-AR", { hourCycle: "h23" });
   fresh.status = "stopped";
   fresh.gate = null;
@@ -2911,6 +3697,16 @@ export function needsGit(role) {
  * Por qué no se puede entregar por git (o null si se puede): el proyecto no usa git. (Un repositorio sin remoto sí
  * se lanza: el rol lo explica y la persona decide si agrega uno.)
  */
+/**
+ * ¿Es la sesión de un ítem del backlog (el tablero que comparten las PCs)? Esa no abre su propio pull request: entrega
+ * su rama (la publica opensoma al terminar) y el PR sale uno solo, con todo el sprint, al cerrarlo (`board/sprint.mjs`).
+ * Antes cada ítem abría el suyo contra main y chocaban entre ellos al mergearlos de a uno.
+ */
+function itemDelivery(state) {
+  return Boolean(state.projectTask?.id) && (state.versioning ?? "git") === "git";
+}
+const ITEM_DELIVERY = "se entrega con el sprint: opensoma publica la rama de este ítem y el pull request sale uno solo, con todo el sprint, al cerrarlo";
+
 function gitDeliveryMissing(state) {
   if ((state.versioning ?? "git") !== "git") return "el proyecto no usa git (sin repositorio no hay rama ni pull request que publicar; el trabajo quedó en la carpeta del proyecto)";
   return null;

@@ -158,7 +158,7 @@ en ámbar, está esperando a una persona; si está apagado, esa PC no está cone
 avanzó y qué tarea del proyecto tiene tomada. Tocá un piso para entrar a su sesión. La planta baja es el tablero del
 proyecto.
 
-**Repartir el trabajo entre las PCs.** En **Pisos**, la sección **El trabajo del proyecto** es un tablero que ven todas
+**Repartir el trabajo entre las PCs.** En **Pisos**, la sección **El backlog del proyecto** es un tablero que ven todas
 las PCs con este repositorio: tres columnas (Por hacer, En curso, Terminadas) con una tarjeta por tarea, que muestra
 lo justo; **tocá una tarjeta para abrir la tarea entera** (el detalle, qué entrega, qué tiene que respetar), con las
 mismas acciones. Creá ahí las tareas grandes (una por parte del proyecto). Antes de empezar una, apretá
@@ -171,40 +171,72 @@ lo ven enseguida (les avisa por el puente); si no, a los 30 segundos.
 tarea), tu cambio no entra y el tablero te lo avisa. Lo único que pide conexión es **lanzar una sesión** desde una
 tarea.
 
-**Ordenar el trabajo: qué depende de qué.** Al crear una tarea (o con el lápiz, para editarla) podés decir **de cuáles
-depende**, **a qué PC le toca** y **qué entrega**. Una tarea que depende de otra muestra «Espera a P-1» y no se puede
-tomar hasta que esa termine; una asignada a otra PC muestra «Le toca a …» y solo esa PC la toma. Así armás el plan del
-proyecto una vez y cada PC ve qué puede empezar ya y qué está frenando a quién.
+**El backlog y los sprints.** El tablero del proyecto es su **backlog**: todo lo que hay que hacer, en **ítems**. Al
+crear un ítem (o con el lápiz, para editarlo) podés decir **de cuáles depende**, **a qué PC le toca** y **qué
+entrega**. De las dependencias salen los **sprints**, solos: el **sprint en curso** es todo lo que hoy se puede hacer,
+y lo toma cualquier oficina; lo que depende de otro ítem que no terminó es del sprint que sigue. Cada ítem muestra su
+sprint. Uno que espera a otro muestra «Espera a P-1» y no se puede tomar; **apenas ese otro se entrega, ya se puede
+tomar**, en el mismo sprint (muestra «Parte de lo que entregó P-1»). No hace falta cerrar el sprint para seguir. Uno
+asignado a otra PC muestra «Le toca a …» y solo esa PC lo toma.
 
-**Que un equipo te proponga el plan.** Para un pedido grande, instalá el pack **programa** y lanzá una sesión con ese
-equipo y tu pedido. No construye nada: parte el pedido en frentes, con sus dependencias y lo que entrega cada uno.
-Cuando termina, en **Pisos → El trabajo del proyecto** aparece «El equipo propone N frentes»: miralos y apretá
-**Sumar al tablero** (entran todos juntos y los ven las otras PCs) o **Descartar**. Después asignás cada uno a una PC
-si querés, y cada PC lanza su sesión desde el suyo.
+**Que un equipo te arme el backlog.** Para un pedido grande, instalá el pack **scrum** y lanzá una sesión con el
+equipo **scrum** y tu pedido. No hace el trabajo: el **Product Owner** entiende el proyecto y arma el backlog (los
+ítems en orden de valor y el objetivo de cada sprint), el **analista** deja cada ítem listo para empezar y el **Scrum
+Master** revisa que se pueda hacer. Cuando termina, en **Pisos → El backlog del proyecto** aparece «El equipo propone
+N ítems», agrupados por sprint: miralos y apretá **Sumar al backlog** (entran todos juntos y los ven las otras PCs) o
+**Descartar**. Después asignás cada uno a una PC si querés, y cada PC lanza su sesión desde el suyo.
 
-**Lanzar una sesión desde una tarea.** En la tarea, apretá **Lanzar sesión**: se abre Sesiones con la tarea ya elegida.
-Si no escribís una orden, la orden es la tarea. La sesión arranca sola de lo último de la rama principal del
-repositorio, o sea, de lo que ya entregaron las otras PCs: no hay que cambiar de rama ni traer nada antes. Al lanzar, la tarea queda tomada por esta PC, y cuando la sesión termina
-se da por hecha sola: las otras PCs la ven en «Terminadas», con la sesión y la rama donde quedó el trabajo. Si en ese
-momento no hay conexión, la sesión lo avisa y la terminás vos desde Pisos. Esto se hace en la PC, no desde el celular.
+**Lanzar una sesión desde un ítem.** En el ítem, apretá **Lanzar sesión**: se abre Sesiones con el ítem ya elegido.
+Si no escribís una orden, la orden es el ítem. La sesión arranca sola de lo que ya está hecho: de la rama del último
+sprint si todavía no mergeaste su pull request (si ya lo mergeaste, de la rama principal), más lo que entregaron los
+ítems de los que depende, aunque sean de otra PC. No hay que cambiar de rama ni traer nada antes. Al lanzar, la tarea
+queda tomada por esta PC.
 
-**Juntar todo.** Cuando hay frentes terminados, en **Pisos** aparece la sección **Integración**: la lista de frentes
-en el orden en que se juntan y, de cada uno, si su rama ya está disponible. Para que entre lo que hizo otra PC, esa PC
-tiene que **publicar** su sesión. Apretá **Integrar**: opensoma junta las ramas en una rama nueva, sin tocar la carpeta
-del proyecto, y la deja como una sesión terminada. Desde ahí lanzá una sesión de pruebas o de entrega que parta de ella
-para verificar todo junto. Si dos frentes chocan, no queda nada a medias: en el tablero aparece una tarea para la PC
-que hizo ese frente, con los archivos en conflicto; cuando la resuelva (con una sesión lanzada desde esa tarea, que
-parta de la suya), integrá de nuevo. Las anotaciones de dónde salió cada especificación (`specs/fuentes/`) no cuentan
-como choque: se juntan solas.
+**Entregar el ítem.** Cuando la sesión termina, opensoma **entrega** el ítem solo: sube su rama al repositorio y lo da
+por hecho. Las otras PCs lo ven en «Terminadas», y lo que dependía de él ya se puede tomar. **No abre un pull request
+por ítem**: el pull request sale uno solo, con todo el sprint, al cerrarlo. Si en ese momento no hay conexión, en la
+sesión aparece **Entregar P-N**: apretalo cuando vuelva. Esto se hace en la PC, no desde el celular.
 
-**Los contratos entre frentes.** Si en «qué entrega» nombrás un archivo del proyecto (por ejemplo
-`specs/turnos/api.md`), ese archivo es el contrato del frente. Los frentes que dependen de él muestran «Tiene que
-respetar: …» y su sesión recibe la indicación de no cambiarlo. Al integrar, opensoma avisa si un contrato falta, está
-vacío, o si el frente que lo usa trabajó sin tenerlo, lo cambió o tuvo otra versión.
+**Cerrar el sprint.** En **Pisos** está la sección **Sprint N**, con su objetivo (lo cambiás con el lápiz) y qué
+pasa con cada ítem si lo cerrás ahora. Lo cerrás **cuando quieras, desde cualquier PC**: apretá **Cerrar el
+sprint**. opensoma:
 
-**Integrar de nuevo sin perder lo verificado.** Si ya integraste y una sesión arregló algo al verificar, en
-**Partir de** elegí esa sesión (o la integración anterior) en vez de la rama principal: los frentes nuevos se suman
-encima.
+1. **junta** en una rama nueva todo lo entregado, sin tocar la carpeta del proyecto, y la deja como una sesión
+   terminada (si una PC no entregó su ítem, queda para el próximo cierre);
+2. sube esa rama como `sprint/N` y abre **un solo pull request** con todo el sprint (te avisa cuál; queda en
+   **Sprints cerrados**). Lo mergeás vos en GitHub, cuando quieras. Si no mergeaste el del sprint anterior, este ya lo
+   incluye: alcanza con mergear el último. Para abrirlo usa la herramienta de GitHub (`gh`) con tu sesión; si no la
+   tenés, la rama igual sube y lo abrís desde GitHub;
+3. pasa al sprint que sigue lo que **no se terminó**;
+4. arma la **retro**.
+
+**¿De qué rama parte el sprint que sigue?** De la rama principal si ya mergeaste el pull request del sprint; si
+todavía no, de la rama del sprint (`sprint/N`). Lo elige opensoma solo.
+
+Si dos ítems chocan al juntarse, **el sprint no se cierra** y no queda nada a medias: en el backlog aparece un ítem
+para la PC que hizo eso, con los archivos en conflicto; cuando lo resuelva (con una sesión lanzada desde ese ítem, que
+parta de la suya), cerrá el sprint de nuevo. Las anotaciones de dónde salió cada especificación (`specs/fuentes/`) no
+cuentan como choque: se juntan solas. Cerrar el sprint se hace en la PC, no desde el celular.
+
+**La retro.** Cada sprint cerrado tiene la suya, y sale **sola**: abrilo en **Sprints cerrados**. Arriba, los hechos
+(cuánto se trabajó, cuántas devoluciones hubo, cuánto se repitió, qué se quedó sin cupo, cuánto se esperó a una
+persona). Abajo, **qué cambiar antes del sprint que sigue**: una acción por cada cosa que se pasó de la raya, por
+ejemplo «el rol analista con Codex repitió 4 de 8 pasos: probá otra herramienta para ese rol, o sumale una skill».
+Cada una tiene **Aceptar** y **Descartar**. Nada se aplica solo: aceptar una acción la deja anotada en la memoria del
+proyecto (la ven los agentes de todas las oficinas); cambiar la herramienta de un rol o sumarle una skill lo hacés
+vos, en **Equipo**.
+
+Si querés que un equipo mire los números y te diga la causa: en el sprint cerrado, **Dejarle los hechos al equipo**,
+y lanzá una sesión con el equipo **scrum** y el pedido «Retro del sprint N». Cuando termina, en **Pisos**
+aparece «El equipo Scrum propone N cambios»: **Sumar a la retro** y decidí cada uno.
+
+**Los acuerdos entre ítems.** Si en «qué entrega» nombrás un archivo del proyecto (por ejemplo
+`specs/turnos/api.md`), ese archivo es el acuerdo del ítem con los que dependen de él. Esos muestran «Tiene que
+respetar: …» y su sesión recibe la indicación de no cambiarlo. Al cerrar el sprint, opensoma avisa si un acuerdo
+falta, está vacío, o si el ítem que lo usa trabajó sin tenerlo, lo cambió o tuvo otra versión.
+
+**Cerrar sin perder lo verificado.** Si una sesión arregló algo al verificar lo integrado en el sprint anterior, en
+**Partir de** elegí esa sesión (o la integración anterior) en vez de la rama principal: lo nuevo se suma encima.
 
 **Dirigir la sesión de otra PC.** En **Pisos**, cada sesión de otra PC tiene sus botones: **Aprobar** y **Pedir
 cambios** si espera una aprobación, **Detener** si está trabajando, **Retomar** si se frenó. En la sesión queda
@@ -223,26 +255,26 @@ Trabajar con más personas** creá la organización y sumá a las demás por su 
 Cuando esa persona entra con su email en su PC, ve las PCs de la organización como pisos. Las PCs de tu propia
 cuenta siempre pueden todo. Si quitás a alguien, deja de ver y de dirigir (tarda hasta un minuto).
 
-**Si el proyecto llega y dónde está trabado.** En **Pisos → Marcha del proyecto** ves cuántos frentes van, a qué
+**Si el proyecto llega y dónde está trabado.** En **Pisos → Marcha del proyecto** ves cuántos ítems van, a qué
 ritmo se vienen terminando y, a ese ritmo, cuándo termina el último. Con el lápiz ponés la **fecha objetivo** del
 proyecto: la ven todas las PCs y la sección dice si llega o cuántos días después termina. Al lado, **Para mirar**
-junta los frentes que conviene revisar: sin cupo, esperando a una persona (una aprobación o una consulta en otra
+junta los ítems que conviene revisar: sin cupo, esperando a una persona (una aprobación o una consulta en otra
 PC), con el tope alcanzado, con más de un día en curso, o listos hace dos días sin que nadie los tome. Con **Ver**
-se abre la salud de cada frente (cuánto trabajó, cuánto estuvo frenado, cuántas vueltas le pidió el revisor) y la
+se abre la salud de cada ítem (cuánto trabajó, cuánto estuvo frenado, cuántas vueltas le pidió el revisor) y la
 **línea de tiempo** con lo que fue pasando en todas las PCs. Todo sale del tablero: se ve aunque las otras PCs
 estén apagadas, y también en el celular (**Pisos**).
 
-**Si dos oficinas se van a pisar.** En la misma sección aparecen los **choques entre frentes**: frentes que todavía
-no se juntaron y cambiaron el mismo archivo, o donde uno cambió algo que el otro usa. Lo ves antes de integrar, para
+**Si dos oficinas se van a pisar.** En la misma sección aparecen los **choques entre ítems**: ítems que todavía
+no se juntaron y cambiaron el mismo archivo, o donde uno cambió algo que el otro usa. Lo ves antes de cerrar el sprint, para
 que esas oficinas se pongan de acuerdo. Cada sesión informa lo que tocó cuando termina, se detiene o queda
-esperando; una sesión que está trabajando sin frenar todavía no aparece. Cuando los frentes se integran sin chocar,
+esperando; una sesión que está trabajando sin frenar todavía no aparece. Cuando los ítems se juntan sin chocar,
 el aviso se va.
 
 **Cuando una oficina necesita algo de otra.** En **Pisos → Pedidos entre oficinas** escribís qué necesitás (un
 dato, un archivo, una decisión: lo que sea), a qué oficina y, si una sesión de esta PC está frenada por una consulta
 de un agente, elegís esa consulta. La otra oficina lo ve en el mismo lugar y puede **responderlo** (con los archivos
-del proyecto donde está, si corresponde) o tocar **Todavía no está** y elegir qué frente lo va a entregar: el pedido
-queda en espera y **se responde solo cuando ese frente termina**. Cuando llega la respuesta, la consulta del agente
+del proyecto donde está, si corresponde) o tocar **Todavía no está** y elegir qué ítem lo va a entregar: el pedido
+queda en espera y **se responde solo cuando ese ítem termina**. Cuando llega la respuesta, la consulta del agente
 se contesta sola y la sesión sigue; queda anotado en la memoria del proyecto, en la tarea y en la línea de tiempo.
 En la Oficina lo ves: Vos se lleva el pedido, el puesto dice a quién espera y de dónde llegó.
 
@@ -259,9 +291,33 @@ entrante** con la cámara y el nombre de quien llama, y dos botones:
   escriben. Recién ahí se pueden escribir.
 - **Cortar** (el rojo): no atiende. A quien llamó le avisa que no pudieron atender y que intente más tarde.
 
+**Lo que escribís en la llamada lo contesta el Vos de la otra oficina**, aunque allá haya atendido una persona: el Vos
+es un agente con lo que pasa en esa oficina (el tablero, sus sesiones, los archivos del proyecto), así que si pedís
+cómo viene algo o dónde está un archivo, te responde él. La persona de allá puede escribirte igual: en la misma
+charla contestan los dos. Si esa oficina tiene apagado **contesta sola** (en Pisos → Pedidos entre oficinas), contesta
+solo la persona.
+
 Si nadie atiende en un rato, la llamada se corta sola y avisa que no atendieron. Una vez atendida, la llamada **no
 se corta sola**: dura hasta que alguno de los dos aprieta **Cortar** en la ventanita de la charla; mientras tanto, Vos
-no deja la sala. La ventanita se puede minimizar.
+no deja la sala. La ventanita aparece **abajo a la izquierda**, al lado del menú (en la Oficina queda sobre la cocina,
+así no tapa la sala de reuniones donde se ve la llamada). La acomodás como quieras: se **estira** arrastrando su
+esquina de arriba a la derecha (el tamaño queda recordado), se **maximiza** a todo el lugar que hay al lado del menú
+con el botón de las flechas (y con el mismo vuelve al tamaño de antes) y se **minimiza** con la rayita: queda una
+pastilla en el mismo rincón. Cuando llega un mensaje, el
+borde de la ventanita **se ilumina** en verde; si está minimizada, la pastilla late y cuenta los mensajes que no
+viste. Los **mensajes de voz** se escuchan con su botón de reproducir (la barra muestra por dónde va y se toca para
+saltar); al grabar uno, una barra verde muestra lo que capta el micrófono: si no se mueve, no te está escuchando, y
+un mensaje mudo no se manda. Con el **clip** le mandás un **archivo** a la otra oficina (un contrato de una API, un
+documento: md, txt, json, yaml, yml, xml, csv, pdf, png, jpg, jpeg, proto, graphql, sql, wsdl, xsd, docx, xlsx, log; hasta 4 MB). El que
+te mandan aparece con su nombre y el botón **Guardar**: elegís dónde guardarlo (nunca se guarda solo). Los archivos
+los manda siempre una persona: el Vos, cuando contesta solo, no manda archivos. En la charla, lo que escribís vos va a la derecha, en azul; lo de la otra oficina, a la izquierda, con su
+inicial y su color. Cuando del otro lado **están escribiendo** aparece un globo con renglones que se van llenando, y
+cuando **graban un mensaje de voz**, un micrófono con su onda (también lo dice arriba, bajo el nombre).
+
+La llamada llega **en el momento** (va directo de una PC a la otra, cifrada, sin pasar por el repositorio) y suena
+estés en la pantalla que estés, no solo en la Oficina. En la charla, además de escribir, podés mandar un **mensaje de
+voz**: tocás el micrófono, hablás (hasta un minuto y medio) y tocás **Enviar**, o el tacho para descartarlo. Las dos PCs
+tienen que tener el proyecto abierto en opensoma y la cuenta conectada.
 
 Un pedido hecho desde **Pedidos entre oficinas** que espera la consulta de un agente sigue como siempre: quien lo
 recibe escribe la respuesta, y eso lo cierra.
@@ -269,35 +325,49 @@ recibe escribe la respuesta, y eso lo cierra.
 Con **Esta oficina contesta sola lo que ya
 tiene** prendido (viene así), la IA por defecto de cada PC mira lo que su equipo ya hizo y responde o deja en espera
 los pedidos que le llegan, sin esperar a una persona; si te preguntan **cómo vienen** o si llegan con el tiempo, lo
-contesta con el tablero (tus frentes y la marcha del proyecto), aunque esa PC no tenga una IA configurada; lo que no
+contesta con el tablero (tus ítems y la marcha del proyecto), aunque esa PC no tenga una IA configurada; lo que no
 sabe queda para vos, y la respuesta avisa que no la
 revisó nadie. Desde el **celular** hacés lo mismo sin volver a la PC: te llega el aviso cuando un agente pregunta, cuando otra
 oficina te pide algo y cuando llega lo que pediste; en la consulta del agente tocás **Pedírselo a otra oficina**; y en
 Pisos ves los pedidos y podés pedir, responder, dejar en espera, retirar y prender o apagar «contesta sola». Para que
 los avisos lleguen, opensoma tiene que estar abierto con ese proyecto en la PC.
 
+**Una oficina que terminó ayuda a las demás.** Si una PC terminó sus ítems y lo que sigue espera el cierre del
+sprint, no se queda quieta: en **Pisos → Ayuda entre oficinas**, con **Esta PC ayuda y presta tareas** prendido (en
+cada PC; viene apagado), las sesiones que trabajan un ítem le prestan tareas que todavía no empezaron y la PC libre las
+hace sola con su equipo (te avisa en la PC y en el celular: «Esta oficina ayuda a …»). Cuando termina, la oficina dueña junta lo que hizo y su equipo lo revisa como cualquier
+tarea; lo que gastó suma a ese ítem. Elegís **con qué equipo ayuda** esa PC: **Automático** (usa uno instalado que
+tenga el rol que hace falta o, si no hay, instala el de la otra oficina desde su pack) o **Manual** (elegís vos el
+equipo, y en **Equipos** le cambiás las herramientas si querés). Si le falta algo para ayudar (por ejemplo, el pack),
+te lo dice ahí mismo. Abajo ves las **tareas prestadas**: de qué ítem, de qué oficina a cuál y en qué están. Prender
+la ayuda es el permiso para que esa PC suba al repositorio las ramas de la ayuda (nunca la rama principal). Si nadie
+toma una tarea prestada, la oficina dueña la hace igual: nunca espera a una ayuda que nadie tomó. Y si la PC que la
+tomó deja de dar señales (por ejemplo, se cerró opensoma ahí) y la dueña ya no tiene otra cosa que hacer, a los 20
+minutos la recupera y la hace ella; en la lista se ve «sin señales».
+
 **El resumen de todo, en una hoja.** En **Pisos → Cierre del proyecto** (mientras el proyecto está a medias se
 llama **Resumen del proyecto hasta ahora**) ves, sumando todas las sesiones de todas las PCs: cuánto duró, cuánto
 tiempo se trabajó y cuánto estuvo frenado, cuántas sesiones corrieron, cuántos tokens se usaron y qué parte se fue
-en repetir trabajo; y lo mismo por PC, por herramienta y por frente. Con **Copiar resumen** te lo llevás como texto
-para pegarlo en un informe. Cuenta las sesiones lanzadas desde un frente: una sesión suelta queda en el consumo de
-su PC. El tiempo de un frente se le cuenta a la PC que lo tiene o lo terminó.
+en repetir trabajo; y lo mismo por PC, por herramienta y por ítem. Con **Copiar resumen** te lo llevás como texto
+para pegarlo en un informe. Cuenta las sesiones lanzadas desde un ítem: una sesión suelta queda en el consumo de
+su PC. El tiempo de un ítem se le cuenta a la PC que lo tiene o lo terminó.
 
-**Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron las sesiones lanzadas desde los frentes,
-sumando todas las PCs: por PC, por frente y por herramienta. Se mide **en tokens**, porque es lo que informan casi
+**Cuánto se usa.** En **Pisos → Consumo del proyecto** ves lo que usaron todas las sesiones del proyecto, sumando
+todas las PCs: por PC, por ítem y por herramienta. Las que no salieron de un ítem (como la planificación que arma el
+backlog) suman a su PC y al total, y van en la fila **Sin ítem**. Se mide **en tokens**, porque es lo que informan casi
 todas las herramientas; el costo en dólares lo informan pocas, y aparece al lado, más chico, cuando alguna lo dio
 (con planes pagos por mes es un equivalente, no lo que pagás). Una herramienta que no informa tokens (Kiro) figura
 como «no informa tokens»: su trabajo no entra en la cuenta. Con el lápiz le ponés un **tope** a una PC; el tope de
-un frente se pone al editarlo. Los dos se escriben en millones de tokens. Con el tope alcanzado no se lanzan más
-sesiones para ese frente (o desde esa PC), y la que está corriendo se frena antes de su paso siguiente. Abajo,
-**Eficiencia** dice cuántos tokens cuesta en promedio un frente terminado, cuánto se fue en **repetir trabajo**
+un ítem se pone al editarlo. Los dos se escriben en millones de tokens. Con el tope alcanzado no se lanzan más
+sesiones para ese ítem (o desde esa PC), y la que está corriendo se frena antes de su paso siguiente. Abajo,
+**Eficiencia** dice cuántos tokens cuesta en promedio un ítem terminado, cuánto se fue en **repetir trabajo**
 (pasos en los que un rol volvió sobre una tarea que ya había trabajado: la devolvió el revisor, fallaron los tests o
 falló la herramienta) y, por rol, cuánto usa cada herramienta por paso y cuántos de sus pasos fueron repetir.
 
 **Si una PC se queda sin cupo.** Cuando una sesión queda esperando que se renueve el cupo de sus herramientas, su
 tarea lo dice en el tablero («sin cupo hasta las 18:00») y aparece **Pasar a otra PC…**: la tarea se suelta y queda
 asignada a la PC que elijas. En esa PC lanzás una sesión nueva; si publicaste la anterior, puede partir de ella.
-Para elegir bien, cada piso dice qué herramientas tiene **sin cupo** y hasta cuándo, y en **Para mirar** el frente
+Para elegir bien, cada piso dice qué herramientas tiene **sin cupo** y hasta cuándo, y en **Para mirar** el ítem
 frenado muestra **Con cupo ahora**: las PCs prendidas que tienen cupo de esa herramienta. En la lista de **Pasar a
 otra PC…**, las que tampoco tienen figuran como «también sin cupo». De una PC apagada no se sabe su cupo.
 
@@ -322,12 +392,12 @@ Cuando el proyecto está en dos o más PCs, la pantalla **Oficina** arranca most
 oficina, con su equipo adentro. La tuya está iluminada; las demás, más oscuras. Las que esperan a una persona laten
 en ámbar y las que no están conectadas quedan a oscuras.
 
-- **Pasá el puntero por una oficina** para ver de quién es, cuántos trabajan y qué frente tiene.
+- **Pasá el puntero por una oficina** para ver de quién es, cuántos trabajan y qué ítem tiene.
 - **Tocá una oficina** para entrar: la tuya es tu Oficina de siempre; la de otra PC se puede mirar.
-- **En la planta baja están los frentes del proyecto**, una carpeta por cada uno (si son muchos se apilan, con los que se pueden empezar arriba). Los encendidos se pueden empezar: tocá
+- **En la planta baja están los ítems del proyecto**, una carpeta por cada uno (si son muchos se apilan, con los que se pueden empezar arriba). Los encendidos se pueden empezar: tocá
   uno y apretá **Lanzar sesión** (si tenés más de un equipo, elegí con cuál). Vas a ver a la persona de tu PC bajar
   por el ascensor, levantar la carpeta y subirlo a su piso; cuando llega, entrás sola a tu oficina con la sesión ya
-  trabajando. Los apagados esperan a otro frente. Con **Con más detalle…** escribís la orden antes de lanzar.
+  trabajando. Los apagados esperan a otro ítem. Con **Con más detalle…** escribís la orden antes de lanzar.
 - **Edificio** (arriba) vuelve al edificio desde cualquier oficina.
 
 ### En el celular
@@ -338,10 +408,10 @@ que tomó; el que late te está esperando. La planta baja es el tablero del proy
 en curso y lo que se puede empezar. Tocá un piso para pasar a esa PC. El tablero desde el celular se mira; las tareas
 se toman y se lanzan desde la PC.
 
-Si el proyecto está en dos o más PCs, arriba de todo aparece **el edificio del juego**, el mismo de la Oficina de la
-PC: cada PC es una oficina con su equipo adentro y su nombre encima, y en la vereda están los frentes del proyecto
-como carpetas. Tocá una oficina para pasar a esa PC (si es la que ya estás mirando, abre su Oficina) y tocá una carpeta para
-ver ese frente. Con un dedo lo movés y con dos lo acercás.
+Si el proyecto está en dos o más PCs, el botón **Meet: hablar con las oficinas** abre **Meet**: ahí llamás al Vos de
+cada una de tus PCs para preguntarle cómo viene y ves lo que te hayan pedido, sin estar frente a la PC (también se
+abre desde el **Inicio** y desde **Más**). La llamada va por la misma línea directa que usan las PCs entre ellas: llega
+en el momento. El edificio del juego está solo en la Oficina de la PC.
 
 ### El cifrado
 
@@ -408,7 +478,7 @@ transporta sin poder leerlo. No hay que hacer nada: se activa solo.
 | **«La clave de este dispositivo cambió»** | El puente informó otra clave para un dispositivo ya vinculado. No se le contesta: desvinculalo en opensoma y vinculalo de nuevo |
 | Una tarea del tablero quedó **«Sin subir»** | Esa PC no llega al repositorio remoto. Sube sola cuando vuelva la conexión; si no vuelve, revisá que esa PC pueda hacer `git push` al repositorio |
 | Al tomar o crear una tarea dice que **git no tiene guardada una cuenta con permiso para subir** («could not read Username») | Esa PC llega al repositorio pero no puede subir con tu cuenta. Pasa en Linux y macOS, que no traen el administrador de credenciales de Git para Windows: iniciá sesión en git en esa PC (en Ubuntu, con GitHub: [instalador de Linux](../escritorio/instalador-linux.md), sección 6) |
-| No puedo lanzar una sesión: **«ya se gastó el tope de…»** | Subí o sacá el tope: el de un frente, al editarlo; el de una PC, en **Consumo del proyecto** |
+| No puedo lanzar una sesión: **«ya se gastó el tope de…»** | Subí o sacá el tope: el de un ítem, al editarlo; el de una PC, en **Consumo del proyecto** |
 | En **Pisos** solo aparece **Esta PC** | La otra PC no tiene clonado el mismo repositorio (tiene que ser la misma dirección remota), no lo tiene entre sus proyectos recientes, o tiene un opensoma anterior |
 | Al elegir otra PC en **Piso**: «… no tiene sesiones en ese proyecto» | Elegí el proyecto en el segundo selector (el que tiene sesiones) |
 | opensoma dice **«Sin conexión · Se cortó la conexión con el puente»** en todas las PCs a la vez | El puente se quedó sin el cupo diario del plan gratis de Cloudflare (pasaba con versiones viejas del puente). Hacé la parte 1.4 para publicar la versión nueva; si ya estaba cortado, vuelve solo a las 21:00 (hora de Argentina) |

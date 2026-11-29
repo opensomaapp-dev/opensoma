@@ -13,6 +13,16 @@ Panel → **Armar con IA** → contá:
   base de Notion, un tablero): el arquitecto la lee completa, con sus subpáginas.
 - **Contexto y material** (opcional): más contexto o archivos de ejemplo.
 
+**Si lo que hay que hacer ya está escrito** en Notion, Jira, Linear, Google Drive, Google Docs o GitHub, **pegá el link**
+en el pedido (en el proceso o en el contexto) y listo: el arquitecto lo lee entero, con sus subpáginas, y arma el equipo a
+partir de eso. Si es un documento (Word, PDF, planillas, capturas), adjuntalo en **Contexto y material**.
+
+El acceso a esos servicios se configura **una sola vez** en **Configuración → Integraciones** y queda para todo el
+proyecto. Si pegaste un link de un servicio que todavía no está conectado (o cuya sesión venció), el arquitecto **te lo
+pide** antes de leer: tocás **Conectar**, iniciás sesión aparte y sigue solo. Si preferís, **Seguí sin leerlo**: arma el
+equipo con lo que le contaste, sin inventar lo que no pudo leer. Lo mismo si no pudo abrir el link (una página privada):
+te pide el acceso **antes** de hacerte cualquier pregunta.
+
 A la derecha, en **El arquitecto**, elegís con qué herramienta y modelo se diseña (por defecto, tu agente por
 defecto). Después, **Diseñar el equipo**.
 
@@ -21,6 +31,19 @@ faltan la parte de IA (Google ADK, PostgreSQL con pgvector y Redis), la integrac
 
 Antes de tocar nada, el arquitecto **mira tu proyecto**: el código, las especificaciones, los packs y equipos que ya
 tenés y cómo verifica cada uno. Así diseña para lo que existe y no rehace lo que ya hace otro equipo.
+
+### Si le falta un dato, te pregunta
+
+No hace falta que sepas qué contar. Si con lo que escribiste no le alcanza, a los pocos minutos la propuesta pasa a
+**Te hizo preguntas** y te muestra hasta cinco, cortas (cómo te llega el material, a quién va lo que sale, quién
+revisa, qué no puede fallar, cuánto se repite). Cada una se contesta con un toque: tiene opciones, **Otra cosa…**
+para escribir la tuya (o dictarla), y ya viene marcado lo que el arquitecto supondría.
+
+- **Enviar y armar el equipo**: diseña con tus respuestas. Podés contestar solo algunas.
+- **Seguí con lo que supongas**: diseña sin esperar; lo que supuso te lo deja anotado en la explicación, para
+  corregirlo después con **Pedir cambios**.
+
+Si lo que contaste ya alcanza, no pregunta nada y diseña directo. También se contestan desde el celular.
 
 ## 2. Qué hace mientras trabaja
 
@@ -43,6 +66,11 @@ reglas nuevas, cuántas veces te pide aprobar y con qué comando se verifica el 
   completo**.
 - **La propuesta** (**PROPUESTA.md**): qué leyó, qué tecnologías verificó, en qué orden usar los equipos y qué
   preparar antes.
+- **Manual de uso** (**MANUAL.md**): cómo usar el equipo, paso a paso, **para lo que pediste** (qué escribir en cada
+  sesión, en qué orden, dónde aprobás, pedidos de ejemplo de tu trabajo) y qué es en detalle cada agente, skill, regla
+  y plantilla. En **Tu trabajo, parte por parte** tenés cada hito, historia o ítem de lo que le pasaste (por ejemplo,
+  tu página de Notion), en orden, con qué equipo correrlo y qué escribir en el pedido. Se puede **Descargar**, y queda guardado con el equipo: después de instalarlo lo abrís desde
+  **Equipos**, con el botón **Manual** de su tarjeta.
 - **Skills y reglas**: las nuevas, cada una con su descripción; tocándola, ves su contenido.
 - **Lo que pediste**: tu pedido y los cambios que le pediste después.
 
@@ -55,22 +83,21 @@ arquitecto los aplica) y **Guardar como pack**.
 **Instalar** (o **Instalar los N equipos** si propuso varios) los suma como equipos más: los que ya tenías siguen
 igual. En cada sesión elegís con qué equipo trabajar.
 
-Lo que armó la IA queda además como un **pack** del proyecto, con el nombre del equipo: lo ves en **Proyecto →
-Packs** (también desde **Ver el pack** en la propuesta instalada). Ahí abrís y cambiás las instrucciones de cada
-agente, sus skills y sus reglas, o sumás nuevas; lo que guardás le llega al equipo instalado. Y lo exportás a `.zip`
-como cualquier pack.
+El equipo que armó la IA lo ves y lo editás en **Equipos** (también desde **Ver el equipo** en la propuesta
+instalada): ahí abrís y cambiás las instrucciones de cada agente, sus skills, sus reglas y sus plantillas, o sumás
+nuevas. Y lo exportás como archivo con **Exportar**, para llevarlo a otro proyecto.
 
 Si instalaste un equipo antes de que se instalaran como pack, abrí su propuesta en **Armar con IA** (Propuestas
-anteriores) y tocá **Pasar a pack**: el mismo equipo, con el mismo nombre, queda atado a su pack y aparece en Packs.
+anteriores) y tocá **Pasar a pack**: el mismo equipo, con el mismo nombre, queda guardado también como archivo exportable.
 
 ## 5. Guardar como pack (para usarlo en otro proyecto)
 
-**Guardar como pack** → nombre y versión. Queda en la carpeta `.opensoma/packs/` del proyecto (lo ves en **Proyecto → Packs**)
-con su `.zip` al lado. Ese `.zip` se instala en cualquier otro proyecto como cualquier pack:
+**Guardar como pack** → nombre, versión y, si querés, **Carpeta → Elegir…** para dejar el `.zip` donde te sirva
+(la próxima vez te propone la misma). Sin elegir, queda en la carpeta `.opensoma/packs/` del proyecto. Ese `.zip` se importa en cualquier otro proyecto:
 
-1. En el otro proyecto: **Proyecto → Packs → Importar pack**.
-2. Si ese proyecto no tenía equipo, el del pack queda como el suyo. Si ya tenía, agregalo en **Equipos** (equipos
-   listos de los packs).
+1. En el otro proyecto: **Equipos → Importar equipo**.
+2. Queda instalado solo. Si ese proyecto no tenía equipo, queda por defecto; si ya tenía, lo ves en **Equipos
+   instalados** y lo ponés con **Usar por defecto**.
 
 El pack trae todo lo que necesita (también las skills de tu proyecto que el equipo reutiliza) y no se mezcla con
 otros packs.

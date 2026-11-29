@@ -143,7 +143,7 @@ test("la oficina contesta sola: responde lo que ya tiene, deja en espera lo que 
     const asked = [];
     // La IA de mentira: contesta según lo que le piden
     const runStep = async (step) => {
-      asked.push([step.access, step.cwd === b, /Los frentes de esta oficina/.test(step.prompt), /P-1 \[en curso\] Catálogo de errores/.test(step.prompt)]);
+      asked.push([step.access, step.cwd === b, /Los ítems de esta oficina/.test(step.prompt), /P-1 \[en curso\] Catálogo de errores/.test(step.prompt)]);
       if (/listado de estados/.test(step.prompt)) return { ok: true, text: 'Lo encontré.\nRESPUESTA: {"estado": "tiene", "texto": "Son tres", "archivos": ["estados.md", "no-existe.md", "../afuera.md"]}' };
       if (/catálogo de errores/.test(step.prompt)) return { ok: true, text: 'RESPUESTA: {"estado": "espera", "frente": "P-1", "texto": "falta terminarlo"}' };
       return { ok: true, text: "No sé de qué hablan." };
@@ -170,7 +170,7 @@ test("la oficina contesta sola: responde lo que ya tiene, deja en espera lo que 
     assert.deepEqual(readAutoAnswer('RESPUESTA: {"estado": "espera", "frente": "P-9"}', fronts), { kind: "no" });
     assert.deepEqual(readAutoAnswer('RESPUESTA: {"estado": "tiene", "texto": ""}', fronts), { kind: "no" });
     assert.deepEqual(readAutoAnswer("RESPUESTA: {roto", fronts), { kind: "no" });
-    assert.match(autoAnswerPrompt({ request: { id: "R-9", text: "x", from: { floor: "PC-A" } }, fronts: [], floor: "PC-B" }), /no tiene frentes/);
+    assert.match(autoAnswerPrompt({ request: { id: "R-9", text: "x", from: { floor: "PC-A" } }, fronts: [], floor: "PC-B" }), /no tiene ítems/);
   } finally {
     clean(base);
   }
@@ -197,7 +197,7 @@ test("«¿cómo vienen?» lo contesta la oficina con su tablero: con la IA, y ta
     const r1 = sharedBoard(a).requests.find((r) => r.id === "R-1");
     assert.equal(r1.status, "answered");
     assert.equal(r1.answer.auto, true);
-    assert.match(r1.answer.text, /PC-B: 0 de 1 frentes terminados/);
+    assert.match(r1.answer.text, /PC-B: 0 de 1 ítems terminados/);
     assert.match(r1.answer.text, /P-1 Backend de turnos: en curso/);
     // Sin ninguna IA que pueda contestar, igual
     requestFromOffice(a, { text: "¿En qué están? ¿Van a tiempo?", to: "PC-B", by: A });

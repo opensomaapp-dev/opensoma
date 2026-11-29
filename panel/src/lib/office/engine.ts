@@ -360,6 +360,10 @@ export type Actor = {
   waitSince?: number | null;
   coffeeAt?: number;
   cup?: number;
+  /** Lleva un libro de la biblioteca de la cocina (lo sacó y va a leerlo a un sillón, o lo está leyendo). */
+  book?: boolean;
+  /** De qué biblioteca lo sacó (su índice entre los muebles de la cocina): a esa le falta el libro. */
+  bookFrom?: number;
 };
 
 export type Tone = "info" | "ok" | "warn" | "bad";
@@ -884,16 +888,17 @@ export function layoutRoom(n: number, zoneKeys?: string[], fixed?: RoomLayout): 
 // pone la animación de cada lugar y abre la heladera o enciende la cafetera cuando alguien las usa.
 
 /** Cuántas baldosas suma la cocina adelante de la sala. */
-export const KITCHEN_DEPTH = 8.5;
+export const KITCHEN_DEPTH = 10.5;
 
-export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa" | "snack" | "barra" | "mesa" | "sillon" | "charla" | "juego";
+export type KitchenSpotKind = "cafe" | "heladera" | "micro" | "agua" | "gaseosa" | "snack" | "barra" | "mesa" | "sillon" | "charla" | "juego" | "libros" | "lectura";
 /**
  * Un lugar de la cocina. `face`: hacia dónde mira quien está ahí — `front` hacia la cámara por la izquierda (+y),
  * `right` hacia la cámara por la derecha (+x), `left` de espaldas hacia la pared izquierda (−x), `back` de espaldas
  * hacia el fondo (−y: los que juegan, mirando la tele). `mate`: el lugar de quien le queda al lado para charlar (su índice).
+ * `shelf`: en una biblioteca, cuál es (su índice entre los muebles): a esa le falta el libro mientras alguien lo tiene.
  */
-export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number };
-export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks";
+export type KitchenSpot = { x: number; y: number; kind: KitchenSpotKind; face: "front" | "right" | "left" | "back"; mate?: number; shelf?: number };
+export type KitchenItemKind = "heladera" | "mesada" | "dispenser" | "desayunador" | "banqueta" | "mesa" | "silla" | "sillon" | "mesita" | "planta" | "tv" | "sillon-juegos" | "gaseosas" | "snacks" | "biblioteca" | "biblioteca-frente" | "sillon-lectura" | "mesita-lectura" | "lampara" | "alfombra";
 /** Un mueble de la cocina: por dónde se lo ubica (`x`, `y`), si mira a la derecha (`flip`) y, si no se atraviesa, su lugar en el piso. */
 export type KitchenItem = { kind: KitchenItemKind; x: number; y: number; flip?: boolean; solid?: boolean; box: Box };
 export type Kitchen = {
@@ -925,6 +930,28 @@ export function layoutKitchen(gx: number, y0: number): Pick<Kitchen, "items" | "
   spots.push({ x: 1.4, y: y0 + 6.2, kind: "gaseosa", face: "left" });
   items.push({ kind: "snacks", x: 0.45, y: y0 + 7.3, solid: true, box: box(0.05, y0 + 6.85, 0.8, 0.9) });
   spots.push({ x: 1.4, y: y0 + 7.3, kind: "snack", face: "left" });
+  items.push({ kind: "planta", x: 0.5, y: y0 + 8.4, solid: true, box: box(0.2, y0 + 8.1, 0.6, 0.6) });
+  // El rincón de lectura, en la esquina de adelante (la que queda libre): dos bibliotecas altas en L —una al fondo, de
+  // frente, y otra a la izquierda, mirando a la derecha—, abiertas hacia la cámara para que nada tape a quien lee. En
+  // el medio, una alfombra con dos sillones en ángulo, mirando hacia ella (uno de frente, desde el fondo, y otro desde
+  // la izquierda, mirando a la derecha), una mesita en el medio y la lámpara de pie en la esquina entre los dos, fuera de
+  // la alfombra. Quien descansa saca un libro (parado de espaldas) y se sienta a leerlo; a los sillones se llega solo
+  // desde una biblioteca: nadie se sienta a leer sin libro (`kitchenTick`)
+  const nx = Math.max(1.8, gx - 6.6);
+  const ny = y0 + 6.2;
+  items.push({ kind: "alfombra", x: nx + 3.4, y: ny + 3.15, box: box(nx + 2.2, ny + 2.05, 2.4, 2.2) });
+  items.push({ kind: "biblioteca-frente", x: nx + 4.2, y: ny + 0.2, solid: true, box: box(nx + 3.1, ny, 2.2, 0.4) });
+  spots.push({ x: nx + 4.2, y: ny + 1.1, kind: "libros", face: "back", shelf: items.length - 1 });
+  items.push({ kind: "biblioteca", x: nx + 0.2, y: ny + 1.9, solid: true, box: box(nx + 0.02, ny + 0.8, 0.4, 2.2) });
+  spots.push({ x: nx + 1.2, y: ny + 1.9, kind: "libros", face: "left", shelf: items.length - 1 });
+  items.push({ kind: "planta", x: nx + 0.3, y: ny + 0.3, solid: true, box: box(nx, ny, 0.6, 0.6) });
+  items.push({ kind: "planta", x: nx + 2.4, y: ny + 0.4, solid: true, box: box(nx + 2.1, ny + 0.1, 0.6, 0.6) });
+  items.push({ kind: "sillon-lectura", x: nx + 3.55, y: ny + 2.4, box: box(nx + 3.1, ny + 1.95, 0.9, 0.3) });
+  spots.push({ x: nx + 3.55, y: ny + 2.4, kind: "lectura", face: "front" });
+  items.push({ kind: "sillon-lectura", x: nx + 2.45, y: ny + 3.5, flip: true, box: box(nx + 2.0, ny + 3.05, 0.3, 0.9) });
+  spots.push({ x: nx + 2.45, y: ny + 3.5, kind: "lectura", face: "right" });
+  items.push({ kind: "mesita-lectura", x: nx + 3.6, y: ny + 3.6, solid: true, box: box(nx + 3.35, ny + 3.35, 0.5, 0.5) });
+  items.push({ kind: "lampara", x: nx + 2.05, y: ny + 2.0, solid: true, box: box(nx + 1.9, ny + 1.85, 0.3, 0.3) });
   const mate = (a: number, b: number) => {
     spots[a].mate = b;
     spots[b].mate = a;
@@ -1029,14 +1056,28 @@ function kitchenSpotOf(world: OfficeWorld, a: Actor): Pt {
   const k = world.kitchen!;
   let i = k.at[a.key];
   if (i === undefined || !k.spots[i]) {
-    // Los primeros en quedar libres van derecho al rincón de juegos (así la tele se prende enseguida); los demás, a
-    // un lugar libre cualquiera
+    // Los primeros en quedar libres van derecho al rincón de juegos (así la tele se prende enseguida); el siguiente, a
+    // buscar un libro si nadie está leyendo (así el rincón de lectura se ve en uso); los demás, a un lugar libre cualquiera
     const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
     const game = k.spots.findIndex((s, j) => s.kind === "juego" && !taken.has(j));
-    i = game >= 0 ? game : freeKitchenSpot(world, a, seed(a.key));
+    i = game >= 0 ? game : (libraryFor(world, a) ?? freeKitchenSpot(world, a, seed(a.key)));
     k.at[a.key] = i;
   }
   return { x: k.spots[i].x, y: k.spots[i].y };
+}
+
+/**
+ * La biblioteca libre a la que va quien descansa, si nadie está leyendo ni yendo a buscar un libro y queda un sillón
+ * de lectura libre (si no, `null`): así siempre hay uno leyendo mientras haya quien descansa, sin que se junten todos.
+ */
+function libraryFor(world: OfficeWorld, a: Actor): number | null {
+  const k = world.kitchen!;
+  const others = world.actors.filter((x) => x !== a && !x.away);
+  if (others.some((x) => x.book || k.spots[k.at[x.key]]?.kind === "libros" || k.spots[k.at[x.key]]?.kind === "lectura")) return null;
+  const taken = new Set(others.map((x) => k.at[x.key]));
+  if (!k.spots.some((s, j) => s.kind === "lectura" && !taken.has(j))) return null;
+  const i = k.spots.findIndex((s, j) => s.kind === "libros" && !taken.has(j) && j !== k.at[a.key]);
+  return i >= 0 ? i : null;
 }
 
 function freeKitchenSpot(world: OfficeWorld, a: Actor, from: number): number {
@@ -1046,7 +1087,8 @@ function freeKitchenSpot(world: OfficeWorld, a: Actor, from: number): number {
   for (let j = 0; j < n; j++) {
     // (de a 7: así no van todos al vecino, se reparten por la cocina)
     const i = (from + j * 7) % n;
-    if (!taken.has(i) && i !== k.at[a.key]) return i;
+    // (a los sillones de lectura se llega solo con un libro: desde la biblioteca)
+    if (!taken.has(i) && i !== k.at[a.key] && k.spots[i].kind !== "lectura") return i;
   }
   return from % n;
 }
@@ -1063,6 +1105,8 @@ export function kitchenAt(world: OfficeWorld, a: Actor): { spot: KitchenSpot; in
 
 /** Cada cuánto cambia de lugar quien descansa en la cocina (entre uno y otro, según el agente). */
 const KITCHEN_STAY_MS = [14_000, 30_000];
+/** Lo que tarda en elegir y sacar un libro de la biblioteca (la animación de usar algo de espaldas). */
+export const BOOK_PICK_MS = 2_800;
 
 /** Quien descansa en la cocina: anota cuándo llegó a su lugar y, pasado un rato, va a otro libre. `true` si lo movió. */
 function kitchenTick(world: OfficeWorld, a: Actor): boolean {
@@ -1075,10 +1119,26 @@ function kitchenTick(world: OfficeWorld, a: Actor): boolean {
   }
   if (k.since[a.key] === undefined) {
     k.since[a.key] = world.t;
-    k.next[a.key] = world.t + KITCHEN_STAY_MS[0] + ((seed(a.key) + here.index * 977) % (KITCHEN_STAY_MS[1] - KITCHEN_STAY_MS[0]));
+    const stay = KITCHEN_STAY_MS[0] + ((seed(a.key) + here.index * 977) % (KITCHEN_STAY_MS[1] - KITCHEN_STAY_MS[0]));
+    // En la biblioteca, solo lo que tarda en elegir y sacar el libro; leyendo, un rato más largo que en otro lado
+    k.next[a.key] = world.t + (here.spot.kind === "libros" ? BOOK_PICK_MS : here.spot.kind === "lectura" ? stay * 1.5 : stay);
   }
-  if (world.t < (k.next[a.key] ?? 0) || world.status !== "running") return false;
-  const i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
+  // (con la sesión parada cada uno se queda donde está; salvo quien sacó un libro, que se lo lleva a un sillón)
+  if (world.t < (k.next[a.key] ?? 0) || (world.status !== "running" && here.spot.kind !== "libros")) return false;
+  // Sacó un libro: va con él a un sillón libre (si están los dos ocupados, lo deja y hace otra cosa)
+  let i = -1;
+  if (here.spot.kind === "libros") {
+    const taken = new Set(world.actors.filter((x) => x !== a && !x.away).map((x) => k.at[x.key]));
+    i = k.spots.findIndex((s, j) => s.kind === "lectura" && !taken.has(j));
+    a.book = i >= 0;
+    a.bookFrom = a.book ? here.spot.shelf : undefined;
+  } else {
+    a.book = false;
+    a.bookFrom = undefined;
+    // (si nadie está leyendo, va a buscar un libro; quien termina de leer, no: le deja el turno a otro)
+    if (here.spot.kind !== "lectura") i = libraryFor(world, a) ?? -1;
+  }
+  if (i < 0) i = freeKitchenSpot(world, a, here.index + 1 + (seed(a.key) % 5));
   if (i === here.index) return false;
   k.at[a.key] = i;
   delete k.since[a.key];
@@ -1505,12 +1565,10 @@ const READ_MS = 4000;
  */
 function cardSettled(world: OfficeWorld, task: string, status: "done" | "blocked") {
   glowCard(world, task, status);
-  // Tarea cerrada: quedan papelitos en el piso y sale el robot de limpieza. Vos ya no va al pizarrón por cada tarea
-  // hecha (cruzaba la oficina una vez por tarjeta); a una trabada sí: esa necesita que la miren
-  if (status === "done") {
-    litter(world, task);
-    return;
-  }
+  // Tarea cerrada: alcanza con que su tarjeta pase a «Hechas» (antes quedaban papelitos en el piso y salía una
+  // aspiradora a barrerlos: era demasiado). Vos no va al pizarrón por cada tarea hecha; a una trabada sí: esa
+  // necesita que la miren
+  if (status === "done") return;
   const b = world.boss;
   // Tomaste el control de un paso: Vos está en ese puesto, no se levanta
   if (b.at) return;
@@ -1540,9 +1598,13 @@ function canWalk(a: Actor, task: string | null = null): boolean {
   return a.state !== "door";
 }
 
-/** ¿Este robot hizo una consulta a otro rol y todavía no le contestaron? Mientras tanto la espera en su puesto. */
-function waitingAnswer(world: OfficeWorld, a: Actor): boolean {
-  return Boolean(world.links?.some((l) => l.kind === "question" && l.done === null && (l.fromKey ? l.fromKey === a.key : l.from === a.role)));
+/**
+ * ¿Está en una punta de una consulta sin responder o de una devolución sin corregir? Mientras siga pendiente **se
+ * queda en su puesto**: quien preguntó, quien tiene que contestar, quien devolvió y quien corrige. Si no, una copia en
+ * paralelo se desvanecía al terminar su paso y el hilo llegaba a un puesto vacío.
+ */
+function inPendingLink(world: OfficeWorld, a: Actor): boolean {
+  return Boolean(world.links?.some((l) => l.done === null && (linkActor(world, l, "to") === a || (l.from !== null && linkActor(world, l, "from") === a))));
 }
 
 /** Una copia en paralelo sin nada que hacer se desvanece un rato después (su puesto queda apagado). */
@@ -1682,10 +1744,12 @@ function blockTask(world: OfficeWorld, task: string, reason: string | null) {
   say(world, a, reason ? L`Trabada: ${reason}` : L`${task} quedó trabada`, "bad", 7000);
 }
 
-/** El dron lleva un cubo desde el rack hasta el puesto de un robot (devoluciones de la verificación o la integración). */
+/**
+ * Lo que manda la verificación o la integración a un robot (una devolución, una rama con conflictos): le llega
+ * directo, con su globito. Antes lo llevaba un dron desde el rack; se sacó (era una cosa más moviéndose por la sala).
+ */
 function droneTo(world: OfficeWorld, to: Actor, carry: CarryKind, text: string) {
-  const seat = world.desks[to.desk].seat;
-  world.drone = { from: { ...world.room.rack }, to: { x: seat.x + 0.6, y: seat.y - 0.4 }, start: world.t, ms: 2600, carry, give: to.key, text };
+  say(world, to, text, carry === "back" ? "warn" : "info", 4000);
 }
 
 function log(world: OfficeWorld, ev: OfficeEvent, text: string, tone: Tone = "info", role: string | null = null) {
@@ -2079,6 +2143,27 @@ export function callBusy(world: OfficeWorld): boolean {
   return true;
 }
 
+/** La otra oficina atendió la llamada que hiciste (o ya te escribió): empieza. `false` si no estabas llamando. */
+export function peerAnswered(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.dir !== "out" || v.stage !== "ringing") return false;
+  pickUp(world, v);
+  return true;
+}
+
+/** La llamada se cae sin despedida (quien llamaba cortó mientras sonaba): deja de sonar y cada uno sigue en lo suyo. */
+export function dropCall(world: OfficeWorld): boolean {
+  const v = world.visit;
+  if (!v || v.stage === "leaving") return false;
+  v.stage = "leaving";
+  v.since = world.t;
+  v.say = null;
+  world.visitsGone = [...(world.visitsGone ?? []), v.key].slice(-50);
+  for (const a of world.actors) if (v.with.includes(a.key)) leaveMeeting(world, a);
+  world.version++;
+  return true;
+}
+
 /**
  * Quien llamó corta antes de que atiendan (o en medio de la llamada): se corta sin despedida y no se vuelve a llamar
  * sola por ese pedido. `false` si no había una llamada tuya en curso.
@@ -2223,7 +2308,8 @@ function pickLounge(world: OfficeWorld, rand: () => number, coffee: boolean): nu
   const k = world.kitchen;
   if (!k?.spots.length) return undefined;
   const taken = new Set(world.actors.filter((a) => !a.away).map((a) => k.at[a.key]));
-  const free = k.spots.map((_, i) => i).filter((i) => !taken.has(i) && i !== world.boss.lounge?.spot);
+  // (el rincón de lectura es del equipo: Vos no tiene tiempo para un libro)
+  const free = k.spots.map((_, i) => i).filter((i) => !taken.has(i) && i !== world.boss.lounge?.spot && k.spots[i].kind !== "libros" && k.spots[i].kind !== "lectura");
   const cafe = free.filter((i) => k.spots[i].kind === "cafe");
   const pool = coffee && cafe.length ? cafe : free.filter((i) => k.spots[i].kind !== "cafe");
   return pool.length ? pool[Math.floor(rand() * pool.length) % pool.length] : free[0];
@@ -2302,7 +2388,7 @@ function chargerOf(world: OfficeWorld, a: Actor): Pt {
  */
 function backTo(world: OfficeWorld, a: Actor): Pt {
   // (Si espera una respuesta, la espera en su puesto)
-  const free = a.state === "idle" && !a.meeting && !a.carrying && !a.chatting && !a.asking && a.key === a.role;
+  const free = a.state === "idle" && !a.meeting && !a.carrying && !a.chatting && !a.asking && a.key === a.role && !inPendingLink(world, a);
   const running = world.status === "running" || world.status === "waiting_approval";
   // (Solo si lo que le queda del recado no camina: decir algo o soltar lo que llevaba)
   if (free && running && a.plan.every((p) => p.kind === "say" || p.kind === "drop")) {
@@ -2449,6 +2535,14 @@ function addLink(world: OfficeWorld, link: Omit<PendingLink, "start" | "done">, 
   links.push({ ...link, fromKey, toKey, start: world.t, done: null });
   // Un tope, por si algo nunca se resuelve (el mundo se guarda en el navegador)
   if (links.length > 40) links.splice(0, links.length - 40);
+  // Las dos puntas tienen que estar en su puesto mientras siga pendiente: una copia que ya se había desvanecido
+  // vuelve (pasó: el hilo llegaba a un puesto vacío, y parecía que nadie contestaba)
+  for (const key of [fromKey, toKey]) {
+    const x = key ? world.actors.find((y) => y.key === key) : null;
+    if (!x) continue;
+    x.fade = null;
+    if (x.away) comeBack(world, x);
+  }
   if (instant) return;
   const b = world.actors.find((x) => x.key === toKey);
   if (b) (world.ripples ??= {})[b.desk] = { color: link.kind, start: world.t };
@@ -2457,7 +2551,22 @@ function addLink(world: OfficeWorld, link: Omit<PendingLink, "start" | "done">, 
 /** Da por resueltas las pendientes que cumplen `match`: el hilo se pone verde un momento (al ponerse al día, se van). */
 function resolveLinks(world: OfficeWorld, match: (l: PendingLink) => boolean, instant: boolean) {
   if (!world.links?.length) return;
-  for (const l of world.links) if (!l.done && match(l)) l.done = instant ? world.t - LINK_DONE_MS : world.t;
+  const freed = new Set<Actor>();
+  for (const l of world.links) {
+    if (l.done || !match(l)) continue;
+    for (const end of ["from", "to"] as const) {
+      const x = end === "from" && l.from === null ? null : linkActor(world, l, end);
+      if (x) freed.add(x);
+    }
+    l.done = instant ? world.t - LINK_DONE_MS : world.t;
+  }
+  // Las copias que se habían quedado solo por eso ya no tienen nada que hacer: se desvanecen, como siempre
+  for (const a of freed) {
+    const rest = restAfter(a);
+    if (!rest.length || a.away || inPendingLink(world, a)) continue;
+    if (instant) a.away = true;
+    else if (!a.path.length && !a.plan.length) go(a, ...rest);
+  }
 }
 
 /** Las consultas y devoluciones que se dibujan: las pendientes y las recién resueltas (todavía en verde). */
@@ -2610,7 +2719,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       // Una copia en paralelo que terminó se desvanece (si alguien necesita su cubo, primero lo lleva)
       const rest = restAfter(a);
       if (!instant && !ev.cut && rest.length && canWalk(a, task)) go(a, ...rest);
-      if (instant && rest.length) a.away = true;
+      if (instant && rest.length && !inPendingLink(world, a)) a.away = true;
       if (!ev.cut) log(world, ev, ok ? L`${role} terminó ${task ?? L`su paso`}` : L`${role} no pudo con ${task ?? L`su paso`}`, ok ? "ok" : "bad", role);
       // La devolución quedó corregida
       if (ok && !ev.cut) resolveLinks(world, (l) => l.kind === "return" && l.to === role && (l.task === task || !l.task), instant);
@@ -2626,6 +2735,10 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       const info = task ? taskInfoOf(world, task) : null;
       if (info) info.returns++;
       if (isRole(world, from)) deedsOf(world, from).returned++;
+      // (le toca corregir a quien la tenía: si esa copia ya se había desvanecido, vuelve; si no, el trabajo «saltaba»
+      // al primer robot del rol y el puesto de quien la hizo quedaba vacío)
+      const kept = task ? sameWorker(world, world.actors.filter((x) => x.role === to), task) : null;
+      if (kept?.away) comeBack(world, kept);
       const b = actorFor(world, to, null, task);
       const reason = firstLine(str(ev.text));
       // (quien devuelve: el del rol que venía con esa tarea, no el primero de su rol)
@@ -2682,7 +2795,7 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
         if (a) say(world, a, `? ${text ?? L`Pregunta para ${to}`}`, "info", 6000);
       }
       // F9: quien pregunta **se queda en su puesto** hasta que le contesten (se ven por la videollamada de las
-      // pantallas, y mientras tanto no se va a cargar: ver `waitingAnswer`); la pregunta viaja por el tubo del techo y
+      // pantallas, y mientras tanto no se va a cargar: ver `inPendingLink`); la pregunta viaja por el tubo del techo y
       // el otro la lee en el suyo. Si estaba lejos de su puesto, vuelve a esperar ahí. En un arbitraje, decide el
       // líder en su puesto
       const asker = from === "opensoma" ? null : people[0];
@@ -3134,9 +3247,8 @@ export function applyEvent(world: OfficeWorld, ev: OfficeEvent, { instant = fals
       break;
     }
     case "dispatch_started": {
-      // F4: el dron va al pizarrón a «escanear» el pedido
+      // F4: el pizarrón dice que se está decidiendo quiénes intervienen
       if (!instant) {
-        world.drone = { from: { ...world.room.rack }, to: { x: world.room.board.x, y: world.room.board.y - 0.3 }, start: world.t, ms: 2200, carry: null, give: null, text: "" };
         world.boardNote = { text: L`${task ?? L`El pedido`}: ¿quiénes intervienen?`, until: world.t + 8000 };
       }
       log(world, ev, L`Se decide quiénes intervienen en ${task ?? L`el pedido`}`, "info");
@@ -3263,10 +3375,10 @@ function postCard(world: OfficeWorld, task: string, instant = false) {
   if (!poster.plan.length) go(poster, { kind: "home" });
 }
 
-/** Un vuelo del dron desde `from` hasta el puesto de un robot, con un cubo. */
+/** Lo que le llega a un robot desde afuera de la sala (una herramienta de respaldo, una devolución): directo, con su globito. */
 function flyTo(world: OfficeWorld, from: Pt, to: Actor, carry: CarryKind, text: string) {
-  const p = homePoint(world, to);
-  world.drone = { from: { ...from }, to: { x: p.x + 0.6, y: p.y - 0.4 }, start: world.t, ms: 3000, carry, give: to.key, text };
+  void from;
+  say(world, to, text, carry === "back" ? "warn" : "info", 4000);
 }
 
 /**
@@ -3679,8 +3791,6 @@ export const SPARK_MS = 1100;
 export const SUCK_MS = 520;
 /** Hasta dónde llega barriendo sin moverse (en baldosas). */
 const SWEEP_REACH = 1.3;
-const SCRAPS_MAX = 48;
-const SCRAP_COLORS = ["#7cf3ff", "#f6d365", "#b48cff", "#8be0a4", "#ff9fc0"];
 
 /**
  * Dónde está su base: a la derecha de la mesa holográfica, que siempre entra en la pantalla (en el rincón de adelante
@@ -3705,28 +3815,6 @@ function seed(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;
-}
-
-/** Deja unos papelitos al lado del puesto donde se hizo la tarea (o frente al pizarrón, si no se sabe). */
-function litter(world: OfficeWorld, task: string) {
-  const a = holderOf(world, task) ?? world.actors.find((x) => x.task === task) ?? null;
-  const at = a ? world.desks[a.desk].seat : world.room.board;
-  // Delante del puesto, sin llegar a la fila de atrás
-  const center = a ? { x: at.x + 0.1, y: at.y + 0.4 } : { x: at.x, y: at.y + 1.2 };
-  let h = seed(task);
-  const rnd = () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
-    return (h % 1000) / 1000;
-  };
-  const scraps = (world.scraps ??= []);
-  const n = 4 + Math.floor(rnd() * 3);
-  for (let i = 0; i < n; i++) {
-    const x = Math.min(world.room.gx - 0.4, Math.max(0.4, center.x + (rnd() - 0.5) * 2));
-    const y = Math.min(world.room.gy - 0.4, Math.max(0.4, center.y + (rnd() - 0.5) * 0.9));
-    scraps.push({ x, y, rot: rnd() * Math.PI, color: SCRAP_COLORS[Math.floor(rnd() * SCRAP_COLORS.length)], task, ...(instantNow ? {} : { born: world.t }) });
-  }
-  // Pocos: si se juntan muchos (tareas que cierran todas juntas), los más viejos ya se dan por barridos
-  if (scraps.length > SCRAPS_MAX) scraps.splice(0, scraps.length - SCRAPS_MAX);
 }
 
 /** El papelito más cercano a `p`. */
@@ -3876,7 +3964,9 @@ export function lookShift(world: OfficeWorld, role: string): number {
  * con la taza en la mano un rato. Con la sesión detenida o frenada, no: todos se quedan quietos.
  */
 function coffeeBreak(world: OfficeWorld, a: Actor) {
-  const waiting = a.state === "sleep" || a.asking > 0;
+  // Solo quien espera que se renueve el cupo. Quien te hizo una consulta **no se mueve de la sala de reuniones** hasta
+  // que le llega la respuesta: antes bajaba por un café y Vos quedaba hablándole a una silla vacía
+  const waiting = a.state === "sleep";
   if (!waiting) {
     a.waitSince = null;
     return;
@@ -3885,7 +3975,7 @@ function coffeeBreak(world: OfficeWorld, a: Actor) {
   if (world.status !== "running" && world.status !== "waiting_approval") return;
   if (world.t - a.waitSince < COFFEE_AFTER_MS || world.t - (a.coffeeAt ?? -Infinity) < COFFEE_EVERY_MS) return;
   a.coffeeAt = world.t;
-  go(a, { kind: "say", text: a.state === "sleep" ? L`Mientras se renueva, un café` : L`Mientras espero tu respuesta, un café`, tone: "info" }, { kind: "go", to: coffeeSpot(world, a) }, { kind: "wait", ms: 2400 }, { kind: "cup" }, { kind: "home" });
+  go(a, { kind: "say", text: L`Mientras se renueva, un café`, tone: "info" }, { kind: "go", to: coffeeSpot(world, a) }, { kind: "wait", ms: 2400 }, { kind: "cup" }, { kind: "home" });
 }
 
 /** Avanza la animación `dt` ms: caminar, esperas, globitos, papelitos del festejo y ganas de un café. */
@@ -3900,9 +3990,12 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
     // Una copia que se desvanece: después de un momento deja de estar (su puesto queda apagado)
     if (a.fade !== null && world.t - a.fade > FADE_MS) {
       a.fade = null;
-      a.away = true;
-      a.carrying = null;
-      Object.assign(a, world.desks[a.desk].seat);
+      // (mientras se desvanecía le llegó una consulta o una devolución: se queda)
+      if (!inPendingLink(world, a)) {
+        a.away = true;
+        a.carrying = null;
+        Object.assign(a, world.desks[a.desk].seat);
+      }
     }
     if (a.away) continue;
     // Mientras se teletransporta no camina (al llegar por el teletransportador, primero se materializa)
@@ -3948,9 +4041,17 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       }
       else if (p.kind === "vanish") {
         // Solo si sigue sin nada que hacer (mientras esperaba pudo tocarle otra tarea)
-        // (ni si hizo una consulta y espera la respuesta: se queda en su puesto, donde llega)
-        if (a.state === "idle" && !a.chatting && !waitingAnswer(world, a)) a.fade = world.t;
+        // (ni si tiene una consulta o una devolución pendiente, de su lado o del otro: se queda en su puesto)
+        if (a.state === "idle" && !a.chatting && !inPendingLink(world, a)) a.fade = world.t;
       } else runShared(world, p, a.key);
+    }
+    // (le tocó trabajar mientras leía o iba a leer: deja el libro, no se lo lleva al puesto)
+    if (a.book && a.state !== "idle") {
+      a.book = false;
+      a.bookFrom = undefined;
+      // (y el sillón de lectura queda libre: sin libro no vuelve a sentarse ahí)
+      const k = world.kitchen;
+      if (k && k.spots[k.at[a.key]]?.kind === "lectura") delete k.at[a.key];
     }
     if (a.path.length) {
       const target = a.path[0];
@@ -3996,8 +4097,10 @@ export function tick(world: OfficeWorld, dt: number, rand: () => number = Math.r
       // (Sentado con `idleSince` infinito: iba a descansar, pero otro movimiento o la puesta al día de una sesión que
       // se abre a la mitad lo dejó en el puesto. Sin esto se quedaba ahí para siempre, quieto como si trabajara)
       const restless = a.idleSince === Number.POSITIVE_INFINITY || world.t - a.idleSince > 9000;
-      // Quien hizo una consulta a otro rol la espera en su puesto: no se va a cargar hasta que le contesten
-      if (waitingAnswer(world, a)) {
+      // Con una consulta sin responder o una devolución sin corregir (de su lado o del otro) se queda en su puesto: no
+      // se va a descansar hasta que se resuelva. Antes solo se quedaba quien preguntaba, y el otro puesto quedaba vacío
+      // con el hilo llegando, como si nadie fuera a contestar
+      if (inPendingLink(world, a) && !a.room && !a.meeting) {
         const h = homePoint(world, a);
         if (a.state !== "door" && !a.away && Math.hypot(a.x - h.x, a.y - h.y) > 0.05) a.path = route(world, a, h);
         continue;
@@ -4328,7 +4431,6 @@ const EN: Record<string, string> = {
   "La verificación": "The verification",
   "Volví con {}": "Back with {}",
   "Mientras se renueva, un café": "A coffee while it renews",
-  "Mientras espero tu respuesta, un café": "A coffee while I wait for your answer",
   "Recibí la devolución de {}": "Got {} sent back",
   "Recibí {}": "Got {}",
   "Vuelta {}": "Round {}",

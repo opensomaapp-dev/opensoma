@@ -219,17 +219,6 @@ More (logs, rolling back, deleting the bridge, costs): [guide 8](../guide/08-mob
 
 The app (`mobile\app`) is made with Expo (React Native).
 
-**The phone's Office is the same as opensoma's:** the game is copied from `panel\src\lib\office`. Every time the Office
-or its art changes, copy it again before testing or building the app:
-
-```powershell
-cd D:\Workspaces\opensoma\mobile\app
-```
-
-```powershell
-node scripts/copy-office.mjs
-```
-
 ### 5.1 Test it with Expo Go (without building anything)
 
 Install **Expo Go** on the phone (Play Store). Then, on the PC, from `mobile\app`:
@@ -301,6 +290,106 @@ The installed app uses the **published bridge** (section 4.2): open opensoma wit
 Notifications (Firebase), credentials and publishing on Google Play (`production` profile, which builds an AAB, and
 `eas submit`): [notifications](../mobile/notifications.md), sections 6, 7 and 11.
 
+### 5.4 Build the APK on your PC (without Expo's servers)
+
+For when EAS does not build (the free plan has a monthly cap on Android builds: *This account has used its Android
+builds from the Free plan this month*) or you want to try right away with the phone over a cable. You get the **same
+APK** as in section 5.3, signed with **the same signature** Expo keeps: it installs **over** the one you have and
+**you do not lose the linked PCs**. The first time takes a while (Gradle downloads what it needs); later ones, a few
+minutes.
+
+**What you need** (besides section 1):
+
+| What | What for | How to check |
+|------|----------|--------------|
+| **Android SDK** (comes with Android Studio) | Build and sign | `echo $env:ANDROID_HOME` shows a folder |
+| **Java 17 or newer** (JDK) | Gradle | `java -version` |
+| **The phone over a cable**, with **USB debugging** on (Settings → Developer options) | Install the APK | `adb devices` lists it as `device` |
+
+**1. Download Expo's signature (once).** The signature never goes in the repository: keep it in a folder of yours,
+outside `D:\Workspaces\opensoma`.
+
+```powershell
+mkdir $env:USERPROFILE\.opensoma-firma
+```
+
+```powershell
+cd $env:USERPROFILE\.opensoma-firma
+```
+
+```powershell
+npx eas-cli@latest credentials -p android
+```
+
+Pick: the **preview** profile → **Keystore: Manage everything needed to build your project** → **Download existing
+keystore**. It leaves a `.jks` file in that folder and shows in the terminal **the keystore password**, the **key
+alias** and **the key password**: write them down in your password manager (not in a project file nor in the chat).
+The same screen shows the signature's **SHA-256** fingerprint: it is used to check step 5.
+
+**2. Generate the Android project** (the `mobile\app\android` folder, which git ignores). From `mobile\app`:
+
+```powershell
+cd D:\Workspaces\opensoma\mobile\app
+```
+
+```powershell
+npx expo prebuild --platform android --clean
+```
+
+**3. Build** (the first time, 15 to 30 minutes):
+
+```powershell
+cd android
+```
+
+```powershell
+.\gradlew.bat assembleRelease
+```
+
+It leaves `android\app\build\outputs\apk\release\app-release.apk`, signed with a test signature (it cannot yet be
+installed over yours).
+
+**4. Sign it with Expo's signature.** `apksigner` asks for both passwords in the terminal (they do not go in the
+command). Replace `36.0.0` with the version you have in `$env:ANDROID_HOME\build-tools` and `YOUR-ALIAS` with the alias
+from step 1:
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" sign --ks (Get-ChildItem $env:USERPROFILE\.opensoma-firma\*.jks).FullName --ks-key-alias YOUR-ALIAS --out $env:USERPROFILE\.opensoma-firma\opensoma.apk app\build\outputs\apk\release\app-release.apk
+```
+
+**5. Check the signature** (the SHA-256 fingerprint must be the same Expo showed in step 1):
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --print-certs $env:USERPROFILE\.opensoma-firma\opensoma.apk
+```
+
+**6. Install it on the phone**, over the one you have:
+
+```powershell
+adb install -r $env:USERPROFILE\.opensoma-firma\opensoma.apk
+```
+
+It must say `Success`. Open the app: your linked PCs are still there.
+
+**7. Clean up.** Delete the generated folder (it is not pushed to git, but it takes a lot of space):
+
+```powershell
+cd D:\Workspaces\opensoma\mobile\app
+```
+
+```powershell
+cmd /c "rd /s /q android"
+```
+
+Next times: steps 2 to 7 (you already have the signature).
+
+| If this happens | What to do |
+|-----------------|------------|
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (the signatures do not match) | The APK was not signed with Expo's: check step 4 and verify it with step 5. **Do not uninstall** the app to force it: you would lose the linked PCs |
+| `INSTALL_FAILED_VERSION_DOWNGRADE` | The installed one has a higher version number (an EAS build raises it by itself): set in `app.json` → `expo.android.versionCode` one higher than what `adb shell dumpsys package com.opensoma.app \| findstr versionCode` gives, and go back to step 2 |
+| `SDK location not found` | `ANDROID_HOME` is missing: point it to the SDK folder (Android Studio → Settings → Android SDK) and open another terminal |
+| Gradle runs out of memory | Close opensoma and other heavy programs and repeat step 3 |
+
 ---
 
 ## 6. The tests
@@ -333,7 +422,6 @@ folder so your `~/.opensoma` is not touched.
 | All the tests | root | `npm test` |
 | Local bridge | `mobile\bridge` | `npx wrangler dev --port 8787 --ip 0.0.0.0 --var MODO_PRUEBA:1` |
 | Publish the bridge | `mobile\bridge` | `npm run deploy` |
-| Copy the Office to the app | `mobile\app` | `node scripts/copy-office.mjs` |
 | The app in Expo Go | `mobile\app` | `npx expo start` |
 | The APK | `mobile\app` | `npx eas-cli@latest build --profile preview --platform android` |
 | Windows installer | `desktop` | `npm run dist` ([see](../desktop/windows-installer.md)) |

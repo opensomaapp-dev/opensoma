@@ -1,5 +1,5 @@
 import { ApiError } from "./client";
-import type { Adjunto } from "@/components/chat/attachments";
+import type { Adjunto } from "@/components/compose/attachments";
 import { tr } from "@/i18n/text";
 
 /** Chat directo con una herramienta instalada en la PC (Claude Code, Codex…): el mismo que usa la app del celular. */

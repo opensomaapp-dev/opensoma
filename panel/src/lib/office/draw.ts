@@ -9,7 +9,7 @@
  * pantallas, luces, lo que muestran los monitores, las carpetas) siempre va con código encima. Mientras el arte carga
  * (o si no se pudo cargar) se ve la sala vacía: el piso y las paredes.
  */
-import { L, gameLocale, isAtRack, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, SPARK_MS, SUCK_MS, TUBE_FADE_MS, ambientOf, cleanerOf, codeMap, dockOf, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
+import { L, gameLocale, isAtRack, kitchenAt, bossLounge, cabinetOf, elevationAt, MEZZ_H, meetingRoomOf, meetingSeatAt, type KitchenItem, type KitchenSpot, tl, linkActor, lookShift, BEAM_MS, CARD_FX_MS, CARRY_COLOR, FADE_MS, TUBE_FADE_MS, ambientOf, codeMap, portalOf, toolOut, FLIGHT_MS, LINK_DONE_MS, RIPPLE_MS, boardCounts, pendingLinks, zoneBoards, short, shownStatus, windowSpots, type Actor, type CarryKind, type CodeBlock, type Hit, type OfficeWorld, type Pt, type Tone, type WallItem, onCall, callSeat } from "./engine";
 import { bossRow, frameOf, myVos, type Art } from "./sprites";
 import { hueRgb, type VosLook } from "./building";
 import { lightPiece, person, personSheet, portrait, resolveLook, type LightArt, type Look, type Rect, VOS_KEY } from "./people";
@@ -247,21 +247,41 @@ function drawMeet(ctx: Ctx, light: LightArt, world: OfficeWorld, owner: Actor, c
 /** Cuánto dura lo primero que hace quien llega a un lugar de la cocina (usar la cafetera, la heladera…) antes de tomar o comer. */
 const KITCHEN_USE_MS: Partial<Record<KitchenSpot["kind"], number>> = { cafe: 3600, heladera: 3000, micro: 4600, agua: 2400, gaseosa: 3400, snack: 3400 };
 
+/** Cada cuánto cambia lo que hace con el celular quien está solo (hablar, escribir o dejarlo y tomar algo). */
+const PHONE_MS = 7_000;
+
 /**
  * Qué cuadro va para quien descansa en un lugar de la cocina: usando lo que hay ahí (de espaldas), tomando café,
- * comiendo, sentado de frente o charlando. `lift`: cuánto más alto va (sentado en una banqueta).
+ * comiendo, sentado de frente o charlando; sacando un libro de la biblioteca o leyéndolo en un sillón. Quien está solo
+ * (nadie al lado para charlar) agarra el celular de a ratos: parado habla o escribe; sentado, escribe. `lift`: cuánto
+ * más alto va (sentado en una banqueta). `has`: si el arte tiene esa animación (uno anterior puede no tenerla). `key`:
+ * para que no todos agarren el celular al mismo tiempo.
  */
-function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolean): { row: number; col: number; flip: boolean; lift: number } {
+function kitchenFrame(spot: KitchenSpot, since: number, t: number, alone: boolean, has: (row: number) => boolean = () => true, key = 0): { row: number; col: number; flip: boolean; lift: number } {
   const age = t - since;
   const col = (ms: number) => Math.floor(age / ms) % 4;
+  // La biblioteca: de espaldas, buscando y sacando un libro; el sillón de lectura: sentado de frente, leyendo
+  // (de espaldas a la izquierda, a la biblioteca del costado; o al fondo, a las de atrás. Leyendo, de frente o a la derecha)
+  if (spot.kind === "libros") return { row: 14, col: col(350), flip: spot.face === "left", lift: 0 };
+  if (spot.kind === "lectura") return { row: has(17) ? 17 : 12, col: col(has(17) ? 900 : 640), flip: spot.face === "right", lift: -1 };
+  // Solo, de a ratos con el celular (un rato sí y otro no, empezando distinto cada uno)
+  const phase = (Math.floor(age / PHONE_MS) + key) % 3;
   const use = KITCHEN_USE_MS[spot.kind];
   // Contra la pared: primero de espaldas, usándolo; después se da vuelta con lo que sacó
   if (use !== undefined) return age < use ? { row: 14, col: col(350), flip: true, lift: 0 } : { row: spot.kind === "cafe" || spot.kind === "agua" || spot.kind === "gaseosa" ? 10 : 11, col: col(520), flip: true, lift: 0 };
   // Jugando: sentado de espaldas, mirando la tele, con el mando en las manos
   if (spot.kind === "juego") return { row: 15, col: col(260), flip: false, lift: 1 };
   const flip = spot.face === "right";
-  if (spot.kind === "charla") return { row: alone ? 10 : 13, col: col(alone ? 520 : 380), flip, lift: 0 };
-  return { row: 12, col: col(640), flip, lift: spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0 };
+  if (spot.kind === "charla") {
+    if (!alone) return { row: 13, col: col(380), flip, lift: 0 };
+    // Parado y solo: habla por celular, escribe en él o toma algo
+    const row = phase === 0 && has(18) ? 18 : phase === 1 && has(19) ? 19 : 10;
+    return { row, col: col(row === 18 ? 600 : row === 19 ? 260 : 520), flip, lift: 0 };
+  }
+  const lift = spot.kind === "barra" ? 5 : spot.kind === "sillon" ? -1 : 0;
+  // Sentado y solo: de a ratos escribe en el celular
+  if (alone && phase === 1 && has(20)) return { row: 20, col: col(260), flip, lift };
+  return { row: 12, col: col(640), flip, lift };
 }
 
 /** El globito de quien habla en la cocina: tres puntitos que van apareciendo. */
@@ -679,14 +699,22 @@ function drawTvGame(ctx: Ctx, t: number, on: boolean) {
   ctx.restore();
 }
 
-const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta" };
+const KITCHEN_PIECE: Record<KitchenItem["kind"], string> = { gaseosas: "maquina-gaseosas", snacks: "maquina-snacks", tv: "tv-juegos", "sillon-juegos": "sillon-juegos", heladera: "heladera", mesada: "mesada", dispenser: "dispenser", desayunador: "desayunador", banqueta: "banqueta", mesa: "mesa-cocina", silla: "silla-cocina", sillon: "sillon-cocina", mesita: "mesita", planta: "planta", biblioteca: "biblioteca-alta", "biblioteca-frente": "biblioteca-frente", "sillon-lectura": "sillon-lectura", "mesita-lectura": "mesita-lectura", lampara: "lampara", alfombra: "alfombra" };
 
-/** Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la heladera, enciende la cafetera o el microondas). */
-function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number]) {
+/**
+ * Un mueble de la cocina (o, de los largos, uno de sus tramos). `using`: quién lo usa ahora y desde cuándo (abre la
+ * heladera, enciende la cafetera o el microondas). `gap`: es la biblioteca de la que alguien sacó el libro que tiene.
+ */
+function drawKitchenItem(ctx: Ctx, light: LightArt, it: KitchenItem, t: number, using: Partial<Record<KitchenSpot["kind"], number>>, clip?: [number, number], gap = false) {
   const o = iso(it.x, it.y);
   const open = it.kind === "heladera" && using.heladera !== undefined;
-  if (!clip && it.kind !== "banqueta" && it.kind !== "silla") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
-  lightPiece(ctx, light, open ? "heladera-abierta" : KITCHEN_PIECE[it.kind], o.x, o.y, Boolean(it.flip), clip);
+  if (!clip && it.kind !== "banqueta" && it.kind !== "silla" && it.kind !== "alfombra") softShadow(ctx, o.x, o.y + 2, Math.max(8, it.box.w * 9), Math.max(4, it.box.h * 5), 0.09);
+  // (a la biblioteca le falta el libro mientras alguien lo tiene: lo está llevando o leyendo; el sillón del costado
+  // tiene su propio dibujo, mirando a la derecha)
+  const base = KITCHEN_PIECE[it.kind] === "sillon-lectura" && it.flip && light.atlas.piezas["sillon-lectura-lado"] ? "sillon-lectura-lado" : KITCHEN_PIECE[it.kind];
+  const piece = open ? "heladera-abierta" : gap && light.atlas.piezas[`${base}-sin-libro`] ? `${base}-sin-libro` : base;
+  if (!light.atlas.piezas[piece]) return;
+  lightPiece(ctx, light, piece, o.x, o.y, Boolean(it.flip) && piece !== "sillon-lectura-lado", clip);
   if (it.kind === "gaseosas" || it.kind === "snacks") {
     // La máquina, mientras alguien compra: la boca se enciende y, al final, cae lo que eligió
     const since = it.kind === "gaseosas" ? using.gaseosa : using.snack;
@@ -800,8 +828,6 @@ export function roomBounds(world: OfficeWorld) {
     ...world.desks.map((d) => iso(d.seat.x, d.seat.y).y + 20),
     ...chargers.slice(0, Math.max(1, world.actors.length)).map((c) => iso(c.x, c.y).y + 12),
     ...furniture.map((f) => iso(f.box.x + f.box.w, f.box.y + f.box.h).y + 4),
-    // La base de la aspiradora, en el rincón de adelante: que entre entera
-    iso(dockOf(world).x, dockOf(world).y).y + 10,
     // Con la cocina (la oficina clara), hasta la punta de adelante del piso: ahí hay cosas para ver
     ...(world.kitchen ? [iso(gx, gy).y + 8] : []),
   ];
@@ -946,9 +972,6 @@ export function drawOffice(
     });
   // La onda en el piso del puesto que recibe una consulta o una devolución
   drawRipples(ctx, world);
-  // La base de la aspiradora y los papelitos de las tareas cerradas: también van pegados al piso
-  drawDock(ctx, world);
-  drawScraps(ctx, world);
 
   // Puestos, muebles y personas, de atrás hacia adelante
   type Item = { depth: number; draw: () => void };
@@ -992,6 +1015,7 @@ export function drawOffice(
   if (kitchen) {
     // Lo que alguien está usando ahora (recién llegó a ese lugar): abre la heladera, enciende la cafetera…
     const using: Partial<Record<KitchenSpot["kind"], number>> = {};
+    const gaps = new Set<number>();
     // (Vos también: en su rato libre usa la cocina como cualquiera)
     const vosAt = bossLounge(world);
     if (vosAt?.seated) {
@@ -1004,21 +1028,35 @@ export function drawOffice(
       if (r && ms !== undefined && t - r.since < ms) using[r.spot.kind] = r.since;
       // (la tele está prendida mientras haya alguien sentado a jugar)
       if (r?.spot.kind === "juego") using.juego = r.since;
+      // (y a la biblioteca de donde lo sacó le falta un libro mientras alguien lo tiene)
+      if (a.book && !a.away && a.bookFrom !== undefined) gaps.add(a.bookFrom);
     }
-    for (const it of kitchen.items) {
+    kitchen.items.forEach((it, index) => {
+      const gap = gaps.has(index);
+      // La alfombra, en el piso: antes que todo lo demás
+      if (it.kind === "alfombra") return void items.push({ depth: -1e6, draw: () => drawKitchenItem(ctx, light, it, t, using) });
+      // La biblioteca de frente es larga a lo ancho: por tramos, como el desayunador (quien pasa por detrás queda detrás)
+      if (it.kind === "biblioteca-frente") {
+        for (let x = it.box.x; x < it.box.x + it.box.w - 0.01; x += 1.1) {
+          const p0 = iso(x - (x === it.box.x ? 0.6 : 0), it.y).x;
+          const p1 = iso(x + 1.1 + (x + 1.1 >= it.box.x + it.box.w - 0.01 ? 0.6 : 0), it.y).x;
+          items.push({ depth: x + 0.55 + it.box.y + it.box.h / 2, draw: () => drawKitchenItem(ctx, light, it, t, using, [p0, p1], gap) });
+        }
+        return;
+      }
       if (it.kind === "desayunador") {
         for (let x = it.box.x; x < it.box.x + it.box.w; x += 1) {
           const p0 = iso(x - (x === it.box.x ? 0.4 : 0), it.y).x;
           const p1 = iso(x + 1 + (x + 1 >= it.box.x + it.box.w ? 0.4 : 0), it.y).x;
           items.push({ depth: x + 0.5 + it.box.y + it.box.h + 0.25, draw: () => drawKitchenItem(ctx, light, it, t, using, [p0, p1]) });
         }
-        continue;
+        return;
       }
       // Los asientos van justo antes de quien se sienta; lo de contra la pared, detrás de quien lo usa
       // (el sillón de juegos se ve de atrás: va después de los que están sentados en él)
-      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" ? it.x + it.y - 0.6 : it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
-      items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using) });
-    }
+      const depth = it.kind === "sillon-juegos" ? it.x + it.y + 0.9 : it.kind === "banqueta" || it.kind === "silla" ? it.x + it.y - 0.02 : it.kind === "sillon" || it.kind === "sillon-lectura" ? it.x + it.y - 0.6 : it.kind === "biblioteca" || it.kind === "mesada" || it.kind === "heladera" || it.kind === "dispenser" || it.kind === "gaseosas" || it.kind === "snacks" ? it.box.x + it.box.w / 2 + it.box.y : it.x + it.y;
+      items.push({ depth, draw: () => drawKitchenItem(ctx, light, it, t, using, undefined, gap) });
+    });
   }
   // La sala de reuniones: la pantalla, la mesa (por tramos: los del fondo quedan detrás y los de adelante, delante) y
   // una silla por asiento (la del fondo va antes de quien se sienta; la de adelante, que se ve de espaldas, después)
@@ -1070,8 +1108,6 @@ export function drawOffice(
     const seated = !a.path.length && a.x === d.seat.x && a.y === d.seat.y;
     items.push({ depth: up(a.x, a.y) + a.x + a.y + 0.01, draw: () => drawAgent(ctx, world, a, t, seated, opts.selected === a.key) });
   }
-  const cleaner = cleanerOf(world);
-  items.push({ depth: cleaner.x + cleaner.y, draw: () => drawCleaner(ctx, world, t) });
   // El ascensor, en dos capas: la cabina detrás de quien viaja y, por delante, las hojas de la puerta, el marco y su
   // indicador. Solo con alguien adentro: quien está parado frente a la puerta va por delante de ella
   const portal = portalOf(world);
@@ -1081,12 +1117,9 @@ export function drawOffice(
   items.sort((a, b) => a.depth - b.depth);
   for (const it of items) it.draw();
 
-  drawDrone(ctx, world, t);
   drawFlight(ctx, world, t);
   drawTubes(ctx, world, t);
   drawLinks(ctx, world, t);
-  drawSucked(ctx, world);
-  drawSparks(ctx, world, t);
   for (const p of world.fx) {
     const q = iso(p.x, p.y);
     ctx.fillStyle = p.color;
@@ -2393,7 +2426,7 @@ function drawBoss(ctx: Ctx, world: OfficeWorld, v: Pt, t: number, suit: number |
   }
   let f = { row: 1, col: Math.floor(t / 500) % 4, flip: false };
   if (lounging && light.atlas.personas.filas.includes(14)) {
-    const kf = kitchenFrame(rest!.spot, rest!.since, t, true);
+    const kf = kitchenFrame(rest!.spot, rest!.since, t, true, (r) => light.atlas.personas.filas.includes(r), 1);
     person(ctx, light, vosLook(suit), kf, p.x, p.y - kf.lift);
     return;
   }
@@ -2520,214 +2553,6 @@ const TUBE_LOW = 40;
  * cruza por el techo en arco y baja al de quien la recibe; la cápsula brillante lo recorre con una estela. El tubo
  * aparece solo durante el viaje (si quedaran todos dibujados, el techo sería una maraña).
  */
-// ── La aspiradora ────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** Su base, en el rincón de adelante. */
-function drawDock(ctx: Ctx, world: OfficeWorld) {
-  const p = iso(dockOf(world).x, dockOf(world).y);
-  lightPiece(ctx, LIGHT, "dock-limpieza", p.x, p.y);
-}
-
-/** Cuánto tarda en caer un fragmento, y cuánto dura el anillo que deja al tocar el piso. */
-const SHARD_FALL_MS = 520;
-const SHARD_LAND_MS = 240;
-
-/**
- * Un fragmento de datos: una plaquita chata con canto, girada (la vista es isométrica: se aplasta a la mitad), con su
- * resplandor en el piso, un borde claro y un destello cada tanto. (x, y) es su centro; `z`, a qué altura va.
- */
-function drawShard(ctx: Ctx, x: number, y: number, rot: number, color: string, t: number, z = 0, size = 1, alpha = 1) {
-  const seed = rot * 7.3;
-  ctx.save();
-  // La luz que tira al piso (más chica y tenue cuanto más alto va)
-  const near = 1 / (1 + z / 10);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = alpha * (0.2 + 0.07 * Math.sin(t / 600 + seed)) * near;
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(x, y + 0.5, 8 * size * near, 4 * size * near, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "source-over";
-  const face = (dy: number, draw: () => void) => {
-    ctx.save();
-    ctx.translate(x, y - z + dy);
-    ctx.scale(size, 0.5 * size);
-    ctx.rotate(rot);
-    draw();
-    ctx.restore();
-  };
-  ctx.globalAlpha = alpha;
-  // El canto: la misma plaquita un poco más abajo, oscurecida
-  face(1.5 * size, () => {
-    ctx.fillStyle = color;
-    ctx.fillRect(-3.5, -2.5, 7, 5);
-    ctx.fillStyle = "rgba(4, 8, 18, 0.6)";
-    ctx.fillRect(-3.5, -2.5, 7, 5);
-  });
-  face(0, () => {
-    ctx.fillStyle = color;
-    ctx.fillRect(-3.5, -2.5, 7, 5);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
-    ctx.fillRect(-3.5, -2.5, 7, 1);
-    ctx.fillStyle = "rgba(4, 8, 18, 0.35)";
-    ctx.fillRect(-2.2, 0.2, 3, 0.9);
-    ctx.fillRect(1.4, 0.2, 1, 0.9);
-  });
-  // El destello: una estrellita en una punta, un instante cada varios segundos
-  const g = (t / 1000 + seed) % 4.5;
-  if (g < 0.3) {
-    const k = Math.sin((g / 0.3) * Math.PI);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = alpha * k;
-    ctx.fillStyle = "#ffffff";
-    const sx = x + Math.cos(rot) * 2.5 * size;
-    const sy = y - z - 1 + Math.sin(rot) * 1.2 * size;
-    ctx.fillRect(sx - 2.5 * k, sy - 0.4, 5 * k, 0.8);
-    ctx.fillRect(sx - 0.4, sy - 2.5 * k, 0.8, 5 * k);
-  }
-  ctx.restore();
-}
-
-/**
- * Los fragmentos de datos que deja una tarea cerrada: caen girando (de a uno), quedan brillando en el piso y, cuando
- * la aspiradora los barre, van en espiral hacia ella achicándose (después sale la chispa al pizarrón: `drawSparks`).
- */
-function drawScraps(ctx: Ctx, world: OfficeWorld) {
-  const t = world.t;
-  for (const s of world.scraps ?? []) {
-    const p = iso(s.x, s.y);
-    // Cada uno cae un poco después que el anterior (el orden sale de su giro, que es fijo)
-    const age = s.born === undefined ? Infinity : t - s.born - (s.rot / Math.PI) * 260;
-    if (age < 0) continue;
-    const k = Math.min(1, age / SHARD_FALL_MS);
-    const up = (1 - k) * (1 - k);
-    drawShard(ctx, p.x, p.y, s.rot + up * 5, s.color, t, up * 30, 1, Math.min(1, k * 4));
-    // Al tocar el piso: un anillo que se abre
-    const land = (age - SHARD_FALL_MS) / SHARD_LAND_MS;
-    if (land >= 0 && land < 1) {
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.7 * (1 - land);
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, 4 + land * 8, 2 + land * 4, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-}
-
-/**
- * Los fragmentos que se está tragando la aspiradora: se levantan del piso y dan una vuelta y media alrededor de ella,
- * cada vez más cerca y más chicos, con su estela. Van por encima de todo: si no, la aspiradora los tapa.
- */
-function drawSucked(ctx: Ctx, world: OfficeWorld) {
-  const t = world.t;
-  for (const k of world.sparks ?? []) {
-    if (!k.from || t >= k.start) continue;
-    const q = Math.min(1, Math.max(0, 1 - (k.start - t) / SUCK_MS));
-    let dx = k.from.x - k.x;
-    let dy = k.from.y - k.y;
-    // El que estaba justo debajo de ella igual hace su vuelta
-    const d = Math.hypot(dx, dy);
-    if (d < 0.8) [dx, dy] = d < 0.01 ? [0.8, 0] : [(dx / d) * 0.8, (dy / d) * 0.8];
-    const at = (v: number) => {
-      const turn = v * Math.PI * 3;
-      const r = (1 - v) ** 1.3;
-      const p = iso(k.x + (dx * Math.cos(turn) - dy * Math.sin(turn)) * r, k.y + (dx * Math.sin(turn) + dy * Math.cos(turn)) * r);
-      return { x: p.x, y: p.y, z: Math.sin(Math.min(1, v * 1.4) * Math.PI * 0.5) * 9 + Math.sin(v * Math.PI) * 5 };
-    };
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = k.color;
-    for (let i = 6; i >= 1; i--) {
-      const g = at(Math.max(0, q - i * 0.035));
-      ctx.globalAlpha = 0.5 - i * 0.07;
-      ctx.beginPath();
-      ctx.arc(g.x, g.y - g.z, 1.5 - i * 0.15, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-    const p = at(q);
-    drawShard(ctx, p.x, p.y, (k.rot ?? 0) + q * 9, k.color, t, p.z, 1 - q * 0.6, 1);
-  }
-}
-
-/**
- * La aspiradora: despierta (sus cepillos giran mientras anda o barre), dormida en su base (con sus «z») o contenta
- * cuando termina. El dibujo mira abajo a la izquierda; hacia la derecha, espejado.
- */
-function drawCleaner(ctx: Ctx, world: OfficeWorld, t: number) {
-  const light = LIGHT;
-  if (!light) return;
-  const c = cleanerOf(world);
-  const p = iso(c.x, c.y);
-  const moving = c.path.length > 0;
-  const sx = c.dir.x - c.dir.y;
-  // Barriendo, va y viene un poquito; contenta, salta
-  const dx = !moving && c.mode === "sweep" ? Math.sin(t / 70) * 0.8 : 0;
-  const dy = !moving && c.mode === "happy" ? -Math.abs(Math.sin(t / 160)) * 3 : 0;
-  const busy = moving || c.mode === "sweep";
-  const name = c.mode === "happy" ? "aspiradora-feliz" : c.mode === "dock" ? "aspiradora-dormida" : busy && Math.floor(t / 110) % 2 ? "aspiradora-2" : "aspiradora";
-  const x = p.x + dx;
-  const y = p.y + dy - (c.mode === "dock" ? 1 : 0);
-  softShadow(ctx, p.x, p.y + 1, 8, 4, 0.14);
-  // (anda hacia donde va)
-  lightPiece(ctx, light, name, x, y, moving ? sx > 0 : c.mode === "sweep" && Math.floor(t / 520) % 2 === 1);
-  if (c.mode === "dock") {
-    ctx.save();
-    ctx.fillStyle = "#6f86b8";
-    ctx.font = "600 5px ui-sans-serif, system-ui, sans-serif";
-    const k = (t / 1600) % 1;
-    ctx.globalAlpha = 1 - k;
-    ctx.fillText("z", x + 6 + k * 3, y - 8 - k * 7);
-    ctx.restore();
-  }
-}
-
-/** Las chispas de lo barrido: vuelan en arco del piso a la columna «Hechas» del pizarrón y se apagan con un destello. */
-function drawSparks(ctx: Ctx, world: OfficeWorld, t: number) {
-  if (!world.sparks?.length) return;
-  const board = world.room.wall.find((w) => w.kind === "board");
-  if (!board) return;
-  // La columna «Hechas» (la tercera de cuatro, ver `drawBoard`), a media altura del pizarrón
-  const box = itemBox(board);
-  const u = box.w * (0.06 + 0.22 * 2.5);
-  const end = { x: box.bx + u, y: box.by - box.h + box.dir * u + box.h * 0.5 };
-  ctx.save();
-  for (const k of world.sparks) {
-    // Todavía lo está tragando la aspiradora (lo dibuja `drawScraps`)
-    if (t < k.start) continue;
-    const q = Math.min(1, (t - k.start) / SPARK_MS);
-    const from = iso(k.x, k.y);
-    const at = (v: number) => {
-      const e = v * v * (3 - 2 * v);
-      return { x: from.x + (end.x - from.x) * e, y: from.y + (end.y - from.y) * e - Math.sin(v * Math.PI) * 40 };
-    };
-    if (q >= 0.92) {
-      // El destello al llegar
-      const r = 2 + (q - 0.92) * 60;
-      ctx.globalAlpha = Math.max(0, 1 - (q - 0.92) / 0.08);
-      ctx.strokeStyle = "#8be0a4";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(end.x, end.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      continue;
-    }
-    for (let i = 4; i >= 0; i--) {
-      const s = at(Math.max(0, q - i * 0.03));
-      ctx.globalAlpha = i === 0 ? 1 : 0.5 - i * 0.1;
-      ctx.fillStyle = i === 0 ? "#ffffff" : k.color;
-      ctx.shadowColor = "#8be0a4";
-      ctx.shadowBlur = i === 0 ? 6 : 0;
-      ctx.fillRect(s.x - 1, s.y - 1, i === 0 ? 2.4 : 2, i === 0 ? 2.4 : 2);
-    }
-  }
-  ctx.restore();
-}
-
 function drawTubes(ctx: Ctx, world: OfficeWorld, t: number) {
   for (const c of world.tubes ?? []) {
     const a = world.desks[c.from];
@@ -2924,7 +2749,7 @@ function drawAgentBody(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated
   // Descansando en la cocina: lo que se hace en ese lugar (y si tiene a alguien al lado, charlan de a uno)
   const rest = kitchenAt(world, a);
   const mate = rest && rest.spot.mate !== undefined ? world.actors.some((x) => x !== a && kitchenAt(world, x)?.index === rest.spot.mate) : false;
-  const kf = rest && light.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate) : null;
+  const kf = rest && light.atlas.personas.filas.includes(14) ? kitchenFrame(rest.spot, rest.since, t, !mate, (r) => light.atlas.personas.filas.includes(r), hash(a.key)) : null;
   // (un arte anterior, sin la animación de jugar: como si escribiera, que también es de espaldas)
   if (kf?.row === 15 && !light.atlas.personas.filas.includes(15)) kf.row = 2;
   // Sentado en la sala de reuniones: de frente (con su taza) del lado del fondo, de espaldas del lado de adelante
@@ -2943,6 +2768,7 @@ function drawAgentBody(ctx: Ctx, world: OfficeWorld, a: Actor, t: number, seated
   if (racking) {
     // (nada en las manos)
   } else if (a.carrying && f?.row === 5) heldFolder(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y, a.carryKind, t);
+  else if (a.book && f?.row === 5) heldBook(ctx, p.x + (f.flip ? -HOLD.x : HOLD.x), p.y - HOLD.y + 2);
   else if (a.carrying && seated) drawFolder(ctx, p.x + 14, p.y - 1, a.carryKind, t);
   // (parado sin la pose de llevarla —en la cocina, en una reunión, en el archivador—: no se dibuja; una carpeta
   // flotando al lado del cuerpo se veía como un cartel pegado)
@@ -3219,111 +3045,104 @@ function drawLiftDoor(ctx: Ctx, world: OfficeWorld, t: number) {
 }
 
 /**
- * Lo que se lleva de un lado a otro es una **carpeta**: del color de lo que es —una tarea (celeste), una devolución
- * (naranja), una tarea hecha (verde), una rama (violeta), la orden (dorado), tu respuesta (blanca)—, con su pestaña,
- * una hoja que asoma y su etiqueta. El paquete de la entrega es una caja de archivo, más grande; una nota o una
- * herramienta, una carpetita. (x, y): el centro de su base.
+ * Lo que se lleva de un lado a otro es una **tablet**: fina, oscura, con la pantalla encendida del color de lo que es
+ * —una tarea (celeste), una devolución (naranja), una tarea hecha (verde), una rama (violeta), la orden (dorado), tu
+ * respuesta (blanca)— y unos renglones. El paquete de la entrega es un maletín fino, con su manija; una nota o una
+ * herramienta, una tablet más chica. (x, y): el centro de su base.
+ *
+ * Antes era una carpeta de cartón, casi del tamaño del torso de quien la llevaba: tapaba al agente y era lo único
+ * «viejo» de la oficina. La tablet ocupa la mitad y el color sigue diciendo qué es.
  */
-/** Cuánto mide una carpeta según lo que es (1 = la de una tarea). */
-const folderSize = (kind: CarryKind) => (kind === "package" ? 1.5 : kind === "note" || kind === "chip" ? 0.72 : 1);
+/** Cuánto mide según lo que es (1 = la de una tarea). */
+const folderSize = (kind: CarryKind) => (kind === "package" ? 1.25 : kind === "note" || kind === "chip" ? 0.8 : 1);
 
-/** Una carpeta agarrada: (x, y) es su centro (`drawFolder` la pide por la base). */
-function heldFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
-  drawFolder(ctx, x, y + 3.6 * folderSize(kind), kind, t);
-}
-
-function drawFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
-  void t;
-  const c = CARRY_COLOR[kind];
-  const k = folderSize(kind);
-  const w = 9.5 * k;
-  const h = 6.8 * k;
-  const edge = "rgba(28, 40, 72, 0.5)";
+/** Agarrada con las dos manos: (x, y) es su centro (`drawFolder` la pide por la base). */
+/** El libro de la biblioteca en las manos (camino al sillón): cerrado, de tapa verde azulada como el del sillón. */
+function heldBook(ctx: Ctx, x: number, y: number) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.lineWidth = 0.45;
-  // La tapa de atrás, con su pestaña (un poco más oscura que la de adelante)
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.moveTo(-w / 2, 0);
-  ctx.lineTo(-w / 2, -h - 1.6 * k);
-  ctx.lineTo(-w / 2 + w * 0.4, -h - 1.6 * k);
-  ctx.lineTo(-w / 2 + w * 0.5, -h - 0.2 * k);
-  ctx.lineTo(w / 2, -h - 0.2 * k);
-  ctx.lineTo(w / 2, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "rgba(20, 30, 60, 0.22)";
-  ctx.fill();
-  ctx.strokeStyle = edge;
-  ctx.stroke();
-  // La hoja que asoma
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(-w / 2 + 1.1 * k, -h + 0.5 * k, w - 2.2 * k, h - 1.4 * k);
-  // La tapa de adelante
-  ctx.fillStyle = c;
-  ctx.beginPath();
-  ctx.rect(-w / 2, -h + 1.9 * k, w, h - 1.9 * k);
-  ctx.fill();
-  ctx.strokeStyle = edge;
-  ctx.stroke();
-  // La etiqueta
-  ctx.fillStyle = kind === "answer" ? "rgba(47, 111, 237, 0.75)" : "rgba(255, 255, 255, 0.9)";
-  ctx.fillRect(-w / 2 + 1.3 * k, -h + 3.3 * k, w * 0.46, 1.1 * k);
-  // (el paquete de la entrega: una caja de archivo, con su segunda etiqueta)
-  if (kind === "package") ctx.fillRect(-w / 2 + 1.3 * k, -h + 5.2 * k, w * 0.3, 1 * k);
+  ctx.fillStyle = "#f4f1e8";
+  ctx.fillRect(-2.6, -3.6, 5.6, 4.6);
+  ctx.fillStyle = "#28949a";
+  ctx.fillRect(-3.2, -4.2, 5.6, 4.6);
+  ctx.fillStyle = "#1d7378";
+  ctx.fillRect(-3.2, -4.2, 1, 4.6);
   ctx.restore();
 }
 
-/** El dron de la oficina: da vueltas por arriba y, mientras corre una verificación, se queda sobre el rack. */
-function drawDrone(ctx: Ctx, world: OfficeWorld, t: number) {
-  const light = LIGHT;
-  if (!light) return;
-  const { gx, gy, rack } = world.room;
-  const busy = world.rack.state === "busy";
-  const trip = world.drone;
-  let at = busy ? { x: rack.x + Math.cos(t / 500) * 0.6, y: rack.y + Math.sin(t / 500) * 0.6 } : { x: gx / 2 + Math.cos(t / 2600) * (gx / 4), y: gy / 2 + Math.sin(t / 1300) * (gy / 5) };
-  let z = (busy ? 70 : 90) + Math.sin(t / 250) * 2;
-  // La verificación final: una vuelta grande por toda la oficina y termina sobre el rack (F12)
-  if (world.lap !== null) {
-    const k = Math.min(1, (t - world.lap) / 9000);
-    const ang = k * Math.PI * 2;
-    const r = 1 - Math.max(0, k - 0.8) / 0.2;
-    at = { x: rack.x + (gx / 2 - rack.x) * r + Math.cos(ang) * (gx / 3) * r, y: rack.y + (gy / 2 - rack.y) * r + Math.sin(ang) * (gy / 3) * r };
-    z = 85 - 15 * k;
-  }
-  // De viaje: va del rack al puesto con la carpeta colgando y baja al llegar
-  if (trip) {
-    const k = Math.min(1, (t - trip.start) / trip.ms);
-    const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-    at = { x: trip.from.x + (trip.to.x - trip.from.x) * e, y: trip.from.y + (trip.to.y - trip.from.y) * e };
-    z = 80 - 40 * e + Math.sin(t / 250) * 2;
-  }
-  const p = iso(at.x, at.y);
-  if (trip) {
-    ctx.strokeStyle = "rgba(90, 110, 150, 0.7)";
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - z);
-    ctx.lineTo(p.x, p.y - z + 9);
-    ctx.stroke();
-    if (trip.carry) drawFolder(ctx, p.x, p.y - z + 16, trip.carry, t);
-    else {
-      // Sin carpeta: va a escanear (un haz de luz hacia abajo)
-      ctx.fillStyle = "rgba(47, 111, 237, 0.16)";
-      ctx.beginPath();
-      ctx.moveTo(p.x - 2, p.y - z + 2);
-      ctx.lineTo(p.x + 2, p.y - z + 2);
-      ctx.lineTo(p.x + 9, p.y - z + 40);
-      ctx.lineTo(p.x - 9, p.y - z + 40);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-  // De cuatro hélices, con su sombra en el piso (más chica cuanto más alto vuela)
-  softShadow(ctx, p.x, p.y, 7 - z / 40, 3.5 - z / 80, 0.16);
-  lightPiece(ctx, light, "dron", p.x, p.y - z);
+function heldFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
+  drawFolder(ctx, x, y + 2.6 * folderSize(kind), kind, t);
 }
+
+function drawFolder(ctx: Ctx, x: number, y: number, kind: CarryKind, t: number) {
+  const c = CARRY_COLOR[kind];
+  const k = folderSize(kind);
+  const w = 6.8 * k;
+  const h = 4.8 * k;
+  const r = 0.7 * k;
+  const body = "#1b2436";
+  const edge = "rgba(10, 16, 32, 0.75)";
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineWidth = 0.4;
+  const box = (bx: number, by: number, bw: number, bh: number, br: number) => {
+    ctx.beginPath();
+    ctx.moveTo(bx + br, by);
+    ctx.lineTo(bx + bw - br, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+    ctx.lineTo(bx + bw, by + bh - br);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+    ctx.lineTo(bx + br, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
+    ctx.lineTo(bx, by + br);
+    ctx.quadraticCurveTo(bx, by, bx + br, by);
+    ctx.closePath();
+  };
+  if (kind === "package") {
+    // El maletín de la entrega: la manija arriba, el cuerpo oscuro y una franja de su color con el cierre
+    ctx.strokeStyle = body;
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.16, -h);
+    ctx.lineTo(-w * 0.16, -h - 1.2 * k);
+    ctx.lineTo(w * 0.16, -h - 1.2 * k);
+    ctx.lineTo(w * 0.16, -h);
+    ctx.stroke();
+    ctx.lineWidth = 0.4;
+    box(-w / 2, -h, w, h, r);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+    ctx.fillStyle = c;
+    ctx.fillRect(-w / 2 + 0.2, -h * 0.62, w - 0.4, 1.1 * k);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.fillRect(-0.6 * k, -h * 0.62 - 0.1, 1.2 * k, 1.3 * k);
+    ctx.restore();
+    return;
+  }
+  // El cuerpo de la tablet
+  box(-w / 2, -h, w, h, r);
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  // La pantalla encendida, de su color (late apenas: se nota que está prendida sin distraer)
+  const m = 0.55 * k;
+  ctx.globalAlpha = 0.9 + 0.1 * Math.sin(t / 420);
+  ctx.fillStyle = c;
+  ctx.fillRect(-w / 2 + m, -h + m, w - 2 * m, h - 2 * m);
+  ctx.globalAlpha = 1;
+  // Los renglones de lo que lleva
+  ctx.fillStyle = kind === "answer" ? "rgba(47, 111, 237, 0.7)" : "rgba(12, 22, 46, 0.5)";
+  const lx = -w / 2 + m + 0.6 * k;
+  const lw = w - 2 * m - 1.2 * k;
+  ctx.fillRect(lx, -h + m + 0.7 * k, lw * 0.6, 0.5 * k);
+  ctx.fillRect(lx, -h + m + 1.7 * k, lw, 0.5 * k);
+  ctx.fillRect(lx, -h + m + 2.7 * k, lw * 0.4, 0.5 * k);
+  ctx.restore();
+}
+
 
 // ── Textos (a la resolución del lienzo) ─────────────────────────────────────────────────────────────────────────
 
@@ -3350,14 +3169,14 @@ function drawLabels(ctx: Ctx, world: OfficeWorld, view: View, cw: number, ch: nu
     const said = world.visit.say;
     const room = meetingRoomOf(world);
     const q = at(iso(room.board.x, room.board.y), -50);
-    if (said && said.until > world.t) pill(ctx, said.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[said.tone]);
+    if (said && said.until > world.t) bubble(ctx, q.x, q.y, said.text, said.tone, fs, cw, sayAge(said, world.t));
   }
   // Lo que dice Vos (en la reunión con la visita)
   if (world.boss.say && world.boss.say.until > world.t && !compact && bossVisible(world)) {
     // (sentado en la videollamada, más abajo: sobre su cabeza, no sobre la pantalla de al lado)
     const seated = onCall(world) && !world.boss.path.length && Math.hypot(world.boss.x - callSeat(world).x, world.boss.y - callSeat(world).y) < 0.2;
     const q = at(iso(world.boss.x, world.boss.y), seated ? -42 : -58);
-    pill(ctx, world.boss.say.text, q.x, q.y, fs * 0.9, "rgba(8, 12, 28, 0.9)", TONE_COLOR[world.boss.say.tone]);
+    bubble(ctx, q.x, q.y, world.boss.say.text, world.boss.say.tone, fs, cw, sayAge(world.boss.say, world.t));
   }
   // Sin nombres en el piso: quién es cada uno se ve tocándolo (la ficha)
   for (const a of world.actors) {
@@ -3551,182 +3370,168 @@ function pill(ctx: Ctx, s: string, x: number, y: number, size: number, bg: strin
   ctx.fillText(s, x, y + 0.5);
 }
 
-/** El color de cada tono en los globitos (borde, brillo e ícono). */
+/** El color de cada tono (los avisos del piso siguen usando estos, sobre fondo oscuro). */
 const BUBBLE_TONE: Record<Tone, string> = { info: "#3ee6f0", ok: "#4ade80", warn: "#f6c945", bad: "#ff6b6b" };
-const BUBBLE_GLYPH: Record<Tone, string> = { info: "▸", ok: "✓", warn: "!", bad: "✕" };
-const BUBBLE_FONT = "ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace";
+/** El color de cada tono en los globitos, que son blancos: más oscuro, así se lee sobre el blanco. */
+const BUBBLE_INK: Record<Tone, string> = { info: "#0e9fb3", ok: "#16a34a", warn: "#d98a06", bad: "#e04848" };
+const BUBBLE_GLYPH: Record<Tone, string> = { info: "…", ok: "✓", warn: "!", bad: "✕" };
+const BUBBLE_FONT = "ui-sans-serif, system-ui, 'Segoe UI', sans-serif";
+const BUBBLE_TEXT = "#1f2937";
 /** Cuánto tarda en escribirse cada letra del globito (ms). */
 const TYPE_MS = 22;
 
-/** Un rectángulo con las esquinas recortadas en escalón, como en pixel art. */
-function pixelRect(ctx: Ctx, x: number, y: number, w: number, h: number, n: number) {
+/**
+ * El contorno de un globito de historieta: un rectángulo redondeado con la colita abajo, en un solo trazo (así la
+ * sombra y el borde los rodean a los dos juntos). `tx` es dónde apunta la colita.
+ */
+function speechPath(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, tx: number, tail: number) {
+  const half = tail * 0.75;
+  const cx = Math.max(x + r + half, Math.min(x + w - r - half, tx));
   ctx.beginPath();
-  ctx.moveTo(x + n, y);
-  ctx.lineTo(x + w - n, y);
-  ctx.lineTo(x + w - n, y + n);
-  ctx.lineTo(x + w, y + n);
-  ctx.lineTo(x + w, y + h - n);
-  ctx.lineTo(x + w - n, y + h - n);
-  ctx.lineTo(x + w - n, y + h);
-  ctx.lineTo(x + n, y + h);
-  ctx.lineTo(x + n, y + h - n);
-  ctx.lineTo(x, y + h - n);
-  ctx.lineTo(x, y + n);
-  ctx.lineTo(x + n, y + n);
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.lineTo(cx + half, y + h);
+  ctx.quadraticCurveTo(cx + half * 0.2, y + h + tail * 0.4, tx, y + h + tail);
+  ctx.quadraticCurveTo(cx - half * 0.5, y + h + tail * 0.35, cx - half, y + h);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
-/** El cartelito «?» o «!» sobre un agente: un bloque pixelado con brillo, como el aviso de un juego. */
-function bubbleIcon(ctx: Ctx, x: number, y: number, size: number, s: string, color: string) {
-  const w = Math.round(size * 1.5);
-  const n = Math.max(2, Math.round(size * 0.22));
-  const bx = Math.round(x - w / 2);
-  const by = Math.round(y - w / 2);
-  ctx.save();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.8;
-  ctx.fillStyle = "rgba(6, 14, 24, 0.92)";
-  pixelRect(ctx, bx, by, w, w, n);
+/** El fondo blanco del globito, con una sombra suave abajo (como los objetos de la oficina) y un borde fino. */
+function speechFill(ctx: Ctx, size: number) {
+  ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+  ctx.shadowBlur = size * 0.9;
+  ctx.shadowOffsetY = size * 0.18;
+  ctx.fillStyle = "#ffffff";
   ctx.fill();
+  ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.16)";
+  ctx.lineWidth = 1;
   ctx.stroke();
+}
+
+/** La pastillita redonda del tono, con su ícono en blanco (el ✓, el ! o el ✕ del globito). */
+function toneBadge(ctx: Ctx, x: number, y: number, r: number, tone: Tone, glyph: string) {
+  ctx.fillStyle = BUBBLE_INK[tone] ?? BUBBLE_INK.info;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${r * 1.35}px ${BUBBLE_FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(glyph, x, y + r * 0.08);
+}
+
+/** El cartelito «?» o «!» sobre un agente: un círculo del color del aviso, con borde blanco y sombra, como en un juego. */
+function bubbleIcon(ctx: Ctx, x: number, y: number, size: number, s: string, color: string) {
+  const r = size * 0.78;
+  ctx.save();
+  ctx.shadowColor = "rgba(15, 23, 42, 0.3)";
+  ctx.shadowBlur = size * 0.6;
+  ctx.shadowOffsetY = size * 0.12;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(x, y, r + Math.max(1.5, size * 0.14), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
   ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
   ctx.font = `900 ${size * 1.05}px ${BUBBLE_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(s, x, y + 1);
+  ctx.fillText(s, x, y + size * 0.06);
   ctx.restore();
 }
 
+/** Hace cuánto empezó a hablar quien dice `say` (lo que dice dura ~4 s): así el globito también se escribe de a una letra. */
+function sayAge(say: { until: number }, now: number) {
+  return Math.max(0, 4200 - (say.until - now));
+}
+
 /**
- * El globito de lo que dice un agente, como el cuadro de diálogo de un juego: vidrio oscuro con esquinas en escalón,
- * borde y brillo del color del tono, un ícono, la colita en escalones de píxeles, el texto que se escribe letra por
- * letra (`age`: hace cuánto lo empezó a decir) y la flechita ▼ que titila cuando terminó.
+ * El globito de lo que dice un agente, como en una historieta: blanco y redondeado, con la colita que apunta al agente,
+ * la pastillita del tono a la izquierda, el texto que se escribe letra por letra (`age`: hace cuánto lo empezó a decir)
+ * y tres puntitos que se mueven mientras escribe.
  */
 function bubble(ctx: Ctx, x: number, y: number, s: string, tone: Tone, size: number, cw: number, age: number, compact?: boolean) {
-  const color = BUBBLE_TONE[tone] ?? BUBBLE_TONE.info;
   const label = short(s, compact ? 22 : 34);
   const shown = Math.max(1, Math.min(label.length, Math.floor(age / TYPE_MS)));
   const done = shown >= label.length;
-  const fsz = size * 0.92;
+  const fsz = size * 0.9;
   ctx.save();
-  ctx.font = `700 ${fsz}px ${BUBBLE_FONT}`;
+  ctx.font = `600 ${fsz}px ${BUBBLE_FONT}`;
   const pad = Math.round(size * 0.55);
-  const glyphW = fsz * 1.1;
+  const badge = fsz * 0.62;
   // El ancho es el del texto completo desde el principio (que no "crezca" mientras se escribe)
-  const w = Math.round(ctx.measureText(label).width + pad * 2 + glyphW + fsz * 0.6);
-  const h = Math.round(fsz + pad * 1.4);
-  const n = Math.max(2, Math.round(size * 0.25));
-  // Aparece con un saltito (crece de 70 % a 100 % en 140 ms)
+  const w = Math.round(ctx.measureText(label).width + pad * 2 + badge * 2 + fsz * 0.45);
+  const h = Math.round(fsz + pad * 1.3);
+  const tail = Math.max(4, Math.round(size * 0.55));
+  // Aparece con un saltito (crece de 70 % a 100 % en 140 ms, desde la colita)
   const pop = Math.min(1, age / 140);
   const k = 0.7 + 0.3 * (1 - (1 - pop) * (1 - pop));
   const bx = Math.round(Math.max(2, Math.min(cw - w - 2, x - w / 2)));
-  const by = Math.round(Math.max(2, y - h - n * 3));
-  ctx.translate(x, by + h);
+  const by = Math.round(Math.max(2, y - h - tail - 2));
+  ctx.translate(x, by + h + tail);
   ctx.scale(k, k);
-  ctx.translate(-x, -(by + h));
-  // Sombra pixelada abajo a la derecha
-  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-  pixelRect(ctx, bx + n, by + n, w, h, n);
-  ctx.fill();
-  // El vidrio, con brillo del tono
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.9;
-  ctx.fillStyle = "rgba(6, 14, 24, 0.9)";
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  // La colita, en escalones de píxeles, apuntando al agente
-  const tx = Math.round(Math.max(bx + n * 2, Math.min(bx + w - n * 5, x - n * 1.5)));
-  ctx.fillStyle = color;
-  ctx.fillRect(tx, by + h, n * 3, n);
-  ctx.fillRect(tx + n, by + h + n, n * 2, n);
-  ctx.fillRect(tx + n * 2, by + h + n * 2, n, n);
-  ctx.fillStyle = "rgba(6, 14, 24, 0.95)";
-  ctx.fillRect(tx + 2, by + h - 2, n * 3 - 4, n);
-  ctx.fillRect(tx + n + 2, by + h + n - 2, n * 2 - 4, n - 1);
-  // El borde y una línea de luz arriba
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
-  ctx.fillRect(bx + n, by + 3, w - n * 2, Math.max(1, Math.round(n * 0.4)));
-  // Líneas de barrido, como los hologramas
-  ctx.fillStyle = "rgba(62, 230, 240, 0.05)";
-  for (let ly = by + 4; ly < by + h - 2; ly += 3) ctx.fillRect(bx + 2, ly, w - 4, 1);
-  // El ícono del tono y el texto
+  ctx.translate(-x, -(by + h + tail));
+  speechPath(ctx, bx, by, w, h, h / 2, x, tail);
+  speechFill(ctx, size);
+  toneBadge(ctx, bx + pad + badge * 0.6, by + h / 2, badge, tone, BUBBLE_GLYPH[tone] ?? "…");
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = color;
-  ctx.font = `900 ${fsz}px ${BUBBLE_FONT}`;
-  ctx.fillText(BUBBLE_GLYPH[tone] ?? "▸", bx + pad, by + h / 2 + 1);
-  ctx.fillStyle = "#e8fbff";
-  ctx.font = `700 ${fsz}px ${BUBBLE_FONT}`;
-  ctx.fillText(label.slice(0, shown), bx + pad + glyphW, by + h / 2 + 1);
-  // Terminó de escribir: la flechita ▼ titila en la esquina, como «seguir» en un diálogo
-  if (done && Math.floor(age / 450) % 2 === 0) {
-    ctx.fillStyle = color;
-    const ax = bx + w - n * 2 - 1;
-    const ay = by + h - n * 1.6;
-    ctx.beginPath();
-    ctx.moveTo(ax - n * 0.7, ay - n * 0.5);
-    ctx.lineTo(ax + n * 0.7, ay - n * 0.5);
-    ctx.lineTo(ax, ay + n * 0.4);
-    ctx.closePath();
-    ctx.fill();
+  ctx.fillStyle = BUBBLE_TEXT;
+  ctx.font = `600 ${fsz}px ${BUBBLE_FONT}`;
+  ctx.fillText(label.slice(0, shown), bx + pad + badge * 2 + fsz * 0.35, by + h / 2 + 1);
+  // Mientras escribe, tres puntitos chiquitos abajo a la derecha que suben y bajan
+  if (!done) {
+    ctx.fillStyle = BUBBLE_INK[tone] ?? BUBBLE_INK.info;
+    const dr = Math.max(1, size * 0.09);
+    for (let i = 0; i < 3; i++) {
+      const dy = Math.sin(age / 120 - i * 0.9) * dr;
+      ctx.beginPath();
+      ctx.arc(bx + w - pad - (2 - i) * dr * 3, by + h - dr * 2.2 + dy * 0.5, dr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
 
 /**
- * El globito de Vos leyendo una tarjeta: el mismo cuadro de diálogo de los agentes, con la tarea arriba y tres
- * renglones «esqueleto» (barras grises con un brillo que las recorre, como texto que se está cargando).
+ * El globito de Vos leyendo una tarjeta: el mismo globito blanco de los agentes, con la tarea arriba y tres renglones
+ * «esqueleto» (barras grises con un brillo que las recorre, como texto que se está cargando).
  */
 function readingBubble(ctx: Ctx, x: number, y: number, task: string, tone: Tone, size: number, cw: number, t: number, until: number) {
-  const color = BUBBLE_TONE[tone];
   const fsz = size * 0.78;
-  const n = Math.max(2, Math.round(size * 0.25));
   const w = Math.round(size * 9);
   const h = Math.round(size * 4.1);
+  const tail = Math.max(4, Math.round(size * 0.55));
   const bx = Math.round(Math.max(2, Math.min(cw - w - 2, x - w / 2)));
-  const by = Math.round(Math.max(2, y - h - n * 3));
-  // Aparece con un saltito y se apaga al final
-  const left = until - t;
-  const alpha = Math.min(1, left / 300);
+  const by = Math.round(Math.max(2, y - h - tail - 2));
+  // Se apaga al final
+  const alpha = Math.min(1, (until - t) / 300);
   ctx.save();
   ctx.globalAlpha = Math.max(0, alpha);
-  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-  pixelRect(ctx, bx + n, by + n, w, h, n);
-  ctx.fill();
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.9;
-  ctx.fillStyle = "rgba(6, 14, 24, 0.92)";
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  // Colita en escalones
-  const tx = Math.round(Math.max(bx + n * 2, Math.min(bx + w - n * 5, x - n * 1.5)));
-  ctx.fillStyle = color;
-  ctx.fillRect(tx, by + h, n * 3, n);
-  ctx.fillRect(tx + n, by + h + n, n * 2, n);
-  ctx.fillRect(tx + n * 2, by + h + n * 2, n, n);
-  ctx.fillStyle = "rgba(6, 14, 24, 0.95)";
-  ctx.fillRect(tx + 2, by + h - 2, n * 3 - 4, n);
-  ctx.fillRect(tx + n + 2, by + h + n - 2, n * 2 - 4, n - 1);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  pixelRect(ctx, bx, by, w, h, n);
-  ctx.stroke();
+  speechPath(ctx, bx, by, w, h, Math.round(size * 0.7), x, tail);
+  speechFill(ctx, size);
   // La tarea que lee
   const pad = Math.round(size * 0.55);
+  const badge = fsz * 0.6;
+  toneBadge(ctx, bx + pad + badge, by + pad + fsz * 0.5, badge, tone, tone === "bad" ? "✕" : "✓");
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = color;
-  ctx.font = `800 ${fsz}px ${BUBBLE_FONT}`;
-  ctx.fillText(`${tone === "bad" ? "✕" : "✓"} ${short(task, 14)}`, bx + pad, by + pad + fsz * 0.5);
+  ctx.fillStyle = BUBBLE_TEXT;
+  ctx.font = `700 ${fsz}px ${BUBBLE_FONT}`;
+  ctx.fillText(short(task, 14), bx + pad + badge * 2 + fsz * 0.35, by + pad + fsz * 0.5);
   // Los renglones esqueleto, con un brillo que los recorre de izquierda a derecha
   const lineH = Math.max(3, Math.round(size * 0.42));
   const top = by + pad + fsz + Math.round(size * 0.35);
@@ -3736,16 +3541,16 @@ function readingBubble(ctx: Ctx, x: number, y: number, task: string, tone: Tone,
   widths.forEach((k, i) => {
     const ly = top + i * (lineH + Math.round(size * 0.3));
     const lw = Math.round(inner * k);
-    ctx.fillStyle = "rgba(150, 190, 210, 0.22)";
-    ctx.fillRect(bx + pad, ly, lw, lineH);
+    ctx.fillStyle = "#e5e9f0";
+    roundRect(ctx, bx + pad, ly, lw, lineH, lineH / 2);
     ctx.save();
     ctx.beginPath();
     ctx.rect(bx + pad, ly, lw, lineH);
     ctx.clip();
     const g = ctx.createLinearGradient(bx + pad + sweep - inner * 0.25, 0, bx + pad + sweep + inner * 0.25, 0);
-    g.addColorStop(0, "rgba(220, 250, 255, 0)");
-    g.addColorStop(0.5, "rgba(220, 250, 255, 0.55)");
-    g.addColorStop(1, "rgba(220, 250, 255, 0)");
+    g.addColorStop(0, "rgba(255, 255, 255, 0)");
+    g.addColorStop(0.5, "rgba(255, 255, 255, 0.85)");
+    g.addColorStop(1, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(bx + pad, ly, lw, lineH);
     ctx.restore();

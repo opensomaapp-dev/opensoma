@@ -1,17 +1,19 @@
 import { z } from "zod";
 import { tr } from "@/i18n/text";
 
-/** Binding agente → skills/rules (como agent-bindings.json) */
+/** Lo que el pack le asigna a un agente: sus skills, rules y plantillas (como agent-bindings.json) */
 export const agentBindingSchema = z.object({
-  skills: z.array(z.string().min(1)).min(1, tr("Ingresá al menos una skill")),
+  skills: z.array(z.string().min(1)).default([]),
   rules: z.array(z.string().min(1)).default([]),
+  templates: z.array(z.string().min(1)).optional(),
 });
 
 export const agentBindingsSchema = z.record(z.string(), agentBindingSchema);
 
 export const packKindSchema = z.literal("training-pack");
 
-export const packContainsSchema = z.enum(["skills", "rules", "templates"]);
+/** Qué clases de cosas trae (skills, rules, templates, agents, teams…): informativo, lo que hay sale de sus carpetas. */
+export const packContainsSchema = z.string();
 
 /**
  * Pack portable en `.opensoma/packs/<nombre>/` (PACK.json + agent-bindings + su contenido en `.opensoma/`).
@@ -22,7 +24,7 @@ export const packSchema = z.object({
   name: z
     .string()
     .min(1, tr("Ingresá un nombre"))
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, tr("Usá kebab-case: java, node-api")),
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, tr("El nombre va en minúsculas, con guiones en vez de espacios (ej.: atencion-al-cliente)")),
   profile: z.string().min(1, tr("Ingresá un perfil")),
   owner: z.string().min(1, tr("Ingresá un owner")),
   kind: packKindSchema.default("training-pack"),
@@ -32,7 +34,16 @@ export const packSchema = z.object({
   skills: z.array(z.string().min(1)).default([]),
   rules: z.array(z.string().min(1)).default([]),
   note: z.string().optional().default(""),
+  /** Para qué sirve el pack, en una o dos líneas. */
+  description: z.string().optional().default(""),
+  /** Especialidad (ia, backend, legal…): vacío = sirve para cualquiera. */
+  area: z.string().optional().default(""),
+  version: z.string().optional().default(""),
   bindings: agentBindingsSchema.default({}),
+  /** Lo que trae además de skills y rules (solo se lee: sale de sus carpetas). */
+  agents: z.array(z.string()).default([]),
+  templates: z.array(z.string()).default([]),
+  teams: z.array(z.string()).default([]),
   updated_at: z.string().datetime(),
 });
 
@@ -42,10 +53,17 @@ export const packCreateSchema = packSchema
   .omit({
     id: true,
     updated_at: true,
+    agents: true,
+    templates: true,
+    teams: true,
   })
   .extend({
+    profile: z.string().optional().default(""),
+    owner: z.string().optional().default(""),
     skills: z.array(z.string().min(1)).default([]),
     rules: z.array(z.string().min(1)).default([]),
+    /** Arrancar con todo lo de otro pack (sus agentes, skills, rules, plantillas y equipos). */
+    from: z.string().optional(),
   });
 
 export type PackCreateInput = z.infer<typeof packCreateSchema>;

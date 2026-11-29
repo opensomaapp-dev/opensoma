@@ -1,0 +1,126 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createEngine } from "../src/run/engine.mjs";
+
+// En la planificación, un revisor le devuelve el trabajo a quien lo escribió (`when: changes_requested`): ese rol lo
+// corrige y la planificación sigue de ahí. Antes la condición se ofrecía pero no se seguía, y el revisor terminaba
+// haciendo consultas que nadie podía resolver (quien responde una consulta no modifica archivos) hasta bloquearse.
+// Equipo agnóstico, con la forma del equipo Scrum: quien arma el plan, quien lo detalla y quien lo revisa.
+
+const TEAM = `
+version: 1
+name: plan
+roles:
+  product-owner:
+    tool: claude-code
+    stage: plan
+    access: write
+    produces: [backlog]
+  analista:
+    tool: claude-code
+    stage: plan
+    access: write
+    produces: [refinamiento]
+    consumes: [backlog]
+  scrum-master:
+    tool: claude-code
+    stage: plan
+    access: read-only
+    produces: [revision]
+    consumes: [backlog, refinamiento]
+flow:
+  - product-owner -> analista
+  - analista -> scrum-master
+  - scrum-master -> product-owner: { when: changes_requested }
+`;
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "osm-planret-"));
+  const home = mkdtempSync(join(tmpdir(), "osm-planret-home-"));
+  process.env.OPENSOMA_HOME = home;
+  const sh = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+  sh(["init", "-q", "-b", "main"]);
+  writeFileSync(join(root, "README.md"), "# demo\n");
+  sh(["add", "-A"]);
+  sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
+  writeFileSync(join(root, "team.yaml"), TEAM);
+  return {
+    root,
+    cleanup() {
+      delete process.env.OPENSOMA_HOME;
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+}
+
+const reply = (text) => ({ ok: true, text, costUsd: 0, durationMs: 1 });
+
+test("el revisor de la planificación devuelve el plan: lo corrige quien lo escribió, vuelve a pasar por todos y termina", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const order = [];
+    const prompts = {};
+    let reviews = 0;
+    const runStep = async (step) => {
+      order.push(step.roleId);
+      (prompts[step.roleId] ??= []).push(step.prompt);
+      if (step.roleId === "product-owner") writeFileSync(join(step.cwd, "backlog.md"), `# Backlog ${order.length}\n`);
+      if (step.roleId === "scrum-master") {
+        reviews += 1;
+        if (reviews === 1) return reply("H7 y H9 no tienen criterios de aceptación: agregalos.\nRESULTADO: changes_requested");
+      }
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) });
+    const state = await engine.start("Armar el backlog", { id: "p1" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(order, ["product-owner", "analista", "scrum-master", "product-owner", "analista", "scrum-master"]);
+    assert.match(prompts["product-owner"][1], /H7 y H9 no tienen criterios de aceptación/, "la devolución le llega a quien escribió el plan");
+    // Al revisor, cuando puede consultar, se le dice que una consulta no sirve para pedir cambios
+    assert.match(prompts["scrum-master"][0], /RESULTADO: changes_requested/);
+    const events = readFileSync(join(root, ".opensoma", "runs", "p1", "events.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const back = events.find((e) => e.type === "handoff" && e.from === "scrum-master");
+    assert.deepEqual([back.to, back.when, back.attempt], ["product-owner", "changes_requested", 1]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("si el revisor devuelve una y otra vez, decide la persona y su decisión le llega a quien escribió el plan (no da vueltas sin fin)", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  const { answerQuestion, listQuestions } = await import("../src/run/questions.mjs");
+  const asked = [];
+  const timer = setInterval(() => {
+    for (const q of listQuestions(root, "p2")) {
+      if (q.answer !== null) continue;
+      asked.push(q.question);
+      answerQuestion(root, "p2", q.id, "Dejalo como está: H7 y H9 se detallan en el sprint que viene");
+    }
+  }, 50);
+  try {
+    const order = [];
+    const prompts = [];
+    const runStep = async (step) => {
+      order.push(step.roleId);
+      if (step.roleId === "product-owner") prompts.push(step.prompt);
+      // El revisor insiste hasta que la persona decide; después aprueba
+      if (step.roleId === "scrum-master") return reply(asked.length ? "RESULTADO: ok" : "Sigue faltando lo mismo.\nRESULTADO: changes_requested");
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) });
+    const state = await engine.start("Armar el backlog", { id: "p2" });
+    assert.equal(state.status, "done", state.reason);
+    assert.equal(asked.length, 1);
+    assert.match(asked[0], /le devolvió el trabajo a product-owner 3 veces/);
+    assert.equal(order.filter((r) => r === "scrum-master").length, 5, "tres devoluciones, la cuarta va a la persona, y aprueba");
+    assert.match(prompts.at(-1), /persona \(decisión: manda sobre lo anterior\)[\s\S]*H7 y H9 se detallan en el sprint que viene/);
+  } finally {
+    clearInterval(timer);
+    cleanup();
+  }
+});

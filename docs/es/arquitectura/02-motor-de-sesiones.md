@@ -33,22 +33,35 @@ por un falso y así prueban todo el flujo sin herramientas reales.
 
 ## Cómo se ordena el trabajo: `planTeam(team)`
 
-A partir de `stage`, `produces/consumes` y `flow` de cada rol, `planTeam` arma:
+A partir de `stage` y `flow` de cada rol, `planTeam` arma. La regla: **todo agente que no planifica trabaja con las
+tareas que le asigna la planificación en el tablero** (`role:<id>`); su etapa dice cuándo. No hay marca de «recibe
+tareas»: alcanza con la etapa.
 
 | Campo | Qué es |
 |-------|--------|
 | `runLevel` | Roles que trabajan una vez por sesión, antes de las tareas (analista, arquitecto, tech lead…), en orden topológico del flujo |
 | `taskProducer` | El de `runLevel` que produce `tasks` (crea las tareas en el tablero) |
-| `taskRoles` | Quienes reciben tareas (consumen `tasks`): uno o varios devs (backend, frontend…) |
-| `pipeline` | Por cada tarea: los devs y lo alcanzable desde ellos (tester, revisor…) |
+| `taskRoles` | Los de «Por cada tarea» (`stage: task`, o alcanzables por el flujo en un equipo viejo sin etapas): cada uno hace las tareas que tiene asignadas. Primero los que las arrancan, después los `chained` |
+| `chained` | Los que reciben el trabajo de otro de su etapa (`a -> b` sin condición): cada tarea que termina `a` pasa por ellos (revisar, probar…) y se la pueden devolver a quien la hizo |
+| `pipeline` | El conjunto de `taskRoles` |
+| `assignable` | A quiénes les asigna tareas la planificación: `taskRoles` + `close` + `publish` |
 | `close` | Roles de cierre (`stage: close`): documentación, integración final |
 | `publish` | Entrega (`stage: publish`): al final, con todo verificado (abrir un PR, enviar un escrito) |
 
-| `askable(id)` | A quién puede consultar cada rol (`consult:` o, por defecto, planificación + compañeros de etapa) |
+| `askable(id)` | A quién puede consultar cada rol: a cualquier otro del equipo (no se configura; un `consult:` de antes se ignora). Elige el agente: en su paso ve a cada compañero con lo que hace, su etapa y si ya trabajó en esa tarea o en la sesión (`roleTurn`) |
 
 > Una entrega **por git** (publicar la rama, abrir o revisar un PR: lo dice lo que produce el rol o su descripción,
 > `needsGit`) en un proyecto **sin git** (`versioning: carpeta`) no se lanza: queda como "no aplica" en su tarea y en
 > la actividad (`delivery_skipped`). Las demás entregas (enviar un escrito, publicar una campaña) corren igual.
+>
+> **Antes de una entrega por git, se junta lo último de la rama principal** (`syncWithBase`): mientras la sesión
+> trabajaba, otras sesiones u otras PCs del proyecto pudieron entregar cosas que tocan los mismos archivos. opensoma
+> baja el remoto (`freshBase`) y, si la rama de la sesión no tiene lo último de `origin/main`, lo mergea en la carpeta
+> integrada. Si quedan conflictos, el dev de las tareas los resuelve (`baseConflictPrompt`, paso `entrega-base-<rol>`,
+> evento `base_synced`), opensoma cierra el merge y la verificación final se vuelve a correr con todo junto. Así el
+> pull request no le llega con conflictos a la persona. Pasó en wa-banking-channel: el PR #3 (P-6) chocó con lo que
+> ya habían entregado P-2 y P-3 (`scripts/verify_java.py` y `specs/fuentes/origen.md`, creados por las dos sesiones).
+> Sin remoto, sin red o con la rama al día, se entrega como está. Se repite en cada vuelta de la entrega.
 
 ## El ciclo
 
@@ -59,6 +72,12 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
         ─▶  close  ─▶  verificación final (verify) + reporte  ─▶  publish
 ```
 
+- **Quien no tiene tareas, las pide.** Al terminar quien reparte (`taskProducer`), el motor mira el tablero: si algún
+  agente de `assignable` que no es `chained` no tiene ninguna tarea suya, se las pide a quien reparte una vez
+  (`missingTasksText`, evento `tasks_requested`), y quien reparte las crea o explica por qué a ese no le toca nada.
+  Si igual queda sin, un agente de Cierre o Entrega trabaja con la tarea de su paso (`ensureCloseTask`); si la
+  planificación le dejó varias, las lee todas en su paso y quedan hechas juntas (`stageTaskText`,
+  `finishOtherStageTasks`).
 - `advance(state)` decide el próximo paso según el estado guardado: el motor es **reanudable** (si el proceso muere,
   `state.json` alcanza para seguir; ver `run-recovery.test.mjs`).
 - `taskPipeline` lleva cada tarea por su cadena; `arbitrate` resuelve cuando el revisor y el dev no se ponen de acuerdo.
@@ -115,6 +134,13 @@ Además, sin que nadie lo tenga que configurar en el equipo:
   (`state.planNotes[rol]`, sin `RESULTADO`/`PARA`, hasta 2.000 caracteres; la guarda `handoff` al terminar el paso) y
   los archivos que escribieron (`sessionChanges`: `changedSince(startSha)` sin `.opensoma/`). Antes el tech-lead de
   H9 buscaba lo del arquitecto en el registro crudo de su paso (`.opensoma/runs/…/output.log`), ~50 mil tokens cada vez.
+- **Devolver en la planificación**: un rol de planificación con un camino de vuelta a uno anterior (en el equipo
+  Scrum, `scrum-master -> product-owner: { when: changes_requested }`) le devuelve el trabajo: ese rol lo corrige con
+  la devolución como `feedback`, y la planificación sigue de ahí, pasando de nuevo por los que vienen después
+  (`state.planReturns`). Hasta 3 vueltas por par de roles; a la cuarta la sesión se frena para que la mire una persona
+  (`MAX_PLAN_RETURNS`). Antes la condición se ofrecía pero no se seguía: el revisor, para que alguien corrigiera,
+  hacía consultas, y quien responde una consulta no modifica archivos, así que preguntaba hasta bloquearse. Por eso
+  a un rol con un camino de vuelta, al lado de las consultas, se le dice que una consulta es solo para preguntar.
 - **Cierre** (`changedBlock` en `closePrompt`): la lista de archivos creados o cambiados en la sesión, para trabajar
   sobre eso y no recorrer el proyecto entero (el documentador de wa-banking-channel gastaba ~4,5 M de tokens por paso).
   Sin git (equipos en una carpeta) la lista no está y el paso sigue como antes.

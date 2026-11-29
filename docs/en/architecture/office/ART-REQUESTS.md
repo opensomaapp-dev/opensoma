@@ -441,7 +441,6 @@ look. You do not need to have everything: what is missing, the game keeps drawin
 - What is in `raw/` is processed by `art/clean.mjs` (from `panel/`: `node src/lib/office/art/clean.mjs`): it takes as
   background the most repeated color along the whole edge of the image, erases it from the edges, shrinks each piece to
   its size (`PIEZAS`) and builds `art/atlas.ts`. `estilo.png` and `robot-N-base.png` are skipped (they are references).
-  Then, `node scripts/copy-office.mjs` in `mobile/app` takes the new atlas to the phone.
 - Robots: separate rows `robot-N-fila-F.png` (4 frames), 48 × 56 cells saved at double resolution (`ESCALA = 2`); the
   final sheet is 4 × 9.
 - Isometric 2:1, front toward the bottom left; what goes on the wall is flat and the game tilts it.

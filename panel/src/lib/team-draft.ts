@@ -19,7 +19,6 @@ export type RoleDraft = {
   rules: string[];
   /** Plantillas propias del rol (además de las que recibe por su base y sus skills). */
   templates: string[];
-  inherit: boolean;
   replicas: number;
   access: "read-only" | "write";
   mcp: string[];
@@ -29,12 +28,13 @@ export type RoleDraft = {
   description: string;
   /** Especialidad (backend, frontend…): los packs de otra especialidad no le llegan. Vacío = recibe todos. */
   area: string;
-  /** Desarrollador: recibe tareas del tablero. Puede haber varios (backend, frontend, uno por servicio…). */
-  receivesTasks: boolean;
+  /**
+   * En «Por cada tarea»: a quién le pasa cada tarea cuando la termina (el id de otro de la etapa: quien la revisa o la
+   * prueba), o null. Todos los que no planifican hacen las tareas que les asigna la planificación; esto arma la fila.
+   */
+  passesTo: string | null;
   /** Respaldo si su herramienta se queda sin uso: null = cualquier otra instalada (automático). */
   fallback: ToolId[] | null;
-  /** A quién puede consultar: null = automático (planificación + compañeros de su etapa). */
-  consult: string[] | null;
   /** Desactivado: queda en el equipo (ej. un agente del pack que no vas a usar) pero no trabaja. */
   enabled: boolean;
 };
@@ -103,7 +103,70 @@ export const NOTION_MCP: Omit<McpDraft, "key"> = {
   env: [],
 };
 
-export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken: string[], mcpNames: string[]): RoleDraft {
+/** Las integraciones como se editan (una por fila) a partir de como se guardan (`mcp:` de un equipo o las conexiones). */
+export function mcpDrafts(map: Record<string, McpYaml>): McpDraft[] {
+  return Object.entries(map).map(([name, s]) => ({
+    key: newKey(),
+    name,
+    kind: s.auth === "tool" || (s.auth === "oauth" && s.url && needsToolLogin(s.url)) ? "tool" : s.auth === "oauth" ? "oauth" : s.url ? "url" : "command",
+    command: s.command ?? "",
+    args: (s.args ?? []).join(" "),
+    url: s.url ?? "",
+    env: Object.entries(s.env ?? s.headers ?? {}).map(([k, v]) => ({ k, v })),
+  }));
+}
+
+/** Lo inverso: las filas como se guardan. */
+export function mcpYaml(list: McpDraft[]): Record<string, McpYaml> {
+  const mcp: Record<string, McpYaml> = {};
+  for (const m of list.filter((x) => x.name.trim())) {
+    const env = Object.fromEntries(m.env.filter((e) => e.k.trim()).map((e) => [e.k.trim(), e.v]));
+    mcp[m.name.trim()] =
+      m.kind === "oauth" || m.kind === "tool"
+        ? { url: m.url.trim(), auth: m.kind }
+        : m.kind === "url"
+        ? { url: m.url.trim(), ...(Object.keys(env).length ? { headers: env } : {}) }
+        : {
+            command: m.command.trim(),
+            args: m.args.trim() ? m.args.trim().split(/\s+/) : [],
+            ...(Object.keys(env).length ? { env } : {}),
+          };
+  }
+  return mcp;
+}
+
+/** Skills, rules y plantillas de un agente. */
+export type Assigned = { skills: string[]; rules: string[]; templates: string[] };
+
+const ruleName = (x: string) => (x.endsWith(".md") ? x : `${x}.md`);
+const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+
+/**
+ * Lo que el pack le asigna a un agente base (en esa especialidad). Se le marca al agente cuando lo elige; desde ahí la
+ * persona marca y desmarca: lo que usa el agente es exactamente lo que tiene marcado.
+ */
+export function packAssigned(data: TeamEditorData, base: string, area: string): Assigned {
+  const b = data.available.bases.find((x) => x.id === base);
+  const a = !b ? null : area ? (b.byArea[area] ?? null) : b.binding;
+  return { skills: a?.skills ?? [], rules: (a?.rules ?? []).map(ruleName), templates: a?.templates ?? [] };
+}
+
+/**
+ * Lo que un agente nuevo copia del agente del pack del que parte: sus instrucciones y lo que el pack le asigna. Desde
+ * ahí son suyas (no queda atado a ese agente: no hay «agente base» ni herencias).
+ */
+export function fromPack(data: TeamEditorData, base: string, area: string): { assigned: Assigned; instructions: string } {
+  return { assigned: packAssigned(data, base, area), instructions: data.available.bases.find((b) => b.id === base)?.body ?? "" };
+}
+
+export function roleFromPreset(
+  p: Preset,
+  tools: Record<ToolId, boolean>,
+  taken: string[],
+  mcpNames: string[],
+  from?: { assigned: Assigned; instructions: string },
+): RoleDraft {
+  const assigned = from?.assigned;
   let id = p.id;
   for (let i = 2; taken.includes(id); i++) id = `${p.id}-${i}`;
   const tool = p.toolPref.find((t) => tools[t]) ?? p.toolPref[0];
@@ -115,12 +178,13 @@ export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken:
     // Cursor en modo auto: elige el modelo de cada paso según el plan
     // Cursor y Kiro en modo auto: eligen el modelo de cada paso
     model: tool === "cursor" || tool === "kiro" || tool === "copilot" ? "auto" : "",
-    base: p.base,
-    prompt: "",
-    skills: [...p.skills],
-    rules: [],
-    templates: [],
-    inherit: true,
+    // Las instrucciones se copian (si no se encontró el agente del pack, queda con él como antes)
+    base: from?.instructions || !p.base ? "" : p.base,
+    prompt: from?.instructions ?? "",
+    // Lo del preset más lo que el pack le asigna a ese agente
+    skills: union(p.skills, assigned?.skills ?? []),
+    rules: [...(assigned?.rules ?? [])],
+    templates: [...(assigned?.templates ?? [])],
     replicas: p.replicas,
     access: p.access,
     mcp: (p.mcp ?? []).filter((m) => mcpNames.includes(m)),
@@ -128,9 +192,8 @@ export function roleFromPreset(p: Preset, tools: Record<ToolId, boolean>, taken:
     returnsTo: p.returnsTo ?? null,
     description: p.description ?? "",
     area: p.area ?? "",
-    receivesTasks: Boolean(p.receivesTasks),
+    passesTo: null,
     fallback: null,
-    consult: null,
     enabled: true,
   };
 }
@@ -148,15 +211,23 @@ export function duplicateRole(r: RoleDraft, taken: string[]): RoleDraft {
 export function draftFromEditor(data: TeamEditorData, fallbackName: string): TeamDraft | null {
   const t = data.team;
   if (!t?.roles) return null;
-  const ids = data.order.length ? data.order : Object.keys(t.roles);
-  const devIds = new Set(ids.filter((id) => t.roles[id]?.consumes?.includes("tasks")));
+  // (en el orden del trabajo; los desactivados no están en el recorrido: van al final, si no, al guardar se perdían)
+  const ids = [...data.order, ...Object.keys(t.roles).filter((id) => !data.order.includes(id))];
+  const stageOf = (id: string) => t.roles[id]?.stage ?? data.stages[id] ?? "task";
+  // La fila de cada tarea: a quién le pasa cada uno de «Por cada tarea» lo que termina (el recorrido sin condición)
+  const passes = new Map<string, string>();
+  for (const item of t.flow ?? []) {
+    const m = typeof item === "string" ? item.match(/^\s*([\w-]+)\s*->\s*([\w-]+)\s*$/) : null;
+    if (m && m[1] !== m[2] && stageOf(m[1]) === "task" && stageOf(m[2]) === "task" && t.roles[m[2]] && !passes.has(m[1])) passes.set(m[1], m[2]);
+  }
+  // Quienes arrancan las tareas (nadie se las pasa): devolverle a uno de ellos = a quien hizo la tarea
+  const starts = new Set(ids.filter((id) => stageOf(id) === "task" && ![...passes.values()].includes(id)));
   const loops = new Map<string, string>();
   for (const item of t.flow ?? []) {
     if (typeof item === "object") {
       const [k, v] = Object.entries(item)[0] ?? [];
       const m = k?.match(/^\s*([\w-]+)\s*->\s*([\w-]+)\s*$/);
-      // Devolver a un desarrollador = al que hizo la tarea
-      if (m && v?.when) loops.set(m[1], devIds.has(m[2]) ? RETURN_TO_DEV : m[2]);
+      if (m && v?.when) loops.set(m[1], starts.has(m[2]) ? RETURN_TO_DEV : m[2]);
     }
   }
   const gates = new Set((t.gates ?? []).map((g) => g.after));
@@ -164,6 +235,9 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
     .filter((id) => t.roles[id])
     .map((id) => {
       const r = t.roles[id];
+      // Un rol con agente base (formato anterior, o armado por un pack): sus instrucciones pasan a ser suyas, con lo
+      // que se le había sumado debajo. Si no se encuentra ese agente, queda como estaba
+      const baseBody = r.base ? data.available.bases.find((b) => b.id === r.base)?.body : undefined;
       return {
         key: newKey(),
         id,
@@ -171,12 +245,17 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         // tool: ollama (formato anterior) = OpenCode con un modelo local
         tool: r.tool === "ollama" ? "opencode" : r.tool,
         model: r.tool === "ollama" ? `ollama/${r.model ?? t.ollama?.model ?? ""}`.replace(/^ollama\/ollama\//, "ollama/") : (r.model ?? ""),
-        base: r.base ?? "",
-        prompt: r.prompt ?? "",
-        skills: r.skills ?? [],
-        rules: (r.rules ?? []).map((x) => (x.endsWith(".md") ? x : `${x}.md`)),
-        templates: r.templates ?? [],
-        inherit: r.inherit ?? true,
+        base: baseBody === undefined ? (r.base ?? "") : "",
+        prompt: baseBody ? [baseBody, r.prompt?.trim()].filter(Boolean).join("\n\n") : (r.prompt ?? ""),
+        // Un rol que todavía «hereda» (formato anterior, o armado por un pack o con IA): lo del pack queda marcado
+        ...(() => {
+          const own = { skills: r.skills ?? [], rules: (r.rules ?? []).map(ruleName), templates: r.templates ?? [] };
+          if (r.inherit === false || !r.base) return own;
+          const p = packAssigned(data, r.base, r.area ?? "");
+          // (y las plantillas que le llegaban por ser ese agente)
+          const viaBase = baseBody !== undefined ? (data.effective[id]?.templates ?? []) : [];
+          return { skills: union(p.skills, own.skills), rules: union(p.rules, own.rules), templates: union(union(p.templates, own.templates), viaBase) };
+        })(),
         replicas: r.replicas ?? 1,
         access: r.access ?? "read-only",
         mcp: r.mcp ?? [],
@@ -184,9 +263,8 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         returnsTo: loops.get(id) ?? null,
         description: r.description ?? "",
         area: r.area ?? "",
-        receivesTasks: devIds.has(id),
+        passesTo: passes.get(id) ?? null,
         fallback: r.fallback ?? null,
-        consult: r.consult ?? null,
         enabled: r.enabled !== false,
       };
     });
@@ -204,15 +282,7 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
     packs: Array.isArray(t.packs) ? t.packs : null,
     ollamaUrl: t.ollama?.url ?? "",
     ollamaModel: t.ollama?.model ?? "",
-    mcp: Object.entries(t.mcp ?? {}).map(([name, s]) => ({
-      key: newKey(),
-      name,
-      kind: s.auth === "tool" || (s.auth === "oauth" && s.url && needsToolLogin(s.url)) ? "tool" : s.auth === "oauth" ? "oauth" : s.url ? "url" : "command",
-      command: s.command ?? "",
-      args: (s.args ?? []).join(" "),
-      url: s.url ?? "",
-      env: Object.entries(s.env ?? s.headers ?? {}).map(([k, v]) => ({ k, v })),
-    })),
+    mcp: mcpDrafts(t.mcp ?? {}),
     roles,
   };
 }
@@ -232,14 +302,14 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     if (r.skills.length) y.skills = r.skills;
     if (r.rules.length) y.rules = r.rules;
     if (r.templates.length) y.templates = r.templates;
-    if (!r.inherit) y.inherit = false;
+    // Lo marcado es todo lo que usa: el motor no le suma nada del pack por su cuenta
+    y.inherit = false;
     if (!r.enabled) y.enabled = false;
     if (r.mcp.length) y.mcp = r.mcp;
     if (r.fallback) y.fallback = r.fallback.filter((t) => t !== r.tool);
-    if (r.consult) y.consult = r.consult.filter((x) => x !== r.id && d.roles.some((o) => o.id === x));
     if (r.description.trim()) y.description = r.description.trim();
     if (r.area.trim()) y.area = r.area.trim().toLowerCase();
-    if (consumes.includes("tasks") && r.replicas > 1) y.replicas = r.replicas;
+    if (r.stage === "task" && r.replicas > 1) y.replicas = r.replicas;
     y.access = r.access;
     if (produces.length) y.produces = produces;
     if (consumes.length) y.consumes = consumes;
@@ -247,50 +317,38 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     roles[r.id] = y;
   };
 
+  // La última de planificación reparte las tareas a todos los que no planifican (la etapa dice cuándo trabaja cada uno)
+  const others = task.length + close.length + publish.length;
   plan.forEach((r, i) => {
     const last = i === plan.length - 1;
-    put(r, task.length && last ? ["tasks"] : ["spec"], i > 0 ? ["spec"] : []);
+    put(r, others && last ? ["tasks"] : ["spec"], i > 0 ? ["spec"] : []);
   });
-  // Desarrolladores (reciben tareas) y los que siguen en cada tarea (tester, revisor…)
-  let devs = task.filter((r) => r.receivesTasks);
-  if (!devs.length && task.length) devs = [task[0]];
-  const after = task.filter((r) => !devs.includes(r));
-  devs.forEach((r) => put(r, ["code"], ["tasks"]));
-  after.forEach((r) => put(r, [r.id], ["code"]));
+  // «Por cada tarea»: cada uno hace las suyas y, si se la pasa a otro (revisar, probar…), ese la recibe después
+  const ids = new Set(task.map((r) => r.id));
+  const next = (r: RoleDraft) => (r.passesTo && r.passesTo !== r.id && ids.has(r.passesTo) ? r.passesTo : null);
+  const from = (r: RoleDraft) => task.filter((x) => next(x) === r.id).map((x) => x.id);
+  const starts = task.filter((r) => !from(r).length);
+  task.forEach((r) => put(r, [r.id], from(r)));
   close.forEach((r) => put(r, [r.id], []));
   publish.forEach((r) => put(r, [r.id], []));
 
   const chain = (list: RoleDraft[]) => list.slice(1).map((r, i) => `${list[i].id} -> ${r.id}`);
   const flow: TeamYaml["flow"] = [...chain(plan)];
-  if (plan.length) for (const r of devs) flow.push(`${plan[plan.length - 1].id} -> ${r.id}`);
-  if (after.length) for (const r of devs) flow.push(`${r.id} -> ${after[0].id}`);
-  flow.push(...chain(after));
-  for (const r of after) {
-    const targets = r.returnsTo === RETURN_TO_DEV ? devs.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
+  if (plan.length) for (const r of starts) flow.push(`${plan[plan.length - 1].id} -> ${r.id}`);
+  for (const r of task) if (next(r)) flow.push(`${r.id} -> ${next(r)}`);
+  for (const r of task.filter((x) => from(x).length)) {
+    const targets = r.returnsTo === RETURN_TO_DEV ? starts.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
     for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
   }
   flow.push(...chain(close));
   flow.push(...chain(publish));
   // Un rol de entrega (ej. revisión del PR) puede devolver el trabajo: al desarrollador o a otro rol
   for (const r of publish) {
-    const targets = r.returnsTo === RETURN_TO_DEV ? devs.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
+    const targets = r.returnsTo === RETURN_TO_DEV ? starts.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
     for (const to of targets) flow.push({ [`${r.id} -> ${to}`]: { when: "changes_requested" } });
   }
 
-  const mcp: Record<string, McpYaml> = {};
-  for (const m of d.mcp.filter((x) => x.name.trim())) {
-    const env = Object.fromEntries(m.env.filter((e) => e.k.trim()).map((e) => [e.k.trim(), e.v]));
-    mcp[m.name.trim()] =
-      m.kind === "oauth" || m.kind === "tool"
-        ? { url: m.url.trim(), auth: m.kind }
-        : m.kind === "url"
-        ? { url: m.url.trim(), ...(Object.keys(env).length ? { headers: env } : {}) }
-        : {
-            command: m.command.trim(),
-            args: m.args.trim() ? m.args.trim().split(/\s+/) : [],
-            ...(Object.keys(env).length ? { env } : {}),
-          };
-  }
+  const mcp = mcpYaml(d.mcp);
 
   const num = (s: string) => (s.trim() && Number.isFinite(Number(s)) ? Number(s) : undefined);
   const limits: TeamYaml["limits"] = {};

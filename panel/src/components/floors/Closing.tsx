@@ -47,7 +47,7 @@ function asText(s: BoardSummary, tools: { tool: string; tokens?: number }[], red
     s.finished ? tr("Cierre del proyecto") : tr("Resumen del proyecto hasta ahora"),
     s.startedAt ? (s.endedAt ? tr("Del {from} al {to}", { from: moment(s.startedAt), to: moment(s.endedAt) }) : tr("Desde el {from}", { from: moment(s.startedAt) })) : "",
     "",
-    `${tr("Frentes terminados")}: ${tr("{done} de {total}", { done: s.done, total: s.fronts })}`,
+    `${tr("Ítems terminados")}: ${tr("{done} de {total}", { done: s.done, total: s.fronts })}`,
     `${tr("Duración")}: ${dur(s.elapsedMs)}`,
     `${tr("Tiempo trabajado")}: ${dur(s.workedMs)}`,
     `${tr("Tiempo frenado")}: ${dur(s.stalledMs + s.waitingMs)}`,
@@ -56,10 +56,10 @@ function asText(s: BoardSummary, tools: { tool: string; tokens?: number }[], red
     `${tr("Se fue en repetir trabajo")}: ${pct(redoShare)}`,
     "",
     tr("Por PC"),
-    ...s.offices.map((o) => `- ${floorLabel(o.floor)}: ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: o.sessions })} · ${tr("{n} tokens", { n: count(o.tokens) })} · ${dur(o.workedMs)} · ${tr("{done} de {total} frentes", { done: o.done, total: o.fronts })}`),
+    ...s.offices.map((o) => `- ${floorLabel(o.floor)}: ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: o.sessions })} · ${tr("{n} tokens", { n: count(o.tokens) })} · ${dur(o.workedMs)} · ${tr("{done} de {total} ítems", { done: o.done, total: o.fronts })}`),
     ...(tools.length ? ["", tr("Por herramienta"), ...tools.map((t) => `- ${toolInfo(t.tool)?.name ?? t.tool}: ${t.tokens ? tr("{n} tokens", { n: count(t.tokens) }) : tr("no informa tokens")}`)] : []),
     "",
-    tr("Por frente"),
+    tr("Por ítem"),
     ...s.rows.map((r) => `- ${r.id} ${r.title}${r.floor ? ` (${floorLabel(r.floor)})` : ""}: ${dur(r.workedMs)} · ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: r.sessions })} · ${tr("{n} tokens", { n: count(r.tokens) })}`),
   ];
   return lines.join("\n").replace(/\n{3,}/g, "\n\n");
@@ -100,12 +100,12 @@ export function Closing() {
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
             {s.finished ? tr("Cierre del proyecto") : tr("Resumen del proyecto hasta ahora")}
-            <span className={cn("rounded-full border px-2 py-0.5 text-meta font-medium", s.finished ? "border-ok/40 text-ok" : "border-line text-ink-muted")}>{s.finished ? tr("Terminado") : tr("{done} de {total} frentes", { done: s.done, total: s.fronts })}</span>
+            <span className={cn("rounded-full border px-2 py-0.5 text-meta font-medium", s.finished ? "border-ok/40 text-ok" : "border-line text-ink-muted")}>{s.finished ? tr("Terminado") : tr("{done} de {total} ítems", { done: s.done, total: s.fronts })}</span>
           </h2>
           <p className="text-meta text-ink-muted">
             {s.endedAt ? tr("Del {from} al {to}", { from: moment(s.startedAt), to: moment(s.endedAt) }) : tr("Desde el {from}", { from: moment(s.startedAt) })}
             {" · "}
-            {tr("Suma las sesiones lanzadas desde los frentes, en todas las PCs.")}
+            {tr("Suma las sesiones lanzadas desde los ítems, en todas las PCs.")}
           </p>
         </div>
         <Button type="button" variant="secondary" onClick={() => void copy()}>
@@ -115,8 +115,8 @@ export function Closing() {
       </div>
 
       <div className="grid grid-cols-2 gap-px bg-line lg:grid-cols-5">
-        <Figure label={tr("Duración")} value={dur(s.elapsedMs)} detail={s.finished ? tr("del primer frente tomado al último terminado") : tr("desde que se tomó el primer frente")} />
-        <Figure label={tr("Tiempo trabajado")} value={dur(s.workedMs)} detail={halted ? tr("{time} frenado (sin cupo o esperando a una persona)", { time: dur(halted) }) : tr("sumando lo que cada frente estuvo tomado")} />
+        <Figure label={tr("Duración")} value={dur(s.elapsedMs)} detail={s.finished ? tr("del primer ítem tomado al último terminado") : tr("desde que se tomó el primer ítem")} />
+        <Figure label={tr("Tiempo trabajado")} value={dur(s.workedMs)} detail={halted ? tr("{time} frenado (sin cupo o esperando a una persona)", { time: dur(halted) }) : tr("sumando lo que cada ítem estuvo tomado")} />
         <Figure label={tr("Sesiones")} value={count(s.sessions)} detail={tr("{n, plural, one {en # PC} other {en # PCs}}", { n: s.offices.filter((o) => o.sessions > 0 && o.floor !== "—").length })} />
         <Figure label={tr("Tokens")} value={tok(s.tokens)} detail={s.usd > 0 ? tr("{usd} informados", { usd: usd(s.usd) }) : null} />
         <Figure
@@ -135,7 +135,7 @@ export function Closing() {
               <thead className="text-ink-muted">
                 <tr className="border-y border-line">
                   <th className="py-1.5 pr-2 font-medium">{tr("PC")}</th>
-                  <th className="px-2 py-1.5 text-right font-medium">{tr("Frentes")}</th>
+                  <th className="px-2 py-1.5 text-right font-medium">{tr("Ítems")}</th>
                   <th className="px-2 py-1.5 text-right font-medium">{tr("Trabajó")}</th>
                   <th className="px-2 py-1.5 text-right font-medium">{tr("Sesiones")}</th>
                   <th className="py-1.5 pl-2 text-right font-medium">{tr("Tokens")}</th>
@@ -171,12 +171,12 @@ export function Closing() {
         </div>
 
         <div className="bg-panel px-4 py-3">
-          <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Por frente")}</h3>
+          <h3 className="mb-1.5 text-meta font-medium text-ink-muted">{tr("Por ítem")}</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-meta">
               <thead className="text-ink-muted">
                 <tr className="border-y border-line">
-                  <th className="py-1.5 pr-2 font-medium">{tr("Frente")}</th>
+                  <th className="py-1.5 pr-2 font-medium">{tr("Ítem")}</th>
                   <th className="px-2 py-1.5 font-medium">{tr("PC")}</th>
                   <th className="px-2 py-1.5 text-right font-medium">{tr("Trabajó")}</th>
                   <th className="px-2 py-1.5 text-right font-medium">{tr("Sesiones")}</th>
@@ -201,10 +201,10 @@ export function Closing() {
               </tbody>
             </table>
           </div>
-          <Pager {...rowsPaged.pager} label={tr("Páginas del cierre por frente")} className="pt-2" />
+          <Pager {...rowsPaged.pager} label={tr("Páginas del cierre por ítem")} className="pt-2" />
         </div>
       </div>
-      <p className="border-t border-line px-4 py-2 text-meta text-ink-faint">{tr("El tiempo de un frente se le cuenta a la PC que lo tiene o lo terminó. Una sesión lanzada por fuera de los frentes no entra en esta cuenta: queda en el consumo de su PC.")}</p>
+      <p className="border-t border-line px-4 py-2 text-meta text-ink-faint">{tr("El tiempo de un ítem se le cuenta a la PC que lo tiene o lo terminó. Una sesión lanzada por fuera de los ítems no entra en esta cuenta: queda en el consumo de su PC.")}</p>
     </section>
   );
 }

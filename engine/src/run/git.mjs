@@ -75,6 +75,18 @@ export function freshRemoteBase(root) {
   return null;
 }
 
+/** ¿Está el commit `sha` en esta copia? Si no, lo baja del remoto (todas sus ramas). true si quedó. */
+export function fetchCommit(root, sha) {
+  const has = () => git(root, ["cat-file", "-e", `${sha}^{commit}`], { allowFail: true }).ok;
+  if (has()) return true;
+  const names = git(root, ["remote"], { allowFail: true }).out.split(/\r?\n/).filter(Boolean);
+  for (const remote of names.includes("origin") ? ["origin", ...names.filter((n) => n !== "origin")] : names) {
+    spawnSync("git", ["fetch", "--no-tags", remote], { cwd: root, encoding: "utf8", windowsHide: true, timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    if (has()) return true;
+  }
+  return false;
+}
+
 export function assertGitRepo(root) {
   const r = git(root, ["rev-parse", "--show-toplevel"], { allowFail: true });
   if (!r.ok) throw new Error(`${root} no es un repositorio git. Las sesiones trabajan con ramas y worktrees.`);

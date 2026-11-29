@@ -75,10 +75,10 @@ export function defaultLook(role: string, index: number, atlas?: Pick<LightAtlas
   const pick = <T>(list: T[], n: number) => list[n % list.length];
   const cuerpos = atlas?.cuerpos ?? ["a", "b"];
   const arribas = atlas?.arribas ?? ["remera", "camisa", "saco", "buzo"];
-  const pelos = atlas?.pelos ?? ["corto", "rapado", "largo", "colita", "rodete", "rulos", "melena"];
+  const pelos = atlas?.pelos ?? ["corto", "rapado", "largo", "colita", "melena"];
   const body = pick(cuerpos, h >>> 3);
   // Los peinados más comunes de cada silueta primero, para que el equipo se vea variado sin rarezas
-  const hairs = body === "a" ? ["corto", "rapado", "rulos", "corto", "colita"] : ["largo", "melena", "colita", "rodete", "rulos"];
+  const hairs = body === "a" ? ["corto", "rapado", "corto", "colita"] : ["largo", "melena", "colita", "largo"];
   return {
     body,
     top: pick(arribas, index + (h >>> 5)),

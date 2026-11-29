@@ -9,8 +9,8 @@ ready-made teams** that split the work according to what each tool costs:
 - **`backend-java-local`** (optional): DevOps and documenter work with **local models** (Ollama). Only if you have a PC
   that runs them well (document 4).
 
-The variants are added from **Equipos → Equipos de tus packs → Instalar** (Teams → Teams from your packs → Install)
-and are chosen when you create the session (or left as the default team).
+The variants are installed when you import (you see them in **Equipos → Equipos instalados**, Teams → Installed teams)
+and are chosen when you create the session (or left as the default team with **Usar por defecto**, Use as default).
 
 ## 5.1 How the team works
 
@@ -157,7 +157,7 @@ the framework and from the packs) and the teams the packs bring. Each agent is b
 > own the next time you open the project in opensoma, import a pack or the team is compiled.
 >
 > The same with the `packs/` folder that was left at the project root (the copy of each pack the panel kept): it now
-> goes in `.opensoma/packs/` and moves on its own the next time you open the project in opensoma (**Proyecto → Packs**)
+> goes in `.opensoma/packs/` and moves on its own the next time you open the project in opensoma (**Equipos**)
 > or import a pack. If you had something of your own in `packs/` that is not an opensoma pack, it stays where it is.
 
 ## 5.7 Templates
@@ -171,10 +171,9 @@ they do not start from scratch: they read the template, replace each placeholder
 | `pom.xml`, `application.yml`, `Application.java` | the `backend-java-scaffold` skill (architect and dev, when creating the service) |
 | `Dockerfile`, `Dockerfile.native`, `docker-compose.yml` | DevOps (the native one, only with `service.optimization: native`) |
 
-In the app, the **Plantillas** (Templates) section: view, create, edit and delete. Each template is assigned to
-**skills** (every role with that skill gets it) or to **base agents** (e.g. all DevOps); and to a specific role, from
-**Equipos → Armar equipo** (the role's card → Plantillas adicionales, additional templates). When you save, the agents
-are regenerated on their own. They live in `.opensoma/library/templates/` and travel when you export the team.
+In **Equipos** (Teams), the **Plantillas** (Templates) block: see them, create one, edit it and delete it. Each card
+says which agents use it; when you open it you check who uses it (you can also check it in each agent's window, under
+**Plantillas**). When you save, the agents are regenerated on their own. They live in `.opensoma/library/templates/` and travel when you export the team.
 
 The scaffold parameters go in `project.yaml`:
 

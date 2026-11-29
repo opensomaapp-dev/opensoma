@@ -81,8 +81,19 @@ export type PersonQuestion = {
 export type ProposalSummary = { id: string; status: string; createdAt: string; updatedAt: string; company: string; tool: string | null };
 
 export type ProposalDetail = {
-  state: { id: string; status: string; error?: string | null; input?: { company?: string; process?: string } };
+  state: {
+    id: string;
+    status: string;
+    error?: string | null;
+    input?: { company?: string; process?: string };
+    /** Lo que el arquitecto pregunta antes de armar el equipo (estado `preguntas`). */
+    questions?: { id: string; text: string; options: string[]; suggested: string }[];
+    /** Pegó links de un servicio sin acceso: espera que lo conecten en la PC (o que siga sin leerlo). */
+    access?: { service: string; links: string[] }[] | null;
+  };
   proposal: string | null;
+  /** El manual de uso del equipo para este pedido */
+  manual?: string | null;
   team: { name?: string; roles?: Record<string, { tool?: string; description?: string }> } | null;
   skills: { name: string }[];
   rules: { name: string }[];
@@ -91,35 +102,3 @@ export type ProposalDetail = {
   hasCurrentTeam: boolean;
 };
 
-/** Chat directo con una herramienta instalada en la PC (Claude Code, Codex…). */
-export type ChatTool = { id: string; name: string; installed: boolean; ready: boolean };
-export type ChatSummary = {
-  id: string;
-  tool: string;
-  access: 'read-only' | 'write';
-  status: 'lista' | 'pendiente' | 'trabajando' | 'fallo';
-  createdAt: string;
-  updatedAt: string;
-  title: string;
-  last: { from: 'persona' | 'agente'; text: string } | null;
-  count: number;
-};
-export type ChatMessage = {
-  from: 'persona' | 'agente';
-  text: string;
-  at: string;
-  tool?: string;
-  costUsd?: number | null;
-  durationMs?: number | null;
-  adjuntos?: { id: string; nombre: string; tipo: string; bytes: number }[];
-};
-export type ChatDetail = {
-  id: string;
-  tool: string;
-  access: 'read-only' | 'write';
-  status: ChatSummary['status'];
-  error?: string | null;
-  messages: ChatMessage[];
-  activity: { at: string; turn: number; type: string; kind?: string; text: string }[];
-  stale: boolean;
-};

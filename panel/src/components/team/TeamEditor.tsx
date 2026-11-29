@@ -47,6 +47,7 @@ import {
   draftToYaml,
   duplicateRole,
   newKey,
+  fromPack,
   roleFromPreset,
 } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,8 @@ function verifiedChoices(data: TeamEditorData, current?: ToolId): ToolId[] {
   return [...TOOLS, ...tested].filter((t) => data.available.tools[t] || t === current);
 }
 
-function ToolOptions({ data, current }: { data: TeamEditorData; current: ToolId }) {
+/** Las herramientas para elegir en un combo (las probadas y, aparte, las experimentales). */
+export function ToolOptions({ data, current }: { data: TeamEditorData; current: ToolId }) {
   const extra = experimentalChoices(data, current);
   return (
     <>
@@ -123,7 +125,12 @@ export function TeamEditor() {
 function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () => Promise<void> }) {
   const [data, setData] = useState(initial);
   const [draft, setDraft] = useState<TeamDraft | null>(() => draftFromEditor(initial, initial.projectName));
-  const [editing, setEditing] = useState<string | null>(null);
+  // (desde Equipos, «Editar» en la tarjeta de un agente abre directo su ficha: ?role=<id>)
+  const [editing, setEditing] = useState<string | null>(() => {
+    const id = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("role");
+    // (la clave de cada rol es la del borrador recién armado: cada armado inventa claves nuevas)
+    return (id && draft?.roles.find((r) => r.id === id)?.key) || null;
+  });
   const [problems, setProblems] = useState<string[]>(initial.problems);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -172,7 +179,7 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
             </p>
             {!data.available.packTeams.length && !data.available.bases.length ? (
               <p className="mt-3 rounded border border-line bg-surface-hover p-3 text-ui text-ink-muted">
-                {tr("Todavía no hay agentes en este proyecto. Importá un pack (abajo,")} <strong className="text-ink">{tr("Importar")}</strong>{tr(") o creá tus agentes, skills y reglas en Proyecto.")}
+                {tr("Todavía no hay agentes en este proyecto. Importá un equipo (abajo,")} <strong className="text-ink">{tr("Importar")}</strong>{tr(") o creá tus agentes, skills y reglas en Equipos.")}
               </p>
             ) : null}
             {data.available.packTeams.filter((t) => !t.error).length ? (
@@ -325,7 +332,7 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
                 onAdd={(presetId) => {
                   const p = presetId === "custom" ? customPreset(stage) : (availablePresets(data).find((x) => presetKey(x) === presetId) ?? customPreset(stage));
                   const taken = draft.roles.map((r) => r.id);
-                  const role: RoleDraft = roleFromPreset(p, data.available.tools, taken, mcpNames);
+                  const role: RoleDraft = roleFromPreset(p, data.available.tools, taken, mcpNames, fromPack(data, p.base, p.area ?? ""));
                   update((d) => ({ ...d, roles: [...d.roles, role] }));
                   setEditing(role.key);
                 }}
@@ -357,7 +364,9 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
                     const gone = d.roles.find((r) => r.key === key)?.id;
                     return {
                       ...d,
-                      roles: d.roles.filter((r) => r.key !== key).map((r) => (r.returnsTo === gone ? { ...r, returnsTo: null } : r)),
+                      roles: d.roles
+                        .filter((r) => r.key !== key)
+                        .map((r) => ({ ...r, returnsTo: r.returnsTo === gone ? null : r.returnsTo, passesTo: r.passesTo === gone ? null : r.passesTo })),
                     };
                   })
                 }
@@ -638,10 +647,8 @@ function RoleCard({
   onDuplicate: () => void;
   isDev: boolean;
 }) {
-  const base = data.available.bases.find((b) => b.id === role.base);
-  const inherited = role.inherit ? inheritedFor(base, role.area) : null;
-  const skills = new Set([...(inherited?.skills ?? []), ...role.skills]);
-  const rules = new Set([...(inherited?.rules ?? []), ...role.rules]);
+  const skills = new Set(role.skills);
+  const rules = new Set(role.rules);
   const installed = data.available.tools[role.tool];
   const backups = backupsOf(draft, role);
   const local = role.model.startsWith("ollama/");
@@ -657,9 +664,9 @@ function RoleCard({
           <RoleAvatar roleId={role.id} color={agentColors(draft.roles.map((r) => r.id)).get(role.id)} size={26} className={cn("shrink-0", !role.enabled && "opacity-50")} />
           <span className="min-w-0">
             <span className={cn("block break-words text-[14px] font-semibold leading-5 text-ink", !role.enabled && "line-through")}>{role.id}</span>
-            {dev || role.area ? (
+            {role.passesTo || role.area ? (
               <span className="mt-0.5 flex flex-wrap gap-1">
-                {dev ? <span className="rounded bg-accent-tint px-1.5 py-0.5 text-[11px] text-accent-text">{tr("hace tareas")}</span> : null}
+                {role.passesTo ? <span className="rounded bg-accent-tint px-1.5 py-0.5 text-[11px] text-accent-text">{tr("pasa a {id}", { id: role.passesTo })}</span> : null}
                 {role.area ? <span className="rounded bg-neutral-tint px-1.5 py-0.5 text-[11px] text-ink-muted">{role.area}</span> : null}
               </span>
             ) : null}
@@ -770,13 +777,12 @@ function RoleCard({
         </div>
       ) : null}
 
-      {/* Abajo: lo que hereda (abre la ficha) y las acciones, en fila */}
+      {/* Abajo: sus skills y reglas (abre la ficha) y las acciones, en fila */}
       <div className="mt-auto flex items-center gap-1 border-t border-line pt-2">
-        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-wrap gap-x-2 text-left text-[11px] text-ink-muted" title={role.base ? `Agente base: ${role.base}` : tr("Sin agente base")}>
+        <button type="button" onClick={onEdit} className="flex min-w-0 flex-1 flex-wrap gap-x-2 text-left text-[11px] text-ink-muted" title={tr("Editar")}>
           <span>
             {tr("{n, plural, one {# skill} other {# skills}}", { n: skills.size })} · {tr("{n, plural, one {# regla} other {# reglas}}", { n: rules.size })}
           </span>
-          {inherited?.pack ? <span className="text-accent-text">{tr("pack")} {inherited.pack}</span> : null}
         </button>
         <Button variant="ghost" size="icon-xs" onClick={() => onMove(-1)} disabled={first} aria-label={tr("Subir")} title={tr("Subir")}>
           <ArrowUp aria-hidden />
@@ -800,6 +806,282 @@ function RoleCard({
 
 // ─── Editor de un rol ───────────────────────────────────────────────────────
 
+/**
+ * Todo lo que se puede cambiar de un rol (nombre, qué hace, herramienta y modelo, skills, reglas, integraciones,
+ * instrucciones…). Lo usan la ficha de Armar equipo y la ventana «Editar» de cada agente en Equipos.
+ */
+export function RoleFields({
+  role,
+  draft,
+  data,
+  onChange,
+  stageField = true,
+}: {
+  role: RoleDraft;
+  draft: TeamDraft;
+  data: TeamEditorData;
+  onChange: (patch: Partial<RoleDraft>) => void;
+  /** Mostrar la etapa (Nuevo agente la elige aparte, con de qué agente parte). */
+  stageField?: boolean;
+}) {
+  const dev = isDev(draft, role);
+  const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && !isDev(draft, r));
+  // A quién le puede pasar cada tarea terminada: otro de su etapa
+  const passTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role.key);
+  const mcpNames = draft.mcp.map((m) => m.name).filter(Boolean);
+  const idTaken = draft.roles.some((r) => r.key !== role.key && r.id === role.id);
+  return (
+    <div className="flex flex-col gap-5 px-5 py-4">
+      {stageField ? (
+        // La etapa dice cuándo trabaja: lo que solo tiene sentido en una etapa (a quién pasa la tarea, a quién la
+        // devuelve) se limpia al cambiarla
+        <Field label={tr("Etapa")} hint={STAGE_LABEL[role.stage].hint}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.stage}
+            onChange={(e) => {
+              const stage = e.target.value as Stage;
+              onChange({ stage, passesTo: stage === "task" ? role.passesTo : null, returnsTo: stage === "task" || stage === "publish" ? role.returnsTo : null });
+            }}
+          >
+            {STAGES.map((st) => (
+              <option key={st} value={st}>
+                {STAGE_LABEL[st].title}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+      <Field label={tr("Nombre del rol")} hint={tr("Minúsculas, números y guiones (ej. redactor-1).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
+        <Input
+          value={role.id}
+          onChange={(e) => onChange({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
+        />
+      </Field>
+
+      <Field
+        label={tr("Área o responsabilidad")}
+        hint={dev ? tr("Quien planifica la usa para darle las tareas que le tocan. Ej.: contratos de clientes, notas de prensa, la parte de pagos.") : tr("Qué hace este rol en el equipo.")}
+      >
+        <Input value={role.description} onChange={(e) => onChange({ description: e.target.value })} placeholder={dev ? tr("ej. contratos de clientes") : ""} />
+      </Field>
+
+      <Field
+        label={tr("Especialidad (opcional)")}
+        hint={tr("Por ejemplo legal, diseño, ventas, backend…")}
+      >
+        <Input
+          list="team-areas"
+          value={role.area}
+          onChange={(e) => onChange({ area: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
+          placeholder={tr("sin especialidad")}
+        />
+        <datalist id="team-areas">
+          {data.available.areas.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+      </Field>
+
+      {role.stage === "task" ? (
+        <Field
+          label={tr("Cuando termina una tarea, se la pasa a…")}
+          hint={tr("Hace las tareas que le asigna quien planifica. Si alguien tiene que revisarlas o controlarlas después, elegilo acá: le llega cada una que termine.")}
+        >
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.passesTo ?? ""}
+            onChange={(e) => onChange({ passesTo: e.target.value || null })}
+          >
+            <option value="">{tr("Nadie: la tarea termina acá")}</option>
+            {passTargets.map((r) => (
+              <option key={r.key} value={r.id}>
+                {r.id}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={<span className="inline-flex items-center gap-1.5"><ToolIcon tool={role.tool} size={14} /> {tr("Herramienta")}</span>}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.tool}
+            onChange={(e) => onChange({ tool: e.target.value as ToolId, model: "" })}
+          >
+            <ToolOptions data={data} current={role.tool} />
+          </select>
+        </Field>
+        <Field label={tr("Modelo")} hint={tr("La lista la da la herramienta instalada. Automático: el que use por defecto.")}>
+          <ModelPicker tool={role.tool} value={role.model} onChange={(model) => onChange({ model })} size="md" ollamaUrl={draft.ollamaUrl} />
+        </Field>
+      </div>
+
+      <Field
+        label={role.model.startsWith("ollama/") ? tr("Si el modelo local no logra terminar su parte, sigue con…") : tr("Si {v1} se queda sin uso, el trabajo sigue con…", { v1: TOOL_NAMES[role.tool] })}
+        hint={
+          role.model.startsWith("ollama/")
+            ? tr("Un modelo local no se agota, pero puede no poder con una parte (falla o no contesta con RESULTADO). Ahí el paso pasa a estas herramientas, con su modelo.")
+            : tr("Para repartir el uso entre planes: cuando el plan de esta herramienta se agota, el mismo paso sigue en otra, sin perder nada.")
+        }
+      >
+        <select
+          className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+          value={role.fallback ? "custom" : "auto"}
+          onChange={(e) =>
+            onChange({
+              fallback: e.target.value === "auto" ? null : role.model.startsWith("ollama/") ? [] : backupsOf(draft, { ...role, fallback: null }),
+            })
+          }
+        >
+          <option value="auto">
+            {role.model.startsWith("ollama/")
+              ? tr("Con nadie (se reintenta con el modelo local)")
+              : draft.failover === "off"
+                ? tr("Lo que diga el equipo (esperar)")
+                : tr("Cualquier otra instalada (automático)")}
+          </option>
+          <option value="custom">{tr("Elegir cuáles y en qué orden")}</option>
+        </select>
+        {role.fallback ? (
+          <div className="mt-2 flex flex-col gap-1.5">
+            {[...new Set([...verifiedChoices(data), ...experimentalChoices(data), ...role.fallback])]
+              .filter((t) => t !== role.tool)
+              .map((t) => {
+              const i = role.fallback!.indexOf(t);
+              return (
+                <label key={t} className="flex items-center gap-2 text-ui text-ink">
+                  <input
+                    type="checkbox"
+                    checked={i !== -1}
+                    onChange={(e) =>
+                      onChange({ fallback: e.target.checked ? [...role.fallback!, t] : role.fallback!.filter((x) => x !== t) })
+                    }
+                  />
+                  {i !== -1 ? <span className="text-meta text-accent-text">{i + 1}.</span> : null}
+                  {TOOL_NAMES[t]}
+                  {data.available.tools[t] ? "" : <span className="text-meta text-ink-faint">{tr("(no instalado)")}</span>}
+                </label>
+              );
+            })}
+            {!role.fallback.length ? <span className="text-meta text-warn">{tr("Sin respaldo: si se agota, espera a que se renueve.")}</span> : null}
+          </div>
+        ) : null}
+      </Field>
+
+      <ChipMultiSelect
+        id="role-skills"
+        label={tr("Skills")}
+        options={data.available.skills}
+        value={role.skills}
+        onChange={(skills) => onChange({ skills })}
+        emptyHint={tr("Ninguna")}
+      />
+      <ChipMultiSelect
+        id="role-rules"
+        label={tr("Rules")}
+        options={data.available.rules}
+        value={role.rules}
+        onChange={(rules) => onChange({ rules })}
+        emptyHint={tr("Las del framework (core…) se aplican siempre")}
+      />
+      <ChipMultiSelect
+        id="role-templates"
+        label={tr("Plantillas")}
+        options={data.available.templates.map((t) => t.id)}
+        value={role.templates}
+        onChange={(templates) => onChange({ templates })}
+        emptyHint={
+          data.effective[role.id]?.templates.length
+            ? tr("Ya recibe: {v1} (por sus skills)", { v1: data.effective[role.id].templates.join(", ") })
+            : data.available.templates.length
+              ? tr("Ninguna")
+              : tr("Todavía no hay plantillas: crealas en Equipos, en el bloque Plantillas")
+        }
+      />
+
+      <Field label={tr("Integraciones (MCP)")} hint={mcpNames.length ? tr("Qué puede usar este agente.") : tr("Sumá integraciones (ej. Notion) en Equipos, en el bloque Integraciones.")}>
+        <div className="flex flex-wrap gap-3">
+          {mcpNames.map((m) => (
+            <label key={m} className="flex items-center gap-1.5 text-ui text-ink">
+              <input
+                type="checkbox"
+                checked={role.mcp.includes(m)}
+                onChange={(e) => onChange({ mcp: e.target.checked ? [...role.mcp, m] : role.mcp.filter((x) => x !== m) })}
+              />
+              <IntegrationIcon name={m} size={18} />
+              {m}
+            </label>
+          ))}
+        </div>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={tr("Acceso a archivos")}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.access}
+            onChange={(e) => onChange({ access: e.target.value as RoleDraft["access"] })}
+          >
+            <option value="write">{tr("Puede modificar archivos")}</option>
+            <option value="read-only">{tr("Solo lectura")}</option>
+          </select>
+        </Field>
+        {role.stage === "task" ? (
+          <Field label={tr("Trabajando a la vez")} hint={tr("Copias de este agente trabajando a la vez: cada una toma una tarea distinta.")}>
+            <Input
+              type="number"
+              min={1}
+              max={8}
+              value={role.replicas}
+              onChange={(e) => onChange({ replicas: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })}
+            />
+          </Field>
+        ) : null}
+      </div>
+
+      <label className="flex items-start gap-2 text-ui text-ink">
+        <input type="checkbox" className="mt-1" checked={role.gate} onChange={(e) => onChange({ gate: e.target.checked })} />
+        <span>
+          {tr("Pedir mi aprobación cuando este rol termine")}
+          <span className="block text-meta text-ink-faint">{tr("El equipo se frena hasta que apruebes o pidas cambios.")}</span>
+        </span>
+      </label>
+
+      {(role.stage === "task" && !dev) || role.stage === "publish" ? (
+        <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: quien revisa le devuelve el trabajo a quien lo hizo, con la lista de correcciones.")}>
+          <select
+            className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
+            value={role.returnsTo ?? ""}
+            onChange={(e) => onChange({ returnsTo: e.target.value || null })}
+          >
+            <option value="">{tr("No devuelve")}</option>
+            <option value={RETURN_TO_DEV}>{tr("A quien hizo la tarea")}</option>
+            {returnTargets.map((r) => (
+              <option key={r.key} value={r.id}>
+                {r.id}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+
+      <Field label={tr("Instrucciones")} hint={tr("Qué hace este agente y cómo trabaja: sus pasos, lo que entrega y lo que no hace.")}>
+        <Textarea rows={16} className="font-mono text-meta" value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
+      </Field>
+
+      {data.effective[role.id]?.missing.length ? (
+        <div className="rounded border border-warn bg-warn-tint p-3 text-meta text-warn">
+          {data.effective[role.id].missing.map((m) => (
+            <div key={m}>{m}</div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function RoleSheet({
   role,
   draft,
@@ -813,13 +1095,6 @@ function RoleSheet({
   onClose: () => void;
   onChange: (patch: Partial<RoleDraft>) => void;
 }) {
-  const base = data.available.bases.find((b) => b.id === role?.base);
-  const inherited = role?.inherit ? inheritedFor(base, role?.area ?? "") : null;
-  const dev = role ? isDev(draft, role) : false;
-  const returnTargets = draft.roles.filter((r) => r.stage === "task" && r.key !== role?.key && !isDev(draft, r));
-  const mcpNames = draft.mcp.map((m) => m.name).filter(Boolean);
-  const idTaken = role ? draft.roles.some((r) => r.key !== role.key && r.id === role.id) : false;
-
   return (
     <Sheet open={Boolean(role)} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
@@ -832,291 +1107,7 @@ function RoleSheet({
               <SheetTitle className="text-[17px] text-ink">{tr("Rol:")} {role.id}</SheetTitle>
               <SheetDescription className="text-ui text-ink-muted">{STAGE_LABEL[role.stage].title} · {STAGE_LABEL[role.stage].hint}</SheetDescription>
             </SheetHeader>
-            <div className="flex flex-col gap-5 px-5 py-4">
-              <Field label={tr("Nombre del rol")} hint={tr("Minúsculas y guiones (ej. dev-backend).")} error={idTaken ? tr("Ya hay un rol con ese nombre") : undefined}>
-                <Input
-                  value={role.id}
-                  onChange={(e) => onChange({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
-                />
-              </Field>
-
-              <Field
-                label={tr("Área o responsabilidad")}
-                hint={dev ? tr("El tech lead la usa para asignarle las tareas. Ej.: servicio users (services/users), UI en React (ui/).") : tr("Qué hace este rol en el equipo.")}
-              >
-                <Input value={role.description} onChange={(e) => onChange({ description: e.target.value })} placeholder={dev ? tr("ej. servicio de pagos en services/payments") : ""} />
-              </Field>
-
-              <Field
-                label={tr("Especialidad (opcional)")}
-                hint={tr("backend, frontend, mobile… Los packs de otra especialidad no le llegan (ej. el pack de Java no le llega a un dev frontend). Vacío: recibe los de todos.")}
-              >
-                <Input
-                  list="team-areas"
-                  value={role.area}
-                  onChange={(e) => onChange({ area: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") })}
-                  placeholder={tr("sin especialidad")}
-                />
-                <datalist id="team-areas">
-                  {data.available.areas.map((a) => (
-                    <option key={a} value={a} />
-                  ))}
-                </datalist>
-              </Field>
-
-              {role.stage === "task" ? (
-                <label className="flex items-start gap-2 text-ui text-ink">
-                  <input type="checkbox" className="mt-1" checked={role.receivesTasks} onChange={(e) => onChange({ receivesTasks: e.target.checked })} />
-                  <span>
-                    {tr("Es desarrollador: recibe tareas del tech lead")}
-                    <span className="block text-meta text-ink-faint">
-                      {tr("Podés tener varios (backend, frontend, uno por servicio). Los demás roles de esta etapa (tester, revisor) revisan lo de todos.")}
-                    </span>
-                  </span>
-                </label>
-              ) : null}
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={<span className="inline-flex items-center gap-1.5"><ToolIcon tool={role.tool} size={14} /> {tr("Herramienta")}</span>}>
-                  <select
-                    className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                    value={role.tool}
-                    onChange={(e) => onChange({ tool: e.target.value as ToolId, model: "" })}
-                  >
-                    <ToolOptions data={data} current={role.tool} />
-                  </select>
-                </Field>
-                <Field label={tr("Modelo")} hint={tr("La lista la da la herramienta instalada. Automático: el que use por defecto.")}>
-                  <ModelPicker tool={role.tool} value={role.model} onChange={(model) => onChange({ model })} size="md" ollamaUrl={draft.ollamaUrl} />
-                </Field>
-              </div>
-
-              <Field
-                label={role.model.startsWith("ollama/") ? tr("Si el modelo local no logra terminar su parte, sigue con…") : tr("Si {v1} se queda sin uso, el trabajo sigue con…", { v1: TOOL_NAMES[role.tool] })}
-                hint={
-                  role.model.startsWith("ollama/")
-                    ? tr("Un modelo local no se agota, pero puede no poder con una parte (falla o no contesta con RESULTADO). Ahí el paso pasa a estas herramientas, con su modelo.")
-                    : tr("Para repartir el uso entre planes: cuando el plan de esta herramienta se agota, el mismo paso sigue en otra, sin perder nada.")
-                }
-              >
-                <select
-                  className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                  value={role.fallback ? "custom" : "auto"}
-                  onChange={(e) =>
-                    onChange({
-                      fallback: e.target.value === "auto" ? null : role.model.startsWith("ollama/") ? [] : backupsOf(draft, { ...role, fallback: null }),
-                    })
-                  }
-                >
-                  <option value="auto">
-                    {role.model.startsWith("ollama/")
-                      ? tr("Con nadie (se reintenta con el modelo local)")
-                      : draft.failover === "off"
-                        ? tr("Lo que diga el equipo (esperar)")
-                        : tr("Cualquier otra instalada (automático)")}
-                  </option>
-                  <option value="custom">{tr("Elegir cuáles y en qué orden")}</option>
-                </select>
-                {role.fallback ? (
-                  <div className="mt-2 flex flex-col gap-1.5">
-                    {[...new Set([...verifiedChoices(data), ...experimentalChoices(data), ...role.fallback])]
-                      .filter((t) => t !== role.tool)
-                      .map((t) => {
-                      const i = role.fallback!.indexOf(t);
-                      return (
-                        <label key={t} className="flex items-center gap-2 text-ui text-ink">
-                          <input
-                            type="checkbox"
-                            checked={i !== -1}
-                            onChange={(e) =>
-                              onChange({ fallback: e.target.checked ? [...role.fallback!, t] : role.fallback!.filter((x) => x !== t) })
-                            }
-                          />
-                          {i !== -1 ? <span className="text-meta text-accent-text">{i + 1}.</span> : null}
-                          {TOOL_NAMES[t]}
-                          {data.available.tools[t] ? "" : <span className="text-meta text-ink-faint">{tr("(no instalado)")}</span>}
-                        </label>
-                      );
-                    })}
-                    {!role.fallback.length ? <span className="text-meta text-warn">{tr("Sin respaldo: si se agota, espera a que se renueve.")}</span> : null}
-                  </div>
-                ) : null}
-              </Field>
-
-              <Field
-                label={tr("Puede hacerle preguntas a…")}
-                hint={tr("Si necesita una definición para seguir, le pregunta a otro agente, que responde en solo lectura viendo lo que lleva hecho.")}
-              >
-                <select
-                  className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                  value={role.consult ? "custom" : "auto"}
-                  onChange={(e) => onChange({ consult: e.target.value === "auto" ? null : defaultConsult(draft, role) })}
-                >
-                  <option value="auto">{tr("Automático: planificación")}{role.stage === "task" ? " " + tr("y compañeros de su etapa") : ""}</option>
-                  <option value="custom">{tr("Elegir a quiénes")}</option>
-                </select>
-                {role.consult ? (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
-                    {draft.roles
-                      .filter((r) => r.key !== role.key)
-                      .map((r) => (
-                        <label key={r.key} className="flex items-center gap-1.5 text-ui text-ink">
-                          <input
-                            type="checkbox"
-                            checked={role.consult!.includes(r.id)}
-                            onChange={(e) =>
-                              onChange({ consult: e.target.checked ? [...role.consult!, r.id] : role.consult!.filter((x) => x !== r.id) })
-                            }
-                          />
-                          {r.id}
-                        </label>
-                      ))}
-                    {!role.consult.length ? <span className="text-meta text-ink-faint">{tr("No le pregunta a nadie: decide solo.")}</span> : null}
-                  </div>
-                ) : null}
-              </Field>
-
-              <Field label={tr("Agente base del framework")} hint={tr("Hereda su forma de trabajar y lo que tu training pack le asigna.")}>
-                <select
-                  className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                  value={role.base}
-                  onChange={(e) => onChange({ base: e.target.value })}
-                >
-                  <option value="">{tr("Ninguno (solo mis instrucciones)")}</option>
-                  {data.available.bases.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.id}
-                      {b.binding?.pack ? " " + tr("· pack {pack}", { pack: b.binding.pack }) : ""}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-
-              {base?.binding || inherited ? (
-                <div className="rounded border border-line bg-surface-sunk p-3">
-                  <label className="flex items-center gap-2 text-ui text-ink">
-                    <input type="checkbox" checked={role.inherit} onChange={(e) => onChange({ inherit: e.target.checked })} />
-                    {tr("Heredar de los packs")} <strong>{(inherited ?? base?.binding)?.pack}</strong>
-                    {role.area ? <span className="text-ink-muted"> {tr("(especialidad")} {role.area})</span> : null}
-                  </label>
-                  {inherited ? (
-                    <div className="mt-2 flex flex-col gap-1 text-meta text-ink-muted">
-                      <span>{tr("skills:")} {inherited.skills.join(", ") || "—"}</span>
-                      <span>{tr("rules:")} {inherited.rules.map((r) => r.replace(/\.md$/, "")).join(", ") || "—"}</span>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <ChipMultiSelect
-                id="role-skills"
-                label={tr("Skills adicionales")}
-                options={data.available.skills}
-                value={role.skills}
-                onChange={(skills) => onChange({ skills })}
-                emptyHint={inherited ? tr("Solo las heredadas del pack") : tr("Ninguna")}
-              />
-              <ChipMultiSelect
-                id="role-rules"
-                label={tr("Rules adicionales")}
-                options={data.available.rules}
-                value={role.rules}
-                onChange={(rules) => onChange({ rules })}
-                emptyHint={tr("Las del framework (core…) se aplican siempre")}
-              />
-              <ChipMultiSelect
-                id="role-templates"
-                label={tr("Plantillas adicionales")}
-                options={data.available.templates.map((t) => t.id)}
-                value={role.templates}
-                onChange={(templates) => onChange({ templates })}
-                emptyHint={
-                  data.effective[role.id]?.templates.length
-                    ? tr("Ya recibe: {v1} (por su base o sus skills)", { v1: data.effective[role.id].templates.join(", ") })
-                    : data.available.templates.length
-                      ? tr("Ninguna")
-                      : tr("Todavía no hay plantillas: crealas en la sección Plantillas")
-                }
-              />
-
-              <Field label={tr("Integraciones (MCP)")} hint={mcpNames.length ? tr("Qué puede usar este agente.") : tr("Agregá integraciones (ej. Notion) en el panel de la derecha.")}>
-                <div className="flex flex-wrap gap-3">
-                  {mcpNames.map((m) => (
-                    <label key={m} className="flex items-center gap-1.5 text-ui text-ink">
-                      <input
-                        type="checkbox"
-                        checked={role.mcp.includes(m)}
-                        onChange={(e) => onChange({ mcp: e.target.checked ? [...role.mcp, m] : role.mcp.filter((x) => x !== m) })}
-                      />
-                      <IntegrationIcon name={m} size={18} />
-                      {m}
-                    </label>
-                  ))}
-                </div>
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={tr("Acceso a archivos")}>
-                  <select
-                    className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                    value={role.access}
-                    onChange={(e) => onChange({ access: e.target.value as RoleDraft["access"] })}
-                  >
-                    <option value="write">{tr("Puede modificar archivos")}</option>
-                    <option value="read-only">{tr("Solo lectura")}</option>
-                  </select>
-                </Field>
-                {dev ? (
-                  <Field label={tr("Trabajando a la vez")} hint={tr("Réplicas de este desarrollador: cada una toma una tarea distinta.")}>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={8}
-                      value={role.replicas}
-                      onChange={(e) => onChange({ replicas: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })}
-                    />
-                  </Field>
-                ) : null}
-              </div>
-
-              <label className="flex items-start gap-2 text-ui text-ink">
-                <input type="checkbox" className="mt-1" checked={role.gate} onChange={(e) => onChange({ gate: e.target.checked })} />
-                <span>
-                  {tr("Pedir mi aprobación cuando este rol termine")}
-                  <span className="block text-meta text-ink-faint">{tr("El equipo se frena hasta que apruebes o pidas cambios.")}</span>
-                </span>
-              </label>
-
-              {(role.stage === "task" && !dev) || role.stage === "publish" ? (
-                <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: el revisor devuelve al desarrollador con la lista de correcciones.")}>
-                  <select
-                    className="h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink"
-                    value={role.returnsTo ?? ""}
-                    onChange={(e) => onChange({ returnsTo: e.target.value || null })}
-                  >
-                    <option value="">{tr("No devuelve")}</option>
-                    <option value={RETURN_TO_DEV}>{tr("Al desarrollador que hizo la tarea")}</option>
-                    {returnTargets.map((r) => (
-                      <option key={r.key} value={r.id}>
-                        {r.id}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              ) : null}
-
-              <Field label={tr("Instrucciones propias del rol (opcional)")} hint={tr("Se suman a las del agente base. Ej.: usá siempre MapStruct para los DTO.")}>
-                <Textarea rows={5} value={role.prompt} onChange={(e) => onChange({ prompt: e.target.value })} />
-              </Field>
-
-              {data.effective[role.id]?.missing.length ? (
-                <div className="rounded border border-warn bg-warn-tint p-3 text-meta text-warn">
-                  {data.effective[role.id].missing.map((m) => (
-                    <div key={m}>{m}</div>
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            <RoleFields role={role} draft={draft} data={data} onChange={onChange} />
           </>
         ) : null}
       </SheetContent>
@@ -1134,21 +1125,6 @@ function backupsOf(draft: TeamDraft, role: RoleDraft): ToolId[] {
   return draft.failover === "off" ? [] : FAILOVER_ORDER.filter((t) => t !== role.tool);
 }
 
-/** A quién consulta un rol por defecto (mismo criterio que el orquestador). */
-function defaultConsult(draft: TeamDraft, role: RoleDraft): string[] {
-  const plan = draft.roles.filter((r) => r.stage === "plan");
-  const i = plan.findIndex((r) => r.key === role.key);
-  if (i !== -1) return plan.slice(0, i).map((r) => r.id);
-  const peers = role.stage === "task" ? draft.roles.filter((r) => r.stage === "task" && r.key !== role.key) : [];
-  return [...plan, ...peers].map((r) => r.id);
-}
-
-/** Lo que un rol hereda de los packs según su agente base y su especialidad. */
-function inheritedFor(base: TeamEditorData["available"]["bases"][number] | undefined, area: string) {
-  if (!base) return null;
-  return area ? (base.byArea[area] ?? null) : base.binding;
-}
-
 /** Borrador a partir de un equipo que trae un pack (biblioteca de opensoma: teams/). */
 function draftFromPackTeam(data: TeamEditorData, id: string): TeamDraft | null {
   const t = data.available.packTeams.find((x) => x.id === id);
@@ -1158,11 +1134,15 @@ function draftFromPackTeam(data: TeamEditorData, id: string): TeamDraft | null {
   return draftFromEditor({ ...data, team: t.team, order: Object.keys(roles), stages }, t.name);
 }
 
-/** Un rol es desarrollador si recibe tareas (o, si nadie está marcado, el primero de la etapa de tareas). */
+/** De quiénes recibe cada tarea terminada un rol de «Por cada tarea» (los que se la pasan). */
+function receivesFrom(draft: TeamDraft, role: RoleDraft): string[] {
+  if (role.stage !== "task") return [];
+  return draft.roles.filter((r) => r.stage === "task" && r.key !== role.key && r.passesTo === role.id).map((r) => r.id);
+}
+
+/** Arranca las tareas: es de «Por cada tarea» y nadie le pasa las suyas (hace las que le asigna la planificación). */
 function isDev(draft: TeamDraft, role: RoleDraft) {
-  if (role.stage !== "task") return false;
-  const task = draft.roles.filter((r) => r.stage === "task");
-  return task.some((r) => r.receivesTasks) ? role.receivesTasks : task[0]?.key === role.key;
+  return role.stage === "task" && !receivesFrom(draft, role).length;
 }
 
 /** Cuántos agentes hay y cuántos pueden trabajar a la vez. */
@@ -1174,7 +1154,7 @@ function TeamSummary({ draft }: { draft: TeamDraft }) {
   return (
     <div className="flex flex-col gap-1 text-meta text-ink-muted">
       <span>
-        {draft.roles.length} {tr("roles ·")} {tr("{n, plural, one {# desarrollador} other {# desarrolladores}}", { n: devs.length })} · {tr("{n, plural, one {# réplica} other {# réplicas}}", { n: replicas })}
+        {draft.roles.length} {tr("roles ·")} {tr("{n, plural, one {# hace tareas} other {# hacen tareas}}", { n: devs.length })} · {tr("{n, plural, one {# réplica} other {# réplicas}}", { n: replicas })}
       </span>
       <span className={atOnce > 1 ? "text-accent-text" : "text-ink-faint"}>
         {atOnce > 1 ? tr("Hasta {atOnce} tareas a la vez", { atOnce }) : tr("Una tarea por vez, directo en el proyecto")}
@@ -1439,7 +1419,7 @@ function LimitsPanel({
       <div className="flex flex-col gap-4 p-4">
         <Field
           label={tr("Comando que prueba el proyecto")}
-          hint={tr("Se corre al integrar cada tarea (si falla, vuelve al desarrollador con el error) y antes de la entrega.")}
+          hint={tr("Se corre al integrar cada tarea (si falla, vuelve a quien la hizo con el error) y antes de la entrega.")}
         >
           <Input
             value={draft.verify}
@@ -1511,7 +1491,7 @@ function LimitsPanel({
         </Field>
         <p className={cn("text-meta", draft.verify.trim() ? "text-ink-faint" : "text-warn")}>
           {draft.verify.trim()
-            ? tr("Tope: la sesión se frena si supera ese gasto. Intentos: vueltas máximas por tarea antes de bloquearla. Máx. a la vez: tope de desarrolladores trabajando al mismo tiempo.")
+            ? tr("Tope: la sesión se frena si supera ese gasto. Intentos: vueltas máximas por tarea antes de bloquearla. Máx. a la vez: tope de agentes haciendo tareas al mismo tiempo.")
             : tr("Sin comando de pruebas el equipo no puede garantizar que la entrega funcione.")}
         </p>
       </div>

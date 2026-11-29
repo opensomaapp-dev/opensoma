@@ -9,7 +9,10 @@ Todo el estado de opensoma son archivos legibles. No hay base de datos.
   team.yaml                         equipo predeterminado
   project.yaml, AGENTS.md           datos del proyecto (al prepararlo)
   specs/<área>/<nombre>.md          especificaciones (versionadas con el trabajo)
-  specs/programa/frentes.json       la propuesta de frentes del director (es del proyecto: opensoma solo la lee)
+  specs/scrum/backlog.json          la propuesta del backlog que deja el equipo Scrum (es del proyecto: opensoma solo
+                                    la lee; también lee specs/programa/frentes.json, la del pack programa)
+  specs/scrum/retro/sprint-<n>.md   los hechos de la retro de cada sprint (los escribe opensoma al cerrarlo)
+  specs/scrum/retro.json            lo que propone el equipo Scrum para una retro (opensoma solo lo lee)
   .claude/ .codex/ .agents/ .cursor/ .kiro/ .opencode/ .github/agents|skills/   GENERADO por team build
   .mcp.json, opencode.json, .cursor/mcp.json                                    config de herramientas (merge)
   .opensoma/
@@ -31,8 +34,8 @@ Todo el estado de opensoma son archivos legibles. No hay base de datos.
     oficina/aspectos.json           cómo vistió la persona a cada agente en la oficina clara (por rol)
     tablero/pendientes.json, avisos.json   tablero del proyecto compartido: lo hecho sin conexión que falta subir y
                                     los avisos de lo que no entró
-    programa/vistas.json, integracion.json   propuestas de frentes ya sumadas o descartadas, y cómo salió la última
-                                    integración
+    programa/vistas.json, integracion.json   propuestas (del backlog y de una retro) ya sumadas o descartadas, y
+                                    cómo salió la última integración
     chats/<id>/                     chats directos con una herramienta (conversacion.json, .pasos/NNN/output.log)
     propuestas/<id>/                Armar con IA: team.yaml o teams/<nombre>.yaml, skills/, rules/, PROPUESTA.md,
                                     estado.json, actividad.jsonl, .pasos/
@@ -41,6 +44,7 @@ Todo el estado de opensoma son archivos legibles. No hay base de datos.
     adjuntos/                       archivos adjuntos de chats y propuestas
     codigo/comentarios.json         comentarios del editor "Código" (→ tareas)
     versions/                       versiones propias (proyectos sin git)
+    conexiones.yaml                 las conexiones del proyecto (servidores MCP, sin claves: solo ${NOMBRE}); las usan el arquitecto y los equipos
     oauth/<nombre>.json             tokens OAuth de servidores MCP (cifrados con el almacén del sistema)
     flujos.json                     flujos de n8n configurados
     observabilidad.json             caché de la observabilidad

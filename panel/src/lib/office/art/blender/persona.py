@@ -23,6 +23,11 @@ la heladera, el microondas) · 15 juega a la consola: sentada de espaldas, miran
 manos (corrido a su derecha para que asome). La taza, lo que come y el joystick van con colores sin
 tinte (el juego no los cambia).
 
+Filas 17 a 20, las de **sin trabajo** (en la cocina): 17 lee sentada de frente, con el libro abierto en las dos manos
+(da vuelta una hoja) · 18 habla por celular parada (en la oreja, y gesticula con la otra mano) · 19 escribe en el
+celular parada (con las dos manos, la cabeza baja) · 20 lo mismo, sentada de frente. El libro tiene la tapa verde
+azulada (el único tono fuerte lejos de todos los marcadores) y el celular es oscuro, con la pantalla clara.
+
 Fila 16, la del **rack** (mientras se verifica o se integra): parada de espaldas, con los pies quietos, toca los
 equipos: aprieta algo arriba, revisa con la otra mano a media altura y se inclina a mirar uno de más abajo.
 
@@ -62,6 +67,12 @@ BLANCO = (0.96, 0.97, 1.0)
 # Lo que come: tonos casi sin color (un color fuerte lo tomaría el juego por un marcador)
 PAN = (0.93, 0.89, 0.82)
 RELLENO = (0.50, 0.44, 0.40)
+# La tapa del libro: verde azulado, el único tono fuerte que queda lejos de todos los marcadores (a más de 45° de
+# cada uno: ver `recolor` en people.ts). Los renglones y el celular, casi sin color
+TAPA = (0.16, 0.58, 0.60)
+RENGLON = (0.62, 0.64, 0.68)
+CELULAR = (0.16, 0.17, 0.21)
+PANTALLA_CEL = (0.82, 0.92, 0.97)
 OJO = (0.10, 0.10, 0.14)
 BOCA = (0.30, 0.24, 0.24)
 
@@ -72,7 +83,8 @@ CUERPOS = {
 }
 ARRIBAS = ("remera", "camisa", "saco", "buzo")
 ABAJOS = ("pantalon", "short", "pollera")
-PELOS = ("corto", "rapado", "largo", "colita", "rodete", "rulos", "melena")
+# (sin rodete ni rulos: se veían mal y se sacaron)
+PELOS = ("corto", "rapado", "largo", "colita", "melena")
 
 g = math.radians
 
@@ -167,6 +179,35 @@ class Persona:
             R.esfera("palanca_2", (0.05, 0.05, 0.05), (0.15, -0.03, -0.02), (0.55, 0.58, 0.64), punta, contorno=0),
             R.caja("botones", (0.06, 0.04, 0.02), (0.07, -0.09, -0.03), BLANCO, punta, contorno=0, luz=1.0),
         ]
+        # El libro abierto (fila 17): va delante del pecho, sostenido con las dos manos, con la tapa hacia la cámara y
+        # las hojas hacia la cara. Cuelga del cuerpo (no de una mano) para que quede derecho en cualquier cuadro. Una
+        # hoja suelta da vuelta de un lado al otro (`hoja`: su ángulo)
+        self.libro_raiz = R.vacio("libro", (0, -0.50, 0.50), c)
+        self.libro_raiz.rotation_euler = (g(-42), 0, 0)
+        self.libro = []
+        self.hojas = {}
+        for nombre, lado in (("izq", 1), ("der", -1)):
+            mitad = R.vacio("libro_" + nombre, (0, 0, 0), self.libro_raiz)
+            mitad.rotation_euler = (0, lado * g(-14), 0)
+            self.libro += [
+                R.caja("tapa_" + nombre, (0.29, 0.40, 0.025), (lado * 0.145, 0, -0.012), TAPA, mitad, bisel=0.008, contorno=0),
+                R.caja("paginas_" + nombre, (0.27, 0.37, 0.035), (lado * 0.140, 0, 0.018), BLANCO, mitad, bisel=0.006, contorno=0),
+            ]
+            for i in range(3):
+                self.libro.append(R.caja("renglon", (0.18, 0.012, 0.004), (lado * 0.14, 0.12 - i * 0.06, 0.037), RENGLON, mitad, contorno=0, luz=1.0))
+        self.hoja = R.vacio("hoja", (0, 0, 0.03), self.libro_raiz)
+        self.libro.append(R.caja("hoja_suelta", (0.26, 0.36, 0.006), (0.13, 0, 0), BLANCO, self.hoja, contorno=0))
+        # El celular: en la mano, delante del pecho, mirando la pantalla (filas 19 y 20); o en la oreja (fila 18).
+        # Oscuro, con la pantalla encendida (los dos sin color: el juego no los toma por un marcador)
+        self.cel_frente_raiz = R.vacio("cel_frente", (0.0, -0.44, 0.56), c)
+        self.cel_frente_raiz.rotation_euler = (g(-55), 0, g(8))
+        self.cel_frente = [
+            R.caja("celular", (0.13, 0.24, 0.022), (0, 0, 0), CELULAR, self.cel_frente_raiz, bisel=0.012, contorno=0),
+            R.caja("pantalla", (0.11, 0.20, 0.004), (0, 0.004, 0.012), PANTALLA_CEL, self.cel_frente_raiz, contorno=0, luz=1.0),
+        ]
+        self.cel_oreja_raiz = R.vacio("cel_oreja", (-0.25, -0.07, -0.04), h)
+        self.cel_oreja_raiz.rotation_euler = (g(-12), 0, g(-8))
+        self.cel_oreja = [R.caja("celular_oreja", (0.03, 0.12, 0.24), (0, 0, 0), CELULAR, self.cel_oreja_raiz, bisel=0.012, contorno=0)]
         pierna = (ABAJO if abajo != "pollera" else PIEL, ABAJO if abajo == "pantalon" else PIEL)
         self.piernas = {}
         for nombre, lado in (("izq", 1), ("der", -1)):
@@ -179,11 +220,6 @@ class Persona:
         mas = lambda *a, **k: self.pelo.append(R.esfera(*a, **k, contorno=0))
         if pelo == "rapado":
             mas("pelo", (0.49, 0.49, 0.36), (0, 0.035, 0.10), PELO, h)
-            return
-        if pelo == "rulos":
-            mas("pelo", (0.70, 0.66, 0.58), (0, 0.07, 0.13), PELO, h)
-            for x, y, z in ((-0.26, 0.0, 0.26), (0.26, 0.0, 0.26), (0.0, -0.10, 0.36), (0.0, 0.26, 0.30)):
-                mas("rulo", (0.26, 0.26, 0.24), (x, y, z), PELO, h)
             return
         # El casco de todos los demás: cubre arriba y atrás, con el flequillo al costado
         mas("pelo", (0.52, 0.52, 0.40), (0, 0.04, 0.11), PELO, h)
@@ -200,8 +236,6 @@ class Persona:
             cola = R.esfera("cola", (0.16, 0.18, 0.46), (0, 0.34, -0.10), PELO, h, contorno=0)
             cola.rotation_euler = (g(-18), 0, 0)
             self.pelo.append(cola)
-        elif pelo == "rodete":
-            mas("rodete", (0.24, 0.24, 0.22), (0, 0.10, 0.36), PELO, h)
         elif pelo == "melena":
             mas("melena", (0.60, 0.50, 0.46), (0, 0.10, -0.06), PELO, h)
 
@@ -229,6 +263,15 @@ class Persona:
             o.hide_render = p.get("mano") != "comida"
         for o in self.joystick:
             o.hide_render = p.get("mano") != "joystick"
+        for o in self.libro:
+            o.hide_render = p.get("mano") != "libro"
+        self.hoja.rotation_euler = (0, g(p.get("hoja", 0)), 0)
+        # (la hoja suelta solo se ve mientras da vuelta: quieta, queda pegada a las páginas de la derecha)
+        self.libro[-1].hide_render = p.get("mano") != "libro" or not p.get("hoja")
+        for o in self.cel_frente:
+            o.hide_render = p.get("mano") != "celular"
+        for o in self.cel_oreja:
+            o.hide_render = p.get("mano") != "llamada"
         if self.pollera:
             # Sentada, la pollera acompaña a las piernas
             self.pollera.rotation_euler = (g(70) if p.get("sentada") else 0, 0, 0)
@@ -344,6 +387,38 @@ def filas():
         dict(giro=180, brazo_der=(46, 4, 66), brazo_izq=(70, 4, 24), cabeza_baja=4, cabeza_ladea=-4),
         dict(giro=180, agacha=-0.07, pierna_izq=(12, 24), pierna_der=(12, 24), inclina=10, brazo_izq=(52, 4, 34), brazo_der=(48, 6, 44), cabeza_baja=12),
     ]
+    # ── Sin trabajo: leer y el celular ──
+    # 17 · Lee sentada de frente (en el sillón del rincón de lectura): el libro abierto con las dos manos, mira las
+    # hojas; da vuelta una hoja con la mano izquierda y sigue leyendo
+    leyendo = dict(mano="libro", cabeza_baja=16, **sentada_frente)
+    SOSTIENE_IZQ = (42, -6, 74)
+    SOSTIENE_DER = (42, -6, 74)
+    f[17] = [
+        dict(brazo_izq=SOSTIENE_IZQ, brazo_der=SOSTIENE_DER, **leyendo),
+        dict(brazo_izq=(48, -14, 84), brazo_der=SOSTIENE_DER, hoja=-60, **leyendo),
+        dict(brazo_izq=(44, -20, 80), brazo_der=SOSTIENE_DER, hoja=-140, cabeza_ladea=3, **leyendo),
+        dict(brazo_izq=SOSTIENE_IZQ, brazo_der=SOSTIENE_DER, cabeza_ladea=-3, cara="feliz", **leyendo),
+    ]
+    # 18 · Habla por celular parada: el celular en la oreja (mano derecha) y gesticula con la otra mano
+    OREJA = (112, -6, 121)
+    f[18] = [
+        dict(mano="llamada", brazo_der=OREJA, cabeza_ladea=-6),
+        dict(mano="llamada", brazo_der=OREJA, brazo_izq=(40, 18, 80), cara="feliz", cabeza_ladea=-6),
+        dict(mano="llamada", brazo_der=OREJA, brazo_izq=(50, 26, 66), cabeza_ladea=-4, sube=0.006),
+        dict(mano="llamada", brazo_der=OREJA, cabeza_ladea=-7, cabeza_baja=4),
+    ]
+    # 19 · Escribe en el celular parada: lo sostiene con las dos manos delante del pecho, la cabeza baja; los pulgares
+    # van y vienen
+    CEL_IZQ = (34, -28, 96)
+    CEL_DER = (28, -26, 110)
+    f[19] = [
+        dict(mano="celular", brazo_izq=CEL_IZQ, brazo_der=CEL_DER, cabeza_baja=20),
+        dict(mano="celular", brazo_izq=(36, -28, 100), brazo_der=CEL_DER, cabeza_baja=20),
+        dict(mano="celular", brazo_izq=CEL_IZQ, brazo_der=(30, -26, 114), cabeza_baja=20),
+        dict(mano="celular", brazo_izq=CEL_IZQ, brazo_der=CEL_DER, cabeza_baja=16, cara="feliz"),
+    ]
+    # 20 · Escribe en el celular sentada de frente (sola en un sillón, una silla o una banqueta)
+    f[20] = [dict(p, **sentada_frente) for p in f[19]]
     return f
 
 

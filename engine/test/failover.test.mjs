@@ -81,6 +81,9 @@ roles:
     produces: [code]
 flow:
   - tech-lead -> dev
+# (sin persona: así se prueba lo que pasa cuando algo se traba; por defecto, la sesión le pregunta a la persona)
+limits:
+  ask_person: false
 `;
 
 function setup() {

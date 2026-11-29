@@ -4,10 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { getProjectRoot } from "@/lib/fs/packs-fs";
 import { listRuns } from "@/lib/fs/runs-fs";
-import { readTeamMcp, toolsState } from "@/lib/fs/tools-fs";
+import { readProjectMcp, toolsState } from "@/lib/fs/tools-fs";
 import { listTasks } from "@opensoma/board/store.mjs";
 import { listQuestions } from "@opensoma/run/questions.mjs";
-import { listToolChats } from "@opensoma/run/tool-chat.mjs";
 import { loadFlows, secretVarFor } from "@opensoma/flows/store.mjs";
 import { hasSecret } from "@opensoma/lib/secrets.mjs";
 import { summarize } from "@opensoma/run/observability.mjs";
@@ -91,7 +90,7 @@ async function calcularInicio(root: string) {
 
   // Integraciones del equipo y si están listas
   const { catalog, oauth } = toolsState();
-  const mcp = readTeamMcp();
+  const mcp = readProjectMcp();
   const integraciones = Object.entries(mcp).map(([name, s]) => {
     const title = catalog.find((c: { name: string }) => c.name === name)?.title ?? name;
     let ok = true;
@@ -145,7 +144,6 @@ async function calcularInicio(root: string) {
     recientes: runs.slice(0, 6),
     atencion,
     integraciones,
-    chats: listToolChats(root).slice(0, 4),
   };
 }
 

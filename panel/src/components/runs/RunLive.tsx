@@ -32,12 +32,13 @@ import {
   Search,
   SquareTerminal,
   Route,
-  Flame, UserRound, UploadCloud } from "lucide-react";
+  Flame, UserRound, UploadCloud, Handshake } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { getRunDiff, runAction, publishRun } from "@/lib/api/runs";
 import { cn } from "@/lib/utils";
+import { floorLabel } from "@/lib/floor-names";
 import { TOOL_NAMES } from "@/lib/tools";
 import { specLabel } from "@/lib/spec";
 import type { RunEvent, RunState, Tool } from "@/types/run";
@@ -160,7 +161,7 @@ export function RunLive({ id }: { id: string }) {
               ) : null}
               {state.integration ? (
                 <p className="mt-1 text-meta text-ink-muted">
-                  {tr("Acá se juntó lo que hicieron los frentes {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.", { list: state.integration.fronts.join(", ") })}
+                  {tr("Acá se juntó lo que hicieron los ítems {list}. No la hizo un equipo: lanzá otra sesión que parta de esta para verificar todo junto, o publicala para las otras PCs.", { list: state.integration.fronts.join(", ") })}
                 </p>
               ) : null}
               {state.imported ? (
@@ -185,7 +186,7 @@ export function RunLive({ id }: { id: string }) {
             </div>
             <VerEnLaOficina runId={id} />
             {/* Terminada, con su rama y hecha en esta PC: se puede publicar para que otra PC parta de ella */}
-            {state.status === "done" && !state.imported && state.branch?.startsWith("feature/") ? <PublishButton id={id} /> : null}
+            {state.status === "done" && !state.imported && state.branch?.startsWith("feature/") ? <PublishButton id={id} item={state.projectTask?.id ?? null} /> : null}
             {["failed", "stopped", "blocked"].includes(state.status) ||
             stale ||
             (state.status === "done" && Object.values(state.tasks).some((t) => t.status !== "done")) ? (
@@ -906,6 +907,39 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
         </span>
       );
       break;
+    case "help_lent":
+      icon = <Handshake size={13} />;
+      tone = "text-ink-muted";
+      body = (
+        <span className="text-ink">
+          {tr("{task} se prestó a otra oficina ({help}): la hace la PC que la tome y esta sesión sigue con las demás", { task: e.task, help: e.help })}
+        </span>
+      );
+      break;
+    case "help_taken":
+      icon = <Handshake size={13} />;
+      tone = "text-ink-muted";
+      body = <span className="text-ink">{tr("{pc} tomó {task} para ayudar", { pc: floorLabel(e.floor) || tr("otra oficina"), task: e.task })}</span>;
+      break;
+    case "help_back":
+      icon = <Handshake size={13} />;
+      tone = "text-ink";
+      body = (
+        <span className="text-ink">
+          {tr("{pc} terminó {task}: se junta", { pc: floorLabel(e.floor) || tr("otra oficina"), task: e.task })} <span className="font-mono">{e.ref}</span> {tr("y la revisa el equipo")}
+        </span>
+      );
+      break;
+    case "help_returned":
+      icon = <Handshake size={13} />;
+      tone = "text-accent-text";
+      body = (
+        <span className="text-ink">
+          {tr("{task} vuelve a hacerse en esta sesión", { task: e.task })}
+          {e.reason ? <>: {e.reason}</> : null}
+        </span>
+      );
+      break;
     case "merge_combined":
       icon = <Hourglass size={13} />;
       tone = "text-ink-muted";
@@ -997,6 +1031,23 @@ function EventRow({ event: e, tool }: { event: RunEvent; tool?: Tool }) {
             {e.from} {tr("le devuelve")} {e.task} {tr("a")} {e.to} ({e.when}{tr(", vuelta")} {e.attempt})
           </span>
           <span className="mt-0.5 block whitespace-pre-wrap text-ink-muted">{e.text.slice(0, 600)}</span>
+        </span>
+      );
+      break;
+    case "task_waiting":
+      icon = <PauseCircle size={13} />;
+      body = (
+        <span className="text-ink">
+          {e.task} · {e.title}: {tr("{role} espera a {tasks}, que hace lo que le falta. Sigue cuando termine.", { role: e.role, tasks: e.waitFor.join(", ") })}
+        </span>
+      );
+      break;
+    case "task_resumed":
+      icon = <Play size={13} />;
+      body = (
+        <span className="text-ink">
+          {e.task} · {e.title}: {tr("{tasks} terminó y {role} sigue con su trabajo ya junto.", { tasks: e.waited.join(", "), role: e.role })}
+          {e.conflicts.length ? <span className="block text-warn">{tr("Con conflictos para resolver en {files}", { files: e.conflicts.join(", ") })}</span> : null}
         </span>
       );
       break;
@@ -1576,18 +1627,22 @@ function uniqueLinks<T extends { value: string }>(items: T[]): T[] {
   });
 }
 
-export function PublishButton({ id }: { id: string }) {
+/**
+ * Sube la rama de la sesión al remoto. En la sesión de un ítem del backlog es **Entregar**: opensoma lo hace solo al
+ * terminar, y el botón queda por si no se pudo (sin red). No abre un pull request: sale uno solo al cerrar el sprint.
+ */
+export function PublishButton({ id, item = null }: { id: string; item?: string | null }) {
   const [busy, setBusy] = useState(false);
   return (
     <Button
       variant="secondary"
       disabled={busy}
-      title={tr("Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella")}
+      title={item ? tr("Sube la rama de este ítem al repositorio remoto: entra en el pull request del sprint y lo que depende de él ya puede partir de ella") : tr("Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella")}
       onClick={async () => {
         setBusy(true);
         try {
           const r = await publishRun(id);
-          toast.success(tr("Publicada en {repo}: otra PC ya puede partir de esta sesión", { repo: r.repo }));
+          toast.success(item ? tr("{item} entregado: entra en el pull request del sprint al cerrarlo", { item }) : tr("Publicada en {repo}: otra PC ya puede partir de esta sesión", { repo: r.repo }));
         } catch (err) {
           toast.error(err instanceof Error ? err.message : String(err));
         } finally {
@@ -1595,7 +1650,7 @@ export function PublishButton({ id }: { id: string }) {
         }
       }}
     >
-      <UploadCloud aria-hidden /> {busy ? tr("Publicando…") : tr("Publicar para otras PCs")}
+      <UploadCloud aria-hidden /> {busy ? (item ? tr("Entregando…") : tr("Publicando…")) : item ? tr("Entregar {item}", { item }) : tr("Publicar para otras PCs")}
     </Button>
   );
 }

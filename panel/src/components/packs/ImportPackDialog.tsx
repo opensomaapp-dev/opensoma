@@ -37,10 +37,10 @@ function isPackArchiveFile(file: File): boolean {
 
 /**
  * Después de instalar un pack: lo que puede haber cambiado (packs, y el equipo si el pack lo trajo). Lo usan Proyecto →
- * Packs y el "Importar" de Armar equipo.
+ * Packs, el "Importar" de Armar equipo y el «Importar pack» de Equipos.
  */
 export function refreshAfterPackImport(queryClient: QueryClient) {
-  for (const key of ["packs", "pack", "pack-skills", "pack-rules", "team", "equipos", "tools-catalog", "onboarding", "inicio"]) {
+  for (const key of ["packs", "pack", "pack-skills", "pack-rules", "team", "equipos", "tools-catalog", "onboarding", "inicio", "installed-teams"]) {
     queryClient.invalidateQueries({ queryKey: [key] });
   }
 }
@@ -71,8 +71,8 @@ export function ImportPackDialog({
       const agentCount = Object.keys(pack.bindings ?? {}).length;
       toast.success(
         agentCount > 0
-          ? tr("Pack importado · {agentCount} agentes mapeados", { agentCount })
-          : tr("Pack importado"),
+          ? tr("Equipo importado · {agentCount} agentes", { agentCount })
+          : tr("Equipo importado"),
       );
       onImported?.(pack);
     },
@@ -97,7 +97,7 @@ export function ImportPackDialog({
       toast.error(tr("Soltá un archivo .zip o .rar"));
       return;
     }
-    setBusyLabel(tr("Importando pack…"));
+    setBusyLabel(tr("Importando el equipo…"));
     importMutation.mutate(file);
   }
 
@@ -147,7 +147,7 @@ export function ImportPackDialog({
       <DialogContent className="max-w-lg border border-line bg-popover shadow-float sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-[15px] font-medium text-ink">
-            {tr("Importar pack")}
+            {tr("Importar equipo")}
           </DialogTitle>
           <DialogDescription className="text-ui text-ink-muted">
             {tr("Arrastrá un .zip o .rar, o buscalo en el disco.")}

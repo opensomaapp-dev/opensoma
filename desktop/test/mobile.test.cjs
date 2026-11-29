@@ -5,14 +5,14 @@ const { createServer } = require("node:http");
 const { randomBytes } = require("node:crypto");
 const path = require("node:path");
 const os = require("node:os");
-const { createMobileLink, allowed, allowedRemote } = require("../lib/mobile.cjs");
+const { createMobileLink, allowed, allowedRemote, meetProblem } = require("../lib/mobile.cjs");
 
 test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, terminales o abrir cosas en la PC no", () => {
   assert.equal(allowed("GET", "/api/runs"), null);
   assert.equal(allowed("GET", "/api/tools"), null);
-  assert.equal(allowed("POST", "/api/attachments", { nombre: "a.png" }), null);
-  assert.equal(allowed("GET", "/api/attachments/0123456789abcdef?ancho=320&proyecto=x"), null);
-  assert.match(allowed("GET", "/api/attachments/0123456789abcdef"), /achicados/);
+  // El chat con las herramientas ya no existe en el celular: ni sus chats ni sus adjuntos
+  assert.match(allowed("POST", "/api/attachments", { nombre: "a.png" }), /No permitido/);
+  assert.match(allowed("GET", "/api/attachments/0123456789abcdef?ancho=320&proyecto=x"), /No permitido/);
   assert.equal(allowed("GET", "/api/tools/flows"), null);
   assert.match(allowed("POST", "/api/tools", { name: "notion" }), /No permitido/);
   assert.match(allowed("PUT", "/api/tools/flows"), /Método/);
@@ -38,13 +38,19 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   // Integrar los frentes crea una rama en la PC: tampoco
   assert.match(allowed("GET", "/api/shared-board/integration"), /No permitido/);
   assert.match(allowed("POST", "/api/shared-board/integration", {}), /No permitido/);
+  // Cerrar el sprint (junta ramas y destraba lo que sigue), su objetivo y la retro: los decide una persona en la PC
+  assert.match(allowed("GET", "/api/shared-board/sprint"), /No permitido/);
+  for (const body of [{ op: "close" }, { op: "goal", n: 1, text: "x" }, { op: "decide", n: 1, id: "a", status: "accepted" }, { op: "proposal", action: "apply" }, { op: "brief", n: 1 }]) assert.match(allowed("POST", "/api/shared-board/sprint", body), /No permitido/, body.op);
+  // La ayuda entre oficinas (prenderla es el permiso para subir ramas al remoto): la decide una persona en la PC
+  assert.match(allowed("GET", "/api/shared-board/help"), /No permitido/);
+  assert.match(allowed("POST", "/api/shared-board/help", { on: true }), /No permitido/);
   // La auditoría (quién hizo qué) se mira en la PC
   assert.match(allowed("GET", "/api/audit"), /No permitido/);
   assert.match(allowed("GET", "/api/audit?formato=csv"), /No permitido/);
   // Ni tomar una tarea del proyecto de costado, lanzando una sesión atada a ella
   assert.match(allowed("POST", "/api/runs", { order: "Hacer el backend de turnos", projectTask: "P-1" }), /desde la PC/);
   assert.match(allowed("DELETE", "/api/team"), /No permitido/);
-  assert.equal(allowed("DELETE", "/api/agent-chats/abc123def0"), null);
+  assert.match(allowed("DELETE", "/api/agent-chats/abc123def0"), /No permitido/);
   assert.equal(allowed("GET", "/api/runs/20261010-0faa?since=10"), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "approve" }), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "reject", feedback: "x" }), null);
@@ -61,10 +67,12 @@ test("lista cerrada: ver y actuar sobre corridas sí; Revisor, archivos, termina
   assert.match(allowed("POST", "/api/runs", { order: "x", spec: { kind: "file", value: "/etc/passwd" } }), /archivo del proyecto/);
   assert.match(allowed("POST", "/api/runs", { order: "x", spec: { kind: "file", value: "~/notas.md" } }), /archivo del proyecto/);
   assert.equal(allowed("POST", "/api/architect/20261010-abcd", { action: "install" }), null);
+  // Contestar lo que el arquitecto pregunta antes de armar el equipo; guardar la propuesta como archivo, no
+  assert.equal(allowed("POST", "/api/architect/20261010-abcd", { action: "answers", answers: { p1: "Por mail" } }), null);
+  assert.match(allowed("POST", "/api/architect/20261010-abcd", { action: "pack", name: "x" }), /no se puede hacer desde el celular/);
   assert.equal(allowed("GET", "/api/questions?run=20261010-0faa"), null);
-  assert.equal(allowed("GET", "/api/agent-chats"), null);
-  assert.equal(allowed("POST", "/api/agent-chats/abcdef1234", { text: "hola" }), null);
-  assert.match(allowed("GET", "/api/agent-chats/../keys"), /No permitido/);
+  assert.match(allowed("GET", "/api/agent-chats"), /No permitido/);
+  assert.match(allowed("POST", "/api/agent-chats/abcdef1234", { text: "hola" }), /No permitido/);
   // «Cómo seguir» desde el celular (la Oficina): indicación, saltear una tarea y otra herramienta para un rol
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "guide", text: "usá la v2", task: null, resume: true }), null);
   assert.equal(allowed("POST", "/api/runs/20261010-0faa", { action: "skip", task: "TASK-3", reason: "ya no hace falta" }), null);
@@ -387,7 +395,7 @@ test("lista cerrada de otra PC: mirar siempre; lanzar, aprobar o detener según 
   const admin = "administrar";
   assert.match(allowedRemote("POST", run, { action: "role" }, admin), /no se puede hacer desde otra PC/);
   assert.match(allowedRemote("POST", run, { action: "publish" }, admin), /no se puede hacer desde otra PC/);
-  for (const [m, r, b] of [["POST", "/api/agent-chats", {}], ["POST", "/api/architect", {}], ["POST", "/api/attachments", {}], ["POST", "/api/shared-board", { op: "claim", id: "P-1" }], ["POST", "/api/shared-board/integration", {}], ["POST", "/api/mobile/projects", { nombre: "x" }], [`${"POST"}`, run + "/chat", {}]]) {
+  for (const [m, r, b] of [["POST", "/api/agent-chats", {}], ["POST", "/api/architect", {}], ["POST", "/api/attachments", {}], ["POST", "/api/shared-board", { op: "claim", id: "P-1" }], ["POST", "/api/shared-board/integration", {}], ["POST", "/api/shared-board/sprint", { op: "close" }], ["GET", "/api/shared-board/sprint", null], ["POST", "/api/shared-board/help", { on: true }], ["GET", "/api/shared-board/help", null], ["POST", "/api/mobile/projects", { nombre: "x" }], [`${"POST"}`, run + "/chat", {}]]) {
     assert.match(allowedRemote(m, r, b, admin), /No permitido desde otra PC/, `${m} ${r}`);
   }
   assert.match(allowedRemote("DELETE", run, null, admin), /Desde otra PC eso no se puede/);
@@ -397,12 +405,65 @@ test("lista cerrada de otra PC: mirar siempre; lanzar, aprobar o detener según 
   assert.match(allowedRemote("POST", run, { action: "approve" }, "dueño"), /Ya no sos parte de la organización/);
 });
 
+test("Meet: lo que una PC le puede decir a otra es una lista cerrada (llamar, atender, texto, voz, cortar) y nada más", () => {
+  const ok = (cuerpo) => allowedRemote("POST", "/api/meet", cuerpo, "mirar");
+  const llamada = "m-1a2b3c4d";
+  for (const tipo of ["ring", "accept", "busy", "end"]) assert.equal(ok({ tipo, llamada }), null, tipo);
+  assert.equal(ok({ tipo: "say", llamada, texto: "¿Cómo vienen?" }), null);
+  assert.equal(ok({ tipo: "auto", llamada, texto: "Vamos 3 de 5 frentes" }), null);
+  assert.equal(ok({ tipo: "ring", llamada, proyecto: "github.com/acme/turnos", aspecto: { body: "a", hair: "corto", topColor: "#112233", bottom: null } }), null);
+  assert.equal(ok({ tipo: "voice", llamada, audio: "AAAA".repeat(1000), mime: "audio/webm;codecs=opus", segundos: 12 }), null);
+  // Con cualquier permiso válido se puede hablar; sin ser parte de la organización, no
+  assert.equal(allowedRemote("POST", "/api/meet", { tipo: "ring", llamada }, "administrar"), null);
+  assert.match(allowedRemote("POST", "/api/meet", { tipo: "ring", llamada }, null), /Ya no sos parte/);
+  // Lo que no entra
+  assert.match(ok({ tipo: "borrar", llamada }), /desconocido/);
+  assert.match(ok({ tipo: "say", llamada: "../x", texto: "hola" }), /a qué llamada/);
+  assert.match(ok({ tipo: "say", llamada }), /Escribí el mensaje/);
+  assert.match(ok({ tipo: "say", llamada, texto: "x".repeat(2001) }), /muy largo/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", ruta: "C:/secreto.txt" }), /no lleva «ruta»/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", audio: "AAAA" }), /Solo un mensaje de voz lleva audio/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "A".repeat(420_001), mime: "audio/webm", segundos: 30 }), /muy largo/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "<script>", mime: "audio/webm", segundos: 3 }), /no se entiende/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "text/html", segundos: 3 }), /formato de audio/);
+  assert.match(ok({ tipo: "voice", llamada, audio: "AAAA", mime: "audio/webm" }), /cuánto dura/);
+  assert.match(ok({ tipo: "ring", llamada, aspecto: { body: "<img src=x>" } }), /Aspecto inválido/);
+  assert.equal(meetProblem(null), "Mensaje de Meet desconocido");
+  // Un archivo: en pedazos, solo documentos conocidos, con un nombre sin carpetas y hasta 4 MB
+  const pedazo = { tipo: "file", llamada, archivo: "m-archivo1", nombre: "contrato-api.yaml", datos: "QUJD", parte: 0, partes: 2, tamano: 300_000 };
+  assert.equal(ok(pedazo), null);
+  assert.equal(ok({ ...pedazo, nombre: "Contrato de la API v2.PDF" }), null);
+  for (const nombre of ["../contrato.yaml", "C:\\secreto.yaml", "carpeta/contrato.yaml", "virus.exe", "pagina.html", "script.js", ".env", "sin-extension"]) assert.match(ok({ ...pedazo, nombre }), /Ese tipo de archivo/, nombre);
+  assert.match(ok({ ...pedazo, tamano: 4 * 1024 * 1024 + 1 }), /muy grande/);
+  assert.match(ok({ ...pedazo, datos: "A".repeat(240_001) }), /pedazo/);
+  assert.match(ok({ ...pedazo, datos: "<script>" }), /pedazo/);
+  assert.match(ok({ ...pedazo, parte: 2 }), /mal partido/);
+  assert.match(ok({ ...pedazo, partes: 33 }), /mal partido/);
+  assert.match(ok({ ...pedazo, archivo: "" }), /de qué archivo/);
+  assert.match(ok({ ...pedazo, texto: "y de paso un texto" }), /no lleva nada más/);
+  assert.match(ok({ tipo: "say", llamada, texto: "hola", nombre: "contrato.yaml", datos: "QUJD" }), /Solo un archivo/);
+  // Los avisos de «está escribiendo», «está grabando» y «dejó de hacerlo»: pasan, y no llevan nada más
+  for (const tipo of ["typing", "recording", "idle"]) assert.equal(ok({ tipo, llamada }), null);
+  assert.match(ok({ tipo: "typing", llamada, texto: "lo que voy escribiendo" }), /no lleva nada más/);
+  assert.match(ok({ tipo: "recording", llamada, audio: "AAAA", mime: "audio/webm", segundos: 3 }), /no lleva nada más/);
+  // El celular usa la misma línea y la misma lista para hablarle al Vos de una PC, y recoge lo que la PC le dejó
+  assert.equal(allowed("POST", "/api/meet", { tipo: "ring", llamada }), null);
+  assert.equal(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "¿Cómo vienen?" }), null);
+  assert.match(allowed("POST", "/api/meet", { tipo: "say", llamada, texto: "hola", ruta: "x" }), /no lleva «ruta»/);
+  assert.equal(allowed("GET", "/api/meet", null), null);
+  // …pero otra PC no recoge lo que es para un celular
+  assert.match(allowedRemote("GET", "/api/meet", null, "administrar"), /No permitido desde otra PC/);
+});
+
 test("pisos: otra PC de la misma cuenta mira las sesiones de esta y las puede dirigir, solo con lo de su lista cerrada", { timeout: 120_000 }, async () => {
   const email = `pisos-${randomBytes(3).toString("hex")}@ejemplo.com`;
   // Esta PC (la que tiene las sesiones) y la otra (la que mira)
   const here = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
   const there = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
-  const linkHere = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }), getConfig: () => here });
+  // (lo que le llega por Meet a esta PC: en opensoma va a la pantalla)
+  const meets = [];
+  let nobodyHome = false;
+  const linkHere = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/wa-users-service" }), getConfig: () => here, onMeet: (m) => (nobodyHome ? false : (meets.push(m), true)) });
   const linkThere = createMobileLink({ getPanel: () => null, getConfig: () => there });
   linkHere.start();
   linkThere.start();
@@ -448,6 +509,25 @@ test("pisos: otra PC de la misma cuenta mira las sesiones de esta y las puede di
     const hit = panelHits.slice(hitsBefore).find((h) => h.method === "POST");
     assert.ok(hit, "llegó al panel");
     assert.deepEqual([hit.url, decodeURIComponent(hit.headers["x-opensoma-otra-pc"]), decodeURIComponent(hit.headers["x-opensoma-cuenta"]), hit.headers["x-opensoma-celular"]], ["/api/runs/20261010-0faa", os.hostname(), email, undefined]);
+
+    // Meet: la otra PC le habla a esta por la línea directa. No llega al panel: se le entrega a la pantalla
+    const beforeMeet = panelHits.length;
+    const ring = await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "ring", llamada: "m-abc123", proyecto: "github.com/acme/turnos" } });
+    assert.deepEqual([ring.status, ring.body], [200, { ok: true }]);
+    const said = await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "say", llamada: "m-abc123", texto: "¿Cómo vienen?" } });
+    assert.equal(said.status, 200);
+    assert.deepEqual(meets.map((m) => [m.de, m.mensaje.tipo, m.mensaje.texto ?? null]), [[os.hostname(), "ring", null], [os.hostname(), "say", "¿Cómo vienen?"]]);
+    assert.equal(panelHits.length, beforeMeet, "Meet no pasa por el panel");
+    // Lo que no es de la lista de Meet no sale de la PC que lo manda…
+    assert.equal((await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "say", llamada: "m-abc123", texto: "hola", ruta: "C:/secreto" } })).status, 403);
+    // …y armado a mano con el token, esta PC lo rechaza y no se lo entrega a la pantalla
+    const forged = await raw("POST", "/api/meet", { tipo: "borrar", llamada: "m-abc123" });
+    assert.equal(forged.status, 403);
+    assert.equal(meets.length, 2);
+    // Sin el proyecto abierto en esta PC (nadie para recibirlo), se avisa a quien llama
+    nobodyHome = true;
+    assert.equal((await linkThere.floorRequest({ ...opts, ruta: "/api/meet", metodo: "POST", cuerpo: { tipo: "ring", llamada: "m-abc124" } })).status, 503);
+    nobodyHome = false;
 
     // Si esta PC lo desvincula, la otra se vuelve a vincular sola
     const visor = linkHere.status().celulares.find((c) => c.visor);
@@ -691,5 +771,41 @@ test("cifrado entre PCs: una PC mira y dirige a otra de la cuenta con todo cifra
   } finally {
     here.link.stop();
     there.link.stop();
+  }
+});
+
+test("Meet con el celular: le habla al Vos de la PC por la misma línea y recoge lo que la PC le deja dicho", { timeout: 120_000 }, async () => {
+  const config = { url: BRIDGE, pcId: randomBytes(10).toString("hex"), secret: randomBytes(32).toString("hex") };
+  const got = [];
+  const link = createMobileLink({ getPanel: () => ({ url: "http://127.0.0.1:8788", projectRoot: "C:/Workspaces/turnos" }), getConfig: () => config, onMeet: (m) => (got.push(m), true) });
+  link.start();
+  try {
+    await until(() => link.status().estado === "conectado");
+    const { codigo, pcId } = await link.pairingCode();
+    const { token, celular } = await (await fetch(`${BRIDGE}/celular/vincular?pc=${pcId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo, nombre: "Pixel" }) })).json();
+    const send = (metodo, cuerpo) => fetch(`${BRIDGE}/celular/pedido?pc=${pcId}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ metodo, ruta: "/api/meet", ...(cuerpo ? { cuerpo } : {}) }) });
+    await until(() => link.status().celulares.some((c) => !c.visor));
+    const phone = celular?.id ?? link.status().celulares.find((c) => !c.visor).id;
+    const before = panelHits.length;
+
+    // El celular llama y escribe: llega a la pantalla de la PC con el nombre del celular
+    assert.equal((await send("POST", { tipo: "ring", llamada: "m-cel001" })).status, 200);
+    assert.equal((await send("POST", { tipo: "say", llamada: "m-cel001", texto: "¿Cómo vienen?" })).status, 200);
+    assert.deepEqual(got.map((m) => [m.de, m.celular, m.mensaje.tipo]), [["Pixel", phone, "ring"], ["Pixel", phone, "say"]]);
+    // Lo que no es de la lista no llega a la pantalla
+    assert.equal((await send("POST", { tipo: "say", llamada: "m-cel001", texto: "hola", ruta: "C:/x" })).status, 403);
+    assert.equal(got.length, 2);
+
+    // La PC le contesta: se lo deja dicho y el celular lo recoge una sola vez
+    assert.equal(link.meetToPhone(phone, { tipo: "accept", llamada: "m-cel001" }), null);
+    assert.equal(link.meetToPhone(phone, { tipo: "auto", llamada: "m-cel001", texto: "3 de 5 frentes terminados" }), null);
+    assert.match(link.meetToPhone(phone, { tipo: "borrar", llamada: "m-cel001" }), /desconocido/);
+    assert.match(link.meetToPhone("otro-celular", { tipo: "accept", llamada: "m-cel001" }), /ya no está vinculado/);
+    const first = await (await send("GET")).json();
+    assert.deepEqual(first.items.map((m) => [m.tipo, m.texto ?? null]), [["accept", null], ["auto", "3 de 5 frentes terminados"]]);
+    assert.deepEqual((await (await send("GET")).json()).items, []);
+    assert.equal(panelHits.length, before, "Meet no pasa por el panel");
+  } finally {
+    link.stop();
   }
 });

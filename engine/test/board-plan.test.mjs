@@ -33,9 +33,9 @@ test("la propuesta se lee con los nombres en castellano o en inglés, saneada", 
     const p = readPlan(root);
     assert.deepEqual(p.problems, []);
     assert.equal(p.summary, "Turnos en tres frentes");
-    assert.deepEqual(p.fronts[1], { key: "front", title: "Frontend de turnos", description: null, deliverables: null, dependsOn: ["back"], assignedTo: "PC-OFICINA-B" }, "sin repetir ni depender de sí mismo");
+    assert.deepEqual(p.fronts[1], { key: "front", title: "Frontend de turnos", description: null, deliverables: null, dependsOn: ["back"], assignedTo: "PC-OFICINA-B", sprint: 2 }, "sin repetir ni depender de sí mismo");
     write(root, "﻿" + JSON.stringify({ fronts: [{ title: "Solo uno", description: "x", deliverables: "y", dependsOn: [] }] }));
-    assert.deepEqual(readPlan(root).fronts, [{ key: "F1", title: "Solo uno", description: "x", deliverables: "y", dependsOn: [], assignedTo: null }], "sin clave, se numera");
+    assert.deepEqual(readPlan(root).fronts, [{ key: "F1", title: "Solo uno", description: "x", deliverables: "y", dependsOn: [], assignedTo: null, sprint: 1 }], "sin clave, se numera");
   } finally {
     clean(root);
   }
@@ -47,10 +47,10 @@ test("lo que no cierra se informa como problema y no se puede sumar", () => {
     write(root, "{ esto no es json");
     assert.match(readPlan(root).problems[0], /no es JSON válido/);
     write(root, { frentes: [] });
-    assert.deepEqual(readPlan(root).problems, ["La propuesta no tiene frentes"]);
+    assert.deepEqual(readPlan(root).problems, ["La propuesta no tiene ítems"]);
     write(root, { frentes: [{ clave: "a", titulo: "Uno", depende_de: ["b"] }, { clave: "b", titulo: "Dos", depende_de: ["a", "z"] }, { clave: "a", titulo: "Repetido" }, { clave: "con espacio", titulo: "Mal" }, { clave: "c" }] });
     const problems = readPlan(root).problems.join("\n");
-    for (const re of [/dos frentes con la clave «a»/, /clave inválida/, /«c» no tiene título/, /«b» depende de «z»/, /en círculo/]) assert.match(problems, re);
+    for (const re of [/dos ítems con la clave «a»/, /clave inválida/, /«c» no tiene título/, /«b» depende de «z»/, /en círculo/]) assert.match(problems, re);
     assert.throws(() => applyPlan(root, { by: { floor: "PC-A" } }), /La propuesta no se puede sumar/);
     discardPlan(root);
     assert.equal(readPlan(root), null, "descartada: no se vuelve a ofrecer");

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Boxes, Brain, Building2, ChartNoAxesGantt, Code2, FileText, Layers, LayoutDashboard, MessagesSquare, PanelLeft, Play, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
+import { Activity, Brain, Building2, ChartNoAxesGantt, Code2, FileText, Layers, LayoutDashboard, PanelLeft, Play, Settings, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { usePreferences } from "./preferences-provider";
@@ -25,7 +25,6 @@ const GROUPS: { title: "work" | "teams" | null; items: Item[] }[] = [
       { href: "/specs", key: "specs", icon: FileText, match: (p) => under(p, "/specs") },
       { href: "/memory", key: "memory", icon: Brain, match: (p) => under(p, "/memory") },
       { href: "/code", key: "code", icon: Code2, match: (p) => under(p, "/code") },
-      { href: "/chat", key: "chat", icon: MessagesSquare, match: (p) => under(p, "/chat") },
       { href: "/observability", key: "observability", icon: Activity, match: (p) => under(p, "/observability") },
       { href: "/office", key: "office", icon: Building2, match: (p) => under(p, "/office") },
       // Este proyecto en todas las PCs de la cuenta
@@ -35,9 +34,8 @@ const GROUPS: { title: "work" | "teams" | null; items: Item[] }[] = [
   {
     title: "teams",
     items: [
-      { href: "/teams", key: "teams", icon: Users, match: (p) => under(p, "/teams", "/teams/build") },
+      { href: "/teams", key: "teams", icon: Users, match: (p) => under(p, "/teams") && !under(p, "/teams/architect") },
       { href: "/teams/architect", key: "architect", icon: Sparkles, match: (p) => under(p, "/teams/architect") },
-      { href: "/packs", key: "project", icon: Boxes, match: (p) => under(p, "/packs", "/templates") },
     ],
   },
   {

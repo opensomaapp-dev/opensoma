@@ -21,7 +21,8 @@ export function loadLightArt(): Promise<Art | null> {
  *
  * 1 parado · 2 trabajando (sentado, de espaldas) · 3 caminando hacia adelante · 4 caminando hacia atrás · 5 llevando
  * una carpeta · 6 levantando la mano · 7 festejando · 8 dormido (0-1) y descansando (2-3) · 9 trabado. (Las filas 10 a
- * 15 son las de la cocina, la sala de reuniones y el archivador: las elige `draw.ts`.)
+ * 20 son las de la cocina, la sala de reuniones, el archivador y el rack —con 17 leyendo, 18 hablando por celular y 19
+ * y 20 escribiendo en el celular, parado y sentado—: las elige `draw.ts`.)
  */
 export function frameOf(a: Actor, t: number, seated: boolean, filas: number[]): { row: number; col: number; flip: boolean } | null {
   const pick = (...rows: number[]) => rows.find((r) => filas.includes(r)) ?? null;
@@ -35,7 +36,8 @@ export function frameOf(a: Actor, t: number, seated: boolean, filas: number[]): 
     const step = Math.floor(a.walkPhase / 120) % 4;
     // El arte mira abajo a la izquierda (de frente) o arriba a la derecha (de espaldas); la otra diagonal, espejada
     // Con una carpeta (de cualquier color): la animación de llevarla con las dos manos; la carpeta la dibuja `draw.ts` ahí
-    if (a.carrying) return at(pick(5, 3, 1), step, sx > 0);
+    // (con un libro de la biblioteca, también: lo lleva al sillón con las dos manos)
+    if (a.carrying || a.book) return at(pick(5, 3, 1), step, sx > 0);
     if (sy < 0) return at(pick(4, 2, 1), step, sx < 0);
     return at(pick(3, 1), step, sx > 0);
   }

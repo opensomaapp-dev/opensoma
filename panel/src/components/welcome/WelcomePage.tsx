@@ -174,8 +174,8 @@ export function WelcomePage() {
                 {tr("Armar con IA")}
               </Link>
             ) : null}
-            <Link href="/packs" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              {tr("Instalar un pack")}
+            <Link href="/teams?importar=1" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {tr("Importar un equipo")}
             </Link>
             <Link href={q.data?.project.hasTeam ? "/sessions" : "/teams/build"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {q.data?.project.hasTeam ? tr("Ver el equipo") : tr("Armar a mano")}

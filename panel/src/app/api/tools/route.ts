@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
-import { testTool, toolsState } from "@/lib/fs/tools-fs";
+import { saveProjectMcp, testTool, toolsState } from "@/lib/fs/tools-fs";
+import type { McpYaml } from "@/types/team";
 import { tr } from "@/i18n/text";
 
 /** La primera vez npx descarga el servidor: puede tardar. */
@@ -18,6 +19,16 @@ function errorResponse(err: unknown) {
 export async function GET() {
   try {
     return NextResponse.json(toolsState());
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+/** PUT { mcp } → guarda las conexiones del proyecto (sin claves: solo referencias ${NOMBRE}). */
+export async function PUT(req: Request) {
+  try {
+    const { mcp } = z.object({ mcp: z.record(z.string(), z.record(z.string(), z.unknown())) }).parse(await req.json());
+    return NextResponse.json({ connections: saveProjectMcp(mcp as Record<string, McpYaml>) });
   } catch (err) {
     return errorResponse(err);
   }

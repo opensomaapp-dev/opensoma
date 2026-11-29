@@ -1,3 +1,4 @@
+import { readConnections } from "../lib/connections.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -26,13 +27,14 @@ function teamFiles(projectRoot) {
 }
 
 /**
- * Integraciones (servidores MCP) que ya usan los equipos del proyecto, tal como están escritas en su `mcp:` (solo
+ * Integraciones (servidores MCP) del proyecto: sus conexiones y las que ya usan sus equipos, tal como están escritas en su `mcp:` (solo
  * referencias a secretos, nunca valores). Las mismas que el arquitecto puede usar para leer la fuente y que los
  * equipos que propone pueden pedir.
  * @returns {Record<string, object>}  nombre → definición
  */
 export function projectIntegrations(projectRoot) {
-  const out = {};
+  // Primero las conexiones del proyecto (Configuración → Integraciones): están aunque no haya ningún equipo
+  const out = { ...readConnections(projectRoot) };
   for (const file of teamFiles(projectRoot)) {
     let doc;
     try {

@@ -15,7 +15,6 @@ import {
   KanbanSquare,
   ListChecks,
   Loader2,
-  MessagesSquare,
   PauseCircle,
   Play,
   Plug,
@@ -347,8 +346,8 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* Últimas sesiones y chats */}
-        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        {/* Últimas sesiones */}
+        <section className="grid grid-cols-1 gap-4">
           <div className={cn(card)}>
             <div className="border-b border-line px-4 py-3">
               <CardTitle icon={<KanbanSquare size={16} aria-hidden />} title={tr("Últimas sesiones")} href="/sessions" link={tr("Ver todas")} />
@@ -364,23 +363,6 @@ export function HomePage() {
                       {r.tasksDone}/{r.tasksTotal} {tr("tareas")}
                     </span>
                     <span className="w-28 text-right text-meta text-ink-faint">{formatDistanceToNow(new Date(r.createdAt), { addSuffix: true, locale: dateLocale() })}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className={cn(card)}>
-            <div className="border-b border-line px-4 py-3">
-              <CardTitle icon={<MessagesSquare size={16} aria-hidden />} title={tr("Chats")} href="/chat" link={tr("Abrir")} />
-            </div>
-            {!d.chats.length ? <p className="p-4 text-ui text-ink-muted">{tr("Sin conversaciones todavía.")}</p> : null}
-            <ul>
-              {d.chats.map((c) => (
-                <li key={c.id} className="border-b border-line last:border-b-0">
-                  <Link href="/chat" className="flex items-center gap-2 px-4 py-2.5 hover:bg-surface-hover">
-                    <ToolIcon tool={c.tool as Tool} size={16} />
-                    <span className="min-w-0 flex-1 truncate text-ui text-ink">{c.title || tr("Conversación")}</span>
-                    <span className="text-[11px] text-ink-faint">{formatDistanceToNow(new Date(c.updatedAt), { locale: dateLocale() })}</span>
                   </Link>
                 </li>
               ))}

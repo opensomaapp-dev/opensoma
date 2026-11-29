@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { safetyCode } from '@/lib/e2e';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,10 +6,32 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { C, G, Radius, Space } from '@/constants/theme';
 import { Badge, Row, T, Touch, tap } from '@/components/ui';
-import { pcStatus, teamTitle } from '@/lib/api';
+import { pcStatus, request, teamTitle } from '@/lib/api';
+import type { ProjectOverview } from '@/lib/dashboard';
+import type { Link } from '@/lib/link';
 import { useSession } from '@/lib/session';
+import { hueRgb, officeHues } from '@/lib/office-colors';
 
 type Status = { enLinea: boolean; pc: string | null; proyecto: string | null; equipo?: string | null } | 'error';
+
+/**
+ * El estado de una PC con **su equipo**, de donde lo saca Pisos: el equipo por defecto de su proyecto abierto, del
+ * resumen de sus proyectos (`/api/mobile/summary`, `defaultTeam`). El que la PC le anuncia al puente (`equipo`) queda
+ * de respaldo: un opensoma o un puente anteriores no lo mandan, y entonces la ficha mostraba solo el nombre de la PC.
+ */
+async function pcState(l: Link): Promise<Exclude<Status, 'error'>> {
+  const s = await pcStatus(l);
+  if (!s.enLinea) return s;
+  try {
+    const sum = await request<{ items?: ProjectOverview[] }>(l, 'GET', '/api/mobile/summary');
+    const items = sum.items ?? [];
+    const open = items.find((p) => p.name === s.proyecto) ?? items[0] ?? null;
+    const team = open?.defaultTeam ?? items.find((p) => p.defaultTeam)?.defaultTeam ?? null;
+    return { ...s, equipo: team ?? s.equipo ?? null };
+  } catch {
+    return s;
+  }
+}
 
 /**
  * Hoja para elegir qué PC mirar. El celular puede tener varias PCs vinculadas a la vez (cada una con su token): todas
@@ -25,7 +47,7 @@ export function PcPicker({ visible, onClose }: { visible: boolean; onClose: () =
     if (!visible) return;
     let alive = true;
     for (const l of links) {
-      pcStatus(l)
+      pcState(l)
         .then((s) => alive && setStatus((x) => ({ ...x, [l.pc]: s })))
         .catch(() => alive && setStatus((x) => ({ ...x, [l.pc]: 'error' })));
     }
@@ -132,7 +154,7 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
     let alive = true;
     const load = () => {
       for (const l of links) {
-        pcStatus(l)
+        pcState(l)
           .then((s) => alive && setStatus((x) => ({ ...x, [l.pc]: s })))
           .catch(() => alive && setStatus((x) => ({ ...x, [l.pc]: 'error' })));
       }
@@ -144,6 +166,18 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
       clearInterval(timer);
     };
   }, [links]);
+
+  // El color de cada oficina, el mismo que en Pisos: sale del nombre de cada PC que tiene el mismo proyecto que la que
+  // estás viendo (con una sola, no hay nada que distinguir)
+  const hues = useMemo(() => {
+    const cur = status[link?.pc ?? ''];
+    const project = cur && cur !== 'error' ? cur.proyecto : null;
+    const names = links.flatMap((l) => {
+      const s = status[l.pc];
+      return s && s !== 'error' && s.pc && project && s.proyecto === project ? [s.pc] : [];
+    });
+    return names.length >= 2 ? officeHues(names) : new Map<string, number>();
+  }, [links, status, link?.pc]);
 
   // De a dos por fila. La ficha de vincular completa la fila si queda un lugar; si no, va abajo, a lo ancho y más baja
   const full = width - Space.lg * 2;
@@ -159,6 +193,9 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
         const selected = l.pc === link?.pc;
         const online = !!ok?.enLinea;
         const sub = s === undefined ? 'Conectando…' : s === 'error' ? 'Sin respuesta' : !online ? 'opensoma cerrado' : (ok?.proyecto ?? l.proyecto ?? 'Sin proyecto abierto');
+        // Como en Pisos: por lo que hace (su equipo) y, debajo, el nombre de la PC; así dos PCs con el mismo equipo se distinguen
+        const team = ok?.equipo ? teamTitle(ok.equipo) : null;
+        const hue = ok?.pc ? (hues.get(ok.pc) ?? null) : null;
         return (
           <Touch
             key={l.pc}
@@ -168,16 +205,24 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
               switchPc(l.pc);
             }}
             haptic={false}
-            accessibilityLabel={`${selected ? 'Estás viendo' : 'Ver'} ${nombre}, ${sub}`}>
+            accessibilityLabel={`${selected ? 'Estás viendo' : 'Ver'} ${team ? `${team}, ` : ''}${nombre}, ${sub}`}>
             <View style={[styles.pc, { width: half }, selected && styles.pcOn]}>
               <LinearGradient colors={selected ? G.aurora : ['#3a3f55', '#22263a']} style={styles.pcIcon}>
                 <Ionicons name="desktop" size={16} color="#fff" />
                 <View style={[styles.pcDot, { backgroundColor: s === undefined ? C.faint : online ? C.ok : C.danger }]} />
               </LinearGradient>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T style={{ fontWeight: '800', fontSize: 14, color: selected ? C.ink : C.muted }} numberOfLines={1}>
-                  {ok?.equipo ? teamTitle(ok.equipo) : nombre}
-                </T>
+                <Row style={{ flexWrap: 'nowrap', gap: 6 }}>
+                  {hue !== null ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: `rgb(${hueRgb(hue)})` }} /> : null}
+                  <T style={{ flexShrink: 1, fontWeight: '800', fontSize: 14, color: selected ? C.ink : C.muted }} numberOfLines={1}>
+                    {team ? `Equipo ${team}` : nombre}
+                  </T>
+                </Row>
+                {team ? (
+                  <T numberOfLines={1} style={{ fontSize: 12, color: selected ? C.ink : C.muted }}>
+                    {nombre}
+                  </T>
+                ) : null}
                 <T kind="faint" numberOfLines={1} style={{ fontSize: 12 }}>
                   {sub}
                 </T>
@@ -199,7 +244,7 @@ export function PcSwitcher({ onManage }: { onManage: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  pc: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, height: 54, paddingHorizontal: 10, borderRadius: Radius.md, borderWidth: 1, borderColor: C.glassBorder, backgroundColor: C.glass },
+  pc: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 54, paddingVertical: 8, paddingHorizontal: 10, borderRadius: Radius.md, borderWidth: 1, borderColor: C.glassBorder, backgroundColor: C.glass },
   pcOn: { borderColor: 'rgba(124,108,255,0.7)', backgroundColor: 'rgba(124,108,255,0.16)' },
   pcIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   pcDot: { position: 'absolute', right: -3, bottom: -3, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: C.bgSoft },

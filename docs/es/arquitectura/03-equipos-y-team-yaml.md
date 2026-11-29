@@ -26,8 +26,8 @@ roles:                         # un mapa: id del rol → configuración
   dev-backend:
     tool: codex
     fallback: [claude-code, opencode]   # si Codex se queda sin uso o sin sesión
+    stage: task                # hace las tareas que le asigna quien planifica (no hace falta ninguna marca)
     area: backend              # solo le llegan skills de packs de esa especialidad
-    consumes: [tasks]
     access: write
     replicas: 2                # hasta 2 tareas en paralelo con este rol (de 1 a 8)
     skills: [spring-boot]
@@ -38,7 +38,6 @@ roles:                         # un mapa: id del rol → configuración
     tool: cursor
     model: auto
     access: read-only
-    consult: [tech-lead]       # a quién puede preguntarle
 
 flow:
   - tech-lead -> dev-backend
@@ -83,7 +82,7 @@ Reglas que valida `normalizeTeam` (los errores salen juntos en un `TeamSpecError
 - `tool: ollama` es el formato viejo: se convierte a OpenCode con `model: ollama/<modelo>`.
 - `auth` de un servidor MCP: `oauth` (login desde Integraciones → Conectar) o `tool` (cada herramienta inicia sesión por
   su cuenta, ej. Figma); solo para servidores con `url`. También acepta `headers`.
-- Rol: `inherit: false` deja de heredar lo que los packs asignan a su agente base; `description` es opcional; sin
+- Rol: en la pantalla no hay agente base ni herencias: cada agente tiene sus instrucciones (`prompt`) y sus skills, rules y plantillas. Al abrir un rol con `base:` el panel le copia las instrucciones de ese agente del pack y lo que el pack le asigna, y al guardar escribe todo en el rol, sin `base:` y con `inherit: false` (`draftFromEditor`, `fromPack` y `packAssigned` en `panel/src/lib/team-draft.ts`). El motor sigue entendiendo `base:` e `inherit` (los equipos de los packs y los de antes): `base:` suma las instrucciones de ese agente y, sin `inherit: false`, lo que el pack le asigna. Si las instrucciones del rol empiezan con un título (`# …`), van tal cual en el agente generado. `description` es opcional; sin
   `access`, es `write` si produce `code` y `read-only` si no.
 - `verify` y `ollama` aceptan también un texto solo (`verify: "mvn -q test"`, `ollama: "http://localhost:11434"`).
 

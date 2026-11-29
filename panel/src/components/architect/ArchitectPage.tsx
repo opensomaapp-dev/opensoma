@@ -13,7 +13,9 @@ import {
   ChevronRight,
   CornerDownLeft,
   FileCode2,
+  FolderOpen,
   Loader2,
+  MessageCircleQuestion,
   MessageSquare,
   Package,
   PauseCircle,
@@ -34,6 +36,7 @@ import {
   type ProposalRole,
   type ProposalTeam,
   type ProposalStatus,
+  answerQuestions,
   getProposal,
   installProposal,
   listProposals,
@@ -43,8 +46,10 @@ import {
   startProposal,
 } from "@/lib/api/architect";
 import { Markdown } from "@/components/ui/markdown";
-import { AttachButton, AttachDropZone, AttachmentTray, MessageAttachments, useAttachments } from "@/components/chat/attachments";
-import { VoiceButton } from "@/components/chat/VoiceButton";
+import { AccessPanel } from "@/components/architect/AccessPanel";
+import { ManualDoc } from "@/components/teams/ManualView";
+import { AttachButton, AttachDropZone, AttachmentTray, MessageAttachments, useAttachments } from "@/components/compose/attachments";
+import { VoiceButton } from "@/components/compose/VoiceButton";
 import { ModelPicker } from "@/components/team/ModelPicker";
 import { ToolSelect } from "@/components/runs/ToolSelect";
 import { listAgentChats } from "@/lib/api/agent-chats";
@@ -57,6 +62,7 @@ import { tr, intlLocale } from "@/i18n/text";
 
 const STATUS: Record<ProposalStatus, { label: string; cls: string }> = {
   pendiente: { label: tr("Por empezar"), cls: "border-line-strong text-ink-muted" },
+  preguntas: { label: tr("Te hizo preguntas"), cls: "border-warn bg-warn-tint text-warn" },
   trabajando: { label: tr("Diseñando"), cls: "border-accent text-accent-text" },
   lista: { label: tr("Lista para revisar"), cls: "border-ok text-ok" },
   fallo: { label: tr("No pudo terminar"), cls: "border-danger text-danger" },
@@ -97,7 +103,15 @@ function NewProposal() {
   const defaultName = ready.find((t) => t.id === prefs.data?.defaultTool)?.name;
   const list = useQuery({ queryKey: ["proposals"], queryFn: listProposals });
   const start = useMutation({
-    mutationFn: () => startProposal({ company, process, context: context || undefined, tool: tool || null, model: tool && model ? model : null, adjuntos: att.ids }),
+    mutationFn: () =>
+      startProposal({
+        company,
+        process,
+        context: context || undefined,
+        tool: tool || null,
+        model: tool && model ? model : null,
+        adjuntos: att.ids,
+      }),
     onSuccess: ({ id }) => router.push(`/teams/architect?id=${encodeURIComponent(id)}`),
     onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
   });
@@ -136,7 +150,12 @@ function NewProposal() {
           <Step n={1} done={companyOk} title={tr("Tu empresa")} hint={tr("Rubro, tamaño y para quién trabajan.")}>
             <VoiceArea value={company} onChange={setCompany} rows={3} placeholder={tr("Ej.: Estudio contable con 10 personas; llevamos la contabilidad de 80 pymes.")} />
           </Step>
-          <Step n={2} done={processOk} title={tr("El proceso a automatizar")} hint={tr("De punta a punta: qué entra, qué pasos se hacen hoy, quién revisa y qué sale al final.")}>
+          <Step
+            n={2}
+            done={processOk}
+            title={tr("El proceso a automatizar")}
+            hint={tr("De punta a punta: qué entra, qué pasos se hacen hoy, quién revisa y qué sale al final. Si ya está escrito en Notion, Jira, un Drive…, pegá el link: el arquitecto lo lee entero.")}
+          >
             <VoiceArea
               value={process}
               onChange={setProcess}
@@ -329,7 +348,7 @@ function ProposalView({ id }: { id: string }) {
   );
 }
 
-type ProposalTab = "equipo" | "propuesta" | "conocimiento" | "pedidos";
+type ProposalTab = "equipo" | "propuesta" | "manual" | "conocimiento" | "pedidos";
 
 function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
   const s = d.state.status;
@@ -346,6 +365,7 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
   const tabs: { key: ProposalTab; label: string; count?: number }[] = [
     { key: "equipo", label: teams.length > 1 ? tr("Los equipos") : tr("El equipo") },
     { key: "propuesta", label: tr("La propuesta") },
+    ...(d.manual ? [{ key: "manual" as const, label: tr("Manual de uso") }] : []),
     { key: "conocimiento", label: tr("Skills y reglas"), count: knowledge },
     { key: "pedidos", label: tr("Lo que pediste"), count: d.state.history.length },
   ];
@@ -353,6 +373,8 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
   return (
     <>
       {working ? <WorkingPanel d={d} /> : null}
+
+      {s === "preguntas" ? d.state.access?.length ? <AccessPanel id={id} d={d} onChange={onChange} /> : <QuestionsPanel id={id} d={d} onChange={onChange} /> : null}
 
       {d.stale || s === "fallo" ? (
         <section className="rounded-container border border-danger bg-danger-tint p-4" role="alert">
@@ -404,6 +426,8 @@ function ProposalBody({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
                 <section className="rounded-container border border-line bg-panel px-6 py-5">
                   <Markdown text={d.proposal ?? tr("El arquitecto no dejó la explicación.")} />
                 </section>
+              ) : tab === "manual" && d.manual ? (
+                <ManualDoc text={d.manual} fileName={`manual-${teams[0]?.name ?? "equipo"}.md`} />
               ) : tab === "conocimiento" ? (
                 <SkillsView d={d} />
               ) : (
@@ -497,6 +521,98 @@ function WorkingPanel({ d }: { d: ProposalDetail }) {
   );
 }
 
+/**
+ * **Las preguntas del arquitecto**, antes de armar el equipo: lo que le falta saber y cambia el diseño. Cada una se
+ * contesta con un toque (sus opciones) o escribiendo otra cosa; viene marcado lo que el arquitecto supondría. Se
+ * pueden dejar sin contestar: «Seguí con lo que supongas» arma el equipo igual.
+ */
+function QuestionsPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
+  const questions = d.state.questions ?? [];
+  // Arranca con lo que el arquitecto supondría (si es una de las opciones): confirmar es un toque
+  const [answers, setAnswers] = useState<Record<string, string>>(() => Object.fromEntries(questions.filter((q) => q.options.includes(q.suggested)).map((q) => [q.id, q.suggested])));
+  const [other, setOther] = useState<Record<string, boolean>>({});
+  const send = useMutation({
+    mutationFn: (skip: boolean) => answerQuestions(id, skip ? {} : answers),
+    onSuccess: (_r, skip) => (toast.success(skip ? tr("El arquitecto sigue con lo que suponga") : tr("Respuestas enviadas: el arquitecto arma el equipo")), onChange()),
+    onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
+  });
+  const set = (q: string, v: string) => setAnswers((a) => ({ ...a, [q]: v }));
+  const given = questions.filter((q) => (answers[q.id] ?? "").trim()).length;
+  return (
+    <section className="rounded-container border border-accent bg-panel">
+      <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+        <MessageCircleQuestion size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-semibold text-ink">{questions.length === 1 ? tr("Antes de armar el equipo, una pregunta") : tr("Antes de armar el equipo, {n} preguntas", { n: questions.length })}</h2>
+          <p className="mt-0.5 text-ui text-ink-muted">{tr("Con esto el equipo sale mejor a la primera. Tocá una opción o escribí la tuya; lo que no contestes, el arquitecto lo supone y te lo deja anotado.")}</p>
+        </div>
+      </div>
+      <ol className="flex flex-col divide-y divide-line">
+        {questions.map((q, n) => {
+          const value = answers[q.id] ?? "";
+          const custom = other[q.id] || (Boolean(value) && !q.options.includes(value));
+          return (
+            <li key={q.id} className="flex flex-col gap-2.5 px-5 py-4">
+              <p className="flex gap-2 text-ui font-medium text-ink">
+                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-line-strong text-[11px] tabular-nums text-ink-muted">{n + 1}</span>
+                {q.text}
+              </p>
+              <div className="flex flex-wrap gap-2 pl-7" role="radiogroup" aria-label={q.text}>
+                {q.options.map((o) => {
+                  const on = !custom && value === o;
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => {
+                        setOther((x) => ({ ...x, [q.id]: false }));
+                        set(q.id, on ? "" : o);
+                      }}
+                      className={cn("rounded border px-3 py-1.5 text-left text-ui transition-colors", on ? "border-accent bg-accent-tint text-ink" : "border-line-strong bg-surface text-ink hover:bg-surface-hover")}
+                    >
+                      {o}
+                      {o === q.suggested ? <span className="ml-1.5 text-[11px] text-ink-faint">{tr("(lo que supondría)")}</span> : null}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={custom}
+                  onClick={() => {
+                    setOther((x) => ({ ...x, [q.id]: !custom }));
+                    set(q.id, "");
+                  }}
+                  className={cn("rounded border px-3 py-1.5 text-ui transition-colors", custom ? "border-accent bg-accent-tint text-ink" : "border-dashed border-line-strong text-ink-muted hover:bg-surface-hover")}
+                >
+                  {tr("Otra cosa…")}
+                </button>
+              </div>
+              {custom ? (
+                <div className="pl-7">
+                  <VoiceArea value={value} onChange={(v) => set(q.id, v)} rows={2} placeholder={tr("Contalo con tus palabras")} />
+                </div>
+              ) : null}
+              {!q.options.includes(q.suggested) && q.suggested ? <p className="pl-7 text-meta text-ink-faint">{tr("Si no contestás, supone: {x}", { x: q.suggested })}</p> : null}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
+        <span className="mr-auto text-meta text-ink-faint">{tr("{given} de {n} contestadas", { given, n: questions.length })}</span>
+        <Button variant="ghost" onClick={() => send.mutateAsync(true).catch(() => {})} disabled={send.isPending} title={tr("Arma el equipo sin esperar tus respuestas; lo que suponga te lo deja anotado para que lo corrijas")}>
+          {tr("Seguí con lo que supongas")}
+        </Button>
+        <Button variant="primary" onClick={() => send.mutateAsync(false).catch(() => {})} disabled={send.isPending || !given}>
+          <Wand2 aria-hidden /> {send.isPending ? tr("Enviando…") : tr("Enviar y armar el equipo")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** Instalar (o, si ya está instalada, ir a usarla). */
 function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
   const [confirm, setConfirm] = useState(false);
@@ -506,7 +622,7 @@ function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
     mutationFn: () => installProposal(id, asDefault),
     onSuccess: (r) => {
       setConfirm(false);
-      toast.success(tr("Equipo {team} instalado{v2} con su pack {pack}: lo ves y lo editás en Proyecto → Packs", { team: r.team, v2: r.isDefault ? " (por defecto)" : "", pack: r.pack }));
+      toast.success(tr("Equipo {team} instalado{v2} con su pack {pack}: lo ves y lo editás en Equipos", { team: r.team, v2: r.isDefault ? " (por defecto)" : "", pack: r.pack }));
       if (r.conflicts.length) toast.warning(tr("{length} archivo(s) no se pisaron porque los editaste a mano", { length: r.conflicts.length }));
       onChange();
     },
@@ -527,12 +643,12 @@ function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
         </Link>
         <div className="grid grid-cols-2 gap-2">
           {d.state.pack?.installed ? (
-            <Link href={`/packs/${encodeURIComponent(d.state.pack.name)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              <Package aria-hidden /> {tr("Ver el pack")}
+            <Link href="/teams" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <Package aria-hidden /> {tr("Ver el equipo")}
             </Link>
           ) : (
             // Instalada antes de que se instalaran como pack: se pasa a pack para verla y editarla en Packs
-            <Button size="sm" variant="secondary" onClick={() => install.mutate()} disabled={install.isPending} title={tr("Para ver y editar sus agentes, skills y reglas en Proyecto → Packs")}>
+            <Button size="sm" variant="secondary" onClick={() => install.mutate()} disabled={install.isPending} title={tr("Para ver y editar sus agentes, skills y reglas en Equipos")}>
               {install.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Package aria-hidden />} {tr("Pasar a pack")}
             </Button>
           )}
@@ -549,7 +665,7 @@ function InstallPanel({ id, d, onChange }: { id: string; d: ProposalDetail; onCh
       <p className="text-meta text-ink-muted">
         {d.hasCurrentTeam
           ? tr("Se suma como un equipo más: los que ya tenés siguen instalados. Queda también como un pack del proyecto.")
-          : tr("Se instala como el equipo del proyecto y queda también como un pack, para verlo y editarlo en Proyecto → Packs.")}
+          : tr("Se instala como el equipo del proyecto y queda también como un pack, para verlo y editarlo en Equipos.")}
       </p>
       {confirm && d.hasCurrentTeam ? (
         <label className="flex items-center gap-1.5 text-meta text-ink">
@@ -616,14 +732,35 @@ const STAGES = [
   { key: "publish", label: tr("Entrega"), hint: tr("Al final, con todo verificado") },
 ] as const;
 
+const PACK_FOLDER_KEY = "opensoma.architect.packFolder";
+
 /** Guardar la propuesta como pack reutilizable (.opensoma/packs/<nombre>/ + .zip) para instalar los mismos equipos en otro proyecto. */
 function SaveAsPack({ id, d, onChange }: { id: string; d: ProposalDetail; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(() => (d.team?.name ?? "mi-pack").toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 40));
   const [version, setVersion] = useState("1.0");
+  // Dónde queda el .zip: la carpeta que elija la persona (se recuerda para la próxima); sin elegir, la del proyecto
+  const [folder, setFolder] = useState<string>(() => {
+    try {
+      return localStorage.getItem(PACK_FOLDER_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const canPick = typeof window !== "undefined" && Boolean(window.studio?.pick);
+  async function pickFolder() {
+    const dir = await window.studio?.pick?.(tr("Carpeta donde guardar el pack"));
+    if (!dir) return;
+    setFolder(dir);
+    try {
+      localStorage.setItem(PACK_FOLDER_KEY, dir);
+    } catch {
+      /* sin almacenamiento: se elige cada vez */
+    }
+  }
   const save = useMutation({
-    mutationFn: () => saveAsPack(id, name.trim(), version.trim()),
-    onSuccess: (r) => (setOpen(false), toast.success(`Pack ${r.name} v${r.version} guardado: ${r.zip}`), onChange()),
+    mutationFn: () => saveAsPack(id, name.trim(), version.trim(), canPick ? folder || undefined : undefined),
+    onSuccess: (r) => (setOpen(false), toast.success(tr("Pack {name} v{version} guardado en {zip}", { name: r.name, version: r.version, zip: r.zip })), onChange()),
     onError: (err) => toast.error(err instanceof Error ? err.message : String(err)),
   });
   const saved = d.state.pack;
@@ -660,6 +797,19 @@ function SaveAsPack({ id, d, onChange }: { id: string; d: ProposalDetail; onChan
               <input className="h-8 min-w-0 rounded border border-line bg-panel px-2 font-mono text-ui text-ink" value={version} onChange={(e) => setVersion(e.target.value)} />
             </label>
           </div>
+          {canPick ? (
+            <div className="flex flex-col gap-1 text-meta text-ink-muted">
+              {tr("Carpeta")}
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate rounded border border-line px-2 py-1.5 font-mono text-[11px] text-ink" title={folder || undefined}>
+                  {folder || tr("La del proyecto")}
+                </span>
+                <Button size="sm" variant="secondary" type="button" onClick={() => pickFolder().catch(() => {})}>
+                  <FolderOpen aria-hidden /> {tr("Elegir…")}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <Button size="sm" type="submit" disabled={save.isPending || !name.trim()}>
               {save.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />} {tr("Guardar")}
@@ -865,7 +1015,7 @@ function HistoryView({ d }: { d: ProposalDetail }) {
       <ol className="flex flex-col gap-3">
         {d.state.history.map((h, i) => (
           <li key={i} className="flex gap-3 text-meta">
-            <span className={cn("mt-0.5 h-fit shrink-0 rounded px-1.5 text-[11px]", h.kind === "pedido" ? "bg-accent-tint text-accent-text" : "bg-warn-tint text-warn")}>{h.kind === "pedido" ? tr("pedido") : tr("cambios")}</span>
+            <span className={cn("mt-0.5 h-fit shrink-0 rounded px-1.5 text-[11px]", h.kind === "pedido" ? "bg-accent-tint text-accent-text" : "bg-warn-tint text-warn")}>{h.kind === "pedido" ? tr("pedido") : h.kind === "respuestas" ? tr("respuestas") : tr("cambios")}</span>
             <span className="min-w-0 flex-1">
               <span className="block font-mono text-[11px] text-ink-faint">{new Date(h.at).toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short", hourCycle: "h23" })}</span>
               <span className="mt-0.5 block whitespace-pre-wrap text-ink">{h.text}</span>

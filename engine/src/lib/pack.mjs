@@ -31,7 +31,7 @@ export function resolvePackRoot() {
 export function resolveTrainingPackPath(packPath) {
   if (!packPath) {
     throw new Error(
-      "Falta la ruta del pack (un .zip o .rar: se importa en Proyecto → Packs)",
+      "Falta la ruta del pack (un .zip o .rar: se importa en Equipos)",
     );
   }
 

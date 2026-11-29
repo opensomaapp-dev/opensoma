@@ -4,12 +4,16 @@ import path from "node:path";
 import { ApiError } from "@/lib/api/client";
 import { cachedEngineCall, engineCall, forgetEngineCache } from "@/lib/engine-worker";
 import { getProjectRoot } from "@/lib/fs/packs-fs";
+import { tr } from "@/i18n/text";
 import type { Who } from "@/lib/who";
 
 /**
  * El tablero del proyecto, compartido entre las PCs por el repositorio remoto (`board/shared.mjs` del motor). Cada
  * lectura y cada cambio hablan con el remoto: van en un proceso aparte. La lectura se recuerda unos segundos y se
  * renueva por detrás, así la pantalla no espera a la red cada vez.
+ *
+ * Para la persona es el **backlog** del proyecto: cada tarea es un ítem, y los **sprints** salen de las dependencias
+ * (en el código siguen siendo tareas y frentes). Cerrar el sprint junta lo terminado y destraba lo que sigue.
  */
 export type SharedPerson = { account: string | null; floor: string | null };
 export type SharedTask = {
@@ -24,6 +28,10 @@ export type SharedTask = {
   waitingFor?: string[];
   blocks?: string[];
   order?: number;
+  /** Su sprint: en cuál se cerró o, si todavía no, en cuál le toca · `closed`: ya entró en un cierre · `waitingClose`: de las que depende, las que terminaron pero falta cerrar su sprint (un opensoma anterior no los manda) */
+  sprint?: number;
+  closed?: boolean;
+  waitingClose?: string[];
   /** Sus contratos: los archivos que entrega, y los que tiene que respetar (de los frentes de los que depende) */
   contracts?: string[];
   expects?: { from: string; file: string }[];
@@ -54,6 +62,8 @@ export type BoardCosts = {
   fronts: { id: string; title: string; status: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
   offices: { floor: string; usd: number; tokens?: number; budgetUsd: number | null; budgetTokens?: number | null; over: boolean }[];
   tools: { tool: string; usd: number; tokens?: number }[];
+  /** Lo de las sesiones que no salieron de un ítem (ya sumado al total, a las PCs y a las herramientas; un opensoma anterior no lo manda) */
+  loose?: { usd: number; tokens: number; runs: number };
 };
 /** La salud de un frente (`board/insight.mjs` del motor): en qué está, hace cuánto, cuánto trabajó y cuánto estuvo frenado */
 export type FrontHealth = {
@@ -75,6 +85,8 @@ export type FrontHealth = {
   reopened: number;
   detail: string | null;
   waitingFor: string[];
+  /** terminaron, pero falta cerrar su sprint */
+  waitingClose?: string[];
   /** conviene mirarlo */
   attention: boolean;
 };
@@ -164,8 +176,62 @@ export type OfficeRequest = {
   createdAt: string | null;
   updatedAt: string | null;
 };
+/** Una acción de una retro: qué cambiar, de dónde salió (opensoma o el equipo Scrum) y qué decidió la persona */
+export type RetroAction = { id: string; kind: string; source: "auto" | "equipo"; params: Record<string, string | number>; text: string; status: "open" | "accepted" | "discarded"; by?: SharedPerson; at?: string | null };
+/** Los hechos de un sprint (`board/retro.mjs` del motor): números, sin opinión */
+export type RetroFacts = {
+  sprint: number;
+  items: { id: string; title: string; floor: string | null; workedMs: number; stalledMs: number; waitingMs: number; stalls: number; reopened: number; rework: number; sessions: number; tokens: number; redoTokens: number; over: boolean }[];
+  carried: { id: string; title: string; status: string; floor: string | null }[];
+  totals: { items: number; carried: number; workedMs: number; stalledMs: number; waitingMs: number; stalls: number; rework: number; reopened: number; sessions: number; tokens: number; redoTokens: number };
+  tools: { role: string; tool: string; steps: number; redo: number; tokens: number; redoShare: number }[];
+  quota: { tool: string; times: number }[];
+  requests: { asked: number; open: number; slow: number };
+  integration: { conflict: { front: string; with: string[]; files: string[] } | null; missingContracts: { front: string; file: string }[]; contractIssues: { front: string; from: string; file: string; kind: string }[]; unpublished: { front: string; by: string | null }[] } | null;
+};
+/** Un sprint cerrado, con su retro */
+export type ClosedSprint = {
+  n: number;
+  goal: string | null;
+  closedAt: string | null;
+  closedBy: SharedPerson;
+  items: string[];
+  carried: string[];
+  opened: string[];
+  /** La sesión de la integración de ese cierre (null: lo terminado no tenía ramas) */
+  run: string | null;
+  /** La rama con todo lo del sprint (`sprint/<n>`) y su pull request, si se pudo abrir */
+  branch?: string | null;
+  pr?: { url: string; number: number | null } | null;
+  retro: { at: string | null; facts: RetroFacts; actions: RetroAction[] } | null;
+};
+/** Los sprints del proyecto: el que está en curso, los objetivos de los que vienen y los cerrados */
+export type SprintsView = { current: number; goal: string | null; goals: Record<string, string>; closable: number; history: ClosedSprint[] };
+/**
+ * La ayuda entre oficinas (`run/help.mjs` del motor): una tarea interna que la sesión de un ítem le prestó a otra PC.
+ * `open`: nadie la tomó · `doing`: la hace otra PC · `done`: la terminó y la junta la dueña · `failed`: no pudo (la hace
+ * la dueña) · `merged`: ya se juntó · `cancelled`: la dueña la recuperó.
+ */
+export type BoardHelp = {
+  id: string;
+  item: string;
+  task: string;
+  title: string;
+  role: string | null;
+  team: string | null;
+  status: "open" | "doing" | "done" | "failed" | "merged" | "cancelled";
+  owner: SharedPerson & { run: string | null };
+  helper: (SharedPerson & { run: string | null; at: string | null; seen?: string | null }) | null;
+  result: { branch: string | null; sha: string | null; note: string | null } | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+/** Cómo ayuda esta PC: si está prendida y con qué equipo (automático o el que eligió la persona) */
+export type HelpConfig = { on: boolean; mode: "auto" | "manual"; team: string | null };
 export type SharedBoard = {
   tasks: SharedTask[];
+  /** Los sprints (un opensoma anterior no los manda) */
+  sprints?: SprintsView;
   /** Los pedidos entre oficinas (un opensoma anterior no los manda) */
   requests?: OfficeRequest[];
   /** ¿Esta PC contesta sola los pedidos que ya puede resolver? (`board/request-auto.mjs`; se apaga por PC y por proyecto) */
@@ -187,6 +253,12 @@ export type SharedBoard = {
   shared: boolean;
   /** El nombre de esta PC en el tablero (para saber cuáles tareas son suyas) */
   floor: string;
+  /** La ayuda entre oficinas: las tareas prestadas, las PCs que se ofrecen para ayudar (un opensoma anterior no las manda) */
+  helps?: BoardHelp[];
+  helpers?: Record<string, { idle: boolean; team: string | null; at: string | null }>;
+  /** Cómo ayuda esta PC, y lo que la persona tiene que resolver para que pueda ayudar (null: nada) */
+  help?: HelpConfig;
+  helpNeeds?: string | null;
 };
 
 const READ_MS = 8_000;
@@ -201,10 +273,103 @@ export async function getSharedBoard(who: Who, { fresh = false }: { fresh?: bool
   if (fresh) forgetEngineCache(key());
   const board = await cachedEngineCall(key(), READ_MS, () => engineCall<Omit<SharedBoard, "floor">>("board/shared.mjs", "sharedBoard", [getProjectRoot()], { timeoutMs: NETWORK_MS }));
   const floor = floorOf(who);
+  if (board.shared) catchUpLooseRuns();
+  // La ayuda entre oficinas: esta PC se ofrece si está libre y toma lo que le prestan (si la persona la prendió)
+  const help = readHelpConfig();
+  if (board.shared && (help.on || board.helpers?.[floor])) helpAlone({ account: who.account, floor });
   deliverToSessions(board.requests ?? [], floor);
   const autoAnswer = autoAnswerOn();
   if (autoAnswer) answerAlone(board.requests ?? [], { account: who.account, floor });
-  return { ...board, floor, autoAnswer };
+  return { ...board, floor, autoAnswer, help, helpNeeds: help.on ? (helpState.get(getProjectRoot())?.needs ?? null) : null };
+}
+
+/** Cuándo se revisó, por proyecto, si quedaron sesiones sin ítem cuyo gasto no se sumó al tablero. */
+const looseCheckedAt = new Map<string, number>();
+/**
+ * Las sesiones de esta PC que no salieron de un ítem (la planificación, una suelta) y cuyo gasto todavía no está en
+ * el consumo del proyecto: las que terminaron antes de que se sumara, o mientras no había conexión. Lo hace el motor
+ * (`reportLooseRuns`) en un proceso aparte, cada tanto y sin esperarlo; si subió algo, el tablero se lee de nuevo.
+ */
+function catchUpLooseRuns() {
+  const root = getProjectRoot();
+  if (Date.now() - (looseCheckedAt.get(root) ?? 0) < 10 * 60_000) return;
+  looseCheckedAt.set(root, Date.now());
+  engineCall<{ runs: string[]; error: string | null } | null>("run/project-task.mjs", "reportLooseRuns", [root], { timeoutMs: NETWORK_MS })
+    .then((r) => {
+      if (r?.runs?.length) forgetEngineCache(key());
+    })
+    .catch(() => {});
+}
+
+// ─── La ayuda entre oficinas ────────────────────────────────────────────────────────────────────────────────────
+
+/** Lo último que se revisó por proyecto, si hay una toma en marcha, y lo que la persona tiene que resolver. */
+const helpState = new Map<string, { at: number; busy: boolean; needs: string | null }>();
+
+/** Cómo ayuda esta PC en este proyecto (un archivo chico del proyecto: `run/help.mjs`). */
+function readHelpConfig(): HelpConfig {
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(getProjectRoot(), ".opensoma", "tablero", "ayuda.json"), "utf8"));
+    return { on: v?.on === true, mode: v?.mode === "manual" ? "manual" : "auto", team: typeof v?.team === "string" ? v.team : null };
+  } catch {
+    return { on: false, mode: "auto", team: null };
+  }
+}
+
+/**
+ * La PC libre ayuda sola: se ofrece en el tablero y, si hay una tarea prestada que puede hacer, la toma y lanza la
+ * sesión que la hace (con el equipo automático o el que eligió la persona). Si le falta algo (un equipo con ese rol),
+ * queda dicho para la persona en Pisos. Corre en el motor, en un proceso aparte, cada tanto y sin esperarlo.
+ */
+function helpAlone(by: { account: string | null; floor: string }) {
+  const root = getProjectRoot();
+  const st = helpState.get(root) ?? { at: 0, busy: false, needs: null };
+  // Se revisa cada medio minuto (cada lectura del tablero no: va contra la red)
+  if (st.busy || Date.now() - st.at < 30_000) return;
+  helpState.set(root, { ...st, at: Date.now(), busy: true });
+  void (async () => {
+    let needs: string | null = null;
+    try {
+      const { newRunId, startRun } = await import("./runs-fs");
+      const run = newRunId();
+      const r = await engineCall<{ launch?: { run: string; team: string; help: Record<string, unknown>; order: string }; needs?: string; help?: string; idle?: boolean } | null>(
+        "run/help.mjs",
+        "helpTick",
+        [root, { by, run }],
+        { timeoutMs: NETWORK_MS },
+      );
+      if (r?.needs) needs = r.needs;
+      if (r?.launch) {
+        try {
+          startRun(r.launch.order, null, r.launch.team, null, { id: r.launch.run, help: r.launch.help, by });
+        } catch (err) {
+          // No se pudo lanzar: la ayuda vuelve a la dueña (que la hace ella), con el motivo
+          const why = err instanceof Error ? err.message : String(err);
+          needs = tr("No se pudo lanzar la sesión de ayuda: {why}", { why });
+          await engineCall("board/shared.mjs", "finishHelp", [root, String(r.launch.help.id), { by, ok: false, note: why.slice(0, 500) }], { timeoutMs: NETWORK_MS }).catch(() => {});
+        }
+        forgetEngineCache(key());
+      }
+    } catch {
+      /* sin conexión o sin tablero: se reintenta en la próxima lectura */
+    } finally {
+      helpState.set(root, { at: Date.now(), busy: false, needs });
+      if (needs !== st.needs) forgetEngineCache(key());
+    }
+  })();
+}
+
+/** Cómo ayuda esta PC (para la pantalla). */
+export function getHelpConfig(): HelpConfig {
+  return readHelpConfig();
+}
+
+/** Cambia cómo ayuda esta PC: prenderla, automático o manual, y en manual con qué equipo. */
+export async function setHelp(input: Partial<HelpConfig>): Promise<HelpConfig> {
+  const r = await engineCall<HelpConfig>("run/help.mjs", "setHelpConfig", [getProjectRoot(), input], { timeoutMs: 30_000 });
+  helpState.delete(getProjectRoot());
+  forgetEngineCache(key());
+  return r;
 }
 
 /** ¿Esta PC contesta sola? Lo guarda el motor en un archivo chico del proyecto (`setAutoAnswer`). */
@@ -347,7 +512,12 @@ export function launchBudget(id: string, who: Who): Promise<{ budgetUsd: number 
 
 export type PlanProposal = {
   summary: string | null;
-  fronts: { key: string; title: string; description: string | null; deliverables: string | null; dependsOn: string[]; assignedTo: string | null }[];
+  /** `sprint`: en cuál cae cada ítem, contando desde 1 (sale de las dependencias) */
+  fronts: { key: string; title: string; description: string | null; deliverables: string | null; dependsOn: string[]; assignedTo: string | null; sprint?: number }[];
+  /** El objetivo de cada sprint, en orden (el primero es el del sprint en curso) */
+  goals?: string[];
+  /** De qué archivo del proyecto salió */
+  file?: string;
   /** Lo que impide sumarla (se le muestra a la persona) */
   problems: string[];
 };
@@ -382,6 +552,9 @@ export type IntegrationFront = {
   /** De dónde sale su rama: de esta PC, publicada por otra, sin publicar, terminada sin sesión, o todavía sin terminar */
   source: "local" | "remote" | "unpublished" | "none" | "pending";
   by: string;
+  /** Ya entró en un cierre de sprint, y cuál es el suyo */
+  closed?: boolean;
+  sprint?: number | null;
 };
 export type IntegrationResult = {
   ok: boolean;
@@ -422,6 +595,82 @@ export async function integrateNow(who: Who, onto: string | null = null): Promis
     throw new ApiError(err instanceof Error ? err.message : String(err), 409);
   } finally {
     forgetEngineCache(key());
+    forgetEngineCache(`integracion:${root}`);
+  }
+}
+
+// ─── Sprints: cerrar el que está en curso, su objetivo y la retro (`board/sprint.mjs` del motor) ─────────────────
+
+/** Qué pasaría si se cierra el sprint ahora (`sprintClosePlan` del motor) */
+export type SprintClosePlan = {
+  shared: boolean;
+  offline: boolean;
+  error: string | null;
+  current: number;
+  goal: string | null;
+  /** Lo terminado que entra en el cierre · `left`: terminado que queda afuera (otra PC no publicó su sesión) */
+  closing: IntegrationFront[];
+  left: IntegrationFront[];
+  /** Lo de este sprint sin terminar (pasa al que sigue) · `opens`: lo que se destraba */
+  carried: IntegrationFront[];
+  opens: IntegrationFront[];
+  /** Cuántas ramas hay que juntar */
+  merge: number;
+  bases: IntegrationBase[];
+};
+/** Lo que propone el equipo Scrum para la retro de un sprint (lo deja en `specs/scrum/retro.json`) */
+export type RetroProposal = { sprint: number | null; actions: { text: string; kind: string }[]; problems: string[] };
+export type SprintView = { plan: SprintClosePlan; last: IntegrationResult | null; proposal: RetroProposal | null };
+export type SprintCloseResult = {
+  ok: boolean;
+  sprint: number | null;
+  items: string[];
+  carried: string[];
+  opened: string[];
+  left: string[];
+  integration: IntegrationResult | null;
+  brief: string | null;
+  /** El pull request del sprint: `url` si se abrió; si no, `link` para abrirlo en GitHub y por qué no se pudo */
+  pr?: { branch: string; url: string | null; number: number | null; link: string | null; error: string | null } | null;
+};
+
+export async function getSprint(): Promise<SprintView> {
+  const root = getProjectRoot();
+  const [plan, last, proposal] = await Promise.all([
+    cachedEngineCall(`sprint:${root}`, READ_MS, () => engineCall<SprintClosePlan>("board/sprint.mjs", "sprintClosePlan", [root], { timeoutMs: NETWORK_MS })),
+    engineCall<IntegrationResult | null>("run/integrate.mjs", "lastIntegration", [root], { timeoutMs: 30_000 }),
+    engineCall<RetroProposal | null>("board/sprint.mjs", "readRetroProposal", [root], { timeoutMs: 30_000 }),
+  ]);
+  return { plan, last, proposal };
+}
+
+export type SprintOp =
+  | { op: "close"; onto?: string | null }
+  | { op: "goal"; n: number; text: string | null }
+  | { op: "decide"; n: number; id: string; status: "open" | "accepted" | "discarded" }
+  | { op: "proposal"; action: "apply" | "discard" }
+  | { op: "brief"; n: number };
+
+/**
+ * Lo que una persona hace con los sprints: cerrar el que está en curso (junta lo terminado, destraba lo que sigue y
+ * deja la retro), ponerle objetivo a uno, decidir una acción de una retro, sumar o descartar lo que propone el equipo
+ * Scrum, o dejarle a ese equipo los hechos de un sprint para leer. El autor sale del pedido, no lo elige la pantalla.
+ */
+export async function sprintOp(input: SprintOp, who: Who) {
+  const by = { account: who.account, floor: floorOf(who) };
+  const root = getProjectRoot();
+  try {
+    if (input.op === "close") return await engineCall<SprintCloseResult>("board/sprint.mjs", "closeSprint", [root, { by, onto: input.onto ?? null }], { timeoutMs: 2 * NETWORK_MS });
+    if (input.op === "goal") return await engineCall("board/shared.mjs", "setSprintGoal", [root, input.n, input.text], { timeoutMs: NETWORK_MS });
+    if (input.op === "decide") return await engineCall("board/sprint.mjs", "decideRetro", [root, input.n, input.id, input.status, { by }], { timeoutMs: NETWORK_MS });
+    if (input.op === "brief") return { file: await engineCall<string | null>("board/sprint.mjs", "writeRetroBrief", [root, input.n], { timeoutMs: NETWORK_MS }) };
+    if (input.action === "discard") return await engineCall("board/sprint.mjs", "discardRetroProposal", [root], { timeoutMs: 30_000 });
+    return await engineCall("board/sprint.mjs", "applyRetroProposal", [root, { by }], { timeoutMs: NETWORK_MS });
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), 409);
+  } finally {
+    forgetEngineCache(key());
+    forgetEngineCache(`sprint:${root}`);
     forgetEngineCache(`integracion:${root}`);
   }
 }

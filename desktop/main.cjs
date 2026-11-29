@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, safeStorage, shell } = require("electron");
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
+const { registerIdentity } = require("./lib/app-identity.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const { firstTime, forgetRecent, listRecent, projectInfo, touchRecent } = require("./lib/projects.cjs");
@@ -212,6 +213,12 @@ const mobile = createMobileLink({
   onNews: (n) => {
     if (win && !win.isDestroyed()) win.webContents.send("studio:piso-novedad", n);
   },
+  // Meet: otra PC le habla a esta (la llama, le escribe, le manda un mensaje de voz, corta). Va derecho a la pantalla
+  onMeet: (m) => {
+    if (!win || win.isDestroyed()) return false;
+    win.webContents.send("studio:meet", m);
+    return true;
+  },
   // El mismo resumen del tablero de inicio (en un proceso hijo), con el id que usa el celular para elegir proyecto
   projectsSummary: async () => {
     const list = await queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]);
@@ -231,6 +238,9 @@ const mobile = createMobileLink({
 // acceso directo que tenga ese identificador (el de una instalación o un armado viejo) o el que le quedó guardado, y no
 // el de la ventana.
 const APP_ID = app.isPackaged ? "app.opensoma.studio" : "app.opensoma.dev";
+
+/** El ícono de opensoma dentro de cada aviso (Windows y Linux lo muestran; macOS usa el de la app). */
+const noticeIcon = () => path.join(__dirname, "resources", "icon.png");
 
 function createWindow() {
   const icon = path.join(__dirname, "resources", process.platform === "win32" ? "icon.ico" : "icon.png");
@@ -385,7 +395,7 @@ function watchRuns(projectRoot) {
 `);
       if (!win.isFocused()) win.flashFrame(true);
       if (!Notification.isSupported()) continue;
-      const note = new Notification({ title: n.title, body: n.body });
+      const note = new Notification({ title: n.title, body: n.body, icon: noticeIcon() });
       note.on("click", () => {
         if (win.isMinimized()) win.restore();
         win.focus();
@@ -475,7 +485,7 @@ function watchBoard(projectRoot) {
       for (const n of watch.tick(await res.json())) {
         fs.appendFileSync(logFile(), `[${new Date().toISOString()}] aviso: ${n.title} — ${n.body}\n`);
         mobile.notify({ ...n, kind: String(n.key).split(":")[1] ?? null, project: projectId(projectRoot), projectName: path.basename(projectRoot) });
-        if (Notification.isSupported()) new Notification({ title: n.title, body: n.body }).show();
+        if (Notification.isSupported()) new Notification({ title: n.title, body: n.body, icon: noticeIcon() }).show();
       }
     } catch {
       /* sin panel o sin red: se intenta en la próxima vuelta */
@@ -856,6 +866,21 @@ ipcMain.handle("studio:piso-operar", async (e, { pc, ruta, cuerpo }) => {
     return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
   }
 });
+// Meet: hablarle a otra PC por la línea directa (la conexión en vivo con el puente, cifrada de punta a punta)
+ipcMain.handle("studio:meet-enviar", async (e, { pc, mensaje }) => {
+  if (!fromPanel(e)) throw new Error("Solo desde el panel del proyecto");
+  // A un celular vinculado: se le deja dicho y lo recoge en su próxima consulta
+  const phone = /^celular:([A-Za-z0-9_-]{4,80})$/.exec(String(pc ?? ""))?.[1];
+  if (phone) {
+    const why = mobile.meetToPhone(phone, mensaje);
+    return why ? { status: 409, body: { error: why } } : { status: 200, body: { ok: true } };
+  }
+  try {
+    return await mobile.floorRequest({ sesion: mobileConfig().sesion, pc: String(pc ?? ""), ruta: "/api/meet", metodo: "POST", cuerpo: mensaje && typeof mensaje === "object" ? mensaje : null, getToken: floorToken, saveToken: saveFloorToken });
+  } catch (err) {
+    return { status: 502, body: { error: err instanceof Error ? err.message : String(err) } };
+  }
+});
 // Avisarles a las otras PCs que cambió algo (sin contenido: el tema)
 ipcMain.on("studio:piso-avisar", (e, { tema }) => {
   if (fromPanel(e)) mobile.announce(String(tema ?? ""));
@@ -911,6 +936,9 @@ if (!app.requestSingleInstanceLock()) {
   });
   // Windows: sin esto los avisos de escritorio no salen con el nombre de la app
   app.setAppUserModelId(APP_ID);
+  // …y abierta desde el código no hay acceso directo que le diga a Windows cómo se llama: los avisos decían
+  // «Electron», con el ícono que le había quedado guardado. Se anota para esta cuenta (`lib/app-identity.cjs`)
+  if (!app.isPackaged) registerIdentity(APP_ID, "opensoma", path.join(__dirname, "resources", "icon.png"));
   app.whenReady().then(() => {
     // macOS y Linux: abierta desde el menú, la app no trae el PATH de la terminal (nvm, ~/.local/bin…). Se suma acá,
     // sin frenar la ventana, y lo heredan el panel, las sesiones y las consultas de herramientas.

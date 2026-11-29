@@ -7,6 +7,7 @@ import { frameworkPackRoot } from "@/lib/fs/team-fs";
 import { TeamSpecError } from "@opensoma/team/spec.mjs";
 import { isAlive } from "@opensoma/run/engine.mjs";
 import {
+  answerProposalQuestions,
   applyProposalAsPack,
   createProposal,
   listProposals,
@@ -37,7 +38,7 @@ function launch(id: string) {
   launchDetached(path.join(proposalDir(getProjectRoot(), id), "cli.log"), ["team", "propose", id]);
 }
 
-export function startProposal(input: { company: string; process: string; context?: string; tool?: string | null; model?: string | null; adjuntos?: string[] }) {
+export function startProposal(input: { company: string; process: string; context?: string; tool?: string | null; model?: string | null; adjuntos?: string[]}) {
   let id: string;
   try {
     id = createProposal(getProjectRoot(), input);
@@ -76,26 +77,37 @@ export function changeProposal(id: string, text: string, adjuntos: string[] = []
   launch(id);
 }
 
+/** La persona contestó las preguntas del arquitecto (o le dijo que siga con lo que suponga): ahora diseña. */
+export function answerProposal(id: string, answers: Record<string, string>) {
+  try {
+    answerProposalQuestions(getProjectRoot(), id, answers);
+  } catch (err) {
+    throw asApi(err);
+  }
+  launch(id);
+}
+
 /** Vuelve a lanzar al arquitecto (se cortó o falló): retoma con lo que haya en la carpeta. */
 export function retryProposal(id: string) {
   const s = readProposal(getProjectRoot(), id);
   if (!s) throw new ApiError(tr("No existe esa propuesta"), 404);
-  if (s.status === "trabajando" && s.pid && isAlive(s.pid)) throw new ApiError(tr("El arquitecto ya está trabajando"), 409);
+  // Ya arrancó (un segundo toque, o la pantalla todavía no se actualizó): no es un error, ya está en eso
+  if (s.status === "trabajando" && s.pid && isAlive(s.pid)) return;
   if (s.status === "instalada") throw new ApiError(tr("Esta propuesta ya se instaló"), 409);
   launch(id);
 }
 
-/** Guarda la propuesta como pack reutilizable en packs/ del proyecto (lo mismo que edita Proyecto → Packs). */
-export async function packProposal(id: string, name: string, version: string) {
+/** Guarda la propuesta como pack reutilizable en packs/ del proyecto (lo mismo que edita Equipos). */
+export async function packProposal(id: string, name: string, version: string, folder?: string) {
   try {
-    return await saveProposalAsPack(getProjectRoot(), id, { name, version, packsRoot: getPacksRoot() });
+    return await saveProposalAsPack(getProjectRoot(), id, { name, version, packsRoot: getPacksRoot(), ...(folder ? { zipDir: folder } : {}) });
   } catch (err) {
     throw asApi(err);
   }
 }
 
 /**
- * Instala la propuesta como un pack del proyecto (se ve y se edita en Proyecto → Packs, y se exporta): se guarda en
+ * Instala la propuesta como un pack del proyecto (se ve y se edita en Equipos, y se exporta): se guarda en
  * packs/<nombre>/ y se importa igual que un pack subido.
  */
 export async function installProposal(id: string, asDefault = false) {

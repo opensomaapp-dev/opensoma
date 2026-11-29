@@ -23,8 +23,8 @@ Una sesión puede **arrancar desde lo que hizo otra**. Sirve para cualquier tipo
 
 ### Cómo se hace
 
-Primero, cada equipo tiene que estar **instalado** en el proyecto. Los que traen tus packs se suman en **Equipos →
-Equipos de tus packs → Instalar**: quedan como uno más, sin cambiar el equipo por
+Primero, cada equipo tiene que estar **instalado** en el proyecto. Los que importás (**Equipos → Importar
+equipo**) quedan instalados solos, como uno más, sin cambiar el equipo por
 defecto.
 
 En **Sesiones → Nueva sesión**:

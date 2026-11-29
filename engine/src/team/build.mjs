@@ -13,7 +13,7 @@ import { bindingFor } from "../lib/pack-merge.mjs";
 import { libraryDir, libraryRel, migrateLegacyLibrary } from "../lib/library.mjs";
 import { listTemplatesIn } from "../lib/templates.mjs";
 import { frameworkFilesOf, installedPacks, migratePackLibraries, packLibraryDir, packLibraryRel } from "../lib/pack-library.mjs";
-import { legacyPanelPacks, migratePanelPacks, packContentDir } from "../lib/pack.mjs";
+import { legacyPanelPacks, migratePanelPacks, packContentDir, panelPacksDir } from "../lib/pack.mjs";
 
 export const TEAM_FILE = "team.yaml";
 /** Archivos de una skill que se copian a Claude Code (texto: guías, plantillas, scripts). */
@@ -129,7 +129,7 @@ export function listTeams(projectRoot) {
     const text = readFileSync(path, "utf8");
     try {
       const t = parseTeamYaml(text);
-      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text) });
+      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), manual: Boolean(manualPath(projectRoot, t)) });
     } catch (err) {
       out.push({ name: fallbackName, isDefault, roles: 0, description: "", error: err.message });
     }
@@ -141,6 +141,30 @@ export function listTeams(projectRoot) {
     for (const n of names.sort((a, b) => a.localeCompare(b, "es"))) add(join(dir, `${n}.yaml`), false, n);
   }
   return out;
+}
+
+/** El manual de uso de un equipo (`MANUAL.md` del pack que lo trajo: lo deja el arquitecto al armarlo). */
+function manualPath(projectRoot, team) {
+  for (const pack of team.packs ?? []) {
+    const p = join(panelPacksDir(projectRoot), pack, "MANUAL.md");
+    if (existsSync(p)) return p;
+  }
+  return null;
+}
+
+/**
+ * El manual de uso de un equipo instalado, o null si no tiene (los armados a mano o importados sin manual).
+ * @returns {string|null}
+ */
+export function teamManual(projectRoot, name) {
+  const file = defaultTeamName(projectRoot) === name ? join(projectRoot, TEAM_FILE) : join(projectRoot, TEAMS_DIR, `${name}.yaml`);
+  if (!existsSync(file)) return null;
+  try {
+    const p = manualPath(projectRoot, parseTeamYaml(readFileSync(file, "utf8")));
+    return p ? readFileSync(p, "utf8") : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

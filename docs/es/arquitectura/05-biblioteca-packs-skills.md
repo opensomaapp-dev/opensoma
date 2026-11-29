@@ -73,6 +73,13 @@ skills del rol (team.yaml)
 
 `area:` (backend, frontend…) evita que un rol reciba skills de packs de otra especialidad.
 
+**En la pantalla no hay agente base ni herencias.** Eso de arriba es lo que entiende el motor (y lo que traen los
+equipos de los packs). Cuando un equipo se abre en **Equipos**, el panel le copia a cada rol las instrucciones de su
+agente base y le marca lo que el pack le asigna, y al guardar lo escribe todo en el rol (`prompt`, `skills`, `rules`,
+`templates`), sin `base:` y con `inherit: false`: cada agente usa exactamente lo que tiene marcado (ver
+[03](03-equipos-y-team-yaml.md)). Por eso una skill nueva de un pack actualizado no le llega sola a un agente ya
+guardado: se la marca la persona.
+
 ## El pack del framework: `engine/pack/`
 
 Lo único que viaja dentro de opensoma: `PACK.json` (perfil `framework`), `.opensoma/` (lo común de la biblioteca) y
@@ -123,10 +130,15 @@ Instalar un pack (`.zip` o `.rar`) — `installPackArchive` ([`engine/src/lib/pa
 7. Suma a `project.yaml` las secciones que el pack pide completar (`addPackProjectSections`) y avisa lo que falta
    (`projectIdentityProblem`).
 
-El panel (Proyecto → Packs) guarda una copia de cada pack importado en **`.opensoma/packs/<nombre>/`** del proyecto
-(`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` lo cambia), con lo demás de opensoma: ahí se ven y se editan skills, reglas,
-agentes y equipos, y se exportan a `.zip` (`zipPackDirectory`, siempre con `.opensoma/` adentro). Código en
-`panel/src/lib/fs/packs-fs.ts` y `app/api/packs/`.
+El panel guarda una copia de cada pack importado en **`.opensoma/packs/<nombre>/`** del proyecto
+(`panelPacksDir`; `SKILLFORGE_PACKS_ROOT` lo cambia), con lo demás de opensoma, para poder exportarlo a `.zip`
+(`zipPackDirectory`, siempre con `.opensoma/` adentro). Código en `panel/src/lib/fs/packs-fs.ts` y `app/api/packs/`.
+
+**Para la persona no hay «packs»:** no tienen pantalla propia. Se importa un **equipo** (**Equipos → Importar
+equipo**: por dentro es `importPack`, y los equipos que trae se instalan solos) y lo que sabe —skills, reglas y
+plantillas— se ve y se edita en los bloques de **Equipos** (`TeamKnowledge`, `/api/team/library`). Al cambiar ahí una
+skill o una regla que vino de un pack, `saveLibraryItem` también actualiza esta copia, así lo que se exporta está al
+día. Las nuevas se crean en lo común de la biblioteca (`.opensoma/library/skills|rules`).
 
 > **Proyectos de antes:** esa copia iba en `packs/` en la raíz del proyecto. `migratePanelPacks` la muda sola a
 > `.opensoma/packs/` (y le pone el contenido en `.opensoma/`): la llaman la preparación del proyecto, la instalación de

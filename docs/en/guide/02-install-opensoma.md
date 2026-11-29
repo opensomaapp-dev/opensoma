@@ -24,17 +24,16 @@ Only if you are going to work on opensoma itself: [build and run](../development
 
 Teams come in **packs** (a `.zip` with agents, skills, rules, templates and ready-made teams), for example
 `java-v8.4.zip` for the backend team (document 5). In each project: opensoma → **Abrir carpeta…** (Open folder…) → the
-folder (the first time it offers to prepare it) → **Proyecto → Importar pack** (Project → Import pack). The pack's
-team is installed and compiled; the variants are added from **Equipos → Equipos de tus packs** (Teams → Teams from
-your packs).
+folder (the first time it offers to prepare it) → **Equipos → Importar equipo** (Teams → Import team). The teams the file brings end up installed and compiled (you
+see them in **Equipos instalados**, Installed teams); if the project had none, the first one becomes the default.
 
 ## 2.4 Updating later
 
 - **opensoma:** install the new `.exe` on top. Your projects and your settings (`C:\Users\<you>\.opensoma`) are not
   touched.
-- **A new pack** (e.g. `java-v8.5.zip`): import it again in the project (**Proyecto → Importar pack**). If the
-  project already had a team, it is not replaced: to take the pack's one, **Equipos → Equipos de tus packs →
-  Instalar** (Install) and choose it as the default.
+- **A new pack** (e.g. `java-v8.5.zip`): import it again in the project (**Equipos → Importar equipo**). The team
+  you already had is not replaced: the file's one stays in **Equipos instalados**; to work with it, click **Usar por
+  defecto** (Use as default) on its card (or choose it when you create the session).
 
 ---
 

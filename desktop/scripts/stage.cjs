@@ -152,7 +152,9 @@ async function smoke(panelOut) {
     const pages = [...new Set(routes.filter((r) => !r.startsWith("/api/") && !r.includes("[") && !r.startsWith("/_")))];
     for (const route of [...pages, "/api/monaco/loader.js", "/api/pdf-worker", "/api/tools", "/api/shared-board"]) {
       const status = await get(port, route, token).catch((err) => err.message);
-      if (typeof status !== "number" || status >= 500) bad.push(`${route} → ${status}`);
+      // (una pantalla que el armado dice tener y contesta «no encontrada» también es un armado roto: pasó en Linux con
+      // la de editar el equipo, y la prueba lo dejaba pasar porque solo miraba los errores 500)
+      if (typeof status !== "number" || status >= 500 || (status === 404 && pages.includes(route))) bad.push(`${route} → ${status}`);
     }
     console.log(`Prueba del panel armado: ${pages.length} pantallas${bad.length ? `, ${bad.length} con error` : ", todas responden"}`);
     // Y cada paquete que el panel carga por fuera de su código (los que Next no empaqueta, con sus complementos
@@ -199,7 +201,30 @@ function dropOldInstallers() {
   for (const name of names) if (mine.test(name)) fs.rmSync(path.join(dist, name), { force: true });
 }
 
+/**
+ * ¿Están todos los archivos del motor y del panel? Se le pregunta a git cuáles que están en el repositorio faltan en
+ * la carpeta. Pasó en Linux: la copia del código a WSL se hacía con `rsync --exclude build`, que no saca solo la
+ * carpeta del armado sino **cualquier** carpeta llamada `build`, y se llevaba la pantalla de armar y editar un equipo
+ * (`panel/src/app/(app)/teams/build`). El instalador salía igual, y esa pantalla daba «no encontrada». Sin git (o
+ * fuera de un repositorio) no se puede saber: sigue.
+ * @returns {string[]}  los que faltan
+ */
+function missingSources() {
+  const r = spawnSync("git", ["ls-files", "--deleted", "--", "engine", "panel"], { cwd: ROOT, encoding: "utf8", windowsHide: true });
+  if (r.status !== 0) return [];
+  return String(r.stdout).split("\n").map((l) => l.trim()).filter(Boolean);
+}
+
 async function main() {
+  const missing = missingSources();
+  if (missing.length) {
+    throw new Error(
+      `A esta copia del código le ${missing.length === 1 ? "falta un archivo que está" : `faltan ${missing.length} archivos que están`} en git:\n` +
+        missing.slice(0, 15).map((f) => `  ${f}`).join("\n") +
+        (missing.length > 15 ? `\n  … y ${missing.length - 15} más` : "") +
+        "\nSi la copiaste (por ejemplo a WSL), volvé a copiarla con el comando de docs/es/escritorio/instalador-linux.md. Si borraste algo a propósito, hacé el commit.",
+    );
+  }
   dropOldInstallers();
   if (process.env.OPENSOMA_SIN_COMPILAR !== "1") buildPanel();
   if (!fs.existsSync(path.join(STANDALONE, "server.js"))) throw new Error(`Falta el panel compilado en panel/${DIST}/standalone: sacá OPENSOMA_SIN_COMPILAR`);

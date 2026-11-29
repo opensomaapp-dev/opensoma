@@ -9,6 +9,7 @@ import {
   diffAgainst,
   ensureWorktree,
   freshRemoteBase,
+  fetchCommit,
   git,
   headSha,
   mergeBranch,
@@ -84,6 +85,11 @@ function gitWorkspace(projectRoot) {
     /** Lo último de la rama principal del repositorio remoto (null si no hay remoto). */
     freshBase: () => freshRemoteBase(projectRoot),
     /**
+     * Baja del remoto lo que haga falta para tener un commit (la rama que prestó otra oficina): true si quedó. Sin
+     * terminal y con tope de tiempo, como `freshBase`.
+     */
+    fetchCommit: (sha) => fetchCommit(projectRoot, sha),
+    /**
      * La rama de la corrida, partiendo de otra referencia (lo último del remoto). Lo que haya sin guardar en la carpeta
      * viaja con el cambio de rama; si choca con lo que trae esa referencia, git no cambia nada y avisa.
      * Sin seguimiento: que un `git push` de la sesión no apunte a la rama principal.
@@ -122,6 +128,8 @@ function gitWorkspace(projectRoot) {
     onlyCombined: (dir, files) => onlyCombined(dir, files),
     // Ramas de GitHub que una tarea pide integrar (ej. la de un PR): sin red o sin remoto sigue con las locales
     fetch: (dir) => void git(dir, ["fetch", "--quiet", "--all", "--prune"], { allowFail: true }),
+    // ¿Lo de `ref` ya está en la rama de esta carpeta?
+    contains: (dir, ref) => git(dir, ["merge-base", "--is-ancestor", ref, "HEAD"], { allowFail: true }).ok,
     // Archivos que cambiaron desde un commit, guardados o no (rutas desde la raíz del repositorio)
     changedSince: (dir, ref) => {
       if (!ref) return [];
@@ -232,6 +240,7 @@ function folderWorkspace(projectRoot) {
     currentRef: () => null,
     startBranch: () => {},
     freshBase: () => null,
+    fetchCommit: () => false,
     startBranchFrom: () => {},
     ensureOn: () => {},
     head: () => versions.head(projectRoot) ?? versions.save(projectRoot, "inicio").id,
@@ -252,6 +261,7 @@ function folderWorkspace(projectRoot) {
     mergeForResolution: noCopies,
     onlyCombined: () => false,
     fetch: () => {},
+    contains: () => true,
     changedSince: () => [],
     // Sin git: lo que cambia la verificación queda en la próxima versión que guarda opensoma
     dirty: () => [],

@@ -392,25 +392,20 @@ It is in `desktop/lib/mobile.cjs` → `allowed()`.
 | GET | `/api/teams` | Installed teams, to choose which one to work with in a new order (installing or removing teams, only from the PC) |
 | GET | `/api/shared-board` | The project's board and its costs (view only) |
 | GET | `/api/tools`, `/api/tools/flows` | Each agent's integrations and whether they are connected (without keys) |
-| GET | `/api/attachments/<id>?ancho=N` | A chat attachment, shrunk (without `ancho` it is not allowed) |
 | GET | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>`, `/api/runs/<id>/cards` | Chat with an agent of the session (Office) and the agents' cards |
 | GET | `/api/architect`, `/api/architect/<id>` | The architect's proposals |
 | GET | `/api/questions` | Pending questions |
-| GET | `/api/agent-chats`, `/api/agent-chats/<id>` | Chats with the PC's tools |
 | GET | `/api/mobile/projects` | opensoma's recent projects and the projects folder (opensoma answers it) |
 | GET | `/api/mobile/summary` | AI usage (30 days, per day and tool), sessions and tasks of all the recent projects: the same summary as opensoma's home dashboard (opensoma answers it, with `engine/src/run/projects-overview.mjs`) |
 | GET | `/api/observability?pagina=N` | AI usage of the project or of a session (`&sesiones=<id>`), with date filters. Only with `pagina`: the list of calls comes 25 at a time (without it they would all come and not fit in a bridge message) |
 | POST | `/api/runs` | New order, with `team`, `from` (session it starts from) and `spec`. A file specification can only be from **inside the project** (relative paths, without `..`): that way nobody with the linked phone reads other files on the PC |
 | POST | `/api/runs/<id>` with `action`: `approve`, `reject`, `resume`, `stop`, `guide`, `skip`, `role` | Approve, ask for changes, resume, stop, give a hint, skip a task, change a role's tool for that session |
 | POST | `/api/runs/<id>/chat`, `/api/runs/<id>/chat/<chat>` with `action`: `send`, `retry` | Start the chat with an agent of the session, write to it or retry |
-| POST | `/api/attachments` | Upload a chat attachment, in parts |
 | POST | `/api/architect` | New proposal |
-| POST | `/api/architect/<id>` with `action`: `changes`, `retry`, `install` | Ask for changes, retry, install |
+| POST | `/api/architect/<id>` with `action`: `changes`, `answers`, `retry`, `install` | Ask for changes, answer what the architect asks before building the team, retry, install |
 | POST | `/api/questions` | Answer a question |
 | POST | `/api/mobile/projects` | New project: only the name (opensoma answers it) |
-| POST | `/api/agent-chats`, `/api/agent-chats/<id>` | Start a chat with a tool and write to it |
 | DELETE | `/api/runs/<id>` | Delete a session (never with `?rama=`: the git branch is only deleted from the PC) |
-| DELETE | `/api/agent-chats/<id>` | Delete a chat with a tool |
 
 Any of these routes can carry `?proyecto=<id>` for another recent project (section 3.5 bis).
 
@@ -709,7 +704,6 @@ opensoma/
 │       │                               extra.puente (the default bridge)
 │       ├── eas.json                    profiles to build the APK (preview) and the store version
 │       ├── README.md                   how to test and install it
-│       ├── scripts/                    copy-office.mjs (copies the Office); the icons are written by assets/brand/generate.mjs
 │       └── src/
 │           ├── app/                    screens (each file is an Expo Router route)
 │           │   ├── _layout.tsx         root: session, notices from all the PCs (tapping one switches to that PC),
@@ -718,18 +712,17 @@ opensoma/
 │           │   ├── (tabs)/_layout.tsx  tabs: Home, Chat, New (center button), Questions (with a count), More
 │           │   ├── (tabs)/index.tsx    dashboard of all the projects (like opensoma's home) and the PC
 │           │   ├── (tabs)/new.tsx      new order: specification, team and which session it starts from
-│           │   ├── (tabs)/chat.tsx     chat with a tool or a role
 │           │   ├── (tabs)/questions.tsx pending questions from all the sessions
 │           │   ├── (tabs)/more.tsx     team, tools, notices, switch PC or link another, unlink
 │           │   ├── sessions.tsx        a project's sessions
 │           │   ├── run/[id].tsx        a live session: approve, questions, tasks, activity, report
 │           │   ├── run/agent.tsx       what one of the session's agents did
-│           │   ├── office.tsx          the Office (the same game as opensoma's, in src/office/)
+│           │   ├── meet/               Meet: your PCs (index.tsx) and the call with one PC's You ([office].tsx)
 │           │   ├── floors.tsx          the floors: the other PCs of the account and of the organization
 │           │   ├── consumption/index.tsx   AI usage of the project or of a session
 │           │   ├── tools.tsx, integrations.tsx, task/[task].tsx, chat/
 │           │   ├── architect/index.tsx proposals and new proposal
-│           │   └── architect/[id].tsx  a proposal: team, ask for changes, install
+│           │   └── architect/[id].tsx  a proposal: answer its questions, team, ask for changes, install
 │           ├── components/
 │           │   ├── ui.tsx              visual components (cards, buttons, fields, states)
 │           │   ├── tab-bar.tsx         floating tab bar
@@ -742,7 +735,6 @@ opensoma/
 │           │   ├── events.ts           a session's activity in simple words
 │           │   ├── attachments.tsx, voice.tsx    attachments and dictation for the chats
 │           │   └── proposal-status.ts  states of an architect proposal
-│           ├── office/                 the Office: the game copied from the panel (game/) and its windows
 │           ├── constants/              theme.ts (colors), tool-catalog.ts, tool-icons.ts, integration-icons.ts
 │           └── lib/
 │               ├── account.ts          account: ask for a code, sign in, list PCs, link, sign out
@@ -750,6 +742,7 @@ opensoma/
 │               ├── api.ts              requests to the panel through the bridge
 │               ├── e2e.ts              end-to-end encryption (same format as desktop/lib/e2e.cjs)
 │               ├── attachments.ts, floors.ts  chat attachments; the floors (other PCs)
+│               ├── meet.ts, use-floors.ts  the Meet line from the phone; the project on every PC (Pisos and Meet)
 │               ├── session.tsx         the linked PCs, which one is watched and the project chosen in each
 │               ├── push.ts             register the push notices and send the token to each PC's bridge
 │               ├── expo-go.ts          detects Expo Go (notifications are not loaded there)

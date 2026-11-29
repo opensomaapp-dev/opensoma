@@ -39,6 +39,16 @@
  * y cuando ese frente se termina **se responde solo** con lo que entregó. Quien pidió recibe la respuesta en la
  * consulta que lo frenaba y su sesión sigue (`board/requests.mjs`). Todo deja su evento en el registro.
  *
+ * **Backlog y sprints.** Para la persona, este tablero es el **backlog** del proyecto y cada tarea un **ítem** (en el
+ * código siguen siendo tareas y frentes). Los sprints **salen de las dependencias**: el sprint en curso es todo lo que
+ * hoy se puede hacer, y crece a medida que se entregan ítems: lo que esperaba a un ítem se destraba **cuando ese ítem
+ * se termina** (no hace falta cerrar el sprint), y su sesión parte de lo del último sprint más las ramas de aquellos de
+ * los que depende (`itemBase` en `run/project-task.mjs`). **Cerrar el sprint** (`closeSprint`) junta todo lo
+ * terminado en una rama y abre **un solo pull request** para la persona (`board/sprint.mjs`); `sprint` en la tarea dice
+ * en qué sprint se cerró, y el sprint guarda su rama y su PR (`branch`, `pr`). Lo que no se terminó pasa al sprint
+ * que sigue. Cada cierre deja su **retro** (`board/retro.mjs`): los hechos del sprint y las acciones que una persona
+ * acepta o descarta. Un tablero de antes de los sprints sigue andando: lo que ya estaba terminado cuenta como cerrado.
+ *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { randomBytes } from "node:crypto";
@@ -47,11 +57,25 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { remoteOf } from "../run/relay.mjs";
 import { boardInsight } from "./insight.mjs";
+import { buildRetro } from "./retro.mjs";
 import { OfflineError, sharedRef } from "./shared-ref.mjs";
 
 export { OfflineError };
 
 export const BOARD_REF = "refs/opensoma/tablero";
+/** Cada cuánto avisa que sigue una PC que ayuda, y desde cuándo sin aviso la dueña puede recuperar la tarea. */
+export const HELP_ALIVE_MS = 5 * 60_000;
+export const HELP_STALE_MS = 20 * 60_000;
+/** La última señal de quien ayuda (al tomarla o su último aviso). */
+export function helpSeen(h) {
+  const t = Date.parse(h?.helper?.seen ?? h?.helper?.at ?? "");
+  return Number.isFinite(t) ? t : null;
+}
+/** ¿La PC que ayuda dejó de dar señales? */
+export function helpStale(h, at = Date.now()) {
+  const seen = helpSeen(h);
+  return h?.status === "doing" && (seen === null || at - seen >= HELP_STALE_MS);
+}
 const FILE = "tablero.json";
 const STATUSES = ["todo", "doing", "done"];
 const TASK_ID = /^P-\d{1,6}$/;
@@ -62,7 +86,11 @@ const MAX_NOTES = 20;
 const MAX_OFFICES = 100;
 /** Cuántos eventos guarda el registro (los más nuevos): viaja entero en cada cambio, no puede crecer sin fin */
 const MAX_LOG = 200;
-const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled"];
+const LOG_KINDS = ["created", "planned", "claimed", "released", "moved", "finished", "reopened", "removed", "stalled", "resumed", "waiting", "answered", "deadline", "integrated", "requested", "request_waiting", "request_answered", "request_cancelled", "sprint_closed", "help_lent", "help_taken", "help_done", "help_failed"];
+/** Cuántos sprints cerrados se guardan (los más nuevos), y cuántas acciones tiene como mucho una retro */
+const MAX_SPRINTS = 100;
+const MAX_ACTIONS = 40;
+const ACTION_STATUSES = ["open", "accepted", "discarded"];
 /** Los pedidos entre oficinas: su número, sus estados y cuántos se guardan (los resueltos más viejos se van primero) */
 const REQUEST_ID = /^R-\d{1,6}$/;
 const REQUEST_STATUSES = ["open", "waiting", "answered"];
@@ -115,14 +143,32 @@ export function contractFiles(deliverables) {
  * El **programa** del proyecto: para cada tarea, a cuáles espera (dependencias sin terminar), a cuáles bloquea (las que
  * dependen de ella y no terminaron), su lugar en el **orden de integración** (primero lo que no depende de nada) y sus
  * **contratos**: los archivos que entrega y los que tiene que respetar (los de los frentes de los que depende).
+ * Y su **sprint**: el número en que se cerró o, si todavía no, en cuál le toca (el que está en curso si ya se puede
+ * hacer, aunque aquello de lo que depende esté terminado y sin cerrar; uno más por cada ítem sin terminar del que
+ * depende, en cadena).
  * No toca el tablero: se calcula al leerlo.
  * @param {object[]} tasks
- * @returns {object[]}  las mismas tareas con `waitingFor: string[]`, `blocks: string[]`, `order: number` (1 = primero),
- *   `contracts: string[]` y `expects: { from: string, file: string }[]`
+ * @param {number|null} [current]  el sprint en curso (si no se pasa, sale de las tareas: el último cerrado + 1)
+ * @returns {object[]}  las mismas tareas con `waitingFor: string[]` (de las que depende y no terminaron),
+ *   `waitingClose: string[]` (terminaron y todavía no se cerró su sprint: la sesión parte de sus ramas),
+ *   `closed: boolean`, `sprint: number`,
+ *   `blocks: string[]`, `order: number` (1 = primero), `contracts: string[]` y `expects: { from: string, file: string }[]`
  */
-export function withProgram(tasks) {
+export function withProgram(tasks, current = null) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const deps = (t) => (t.dependsOn ?? []).filter((d) => byId.has(d));
+  const cur = current ?? Math.max(0, ...tasks.map((t) => (isClosed(t) ? t.sprint : 0))) + 1;
+  // A cuántas entregas está de poder hacerse: 0 si no espera a nada sin terminar (con un ciclo no se cuelga: corta ahí)
+  const wave = new Map();
+  const waveOf = (t, path = new Set()) => {
+    if (wave.has(t.id)) return wave.get(t.id);
+    if (path.has(t.id)) return 0;
+    path.add(t.id);
+    const w = deps(t).map((d) => byId.get(d)).filter((d) => d.status !== "done").reduce((m, d) => Math.max(m, waveOf(d, path) + 1), 0);
+    path.delete(t.id);
+    wave.set(t.id, w);
+    return w;
+  };
   // Orden: una tarea va después de todo aquello de lo que depende (si hubiera un ciclo, no se cuelga: corta ahí)
   const level = new Map();
   const levelOf = (t, path = new Set()) => {
@@ -139,11 +185,40 @@ export function withProgram(tasks) {
   return tasks.map((t) => ({
     ...t,
     waitingFor: deps(t).filter((d) => byId.get(d).status !== "done"),
+    waitingClose: deps(t).filter((d) => byId.get(d).status === "done" && !isClosed(byId.get(d))),
+    closed: isClosed(t),
+    sprint: isClosed(t) ? t.sprint : cur + waveOf(t),
     blocks: t.status === "done" ? [] : tasks.filter((o) => o.status !== "done" && (o.dependsOn ?? []).includes(t.id)).map((o) => o.id),
     order: order.get(t.id),
     contracts: contractFiles(t.deliverables),
     expects: deps(t).flatMap((d) => contractFiles(byId.get(d).deliverables).map((file) => ({ from: d, file }))),
   }));
+}
+
+/** ¿Ya entró en un cierre de sprint? (terminada y con su número de sprint) */
+function isClosed(t) {
+  return t?.status === "done" && Number.isInteger(t.sprint);
+}
+
+/** El sprint en curso: el que sigue al último cerrado. */
+export function currentSprint(doc) {
+  return Math.max(0, ...(doc?.sprints ?? []).map((s) => s.n), ...(doc?.tasks ?? []).map((t) => (isClosed(t) ? t.sprint : 0))) + 1;
+}
+
+/**
+ * Los sprints del proyecto, para mostrar: el que está en curso (con su objetivo y cuánto hay terminado para cerrar),
+ * los objetivos de los que vienen y los que ya cerraron, con su retro.
+ * @returns {{ current: number, goal: string|null, goals: Record<string, string>, closable: number, history: object[] }}
+ */
+export function sprintView(doc) {
+  const current = currentSprint(doc);
+  return {
+    current,
+    goal: doc?.goals?.[current] ?? null,
+    goals: doc?.goals ?? {},
+    closable: (doc?.tasks ?? []).filter((t) => t.status === "done" && !isClosed(t)).length,
+    history: doc?.sprints ?? [],
+  };
 }
 
 /** Las dependencias que se le quieren poner a una tarea: tienen que existir y no cerrar un círculo. */
@@ -165,7 +240,7 @@ function checkedDeps(doc, id, wanted) {
 /** Un error del trabajo (la tarea ya está tomada, no existe): no se reintenta, se le muestra a la persona. */
 export class BoardError extends Error {}
 
-const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0 });
+const empty = () => ({ version: 1, seq: 0, tasks: [], offices: {}, log: [], deadline: null, requests: [], reqSeq: 0, sprints: [], goals: {}, loose: cleanLoose(null), helps: [], helpSeq: 0, helpers: {} });
 
 /** Una duración acumulada en milisegundos: un entero de cero para arriba. */
 const duration = (v) => {
@@ -176,8 +251,89 @@ const count = (v) => Math.min(duration(v), 100_000);
 /** Los tiempos de un frente: cuándo se tomó por primera vez, cuánto trabajó y cuánto estuvo frenado. */
 const cleanTimes = (t) =>
   t && typeof t === "object"
-    ? { startedAt: text(t.startedAt, 40), releasedAt: text(t.releasedAt, 40), workedMs: duration(t.workedMs), stalledMs: duration(t.stalledMs), waitingMs: duration(t.waitingMs), stalls: count(t.stalls), reopened: count(t.reopened) }
+    ? { startedAt: text(t.startedAt, 40), releasedAt: text(t.releasedAt, 40), workedMs: duration(t.workedMs), stalledMs: duration(t.stalledMs), waitingMs: duration(t.waitingMs), stalls: count(t.stalls), reopened: count(t.reopened), ...(t.stallTools && typeof t.stallTools === "object" ? { stallTools: cleanCounts(t.stallTools) } : {}) }
     : null;
+/** Cuántas veces pasó algo con cada herramienta: `{ herramienta: veces }`, saneado. */
+function cleanCounts(v) {
+  const out = {};
+  for (const [tool, n] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 12)) {
+    const name = text(tool, 60);
+    if (name && count(n)) out[name] = count(n);
+  }
+  return out;
+}
+/** Un número de sprint: un entero de 0 (lo de antes de los sprints) para arriba, o null. */
+const sprintNumber = (v) => (Number.isInteger(v) && v >= 0 && v <= 100_000 ? v : null);
+/** Datos que escribió otra PC (los hechos de una retro), saneados: solo texto corto, números y listas con tope. */
+function cleanJson(v, depth = 0) {
+  if (typeof v === "string") return v.slice(0, 300);
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  if (typeof v === "boolean" || v === null) return v;
+  if (depth >= 5 || typeof v !== "object") return null;
+  if (Array.isArray(v)) return v.slice(0, 40).map((x) => cleanJson(x, depth + 1));
+  return Object.fromEntries(Object.entries(v).slice(0, 40).map(([k, x]) => [String(k).slice(0, 60), cleanJson(x, depth + 1)]));
+}
+/** Una acción de una retro: qué cambiar, de dónde salió (opensoma o el equipo) y qué decidió la persona. */
+function cleanAction(a) {
+  const body = text(a?.text, 600);
+  const id = text(a?.id, 120);
+  if (!a || typeof a !== "object" || !body || !id) return null;
+  return {
+    id,
+    kind: text(a.kind, 40) ?? "otro",
+    source: a.source === "equipo" ? "equipo" : "auto",
+    params: a.params && typeof a.params === "object" ? cleanJson(a.params, 3) : {},
+    text: body,
+    status: ACTION_STATUSES.includes(a.status) ? a.status : "open",
+    ...(a.by ? { by: person(a.by), at: text(a.at, 40) } : {}),
+  };
+}
+const cleanRetro = (r) =>
+  r && typeof r === "object" && r.facts && typeof r.facts === "object"
+    ? { at: text(r.at, 40), facts: cleanJson(r.facts), actions: (Array.isArray(r.actions) ? r.actions : []).map(cleanAction).filter(Boolean).slice(0, MAX_ACTIONS) }
+    : null;
+/** Números de ítems del tablero, sin repetir. */
+const cleanIds = (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((id) => TASK_ID.test(id)))].slice(0, 500);
+/** Los sprints cerrados, saneados y en orden. */
+const SPRINT_BRANCH = /^[\w./-]{1,120}$/;
+/** El pull request de un sprint: `{ url, number }` (solo de GitHub y parecidos: un link https). */
+function cleanPr(v) {
+  const url = typeof v?.url === "string" && /^https:\/\/[^\s]{1,300}$/.test(v.url) ? v.url : null;
+  if (!url) return null;
+  const number = Number.isInteger(v.number) && v.number > 0 ? v.number : null;
+  return { url, number };
+}
+function cleanSprints(v) {
+  const out = [];
+  for (const s of Array.isArray(v) ? v : []) {
+    const n = sprintNumber(s?.n);
+    if (!n || out.some((x) => x.n === n)) continue;
+    out.push({
+      n,
+      goal: text(s.goal, 300),
+      closedAt: text(s.closedAt, 40),
+      closedBy: person(s.closedBy),
+      items: cleanIds(s.items),
+      carried: cleanIds(s.carried),
+      opened: cleanIds(s.opened),
+      run: RUN_ID.test(String(s.run ?? "")) ? String(s.run) : null,
+      // La rama con todo lo del sprint (la del pull request) y el pull request que se abrió
+      branch: typeof s.branch === "string" && SPRINT_BRANCH.test(s.branch) ? s.branch : null,
+      pr: cleanPr(s.pr),
+      retro: cleanRetro(s.retro),
+    });
+  }
+  return out.sort((a, b) => a.n - b.n).slice(-MAX_SPRINTS);
+}
+/** El objetivo de cada sprint: `{ número: texto }`. */
+function cleanGoals(v) {
+  const out = {};
+  for (const [n, g] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, 200)) {
+    const goal = text(g, 300);
+    if (sprintNumber(Number(n)) && goal) out[String(Number(n))] = goal;
+  }
+  return out;
+}
 /** Rutas de archivos del proyecto, saneadas: con barras hacia adelante, sin salir de la carpeta y sin repetir. */
 function cleanPaths(v, max) {
   const out = [];
@@ -255,13 +411,50 @@ function cleanTools(v) {
  * Lo gastado en un frente: el total y lo que puso cada sesión, con su PC y sus herramientas. Va por sesión para que
  * una que informa dos veces no sume doble, y para poder sumarlo después por oficina y por herramienta.
  */
-function cleanSpent(s) {
+function cleanSpent(s, max = 50) {
   const runs = {};
-  for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, 50)) {
+  for (const [id, r] of Object.entries(s?.runs && typeof s.runs === "object" ? s.runs : {}).slice(0, max)) {
     const n = Number(r?.usd);
     if (RUN_ID.test(id) && Number.isFinite(n) && n >= 0) runs[id] = { usd: usd4(n), floor: text(r.floor, 80), tools: cleanTools(r.tools), tokens: tokenCount(r.tokens), toolTokens: cleanToolTokens(r.toolTokens), loops: count(r.loops), redoTokens: tokenCount(r.redoTokens), roles: cleanRoles(r.roles) };
   }
   return { usd: usd4(Object.values(runs).reduce((a, r) => a + r.usd, 0)), tokens: Object.values(runs).reduce((a, r) => a + r.tokens, 0), runs };
+}
+
+const MAX_LOOSE = 200;
+/**
+ * Lo que gastaron las sesiones del proyecto **que no salieron de un ítem** (la planificación que arma el backlog, una
+ * sesión suelta): también es consumo del proyecto, y sin esto la pantalla de costos quedaba en cero aunque se hubiera
+ * gastado. Va por sesión, como lo de los ítems (una que informa dos veces no suma doble). Si son demasiadas, las más
+ * viejas se juntan en `rest` (el total por PC y por herramienta), así el total no baja.
+ */
+export function cleanLoose(v) {
+  const spent = cleanSpent({ runs: v?.runs }, MAX_LOOSE * 2);
+  const rest = { usd: 0, tokens: 0, floors: {}, tools: {} };
+  const add = (map, key, usd, tokens) => {
+    const k = text(key, 80) ?? "—";
+    const was = map[k] ?? { usd: 0, tokens: 0 };
+    map[k] = { usd: usd4(was.usd + usd), tokens: was.tokens + tokens };
+  };
+  const old = v?.rest && typeof v.rest === "object" ? v.rest : {};
+  for (const [k, r] of Object.entries(old.floors && typeof old.floors === "object" ? old.floors : {}).slice(0, MAX_OFFICES)) add(rest.floors, k, money(r?.usd) ?? 0, tokenCount(r?.tokens));
+  for (const [k, r] of Object.entries(old.tools && typeof old.tools === "object" ? old.tools : {}).slice(0, 24)) add(rest.tools, k, money(r?.usd) ?? 0, tokenCount(r?.tokens));
+  // Las sesiones van por id, que empieza con la fecha: las más viejas primero
+  const ids = Object.keys(spent.runs).sort();
+  for (const id of ids.slice(0, Math.max(0, ids.length - MAX_LOOSE))) {
+    const r = spent.runs[id];
+    add(rest.floors, r.floor, r.usd, r.tokens);
+    for (const tool of new Set([...Object.keys(r.tools), ...Object.keys(r.toolTokens)])) add(rest.tools, tool, r.tools[tool] ?? 0, r.toolTokens[tool] ?? 0);
+    delete spent.runs[id];
+  }
+  rest.usd = usd4(Object.values(rest.floors).reduce((a, r) => a + r.usd, 0));
+  rest.tokens = Object.values(rest.floors).reduce((a, r) => a + r.tokens, 0);
+  const runs = Object.values(spent.runs);
+  return {
+    usd: usd4(rest.usd + runs.reduce((a, r) => a + r.usd, 0)),
+    tokens: rest.tokens + runs.reduce((a, r) => a + r.tokens, 0),
+    runs: spent.runs,
+    rest,
+  };
 }
 
 /** El tablero a partir de su archivo, validado (lo escribe otra PC: no se confía en su forma). */
@@ -273,6 +466,8 @@ function parse(raw) {
     doc = null;
   }
   if (!doc || typeof doc !== "object") return empty();
+  // Un tablero de antes de los sprints: lo que ya estaba terminado cuenta como cerrado (si no, frenaría a lo que sigue)
+  const legacy = !Array.isArray(doc.sprints);
   const tasks = (Array.isArray(doc.tasks) ? doc.tasks : [])
     .filter((t) => t && TASK_ID.test(String(t.id)) && typeof t.title === "string")
     .slice(0, MAX_TASKS)
@@ -303,6 +498,8 @@ function parse(raw) {
       // Qué archivos tocó su sesión, y cuándo entró en una integración
       work: cleanWork(t.work),
       integratedAt: text(t.integratedAt, 40),
+      // En qué sprint se cerró (null: todavía no)
+      sprint: t.status === "done" ? (sprintNumber(t.sprint) ?? (legacy ? 0 : null)) : null,
       updatedAt: text(t.updatedAt, 40),
     }));
   const seq = Math.max(Number(doc.seq) || 0, ...tasks.map((t) => Number(t.id.slice(2))), 0);
@@ -313,7 +510,66 @@ function parse(raw) {
   }
   const requests = cleanRequests(doc.requests);
   const reqSeq = Math.max(Number(doc.reqSeq) || 0, ...requests.map((r) => Number(r.id.slice(2))), 0);
-  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq };
+  return { version: 1, seq, tasks, offices, log: cleanLog(doc.log), deadline: cleanDate(doc.deadline), requests, reqSeq, sprints: cleanSprints(doc.sprints), goals: cleanGoals(doc.goals), loose: cleanLoose(doc.loose), ...helpsOf(doc) };
+}
+
+/**
+ * **La ayuda entre oficinas** (*swarming*): una sesión que trabaja un ítem le **presta** a una oficina libre una de
+ * sus tareas internas (una que todavía no empezó y no espera a otra). La otra PC la hace en su rama, partiendo de la
+ * rama del ítem, y la sube; la sesión dueña la junta y la pasa por su revisión. Estados: `open` (prestada, nadie la
+ * tomó), `doing` (la tomó otra PC), `done` (la terminó y subió su rama), `failed` (no pudo: la hace la dueña),
+ * `merged` (la dueña ya la juntó), `cancelled` (la dueña la recuperó antes de que la tomaran).
+ */
+const HELP_ID = /^A-\d{1,6}$/;
+const HELP_STATUSES = ["open", "doing", "done", "failed", "merged", "cancelled"];
+const MAX_HELPS = 300;
+const BRANCH = /^[\w./-]{1,200}$/;
+const SHA = /^[0-9a-f]{7,64}$/;
+function cleanHelps(v) {
+  const out = [];
+  for (const h of Array.isArray(v) ? v : []) {
+    if (!h || typeof h !== "object" || !HELP_ID.test(String(h.id)) || !TASK_ID.test(String(h.item)) || !text(h.task, 40)) continue;
+    const branch = (b) => (BRANCH.test(String(b ?? "")) && !String(b).includes("..") ? String(b) : null);
+    const sha = (s) => (SHA.test(String(s ?? "")) ? String(s) : null);
+    out.push({
+      id: String(h.id),
+      // El ítem del backlog y la tarea interna de su sesión que se presta
+      item: String(h.item),
+      task: text(h.task, 40),
+      title: text(h.title, 200) ?? text(h.task, 40),
+      text: text(h.text, 8000),
+      // Qué rol del equipo dueño la hace, ese equipo y sus packs (la otra PC busca o instala uno con ese rol)
+      role: text(h.role, 60),
+      team: text(h.team, 80),
+      packs: (Array.isArray(h.packs) ? h.packs : []).map((p) => text(p, 64)).filter(Boolean).slice(0, 12),
+      // De dónde parte: la rama de la sesión dueña en el remoto, en ese commit
+      base: branch(h.base),
+      sha: sha(h.sha),
+      owner: { ...person(h.owner), run: RUN_ID.test(String(h.owner?.run ?? "")) ? String(h.owner.run) : null },
+      helper: h.helper && typeof h.helper === "object" ? { ...person(h.helper), run: RUN_ID.test(String(h.helper.run ?? "")) ? String(h.helper.run) : null, at: text(h.helper.at, 40), ...(text(h.helper.seen, 40) ? { seen: text(h.helper.seen, 40) } : {}) } : null,
+      status: HELP_STATUSES.includes(h.status) ? h.status : "open",
+      // Lo que entregó: su rama en el remoto y su commit; o por qué no pudo
+      result: h.result && typeof h.result === "object" ? { branch: branch(h.result.branch), sha: sha(h.result.sha), note: text(h.result.note, 2000) } : null,
+      createdAt: text(h.createdAt, 40),
+      updatedAt: text(h.updatedAt, 40),
+    });
+  }
+  // Si son demasiadas, se van primero las ya resueltas más viejas
+  const settled = (h) => ["merged", "cancelled", "failed"].includes(h.status);
+  while (out.length > MAX_HELPS) {
+    const i = out.findIndex(settled);
+    out.splice(i === -1 ? 0 : i, 1);
+  }
+  return out;
+}
+/** Las oficinas que se ofrecen para ayudar: `{ PC: { idle, team, at } }` (`idle`: terminó lo suyo y no tiene qué tomar). */
+function cleanHelpers(v) {
+  const out = {};
+  for (const [name, o] of Object.entries(v && typeof v === "object" && !Array.isArray(v) ? v : {}).slice(0, MAX_OFFICES)) {
+    const floor = text(name, 80);
+    if (floor && o && typeof o === "object" && o.idle === true) out[floor] = { idle: true, team: text(o.team, 80), at: text(o.at, 40) };
+  }
+  return out;
 }
 
 /** Los pedidos entre oficinas, saneados. Si son demasiados, se van los resueltos más viejos. */
@@ -402,6 +658,18 @@ const find = (doc, id) => {
   return t;
 };
 
+/** Las ayudas y su numeración (que no se repite aunque se vayan las viejas). */
+function helpsOf(doc) {
+  const helps = cleanHelps(doc.helps);
+  return { helps, helpSeq: Math.max(Number(doc.helpSeq) || 0, ...helps.map((h) => Number(h.id.slice(2))), 0), helpers: cleanHelpers(doc.helpers) };
+}
+const findHelp = (doc, id) => {
+  if (!HELP_ID.test(String(id))) throw new BoardError("Ayuda inválida");
+  const h = (doc.helps ?? []).find((x) => x.id === id);
+  if (!h) throw new BoardError(`La ayuda ${id} ya no está en el tablero del proyecto`);
+  return h;
+};
+
 const findRequest = (doc, id) => {
   if (!REQUEST_ID.test(String(id))) throw new BoardError("Pedido inválido");
   const r = (doc.requests ?? []).find((x) => x.id === id);
@@ -444,6 +712,7 @@ const newTask = (id, f, by) => ({
   times: null,
   work: null,
   integratedAt: null,
+  sprint: null,
   updatedAt: now(),
 });
 
@@ -489,6 +758,16 @@ export function boardCosts(board) {
       for (const tool of new Set([...Object.keys(r.tools ?? {}), ...Object.keys(r.toolTokens ?? {})])) add(byTool, tool, r.tools?.[tool] ?? 0, r.toolTokens?.[tool] ?? 0);
     }
   }
+  // Las sesiones que no salieron de un ítem (la planificación, una suelta): suman a su PC y a su herramienta
+  const loose = board?.loose ?? null;
+  for (const r of Object.values(loose?.runs ?? {})) {
+    add(byFloor, r.floor ?? "—", r.usd, r.tokens ?? 0);
+    for (const tool of new Set([...Object.keys(r.tools ?? {}), ...Object.keys(r.toolTokens ?? {})])) add(byTool, tool, r.tools?.[tool] ?? 0, r.toolTokens?.[tool] ?? 0);
+  }
+  for (const [floor, r] of Object.entries(loose?.rest?.floors ?? {})) add(byFloor, floor, r.usd, r.tokens);
+  for (const [tool, r] of Object.entries(loose?.rest?.tools ?? {})) add(byTool, tool, r.usd, r.tokens);
+  const looseUsd = usd4(loose?.usd ?? 0);
+  const looseTokens = loose?.tokens ?? 0;
   const caps = board?.offices ?? {};
   const floors = new Set([...byFloor.keys(), ...Object.keys(caps)]);
   const offices = [...floors].map((floor) => {
@@ -501,9 +780,11 @@ export function boardCosts(board) {
   // Primero lo que más consumió (en tokens; a igual consumo, en dólares)
   const most = (a, b) => b.tokens - a.tokens || b.usd - a.usd;
   return {
-    usd: usd4(fronts.reduce((a, f) => a + f.usd, 0)),
-    tokens: fronts.reduce((a, f) => a + f.tokens, 0),
+    usd: usd4(fronts.reduce((a, f) => a + f.usd, 0) + looseUsd),
+    tokens: fronts.reduce((a, f) => a + f.tokens, 0) + looseTokens,
     fronts: fronts.sort(most),
+    // Lo de las sesiones sin ítem (ya está sumado en el total, en las PCs y en las herramientas)
+    loose: { usd: looseUsd, tokens: looseTokens, runs: Object.keys(loose?.runs ?? {}).length },
     offices: offices.sort(most),
     tools: [...byTool].map(([tool, v]) => ({ tool, usd: usd4(v.usd), tokens: v.tokens })).sort(most),
   };
@@ -554,9 +835,16 @@ const OPS = {
     logEvent(doc, "created", task, by);
     return task;
   },
-  createMany(doc, { fronts, by = {} }) {
+  createMany(doc, { fronts, goals = [], by = {} }) {
     const list = Array.isArray(fronts) ? fronts : [];
-    if (!list.length) throw new BoardError("No hay frentes para sumar");
+    if (!list.length) throw new BoardError("No hay ítems para sumar");
+    // Los objetivos que trae la propuesta: el primero es del sprint en curso (no pisan uno que ya estaba)
+    const first = currentSprint(doc);
+    doc.goals ??= {};
+    (Array.isArray(goals) ? goals : []).slice(0, 50).forEach((g, i) => {
+      const goal = text(g, 300);
+      if (goal && !doc.goals[first + i]) doc.goals[first + i] = goal;
+    });
     const ids = new Map(list.map((f, i) => [String(f.key), `P-${doc.seq + i + 1}`]));
     doc.seq += list.length;
     const created = [];
@@ -609,6 +897,7 @@ const OPS = {
     // Un frente no arranca hasta que estén terminados aquellos de los que depende
     const waiting = (task.dependsOn ?? []).filter((d) => doc.tasks.some((o) => o.id === d && o.status !== "done"));
     if (waiting.length) throw new BoardError(`${id} espera a ${waiting.join(", ")}: ${waiting.length > 1 ? "tienen" : "tiene"} que terminar antes`);
+    // Terminados alcanza (no hace falta cerrar el sprint): la sesión parte de sus ramas (`itemBase`)
     // Volver a tomar la que ya se tiene (la sesión que se retoma) no es una novedad
     const fresh = task.status !== "doing" || !task.claim;
     closePauses(task);
@@ -675,6 +964,14 @@ const OPS = {
     return task;
   },
   /** Lo que una sesión lleva gastado en su frente y, si se frenó por falta de cupo, con qué herramienta. No lo termina. */
+  /** Lo que gastó una sesión que no salió de un ítem (reemplaza lo que esa sesión había informado antes). */
+  spend(doc, { by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null }) {
+    const me = person(by);
+    const n = usd === null || usd === undefined ? 0 : Number(usd);
+    if (!run || !RUN_ID.test(String(run)) || (usd === null && tokens === null) || !Number.isFinite(n) || n < 0) throw new BoardError("Falta la sesión o lo que gastó");
+    doc.loose = cleanLoose({ ...doc.loose, runs: { ...(doc.loose?.runs ?? {}), [run]: { usd: n, floor: me.floor, tools, tokens, toolTokens, loops, redoTokens, roles } } });
+    return { run: String(run), usd: doc.loose.runs[run]?.usd ?? 0, tokens: doc.loose.runs[run]?.tokens ?? 0 };
+  },
   report(doc, { id, by = {}, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null, stalled = undefined, waiting = undefined }) {
     const me = person(by);
     const task = find(doc, id);
@@ -684,6 +981,8 @@ const OPS = {
     if (stalled !== undefined) {
       if (stalled && !task.stalled) {
         times.stalls += 1;
+        const tool = text(stalled.tool, 60);
+        if (tool) times.stallTools = { ...(times.stallTools ?? {}), [tool]: (times.stallTools?.[tool] ?? 0) + 1 };
         logEvent(doc, "stalled", task, me, { text: text(stalled.text, 300) ?? text(stalled.tool, 60) });
       } else if (!stalled && task.stalled) {
         times.stalledMs += elapsed(task.stalled.at);
@@ -711,6 +1010,7 @@ const OPS = {
     timesOf(task).releasedAt = now();
     logEvent(doc, "reopened", task, by);
     task.integratedAt = null;
+    task.sprint = null;
     task.status = "todo";
     task.claim = null;
     task.doneAt = null;
@@ -830,6 +1130,109 @@ const OPS = {
     r.updatedAt = now();
     return { id, messages: r.messages.length };
   },
+  /**
+   * Una PC se ofrece para ayudar (`idle`: terminó lo suyo y no tiene qué tomar en el sprint) o deja de ofrecerse.
+   * `team`: con qué equipo ayudaría (para mostrarlo; la sesión dueña igual presta a cualquiera).
+   */
+  offer(doc, { by = {}, idle = false, team = null }) {
+    const me = person(by);
+    if (!me.floor) throw new BoardError("No se sabe qué PC se ofrece");
+    doc.helpers = { ...(doc.helpers ?? {}) };
+    if (idle) doc.helpers[me.floor] = { idle: true, team: text(team, 80), at: doc.helpers[me.floor]?.at ?? now() };
+    else delete doc.helpers[me.floor];
+    return { floor: me.floor, idle: Boolean(idle) };
+  },
+  /** La sesión que trabaja un ítem presta una de sus tareas internas a otra oficina. */
+  lend(doc, { by = {}, item, run, task, title = null, text: body = null, role = null, team = null, packs = [], base, sha }) {
+    const me = person(by);
+    const t = find(doc, item);
+    if (t.status !== "doing" || !sameFloor(t.claim, me)) throw new BoardError(`${item} no lo está trabajando esta PC`);
+    if (!RUN_ID.test(String(run ?? "")) || !text(task, 40)) throw new BoardError("Falta la sesión o la tarea que se presta");
+    if (!BRANCH.test(String(base ?? "")) || String(base).includes("..") || !SHA.test(String(sha ?? ""))) throw new BoardError("Falta la rama de la que parte la ayuda");
+    const live = (doc.helps ?? []).find((h) => h.owner?.run === run && h.task === task && ["open", "doing", "done"].includes(h.status));
+    if (live) return live;
+    doc.helpSeq = (doc.helpSeq ?? 0) + 1;
+    const h = cleanHelps([{ id: `A-${doc.helpSeq}`, item, task, title, text: body, role, team, packs, base, sha, owner: { ...me, run }, status: "open", createdAt: now(), updatedAt: now() }])[0];
+    doc.helps = [...(doc.helps ?? []), h];
+    logEvent(doc, "help_lent", t, me, { text: `${task}: ${h.title}`.slice(0, 300) });
+    return h;
+  },
+  /** Una oficina libre toma una ayuda (con la sesión que la va a hacer). */
+  helpTake(doc, { id, by = {}, run = null }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (sameFloor(h.owner, me)) throw new BoardError(`${id} es de esta misma PC`);
+    if (h.status !== "open") throw new BoardError(h.status === "doing" ? `${id} ya la tomó ${whoText(h.helper)}` : `${id} ya no espera ayuda`);
+    h.status = "doing";
+    h.helper = { ...me, run: RUN_ID.test(String(run ?? "")) ? String(run) : null, at: now() };
+    h.updatedAt = now();
+    // Ya no está libre: está ayudando
+    if (doc.helpers?.[me.floor]) {
+      doc.helpers = { ...doc.helpers };
+      delete doc.helpers[me.floor];
+    }
+    logEvent(doc, "help_taken", { id: h.item, title: h.title }, me, { text: `${h.task} (${h.id})` });
+    return h;
+  },
+  /**
+   * Quien ayudaba termina: `ok` con la rama que subió, o sin poder (vuelve a la dueña). Lo que gastó suma al ítem, con
+   * su PC (así el consumo del ítem es todo lo que costó, lo haya hecho quien lo haya hecho).
+   */
+  helpFinish(doc, { id, by = {}, ok = false, branch = null, sha = null, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.helper, me)) throw new BoardError(`${id} la está haciendo ${whoText(h.helper)}`);
+    if (h.status !== "doing") throw new BoardError(`${id} ya no está en curso`);
+    if (ok && (!BRANCH.test(String(branch ?? "")) || String(branch).includes(".."))) throw new BoardError("Falta la rama con lo que hizo");
+    h.status = ok ? "done" : "failed";
+    h.result = { branch: ok ? String(branch) : null, sha: SHA.test(String(sha ?? "")) ? String(sha) : null, note: text(note, 2000) };
+    h.updatedAt = now();
+    const item = doc.tasks.find((x) => x.id === h.item);
+    if (item && run) addSpent(item, { run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, floor: me.floor });
+    logEvent(doc, ok ? "help_done" : "help_failed", { id: h.item, title: h.title }, me, { text: `${h.task} (${h.id})${note ? `: ${text(note, 200)}` : ""}` });
+    return h;
+  },
+  /** La sesión dueña ya juntó lo que hizo la otra PC. */
+  helpMerged(doc, { id, by = {} }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.owner, me)) throw new BoardError(`${id} es de ${whoText(h.owner)}`);
+    if (h.status === "done") {
+      h.status = "merged";
+      h.updatedAt = now();
+    }
+    return h;
+  },
+  /** La sesión dueña recupera una ayuda que nadie tomó (la hace ella). Si ya la tomaron, no se puede: sigue la otra PC. */
+  helpCancel(doc, { id, by = {}, stale = false }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.owner, me)) throw new BoardError(`${id} es de ${whoText(h.owner)}`);
+    if (h.status === "doing") {
+      // Tomada, pero la otra PC no da señales hace rato (se cerró opensoma, su sesión espera a alguien que no está, se
+      // cortó la conexión): la dueña, que ya no tiene otra cosa que hacer, la recupera. Si quien ayudaba vuelve, ya no
+      // la puede entregar (`helpFinish`: «ya no está en curso») y su sesión se detiene (`settleHelps`).
+      if (!stale || !helpStale(h)) throw new BoardError(`${id} ya la tomó ${whoText(h.helper)}`);
+      h.status = "cancelled";
+      h.result = { branch: null, sha: null, note: `${whoText(h.helper)} no daba señales: la recuperó ${whoText(h.owner)}` };
+      h.updatedAt = now();
+      return h;
+    }
+    if (h.status === "open") {
+      h.status = "cancelled";
+      h.updatedAt = now();
+    }
+    return h;
+  },
+  /** Quien ayuda avisa que sigue trabajando (así la dueña no la recupera). */
+  helpAlive(doc, { id, by = {} }) {
+    const me = person(by);
+    const h = findHelp(doc, id);
+    if (!sameFloor(h.helper, me)) throw new BoardError(`${id} la está haciendo ${whoText(h.helper)}`);
+    if (h.status !== "doing") throw new BoardError(`${id} ya no está en curso`);
+    h.helper = { ...h.helper, seen: now() };
+    return h;
+  },
   /** Quien lo pidió lo retira (ya no hace falta). */
   cancel(doc, { id, by = {} }) {
     const me = person(by);
@@ -840,6 +1243,68 @@ const OPS = {
     return { id };
   },
   /** La fecha objetivo del proyecto («AAAA-MM-DD»); null la saca. */
+  /**
+   * **Cierra el sprint**: lo terminado que todavía no estaba cerrado (o solo `ids`) queda en el sprint en curso, lo que
+   * dependía de eso se destraba y lo que no se terminó pasa al que sigue. Deja la retro armada (`board/retro.mjs`).
+   * `integration`: lo que informó la integración de este cierre, si hubo (`run/integrate.mjs`).
+   */
+  closeSprint(doc, { ids = null, by = {}, run = null, integration = null, branch = null, pr = null }) {
+    const n = currentSprint(doc);
+    const open = doc.tasks.filter((t) => t.status === "done" && !isClosed(t));
+    const wanted = Array.isArray(ids) ? open.filter((t) => ids.map(String).includes(t.id)) : open;
+    if (!wanted.length) throw new BoardError("Todavía no hay nada terminado para cerrar el sprint");
+    // Lo que era de este sprint y no se terminó pasa al que sigue
+    const carried = withProgram(doc.tasks, n).filter((t) => t.status !== "done" && t.sprint === n).map((t) => t.id);
+    for (const t of wanted) {
+      t.sprint = n;
+      t.updatedAt = now();
+    }
+    const opened = withProgram(doc.tasks, n + 1).filter((t) => t.status !== "done" && t.sprint === n + 1 && !carried.includes(t.id)).map((t) => t.id);
+    doc.sprints ??= [];
+    const since = doc.sprints.length ? doc.sprints[doc.sprints.length - 1].closedAt : null;
+    const sprint = { n, goal: doc.goals?.[n] ?? null, closedAt: now(), closedBy: person(by), items: wanted.map((t) => t.id), carried, opened, run: RUN_ID.test(String(run ?? "")) ? String(run) : null, branch: typeof branch === "string" && SPRINT_BRANCH.test(branch) ? branch : null, pr: cleanPr(pr), retro: null };
+    sprint.retro = cleanRetro(buildRetro(doc, { ...sprint, since }, integration, now()));
+    doc.sprints = [...doc.sprints, sprint].slice(-MAX_SPRINTS);
+    logEvent(doc, "sprint_closed", null, by, { text: String(n) });
+    return { sprint: n, items: sprint.items, carried, opened, retro: sprint.retro, branch: sprint.branch, pr: sprint.pr };
+  },
+  /** El objetivo de un sprint (el que está en curso o uno que viene); vacío lo saca. */
+  sprintGoal(doc, { n, text: body = null }) {
+    const sprint = sprintNumber(Number(n));
+    if (!sprint || sprint < currentSprint(doc)) throw new BoardError("Ese sprint ya cerró");
+    doc.goals ??= {};
+    const goal = text(body, 300);
+    if (goal) doc.goals[sprint] = goal;
+    else delete doc.goals[sprint];
+    return { sprint, goal };
+  },
+  /** La persona acepta o descarta una acción de una retro (o la vuelve a dejar abierta). */
+  retroAction(doc, { n, id, status, by = {} }) {
+    const sprint = (doc.sprints ?? []).find((s) => s.n === Number(n));
+    const action = sprint?.retro?.actions.find((a) => a.id === String(id));
+    if (!action) throw new BoardError("Esa acción ya no está en la retro");
+    if (!ACTION_STATUSES.includes(status)) throw new BoardError("Estado inválido");
+    action.status = status;
+    action.by = person(by);
+    action.at = now();
+    return { sprint: sprint.n, action };
+  },
+  /** El equipo Scrum (o una persona) suma acciones a la retro de un sprint cerrado. Las repetidas no entran dos veces. */
+  retroPropose(doc, { n, actions = [], by = {} }) {
+    const sprint = (doc.sprints ?? []).find((s) => s.n === Number(n));
+    if (!sprint?.retro) throw new BoardError(`El sprint ${n} no tiene una retro (todavía no cerró)`);
+    const added = [];
+    for (const a of Array.isArray(actions) ? actions : []) {
+      const body = text(a?.text, 600);
+      if (!body || sprint.retro.actions.some((x) => x.text === body) || sprint.retro.actions.length >= MAX_ACTIONS) continue;
+      const action = cleanAction({ id: `equipo:${randomBytes(4).toString("hex")}`, kind: text(a.kind, 40) ?? "otro", source: "equipo", text: body, status: "open" });
+      sprint.retro.actions.push(action);
+      added.push(action.id);
+    }
+    if (!added.length) throw new BoardError("No hay acciones nuevas para sumar a la retro");
+    void by;
+    return { sprint: sprint.n, added };
+  },
   deadline(doc, { date = null, by = {} }) {
     const next = date === null || date === "" ? null : cleanDate(date);
     if (date && !next) throw new BoardError("Esa fecha no es válida");
@@ -852,13 +1317,25 @@ const OPS = {
 /** Lo que dice el commit de cada operación (y el aviso, si después no entra). */
 const MESSAGE = {
   create: (a) => `nueva tarea «${String(a.title ?? "").trim().slice(0, 60)}»`,
-  createMany: (a) => `se sumaron ${a.fronts?.length ?? 0} frentes de una propuesta`,
+  createMany: (a) => `se sumaron ${a.fronts?.length ?? 0} ítems de una propuesta`,
+  closeSprint: () => "se cerró el sprint",
+  sprintGoal: (a) => `objetivo del sprint ${a.n}`,
+  retroAction: (a) => `retro del sprint ${a.n}`,
+  retroPropose: (a) => `acciones para la retro del sprint ${a.n}`,
   edit: (a) => `se editó ${a.id}`,
   claim: (a) => `${a.by?.floor ?? "una PC"} toma ${a.id}`,
   release: (a) => `se soltó ${a.id}`,
   move: (a) => `${a.id} pasa a ${a.to}`,
   finish: (a) => `se terminó ${a.id}`,
   report: (a) => `gasto de ${a.id}`,
+  spend: (a) => `gasto de la sesión ${a.run}`,
+  offer: (a) => `${a.by?.floor ?? "una PC"} ${a.idle ? "se ofrece para ayudar" : "deja de ofrecerse"}`,
+  lend: (a) => `${a.item} presta ${a.task}`,
+  helpTake: (a) => `${a.by?.floor ?? "una PC"} toma ${a.id}`,
+  helpFinish: (a) => `${a.id} ${a.ok ? "terminada" : "no se pudo"}`,
+  helpMerged: (a) => `${a.id} juntada`,
+  helpCancel: (a) => `${a.id} recuperada`,
+  helpAlive: (a) => `${a.id} sigue en curso`,
   reopen: (a) => `se reabrió ${a.id}`,
   remove: (a) => `se quitó ${a.id}`,
   office: (a) => `tope de gasto de ${a.floor}`,
@@ -1029,17 +1506,17 @@ export function sharedBoard(projectRoot) {
   try {
     remoteOf(projectRoot);
   } catch (err) {
-    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], offline: false, error: err.message, shared: false, queued: 0, notes: [] };
+    return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], sprints: sprintView(null), helps: [], helpers: {}, offline: false, error: err.message, shared: false, queued: 0, notes: [] };
   }
   try {
     flush(projectRoot);
     const { tip } = store.fetch(projectRoot);
     const doc = parse(tip ? store.show(projectRoot, tip) : null);
-    return { tasks: withProgram(doc.tasks), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
+    return { tasks: withProgram(doc.tasks, currentSprint(doc)), offices: doc.offices, costs: boardCosts(doc), insight: boardInsight(doc), deadline: doc.deadline, requests: doc.requests, sprints: sprintView(doc), helps: doc.helps, helpers: doc.helpers, offline: false, error: null, shared: true, queued: 0, notes: readNotes(projectRoot) };
   } catch (err) {
     const view = offlineView(projectRoot);
-    const tasks = withProgram(view.doc.tasks).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
-    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
+    const tasks = withProgram(view.doc.tasks, currentSprint(view.doc)).map((t) => (view.pending.has(t.id) ? { ...t, pending: true } : t));
+    return { tasks, offices: view.doc.offices, costs: boardCosts(view.doc), insight: boardInsight(view.doc), deadline: view.doc.deadline, requests: view.doc.requests, sprints: sprintView(view.doc), helps: view.doc.helps, helpers: view.doc.helpers, offline: true, error: err.message, shared: true, queued: readList(queueFile(projectRoot), "ops").length, notes: readNotes(projectRoot) };
   }
 }
 
@@ -1106,9 +1583,33 @@ export function createSharedTask(projectRoot, input, hooks) {
  * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, dependsOn?: string[], assignedTo?: string|null, budgetUsd?: number|null }[]} fronts
  * @returns {{ key: string, id: string, title: string }[]}
  */
-export function createSharedTasks(projectRoot, fronts, { by = {} } = {}, hooks) {
-  if (!Array.isArray(fronts) || !fronts.length) throw new BoardError("No hay frentes para sumar");
-  return change(projectRoot, "createMany", { fronts, by }, hooks);
+export function createSharedTasks(projectRoot, fronts, { by = {}, goals = [] } = {}, hooks) {
+  if (!Array.isArray(fronts) || !fronts.length) throw new BoardError("No hay ítems para sumar");
+  return change(projectRoot, "createMany", { fronts, goals, by }, hooks);
+}
+
+/**
+ * Cierra el sprint en el tablero (ver `closeSprint` arriba). Juntar las ramas va antes y aparte: `board/sprint.mjs`.
+ * @param {{ ids?: string[]|null, by?: object, run?: string|null, integration?: object|null }} [opts]
+ * @returns {{ sprint: number, items: string[], carried: string[], opened: string[], retro: object }}
+ */
+export function closeSharedSprint(projectRoot, { ids = null, by = {}, run = null, integration = null, branch = null, pr = null } = {}, hooks) {
+  return change(projectRoot, "closeSprint", { ids, by, run, integration, branch, pr }, hooks);
+}
+
+/** El objetivo de un sprint que todavía no cerró; vacío lo saca. */
+export function setSprintGoal(projectRoot, n, goal, hooks) {
+  return change(projectRoot, "sprintGoal", { n, text: goal }, hooks);
+}
+
+/** Acepta (`accepted`), descarta (`discarded`) o reabre (`open`) una acción de la retro de un sprint. */
+export function decideRetroAction(projectRoot, n, id, status, { by = {} } = {}, hooks) {
+  return change(projectRoot, "retroAction", { n, id, status, by }, hooks);
+}
+
+/** Suma acciones a la retro de un sprint cerrado (las que propone el equipo Scrum). */
+export function proposeRetroActions(projectRoot, n, actions, { by = {} } = {}, hooks) {
+  return change(projectRoot, "retroPropose", { n, actions, by }, hooks);
 }
 
 /** Cambia el título, la descripción o lo del frente (de qué depende, a qué PC le toca, qué entrega, su tope). Lo que no se pasa, queda. */
@@ -1143,6 +1644,15 @@ export function moveSharedTask(projectRoot, id, { to, by = {} } = {}, hooks) {
  */
 export function finishSharedTask(projectRoot, id, { by = {}, note = null, run = null, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null, work = null } = {}, hooks) {
   return change(projectRoot, "finish", { id, by, note, run, usd, tools, tokens, toolTokens, loops, redoTokens, roles, work }, hooks);
+}
+
+/**
+ * Lo que gastó una sesión del proyecto que **no salió de un ítem** (la planificación, una suelta): suma al consumo
+ * de su PC y del proyecto. Sin conexión queda en la cola.
+ * @param {{ by?: object, run: string, usd?: number|null, tools?: object|null, tokens?: number|null, toolTokens?: object|null, loops?: number|null, redoTokens?: number|null, roles?: object|null }} spent
+ */
+export function spendShared(projectRoot, { by = {}, run, usd = null, tools = null, tokens = null, toolTokens = null, loops = null, redoTokens = null, roles = null }, hooks) {
+  return change(projectRoot, "spend", { by, run, usd, tools, tokens, toolTokens, loops, redoTokens, roles }, hooks);
 }
 
 /**
@@ -1203,6 +1713,33 @@ export function answerRequest(projectRoot, id, { text: body, files = [], by = {}
 /** Quien pidió retira su pedido. */
 export function cancelRequest(projectRoot, id, { by = {} } = {}, hooks) {
   return change(projectRoot, "cancel", { id, by }, hooks);
+}
+
+// ─── La ayuda entre oficinas ────────────────────────────────────────────────────────────────────────────────────
+
+/** Esta PC se ofrece para ayudar (terminó lo suyo y no tiene qué tomar) o deja de ofrecerse. */
+export function offerHelp(projectRoot, { by = {}, idle = false, team = null } = {}, hooks) {
+  return change(projectRoot, "offer", { by, idle: idle === true, team }, hooks);
+}
+/** La sesión de un ítem presta una tarea interna (ver `lend`). */
+export function lendTask(projectRoot, args, hooks) {
+  return change(projectRoot, "lend", args, hooks);
+}
+export function takeHelp(projectRoot, id, { by = {}, run = null } = {}, hooks) {
+  return change(projectRoot, "helpTake", { id, by, run }, hooks);
+}
+export function finishHelp(projectRoot, id, args = {}, hooks) {
+  return change(projectRoot, "helpFinish", { ...args, id }, hooks);
+}
+export function mergedHelp(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "helpMerged", { id, by }, hooks);
+}
+export function cancelHelp(projectRoot, id, { by = {}, stale = false } = {}, hooks) {
+  return change(projectRoot, "helpCancel", { id, by, stale }, hooks);
+}
+/** Quien ayuda avisa que sigue (cada `HELP_ALIVE_MS` mientras su sesión trabaja). */
+export function aliveHelp(projectRoot, id, { by = {} } = {}, hooks) {
+  return change(projectRoot, "helpAlive", { id, by }, hooks);
 }
 
 export function setProjectDeadline(projectRoot, date, { by = {} } = {}, hooks) {

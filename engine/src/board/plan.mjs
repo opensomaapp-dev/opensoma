@@ -11,6 +11,11 @@
  * sumaron o descartaron se recuerda aparte, por su contenido (`.opensoma/programa/vistas.json`), así no se vuelven a
  * ofrecer; si el director la cambia, es una propuesta nueva.
  *
+ * **Backlog y sprints.** El equipo Scrum (el pack `scrum`) deja lo mismo en `specs/scrum/backlog.json`: los ítems del
+ * backlog (`items`) y, si quiere, el objetivo de cada sprint (`sprints`). Se lee igual, y los objetivos entran al
+ * tablero con los ítems. En qué sprint cae cada ítem **no se elige**: sale de las dependencias (`sprint`: 1 lo que no
+ * espera a nada, 2 lo que espera a algo del 1…). Si hay propuesta en los dos archivos, gana la del backlog.
+ *
  * El archivo lo escribe un agente: no se confía en su forma. Se lee tolerante (acepta los nombres en castellano o en
  * inglés) y lo que no cierra se informa como problema en vez de romper.
  */
@@ -20,6 +25,9 @@ import { dirname, join } from "node:path";
 import { createSharedTasks } from "./shared.mjs";
 
 export const PLAN_FILE = join("specs", "programa", "frentes.json");
+export const BACKLOG_FILE = join("specs", "scrum", "backlog.json");
+/** Dónde puede estar la propuesta: primero el backlog del equipo Scrum, después los frentes del director. */
+const PLAN_FILES = [BACKLOG_FILE, PLAN_FILE];
 const SEEN_FILE = join(".opensoma", "programa", "vistas.json");
 const MAX_FRONTS = 40;
 const KEY = /^[\w-]{1,40}$/;
@@ -32,32 +40,55 @@ const pick = (o, ...names) => names.map((n) => o?.[n]).find((v) => v !== undefin
 
 /**
  * Lee la propuesta que haya en el proyecto.
- * @returns {{ summary: string|null, fronts: { key: string, title: string, description: string|null, deliverables: string|null, dependsOn: string[], assignedTo: string|null }[], problems: string[] }|null}
- *   null: no hay propuesta. `problems`: lo que impide sumarla (se le muestra a la persona)
+ * @returns {{ summary: string|null, fronts: { key: string, title: string, description: string|null, deliverables: string|null, dependsOn: string[], assignedTo: string|null, sprint: number }[], goals: string[], file: string, problems: string[] }|null}
+ *   null: no hay propuesta. `sprint`: en cuál cae cada ítem, contando desde 1 (sale de las dependencias) ·
+ *   `goals`: el objetivo de cada sprint, en orden · `file`: de qué archivo salió ·
+ *   `problems`: lo que impide sumarla (se le muestra a la persona)
  */
 export function readPlan(projectRoot) {
-  const file = join(projectRoot, PLAN_FILE);
-  if (!existsSync(file)) return null;
-  const raw0 = readFileSync(file, "utf8");
-  // Ya se sumó o se descartó tal como está: no se vuelve a ofrecer
-  if (seen(projectRoot)[hashOf(raw0)]) return null;
+  for (const rel of PLAN_FILES) {
+    const file = join(projectRoot, rel);
+    if (!existsSync(file)) continue;
+    const raw = readFileSync(file, "utf8");
+    // Ya se sumó o se descartó tal como está: no se vuelve a ofrecer
+    if (seen(projectRoot)[hashOf(raw)]) continue;
+    return { ...parsePlan(raw), file: rel.split("\\").join("/") };
+  }
+  return null;
+}
+
+/** Los objetivos de los sprints que trae la propuesta: una lista de textos, o de `{ numero, objetivo }`. */
+function goalsOf(doc) {
+  const raw = pick(doc, "sprints", "objetivos", "goals");
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.slice(0, 50).forEach((g, i) => {
+    const isObject = g && typeof g === "object";
+    const n = isObject ? Number(pick(g, "numero", "número", "n", "sprint", "number")) : NaN;
+    const goal = text(isObject ? pick(g, "objetivo", "goal", "meta") : g, 300);
+    if (goal) out[Number.isInteger(n) && n >= 1 && n <= 50 ? n - 1 : i] = goal;
+  });
+  return Array.from(out, (g) => g ?? "");
+}
+
+function parsePlan(raw0) {
   let doc;
   try {
     doc = JSON.parse(raw0.replace(/^\uFEFF/, ""));
   } catch (err) {
-    return { summary: null, fronts: [], problems: [`La propuesta no se puede leer (no es JSON válido): ${err.message}`] };
+    return { summary: null, fronts: [], goals: [], problems: [`La propuesta no se puede leer (no es JSON válido): ${err.message}`] };
   }
-  const raw = pick(doc, "frentes", "fronts", "tareas", "tasks");
-  if (!Array.isArray(raw) || !raw.length) return { summary: text(pick(doc, "resumen", "summary"), 2000), fronts: [], problems: ["La propuesta no tiene frentes"] };
+  const raw = pick(doc, "items", "ítems", "backlog", "frentes", "fronts", "tareas", "tasks");
+  if (!Array.isArray(raw) || !raw.length) return { summary: text(pick(doc, "resumen", "summary"), 2000), fronts: [], goals: [], problems: ["La propuesta no tiene ítems"] };
   const problems = [];
-  if (raw.length > MAX_FRONTS) problems.push(`La propuesta tiene ${raw.length} frentes: el máximo es ${MAX_FRONTS}`);
+  if (raw.length > MAX_FRONTS) problems.push(`La propuesta tiene ${raw.length} ítems: el máximo es ${MAX_FRONTS}`);
   const fronts = [];
   raw.slice(0, MAX_FRONTS).forEach((f, i) => {
     const key = text(pick(f, "clave", "key", "id"), 40) ?? `F${i + 1}`;
     const title = text(pick(f, "titulo", "título", "title"), 200);
-    if (!KEY.test(key)) return problems.push(`El frente ${i + 1} tiene una clave inválida («${key}»): letras, números y guiones`);
-    if (fronts.some((x) => x.key === key)) return problems.push(`Hay dos frentes con la clave «${key}»`);
-    if (!title || title.length < 3) return problems.push(`El frente «${key}» no tiene título`);
+    if (!KEY.test(key)) return problems.push(`El ítem ${i + 1} tiene una clave inválida («${key}»): letras, números y guiones`);
+    if (fronts.some((x) => x.key === key)) return problems.push(`Hay dos ítems con la clave «${key}»`);
+    if (!title || title.length < 3) return problems.push(`El ítem «${key}» no tiene título`);
     const deps = pick(f, "depende_de", "dependeDe", "dependsOn", "depends_on");
     fronts.push({
       key,
@@ -69,7 +100,7 @@ export function readPlan(projectRoot) {
     });
   });
   const keys = new Set(fronts.map((f) => f.key));
-  for (const f of fronts) for (const d of f.dependsOn) if (!keys.has(d)) problems.push(`El frente «${f.key}» depende de «${d}», que no está en la propuesta`);
+  for (const f of fronts) for (const d of f.dependsOn) if (!keys.has(d)) problems.push(`El ítem «${f.key}» depende de «${d}», que no está en la propuesta`);
   // Un círculo de dependencias no se puede ordenar
   const byKey = new Map(fronts.map((f) => [f.key, f]));
   const state = new Map();
@@ -81,8 +112,25 @@ export function readPlan(projectRoot) {
     state.set(k, "listo");
     return found;
   };
-  if (fronts.some((f) => loops(f.key))) problems.push("Hay frentes que dependen unos de otros en círculo");
-  return { summary: text(pick(doc, "resumen", "summary"), 2000), fronts, problems };
+  if (fronts.some((f) => loops(f.key))) problems.push("Hay ítems que dependen unos de otros en círculo");
+  // En qué sprint cae cada uno: 1 si no espera a nada; uno más que el último de los que espera
+  const wave = new Map();
+  const waveOf = (k, path = new Set()) => {
+    if (wave.has(k)) return wave.get(k);
+    if (path.has(k)) return 1;
+    path.add(k);
+    const w = (byKey.get(k)?.dependsOn ?? []).filter((d) => byKey.has(d)).reduce((m, d) => Math.max(m, waveOf(d, path) + 1), 1);
+    path.delete(k);
+    wave.set(k, w);
+    return w;
+  };
+  for (const f of fronts) f.sprint = waveOf(f.key);
+  return { summary: text(pick(doc, "resumen", "summary"), 2000), fronts, goals: goalsOf(doc), problems };
+}
+
+/** ¿Este contenido ya se sumó o se descartó? (lo usa también la propuesta de la retro, `board/sprint.mjs`) */
+export function planFileSeen(projectRoot, raw) {
+  return Boolean(seen(projectRoot)[hashOf(raw)]);
 }
 
 const hashOf = (raw) => createHash("sha256").update(raw.replace(/\r\n/g, "\n")).digest("hex").slice(0, 16);
@@ -96,9 +144,9 @@ function seen(projectRoot) {
   }
 }
 
-/** Recuerda que la propuesta, tal como está ahora, ya se sumó o se descartó. */
-function archive(projectRoot, what) {
-  const file = join(projectRoot, PLAN_FILE);
+/** Recuerda que un archivo de propuesta, tal como está ahora, ya se sumó o se descartó. */
+export function archivePlanFile(projectRoot, rel, what) {
+  const file = join(projectRoot, rel);
   if (!existsSync(file)) return;
   const all = seen(projectRoot);
   all[hashOf(readFileSync(file, "utf8"))] = { what, at: new Date().toISOString() };
@@ -114,15 +162,16 @@ function archive(projectRoot, what) {
  */
 export function applyPlan(projectRoot, { by = {} } = {}, hooks) {
   const plan = readPlan(projectRoot);
-  if (!plan) throw new Error("No hay una propuesta de frentes para sumar");
+  if (!plan) throw new Error("No hay una propuesta para sumar al backlog");
   if (plan.problems.length) throw new Error(`La propuesta no se puede sumar:\n${plan.problems.join("\n")}`);
-  const created = createSharedTasks(projectRoot, plan.fronts, { by }, hooks);
-  archive(projectRoot, "sumada");
+  const created = createSharedTasks(projectRoot, plan.fronts, { by, goals: plan.goals }, hooks);
+  archivePlanFile(projectRoot, plan.file, "sumada");
   return { created };
 }
 
 /** Descarta la propuesta (no se vuelve a ofrecer; el archivo del proyecto queda como está). */
 export function discardPlan(projectRoot) {
-  archive(projectRoot, "descartada");
+  const plan = readPlan(projectRoot);
+  if (plan) archivePlanFile(projectRoot, plan.file, "descartada");
   return { ok: true };
 }

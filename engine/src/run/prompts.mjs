@@ -12,6 +12,11 @@ import { extractSymbols } from "../map/index.mjs";
 export const RESULT_OK = "ok";
 export const RESULT_BLOCKED = "bloqueado";
 export const RESULT_QUESTION = "pregunta";
+/**
+ * Lo que le falta lo está haciendo otra tarea de la misma sesión: la tarea se pausa, se retoma cuando esa termina y
+ * su trabajo se junta en la carpeta. Es un tema interno del equipo: nunca se le pregunta a la persona.
+ */
+export const RESULT_WAIT = "espera";
 /** Quien arma las tareas revisó y todo lo pedido ya está hecho: la sesión termina sin trabajo (no es una falla). */
 export const RESULT_NOTHING = "nada_pendiente";
 
@@ -23,11 +28,24 @@ export const RESULT_NOTHING = "nada_pendiente";
  * @param {string[]} [outcomes]  resultados propios del rol (ej. changes_requested), además de ok/bloqueado/pregunta
  */
 export function parseResult(text, outcomes = []) {
-  const matches = [...String(text).matchAll(/RESULTADO:\s*\**\s*([a-z_]+)/gi)];
-  if (!matches.length) return null;
-  const token = matches[matches.length - 1][1].toLowerCase();
-  const known = [...new Set([...outcomes, RESULT_OK, RESULT_BLOCKED, RESULT_QUESTION])].sort((a, b) => b.length - a.length);
-  return known.find((o) => token === o) ?? known.find((o) => token.startsWith(o)) ?? token;
+  // (un id de tarea no es un resultado: «RESULTADO: TASK-10 aprobada» no es «task»; los agentes a veces lo escriben
+  // así en su nota de revisión, y antes eso trababa la tarea)
+  const tokens = [...String(text).matchAll(/RESULTADO:\s*\**\s*`?([a-z_]+)(-\d+)?/gi)].filter((m) => !m[2]).map((m) => m[1].toLowerCase());
+  if (!tokens.length) return null;
+  const known = [...new Set([...outcomes, RESULT_OK, RESULT_BLOCKED, RESULT_QUESTION, RESULT_WAIT])].sort((a, b) => b.length - a.length);
+  const read = (token) => known.find((o) => token === o) ?? known.find((o) => token.startsWith(o)) ?? null;
+  // El último que sea un resultado posible (el agente puede citar otra línea antes o después); si ninguno, el último
+  for (const token of tokens.toReversed()) {
+    const r = read(token);
+    if (r) return r;
+  }
+  return tokens.at(-1);
+}
+
+/** A qué tareas espera: las líneas `ESPERA: TASK-3, TASK-5` (ids en mayúsculas, sin repetir). */
+export function parseWait(text) {
+  const lines = [...String(text).matchAll(/^\s*\**\s*ESPERA:\**\s*(.+)$/gim)].map((m) => m[1]);
+  return [...new Set(lines.flatMap((l) => l.toUpperCase().match(/[A-Z][A-Z0-9]*-\d+/g) ?? []))];
 }
 
 /** Pregunta a otro rol: línea `PARA: <rol>` + el texto de la pregunta (lo que no son marcas). */
@@ -56,7 +74,12 @@ const NO_TRACE = [
   "",
 ];
 
-function closing(outcomes, askable = []) {
+/**
+ * @param {string[]} outcomes
+ * @param {Array<string|{id: string, description?: string}>} [askable]
+ * @param {{ waitable?: boolean }} [opts]  waitable: el paso es de una tarea y hay otras en la sesión (puede esperarlas)
+ */
+function closing(outcomes, askable = [], { waitable = false } = {}) {
   const all = [RESULT_OK, ...outcomes.filter((o) => o !== RESULT_OK)];
   const lines = [
     ...NO_TRACE,
@@ -72,13 +95,32 @@ function closing(outcomes, askable = []) {
     lines.push(
       `- \`RESULTADO: ${RESULT_QUESTION}\` — necesitás una definición de otro rol${who.some((r) => r.id === "persona") ? " o de la persona" : ""} para seguir. Escribí la pregunta, ` +
         "una línea `PARA: <rol>` y después la línea de resultado. Te devuelvo la respuesta y seguís. " +
-        "Preguntá solo lo que de verdad bloquea: no inventes requisitos, pero tampoco preguntes lo que ya dice la especificación. Podés consultar a:",
+        "Preguntá solo lo que de verdad bloquea: no inventes requisitos, pero tampoco preguntes lo que ya dice la especificación. " +
+          "Podés consultar a cualquiera del equipo: elegí a quien más sepa de eso por lo que hace y por lo que ya trabajó (quien todavía no trabajó en la sesión no vio nada todavía). Son:",
       ...who.map((r) => `  - \`${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
     );
+    // Una consulta no sirve para pedir cambios: quien responde no modifica nada
+    const returns = outcomes.filter((o) => o !== RESULT_OK && o !== RESULT_NOTHING);
+    if (returns.length) {
+      lines.push(
+        `  Una consulta es **solo para preguntar**: quien la responde no modifica archivos. Si necesitás que otro rol cambie algo, no preguntes: terminá con \`RESULTADO: ${returns[0]}\` y decí qué cambiar.`,
+      );
+    }
   }
   const person = askable.some((r) => (typeof r === "string" ? r : r.id) === "persona");
+  if (waitable) {
+    lines.push(
+      `- \`RESULTADO: ${RESULT_WAIT}\` — lo que te falta lo está haciendo **otra tarea de esta sesión** que todavía no terminó (mirá «Las otras tareas de esta sesión»). ` +
+        "Dejá hecho lo que ya se puede, escribí una línea `ESPERA: <TASK-…>` con la tarea que necesitás y después la línea de resultado. " +
+        "opensoma pausa tu tarea, la retoma cuando esa termine y junta su trabajo en tu carpeta. Es un tema del equipo: no se lo preguntes a la persona.",
+    );
+  }
   lines.push(
-    `- \`RESULTADO: ${RESULT_BLOCKED}\` — no podés avanzar por algo que nadie del equipo puede resolver (explicá qué falta).` +
+    `- \`RESULTADO: ${RESULT_BLOCKED}\` — **solo** para lo que ningún agente puede hacer desde esta PC: instalar un programa o un servicio que no está (Docker, una base de datos), ` +
+      "darle permisos a una carpeta, iniciar sesión en una cuenta, una clave o credencial, o un dato o una decisión del negocio que no está escrito en ningún lado. " +
+      "**Lo demás lo resuelve el equipo:** una decisión técnica la tomás vos (o la consultás con quien sepa)" +
+      (waitable ? `, y lo que hace otra tarea se espera (\`${RESULT_WAIT}\`)` : "") +
+      ". Si te bloqueás, opensoma primero se lo pasa a quien coordina el equipo, y solo si de verdad hace falta se lo pide a la persona: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés)." +
       (person ? " Si la persona lo puede resolver con una respuesta, preguntale a `persona` en vez de bloquearte." : ""),
   );
   return lines.join("\n");
@@ -475,12 +517,18 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
   ];
   if (role.produces.length) lines.push(`Tu entrega: ${role.produces.join(", ")}.`, "");
   if (producesTasks) {
-    const devs = taskRoles?.length ? taskRoles : [{ id: taskRole, description: "", replicas: 1 }];
-    const several = devs.length > 1;
+    const devs = taskRoles?.length ? taskRoles : [{ id: taskRole, description: "", replicas: 1, after: [] }];
+    // Los que arrancan las tareas y los que reciben el trabajo de otro en el recorrido (revisar, probar…)
+    const doers = devs.filter((d) => !d.after?.length);
+    const chained = devs.filter((d) => d.after?.length);
+    const late = closeRoles ?? [];
+    const one = doers.length === 1 && !late.length;
     lines.push(
       "## Tareas para el equipo",
       "",
-      "Creá las tareas en el tablero con la herramienta `task_create` del MCP `opensoma`. Para CADA tarea:",
+      "Cada agente que no planifica trabaja **solo con las tareas que le asignás vos** en el tablero: las lee de ahí y, si " +
+        "no tiene, te las pide. Su etapa dice cuándo trabaja. Creá las tareas con la herramienta `task_create` del MCP " +
+        "`opensoma`. Para CADA tarea:",
       "",
       // Un rol de solo lectura con una herramienta que lo encierra (Codex) llegó a darse por bloqueado sin llamar a
       // `task_create`: leyó «solo lectura» en su entorno y dedujo que tampoco podía escribir el tablero
@@ -492,46 +540,52 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
             "",
           ]
         : []),
-      several
-        ? `- etiquetas exactas: \`run:${run.id}\` y \`role:<dev>\` con el rol que la ejecuta (uno solo por tarea)`
-        : `- etiquetas exactas: \`run:${run.id}\` y \`role:${devs[0].id}\``,
+      one
+        ? `- etiquetas exactas: \`run:${run.id}\` y \`role:${doers[0].id}\``
+        : `- etiquetas exactas: \`run:${run.id}\` y \`role:<agente>\` con el agente que la hace (uno solo por tarea)`,
       "- criterios de aceptación verificables",
       "- dependencias entre tareas si una necesita a otra",
-      "- tareas chicas: cada una se implementa, se prueba y se revisa por separado",
+      "- tareas chicas: cada una se hace, se controla y se revisa por separado",
       "",
     );
-    if (several) {
+    if (!one) {
+      const tag = (d) => `${d.description ? ` — ${d.description}` : ""}${d.replicas > 1 ? ` (${d.replicas} trabajando a la vez)` : ""}`;
       lines.push(
-        "Roles que ejecutan las tareas (asigná cada tarea según su área):",
+        "Los agentes y cuándo trabajan (**cada uno tiene que tener al menos una tarea suya**, según lo que hace):",
         "",
-        ...devs.map((d) => `- \`role:${d.id}\`${d.description ? ` — ${d.description}` : ""}${d.replicas > 1 ? ` (${d.replicas} trabajando a la vez)` : ""}`),
+        ...doers.map((d) => `- \`role:${d.id}\` · Por cada tarea${tag(d)}`),
+        ...late.map((r) => `- \`role:${r.id}\` · ${r.stage === "publish" ? "Entrega (al final, con todo terminado y verificado)" : "Cierre (al final, con todo integrado)"}${r.description ? ` — ${r.description}` : ""}`),
+        "",
+      );
+      if (late.length) {
+        lines.push(
+          "Las tareas de Cierre y Entrega **dependen de todas las de Por cada tarea**, con criterios de aceptación = los " +
+            "entregables que piden las reglas de ese agente.",
+          "",
+        );
+      }
+    }
+    if (chained.length) {
+      lines.push(
+        "Estos agentes **reciben cada tarea terminada** de los que se la pasan (la revisan, la prueban…): no hace falta " +
+          "darles tareas propias; dales una solo si tienen trabajo aparte de eso.",
+        "",
+        ...chained.map((d) => `- \`role:${d.id}\` · recibe lo de ${d.after.map((x) => `\`${x}\``).join(", ")}${d.description ? ` — ${d.description}` : ""}`),
+        "",
+        `Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
         "",
       );
     }
-    if (devs.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
+    if (doers.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
       lines.push(
-        "Varias personas del equipo trabajan al mismo tiempo: armá tareas independientes entre sí (idealmente cada una en su " +
-          "módulo, servicio o carpeta) y marcá las dependencias reales para que no se pisen.",
-        "",
-      );
-    }
-    if (closeRoles.length) {
-      lines.push(
-        "Cierre y entrega del equipo: además, creá **una tarea por cada uno de estos roles** (corren al final, con todo integrado):",
-        "",
-        ...closeRoles.map((r) => `- \`role:${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
-        "",
-        "Cada una con las etiquetas `run:" + run.id + "` y su `role:<rol>`, que **dependa de todas las tareas de implementación**, " +
-          "y con criterios de aceptación = los entregables que piden sus reglas (ej. `devops.md`, `documentation.md`).",
+        "Varios agentes trabajan al mismo tiempo: armá tareas independientes entre sí (idealmente cada una en su parte " +
+          "del trabajo) y marcá las dependencias reales para que no se pisen.",
         "",
       );
     }
     lines.push(
-      `Las pruebas y la revisión **no** llevan tarea propia: el tester y el reviewer trabajan sobre cada tarea de ` +
-        `implementación (${devs.map((d) => `\`role:${d.id}\``).join(", ")}). Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
-      "",
-      `Si después de revisar el tablero, las especificaciones y el código **todo lo que pide la orden ya está hecho**, no ` +
-        `inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
+      `Si después de revisar el tablero, las especificaciones y lo que ya está hecho **todo lo que pide la orden ya está ` +
+        `hecho**, no inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
       "",
     );
   }
@@ -634,8 +688,31 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
       "",
     );
   }
-  lines.push(...feedbackBlock(feedback), closing(outcomes, askable));
+  const others = otherTasksBlock(run, task);
+  lines.push(...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
   return lines.join("\n");
+}
+
+const TASK_STATE = { done: "terminada", running: "en curso", pending: "sin empezar", blocked: "frenada" };
+
+/**
+ * Las otras tareas de la sesión, con su estado: para saber si lo que le falta lo está haciendo otra (y esperarla en
+ * vez de preguntarle a la persona). En wa-banking-channel, el dev de la observabilidad (TASK-4) necesitaba los
+ * reintentos y la DLQ que hacía TASK-3 al mismo tiempo, no lo sabía, y le preguntó a la persona si podía «integrar la
+ * implementación aprobada».
+ */
+function otherTasksBlock(run, task) {
+  const others = Object.entries(run.tasks ?? {}).filter(([id]) => id !== task.id);
+  if (!others.length) return [];
+  return [
+    "## Las otras tareas de esta sesión",
+    "",
+    "Las hace el equipo en paralelo o después de la tuya. Si lo que te falta lo hace una que no terminó, esperala (ver el cierre); si ya terminó, su trabajo ya está integrado en la rama de la sesión.",
+    "",
+    ...others.slice(0, 40).map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""})`),
+    ...(others.length > 40 ? [`- … y ${others.length - 40} más`] : []),
+    "",
+  ];
 }
 
 /**
@@ -780,6 +857,67 @@ export function arbitrationPrompt({ run, arbiter, task, taskText, reviewer, owne
   ].join("\n");
 }
 
+/** Lo que decide quien coordina cuando un agente se traba: `DECISION: seguir | esperar <TASK-…> | persona`. */
+export function parseTriage(text) {
+  const line = String(text).match(/^\s*\**\s*DECISI[OÓ]N:\**\s*(.+)$/im)?.[1]?.trim() ?? "";
+  const kind = /^esperar/i.test(line) ? "wait" : /^persona/i.test(line) ? "person" : /^seguir/i.test(line) ? "continue" : null;
+  const detail = String(text)
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*\**\s*(DECISI[OÓ]N|RESULTADO):/i.test(l))
+    .join("\n")
+    .trim();
+  return { kind, wait: kind === "wait" ? [...new Set(line.toUpperCase().match(/[A-Z][A-Z0-9]*-\d+/g) ?? [])] : [], detail };
+}
+
+/**
+ * **Antes de molestar a la persona, decide el equipo.** Un agente se trabó (se bloqueó, o consultó varias veces y no
+ * avanza): quien coordina el equipo mira qué le falta y decide si es algo del equipo (lo resuelve él: una decisión
+ * técnica, esperar a otra tarea) o algo que solo puede hacer la persona (instalar un programa, un permiso, iniciar
+ * sesión, una clave, un dato del negocio). Solo en ese caso llega a la persona, con el pedido ya claro.
+ */
+export function triagePrompt({ run, lead, role, task, taskText, blocker, cwd }) {
+  const tasks = Object.entries(run.tasks ?? {});
+  return [
+    `# Sesión ${run.id} — ${role.id} se trabó${task ? ` en ${task.id}` : ""}`,
+    "",
+    ...toolHint(lead),
+    `Coordinás el equipo. ${role.id} no puede avanzar y, antes de molestar a la persona, decidís vos cómo sigue. ` +
+      "El equipo es autónomo: a la persona solo le llega lo que **ningún agente puede hacer desde esta PC**.",
+    "",
+    ...(task
+      ? ["## La tarea", "", "```", String(taskText ?? task.title ?? "").trim(), "```", ""]
+      : []),
+    ...specBlock(run.spec, lead, run),
+    ...workdir(cwd, "solo lectura"),
+    "",
+    `## Lo que dice ${role.id}`,
+    "",
+    clip(String(blocker ?? ""), 6000),
+    "",
+    ...(tasks.length
+      ? [
+          "## Las tareas de esta sesión",
+          "",
+          ...tasks.slice(0, 40).map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""})`),
+          "",
+        ]
+      : []),
+    "## Qué tenés que decidir",
+    "",
+    "Elegí una sola y escribila en una línea `DECISION: …`:",
+    "",
+    `- \`DECISION: esperar <TASK-…>\` — lo que le falta lo hace otra tarea de esta sesión que no terminó${task ? "" : " (solo si es una tarea)"}. ` +
+      "Se pausa la suya y se retoma con ese trabajo ya junto.",
+    `- \`DECISION: seguir\` — es algo que el equipo resuelve: una decisión técnica (la tomás vos), un dato que está en la especificación o en el proyecto, ` +
+      `o hacer ahora lo que se puede y dejar lo demás anotado como pendiente. Debajo escribí **qué tiene que hacer ${role.id}**, concreto.`,
+    "- `DECISION: persona` — **solo** si nadie del equipo lo puede hacer: instalar un programa o un servicio que no está (por ejemplo Docker), un permiso sobre una carpeta, " +
+      "iniciar sesión en una cuenta, una clave o credencial, o un dato o decisión del negocio que no está escrito en ningún lado. Debajo escribí, para la persona y en " +
+      "palabras simples, **qué tiene que hacer** (con el programa, la carpeta o el dato exactos).",
+    "",
+    "No modifiques archivos ni tareas: solo decidí. Terminá con `RESULTADO: ok`.",
+  ].join("\n");
+}
+
 /**
  * La entrega se trabó: el revisor (ej. del pull request) siguió pidiendo cambios aunque se corrigió varias veces. El
  * líder decide si lo pendiente es imprescindible o se entrega así (lo pendiente queda como mejora).
@@ -885,6 +1023,36 @@ export function finalFixPrompt({ run, role, cwd, command, output, attempt, feedb
       "tiempo (por ejemplo, compara dos instantes que pueden ser iguales, depende del orden o de datos que se repiten), hacelo " +
       "determinístico: no lo borres ni lo desactives. Corré la verificación hasta que pase y contá qué cambiaste.",
     "No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
+    "",
+    ...feedbackBlock(feedback),
+    closing(outcomes, askable),
+  ].join("\n");
+}
+
+/**
+ * Antes de entregar, opensoma trajo lo último de la rama principal (lo que entregaron otras sesiones u otras PCs
+ * mientras esta trabajaba) y quedaron conflictos: que los resuelva un dev, así lo que se publica (el pull request)
+ * no llega con conflictos.
+ */
+export function baseConflictPrompt({ run, role, cwd, base, files, attempt, feedback, outcomes, askable }) {
+  return [
+    `# Sesión ${run.id} — antes de entregar: juntar lo último de ${base}${attempt > 1 ? ` (intento ${attempt})` : ""}`,
+    "",
+    ...toolHint(role),
+    "## Orden del equipo",
+    "",
+    run.order.trim(),
+    "",
+    ...workdir(cwd, "la rama con todo el trabajo del equipo integrado"),
+    "",
+    `Mientras el equipo trabajaba, a \`${base}\` llegó trabajo de otras sesiones. Antes de publicar lo junté en la rama de la ` +
+      "sesión y quedaron conflictos marcados (<<<<<<< ======= >>>>>>>) en:",
+    ...files.map((f) => `- ${f}`),
+    "",
+    "Resolvelos combinando las dos versiones, **sin perder lo de ninguna**: lo que hizo este equipo y lo que ya estaba en " +
+      `\`${base}\`. Si los dos crearon el mismo archivo (un índice, una tabla, un script común), dejá uno solo que sirva para ` +
+      "los dos. Que no quede ningún marcador y que la verificación del proyecto pase.",
+    "No uses git para terminar el merge (ni add, ni commit, ni merge --continue): opensoma lo cierra al guardar.",
     "",
     ...feedbackBlock(feedback),
     closing(outcomes, askable),

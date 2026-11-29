@@ -26,14 +26,16 @@ test("tiene de todo y cada lugar queda en el piso, sin pisar un mueble ni otro l
   for (const gx of [20, 34, 60]) {
     const { items, spots } = layoutKitchen(gx, 17);
     const kinds = new Set(items.map((i) => i.kind));
-    for (const k of ["heladera", "mesada", "dispenser", "desayunador", "banqueta", "mesa", "silla", "sillon", "mesita", "tv", "sillon-juegos", "gaseosas", "snacks"]) assert.ok(kinds.has(k), `con ${gx} de ancho hay ${k}`);
-    for (const k of ["cafe", "heladera", "micro", "agua", "barra", "mesa", "sillon", "charla", "juego", "gaseosa", "snack"]) assert.ok(spots.some((s) => s.kind === k), `un lugar para ${k}`);
+    for (const k of ["heladera", "mesada", "dispenser", "desayunador", "banqueta", "mesa", "silla", "sillon", "mesita", "tv", "sillon-juegos", "gaseosas", "snacks", "biblioteca", "biblioteca-frente", "sillon-lectura", "lampara", "alfombra"]) assert.ok(kinds.has(k), `con ${gx} de ancho hay ${k}`);
+    for (const k of ["cafe", "heladera", "micro", "agua", "barra", "mesa", "sillon", "charla", "juego", "gaseosa", "snack", "libros", "lectura"]) assert.ok(spots.some((s) => s.kind === k), `un lugar para ${k}`);
     assert.equal(new Set(spots.map((s) => `${s.x},${s.y}`)).size, spots.length);
     for (const s of spots) {
       assert.ok(s.x > 0.5 && s.x < gx - 0.5 && s.y > 17 && s.y < 17 + KITCHEN_DEPTH - 0.5, `dentro de la cocina (${s.kind} en ${s.x}, ${s.y})`);
       for (const it of items.filter((i) => i.solid)) assert.ok(!(s.x > it.box.x && s.x < it.box.x + it.box.w && s.y > it.box.y && s.y < it.box.y + it.box.h), `${s.kind} no queda adentro de ${it.kind}`);
       // Quien tiene a alguien al lado para charlar, lo tiene de verdad (y es mutuo)
       if (s.mate !== undefined) assert.equal(spots[s.mate].mate, spots.indexOf(s));
+      // Cada lugar para sacar un libro dice de qué biblioteca (a esa le falta el libro después)
+      if (s.kind === "libros") assert.ok(["biblioteca", "biblioteca-frente"].includes(items[s.shelf]?.kind), `libros en ${s.x}, ${s.y} tiene su biblioteca`);
     }
   }
   // Una sala más ancha tiene más lugares
@@ -78,4 +80,46 @@ test("al sacar la cocina, los que estaban ahí vuelven a su base de carga", () =
   runFor(w, 24_000);
   setKitchen(w, false);
   for (const a of w.actors) assert.deepEqual({ x: a.x, y: a.y }, w.room.chargers[a.desk]);
+});
+
+test("el rincón de lectura: se saca un libro de la biblioteca y se lo lee en un sillón (a los sillones no se llega sin libro)", () => {
+  const w = run();
+  setKitchen(w, true);
+  const k = w.kitchen;
+  const shelf = k.spots.findIndex((s) => s.kind === "libros");
+  const seats = k.spots.map((s, i) => (s.kind === "lectura" ? i : -1)).filter((i) => i >= 0);
+  assert.equal(seats.length, 2);
+  // Nadie va derecho a un sillón de lectura; y si nadie está leyendo, uno va solo a buscar un libro (el rincón se ve
+  // en uso)
+  let read = false;
+  for (let t = 0; t < 90_000; t += 500) {
+    runFor(w, 500);
+    for (const a of w.actors) if (seats.includes(k.at[a.key])) assert.ok(a.book, `${a.key} no se sentó a leer sin libro`);
+    read ||= w.actors.some((a) => kitchenAt(w, a)?.spot.kind === "lectura");
+  }
+  assert.ok(read, "alguien fue solo a leer");
+  assert.ok(w.actors.filter((a) => a.book).length <= 1, "sin juntarse todos a leer");
+  // Uno va a la biblioteca: saca el libro y, al rato, lo lleva a un sillón libre
+  for (const x of w.actors) {
+    if (!seats.includes(k.at[x.key]) && k.spots[k.at[x.key]]?.kind !== "libros") continue;
+    k.at[x.key] = undefined;
+    x.book = false;
+  }
+  const a = w.actors.find((x) => k.at[x.key] !== shelf);
+  k.at[a.key] = shelf;
+  k.next[a.key] = 0;
+  delete k.since[a.key];
+  a.path = route(w, a, k.spots[shelf]);
+  a.idleSince = Number.POSITIVE_INFINITY;
+  runFor(w, 12_000);
+  assert.ok(seats.includes(k.at[a.key]), "fue a un sillón de lectura");
+  assert.equal(a.book, true, "con el libro");
+  assert.equal(a.bookFrom, k.spots[shelf].shelf, "y se sabe de qué biblioteca lo sacó");
+  runFor(w, 8_000);
+  assert.equal(kitchenAt(w, a)?.spot.kind, "lectura", "y se sentó a leer");
+  // Si le toca trabajar, deja el libro
+  a.state = "work";
+  runFor(w, 100);
+  assert.equal(a.book, false);
+  assert.equal(a.bookFrom, undefined);
 });

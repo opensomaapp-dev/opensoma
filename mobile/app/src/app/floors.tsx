@@ -9,7 +9,7 @@ import { Appear, Badge, Btn, Card, Empty, ErrorBox, Progress, Row, Screen, Secti
 import { teamTitle } from '@/lib/api';
 import { quotaText, spentText, tokensText, type Level } from '@/lib/floors';
 import { officeColor } from '@/lib/office-colors';
-import { useBuilding } from '@/lib/use-building';
+import { useFloors } from '@/lib/use-floors';
 import { OfficeRequests } from '@/components/office-requests';
 import { useSession } from '@/lib/session';
 
@@ -20,9 +20,7 @@ import { useSession } from '@/lib/session';
  * Es para mirar todo de un vistazo. Lo de cada PC se lee de esa PC (por el puente); el tablero, de la que se está
  * mirando. Tocar un piso pasa a esa PC, y tocar una sesión de la PC actual la abre.
  *
- * Con el proyecto en dos o más PCs, arriba va **el edificio del juego** (`office/building.tsx`, el mismo de la PC):
- * cada PC es una oficina con su equipo adentro, y en la vereda de la planta baja están los frentes del tablero.
- * Tocando una oficina se pasa a esa PC; tocando un frente se ve qué es. Se mueve con un dedo y se acerca con dos.
+ * Con el proyecto en dos o más PCs, el botón **Meet** lleva a hablar con el Vos de cada oficina.
  *
  * Etapa 1 de «un proyecto, varias oficinas» (docs/es/arquitectura/18-propuesta-varias-oficinas.md).
  */
@@ -37,7 +35,7 @@ const STATE: Record<Level['state'], { label: string; tone: Tone }> = {
 export default function Pisos() {
   const { link, project, switchPc } = useSession();
 
-  const { floors, board, questions, mine, levels, ground, pulse, versions, withProject, offices } = useBuilding();
+  const { floors, board, questions, mine, levels, ground, pulse, versions, withProject } = useFloors();
 
   return (
     <Screen padTop={false} onRefresh={() => (floors.reload(), board.reload())}>
@@ -70,11 +68,10 @@ export default function Pisos() {
         </Appear>
       ) : null}
 
-      {/* El edificio del juego (cada PC, una oficina; en la vereda, los frentes): se abre a pantalla completa. Antes
-          iba acá, en un recuadro: quedaba chico y, adentro de una pantalla que se desplaza, casi no se podía mover */}
-      {offices.length >= 2 ? (
+      {/* Hablar con el Vos de cada oficina: cómo viene y lo que necesita */}
+      {withProject.length >= 2 ? (
         <Appear index={1}>
-          <Btn title="Entrar al edificio" icon="business" onPress={() => router.push('/building')} />
+          <Btn title="Meet: hablar con las oficinas" icon="videocam" onPress={() => router.push('/meet')} />
         </Appear>
       ) : null}
 
@@ -137,6 +134,7 @@ export default function Pisos() {
           <SectionTitle>Marcha del proyecto</SectionTitle>
           <Card>
             <View style={{ gap: Space.sm }}>
+              {pulse.sprint ? <T kind="muted">{pulse.sprint}</T> : null}
               <T style={{ fontWeight: '600' }}>{pulse.progress}</T>
               <T kind="muted">{pulse.eta}</T>
               {pulse.deadline ? (
@@ -164,7 +162,7 @@ export default function Pisos() {
                 </View>
               ))}
               {pulse.attention.length > 5 ? <T kind="faint">y {pulse.attention.length - 5} más para mirar</T> : null}
-              {!pulse.attention.length ? <T kind="faint">Ningún frente trabado.</T> : null}
+              {!pulse.attention.length ? <T kind="faint">Ningún ítem trabado.</T> : null}
               {pulse.clashes.slice(0, 4).map((c) => (
                 <T key={c} kind="muted">
                   Choque: {c}
@@ -223,10 +221,10 @@ export default function Pisos() {
               {ground.ready.length > 6 ? <T kind="faint">y {ground.ready.length - 6} más para empezar</T> : null}
               {ground.tokens > 0 ? (
                 <T kind="faint">
-                  Consumo de los frentes, entre todas las PCs: {tokensText(ground.tokens)} tokens{ground.usd > 0 ? ` (USD ${ground.usd.toFixed(2)} informados)` : ''}
+                  Consumo de los ítems, entre todas las PCs: {tokensText(ground.tokens)} tokens{ground.usd > 0 ? ` (USD ${ground.usd.toFixed(2)} informados)` : ''}
                 </T>
               ) : ground.usd > 0 ? (
-                <T kind="faint">Gasto de los frentes, entre todas las PCs: USD {ground.usd.toFixed(2)}</T>
+                <T kind="faint">Gasto de los ítems, entre todas las PCs: USD {ground.usd.toFixed(2)}</T>
               ) : null}
               <T kind="faint">Las tareas del proyecto se toman y se lanzan desde la PC.</T>
             </View>

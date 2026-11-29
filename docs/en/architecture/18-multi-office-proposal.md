@@ -4,6 +4,12 @@
 > built; at the end of each one is what **still has to be tried with several real PCs** and what was left out on
 > purpose. The full list of what is untested is in [What is still untested](#what-is-still-untested).
 
+> **What each thing is called today.** This document tells how it was built, in the words of that time. The
+> interface now says **backlog** (the project board), **item** (a front), **sprint** (what can be done today) and
+> **close the sprint** (integrate the fronts). Also, an item is no longer unlocked when the one it depends on
+> finishes, but when **its sprint is closed**; and each close leaves a **retro**. All of that is in
+> [20. Backlog, sprints and retro](20-backlog-sprints-retro.md). In the code the names did not change.
+
 ## The idea
 
 Today opensoma coordinates a team of agents **inside one PC**. The proposal is to go one level up: a company with a
@@ -123,7 +129,7 @@ Read-only: no security change.
 >
 > **Done later: the game's building.** The Office, with the project on two or more PCs, starts in a building made with
 > the game's art: one office per PC (two per floor), with its team inside, and the board's fronts as cubes on the
-> ground-floor pavement, launched from there. It is also on the phone's Pisos screen. Detail:
+> ground-floor pavement, launched from there. (It was also on the phone's Pisos screen; later the game was removed from the app.) Detail:
 > [16 · The Office](16-office.md), "The building".
 >
 > **Done: on the phone.** The app's **Pisos** screen (`mobile/app/src/app/floors.tsx`, with the math in
@@ -440,6 +446,14 @@ without permission cannot.
 > - A session launched from a front reports to the board what it spent (when it finishes, when it stops and when it
 >   is left waiting for quota), per session, with its PC and how much each tool put in. Reporting twice does not add
 >   twice.
+> - **Sessions that did not come from an item** (the planning that builds the backlog, a standalone one) are also
+>   project consumption: when any session ends, the runner uploads what this PC's sessions spent that has not been
+>   reported yet (`reportLooseRuns` in `run/project-task.mjs`, with the board's `spend` operation; what was reported
+>   is noted in `.opensoma/tablero/gastos-informados.json`), and the panel checks it now and then when reading the
+>   board (so the ones that ended before this also come in). They go in the board's `loose`, per session; past 200,
+>   the oldest are merged per PC and per tool so the total does not drop. They add to their PC (the machine name; the
+>   account arrives in `OPENSOMA_RUN_BY`), to their tool and to the total, and in Pisos they go in a "No item" row.
+>   Only in a project that already uses the shared board: with a single PC nothing is created on the remote.
 > - `boardCosts` adds it up per front, per PC and per tool. Since it comes from the board, it shows even if the other
 >   PCs are off. In Pisos: the **Consumo del proyecto** (Project consumption) section (`Costs.tsx`).
 > - **It is measured in tokens**, which is what almost every tool reports (`tokensOfLog` in `run/observability.mjs`
@@ -528,7 +542,8 @@ without permission cannot.
 >     ask, answer, put on hold, withdraw and turn "answers by itself" on or off; and on the **agent's question**
 >     (`question-card.tsx`) there is a "Pedírselo a otra oficina" button that creates the request tied to that
 >     question. It is the only thing on the board the phone can change (`REQUEST_OPS` in the `allowed()` closed
->     list, with its test). The phone's building shows the delivery crossing floors, like the PC.
+>     list, with its test). Later **Meet** was added (`mobile/app/src/app/meet/`): a
+>     conversation with each office's You, built from these same requests.
 >   - **Notifications, even when nobody is watching the screen** (`desktop/lib/board-watch.cjs`, `watchBoard` in
 >     `main.cjs`): every minute opensoma asks the open project's panel for the board. With that the panel delivers
 >     the answers that arrived and answers by itself what it can, and what is new is notified on the PC and on the

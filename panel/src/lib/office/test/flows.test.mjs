@@ -81,8 +81,8 @@ test("F5: una rama con conflictos llega con el dron y las pantallas los muestran
   ev(w, { type: "branch_integrated", task: id, ref: "origin/feature-x", conflicts: ["a.ts", "b.ts"] });
   const dev = actor(w, "dev");
   assert.equal(dev.phase, "conflicto");
-  assert.equal(w.drone?.carry, "branch");
-  until(w, () => w.drone === null);
+  // Le llega directo (ya no lo trae un dron)
+  assert.equal(w.drone, null);
   assert.match(dev.bubble.text, /2 conflicto/);
   // Sigue mostrando los conflictos hasta que termina su paso
   ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: id });
@@ -144,9 +144,7 @@ test("F8: si devuelve la verificación (que no es un robot), lo trae el dron des
   const before = w.actors.length;
   ev(w, { type: "handoff", task: id, from: "verificación", to: "dev", when: "tests_fallan", attempt: 1, text: "3 pruebas fallan" });
   assert.equal(w.actors.length, before, "no aparece un robot «verificación»");
-  assert.equal(w.drone.carry, "back");
-  assert.deepEqual(w.drone.from, w.room.rack);
-  until(w, () => w.drone === null);
+  assert.equal(w.drone, null, "ya no hay dron: le llega directo");
   assert.match(actor(w, "dev").bubble.text, /3 pruebas fallan/);
 });
 
@@ -442,4 +440,70 @@ test("la sala no cambia de escena en medio de la sesión: con copias en paralelo
     ev(old, { type: "step_started", step: i, role: "d1", tool: "codex", task: `TASK-${i}` });
   }
   assert.equal(old.room.zones, undefined);
+});
+
+test("consultas y devoluciones entre copias: mientras siguen pendientes, los dos robots están en su puesto (pasó: quedaba un puesto vacío con el hilo llegando)", () => {
+  const run = (x, ms) => {
+    for (let t = 0; t < ms; t += 50) tick(x, 50, () => 0.5);
+  };
+  const w = world();
+  withTask(w, "TASK-1");
+  withTask(w, "TASK-2");
+  // Dos dev y dos tester en paralelo
+  ev(w, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" });
+  ev(w, { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" });
+  settleAll(w);
+  ev(w, { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true });
+  // La copia terminó y se desvanece
+  until(w, () => actor(w, "dev·2").away);
+  ev(w, { type: "step_started", step: 3, role: "tester", tool: "opencode", task: "TASK-1" });
+  ev(w, { type: "step_started", step: 4, role: "tester", tool: "opencode", task: "TASK-2" });
+  settleAll(w);
+  ev(w, { type: "step_finished", step: 4, role: "tester", task: "TASK-2", ok: true });
+  // El tester·2 le devuelve TASK-2 a quien la hizo: la copia vuelve a su puesto, y quien devolvió no se va
+  ev(w, { type: "handoff", from: "tester", to: "dev", task: "TASK-2", text: "falla una prueba" });
+  const link = pendingLinks(w).find((l) => l.kind === "return");
+  assert.deepEqual([link.fromKey, link.toKey], ["tester·2", "dev·2"]);
+  assert.equal(actor(w, "dev·2").away, false, "quien corrige volvió");
+  run(w, 20000);
+  assert.deepEqual([actor(w, "dev·2").away, actor(w, "tester·2").away], [false, false], "ninguno de los dos se desvanece mientras sigue pendiente");
+  const seat = w.desks[actor(w, "dev·2").desk].seat;
+  assert.ok(Math.hypot(actor(w, "dev·2").x - seat.x, actor(w, "dev·2").y - seat.y) < 0.3, "y está sentado en su puesto");
+  // La corrige y queda resuelta: recién ahí las copias se van
+  ev(w, { type: "step_started", step: 5, role: "dev", tool: "codex", task: "TASK-2" });
+  assert.equal(actor(w, "dev·2").step, 5, "la corrige la misma copia");
+  settleAll(w);
+  ev(w, { type: "step_finished", step: 5, role: "dev", task: "TASK-2", ok: true });
+  assert.equal(pendingLinks(w).filter((l) => l.done === null).length, 0);
+  until(w, () => actor(w, "dev·2").away && actor(w, "tester·2").away);
+
+  // Una consulta: la copia que pregunta y quien contesta se quedan; con la respuesta, la copia que ya no trabaja se va
+  const q = world();
+  withTask(q, "TASK-1");
+  withTask(q, "TASK-2");
+  ev(q, { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" });
+  ev(q, { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" });
+  settleAll(q);
+  ev(q, { type: "question", from: "dev", to: "tester", task: "TASK-2", text: "¿Con qué datos lo probás?" });
+  ev(q, { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true });
+  run(q, 20000);
+  assert.equal(actor(q, "dev·2").away, false, "espera la respuesta en su puesto");
+  ev(q, { type: "answer", from: "tester", to: "dev", task: "TASK-2", text: "Con los de la planilla" });
+  until(q, () => actor(q, "dev·2").away);
+
+  // Al abrir una sesión con historia (sin animar) queda igual: las dos puntas en su puesto
+  const h = world();
+  withTask(h, "TASK-1");
+  withTask(h, "TASK-2");
+  for (const e of [
+    { type: "step_started", step: 1, role: "dev", tool: "codex", task: "TASK-1" },
+    { type: "step_started", step: 2, role: "dev", tool: "codex", task: "TASK-2" },
+    { type: "step_finished", step: 2, role: "dev", task: "TASK-2", ok: true },
+    { type: "step_started", step: 3, role: "tester", tool: "opencode", task: "TASK-1" },
+    { type: "step_started", step: 4, role: "tester", tool: "opencode", task: "TASK-2" },
+    { type: "step_finished", step: 4, role: "tester", task: "TASK-2", ok: true },
+    { type: "handoff", from: "tester", to: "dev", task: "TASK-2", text: "falla una prueba" },
+  ])
+    applyEvent(h, { at: at(), ...e }, { instant: true });
+  assert.deepEqual([actor(h, "dev·2").away, actor(h, "tester·2").away], [false, false]);
 });

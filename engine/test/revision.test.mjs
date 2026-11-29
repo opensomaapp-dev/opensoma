@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as versions from "../src/run/workspace/versions.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 import {
   addComment,
   createEntry,
@@ -230,7 +231,10 @@ test("una corrección para un rol del medio de la fila empieza ahí: no se rehac
       runStep: async (step) => {
         const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
         order.push(step.roleId);
-        if (step.roleId === "analista") createBoard(root).createTask({ title: "Demanda", description: "x", labels: [`run:${runId}`, "role:redactor"] });
+        if (step.roleId === "analista") {
+          createBoard(root).createTask({ title: "Demanda", description: "x", labels: [`run:${runId}`, "role:redactor"] });
+          planCloseTasks(root, runId, step.prompt);
+        }
         if (step.roleId === "redactor") writeFileSync(join(step.cwd, "demanda.md"), "# Demanda\n");
         if (step.roleId === "corrector") writeFileSync(join(step.cwd, "demanda.md"), "# Demanda corregida\n");
         return { ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1 };
@@ -266,7 +270,10 @@ test("rondas: el comentario muestra la respuesta del equipo y lo que cambió; la
     const engine = createEngine(root, {
       runStep: async (step) => {
         const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
-        if (step.roleId === "analista") createBoard(root).createTask({ title: "Demanda", description: "x", labels: [`run:${runId}`, "role:redactor"] });
+        if (step.roleId === "analista") {
+          createBoard(root).createTask({ title: "Demanda", description: "x", labels: [`run:${runId}`, "role:redactor"] });
+          planCloseTasks(root, runId, step.prompt);
+        }
         if (step.roleId === "redactor") {
           const fixing = /Correcciones de la revisión/.test(step.prompt);
           if (fixing) fixes++;

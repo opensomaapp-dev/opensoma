@@ -66,7 +66,7 @@ export function PedirAOficina({ open, onOpenChange, office = null }: { open: boo
             <ArrowLeftRight size={16} aria-hidden /> {office ? tr("Pedirle algo a {pc}", { pc: office }) : tr("Pedidos entre oficinas")}
           </DialogTitle>
           <DialogDescription className="mt-1 text-meta" style={{ color: HOLO.muted }}>
-            {tr("Lo que tu equipo necesita de otra oficina para seguir. Si todavía no está, espera al frente que lo entrega y llega solo.")}
+            {tr("Lo que tu equipo necesita de otra oficina para seguir. Si todavía no está, espera al ítem que lo entrega y llega solo.")}
           </DialogDescription>
         </div>
 

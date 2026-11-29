@@ -4,6 +4,12 @@
 > se hizo; al final de cada una figura lo que **falta probar con varias PCs de verdad** y lo que quedó afuera a
 > propósito. La lista completa de lo que no está probado está en [Lo que falta probar](#lo-que-falta-probar).
 
+> **Cómo se llama hoy cada cosa.** Este documento cuenta cómo se construyó, con las palabras de entonces. En la
+> interfaz ahora se dice **backlog** (el tablero del proyecto), **ítem** (un frente), **sprint** (lo que hoy se puede
+> hacer) y **cerrar el sprint** (integrar los frentes). Además, un ítem ya no se destraba cuando termina aquel del
+> que depende, sino cuando se **cierra su sprint**; y cada cierre deja una **retro**. Todo eso está en
+> [20. Backlog, sprints y retro](20-backlog-sprints-retro.md). En el código los nombres no cambiaron.
+
 ## La idea
 
 Hoy opensoma coordina un equipo de agentes **dentro de una PC**. La propuesta es subir un nivel: una empresa con un
@@ -122,7 +128,7 @@ Solo lectura: no cambia nada de seguridad.
 >
 > **Hecho después: el edificio del juego.** La Oficina, con el proyecto en dos o más PCs, arranca en un edificio hecho
 > con el arte del juego: una oficina por PC (dos por piso), con su equipo adentro, y los frentes del tablero como
-> cubos en la vereda de la planta baja, que se lanzan desde ahí. Está también en la pantalla Pisos del celular.
+> cubos en la vereda de la planta baja, que se lanzan desde ahí. (Estuvo también en la pantalla Pisos del celular; después el juego se sacó de la app.)
 > Detalle: [16 · La Oficina](16-oficina.md), «El edificio».
 >
 > **Hecho: en el celular.** La pantalla **Pisos** de la app (`mobile/app/src/app/floors.tsx`, con la cuenta en
@@ -424,6 +430,14 @@ permiso no puede.
 > **Hecho: lo que gasta cada frente** (`board/shared.mjs`, `run/project-task.mjs`).
 > - Una sesión lanzada desde un frente le informa al tablero lo que gastó (al terminar, al detenerse y cuando queda
 >   esperando cupo), por sesión, con su PC y cuánto puso cada herramienta. Informar dos veces no suma doble.
+> - **Las sesiones que no salieron de un ítem** (la planificación que arma el backlog, una suelta) también son
+>   consumo del proyecto: al terminar cualquier sesión, el ejecutor sube lo que gastaron las de esta PC que todavía
+>   no informaron (`reportLooseRuns` en `run/project-task.mjs`, con la operación `spend` del tablero; lo informado
+>   se anota en `.opensoma/tablero/gastos-informados.json`), y el panel lo revisa cada tanto al leer el tablero (así
+>   entran también las que terminaron antes de esto). Van en `loose` del tablero, por sesión; pasadas las 200, las más
+>   viejas se juntan por PC y por herramienta para que el total no baje. Suman a su PC (el nombre de la máquina; la
+>   cuenta llega en `OPENSOMA_RUN_BY`), a su herramienta y al total, y en Pisos van en una fila «Sin ítem». Solo en
+>   un proyecto que ya usa el tablero compartido: con una sola PC no se crea nada en el remoto.
 > - `boardCosts` lo suma por frente, por PC y por herramienta. Como sale del tablero, se ve aunque las otras PCs
 >   estén apagadas. En Pisos: la sección **Consumo del proyecto** (`Costs.tsx`).
 > - **Se mide en tokens**, que es lo que informa casi toda herramienta (`tokensOfLog` en `run/observability.mjs`
@@ -510,7 +524,8 @@ permiso no puede.
 >     responde, se deja en espera, se retira y se prende o apaga «contesta sola»; y en la **consulta del agente**
 >     (`question-card.tsx`) hay un botón «Pedírselo a otra oficina» que arma el pedido atado a esa consulta. Es lo
 >     único del tablero que el celular puede cambiar (`REQUEST_OPS` en la lista cerrada `allowed()`, con su prueba).
->     El edificio del celular muestra la entrega cruzando de piso, igual que la PC.
+>     Después se sumó **Meet** (`mobile/app/src/app/meet/`): una conversación con el Vos de cada oficina, armada con
+>     estos mismos pedidos.
 >   - **Los avisos, aunque nadie mire la pantalla** (`desktop/lib/board-watch.cjs`, `watchBoard` en `main.cjs`):
 >     cada minuto opensoma le pide el tablero al panel del proyecto abierto. Con eso el panel entrega las respuestas
 >     que llegaron y contesta solo lo que puede, y lo nuevo se avisa en la PC y en el celular: otra oficina le pide

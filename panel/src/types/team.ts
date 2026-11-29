@@ -17,7 +17,6 @@ export type RolePreset = {
   gate?: boolean;
   mcp?: string[];
   description?: string;
-  receivesTasks?: boolean;
   /** "@dev" = vuelve a quien hizo la tarea */
   returnsTo?: string;
   area?: string;
@@ -89,12 +88,17 @@ export type TeamEditorData = {
     rules: string[];
     /** Plantillas de la biblioteca (id, nombre y para qué sirve). */
     templates: { id: string; name: string; description: string }[];
+    /** Para qué sirve cada skill y cada regla (por su nombre). */
+    descriptions: { skills: Record<string, string>; rules: Record<string, string> };
     bases: {
       id: string;
       description: string;
-      binding: { pack: string | null; skills: string[]; rules: string[] } | null;
-      /** Lo que recibe de los packs un rol de cada especialidad (backend, frontend…). */
-      byArea: Record<string, { pack: string | null; skills: string[]; rules: string[] } | null>;
+      /** Sus instrucciones (sin el encabezado): un agente que parte de este se las copia. */
+      body: string;
+      /** Lo que el pack le asigna (skills, rules y plantillas): se le marca al elegirlo. */
+      binding: { pack: string | null; skills: string[]; rules: string[]; templates?: string[] } | null;
+      /** Lo mismo para un rol de cada especialidad (backend, frontend…). */
+      byArea: Record<string, { pack: string | null; skills: string[]; rules: string[]; templates?: string[] } | null>;
       /** Presets que declara el agente (bloque team:). */
       presets: RolePreset[];
     }[];

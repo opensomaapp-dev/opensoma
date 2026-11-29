@@ -80,8 +80,8 @@ anterior: así cada equipo arranca con lo que ya hicieron los demás.
 | 13 | Entrega — levantar todo con Docker | `implementacion-docker` | [Entrega punta a punta](https://app.notion.com/p/Entrega-punta-a-punta-Meridian-3ab75bb08ca78173bc14ca5d6639187a) | No |
 | 14 | Entrega — pruebas de punta a punta | `qa-integral` | [Entrega punta a punta](https://app.notion.com/p/Entrega-punta-a-punta-Meridian-3ab75bb08ca78173bc14ca5d6639187a) | No |
 
-**Instalar cada equipo:** la primera vez que lo necesitás, **Equipos → Equipos de tus packs → Instalar**. Al lanzar
-la sesión, elegilo en **Equipo**.
+**Instalar cada equipo:** la primera vez que lo necesitás, **Equipos → Importar equipo** (queda instalado solo; si
+ya lo habías importado y figura en **Equipos para sumar**, tocá **Sumar**). Al lanzar la sesión, elegilo en **Equipo**.
 
 > **Ojo con los nombres parecidos.** H2 y H2.2, o H3 y H8, son páginas distintas. Al pegar la especificación,
 > opensoma muestra el nombre de la página y avisa si esa página ya la trabajó otra sesión: si ya está hecha, el

@@ -11,7 +11,6 @@ import { OficinaFlotante } from "@/components/office/OfficeFloating";
 
 // El título de la barra de cada pantalla: su clave en los diccionarios (messages/<idioma>.json → Titles)
 const TITLES: Record<string, string> = {
-  "/packs": "packs",
   "/settings": "settings",
   "/sessions": "sessions",
   "/teams": "teams",
@@ -19,8 +18,6 @@ const TITLES: Record<string, string> = {
   "/integrations": "integrations",
   "/tasks": "tasks",
   "/memory": "memory",
-  "/chat": "chat",
-  "/templates": "templates",
   "/consoles": "consoles",
   "/office": "office",
   "/floors": "floors",
@@ -30,21 +27,14 @@ const TITLES: Record<string, string> = {
   "/welcome": "welcome",
   "/teams/architect": "architect",
   "/code": "code",
-  "/packs/new": "packNew",
+  "/specs": "specs",
+  "/keys": "keys",
 };
 
 function titleKey(pathname: string) {
   if (TITLES[pathname]) return TITLES[pathname];
   if (/^\/sessions\/[^/]+\/revision$/.test(pathname)) return "revision";
   if (pathname.startsWith("/sessions/")) return "session";
-  if (pathname.endsWith("/edit")) return "packEdit";
-  if (pathname.endsWith("/skills/new")) return "skillNew";
-  if (pathname.endsWith("/rules/new")) return "ruleNew";
-  if (/\/skills\/[^/]+$/.test(pathname) && !pathname.endsWith("/skills")) return "skillEdit";
-  if (/\/rules\/[^/]+$/.test(pathname) && !pathname.endsWith("/rules")) return "ruleEdit";
-  if (pathname.endsWith("/skills")) return "skills";
-  if (pathname.endsWith("/rules")) return "rules";
-  if (pathname.startsWith("/packs/")) return "pack";
   return "app";
 }
 

@@ -30,7 +30,7 @@ Todo se hace en PowerShell, en **una sola PC** (la que tiene el repositorio). La
 |-------|-----|-------------|--------------------------|
 | 1 | **El puente** | Publicado en Cloudflare, uno solo para todas las PCs y celulares | Cuando cambia el código de `mobile\bridge` |
 | 2 | **El instalador de opensoma** | Un `.exe` (o `.deb` / `.AppImage`) que se instala en cada PC | Cuando cambia el motor, el panel o `desktop` |
-| 3 | **El APK de la app** | Un link de Expo para instalarla en cada celular | Cuando cambia `mobile\app` o la Oficina |
+| 3 | **El APK de la app** | Un link de Expo para instalarla en cada celular | Cuando cambia `mobile\app` |
 
 **Primero el puente.** opensoma y la app nuevas le piden cosas que un puente viejo no conoce (por ejemplo el cifrado
 de punta a punta, la organización o los avisos de que cambió el tablero): con el puente sin actualizar, esas partes
@@ -217,25 +217,15 @@ Se arma en los servidores de Expo (EAS), en 10 a 20 minutos. No hace falta Andro
 
 ### 6.1 Antes de armar
 
-1. **Copiar la Oficina** (el juego es el mismo de opensoma y se copia a la app):
+1. **Comprobar que está `google-services.json`** en `mobile\app` (sección 2). Sin ese archivo el armado falla.
 
-   ```powershell
-   cd D:\Workspaces\opensoma\mobile\app
-   ```
-
-   ```powershell
-   node scripts/copy-office.mjs
-   ```
-
-2. **Comprobar que está `google-services.json`** en `mobile\app` (sección 2). Sin ese archivo el armado falla.
-
-3. **Comprobar los tipos:**
+2. **Comprobar los tipos**, desde `mobile\app`:
 
    ```powershell
    npx tsc --noEmit
    ```
 
-4. **Subir la versión**, si es una versión nueva: `expo.version` en `mobile\app\app.json`.
+3. **Subir la versión**, si es una versión nueva: `expo.version` en `mobile\app\app.json`.
 
 EAS sube lo que hay **en la carpeta** (no lo que está en git), pero necesita que el repositorio sea de git, y solo
 deja pasar `mobile\app` (`.easignore` de la raíz). No hace falta commitear ni hacer push para armar.
@@ -305,5 +295,4 @@ Los avisos push necesitan, además, la clave de Firebase cargada en Expo (una so
 | El celular dice que no puede pedir sin cifrar, o que la clave cambió | Desvinculá esa PC en la app y vinculala de nuevo con el QR |
 | El armado del APK falla con algo de `google-services.json` | El archivo no está en `mobile\app` (sección 2) |
 | El armado falla con `Entity not authorized` o pide crear otro proyecto | Entraste a Expo con otra cuenta: `npx eas-cli@latest whoami` |
-| La Oficina del celular se ve vieja | Faltó `node scripts/copy-office.mjs` antes de armar (6.1) |
 | El APK no se instala encima del anterior | Se armó con otra firma (otra cuenta de Expo): desinstalá la anterior y vinculá de nuevo |

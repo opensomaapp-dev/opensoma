@@ -324,5 +324,6 @@
   "el equipo": "the team",
   "{pc} le pide algo a esta oficina": "{pc} is asking this office for something",
   "Tu pedido {id} espera a {front}": "Your request {id} is waiting for {front}",
-  "{pc} respondió tu pedido {id}": "{pc} answered your request {id}"
+  "{pc} respondió tu pedido {id}": "{pc} answered your request {id}",
+  "Esta oficina ayuda a {pc}": "This office is helping {pc}"
 }

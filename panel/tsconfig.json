@@ -42,8 +42,6 @@
     ".next-prueba/types/**/*.ts",
     ".next-prueba/dev/types/**/*.ts",
     "**/*.mts",
-    ".next-dist/types/**/*.ts",
-    ".next-dist/dev/types/**/*.ts",
     ".next-instalador/types/**/*.ts",
     ".next-instalador/dev/types/**/*.ts"
   ],

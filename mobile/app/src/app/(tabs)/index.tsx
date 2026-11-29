@@ -65,7 +65,7 @@ type ToolOverview = { id: string; name: string; status: 'lista' | 'sin-sesion' |
  * proyecto y herramienta. Arriba, lo que necesita tu atención; abajo, los proyectos (tocar uno abre sus sesiones).
  */
 export default function Inicio() {
-  const { api, link, links, project, setProject } = useSession();
+  const { api, link, project, setProject } = useSession();
   const [pickingPc, setPickingPc] = useState(false);
   const pc = usePoll(() => pcStatus(link!), 30_000);
   // Cada 15 s mientras alguna sesión trabaja (para seguir su avance); cada minuto si no
@@ -131,19 +131,19 @@ export default function Inicio() {
         </Card>
       ) : null}
 
-      {/* El juego, a un toque: con varias PCs, el edificio (cada oficina es un piso; tocás una y entrás); con una, su oficina */}
-      <Touch onPress={() => router.push(links.length > 1 ? '/building' : '/office')} accessibilityLabel={links.length > 1 ? 'Entrar al edificio' : 'Entrar a la oficina'}>
+      {/* Meet, a un toque: hablar con el Vos de cada oficina (cómo viene) y responder lo que necesiten */}
+      <Touch onPress={() => router.push('/meet')} accessibilityLabel="Abrir Meet">
         <LinearGradient colors={['#3b2fa8', '#155e75']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: Radius.lg, padding: Space.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}>
           <Row style={{ flexWrap: 'nowrap', gap: Space.md }}>
             <View style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}>
-              <Ionicons name="business" size={24} color="#fff" />
+              <Ionicons name="videocam" size={24} color="#fff" />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <T style={{ fontWeight: '800', fontSize: 17, color: '#fff' }} numberOfLines={1}>
-                {links.length > 1 ? 'Entrar al edificio' : 'Entrar a la oficina'}
+                Meet
               </T>
               <T style={{ fontSize: 13, color: 'rgba(255,255,255,0.78)' }} numberOfLines={2}>
-                {links.length > 1 ? `Las oficinas de tus ${links.length} PCs, una por piso. Tocá una para entrar y ver a su equipo trabajar.` : 'Mirá a tu equipo trabajar, como en un juego.'}
+                Hablá con el Vos de cada oficina: preguntale cómo viene y respondé lo que necesite, sin estar frente a la PC.
               </T>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#fff" />

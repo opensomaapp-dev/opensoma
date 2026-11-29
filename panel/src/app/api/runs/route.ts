@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     const { order, spec, team, from, projectTask } = startSchema.parse(await req.json());
     const who = whoFrom(req);
     if (!projectTask) {
-      const id = startRun(order, spec?.value.trim() ? spec : null, team ?? null, from ?? null);
+      const id = startRun(order, spec?.value.trim() ? spec : null, team ?? null, from ?? null, { by: { account: who.account, floor: who.floor } });
       notePerson(id, "start", who);
       return NextResponse.json({ id }, { status: 201 });
     }

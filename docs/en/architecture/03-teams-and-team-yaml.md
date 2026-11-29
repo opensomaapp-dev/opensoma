@@ -27,7 +27,7 @@ roles:                         # a map: role id → configuration
     tool: codex
     fallback: [claude-code, opencode]   # if Codex runs out of usage or of session
     area: backend              # only skills from packs of that specialty reach it
-    consumes: [tasks]
+    stage: task                # does the tasks whoever plans assigns to it (no flag needed)
     access: write
     replicas: 2                # up to 2 tasks in parallel with this role (from 1 to 8)
     skills: [spring-boot]
@@ -38,7 +38,6 @@ roles:                         # a map: role id → configuration
     tool: cursor
     model: auto
     access: read-only
-    consult: [tech-lead]       # whom it can ask
 
 flow:
   - tech-lead -> dev-backend
@@ -83,7 +82,7 @@ Rules `normalizeTeam` validates (the errors come out together in a `TeamSpecErro
 - `tool: ollama` is the old format: it is converted to OpenCode with `model: ollama/<model>`.
 - An MCP server's `auth`: `oauth` (login from **Integraciones → Conectar**, Integrations → Connect) or `tool` (each tool
   signs in on its own, e.g. Figma); only for servers with `url`. It also accepts `headers`.
-- Role: `inherit: false` stops inheriting what the packs assign to its base agent; `description` is optional; without
+- Role: on screen there is no base agent and no inheritance: each agent has its instructions (`prompt`) and its skills, rules and templates. When opening a role with `base:` the panel copies that pack agent's instructions and what the pack assigns, and on save it writes everything into the role, without `base:` and with `inherit: false` (`draftFromEditor`, `fromPack` and `packAssigned` in `panel/src/lib/team-draft.ts`). The engine still understands `base:` and `inherit` (the packs' teams and older ones): `base:` adds that agent's instructions and, without `inherit: false`, what the pack assigns. If the role's instructions start with a heading (`# …`), they go as is into the generated agent. `description` is optional; without
   `access`, it is `write` if it produces `code` and `read-only` otherwise.
 - `verify` and `ollama` also accept a plain text (`verify: "mvn -q test"`, `ollama: "http://localhost:11434"`).
 

@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { PhoneOff, Video, X } from "lucide-react";
 import { toast } from "sonner";
-import { call } from "@/components/floors/SharedBoard";
-import { announceFloorNews } from "@/lib/floor-news";
 import { useOfficeLooks } from "@/lib/hooks/office-style";
 import { hueRgb } from "@/lib/office/building";
 import { hangUpCall, setVisit, type OfficeWorld } from "@/lib/office/engine";
@@ -15,23 +12,37 @@ import { CamFeed } from "./CallChat";
 import { HOLO, HOLO_BOX } from "./holo";
 
 /** Una oficina a la que se puede llamar: su nombre en el tablero (`name`), cómo se muestra, su color y si está sin conexión. */
-export type CallTarget = { name: string; label: string; hue: number | null; offline?: boolean };
+export type CallTarget = { name: string; label: string; hue: number | null; offline?: boolean; /** La PC de esa oficina (para llamarla por la línea directa). */ pc?: string };
 
 /**
  * **La pantallita de inicio de una videollamada**, en la oficina que llama. Se abre con el botón «Videollamada» del
  * juego, como la antesala de una reunión: tu cámara (tu Vos) y a quién llamás (las otras oficinas del proyecto). No
- * se escribe nada para llamar: se habla cuando atienden. **Llamar** crea el pedido para esa oficina (`ask` del tablero) y empieza la llamada: la pantallita
- * pasa a «Llamando a …», con la cámara de la otra oficina y el botón rojo para cortar (retira el pedido). Cuando
+ * se escribe nada para llamar: se habla cuando atienden. **Llamar** la llama por la **línea directa** entre las dos PCs
+ * (`lib/meet/`): allá suena en el momento. La pantallita pasa a «Llamando a …», con la cámara de la otra oficina y el
+ * botón rojo para cortar. Cuando
  * atienden, se cierra y sigue la charla (`CallChat`); si no pueden atender, el juego lo avisa.
  *
  * En la demo no va a ningún tablero: la llamada pasa en el juego (`setVisit`), con las oficinas de la demo.
  */
-export function StartCall({ world, open, onOpenChange, targets, demo = false }: { world: OfficeWorld; open: boolean; onOpenChange: (open: boolean) => void; targets: CallTarget[]; demo?: boolean }) {
-  const queryClient = useQueryClient();
+export function StartCall({
+  world,
+  open,
+  onOpenChange,
+  targets,
+  demo = false,
+  line,
+}: {
+  world: OfficeWorld;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  targets: CallTarget[];
+  demo?: boolean;
+  /** La línea directa entre PCs (Meet): llamar y cortar. Sin ella (fuera de opensoma) no se puede llamar. */
+  line?: { available: boolean; start: (target: CallTarget) => void; hangUp: () => void };
+}) {
   const { looks } = useOfficeLooks();
   const myLook = (looks[VOS_KEY] as Record<string, string | null> | undefined) ?? null;
   const [to, setTo] = useState("");
-  const [busy, setBusy] = useState(false);
   // La llamada que se está haciendo: a quién y el pedido que se creó (para retirarlo si se corta)
   const [dialing, setDialing] = useState<{ target: CallTarget; key: string } | null>(null);
   const close = useRef(onOpenChange);
@@ -58,7 +69,7 @@ export function StartCall({ world, open, onOpenChange, targets, demo = false }: 
   if (!open) return null;
   const target = targets.find((t) => t.name === to) ?? null;
 
-  async function start() {
+  function start() {
     if (!target) return;
     // (no se escribe nada para llamar: se habla cuando atienden. El pedido queda con este texto)
     const text = tr("Quiere hablar por videollamada.");
@@ -68,33 +79,21 @@ export function StartCall({ world, open, onOpenChange, targets, demo = false }: 
       setDialing({ target, key });
       return;
     }
-    setBusy(true);
-    try {
-      const board = await call({ op: "ask", text, to: target.name, run: null, question: null });
-      queryClient.setQueryData(["pisos", "tablero"], board);
-      announceFloorNews("tablero");
-      // El pedido que se acaba de crear: el más nuevo de esta PC para esa oficina, todavía abierto
-      const made = [...(board.requests ?? [])].reverse().find((r) => r.status === "open" && r.to === target.name && r.from.floor === board.floor);
-      setDialing({ target, key: made?.id ?? "" });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
+    // Por la línea directa con esa PC: suena allá en el momento
+    if (!line?.available || !target.pc) {
+      toast.error(tr("Para llamar a otra oficina abrí el proyecto en opensoma, con tu cuenta conectada (Configuración → Mobile)."));
+      return;
     }
+    // (el «Llamando…» y la charla los muestra Meet, arriba de todas las pantallas)
+    line.start(target);
+    close.current(false);
   }
 
-  async function hangUp() {
-    const d = dialing;
+  function hangUp() {
     setDialing(null);
-    hangUpCall(world);
+    if (demo) hangUpCall(world);
+    else line?.hangUp();
     close.current(false);
-    if (demo || !d?.key) return;
-    try {
-      queryClient.setQueryData(["pisos", "tablero"], await call({ op: "cancel", request: d.key }));
-      announceFloorNews("tablero");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
-    }
   }
 
   const rgb = (hue: number | null) => (hue === null ? "47, 111, 237" : hueRgb(hue));
@@ -140,8 +139,8 @@ export function StartCall({ world, open, onOpenChange, targets, demo = false }: 
             </div>
             <button
               type="button"
-              onClick={() => void hangUp()}
-              title={tr("Cortar la llamada y retirar el pedido")}
+              onClick={hangUp}
+              title={tr("Cortar la llamada")}
               aria-label={tr("Cortar")}
               className="inline-flex size-12 items-center justify-center rounded-full bg-[#e0563f] text-white shadow-md transition-[filter,transform] hover:brightness-110 active:scale-95"
             >
@@ -195,8 +194,8 @@ export function StartCall({ world, open, onOpenChange, targets, demo = false }: 
             </fieldset>
             <button
               type="button"
-              onClick={() => void start()}
-              disabled={!target || busy}
+              onClick={start}
+              disabled={!target}
               className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-[#2fa36b] px-4 text-ui font-semibold text-white shadow-md transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:opacity-50"
             >
               <Video size={15} className="shrink-0" aria-hidden /> {tr("Llamar")}

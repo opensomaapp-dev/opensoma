@@ -64,6 +64,8 @@ const endOfDay = (date) => (/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? "")) ? ms(
 function frontHealth(t, byId, now) {
   const times = t.times ?? {};
   const waitingFor = (t.dependsOn ?? []).filter((d) => byId.has(d) && byId.get(d).status !== "done");
+  // Terminaron y todavía no se cerró su sprint: no frena (la sesión parte de sus ramas), se informa nomás
+  const waitingClose = (t.dependsOn ?? []).filter((d) => byId.has(d) && byId.get(d).status === "done" && byId.get(d).sprint === null);
   const over = Boolean((t.budgetTokens && (t.spent?.tokens ?? 0) >= t.budgetTokens) || (t.budgetUsd && (t.spent?.usd ?? 0) >= t.budgetUsd));
   let state;
   let since;
@@ -97,6 +99,7 @@ function frontHealth(t, byId, now) {
     reopened: Number(times.reopened) || 0,
     detail: state === "quota" ? (t.stalled.text ?? t.stalled.tool ?? null) : state === "person" ? (t.waiting.text ?? null) : null,
     waitingFor,
+    waitingClose,
     attention: state === "cap" || (limit !== undefined && ageMs >= limit),
   };
 }

@@ -9,6 +9,7 @@ import { createBoard } from "../src/run/board.mjs";
 import { parseTeamYaml } from "../src/team/spec.mjs";
 import { parseQuestion } from "../src/run/prompts.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
+import { planCloseTasks } from "./fixtures/plan-tasks.mjs";
 
 const TEAM = `
 version: 1
@@ -58,15 +59,12 @@ test("planTeam reconoce planificación, tareas y cierre; quién puede consultar 
   assert.deepEqual(plan.runLevel, ["analista", "tech-lead"]);
   assert.deepEqual([...plan.pipeline], ["dev", "reviewer"]);
   assert.deepEqual(plan.close, ["devops"]);
-  // Por tarea: planificación + compañeros de etapa (el dev puede consultarle al reviewer y viceversa)
-  assert.deepEqual(plan.askable("dev"), ["analista", "tech-lead", "reviewer"]);
-  assert.deepEqual(plan.askable("reviewer"), ["analista", "tech-lead", "dev"]);
-  // consult: en el rol manda
+  // Cualquiera le puede preguntar a cualquier otro del equipo (no se configura)
+  assert.deepEqual(plan.askable("dev"), ["analista", "tech-lead", "reviewer", "devops"]);
+  assert.deepEqual(plan.askable("analista"), ["tech-lead", "dev", "reviewer", "devops"]);
+  // Un `consult:` de un team.yaml de antes no limita ni rompe
   const withConsult = (list) => TEAM.replace("  reviewer:\n    tool: claude-code\n", `  reviewer:\n    tool: claude-code\n    consult: ${list}\n`);
-  assert.deepEqual(planTeam(parseTeamYaml(withConsult("[analista]"))).askable("reviewer"), ["analista"]);
-  assert.throws(() => parseTeamYaml(withConsult("[nadie]")), /no existe el rol "nadie"/);
-  assert.deepEqual(plan.askable("tech-lead"), ["analista"]);
-  assert.deepEqual(plan.askable("analista"), []);
+  assert.deepEqual(planTeam(parseTeamYaml(withConsult("[nadie]"))).askable("reviewer"), ["analista", "tech-lead", "dev", "devops"]);
 });
 
 test("cambios sin guardar al lanzar la orden: quedan como punto de partida de la corrida (sin pedir commits)", { skip: !hasBacklog && "backlog no instalado" }, async () => {
@@ -77,7 +75,8 @@ test("cambios sin guardar al lanzar la orden: quedan como punto de partida de la
     writeFileSync(join(root, "README.md"), "# demo\n");
     sh("git", ["add", "-A"]);
     sh("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
-    writeFileSync(join(root, "team.yaml"), TEAM);
+    // (sin persona: el paso falla a propósito y la prueba mira lo que quedó guardado, no espera a nadie)
+    writeFileSync(join(root, "team.yaml"), `${TEAM}limits:\n  ask_person: false\n`);
     writeFileSync(join(root, "README.md"), "# cambio mío sin commitear\n");
     const engine = createEngine(root, { runStep: async () => ({ ok: false, text: "", error: "corte de prueba" }) });
     const state = await engine.start("algo", { id: "d1" });
@@ -123,6 +122,7 @@ test("equipo completo: consulta al analista, tests que fallan al integrar, cierr
       } else if (step.roleId === "tech-lead") {
         seen.tlPrompt = step.prompt;
         createBoard(root).createTask({ title: "Validar email", description: "x", labels: [`run:${runId}`, "role:dev"] });
+        planCloseTasks(root, runId, step.prompt);
       } else if (step.roleId === "dev") {
         seen.devTurns += 1;
         if (!step.prompt.includes("respuesta a tu consulta") && !step.prompt.includes("verificación del proyecto")) {
@@ -186,8 +186,8 @@ test("equipo completo: consulta al analista, tests que fallan al integrar, cierr
     assert.doesNotMatch(seen.tlPrompt, /> RESULTADO/);
     assert.match(seen.tlPrompt, /Archivos que escribieron:\s+- `spec\.md`/);
 
-    // DevOps también tiene su tarea en el tablero: el TL la tenía que crear; como no la creó, la creó el orquestador
-    assert.match(seen.tlPrompt, /una tarea por cada uno de estos roles[\s\S]*role:devops/);
+    // DevOps también tiene su tarea en el tablero: se la deja el TL (sabe que es de Cierre)
+    assert.match(seen.tlPrompt, /`role:devops` · Cierre/);
     const closeTask = createBoard(root).listRunTasks("f1").find((t) => t.labels.includes("role:devops"));
     assert.ok(closeTask, "hay tarea de devops en el tablero");
     assert.equal(closeTask.status, "done");

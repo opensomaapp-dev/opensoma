@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { contractFiles, integrate, integrationPlan, lastIntegration } from "../src/run/integrate.mjs";
 import { loadRun } from "../src/run/engine.mjs";
-import { claimSharedTask, createSharedTask, finishSharedTask, sharedBoard } from "../src/board/shared.mjs";
+import { claimSharedTask, createSharedTask, editSharedTask, finishSharedTask, sharedBoard } from "../src/board/shared.mjs";
 
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
@@ -55,10 +55,14 @@ function session(dir, id, files, { push = false } = {}) {
 }
 /** Un frente terminado en el tablero, hecho por `who` con la sesión `run`. */
 function front(dir, input, who, run) {
-  const t = createSharedTask(dir, { ...input, by: who });
-  if (run === undefined) return t.id;
+  if (run === undefined) return createSharedTask(dir, { ...input, by: who }).id;
+  // (las dependencias van después de terminarlo: un frente no se toma hasta que cierre el sprint de lo que espera, y
+  // acá hace falta el caso de un tablero donde los dos ya estaban hechos al integrar)
+  const { dependsOn, ...rest } = input;
+  const t = createSharedTask(dir, { ...rest, by: who });
   claimSharedTask(dir, t.id, { by: who, run });
   finishSharedTask(dir, t.id, { by: who });
+  if (dependsOn) editSharedTask(dir, t.id, { dependsOn });
   return t.id;
 }
 

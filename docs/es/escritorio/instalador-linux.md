@@ -87,8 +87,13 @@ Desde Ubuntu, el disco `D:` está en `/mnt/d`. Copiá el código a tu carpeta de
 compilado de Windows:
 
 ```bash
-rsync -a --delete --exclude node_modules --exclude '.next*' --exclude dist --exclude build --exclude .wrangler --exclude .expo /mnt/d/Workspaces/opensoma/ ~/opensoma/
+rsync -a --delete --exclude node_modules --exclude '.next*' --exclude /desktop/dist --exclude /desktop/build --exclude .wrangler --exclude .expo /mnt/d/Workspaces/opensoma/ ~/opensoma/
 ```
+
+> Las carpetas del armado van con su ruta (`/desktop/build`, con la barra adelante). Antes decía `--exclude build`, y
+> eso saca **cualquier** carpeta que se llame `build`: se llevaba la pantalla de armar y editar un equipo, y en Ubuntu
+> esa pantalla daba «404». Si tu copia se hizo con el comando viejo, volvé a copiar con este. El armado ahora se
+> frena si a la copia le falta un archivo que está en git.
 
 La próxima vez que quieras armar una versión nueva, repetí este mismo comando: actualiza la copia con lo último de
 `D:` (y borra de la copia lo que ya no está).
@@ -284,6 +289,7 @@ Con otro servidor (GitLab, Bitbucket, uno de la empresa), lo mismo con su herram
 
 | Qué pasa | Qué hacer |
 |----------|-----------|
+| Al compilar el panel: `Cannot find module '../../src/app/.../page.js'` en `validator.ts` (pantallas que ya no existen) | Tipos viejos de otra carpeta de compilados (un `panel/.next` de hace semanas que el `rsync` no borra). Ya no pasa: el armado revisa los tipos con `panel/tsconfig.instalador.json`, solo el código y su propia carpeta. Si tu copia es anterior, volvé a copiar (paso 3) |
 | «No se pudo guardar en el tablero del proyecto … could not read Username … terminal prompts disabled» (o «git no tiene guardada una cuenta con permiso para subir») al tomar o crear una tarea | git no tiene tu cuenta del repositorio guardada en esa PC: sección 6, «Para trabajar en varias PCs» |
 | Falla al compilar `node-pty` | Faltan las herramientas de compilación: `sudo apt install -y build-essential python3` y armá de nuevo |
 | Se arma el `.AppImage` pero el `.deb` falla con `Please specify project homepage` | Falta `"homepage"` en `desktop/package.json` (versiones de antes del 10/11/2026). Ya está agregado: actualizá la copia (sección 1.1, paso 3) y armá de nuevo |
@@ -294,6 +300,7 @@ Con otro servidor (GitLab, Bitbucket, uno de la empresa), lo mismo con su herram
 | El `.AppImage` no abre y habla de *sandbox* (Ubuntu 24.04) | Ubuntu limita los sandbox de las apps que no vienen instaladas: usá el `.deb`, o abrilo con `--no-sandbox` para probar |
 | Armaste desde WSL sobre `/mnt/d/…` (o `/mnt/c/…`) y el opensoma de Windows dejó de abrir terminales | Se recompiló `node-pty` para Linux en la carpeta de Windows: en Windows, `npm install` en `desktop` de nuevo, y armá desde la copia de `~/opensoma` (sección 1.1, paso 3) |
 | `wsl --install` dice que falta la virtualización | Hay que activarla en la BIOS de la PC (suele llamarse *Intel VT-x* o *AMD-V / SVM*) y volver a correr el comando |
+| En Ubuntu, **Armar equipo a mano** o **editar un equipo** da «404» | La copia a WSL se hizo con `--exclude build` (el comando de antes) y le faltaba esa pantalla. Volvé a copiar con el comando del paso de arriba y armá de nuevo |
 | Instalé el `.deb` y es la versión anterior | El armado se cortó y copiaste un instalador viejo que había quedado en `desktop/dist`. Ahora el armado borra los anteriores al empezar: si no hay un `.deb` nuevo, mirá el error en la terminal. (Pasaba que la prueba del final dejaba el armado «Stopped», sin error; ya está corregido) |
 | En WSL, `npm run dist:linux` tarda mucho o se queda sin memoria | WSL usa por defecto la mitad de la memoria de la PC: cerrá programas pesados de Windows mientras arma |
 

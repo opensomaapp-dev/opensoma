@@ -45,7 +45,11 @@ export async function PUT(req: Request, ctx: Ctx) {
   try {
     assertCan("pack:edit");
     const { packName } = await ctx.params;
-    const patch = packUpdateSchema.parse(await req.json());
+    const raw = (await req.json()) as Record<string, unknown>;
+    const parsed = packUpdateSchema.parse(raw);
+    // Solo lo que vino en el pedido: el resto de los datos del pack queda como está (los valores por defecto del
+    // esquema pisaban la versión, la especialidad y el dueño al guardar otra cosa)
+    const patch = Object.fromEntries(Object.entries(parsed).filter(([k]) => raw && k in raw)) as typeof parsed;
     return NextResponse.json(await updatePackOnDisk(packName, patch));
   } catch (err) {
     return errorResponse(err);

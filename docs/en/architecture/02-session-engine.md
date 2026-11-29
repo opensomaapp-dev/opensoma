@@ -33,22 +33,36 @@ fake one and that way test the whole flow without real tools.
 
 ## How the work is ordered: `planTeam(team)`
 
-From each role's `stage`, `produces/consumes` and `flow`, `planTeam` builds:
+From each role's `stage` and `flow`, `planTeam` builds. The rule: **every agent that does not plan works with the
+tasks planning assigns to it on the board** (`role:<id>`); its stage says when. There is no "receives tasks" flag:
+the stage is enough.
 
 | Field | What it is |
 |-------|--------|
 | `runLevel` | Roles that work once per session, before the tasks (analyst, architect, tech lead…), in the flow's topological order |
 | `taskProducer` | The `runLevel` one that produces `tasks` (creates the tasks on the board) |
-| `taskRoles` | The ones that receive tasks (consume `tasks`): one or several devs (backend, frontend…) |
-| `pipeline` | For each task: the devs and what is reachable from them (tester, reviewer…) |
+| `taskRoles` | The "Per task" ones (`stage: task`, or reachable through the flow in an old team without stages): each one does the tasks assigned to it. First those that start them, then the `chained` |
+| `chained` | Those that receive another stage mate's work (`a -> b` without a condition): each task `a` finishes goes through them (review, test…) and they can send it back to whoever did it |
+| `pipeline` | The set of `taskRoles` |
+| `assignable` | Whom planning assigns tasks to: `taskRoles` + `close` + `publish` |
 | `close` | Closing roles (`stage: close`): documentation, final integration |
 | `publish` | Delivery (`stage: publish`): at the end, with everything verified (open a PR, send a brief) |
-| `askable(id)` | Whom each role can ask (`consult:` or, by default, planning + stage mates) |
+| `askable(id)` | Whom each role can ask: any other member of the team (not configured; an old `consult:` is ignored). The agent chooses: in its step it sees each teammate with what it does, its stage and whether it already worked on that task or in the session (`roleTurn`) |
 
 > A delivery **through git** (publish the branch, open or review a PR: what the role produces or its description says
 > so, `needsGit`) in a project **without git** (`versioning: carpeta`) is not launched: it stays as "does not apply" in
 > its task and in the activity (`delivery_skipped`). The other deliveries (send a brief, publish a campaign) run the
 > same.
+>
+> **Before a delivery through git, the latest of the main branch is merged in** (`syncWithBase`): while the session
+> was working, other sessions or other PCs of the project may have delivered things that touch the same files.
+> opensoma fetches the remote (`freshBase`) and, if the session's branch does not have the latest of `origin/main`,
+> merges it into the integrated folder. If conflicts remain, the tasks' dev resolves them (`baseConflictPrompt`, step
+> `entrega-base-<role>`, event `base_synced`), opensoma closes the merge and the final verification runs again with
+> everything together. That way the pull request does not reach the person with conflicts. It happened in
+> wa-banking-channel: PR #3 (P-6) clashed with what P-2 and P-3 had already delivered (`scripts/verify_java.py` and
+> `specs/fuentes/origen.md`, created by both sessions). Without a remote, without network or with the branch up to
+> date, it is delivered as is. It is repeated on every round of the delivery.
 
 ## The cycle
 
@@ -59,6 +73,11 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
         ─▶  close  ─▶  final verification (verify) + report  ─▶  publish
 ```
 
+- **Whoever has no tasks asks for them.** When whoever hands out the work (`taskProducer`) finishes, the engine looks at
+  the board: if an `assignable` agent that is not `chained` has no task of its own, it asks whoever hands out the work
+  once (`missingTasksText`, `tasks_requested` event), who creates them or explains why that one has nothing to do. If it
+  still has none, a Closing or Delivery agent works with its step's task (`ensureCloseTask`); if planning left it
+  several, it reads them all in its step and they are done together (`stageTaskText`, `finishOtherStageTasks`).
 - `advance(state)` decides the next step according to the saved state: the engine is **resumable** (if the process
   dies, `state.json` is enough to continue; see `run-recovery.test.mjs`).
 - `taskPipeline` takes each task through its chain; `arbitrate` settles it when the reviewer and the dev do not agree.
@@ -118,6 +137,13 @@ Also, without anyone having to configure it in the team:
   and the files they wrote (`sessionChanges`: `changedSince(startSha)` without `.opensoma/`). Before, H9's tech-lead
   looked for the architect's work in its step's raw log (`.opensoma/runs/…/output.log`), ~50 thousand tokens each
   time.
+- **Returning in planning**: a planning role with a way back to an earlier one (in the Scrum team,
+  `scrum-master -> product-owner: { when: changes_requested }`) returns the work to it: that role fixes it with the
+  return as `feedback`, and planning goes on from there, going again through the ones that follow
+  (`state.planReturns`). Up to 3 rounds per pair of roles; on the fourth the session stops for a person to look at it
+  (`MAX_PLAN_RETURNS`). Before, the condition was offered but not followed: the reviewer, to get someone to fix things,
+  asked questions, and whoever answers a question does not modify files, so it kept asking until it was blocked. That
+  is why a role with a way back is told, next to the questions, that a question is only for asking.
 - **Closing** (`changedBlock` in `closePrompt`): the list of files created or changed in the session, to work on that
   and not go through the whole project (wa-banking-channel's documenter spent ~4.5 M tokens per step). Without git
   (teams in a folder) the list is not there and the step continues as before.

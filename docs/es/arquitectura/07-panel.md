@@ -55,7 +55,6 @@ app/
   (app)/specs                       especificaciones
   (app)/memory                      Memoria del proyecto: Cerebro, Arquitectura, Explorar, Galaxia y Notas (ver doc 06)
   (app)/code                        editor tipo VS Code (Monaco + terminales + chat con agente + comentarios)
-  (app)/chat                        chat directo con una herramienta
   (app)/observability               consumo de IA: KPIs, gráficos, llamadas (paginadas de a 25 en el servidor) y
                                     lecturas de archivos (cuánto releen los agentes)
   (app)/office                      la Oficina: el equipo de una sesión como una oficina isométrica (ver «La
@@ -65,14 +64,14 @@ app/
   (app)/tools                       dirección vieja: redirige a /integrations (Configuración → Integraciones)
   (app)/phone                       dirección vieja: redirige a /mobile (Configuración → Mobile, conectar el celular)
   (app)/(config)/…                  Configuración con pestañas: settings, keys, integrations, consoles, mobile, welcome
-  (app)/(project)/…                 Proyecto con pestañas: packs, templates
+  (app)/packs, (app)/templates      enlaces de antes: llevan a /teams (todo está en Equipos)
   mini                              la oficina de una sesión sola, sin menú ni barra (?run=<id>): la muestra el inicio
                                     de opensoma en su ventanita (va fuera de (app))
   api/…                             una carpeta por recurso (runs, team, teams, board, shared-board, audit, specs, code,
                                     observability, …)
 ```
 
-Los grupos `(config)` y `(project)` no cambian la URL: comparten un `layout.tsx` con `SectionTabs`.
+El grupo `(config)` no cambia la URL: comparte un `layout.tsx` con `SectionTabs`.
 
 ## Menú
 
@@ -82,7 +81,7 @@ Armar con IA, Proyecto) **· Configuración**. Cada ítem tiene su función `mat
 
 ## La Oficina
 
-Es parte del panel: el juego en `src/lib/office/` (sin React, se copia al celular), sus pantallas en
+Es parte del panel: el juego en `src/lib/office/` (sin React), sus pantallas en
 `src/components/office/` y sus hooks en `src/lib/hooks/` (`use-office.ts`, `office-preferences.ts`). Qué hay en
 cada archivo y cómo se integra: [16 · La Oficina](16-oficina.md). Acá, cómo funciona por dentro.
 
@@ -97,7 +96,7 @@ cuenta las que pasaron y fallaron, `consumption_alert` → la pantalla de consum
 festejan frente al pizarrón. Sin trabajo un rato, cada agente va a descansar a la cocina. Lee los eventos de forma
 defensiva (un evento nuevo o incompleto se ignora) y **solo lee** (`GET /api/runs`, `GET /api/runs/<id>?since=N`,
 `GET /api/observability`), salvo el **chat con un agente** (`AgentChat.tsx`, se abre desde la ficha): usa la misma
-API que el chat de la pantalla de la sesión (`/api/runs/<id>/chat`) y sus adjuntos (`components/chat/attachments.tsx`),
+API que el chat de la pantalla de la sesión (`/api/runs/<id>/chat`) y sus adjuntos (`components/compose/attachments.tsx`),
 así que la conversación queda en la sesión. Puede haber un chat por agente: la página guarda la lista; el desplegado va
 al costado y los demás son pastillas abajo, todos en el mismo contenedor (minimizar no los reinicia) y todos siguen
 leyendo, también con la ventana en segundo plano: si llega una respuesta del agente con el chat minimizado, la pastilla
@@ -130,7 +129,7 @@ mostrar al entrar (FA): la sesión trabajando, la última si quedó frenada o es
 y la ventana de FR, con los mismos componentes de la sesión (`GatePanel`, `ResumeButton` y `StopButton`,
 exportados de `RunLive.tsx`; `PersonQuestions` y `RecoveryPanel`, de sus archivos en `components/runs/`; cuando una acción sale bien, `onActed` cierra la ventana y la
 página pone `Cargando` en su versión `glass`, sobre el juego borroso, hasta que `world.version` sube con el evento de lo
-que elegiste o cambia lo que la sesión espera, o a los 15 s; en el celular, igual, con la escena borrosa por `blur`), y `Informe` muestra el `ENTREGA.md` (`DeliveryReport`). La
+que elegiste o cambia lo que la sesión espera, o a los 15 s), y `Informe` muestra el `ENTREGA.md` (`DeliveryReport`). La
 pantalla de la sesión tiene «Ver en la Oficina» (`VerEnLaOficina`, en `components/office/ViewInOffice.tsx`). Mientras le escribís y el agente responde, la pantalla avisa al motor (`setChatting`): el
 agente va a su puesto y trabaja; al terminar el chat, si fue el chat el que lo puso a trabajar, vuelve a quedar libre
 (un paso de la sesión que llegue mientras tanto lo toma ese mismo agente, sin crear otro). Las ventanas (`holo.tsx`) son paneles claros, del mismo día que la escena ([16](16-oficina.md)). La ficha muestra la
@@ -166,7 +165,7 @@ del tablero en la planta baja, para lanzarlos desde ahí ([16 · La Oficina](16-
 entera no entra en la pantalla con el zoom legible (`LEGIBLE`, píxeles de pantalla por píxel de arte), el lienzo de la
 pantalla Oficina crea una cámara (`camera.ts`) y la anota en el mundo (`attachCam`, un `WeakMap`: no se guarda ni la ve
 el motor). `viewFor` de `draw.ts` la usa en el dibujo, en `hitOffice` y en `actorScreen` (las terminales); sin cámara
-(equipo chico, la ventanita, el celular) es `viewOf`, que encaja la sala entera. En cada cuadro, `stepCam` decide si
+(equipo chico, la ventanita) es `viewOf`, que encaja la sala entera. En cada cuadro, `stepCam` decide si
 manda y viaja suave hacia lo que mira: «seguir la acción» (`interest`: tu aprobación, una consulta, algo trabado, Vos,
 un pase o el rack, quien acaba de hablar; se queda `DWELL_MS` salvo que aparezca algo más importante), el agente tocado
 o nada si la moviste a mano (arrastrar, flechas; la rueda acerca o aleja con topes); el modo de seguir a un agente se
@@ -349,7 +348,7 @@ raíz pone `<html lang>` y el `NextIntlClientProvider`.
 - Al cambiar el idioma, Configuración lo guarda y le avisa a opensoma (`window.studio?.idiomaCambiado?.()`), que rearma
   su menú y **vuelve a levantar el panel**: lo que el servidor armó al cargar cada módulo queda en el idioma nuevo.
   Sin opensoma (`next dev`), la página se recarga.
-- **El juego de la Oficina** (`lib/office/`) no puede usar `tr` porque se copia al celular: sus textos van marcados con
+- **El juego de la Oficina** (`lib/office/`) no usa `tr` (es código sin React, con sus propios textos): sus textos van marcados con
   «L» (``L`Me pongo con ${task}` ``; `tl(texto)` para uno que llega en una variable) y su inglés está en `EN` de
   `engine.ts`; `test/lang.test.mjs` revisa que no falte ninguno.
 - Todavía en castellano: los textos que arma el motor (lo que necesita tu atención, notas del catálogo de

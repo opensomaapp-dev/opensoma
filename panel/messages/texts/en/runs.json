@@ -618,5 +618,12 @@
   "Sube la rama de esta sesión al repositorio remoto para que otra PC pueda partir de ella": "Pushes this session's branch to the remote repository so another PC can start from it",
   "Publicada en {repo}: otra PC ya puede partir de esta sesión": "Published to {repo}: another PC can now start from this session",
   "Publicando…": "Publishing…",
-  "Publicar para otras PCs": "Publish for other PCs"
+  "Publicar para otras PCs": "Publish for other PCs",
+  "{role} espera a {tasks}, que hace lo que le falta. Sigue cuando termine.": "{role} waits for {tasks}, which does what it is missing. It continues when that one ends.",
+  "{tasks} terminó y {role} sigue con su trabajo ya junto.": "{tasks} finished and {role} continues with its work already merged in.",
+  "Con conflictos para resolver en {files}": "With conflicts to resolve in {files}",
+  "Sube la rama de este ítem al repositorio remoto: entra en el pull request del sprint y lo que depende de él ya puede partir de ella": "Pushes this item's branch to the remote repository: it goes into the sprint's pull request and what depends on it can start from it",
+  "{item} entregado: entra en el pull request del sprint al cerrarlo": "{item} delivered: it goes into the sprint's pull request when the sprint is closed",
+  "Entregando…": "Delivering…",
+  "Entregar {item}": "Deliver {item}"
 }

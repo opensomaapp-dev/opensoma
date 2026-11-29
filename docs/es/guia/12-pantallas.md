@@ -53,17 +53,14 @@ La app del celular tiene el mismo inicio (ver [9](09-celular-app.md)).
 | **Especificaciones** | Lo que el equipo tiene que construir (`specs/`), escrito por el analista |
 | **Memoria** | El cerebro que opensoma les da a los agentes, en cinco vistas. En todos los dibujos: la rueda del mouse acerca y aleja (o los botones **+** y **−** de la esquina), arrastrar el fondo te mueve, arrastrar un nodo o un bloque lo cambia de lugar, **Encuadrar** vuelve todo a como estaba y **Pantalla completa** muestra solo ese gráfico en todo el monitor (Esc para salir). Los gráficos ocupan todo el ancho y el alto de la ventana. **Cerebro**: el proyecto como neuronas; cada área brilla según cuánto la leyeron los agentes, se une con las que se leyeron en el mismo paso y muestra cuántas notas tiene; al tocarla se abre por dentro con sus archivos indexados y lo que el equipo anotó sobre ella. **Arquitectura**: las áreas como bloques sobre un plano (en 3D o visto desde arriba), con la altura según cuánto contenido tienen; elegí una para ver a quién usa y quién la usa, y abrí sus archivos. **Explorar**: el árbol de archivos; el archivo elegido con lo que define (tocá una definición para ir a su línea), cuántos lo usan, hasta dónde llega un cambio y cuántas pruebas hay en el camino, y al costado su galaxia chica. **Galaxia**: una función, clase o tabla en el centro, quién la usa y qué usa, de 1 a 3 capas; tocá otra para centrarte en ella o abrir su archivo. **Notas**: lo que aprendieron y anotaron para el resto (cómo se compila, trampas del entorno, decisiones); podés buscar y borrar lo que ya no vale. Las relaciones salen del texto (quién nombra qué), así que sirven también para documentos: son una guía, no un análisis del compilador |
 | **Código** | Editor del proyecto con terminales y comentarios para el equipo |
-| **Chat** | Hablar directo con una herramienta (Claude Code, Codex…) sin armar una sesión |
 | **Oficina** | Tu equipo de agentes trabajando como personas en una oficina de día, en vista isométrica. Ver [La Oficina](#la-oficina), más abajo |
-| **Pisos** | Este proyecto en todas tus PCs: qué está haciendo cada una, el tablero que comparten (**El trabajo del proyecto**), la **Marcha del proyecto**, el **Consumo del proyecto**, la **Integración** de los frentes, la organización y la **Auditoría**. Desde acá también aprobás, pedís cambios, detenés o retomás una sesión de otra PC. Ver [16](16-vincular-pcs.md) |
+| **Pisos** | Este proyecto en todas tus PCs: qué está haciendo cada una, el **backlog** que comparten (**El backlog del proyecto**), el **sprint** en curso con su cierre y las retros, la **Marcha del proyecto**, el **Consumo del proyecto**, la organización y la **Auditoría**. Desde acá también aprobás, pedís cambios, detenés o retomás una sesión de otra PC. Ver [16](16-vincular-pcs.md) |
 | **Observabilidad** | Consumo de IA: tokens y créditos (sin dinero), por día, herramienta, sesión, equipo, rol y modelo (cada tabla con su paginador); **Rendimiento**: lo que cuesta una tarea terminada (tokens, tiempo y pasos), en qué etapa se va el consumo, cuánto es **retrabajo**, las tareas más caras y los errores, el tiempo por paso y los respaldos de cada herramienta y cada rol; **¿Funcionan los ahorros?**: por semana (por día mientras todas las sesiones sean de una misma semana), tokens por tarea terminada, retrabajo, relecturas y salidas gigantes; cada número de arriba dice cuánto cambió frente al período anterior del mismo largo (en verde o rojo cuando subir es bueno o malo); **Uso de los planes**, con a qué hora se termina cada plan al ritmo actual; la lista de llamadas (de a 25 por página), **Lecturas de archivos** (cuánto releen los agentes) y **Salidas gigantes** (comandos que les devolvieron demasiado texto); ver [14](14-ahorro-de-tokens.md) |
-| **Equipos** | Los equipos instalados (elegir el predeterminado, editar, quitar) y los equipos listos de los packs para agregar |
-| **Equipos → editar (Armar equipo)** | Las etapas del equipo una debajo de la otra, numeradas en el orden del trabajo (Planificación, Por cada tarea, Cierre, Entrega), con los agentes en tarjetas compactas: quién es, en qué herramienta y con qué modelo corre (se cambia ahí mismo), su respaldo y lo que hereda. En **Por cada tarea** se separan quienes **hacen las tareas** de quienes **las revisan después**. Los agentes de la misma familia (redactor-1 … redactor-8) van juntos en un grupo con su resumen (cuántos y en qué herramientas); desde 4 arranca plegado: cada uno se ve como una ficha chica que se toca para editarlo, y **Ver uno por uno** despliega las tarjetas. A la derecha, integraciones, packs y calidad y límites |
+| **Equipos** | Todo lo del equipo en una pantalla (no hay «packs» ni «plantillas» aparte: un equipo son sus agentes y lo que saben). Arriba, **Equipos instalados**: una tarjeta por equipo; el que dice **por defecto** es el que ves y editás abajo (y el que usan las sesiones si no elegís otro), y **Usar por defecto** pone otro en su lugar. Los que armó el arquitecto traen su **Manual**: cómo usarlo para tu pedido y qué hace cada agente, skill, regla y plantilla. **Nuevo equipo** te guía en tres pasos: cómo se llama y para qué sirve; si arranca de cero (dos agentes de ejemplo), como copia de otro equipo o con IA; y el resumen. **Importar equipo** trae uno que te pasaron (`.zip` o `.rar`) y lo deja instalado. Debajo, el equipo por defecto: sus **agentes**, una tarjeta por agente (la persona que lo representa en la Oficina, su etapa, qué hace, y su herramienta y su modelo, que se cambian ahí mismo con dos combos, sin abrir nada: se guarda al elegir); **Editar** abre una ventana para cambiarle todo —su **apariencia** y lo del agente: etapa, nombre, qué hace, herramienta, modelo, sus **instrucciones** (un solo campo, propias del agente: no hay «agente base» ni herencias) y sus skills, reglas y plantillas—; **Eliminar** lo saca; **Nuevo agente** suma uno (en blanco o partiendo de otro). Y lo que sabe el equipo, en tres bloques: **Skills**, **Reglas** y **Plantillas**; cada tarjeta dice para qué sirve y qué agentes la usan (o «sin usar»), y se abre en una ventana donde cambiás su contenido y marcás quién la usa; cada bloque tiene su botón para crear una nueva. Debajo, el bloque **Integraciones**: los servicios de afuera que usa el equipo (Notion, Jira, GitHub…), cada uno con si está **lista**, **falta conectar** o **falta la clave**, y qué agentes lo usan; se abre en una ventana para marcar quién la usa o sacarla del equipo, y **Nueva integración** la suma eligiéndola de la lista y marcando sus agentes. Conectarla (iniciar sesión o cargar su clave) se hace una vez, en Configuración → Integraciones (el botón **Conectar** de su ventana lleva ahí). A quién le pregunta cada agente no se configura: le puede preguntar a cualquiera del equipo y elige él. **Exportar** baja el equipo como archivo, y **Editar equipo** abre el orden del trabajo, las integraciones, las aprobaciones y los límites |
+| **Equipos → editar (Armar equipo)** | Las etapas del equipo una debajo de la otra, numeradas en el orden del trabajo (Planificación, Por cada tarea, Cierre, Entrega), con los agentes en tarjetas compactas: quién es, en qué herramienta y con qué modelo corre (se cambia ahí mismo), su respaldo y cuántas skills y reglas tiene. Todo agente que no es de Planificación hace las tareas que le asigna quien planifica (si no tiene, se las pide); en **Por cada tarea**, **Cuando termina una tarea, se la pasa a…** arma la fila (quién la revisa o la prueba después), y se separan quienes **hacen las tareas** de quienes **las reciben después**. Los agentes de la misma familia (redactor-1 … redactor-8) van juntos en un grupo con su resumen (cuántos y en qué herramientas); desde 4 arranca plegado: cada uno se ve como una ficha chica que se toca para editarlo, y **Ver uno por uno** despliega las tarjetas. A la derecha, integraciones, packs y calidad y límites |
 | **Armar con IA** | Que un agente te proponga uno o varios equipos (ver [13](13-armar-equipos-con-ia.md)) |
 | **Configuración → Herramientas de IA** | Las herramientas de IA instaladas, si tienen la sesión iniciada y con qué cuenta están; desde ahí se instalan y se inicia sesión. Los modelos de cada una se ven en el inicio de opensoma, tocando la herramienta |
-| **Proyecto → Packs** | Los packs del proyecto (su copia queda en `.opensoma/packs/`): **Importar pack** (un `.zip` con agentes, skills, reglas y equipos: el equipo del pack queda instalado y compilado; acepta los packs de antes, con `.opencode/` adentro), editarlos y exportarlos a `.zip`. Las listas de agentes, skills y reglas van de a 25 por página |
-| **Proyecto → Plantillas** | Los archivos base que usan los agentes para no empezar de cero: ver, crear, editar y borrar, y a qué skills o agentes se asignan (ver [5.7](05-equipo-backend.md#57-plantillas)) |
-| **Configuración** | **Herramientas de IA** (instaladas, sesión y cuenta), **Consolas**, **Integraciones** (Notion, GitHub…), **Claves** (cifradas), **Mobile** (el celular y tu cuenta de opensoma); en **Apariencia**, el tema, la densidad y el **idioma** |
+| **Configuración** | **Herramientas de IA** (instaladas, sesión y cuenta), **Consolas**, **Integraciones** (Notion, Jira, GitHub, Drive…: las **conexiones del proyecto**, que se configuran acá aunque todavía no tengas equipo; las usa **Armar con IA** para leer de dónde sale el trabajo, y en **Equipos → Integraciones** elegís qué agentes las usan), **Claves** (cifradas), **Mobile** (el celular y tu cuenta de opensoma); en **Apariencia**, el tema, la densidad y el **idioma** |
 
 Cada tarjeta carga por su cuenta y muestra un ícono girando mientras tanto (por ejemplo, **Herramientas de IA**
 la primera vez puede tardar unos segundos: le pregunta a cada herramienta con qué cuenta está). Mientras carga podés
@@ -103,29 +100,25 @@ pantalla, con los controles en una barra arriba.
   devolución) y las barritas de la voz de quien habla. Dura mientras sigue pendiente; al resolverse queda verde un
   momento y vuelve lo de siempre.
 - Sobre el puesto aparece una **plaquita con la herramienta** solo cuando cambia o tiene un problema, y gira con un
-  efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató el dron, se escaló
+  efecto distinto si se quedó sin cupo, falló, no tenía sesión, se colgó, abría consolas, la rescató otra herramienta, se escaló
   a una más capaz o la cambiaste vos (si todas se quedan sin cupo, el agente se duerme en su puesto con un reloj hasta
   la renovación).
-- Lo que dice cada agente aparece en un **globito de diálogo**, como en un juego: un cuadro pixelado con el color de lo
-  que pasa (cian, verde si salió bien, amarillo si es un aviso, rojo si falló), el texto que se escribe letra por letra
-  y una flechita que titila al terminar.
+- Lo que dice cada agente aparece en un **globito de diálogo**, como en una historieta: blanco y redondeado, con la
+  colita hacia el agente y un circulito con el color de lo que pasa (celeste, verde con ✓ si salió bien, amarillo con !
+  si es un aviso, rojo con ✕ si falló). El texto se escribe letra por letra, con tres puntitos mientras escribe. Lo que
+  dice Vos sale en el mismo globito.
 - Cada agente es una **persona** con su ropa, su peinado y sus colores (los podés cambiar con **Vestir al equipo**, más
   abajo). Su nombre está en su ficha.
 
 ### El ciclo de cada tarea
 
-- Quien la empieza saca la **carpeta** de la tarea del archivador, va al **pizarrón**, toca su tarjeta (recién ahí
-  pasa a «En curso») y vuelve a su puesto con la carpeta; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la carpeta.
-- Una **devolución** es una carpeta **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
-  la corrige (si la devuelve la verificación, la trae el dron desde el rack).
-- Al terminar, el último que la tuvo lleva la carpeta **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
+- Quien la empieza saca la **tablet** de la tarea del archivador, va al **pizarrón**, toca su tarjeta (recién ahí
+  pasa a «En curso») y vuelve a su puesto con la tablet; cuando sigue otro rol (de quien hace a quien prueba o revisa), le lleva la tablet.
+- Una **devolución** es una tablet **naranja** con el motivo en el globito y el cartel «Vuelta N» sobre el puesto de quien
+  la corrige (si la devuelve la verificación, le llega directo al puesto).
+- Al terminar, el último que la tuvo lleva la tablet **verde** al pizarrón y la tarjeta pasa a «Hechas»; una tarea
   trabada queda en rojo con el motivo, y una salteada en gris. Las tarjetas muestran ↺ con las veces que se devolvieron
   y ✓ si la verificación pasó.
-- Cuando una tarea llega a «Hechas» quedan papelitos en el piso delante de su puesto y una **aspiradora robot** sale
-  de su base (contra la pared derecha, más adelante que la sala de reuniones, donde duerme), los barre (cada uno vuela como una chispa a la columna
-  «Hechas» del pizarrón), salta contenta y vuelve a dormir.
-- Esos papelitos son **fragmentos de datos**: plaquitas de colores que caen girando, quedan brillando en el piso y,
-  cuando la aspiradora las barre, dan una vuelta en espiral hacia ella antes de salir como chispa al pizarrón.
 - **Vos** está siempre en la oficina: entra una vez y se queda. Sin nada para vos, pasa el rato en la cocina (un café,
   un sillón, la consola). Cuando una tarjeta llega a «Trabadas» va al pizarrón y la lee un ratito (un globito con
   renglones que se cargan, como si leyera); con una «Hecha» ya no va.
@@ -147,7 +140,7 @@ pantalla, con los controles en una barra arriba.
   el tubo del techo y los dos se ven en la videollamada de sus monitores.
 - Los pases y las consultas entre agentes también viajan por los **tubos de luz** del techo: una cápsula brillante sale
   del puesto de quien la manda, cruza en arco por arriba y baja en el de quien la recibe (cian con «?» si es una
-  consulta, del color de la carpeta si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en
+  consulta, del color de la tablet si es una tarea o una devolución). Va por el tubo cuando quien la manda está ocupado en
   otra cosa y, si no, una vez caminando y la siguiente por el tubo.
 
 ### Vos y tu puerta
@@ -155,7 +148,7 @@ pantalla, con los controles en una barra arriba.
 - La **mano levantada** cuando alguien tiene una consulta para vos; quien **espera tu aprobación sentado en la sala de reuniones** (y vos
   aparecés al lado, animado: con la tablet si falta tu aprobación, pensando si hay consultas, escribiendo mientras
   chateás con un agente).
-- **Vos** entra por tu puerta (una puerta de vidrio corrediza) a dejar las carpetas de la orden en el **archivador**
+- **Vos** entra por tu puerta (una puerta de vidrio corrediza) a dejar las tablets de la orden en el **archivador**
   (con la especificación y lo de la sesión anterior), a llevar tus respuestas, a dejar tus indicaciones, a tomar el
   control de un paso y a festejar al final. Cada agente trabaja en su escritorio, también los que planifican, y
   mientras se crean las tareas **aparecen solas en el pizarrón**.
@@ -178,9 +171,8 @@ pantalla, con los controles en una barra arriba.
   - **tareas**: el avance y lo que consumió cada una;
   - **calidad**: pruebas que pasaron y fallaron, pasos con error y retrabajo.
 - El **rack** (dos gabinetes blancos de servidores con la puerta de vidrio oscuro y leds que titilan: verdes en reposo, ámbar y cian con una luz que los
-  barre mientras corre la verificación, todos verdes si pasó y rojos si falló) y el **dron** de cuatro hélices, que da vueltas por arriba
-  de la sala y se queda sobre el rack mientras corre la verificación. La **verificación y la integración** se hacen en
-  el rack (la final, con una vuelta del dron).
+  barre mientras corre la verificación, todos verdes si pasó y rojos si falló). La **verificación y la integración** se
+  hacen en el rack.
 - La **cocina**, adelante, donde descansan los agentes sin trabajo (ver «La oficina y su equipo», más abajo).
 - Por la **ventana** se ve la ciudad a la hora de tu PC: amanece, es de día (con sol y nubes), atardece y anochece
   (con luna y estrellas); las ventanitas de los edificios se van prendiendo al caer el sol.
@@ -287,10 +279,10 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   sus ascensores: pasá el puntero por una oficina para ver de quién es, tocala para entrar y **Volver al edificio**
   para salir; la rueda acerca y arrastrando se mueve).
 - **El archivador** (contra la pared izquierda): cuando un agente toma una tarea, pasa por ahí, abre un cajón y saca
-  su carpeta antes de ir al pizarrón; cuando la termina, la guarda ahí. Vos también deja ahí las
-  carpetas de la orden al empezar, y ahí queda el informe final (tocá el archivador para leerlo).
+  su tablet antes de ir al pizarrón; cuando la termina, la guarda ahí. Vos también deja ahí las
+  tablets de la orden al empezar, y ahí queda el informe final (tocá el archivador para leerlo).
 - **Carpetas**: lo que los agentes y Vos llevan de un lado a otro (una tarea, una devolución, la orden, tu respuesta)
-  es una carpeta del color de lo que es. El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
+  es una tablet del color de lo que es. El mapa del código (qué archivos toca cada agente y si dos chocan) está en la ventana
   **La sesión**.
 - **La sala de reuniones** (en el entrepiso del fondo a la derecha, al que se sube por la escalera): cuando un agente te hace una consulta, va a sentarse ahí y
   Vos entra y se para junto a la pantalla hasta que la respondés; y cuando otra oficina del proyecto te pide algo, su
@@ -301,11 +293,13 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   en todas las sesiones y en el celular); también podés vestir a **Vos**, que va primero en la lista; **Al azar** arma uno cualquiera y **Como estaba** vuelve al que le tocaba.
   El equipo descansa en la **cocina**, adelante de la sala: el que no tiene trabajo se hace un café, saca
   algo de la heladera y lo come, calienta algo en el microondas, compra una gaseosa o un snack en las máquinas, se sienta en el desayunador, en una mesa o en el
-  sillón, y charla con quien tenga al lado; cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se
+  sillón, y charla con quien tenga al lado; quien está solo agarra el celular de a ratos (habla o escribe mensajes). En
+  el **rincón de lectura**, en la esquina de adelante (dos bibliotecas en L y, sobre una alfombra, dos sillones con una mesita y una lámpara), siempre que haya
+  quien descanse, uno saca un libro de una biblioteca, lo lleva a un sillón y se sienta a leerlo. Cada tanto cambian de lugar. También hay un rincón de juegos: cuando dos se
   sientan frente a la tele, se prende con un juego de plataformas. La oficina arranca viéndose entera y la
   podés acercar con la rueda, moverla arrastrando y usar el minimapa y los botones **+** y **−** de arriba a la derecha.
 - **Con el proyecto en dos o más PCs**, la Oficina arranca en ese edificio con las oficinas de verdad, una por PC,
-  y los frentes del proyecto en la vereda para lanzarlos desde ahí. Cada oficina tiene **su color**: su Vos lleva el
+  y los ítems del proyecto en la vereda para lanzarlos desde ahí. Cada oficina tiene **su color**: su Vos lleva el
   saco de ese color y un cartel con su equipo («Backend Java»), en el edificio y dentro de su oficina, así sabés de
   quién es cada uno; el mismo color marca su piso en Pisos y se ve igual en el celular. Está explicado en
   [16 · Vincular tus PCs](16-vincular-pcs.md).
@@ -340,7 +334,9 @@ cada grupo de roles que trabaja (por ejemplo **Dev backend**, **Tester**, **Revi
   sesión** muestra el resumen y **Diario** el **diario de la oficina**, paginado; **Ir a la sesión** lleva a responder o
   aprobar.
 - Con **Abrir sola al iniciar una sesión** prendido, cuando una sesión arranca aparece una ventanita en la esquina con
-  la oficina en vivo, en cualquier pantalla: la podés agrandar, minimizar o cerrar para esa sesión.
+  la oficina en vivo, en cualquier pantalla: la podés agrandar, minimizar o cerrar para esa sesión. Si ya estás en la
+  Oficina (mirando otra sesión o el edificio), pasa sola a la que arrancó: también a una que llegó sin que la lances
+  vos, como la ayuda a otra oficina.
 
 ### Chatear con un agente
 

@@ -285,6 +285,60 @@
     253.5,
     345.27
    ]
+  },
+  "biblioteca-alta": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "biblioteca-alta-sin-libro": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "sillon-lectura": {
+   "origen": [
+    163.0,
+    225.74
+   ]
+  },
+  "lampara": {
+   "origen": [
+    90.5,
+    350.12
+   ]
+  },
+  "biblioteca-frente": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "biblioteca-frente-sin-libro": {
+   "origen": [
+    253.5,
+    464.15
+   ]
+  },
+  "sillon-lectura-lado": {
+   "origen": [
+    163.0,
+    225.74
+   ]
+  },
+  "alfombra": {
+   "origen": [
+    307.5,
+    199.0
+   ]
+  },
+  "mesita-lectura": {
+   "origen": [
+    90.5,
+    129.69
+   ]
   }
  },
  "px_por_unidad": 181.01933598375615
