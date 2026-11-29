@@ -233,6 +233,7 @@ the scanner, also in Docker) and from then on it sees it.
 | `docker compose up` says port 9100 is taken | Another program uses it. Change `"9100:9000"` to another one (for example `"9101:9000"`) and use that number everywhere. |
 | `api/system/status` does not answer, or SonarQube stops on its own while starting | Look at `docker compose logs sonarqube`. If it mentions `max_map_count`, do step 0. If it says *OutOfMemory*, give Docker more memory. |
 | **Test connection**: `docker` is not found | Docker is not installed or not open. Open Docker Desktop, wait until it says *running*, then close and reopen opensoma. |
+| **Test connection**: `docker: unknown command: docker ^run^` | It was an opensoma bug on Windows (it passed the arguments to Docker wrongly). Update opensoma. |
 | **Test connection**: *connection refused* or *timeout* | SonarQube is not up (check `api/system/status`), or `SONARQUBE_URL` says `localhost` instead of `host.docker.internal`, or the port does not match. |
 | **Test connection**: 401 or *unauthorized* | The token is wrong, expired or not a **User Token**. Make a new one (step 2) and change it in Keys. |
 | `SONAR_TOKEN` says **falta** (missing) | It was not loaded, or it was loaded under another name. It must be called exactly `SONAR_TOKEN`. |

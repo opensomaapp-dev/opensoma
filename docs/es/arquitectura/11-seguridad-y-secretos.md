@@ -83,6 +83,10 @@ propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
 - Windows: los bins de npm son `.cmd` y Node solo los lanza vía `cmd.exe`. `spawn-safe` arma la línea escapando
   cada argumento (mismo criterio que cross-spawn, doble escape para `.cmd`), así un valor con `&`, `|`, `%` o comillas
   llega literal. Tiene pruebas propias (`test/spawn-safe.test.mjs`).
+- Un comando escrito sin extensión (`docker`, `npx`) se busca como lo haría `cmd.exe`, en el PATH con PATHEXT
+  (`resolveWinCommand`): si es un `.exe` se lanza directo y si es un `.cmd` o `.bat`, por `cmd.exe` con doble escape.
+  Antes todo lo que no decía `.exe` iba por `cmd.exe` con doble escape, y a un `.exe` le llegaban los `^`
+  (`docker: unknown command: docker ^run^`): la integración de SonarQube, que corre con `docker`, no conectaba.
 - El prompt va en un archivo; a la herramienta solo se le pasa una orden corta (límite de 8191 caracteres de `cmd.exe`).
 
 ## Permisos de los agentes
