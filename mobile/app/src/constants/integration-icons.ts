@@ -21,5 +21,6 @@ export const INTEGRATION_ICONS: Record<string, number> = {
   'playwright': require('../../assets/integrations/playwright.png'),
   'figma': require('../../assets/integrations/figma.png'),
   'penpot': require('../../assets/integrations/penpot.png'),
+  'grydex': require('../../assets/integrations/grydex.png'),
   'context7': require('../../assets/integrations/context7.png'),
 };

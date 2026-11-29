@@ -30,6 +30,7 @@ Hay un documento por integración:
 | Desarrollo y documentación | Notion | Login | [notion.md](notion.md) |
 | | Figma (diseño) | Login desde cada herramienta (Claude Code, Cursor o Codex) | [figma.md](figma.md) |
 | | Penpot (diseño, gratis) | Clave (`PENPOT_MCP_KEY`) | [penpot.md](penpot.md) |
+| | GRYDEX (diseño) | Login | [grydex.md](grydex.md) |
 | | Notion (integración con token) | Token | [notion-integracion.md](notion-integracion.md) |
 | | Linear | Login | [linear.md](linear.md) |
 | | Jira y Confluence (Atlassian) | Login | [jira-confluence.md](jira-confluence.md) |
@@ -60,7 +61,7 @@ Para sumar el ícono de una integración nueva (o una integración nueva al cat�
 
 | Forma | Integraciones | Qué hacés |
 |---|---|---|
-| **Login** | Notion, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** → se abre el login del servicio en tu navegador → **Permitir** → volvés a opensoma y aparece **Conectado** solo. |
+| **Login** | Notion, GRYDEX, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** → se abre el login del servicio en tu navegador → **Permitir** → volvés a opensoma y aparece **Conectado** solo. |
 | **Login con tu cliente** | Gmail, Drive, Calendar, Docs, Sheets, Slides | Una sola vez creás tu cliente de Google ([google-cliente-oauth.md](google-cliente-oauth.md)), lo cargás, y después es como un login. |
 | **Login en cada herramienta** | Figma | En **Cuenta** aparece una fila por herramienta (Claude Code, Cursor, Codex): **Conectar** en cada una → se abre su login en una consola y el navegador. |
 | **Token** | GitHub, Notion (integración), Penpot | Creás un token en el servicio y lo pegás en la tarjeta → **Guardar**. |

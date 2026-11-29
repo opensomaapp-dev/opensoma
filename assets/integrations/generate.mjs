@@ -54,6 +54,7 @@ const ICONS = {
   playwright: { kind: "color", file: "playwright.svg", bg: "#1F2328" },
   figma: { kind: "color", file: "figma.svg", bg: "#1E1E1E" },
   penpot: { kind: "simple", file: "penpot.svg", bg: "#000000" },
+  grydex: { kind: "mono", file: "grydex.svg", bg: "#0A6F93" },
   context7: { kind: "raster", file: "context7.png" },
 };
 

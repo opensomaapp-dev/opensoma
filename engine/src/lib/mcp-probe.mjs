@@ -248,6 +248,21 @@ export const MCP_CATALOG = [
     suggestedRoles: ["ux-designer", "ui-designer", "frontend-developer", "mobile-developer", "ux-reviewer", "ux-documenter", "front-architect", "front-reviewer", "web-developer"],
   },
   {
+    name: "grydex",
+    title: "GRYDEX",
+    description:
+      "Diseño en GRYDEX: el equipo de UX crea proyectos, páginas, estilo y componentes, y el de front lee el diseño, sus variables y obtiene código React + Tailwind para construirlo. Se conecta con tu cuenta.",
+    // GRYDEX corre en un servidor propio publicado con ngrok (dominio fijo); el login es el estándar de MCP (registra a
+    // opensoma solo). Su OAuth tiene que anunciar esta misma dirección pública, no la local (localhost:3333), o el
+    // login no encuentra el servidor desde otra PC.
+    server: { url: "https://margarita-cusp-resident.ngrok-free.dev/mcp", auth: "oauth" },
+    login: true,
+    secrets: [],
+    // list_projects: confirma que el acceso sirve sin tocar ningún diseño
+    verifyTool: "list_projects",
+    suggestedRoles: ["ux-designer", "ui-designer", "frontend-developer", "mobile-developer", "ux-reviewer", "ux-documenter", "front-architect", "front-reviewer", "web-developer"],
+  },
+  {
     name: "linear",
     title: "Linear",
     description: "Issues, proyectos y ciclos de Linear. Se conecta con tu cuenta.",
