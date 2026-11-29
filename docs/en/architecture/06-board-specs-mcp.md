@@ -64,8 +64,9 @@ más»** (How to work without overspending): start with the changes and the impa
 
 **The source is read once** (`prompts.mjs` → `specBlock(spec, role, run)` + `specsWrittenInRun`): if the session comes
 from Notion or a URL and there are already files in `specs/<area>/` (not in `specs/fuentes/`, where the raw sources
-go) written since it started (`run.createdAt`), the specification block names those files and asks to go back to the source only for a specific
-piece of data, without subpages. Before, each role received "read it whole (including the subpages)": in H5 of
+go) written since it started (`run.createdAt`), the specification block names those files and asks to go back to the source only for a missing
+piece of data: to the specific page that has it (the source's, or one that `specs/` links, like an item's card in the
+backlog, without asking for permission), never to the whole tree of subpages. Before, each role received "read it whole (including the subpages)": in H5 of
 wa-banking-channel the tech lead and the devs' questions downloaded it whole again.
 
 **Specification index** (`prompts.mjs` → `specIndexBlock`): if the task names `specs/…/*.md` files, the instruction

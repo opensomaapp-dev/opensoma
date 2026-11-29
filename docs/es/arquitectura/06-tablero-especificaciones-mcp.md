@@ -63,7 +63,8 @@ cambios y el impacto, abrir archivos por rango de líneas y usar `buscar`/`simbo
 **La fuente se lee una vez** (`prompts.mjs` → `specBlock(spec, role, run)` + `specsWrittenInRun`): si la sesión
 viene de Notion o de una URL y ya hay archivos en `specs/<área>/` (no en `specs/fuentes/`, donde van las fuentes
 crudas) escritos desde que arrancó (`run.createdAt`), el bloque de la especificación nombra esos archivos y pide volver a la fuente solo por un dato
-puntual, sin subpáginas. Antes cada rol recibía "leela completa (incluidas las subpáginas)": en H5 de
+que falte: a la página puntual que lo tiene (la de la fuente, o una que `specs/` enlaza, como la ficha de un ítem del
+backlog, sin pedir permiso), nunca al árbol entero de subpáginas. Antes cada rol recibía "leela completa (incluidas las subpáginas)": en H5 de
 wa-banking-channel el tech lead y las consultas de los devs la volvían a bajar entera.
 
 **Índice de la especificación** (`prompts.mjs` → `specIndexBlock`): si la tarea nombra archivos `specs/…/*.md`, la

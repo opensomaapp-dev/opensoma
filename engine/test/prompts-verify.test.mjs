@@ -66,7 +66,9 @@ test("con la especificación ya pasada a specs/ en la sesión, los roles no vuel
     assert.doesNotMatch(text, /Leela completa/);
     assert.match(text, /specs\/tarjetas\/spec\.md/);
     assert.doesNotMatch(text, /fuentes|viejo/);
-    assert.match(text, /sin las subpáginas/);
+    // Nunca el árbol entero, pero sí la página puntual que specs/ enlaza (la ficha de un ítem), sin pedir permiso
+    assert.match(text, /Nunca bajes el árbol entero de subpáginas/);
+    assert.match(text, /una que `specs\/` enlaza, como la ficha de un ítem\): no hace falta pedir permiso/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -260,8 +260,11 @@ function specSource(spec, role, run) {
     lines.push(
       `Ya está pasada a \`specs/\` en esta sesión: ${written.map((id) => `\`specs/${id}.md\``).join(", ")}. ` +
         "Trabajá con eso (`spec_read`, o el índice de abajo si tu tarea lo trae).",
-      `Volvé a ${where} (${spec.value}) solo si necesitás un dato puntual que no está ahí: abrí únicamente esa página, ` +
-        "sin las subpáginas, y una sola vez.",
+      // Las páginas que specs/ enlaza sí se abren: el backlog de un roadmap enlaza la ficha de cada ítem, y con «sin
+      // las subpáginas» el analista que lo refinaba le pedía permiso a la persona para leerlas (Aurora, 29 fichas).
+      `Volvé a ${where} (${spec.value}) solo si necesitás un dato que no está ahí. Abrí la página puntual que lo tiene ` +
+        "(esa, o una que `specs/` enlaza, como la ficha de un ítem): no hace falta pedir permiso. Nunca bajes el árbol " +
+        "entero de subpáginas, y cada página, una sola vez.",
       "",
     );
     return lines;
