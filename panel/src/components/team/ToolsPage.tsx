@@ -23,6 +23,7 @@ import {
 } from "@/lib/api/team";
 import { type McpDraft, type TeamDraft, draftFromEditor, draftToYaml, mcpDrafts, mcpYaml, newKey } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
+import { useEditorSnapshot } from "@/lib/editor-snapshot";
 import type { Tool } from "@/types/run";
 import type { McpYaml, TeamEditorData, ToolId } from "@/types/team";
 import { SecretRow } from "./TeamEditor";
@@ -45,21 +46,24 @@ export function ToolsPage() {
   // El equipo puede cambiar fuera de esta pantalla (un pack, Armar con IA, la terminal): se relee al abrirla
   const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: Infinity, refetchOnMount: "always" });
   const catalog = useQuery({ queryKey: ["tools-catalog"], queryFn: getToolsCatalog, staleTime: Infinity });
+  // Con una sesión trabajando el equipo se relee solo: lo que se está editando no se pisa (ver editor-snapshot)
+  const snap = useEditorSnapshot(team.data, async () => {
+    await catalog.refetch();
+    return team.refetch();
+  });
   if (team.isError) return <p className="p-6 text-ui text-danger">{String(team.error)}</p>;
-  if (!team.data || !catalog.data) return <Loading className="p-6" label={tr("Cargando integraciones…")} />;
+  if (!snap.data || !catalog.data) return <Loading className="p-6" label={tr("Cargando integraciones…")} />;
   // (sin equipo también: las conexiones son del proyecto y las usa el arquitecto para leer de dónde sale el trabajo)
   return (
     <Tools
-      key={team.dataUpdatedAt}
-      data={team.data}
+      key={snap.key}
+      data={snap.data}
       catalog={catalog.data.catalog}
       connections={catalog.data.connections ?? {}}
       oauth={catalog.data.oauth}
       secretsSet={catalog.data.secretsSet ?? {}}
-      reload={async () => {
-        await team.refetch();
-        await catalog.refetch();
-      }}
+      dirtyRef={snap.dirty}
+      reload={snap.reload}
       reloadConnections={async () => void (await catalog.refetch())}
     />
   );
@@ -83,6 +87,7 @@ function Tools({
   connections,
   oauth,
   secretsSet,
+  dirtyRef,
   reload,
   reloadConnections,
 }: {
@@ -92,6 +97,7 @@ function Tools({
   connections: Record<string, McpYaml>;
   oauth: OAuthState;
   secretsSet: Record<string, boolean>;
+  dirtyRef: { current: boolean };
   reload: () => Promise<void>;
   reloadConnections: () => Promise<void>;
 }) {
@@ -116,6 +122,7 @@ function Tools({
   const update = (fn: (d: TeamDraft) => TeamDraft) => {
     setDraft(fn);
     setDirty(true);
+    dirtyRef.current = true;
   };
 
   async function save() {

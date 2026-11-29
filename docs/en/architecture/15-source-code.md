@@ -168,6 +168,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `src/lib/fs/chat-fs.ts`, `tool-chat-fs.ts`, `attachments-fs.ts` | Chat with a session's role; direct chat with a tool (the one in the Code editor); the chats' attachments (upload in parts, images shrunk for the phone) |
 | `src/lib/fs/cards-fs.ts` | The cards of a session's agents (`GET /api/runs/<id>/cards`): it calls the engine's `team/cards.mjs` in a separate process and remembers it for half a minute |
 | `src/lib/fs/tools-fs.ts`, `flows-fs.ts` | Integrations (MCP): catalog, login (OAuth) and test; the project's n8n flows or webhooks |
+| `src/lib/editor-snapshot.ts` | `useEditorSnapshot`: what an editor shows (Integrations, Edit team) is not overwritten when its query is re-read on its own; it is rebuilt only if it changed and there are no unsaved changes |
 | `src/lib/team-draft.ts` | The team editor's model: the order of the roles per stage defines the flow, `produces`/`consumes` and the `team.yaml` stages |
 | `src/lib/permissions.ts`, `utils.ts` | Without users or roles (the panel is local); style utilities |
 | `src/proxy.ts`, `src/lib/request-guard.ts`, `src/lib/panel-token.ts`, `src/lib/test/` | Who can call the panel's API: only its own interface (local Host, Origin equal to the panel's with its port, nothing cross-site except the OAuth login return) and, with opensoma, only whoever carries that start's credential (`panel-token.ts` reads it once and removes it from the environment). The rules live without dependencies in `request-guard.ts` so they can be tested on their own |

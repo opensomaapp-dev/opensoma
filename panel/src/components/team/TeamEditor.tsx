@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -51,6 +51,7 @@ import {
   roleFromPreset,
 } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
+import { useEditorSnapshot } from "@/lib/editor-snapshot";
 import type { Stage, TeamEditorData, ToolId } from "@/types/team";
 import { IntegrationIcon } from "./IntegrationIcon";
 import { CATALOG_ROLE_TOOLS, EXPERIMENTAL_TOOLS, TOOL_CATALOG, TOOL_NAMES as CATALOG_NAMES } from "@/lib/tools";
@@ -116,13 +117,15 @@ const STAGES: Stage[] = ["plan", "task", "close", "publish"];
 export function TeamEditor() {
   // El equipo puede cambiar fuera de esta pantalla (un pack, Armar con IA, la terminal): se relee al abrirla
   const q = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: Infinity, refetchOnMount: "always" });
+  // Con una sesión trabajando el equipo se relee solo: lo que se está editando no se pisa (ver editor-snapshot).
+  // Al guardar se relee y el editor arranca de lo guardado.
+  const snap = useEditorSnapshot(q.data, () => q.refetch());
   if (q.isError) return <p className="p-6 text-ui text-danger">{q.error instanceof Error ? q.error.message : tr("No se pudo leer el equipo")}</p>;
-  if (!q.data) return <Loading className="p-6" label={tr("Cargando equipo…")} />;
-  // key: al guardar se relee el equipo y el editor arranca de lo guardado
-  return <Editor key={q.dataUpdatedAt} data={q.data} reload={async () => void (await q.refetch())} />;
+  if (!snap.data) return <Loading className="p-6" label={tr("Cargando equipo…")} />;
+  return <Editor key={snap.key} data={snap.data} dirtyRef={snap.dirty} reload={snap.reload} />;
 }
 
-function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () => Promise<void> }) {
+function Editor({ data: initial, dirtyRef, reload }: { data: TeamEditorData; dirtyRef: { current: boolean }; reload: () => Promise<void> }) {
   const [data, setData] = useState(initial);
   const [draft, setDraft] = useState<TeamDraft | null>(() => draftFromEditor(initial, initial.projectName));
   // (desde Equipos, «Editar» en la tarjeta de un agente abre directo su ficha: ?role=<id>)
@@ -134,6 +137,9 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
   const [problems, setProblems] = useState<string[]>(initial.problems);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty, dirtyRef]);
 
   const markSecretSet = async (name: string) =>
     setData((d) => ({

@@ -305,6 +305,14 @@ renueva por tiempo o con «Volver a revisar», y al terminar avisa el tema `herr
 agregá su `queryKey` al tema en `CONSULTAS` y usá `cada(ms)`; si es lento, `porTemas` o `cachedEngineCall` con
 `persist`.
 
+**Los editores no se pisan con los avisos.** Con una sesión trabajando, el equipo se relee solo cada pocos segundos
+(`team.lock.json`, `library/`). Un editor que se volvía a armar con cada relectura (`key={dataUpdatedAt}`) borraba lo
+que la persona estaba escribiendo y apagaba «Guardar»: pasó en Integraciones al cambiar los parámetros de SonarQube.
+Integraciones y Editar equipo usan `useEditorSnapshot` (`lib/editor-snapshot.ts`). El editor se vuelve a armar solo
+si el contenido cambió (React Query mantiene la misma referencia si los datos son iguales) y no hay cambios sin
+guardar. Al guardar, se relee y el editor arranca de lo guardado. Un editor nuevo que lee una consulta en vivo tiene
+que usar lo mismo.
+
 ## Estilo visual
 
 - Tokens de Tailwind definidos en `app/globals.css`: `bg-panel`, `bg-surface`, `bg-surface-sunk`, `bg-popover`,
