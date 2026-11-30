@@ -1690,31 +1690,23 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const key = `${roleId}>${back.to}`;
         state.planReturns = { ...(state.planReturns ?? {}), [key]: (state.planReturns?.[key] ?? 0) + 1 };
         let decided = null;
-        // Pasadas las vueltas, quien revisa y puede escribir lo termina él: no se le pregunta a la persona por
-        // correcciones que un agente puede hacer. Pasó en Aurora: el analista le devolvió el backlog al Product Owner
-        // tres veces, cada vez con dependencias nuevas, y a la cuarta la sesión le pidió a la persona que decidiera.
+        // Pasadas las vueltas no se le pregunta a la persona por correcciones que el equipo puede hacer: hay **una
+        // última vuelta** (quien lo hizo lo corrige una vez más, sabiendo que es la última) y después la planificación
+        // sigue, con lo pendiente anotado para el rol siguiente. Quien hizo algo es quien lo corrige: el que revisa no
+        // arregla el trabajo de otro. Pasó en Aurora: el analista le devolvió el backlog al Product Owner tres veces,
+        // cada vez con dependencias nuevas, y a la cuarta la sesión le pidió a la persona que decidiera.
         if (state.planReturns[key] > MAX_PLAN_RETURNS && role.access === "write") {
-          if (!state.planSelfFix?.[key]) {
-            state.planSelfFix = { ...(state.planSelfFix ?? {}), [key]: true };
-            state.feedback[roleId] = [
-              {
-                from: "opensoma",
-                text:
-                  `Ya le devolviste el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces: no se devuelve más. Ahora lo terminás vos. ` +
-                  "Revisá todo de nuevo, de punta a punta, y corregí vos mismo en los archivos lo que pediste recién y " +
-                  "cualquier otra cosa del mismo tipo que encuentres (no solo los casos que nombraste). Dejá todos los " +
-                  `archivos diciendo lo mismo y terminá con RESULTADO: ${RESULT_OK}.\n\nLo que pediste:\n${tail(res.text)}`,
-              },
-            ];
-            save(state);
-            emit(state, { type: "run_status", status: "running", reason: `${roleId} y ${back.to} dieron ${MAX_PLAN_RETURNS} vueltas: ${roleId} corrige él lo que falta` });
-            log(`↺ ${roleId}: ${MAX_PLAN_RETURNS} devoluciones a ${back.to} → lo corrige él`);
-            continue;
+          if (!state.planLast?.[key]) {
+            state.planLast = { ...(state.planLast ?? {}), [key]: true };
+            state.planLastNow = true;
+            emit(state, { type: "run_status", status: "running", reason: `${roleId} y ${back.to} dieron ${MAX_PLAN_RETURNS} vueltas: ${back.to} tiene una última para corregir` });
+            log(`↺ ${roleId}: ${MAX_PLAN_RETURNS} devoluciones a ${back.to} → última vuelta`);
+          } else {
+            // Ya tuvo su última vuelta: la planificación sigue; lo pendiente le llega al rol siguiente (planNotes)
+            emit(state, { type: "run_status", status: "running", reason: `${roleId} sigue pidiendo cambios después de la última vuelta: la planificación sigue con lo pendiente anotado` });
+            log(`→ ${roleId}: sigue pidiendo cambios después de la última vuelta; se sigue adelante`);
+            back = null;
           }
-          // Ya lo corrigió él y sigue pidiendo cambios: la planificación sigue; lo pendiente le llega al rol siguiente
-          emit(state, { type: "run_status", status: "running", reason: `${roleId} sigue pidiendo cambios después de corregir: la planificación sigue con lo pendiente anotado` });
-          log(`→ ${roleId}: sigue pidiendo cambios después de corregir; se sigue adelante`);
-          back = null;
         } else if (state.planReturns[key] > MAX_PLAN_RETURNS) {
           // No se ponen de acuerdo: decide la persona, y su decisión manda en la vuelta que sigue
           decided = await personUnblocks(state, team, {
@@ -1733,8 +1725,21 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const key = `${roleId}>${back.to}`;
         const decided = state.planDecided ?? null;
         delete state.planDecided;
+        const last = Boolean(state.planLastNow);
+        delete state.planLastNow;
         state.feedback[back.to] = [
           { from: roleId, text: tail(res.text) },
+          ...(last
+            ? [
+                {
+                  from: "opensoma",
+                  text:
+                    `Es la **última vuelta**: ${roleId} ya te devolvió esto ${MAX_PLAN_RETURNS} veces. Corregí todo lo que pide y ` +
+                    "revisá el resto con la misma pregunta (no solo los casos que nombra), porque después de esta no se " +
+                    "devuelve de nuevo y la planificación sigue con lo que haya quedado.",
+                },
+              ]
+            : []),
           ...(decided ? [{ from: "persona (decisión: manda sobre lo anterior)", text: decided.answer }] : []),
         ];
         emit(state, { type: "handoff", task: null, from: roleId, to: back.to, when: res.result, attempt: state.planReturns[key], text: tail(res.text) });

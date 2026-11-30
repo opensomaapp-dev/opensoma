@@ -146,10 +146,11 @@ Además, sin que nadie lo tenga que configurar en el equipo:
   Scrum, `scrum-master -> product-owner: { when: changes_requested }`) le devuelve el trabajo: ese rol lo corrige con
   la devolución como `feedback`, y la planificación sigue de ahí, pasando de nuevo por los que vienen después
   (`state.planReturns`). Hasta 3 vueltas por par de roles (`MAX_PLAN_RETURNS`). A la cuarta, si quien revisa puede escribir
-  (`access: write`), **lo termina él**: se le pide que corrija en los archivos lo que falta y termine con `ok`
-  (`state.planSelfFix`); si aun así vuelve a pedir cambios, la planificación sigue y lo pendiente le llega al rol
-  siguiente. Solo si quien revisa no puede escribir decide la persona. Pasó en Aurora: el analista le devolvió el
-  backlog al Product Owner tres veces, cada vez con dependencias nuevas, y la sesión terminó preguntándole a la
+  (`access: write`), hay **una última vuelta**: quien lo hizo lo corrige una vez más, avisado de que es la última
+  (`state.planLast`); si después de esa vuelven a pedirle cambios, la planificación sigue y lo pendiente le llega al
+  rol siguiente. El que revisa no arregla el trabajo de otro. Solo si quien revisa no puede escribir decide la
+  persona. Pasó en Aurora: el analista le devolvió el backlog al Product Owner tres veces, cada vez con dependencias
+  nuevas, y la sesión terminó preguntándole a la
   persona algo que un agente podía corregir. Antes la condición se ofrecía pero no se seguía: el revisor, para que alguien corrigiera,
   hacía consultas, y quien responde una consulta no modifica archivos, así que preguntaba hasta bloquearse. Por eso
   a un rol con un camino de vuelta, al lado de las consultas, se le dice que una consulta es solo para preguntar.

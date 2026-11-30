@@ -300,19 +300,17 @@ Who decides what, so they do not step on each other: the Product Owner decides *
 what depends on what; the analyst, that it is **understood**; the Scrum Master, that it **can be done**; the person
 approves and assigns the offices; and **how** it is done belongs to each office's team.
 
-**Fast and with any tool** (v1.4). The team's rules, so the backlog comes out in few steps:
+**With any tool** (v1.5). What keeps the team from depending on which tool each role uses:
 
-- **whoever finds a problem fixes it**: the analyst fixes missing or extra dependencies itself and the Scrum Master
-  fixes what does not add up; only a product decision goes back to the Product Owner (a part of the request with no
-  item, splitting or joining items). With roles that could only hand back, every dependency was a round;
-- **no questions among them** about something that is in the source or in the files;
+- **whoever did something is the one who fixes it**: what does not add up is handed back, and whoever receives it
+  applies it (and looks for the same problem in the other items) **without asking** whoever handed it back;
 - **the source is requested a few parts at a time**, and what arrives cut off is requested again in smaller groups:
   with "everything is read once", Codex asked for the 29 cards together, got them cut off and declared itself blocked;
 - **a detail does not stop it**: a missing fact or two that contradict each other are settled with the most
   reasonable choice and stay as an assumption in view of whoever approves; it asks only if without it the items
   cannot be known.
 
-**It sorts itself out.** What still has to be handed back goes to whoever owns it, never with a question and never to
+**It sorts itself out.** What does not add up is handed back to whoever owns it, never with a question and never to
 the person:
 
 - the flow has three ways back (`analista -> product-owner`, `scrum-master -> product-owner` and
@@ -323,8 +321,9 @@ the person:
 - opensoma checks `backlog.json` as soon as it is written (`backlogProblems` in `engine/src/board/plan.mjs`): invalid
   JSON, repeated keys, a dependency that does not exist or goes in a circle, an item with no delivery or a sprint
   with no goal go back to whoever wrote it (up to twice) before moving on;
-- if a role returned the work to another three times and something is still missing, it fixes it itself and the
-  team goes on (the three roles can write): the person is not asked.
+- if a role returned the work to another three times and something is still missing, whoever did it gets **one last
+  round** to fix it; then planning goes on with what is pending written down. The person is not asked, and the
+  reviewer does not fix someone else's work.
 
 Its skills: `scrum-fuente` (read the whole source once, with every page it links), `scrum-vision`, `scrum-backlog`,
 `scrum-dependencias` (what each item uses and who leaves it; agreements, sprints and criteria that can be checked

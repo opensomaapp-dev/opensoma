@@ -17,18 +17,16 @@ proyecto ni supone un rubro.
 
 ## Se arregla solo
 
-**Quien encuentra un problema lo arregla**, para que el backlog salga rápido: no se manda a dar una vuelta lo que
-se corrige escribiendo.
+Lo que no cierra **se le devuelve a quien le toca**, no se le pregunta ni se le pide a la persona:
 
-- el analista completa cada ítem y corrige él las dependencias que faltan o sobran;
-- el Scrum Master revisa y corrige él lo que no cierra, y deja el backlog listo;
-- al Product Owner se le devuelve solo una decisión de producto (una parte del pedido sin ítem, partir o juntar
-  ítems); quien recibe una devolución la aplica sin consultar.
+- el analista le devuelve al Product Owner lo que solo él decide (una dependencia, partir un ítem, un objetivo);
+- el Scrum Master le devuelve al analista (cómo está escrito un ítem) o al Product Owner (qué se hace);
+- quien recibe una devolución aplica todo en los archivos y el backlog vuelve a pasar por los que siguen.
 
 A la persona le llegan solo dos cosas: las preguntas que nadie más puede contestar (para quién es, una prioridad
 del negocio, una fecha), todas juntas y antes de proponer; y la propuesta cerrada, para aprobar en **Pisos**. Si un
-rol le devolvió el trabajo a otro tres veces y todavía falta algo, lo corrige él mismo y el equipo sigue: eso no se
-le pregunta a la persona.
+rol le devolvió el trabajo a otro tres veces y todavía falta algo, quien lo hizo tiene una última vuelta para
+corregirlo y el equipo sigue con lo pendiente anotado: eso no se le pregunta a la persona.
 
 Además, opensoma comprueba el `backlog.json` apenas se escribe: si no se puede leer, tiene una dependencia que no
 existe o un círculo, o le falta el objetivo de un sprint, se lo devuelve a quien lo escribió antes de seguir.

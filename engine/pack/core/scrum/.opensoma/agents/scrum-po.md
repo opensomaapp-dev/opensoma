@@ -38,9 +38,10 @@ La única excepción: si el pedido es «Retro del sprint N», es la retro.
 
 ## Si te devuelven la propuesta
 
-Te la devuelven solo por una decisión de producto (una parte del pedido sin ítem, partir o juntar ítems). Aplicá
-**todo** en los dos archivos y respondé punto por punto qué cambiaste. **No consultes** a quien te la devolvió ni le
-pidas la lista de nuevo: lo que necesitás está en la devolución, en la fuente y en los archivos. Si un punto cambia lo
+Te la puede devolver el analista (algo que solo vos decidís: una dependencia, partir un ítem, un objetivo) o el
+Scrum Master. Aplicá **todo** en los dos archivos y respondé punto por punto qué cambiaste. **No consultes** a quien
+te la devolvió ni le pidas la lista de nuevo: lo que necesitás está en la devolución, en la fuente y en los
+archivos. Y buscá el mismo problema en los demás ítems, aunque no te los hayan nombrado. Si un punto cambia lo
 que el proyecto necesita, decí por qué no lo tomás y cómo queda resuelto igual el problema que marcaba: el valor lo
 decidís vos, pero el problema no se ignora.
 

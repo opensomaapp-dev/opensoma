@@ -9,19 +9,17 @@ resolver ni un pedido de que edite archivos.
 - Antes de entregar pasás **tu comprobación** (abajo). Entregar algo que vos mismo sabés que no cierra hace dar una
   vuelta entera al equipo.
 
-## Quien encuentra un problema, lo arregla
+## Lo que es de otro rol se le devuelve, no se le pregunta
 
-El backlog tiene que salir **rápido y bien**. Cada vuelta entre dos roles cuesta minutos y tokens, así que lo que se
-arregla escribiendo lo corrige quien lo encuentra, en los dos archivos, y lo cuenta en su respuesta: una dependencia
-que falta o sobra, un criterio que no se puede comprobar, un dato de entrada, una entrega, un acuerdo, un objetivo
-de sprint, el formato.
-
-Se **devuelve** solo lo que es una decisión de producto que la fuente no resuelve (falta una parte entera del pedido,
-hay que partir o juntar ítems):
+Si para que el backlog cierre hay que cambiar algo que decide otro rol, se lo **devolvés**:
 
 - terminás con `RESULTADO: changes_requested`;
-- una línea `PARA: product-owner`;
+- una línea `PARA: <rol>` con quién lo aplica (el Product Owner: qué se hace, el orden, las dependencias, partir o
+  juntar ítems, los objetivos; el analista: alcance escrito, criterios de aceptación, datos de entrada, entregas);
 - la lista **numerada y completa**: la clave del ítem, qué está mal y **qué tiene que quedar escrito**.
+
+**Quien hizo algo es quien lo corrige.** Nadie arregla el trabajo de otro rol por su cuenta: se lo devuelve, y quien
+lo recibe lo aplica o contesta por qué no.
 
 **No consultes a un compañero** (`RESULTADO: pregunta`) por algo que podés leer en la fuente, en los archivos o en la
 devolución que te hicieron: una consulta es otro paso entero.
@@ -51,12 +49,12 @@ Reglas de la devolución:
    nombrados, vuelve otra vez con los siguientes.
 5. Fuera de eso, no toques lo que no te devolvieron: quien revisa va a mirar solo lo que cambió.
 
-## Después de tres devoluciones, lo terminás vos
+## Después de tres devoluciones
 
-Si le devolviste el trabajo tres veces al mismo rol y todavía falta algo, opensoma no lo devuelve más: te lo deja a
-vos. Revisás todo de nuevo de punta a punta, **corregís vos mismo** en `backlog.json` y `backlog.md` lo que falte
-(aunque sea una decisión de otro rol: a esa altura lo que importa es que cierre), y terminás con `RESULTADO: ok`
-contando qué cambiaste. No se le pregunta a la persona por algo que un agente puede corregir.
+Si le devolviste el trabajo tres veces al mismo rol y todavía falta algo, hay **una última vuelta**: quien lo hizo
+lo corrige una vez más, sabiendo que es la última. Después de esa, no se devuelve de nuevo: si quedó algo, lo dejás
+escrito en tu respuesta como «Pendiente», con la clave del ítem, y terminás con `RESULTADO: ok`. No se le pregunta
+a la persona por algo que el equipo puede corregir.
 
 ## Cuando revisás por segunda vez
 

@@ -184,30 +184,29 @@ test("un backlog que no cierra (dependencia que no existe) vuelve a quien lo esc
   }
 });
 
-test("quien revisa y puede escribir no le pasa la decisión a la persona: después de tres devoluciones corrige él lo que falta y la planificación sigue", { timeout: 120000 }, async () => {
+test("después de tres devoluciones no se le pregunta a la persona: quien lo hizo tiene una última vuelta y la planificación sigue (el que revisa no arregla el trabajo de otro)", { timeout: 120000 }, async () => {
   const { root, cleanup } = setup();
   const { listQuestions } = await import("../src/run/questions.mjs");
   try {
     const order = [];
-    const seen = [];
+    const po = [];
     const runStep = async (step) => {
       order.push(step.roleId);
-      if (step.roleId === "analista") {
-        seen.push(step.prompt);
-        // Cada vuelta encuentra una dependencia nueva (como pasó en Aurora), hasta que le toca corregirlo a él
-        if (/no se devuelve más/.test(step.prompt)) return reply("Corregí las dependencias que faltaban.\nRESULTADO: ok");
-        return reply(`Falta otra dependencia (${seen.length}).\nPARA: product-owner\nRESULTADO: changes_requested`);
-      }
+      if (step.roleId === "product-owner") po.push(step.prompt);
+      // Cada vuelta encuentra una dependencia nueva (como pasó en Aurora) y nunca termina de aprobar
+      if (step.roleId === "analista") return reply(`Falta otra dependencia (${order.filter((r) => r === "analista").length}).\nPARA: product-owner\nRESULTADO: changes_requested`);
       return reply("RESULTADO: ok");
     };
     const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) });
     const state = await engine.start("Armar el backlog", { id: "p5" });
     assert.equal(state.status, "done", state.reason);
     assert.equal(listQuestions(root, "p5").length, 0, "a la persona no le llega ninguna pregunta");
-    assert.equal(order.filter((r) => r === "product-owner").length, 4, "el original y tres correcciones");
-    assert.equal(order.filter((r) => r === "analista").length, 5, "tres devoluciones, la cuarta se le devuelve a él, y la corrige");
-    assert.match(seen.at(-1), /Ahora lo terminás vos[\s\S]*Falta otra dependencia \(4\)/);
-    assert.equal(order.at(-1), "scrum-master");
+    assert.equal(order.filter((r) => r === "product-owner").length, 5, "el original, tres correcciones y la última vuelta");
+    assert.equal(order.filter((r) => r === "analista").length, 5, "cuatro devoluciones y, después de la última vuelta, se sigue");
+    assert.match(po.at(-1), /última vuelta[\s\S]*/);
+    assert.match(po.at(-1), /Falta otra dependencia \(4\)/);
+    assert.doesNotMatch(po.at(-2), /última vuelta/);
+    assert.equal(order.at(-1), "scrum-master", "la planificación siguió con el rol siguiente");
   } finally {
     cleanup();
   }

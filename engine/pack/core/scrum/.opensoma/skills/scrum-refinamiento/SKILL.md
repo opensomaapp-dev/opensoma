@@ -37,19 +37,19 @@ detalle; skill `scrum-fuente`):
 
 Todo eso **lo escribís vos**. Después actualizá `specs/scrum/backlog.md` para que diga lo mismo.
 
-## Lo que encontrás mientras refinás
+## Lo que encontrás y no es tuyo
 
-Quien encuentra un problema lo arregla. Mientras refinás vas a ver:
+Mientras refinás vas a ver cosas que solo decide el Product Owner:
 
-- un ítem **usa algo que entrega otro** y no depende de él → **agregá la dependencia** (y su acuerdo) en los dos
-  archivos; una dependencia que **no hace falta** → sacala. Después comprobá que no quede un ciclo.
-- un objetivo de sprint que ya no dice lo que queda hecho → reescribilo.
-
-Solo se le devuelve al Product Owner (`RESULTADO: changes_requested`, `PARA: product-owner`), una sola vez y con
-todo, lo que es una **decisión de producto**:
-
+- un ítem **usa algo que entrega otro** y no depende de él (falta una dependencia);
+- una dependencia que **no hace falta**;
 - un ítem con dos resultados, o que no entra en una sesión de trabajo (hay que **partirlo**);
-- una parte de la fuente que **no tiene ítem**, o un ítem que la fuente no pide.
+- una parte de la fuente que **no tiene ítem**, o un ítem que la fuente no pide;
+- un objetivo de sprint que ya no dice lo que queda hecho.
+
+No las cambies y no las dejes como comentario suelto: **devolvéselas** (`RESULTADO: changes_requested`,
+`PARA: product-owner`), una sola vez y con todo, después de terminar lo tuyo. Por cada una: la clave del ítem, qué
+pasa y qué tiene que quedar escrito.
 
 Un dato que la fuente no da y sin el que el ítem no se puede hacer: buscalo primero en la fuente y en el proyecto.
 Si de verdad no está y nadie del equipo lo puede decidir, es una pregunta para la persona (regla
@@ -57,7 +57,7 @@ Si de verdad no está y nadie del equipo lo puede decidir, es una pregunta para 
 
 ## Qué devolvés
 
-En tu respuesta: qué completaste y qué corregiste (en una línea por grupo de ítems, no ítem por ítem), las devoluciones si las hay, y
+En tu respuesta: qué completaste (en una línea por grupo de ítems, no ítem por ítem), las devoluciones si las hay, y
 aparte las sugerencias que no frenan.
 
 ## Checklist

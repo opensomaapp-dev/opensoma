@@ -294,18 +294,16 @@ Quién decide qué, para que no se pisen: el Product Owner decide **qué** se ha
 el analista, que se **entienda**; el Scrum Master, que se **pueda hacer**; la persona aprueba y asigna las oficinas;
 y **cómo** se hace es del equipo de cada oficina.
 
-**Rápido y con cualquier herramienta** (v1.4). Las reglas del equipo, para que el backlog salga en pocos pasos:
+**Con cualquier herramienta** (v1.5). Lo que hace que el equipo no dependa de cuál use cada rol:
 
-- **quien encuentra un problema lo arregla**: el analista corrige él las dependencias que faltan o sobran y el Scrum
-  Master corrige lo que no cierra; al Product Owner se le devuelve solo una decisión de producto (una parte del
-  pedido sin ítem, partir o juntar ítems). Con roles que solo podían devolver, cada dependencia era una vuelta;
-- **nada de consultas entre ellos** por algo que está en la fuente o en los archivos;
+- **quien hizo algo es quien lo corrige**: lo que no cierra se le devuelve, y quien lo recibe lo aplica (y busca el
+  mismo problema en los demás ítems) **sin consultar** a quien se lo devolvió;
 - **la fuente se pide de a pocas partes**, y lo que llega cortado se vuelve a pedir de a menos: con «cada cosa se lee
   una vez», Codex pedía las 29 fichas juntas, le llegaban cortadas y se daba por bloqueado;
 - **un detalle no frena**: un dato que falta o dos que se contradicen se resuelven con lo más razonable y quedan
   como supuesto a la vista de quien aprueba; se pregunta solo si sin eso no se sabe qué ítems hay.
 
-**Se arregla solo.** Lo que igual haya que devolver se le devuelve a quien le toca, nunca con una consulta ni a la persona:
+**Se arregla solo.** Lo que no cierra se le devuelve a quien le toca, nunca con una consulta ni a la persona:
 
 - el recorrido tiene tres caminos de vuelta (`analista -> product-owner`, `scrum-master -> product-owner` y
   `scrum-master -> analista`, todos `when: changes_requested`); quien devuelve elige con una línea `PARA: <rol>`
@@ -315,8 +313,9 @@ y **cómo** se hace es del equipo de cada oficina.
 - opensoma comprueba el `backlog.json` apenas se escribe (`backlogProblems` en `engine/src/board/plan.mjs`): JSON
   inválido, claves repetidas, una dependencia que no existe o en círculo, un ítem sin entrega o un sprint sin
   objetivo vuelven a quien lo escribió (hasta dos veces) antes de seguir;
-- si un rol le devolvió el trabajo a otro tres veces y todavía falta algo, lo corrige él mismo y el equipo sigue
-  (los tres roles pueden escribir): no se le pregunta a la persona.
+- si un rol le devolvió el trabajo a otro tres veces y todavía falta algo, quien lo hizo tiene **una última vuelta**
+  para corregirlo; después la planificación sigue con lo pendiente anotado. No se le pregunta a la persona, y el
+  que revisa no arregla el trabajo de otro.
 
 Sus skills: `scrum-fuente` (leer la fuente completa y una vez, con cada página que enlaza), `scrum-vision`,
 `scrum-backlog`, `scrum-dependencias` (qué usa cada ítem y quién lo deja; acuerdos, sprints y criterios que se
