@@ -331,11 +331,27 @@ function usedMcp(logFile, server) {
   }
 }
 
+/**
+ * A quiénes de la planificación les puede devolver el trabajo un rol que no tiene ese camino escrito: los roles de
+ * planificación que trabajaron antes que él. Un revisor (el Scrum Master) sin `-> x: { when: changes_requested }` solo
+ * podía preguntar; quien responde una consulta no modifica nada, así que nadie aplicaba los cambios y terminaba
+ * pidiéndoselo a la persona (pasó en Aurora: el camino se había perdido al guardar el equipo desde la app). Ahora el
+ * equipo se arregla solo aunque el team.yaml no lo diga.
+ */
+function implicitPlanBack(team, roleId) {
+  const plan = planTeam(team);
+  const i = plan.runLevel.indexOf(roleId);
+  if (i <= 0 || team.flow.some((e) => e.from === roleId && e.when)) return [];
+  return plan.runLevel.slice(0, i);
+}
+
 function outcomesFor(team, roleId) {
   const out = new Set(team.flow.filter((e) => e.from === roleId && e.when).map((e) => e.when));
   const plan = planTeam(team);
   // Quien recibe el trabajo de otro en el recorrido siempre se lo puede devolver a quien hizo la tarea
   if (plan.chained.has(roleId)) out.add(RETURN_TO_OWNER);
+  // En la planificación, a quien trabajó antes (ver implicitPlanBack)
+  if (implicitPlanBack(team, roleId).length) out.add(RETURN_TO_OWNER);
   return [...out];
 }
 
@@ -1544,6 +1560,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             })),
             closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description, stage: plan.close.includes(id) ? "close" : "publish" })),
             producesTasks: roleId === plan.taskProducer,
+            returnTargets: implicitPlanBack(team, roleId),
             earlier: plan.runLevel
               .slice(0, state.runLevel.index)
               .filter((id) => state.planNotes?.[id])
@@ -1630,7 +1647,13 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // que alguien corrigiera, terminaba haciendo consultas: quien responde una consulta no puede modificar archivos,
       // así que preguntaba y preguntaba hasta bloquearse (pasó en wa-banking-channel con el equipo scrum).
       const backIndex = (e) => plan.runLevel.indexOf(e.to);
-      const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : null;
+      let back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : null;
+      // Sin camino escrito: a quien nombre en `PARA:` entre los que trabajaron antes, o al anterior
+      if (!back && res.result === RETURN_TO_OWNER) {
+        const earlierIds = implicitPlanBack(team, roleId).filter((id) => plan.runLevel.indexOf(id) < state.runLevel.index);
+        const want = parseQuestion(res.text).to;
+        if (earlierIds.length) back = { from: roleId, to: earlierIds.includes(want) ? want : earlierIds.at(-1), when: RETURN_TO_OWNER };
+      }
       if (back) {
         const key = `${roleId}>${back.to}`;
         state.planReturns = { ...(state.planReturns ?? {}), [key]: (state.planReturns?.[key] ?? 0) + 1 };

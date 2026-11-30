@@ -141,6 +141,11 @@ Además, sin que nadie lo tenga que configurar en el equipo:
   (`MAX_PLAN_RETURNS`). Antes la condición se ofrecía pero no se seguía: el revisor, para que alguien corrigiera,
   hacía consultas, y quien responde una consulta no modifica archivos, así que preguntaba hasta bloquearse. Por eso
   a un rol con un camino de vuelta, al lado de las consultas, se le dice que una consulta es solo para preguntar.
+  **Sin el camino escrito también funciona** (`implicitPlanBack`): un rol de planificación que no tiene ninguna
+  devolución en su recorrido puede devolverle el trabajo a cualquiera de los que planificaron antes que él, con
+  `RESULTADO: changes_requested` y una línea `PARA: <rol>` (sin `PARA`, va al anterior). Así un equipo cuyo
+  `team.yaml` perdió ese camino (pasó en Aurora con el equipo scrum, al guardarlo desde la app) no termina pidiéndole
+  a la persona que aplique los cambios.
 - **Cierre** (`changedBlock` en `closePrompt`): la lista de archivos creados o cambiados en la sesión, para trabajar
   sobre eso y no recorrer el proyecto entero (el documentador de wa-banking-channel gastaba ~4,5 M de tokens por paso).
   Sin git (equipos en una carpeta) la lista no está y el paso sigue como antes.

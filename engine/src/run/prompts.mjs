@@ -500,7 +500,7 @@ function projectFactsBlock(askable = []) {
 }
 
 /** Paso de planificación (analista, tech lead…): trabaja en el worktree de integración. */
-export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = [], producesTasks, feedback, outcomes, cwd, askable, previous = null, earlier = [], changed = [] }) {
+export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = [], producesTasks, feedback, outcomes, cwd, askable, previous = null, earlier = [], changed = [], returnTargets = [] }) {
   const lines = [
     `# Sesión ${run.id} — paso de ${role.id}`,
     "",
@@ -589,6 +589,18 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
     lines.push(
       `Si después de revisar el tablero, las especificaciones y lo que ya está hecho **todo lo que pide la orden ya está ` +
         `hecho**, no inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
+      "",
+    );
+  }
+  // Sin camino de vuelta escrito, igual le puede devolver el trabajo a quien lo hizo antes (ver implicitPlanBack)
+  if (returnTargets.length) {
+    lines.push(
+      "## Si lo que hicieron antes tiene que corregirse",
+      "",
+      "No lo preguntes ni se lo pidas a la persona: quien responde una consulta no modifica archivos. Terminá con " +
+        "`RESULTADO: changes_requested`, listá los cambios numerados (archivo y qué cambiar) y poné una línea `PARA: <rol>` " +
+        `con quién los aplica: ${returnTargets.map((id) => `\`${id}\``).join(", ")}. Ese rol corrige y la planificación ` +
+        "vuelve a pasar por vos.",
       "",
     );
   }

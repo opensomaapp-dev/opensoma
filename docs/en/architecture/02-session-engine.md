@@ -144,6 +144,10 @@ Also, without anyone having to configure it in the team:
   (`MAX_PLAN_RETURNS`). Before, the condition was offered but not followed: the reviewer, to get someone to fix things,
   asked questions, and whoever answers a question does not modify files, so it kept asking until it was blocked. That
   is why a role with a way back is told, next to the questions, that a question is only for asking.
+  **It also works without the written way back** (`implicitPlanBack`): a planning role with no return in its flow can
+  hand the work back to any of those who planned before it, with `RESULTADO: changes_requested` and a `PARA: <role>`
+  line (without `PARA`, it goes to the previous one). So a team whose `team.yaml` lost that path (it happened in
+  Aurora with the scrum team, when saving it from the app) does not end up asking the person to apply the changes.
 - **Closing** (`changedBlock` in `closePrompt`): the list of files created or changed in the session, to work on that
   and not go through the whole project (wa-banking-channel's documenter spent ~4.5 M tokens per step). Without git
   (teams in a folder) the list is not there and the step continues as before.

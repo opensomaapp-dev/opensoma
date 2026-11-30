@@ -124,3 +124,30 @@ test("si el revisor devuelve una y otra vez, decide la persona y su decisión le
     cleanup();
   }
 });
+
+test("sin el camino de vuelta escrito (se perdió al guardar el equipo), el revisor igual le devuelve el trabajo a quien nombra en PARA", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    // Como quedó el team.yaml de Aurora: el mismo equipo, sin `scrum-master -> product-owner: { when: … }`
+    writeFileSync(join(root, "team.yaml"), TEAM.replace("  - scrum-master -> product-owner: { when: changes_requested }\n", ""));
+    const order = [];
+    const prompts = {};
+    let reviews = 0;
+    const runStep = async (step) => {
+      order.push(step.roleId);
+      (prompts[step.roleId] ??= []).push(step.prompt);
+      if (step.roleId === "scrum-master" && ++reviews === 1) return reply("Faltan las dependencias de E5.\nPARA: product-owner\nRESULTADO: changes_requested");
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) });
+    const state = await engine.start("Armar el backlog", { id: "p3" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(order, ["product-owner", "analista", "scrum-master", "product-owner", "analista", "scrum-master"]);
+    assert.match(prompts["scrum-master"][0], /PARA: <rol>` con quién los aplica: `product-owner`, `analista`/);
+    assert.match(prompts["product-owner"][1], /Faltan las dependencias de E5/);
+    // Sin PARA, va a quien trabajó justo antes
+    assert.doesNotMatch(prompts["product-owner"][0], /Si lo que hicieron antes tiene que corregirse/, "el primero no tiene a quién devolver");
+  } finally {
+    cleanup();
+  }
+});
