@@ -90,6 +90,10 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
   roles, when the tasks end and before the closing (`tasks:<role>`); without closing, with everything finished and
   before the delivery (`final`). The message says which role asked for it and, if there are delivery roles (publish,
   send), that what is missing is the delivery: the person approves so it goes out.
+- A task's rounds are counted **per pair** (who returns → to whom, `task.returns`), and the tech lead decides once
+  per pair (`task.arbitratedBy`): in a chain tester → reviewer → security, each has its own. Before, they were all
+  counted together against whoever did the task: in Aurora the tester returned three times, the tech lead decided,
+  and the code reviewer's first return already went to the person.
 - `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
   `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
   paid.

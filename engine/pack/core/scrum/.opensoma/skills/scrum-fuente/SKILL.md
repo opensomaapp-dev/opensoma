@@ -20,9 +20,13 @@ vale la lectura de la fuente.
 3. **Cada parte, en su lugar.** Si la fuente lista partes (hitos, etapas, fichas, tarjetas, capítulos) y cada una
    tiene su propia página o archivo, **abrí cada una**: el alcance, las reglas y los criterios de cada parte están
    ahí, no en la lista. Tenés permiso para abrir todo lo que la fuente enlaza; no hace falta pedirlo.
-4. **Una sola vez.** Anotá mientras leés (ver abajo) para no volver. No bajes de nuevo una página que ya leíste ni un
+4. **De a pocas.** Pedí las partes de a una o en grupos chicos (tres o cuatro), no todas en un solo pedido: una
+   respuesta muy grande llega **cortada** y perdés el final sin darte cuenta.
+5. **Si una respuesta llega cortada o incompleta, volvé a pedir eso** en grupos más chicos o de a una, hasta
+   tenerlo entero. Eso no es «no poder leer la fuente»: es tu trabajo, y lo resolvés vos sin preguntarle a nadie.
+6. **Lo que ya leíste entero, no lo bajes de nuevo.** Anotá mientras leés (ver abajo) para no volver, y no bajes un
    árbol entero «por las dudas».
-5. **Tablas y propiedades también.** En un tablero o una base de datos, las columnas (orden, depende de, prioridad,
+7. **Tablas y propiedades también.** En un tablero o una base de datos, las columnas (orden, depende de, prioridad,
    carpeta, estado) son parte del pedido.
 
 ## Qué se anota de cada parte
@@ -42,9 +46,13 @@ está listo: tiene que traer lo necesario para trabajarlo, y el enlace para quie
 
 - **No tenés la integración o pide iniciar sesión**: preguntale a la persona (que la conecte en Integraciones) y
   esperá. No trabajes de memoria, con el título ni con un resumen que encontraste en otro lado.
+- **Una respuesta cortada, muy larga o que tarda no es un motivo para frenar ni para preguntar**: se vuelve a
+  pedir de a menos (punto 5). Nunca le pidas a la persona que te pase el contenido de la fuente, una copia ni un
+  resumen: si la integración responde, la fuente se puede leer.
 - **Falta una página o un enlace está roto**: seguí con el resto, y esa parte va como pregunta, diciendo cuál es.
-- **Dos partes de la fuente se contradicen**: no elijas en silencio. Si una es más específica o más nueva, usá esa y
-  anotalo como supuesto; si no se puede saber, preguntá.
+- **Dos partes de la fuente se contradicen, o falta un detalle**: no frena el backlog y no se pregunta. Elegí lo
+  más razonable (lo más específico, lo más nuevo o lo más seguro), escribilo como **Supuesto** en el ítem que
+  afecta y en el resumen, con las dos versiones a la vista, y seguí. Quien aprueba lo ve y lo corrige si quiere.
 
 ## Fidelidad
 
@@ -55,7 +63,7 @@ está listo: tiene que traer lo necesario para trabajarlo, y el enlace para quie
 
 ## Checklist
 
-- [ ] Leí la página principal y cada parte enlazada, una vez
+- [ ] Leí la página principal y cada parte enlazada, entera (lo que llegó cortado lo volví a pedir de a menos)
 - [ ] De cada parte anoté qué queda hecho, qué no hace, sus reglas y criterios, qué usa y qué entrega
 - [ ] Cada ítem trae el enlace o la ruta de su parte de la fuente
 - [ ] Lo que no pude leer está como pregunta, no inventado

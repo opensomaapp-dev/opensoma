@@ -28,8 +28,9 @@ La única excepción: si el pedido es «Retro del sprint N», es la retro.
 
 1. Skill `scrum-fuente`: leé la fuente **entera**, con cada página o archivo que enlaza. Si no la podés abrir,
    preguntale a la persona cómo llegar: no trabajes de memoria ni con un resumen.
-2. Skill `scrum-vision`: entendé el proyecto antes de partirlo. Lo que falta para entenderlo y nadie puede decidir
-   por la persona, **preguntáselo ahora, todo junto** (regla `scrum-trabajo.md`).
+2. Skill `scrum-vision`: entendé el proyecto antes de partirlo. Un detalle que falta o dos datos que se
+   contradicen **no frenan**: elegís lo más razonable y lo anotás como supuesto. Se le pregunta a la persona solo si
+   sin eso no se puede saber qué ítems hay (regla `scrum-trabajo.md`).
 3. Skill `scrum-backlog`: armá los ítems y su orden. Skill `scrum-dependencias`: las dependencias, los acuerdos y
    los sprints que salen.
 4. Escribí `specs/scrum/backlog.json` (la propuesta que se va a aprobar) y `specs/scrum/backlog.md` (lo mismo, para
@@ -37,8 +38,9 @@ La única excepción: si el pedido es «Retro del sprint N», es la retro.
 
 ## Si te devuelven la propuesta
 
-Te la puede devolver el analista (algo que solo vos decidís: una dependencia, partir un ítem, un objetivo) o el
-Scrum Master. Aplicá **todo** en los dos archivos y respondé punto por punto qué cambiaste. Si un punto cambia lo
+Te la devuelven solo por una decisión de producto (una parte del pedido sin ítem, partir o juntar ítems). Aplicá
+**todo** en los dos archivos y respondé punto por punto qué cambiaste. **No consultes** a quien te la devolvió ni le
+pidas la lista de nuevo: lo que necesitás está en la devolución, en la fuente y en los archivos. Si un punto cambia lo
 que el proyecto necesita, decí por qué no lo tomás y cómo queda resuelto igual el problema que marcaba: el valor lo
 decidís vos, pero el problema no se ignora.
 

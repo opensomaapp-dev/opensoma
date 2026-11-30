@@ -38,24 +38,24 @@ Revisá **todo**, en este orden, y anotá cada hallazgo con su severidad (regla 
 
 ## Resultado
 
-- Sin CRITICAL ni HIGH → **aprobado** (`RESULTADO: ok`). Los MEDIUM y LOW van como «Sugerencias (no frenan)».
-- Con alguno → **cambios pedidos** (`RESULTADO: changes_requested`) con `PARA: <rol>` y la lista **completa**:
+- **Lo que se arregla escribiendo, lo corregís vos** en los dos archivos (una dependencia que falta o sobra, un
+  criterio que no se puede comprobar, un dato de entrada, una entrega, un acuerdo sin archivo, un objetivo, el
+  formato, los dos archivos que no coinciden). Después: **aprobado** (`RESULTADO: ok`), con la lista de lo que
+  cambiaste:
 
   ```
-  1. [HIGH] `clave-del-item` — qué está mal → qué tiene que quedar escrito
-  2. [HIGH] `otra-clave` — …
+  1. [HIGH] `clave-del-item` — qué estaba mal → qué dejé escrito
   ```
 
-  - `PARA: analista`: cómo está escrito un ítem (alcance, criterios, datos de entrada, entrega, el archivo de un
-    acuerdo).
-  - `PARA: product-owner`: qué se hace (un ítem que falta o sobra, una dependencia, partir o juntar, un objetivo, el
-    formato). Si hay de los dos tipos, va al Product Owner: después vuelve a pasar por el analista.
+- Solo una **decisión de producto** que la fuente no resuelve (falta una parte entera del pedido, hay que partir o
+  juntar ítems) → **cambios pedidos** (`RESULTADO: changes_requested`, `PARA: product-owner`) con la lista
+  **completa**: clave del ítem, qué está mal y qué tiene que quedar escrito.
+- Los MEDIUM y LOW van como «Sugerencias (no frenan)».
 
 ## Reglas de la revisión
 
-- **Todo junto.** Terminá la lista entera antes de devolver.
-- **Nunca con una consulta** (`pregunta`) **ni a la persona**: quien responde una consulta no puede modificar
-  archivos, y la persona no edita el backlog.
+- **Todo junto.** Terminá la revisión entera antes de corregir o devolver.
+- **Nunca con una consulta** (`pregunta`) **ni a la persona**: la persona no edita el backlog.
 - **No devuelvas por el orden de valor ni por lo que se decidió hacer**: eso es del Product Owner.
 - **Segunda vuelta**: mirá lo que devolviste y que el arreglo no haya roto otra cosa. No abras hallazgos nuevos sobre
   lo que ya habías dado por bueno, salvo un CRITICAL. Resuelto lo devuelto, es `ok`.

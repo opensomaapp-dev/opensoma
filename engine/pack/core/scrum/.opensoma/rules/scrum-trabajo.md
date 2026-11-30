@@ -9,14 +9,22 @@ resolver ni un pedido de que edite archivos.
 - Antes de entregar pasás **tu comprobación** (abajo). Entregar algo que vos mismo sabés que no cierra hace dar una
   vuelta entera al equipo.
 
-## Lo que es de otro rol se le devuelve, no se le pregunta
+## Quien encuentra un problema, lo arregla
 
-Si para que el backlog cierre hay que cambiar algo que decide otro rol, se lo **devolvés**:
+El backlog tiene que salir **rápido y bien**. Cada vuelta entre dos roles cuesta minutos y tokens, así que lo que se
+arregla escribiendo lo corrige quien lo encuentra, en los dos archivos, y lo cuenta en su respuesta: una dependencia
+que falta o sobra, un criterio que no se puede comprobar, un dato de entrada, una entrega, un acuerdo, un objetivo
+de sprint, el formato.
+
+Se **devuelve** solo lo que es una decisión de producto que la fuente no resuelve (falta una parte entera del pedido,
+hay que partir o juntar ítems):
 
 - terminás con `RESULTADO: changes_requested`;
-- una línea `PARA: <rol>` con quién lo aplica (el Product Owner: qué se hace, el orden, las dependencias, partir o
-  juntar ítems, los objetivos; el analista: alcance escrito, criterios de aceptación, datos de entrada, entregas);
+- una línea `PARA: product-owner`;
 - la lista **numerada y completa**: la clave del ítem, qué está mal y **qué tiene que quedar escrito**.
+
+**No consultes a un compañero** (`RESULTADO: pregunta`) por algo que podés leer en la fuente, en los archivos o en la
+devolución que te hicieron: una consulta es otro paso entero.
 
 Reglas de la devolución:
 
@@ -57,8 +65,14 @@ dado por bueno, salvo que sea CRITICAL. Si lo devuelto quedó resuelto, es `ok`.
 
 ## Preguntarle a la persona
 
-Solo lo que **nadie del equipo puede decidir ni está escrito en ningún lado**: para quién es, qué problema resuelve,
-qué tiene que quedar hecho, una fecha, una prioridad del negocio, un límite que no se puede tocar.
+Casi nunca. Solo cuando **sin esa respuesta no se puede saber qué ítems hay**: la fuente no dice para quién es, qué
+problema resuelve o qué tiene que quedar hecho, y no se deduce de ningún lado. Con una fuente que trae sus partes
+escritas, no hay nada que preguntar.
+
+**Un detalle no frena el backlog.** Una regla de un ítem que no está clara, dos valores que se contradicen, una fecha
+o una prioridad que falta: elegís lo más razonable, lo dejás escrito como **Supuesto** (en el ítem y en el resumen,
+diciendo qué elegiste y cuál era la otra opción) y seguís. La persona lo ve al aprobar y lo cambia en una línea; así
+no espera una sesión entera por una duda.
 
 - **Antes de proponer**, no a mitad de camino.
 - **Todas juntas**, numeradas, cada una se contesta en una línea, y con lo que vos harías si no hay preferencia

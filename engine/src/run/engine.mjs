@@ -2626,13 +2626,19 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
         if (loop) {
           const max = team.limits.maxAttemptsPerTask;
+          // Las vueltas se cuentan **por cada par** (quién devuelve → a quién): en una cadena tester → revisor →
+          // seguridad, cada uno tiene las suyas. Antes se contaban todas juntas contra quien hizo la tarea: en
+          // Aurora el tester devolvió tres veces, decidió el líder técnico, y la **primera** devolución del revisor
+          // de código ya fue a la persona («le devolvió la tarea 3 veces y no se ponen de acuerdo»).
+          const pair = `${current}>${loop.to}`;
+          task.returns = { ...(task.returns ?? {}), [pair]: (task.returns?.[pair] ?? 0) + 1 };
           task.attempts[loop.to] = (task.attempts[loop.to] ?? 0) + 1;
           task.reviews = task.reviews ?? [];
-          task.reviews.push({ round: task.attempts[loop.to], from: current, to: loop.to, request: cleanText(res.text).slice(0, 4000) });
+          task.reviews.push({ round: task.returns[pair], from: current, to: loop.to, request: cleanText(res.text).slice(0, 4000) });
           let decision = null;
-          if (task.attempts[loop.to] >= max) {
+          if (task.returns[pair] >= max) {
             // Sin acuerdo después de todas las vueltas: decide el líder técnico, y queda una última vuelta con esa decisión
-            decision = task.arbitrated ? null : await arbitrate(state, team, plan, task, current, loop.to);
+            decision = task.arbitratedBy?.[pair] ? null : await arbitrate(state, team, plan, task, current, loop.to);
             // Sin líder técnico (o ya decidió una vez): decide la persona, en vez de trabar la tarea
             if (!decision) {
               const got = await personUnblocks(state, team, {
@@ -2646,9 +2652,10 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               decision = got.answer;
             }
             task.arbitrated = true;
-            task.attempts[loop.to] = max - 1;
+            task.arbitratedBy = { ...(task.arbitratedBy ?? {}), [pair]: true };
+            task.returns[pair] = max - 1;
           }
-          const round = task.attempts[loop.to];
+          const round = task.returns[pair];
           if (round >= max - 1) escalate(state, team, plan, task, loop.to, `${current} le devolvió la tarea ${round} veces`);
           const earlier = task.reviews.filter((h) => h.from === current && h.to === loop.to).slice(0, -1);
           task.feedback[loop.to] = [

@@ -294,7 +294,18 @@ Quién decide qué, para que no se pisen: el Product Owner decide **qué** se ha
 el analista, que se **entienda**; el Scrum Master, que se **pueda hacer**; la persona aprueba y asigna las oficinas;
 y **cómo** se hace es del equipo de cada oficina.
 
-**Se arregla solo.** Lo que no cierra se le devuelve a quien le toca, nunca con una consulta ni a la persona:
+**Rápido y con cualquier herramienta** (v1.4). Las reglas del equipo, para que el backlog salga en pocos pasos:
+
+- **quien encuentra un problema lo arregla**: el analista corrige él las dependencias que faltan o sobran y el Scrum
+  Master corrige lo que no cierra; al Product Owner se le devuelve solo una decisión de producto (una parte del
+  pedido sin ítem, partir o juntar ítems). Con roles que solo podían devolver, cada dependencia era una vuelta;
+- **nada de consultas entre ellos** por algo que está en la fuente o en los archivos;
+- **la fuente se pide de a pocas partes**, y lo que llega cortado se vuelve a pedir de a menos: con «cada cosa se lee
+  una vez», Codex pedía las 29 fichas juntas, le llegaban cortadas y se daba por bloqueado;
+- **un detalle no frena**: un dato que falta o dos que se contradicen se resuelven con lo más razonable y quedan
+  como supuesto a la vista de quien aprueba; se pregunta solo si sin eso no se sabe qué ítems hay.
+
+**Se arregla solo.** Lo que igual haya que devolver se le devuelve a quien le toca, nunca con una consulta ni a la persona:
 
 - el recorrido tiene tres caminos de vuelta (`analista -> product-owner`, `scrum-master -> product-owner` y
   `scrum-master -> analista`, todos `when: changes_requested`); quien devuelve elige con una línea `PARA: <rol>`

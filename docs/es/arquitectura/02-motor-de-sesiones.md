@@ -90,6 +90,10 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
   roles de cierre, al terminar las tareas y antes del cierre (`tasks:<rol>`); sin cierre, con todo terminado y antes de
   la entrega (`final`). El mensaje dice qué rol la pidió y, si hay roles de entrega (publicar, enviar), que lo que
   falta es la entrega: la persona aprueba para que salga.
+- Las vueltas de una tarea se cuentan **por cada par** (quién devuelve → a quién, `task.returns`), y el líder técnico
+  decide una vez por par (`task.arbitratedBy`): en una cadena tester → revisor → seguridad, cada uno tiene las suyas.
+  Antes se contaban todas juntas contra quien hizo la tarea: en Aurora el tester devolvió tres veces, decidió el
+  líder técnico, y la primera devolución del revisor de código ya fue a la persona.
 - `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
   `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
   herramientas no se paga.

@@ -300,7 +300,19 @@ Who decides what, so they do not step on each other: the Product Owner decides *
 what depends on what; the analyst, that it is **understood**; the Scrum Master, that it **can be done**; the person
 approves and assigns the offices; and **how** it is done belongs to each office's team.
 
-**It sorts itself out.** What does not add up is handed back to whoever owns it, never with a question and never to
+**Fast and with any tool** (v1.4). The team's rules, so the backlog comes out in few steps:
+
+- **whoever finds a problem fixes it**: the analyst fixes missing or extra dependencies itself and the Scrum Master
+  fixes what does not add up; only a product decision goes back to the Product Owner (a part of the request with no
+  item, splitting or joining items). With roles that could only hand back, every dependency was a round;
+- **no questions among them** about something that is in the source or in the files;
+- **the source is requested a few parts at a time**, and what arrives cut off is requested again in smaller groups:
+  with "everything is read once", Codex asked for the 29 cards together, got them cut off and declared itself blocked;
+- **a detail does not stop it**: a missing fact or two that contradict each other are settled with the most
+  reasonable choice and stay as an assumption in view of whoever approves; it asks only if without it the items
+  cannot be known.
+
+**It sorts itself out.** What still has to be handed back goes to whoever owns it, never with a question and never to
 the person:
 
 - the flow has three ways back (`analista -> product-owner`, `scrum-master -> product-owner` and

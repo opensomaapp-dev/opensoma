@@ -42,15 +42,15 @@ limits:
 `;
 
 /** Corre el equipo con un dev y un reviewer de mentira; devuelve qué recibió cada uno. */
-async function run({ reviewer, dev, techLead }) {
+async function run({ reviewer, dev, techLead, tester, team = TEAM }) {
   const root = mkdtempSync(join(tmpdir(), "osm-rev-"));
   const sh = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
   sh(["init", "-q", "-b", "main"]);
   writeFileSync(join(root, "README.md"), "# demo\n");
   sh(["add", "-A"]);
   sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
-  writeFileSync(join(root, "team.yaml"), TEAM);
-  const seen = { dev: [], reviewer: [], techLead: [] };
+  writeFileSync(join(root, "team.yaml"), team);
+  const seen = { dev: [], reviewer: [], techLead: [], tester: [] };
   try {
     const state = await createEngine(root, {
       runStep: async (step) => {
@@ -68,6 +68,9 @@ async function run({ reviewer, dev, techLead }) {
         } else if (step.roleId === "reviewer") {
           seen.reviewer.push(step.prompt);
           text = reviewer(step.prompt, seen.reviewer.length);
+        } else if (step.roleId === "tester") {
+          seen.tester.push(step.prompt);
+          text = tester(step.prompt, seen.tester.length);
         }
         return { ok: true, text, costUsd: 0, durationMs: 1 };
       },
@@ -136,4 +139,30 @@ test("de la salida de los tests se pasa solo lo que sirve para corregir", () => 
   assert.match(ex, /expected:<201> but was:<500>/);
   assert.match(ex, /BUILD FAILURE/);
   assert.ok(ex.split("\n").length < 60);
+});
+
+// Con dos que revisan (tester y revisor), cada uno tiene sus vueltas. Pasó en Aurora: el tester devolvió tres veces,
+// decidió el líder técnico, y la primera devolución del revisor de código ya fue a la persona.
+const TEAM_CHAIN = TEAM.replace(
+  "flow:\n  - tech-lead -> dev\n  - dev -> reviewer\n",
+  "  tester:\n    tool: claude-code\n    description: Prueba\n    consumes: [code]\n    produces: [tests]\nflow:\n  - tech-lead -> dev\n  - dev -> tester\n  - tester -> reviewer\n  - tester -> dev: { when: changes_requested }\n",
+);
+
+test("cada revisor tiene sus propias vueltas: después de que el tester agotó las suyas, la primera devolución del revisor vuelve al dev (no a la persona)", opts, async () => {
+  assert.match(TEAM_CHAIN, /dev -> tester/);
+  let decided = false;
+  const { state, seen } = await run({
+    team: TEAM_CHAIN,
+    // El tester insiste hasta que decide el líder técnico; desde ahí, aprueba
+    tester: (prompt) => {
+      decided ||= prompt.includes("Decisión del líder técnico");
+      return decided ? "Con la decisión, pasa.\nRESULTADO: ok" : "Falla la prueba.\nRESULTADO: changes_requested";
+    },
+    // El revisor devuelve una sola vez
+    reviewer: (_, n) => (n === 1 ? "1. Falta validar el email.\nRESULTADO: changes_requested" : "Resuelto.\nRESULTADO: ok"),
+  });
+  assert.equal(state.status, "done", state.reason);
+  assert.equal(seen.techLead.length, 1, "el líder decidió una vez, por el tester");
+  assert.equal(seen.reviewer.length, 2, "el revisor devolvió una vez y después aprobó");
+  assert.match(seen.dev.at(-1), /Devolución 1 de 2[\s\S]*Falta validar el email/);
 });

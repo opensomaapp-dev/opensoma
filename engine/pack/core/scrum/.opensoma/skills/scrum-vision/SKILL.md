@@ -26,11 +26,11 @@ que dice la fuente y lo que hay en el proyecto.
 | Falta… | Qué hacés |
 |--------|-----------|
 | La 1, la 2 o la 3, y no se deduce de la fuente | **Preguntás** antes de proponer. Sin eso no hay backlog. |
-| Una decisión que cambia qué ítems hay o su orden, y es del negocio (una prioridad, una fecha, si algo entra o no) | **Preguntás**, con lo que harías si no hay preferencia. |
+| Una decisión del negocio (una prioridad, una fecha, si algo entra o no, una regla que la fuente deja a medias o contradice) | **No frena.** Hacés lo que harías si no hay preferencia y lo anotás como **supuesto**, con la otra opción a la vista. |
 | Un dato de la 4, la 5 o la 6 que no cambia los ítems | Lo anotás como **supuesto** en el resumen, a la vista de quien aprueba. |
 | Algo que se resuelve leyendo mejor la fuente o mirando el proyecto | Lo buscás. No se pregunta. |
 
-Las preguntas van **todas juntas, una sola vez**, numeradas, cada una se contesta en una línea (regla
+Si de verdad hay que preguntar (la primera fila), las preguntas van **todas juntas, una sola vez**, numeradas, cada una se contesta en una línea (regla
 `scrum-trabajo.md`). Lo que te contesten queda en «Decisiones» de `backlog.md`.
 
 No inventes nombres, fechas, carpetas, sistemas ni áreas que la fuente no nombra.
