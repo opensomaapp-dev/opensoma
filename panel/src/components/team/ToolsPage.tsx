@@ -163,7 +163,7 @@ function Tools({
   }
 
   const configured = new Set(draft.mcp.map((m) => m.name));
-  const available = catalog.filter((c) => !configured.has(c.name));
+  const available = catalog.filter((c) => !c.hidden && !configured.has(c.name));
   const groups = [
     { id: "automatizacion", title: tr("Automatizaciones"), hint: tr("Flujos de n8n o cualquier webhook: el agente los dispara con los datos que armes acá.") },
     { id: "social", title: tr("Redes sociales"), hint: tr("Para que un agente publique o programe posts. Cada servicio usa su propia cuenta (y su plan).") },

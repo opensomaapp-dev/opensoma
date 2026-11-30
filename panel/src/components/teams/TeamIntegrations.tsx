@@ -251,7 +251,8 @@ function AddForm({ data, catalog, loading, onClose, onSaved }: { data: TeamEdito
   const [users, setUsers] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const text = q.trim().toLowerCase();
-  const shown = text ? catalog.filter((c) => `${c.name} ${c.title} ${c.description}`.toLowerCase().includes(text)) : catalog;
+  const offered = catalog.filter((c) => !c.hidden);
+  const shown = text ? offered.filter((c) => `${c.name} ${c.title} ${c.description}`.toLowerCase().includes(text)) : offered;
   const needsConnect = picked ? Boolean(picked.login) || picked.secrets.length > 0 || Boolean(picked.flows) : false;
 
   const add = async () => {

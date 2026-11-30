@@ -311,7 +311,8 @@ the person:
 - opensoma checks `backlog.json` as soon as it is written (`backlogProblems` in `engine/src/board/plan.mjs`): invalid
   JSON, repeated keys, a dependency that does not exist or goes in a circle, an item with no delivery or a sprint
   with no goal go back to whoever wrote it (up to twice) before moving on;
-- if two roles still disagree after three rounds, the person decides.
+- if a role returned the work to another three times and something is still missing, it fixes it itself and the
+  team goes on (the three roles can write): the person is not asked.
 
 Its skills: `scrum-fuente` (read the whole source once, with every page it links), `scrum-vision`, `scrum-backlog`,
 `scrum-dependencias` (what each item uses and who leaves it; agreements, sprints and criteria that can be checked

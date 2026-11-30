@@ -304,7 +304,8 @@ y **cómo** se hace es del equipo de cada oficina.
 - opensoma comprueba el `backlog.json` apenas se escribe (`backlogProblems` en `engine/src/board/plan.mjs`): JSON
   inválido, claves repetidas, una dependencia que no existe o en círculo, un ítem sin entrega o un sprint sin
   objetivo vuelven a quien lo escribió (hasta dos veces) antes de seguir;
-- si dos roles no se ponen de acuerdo después de tres vueltas, decide la persona.
+- si un rol le devolvió el trabajo a otro tres veces y todavía falta algo, lo corrige él mismo y el equipo sigue
+  (los tres roles pueden escribir): no se le pregunta a la persona.
 
 Sus skills: `scrum-fuente` (leer la fuente completa y una vez, con cada página que enlaza), `scrum-vision`,
 `scrum-backlog`, `scrum-dependencias` (qué usa cada ítem y quién lo deja; acuerdos, sprints y criterios que se

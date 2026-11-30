@@ -37,7 +37,18 @@ Reglas de la devolución:
 2. Respondé punto por punto: qué cambiaste en cada uno.
 3. Si no estás de acuerdo con un punto porque es una decisión de tu rol, **no lo ignores**: decí cuál, por qué, y qué
    dejaste escrito para que el problema que marcaba igual quede resuelto.
-4. No toques lo que no te devolvieron: quien revisa va a mirar solo lo que cambió.
+4. **Buscá el mismo problema en todo lo demás.** Si te marcan que a un ítem le falta una dependencia porque usa algo
+   que entrega otro, revisá **todos** los ítems con esa misma pregunta y corregí los que estén igual, aunque no te los
+   hayan nombrado. Una devolución muestra un tipo de error, no la lista completa: si arreglás solo los casos
+   nombrados, vuelve otra vez con los siguientes.
+5. Fuera de eso, no toques lo que no te devolvieron: quien revisa va a mirar solo lo que cambió.
+
+## Después de tres devoluciones, lo terminás vos
+
+Si le devolviste el trabajo tres veces al mismo rol y todavía falta algo, opensoma no lo devuelve más: te lo deja a
+vos. Revisás todo de nuevo de punta a punta, **corregís vos mismo** en `backlog.json` y `backlog.md` lo que falte
+(aunque sea una decisión de otro rol: a esa altura lo que importa es que cierre), y terminás con `RESULTADO: ok`
+contando qué cambiaste. No se le pregunta a la persona por algo que un agente puede corregir.
 
 ## Cuando revisás por segunda vez
 

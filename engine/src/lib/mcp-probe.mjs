@@ -380,6 +380,9 @@ export const MCP_CATALOG = [
   },
   {
     name: "notion-integracion",
+    // No se ofrece para sumar: con dos tarjetas de Notion se elegía esta por error en vez de la de login. Los
+    // proyectos que ya la tienen la siguen viendo y usando (título, ayuda de la clave, prueba)
+    hidden: true,
     title: "Notion (integración con token)",
     description: "Alternativa a Notion con login: usa el token de una integración interna del workspace.",
     server: { command: "npx", args: ["-y", "@notionhq/notion-mcp-server"], env: { NOTION_TOKEN: "${NOTION_TOKEN}" } },

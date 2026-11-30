@@ -24,8 +24,9 @@ Lo que no cierra **se le devuelve a quien le toca**, no se le pregunta ni se le 
 - quien recibe una devolución aplica todo en los archivos y el backlog vuelve a pasar por los que siguen.
 
 A la persona le llegan solo dos cosas: las preguntas que nadie más puede contestar (para quién es, una prioridad
-del negocio, una fecha), todas juntas y antes de proponer; y la propuesta cerrada, para aprobar en **Pisos**. Si dos
-roles no se ponen de acuerdo después de tres vueltas, decide la persona.
+del negocio, una fecha), todas juntas y antes de proponer; y la propuesta cerrada, para aprobar en **Pisos**. Si un
+rol le devolvió el trabajo a otro tres veces y todavía falta algo, lo corrige él mismo y el equipo sigue: eso no se
+le pregunta a la persona.
 
 Además, opensoma comprueba el `backlog.json` apenas se escribe: si no se puede leer, tiene una dependencia que no
 existe o un círculo, o le falta el objetivo de un sprint, se lo devuelve a quien lo escribió antes de seguir.

@@ -42,6 +42,8 @@ export async function saveTeam(
 
 export type CatalogTool = {
   name: string;
+  /** No se ofrece para sumar (sigue sirviendo a los proyectos que ya la tienen). */
+  hidden?: boolean;
   title: string;
   description: string;
   server: {

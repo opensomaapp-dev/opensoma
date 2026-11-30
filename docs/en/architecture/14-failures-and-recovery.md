@@ -66,7 +66,7 @@ session → Consultas), in the Office and on the phone. While it waits, the othe
 | No tool of the role could do the step (no session, no quota, not installed) | The person is told what happened; when they answer, all tools are tried again (`state.noSession` is cleared) |
 | A role asked others 4 questions and still cannot move on | Whoever coordinates decides first; if it is the person's, they answer the last one (or decide how to go on) and the role can ask again |
 | The role asked could not answer (its tool did not work) | The person answers instead |
-| In planning, a reviewer returns the work 3 times and they do not agree | The person decides; the decision rules in the next round |
+| In planning, a reviewer returns the work 3 times and something is still missing | If it can write, it fixes it itself and planning goes on; if it cannot, the person decides and the decision rules in the next round |
 | In a task, reviewer and author do not agree and there is no tech lead (or it already decided once) | The person decides |
 | Whoever builds the tasks creates none | It is asked again with guidance; if it still does not, the person says what to do |
 | It says "nothing pending" without reading the spec in Notion, twice | The person checks the Notion integration or pastes what it says |
