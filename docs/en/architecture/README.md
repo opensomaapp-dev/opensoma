@@ -58,6 +58,11 @@ the same drawings and other names, are in `docs/es/arquitectura/diagramas/`.
 | `session` | A session end to end and what happens when something fails | [02](02-session-engine.md) |
 | `several-pcs` | Backlog, sprints, offices, closing the sprint and the retro | [20](20-backlog-sprints-retro.md) |
 | `scrum-team` | The scrum team building the backlog, with its returns | [20](20-backlog-sprints-retro.md) |
+| `opensoma-in-one-picture` | What opensoma is: the request, the team and the result | The presentation |
+| `build-a-team` | Building a team with the assistant and what a team has | The presentation |
+| `autonomy` | How the agents decide among themselves and the rescue with another tool | The presentation |
+| `phone` | The phone, the bridge and the PC | The presentation |
+| `integrations` | The services the agents work with | The presentation |
 
 To change one: open the `.drawio` with draw.io, edit it and export it again to PNG with the same name (File → Export
 as → PNG, zoom 200%, border 20). The change is made in both languages.

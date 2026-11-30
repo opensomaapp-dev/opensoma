@@ -54,6 +54,11 @@ inglés, con los mismos dibujos y otros nombres, en `docs/en/architecture/diagra
 | `sesion` | Una sesión de punta a punta y qué pasa cuando algo falla | [02](02-motor-de-sesiones.md) |
 | `varias-pcs` | Backlog, sprints, oficinas, cerrar el sprint y la retro | [20](20-backlog-sprints-retro.md) |
 | `equipo-scrum` | El equipo scrum armando el backlog, con sus devoluciones | [20](20-backlog-sprints-retro.md) |
+| `opensoma-en-una-imagen` | Qué es opensoma: el pedido, el equipo y el resultado | La presentación |
+| `armar-equipo` | Armar un equipo con el asistente y qué tiene un equipo | La presentación |
+| `autonomia` | Cómo deciden los agentes entre ellos y el rescate con otra herramienta | La presentación |
+| `celular` | El celular, el puente y la PC | La presentación |
+| `integraciones` | Los servicios con los que trabajan los agentes | La presentación |
 
 Para cambiar uno: abrí el `.drawio` con draw.io, editalo y exportalo de nuevo a PNG con el mismo nombre (Archivo →
 Exportar como → PNG, zoom 200 %, borde 20). El cambio se hace en los dos idiomas.

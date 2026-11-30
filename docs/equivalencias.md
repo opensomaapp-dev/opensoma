@@ -35,6 +35,11 @@ change the other.
 | [`arquitectura/diagramas/sesion.drawio`](es/arquitectura/diagramas/sesion.drawio) (y su `.png`) | [`architecture/diagrams/session.drawio`](en/architecture/diagrams/session.drawio) (and its `.png`) |
 | [`arquitectura/diagramas/varias-pcs.drawio`](es/arquitectura/diagramas/varias-pcs.drawio) (y su `.png`) | [`architecture/diagrams/several-pcs.drawio`](en/architecture/diagrams/several-pcs.drawio) (and its `.png`) |
 | [`arquitectura/diagramas/equipo-scrum.drawio`](es/arquitectura/diagramas/equipo-scrum.drawio) (y su `.png`) | [`architecture/diagrams/scrum-team.drawio`](en/architecture/diagrams/scrum-team.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/opensoma-en-una-imagen.drawio`](es/arquitectura/diagramas/opensoma-en-una-imagen.drawio) (y su `.png`) | [`architecture/diagrams/opensoma-in-one-picture.drawio`](en/architecture/diagrams/opensoma-in-one-picture.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/armar-equipo.drawio`](es/arquitectura/diagramas/armar-equipo.drawio) (y su `.png`) | [`architecture/diagrams/build-a-team.drawio`](en/architecture/diagrams/build-a-team.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/autonomia.drawio`](es/arquitectura/diagramas/autonomia.drawio) (y su `.png`) | [`architecture/diagrams/autonomy.drawio`](en/architecture/diagrams/autonomy.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/celular.drawio`](es/arquitectura/diagramas/celular.drawio) (y su `.png`) | [`architecture/diagrams/phone.drawio`](en/architecture/diagrams/phone.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/integraciones.drawio`](es/arquitectura/diagramas/integraciones.drawio) (y su `.png`) | [`architecture/diagrams/integrations.drawio`](en/architecture/diagrams/integrations.drawio) (and its `.png`) |
 | [`arquitectura/oficina/MAPA-GRANDE.md`](es/arquitectura/oficina/MAPA-GRANDE.md) | [`architecture/office/BIG-MAP.md`](en/architecture/office/BIG-MAP.md) |
 | [`arquitectura/oficina/PEDIDOS-DE-ARTE.md`](es/arquitectura/oficina/PEDIDOS-DE-ARTE.md) | [`architecture/office/ART-REQUESTS.md`](en/architecture/office/ART-REQUESTS.md) |
 | [`arquitectura/oficina/FLUJOS.md`](es/arquitectura/oficina/FLUJOS.md) | [`architecture/office/FLOWS.md`](en/architecture/office/FLOWS.md) |
