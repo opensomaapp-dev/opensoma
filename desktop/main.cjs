@@ -309,6 +309,7 @@ async function openProject(dir, route = null) {
     panel = { ...p, projectRoot };
     watchRuns(projectRoot);
     watchBoard(projectRoot);
+    refreshCoreTeams(projectRoot);
     mobile.projectChanged();
     win.setTitle(`${path.basename(projectRoot)} — opensoma`);
     // Inicio: el tablero del proyecto (la primera vez muestra cómo prepararlo)
@@ -503,6 +504,25 @@ function stopPanel() {
   terminals.closeAll();
   if (panel) panel.stop();
   panel = null;
+}
+
+/**
+ * Deja al día los equipos que trae opensoma (scrum) en un proyecto ya preparado: en otro proceso y sin esperarlo
+ * (si no hay nada que cambiar, no escribe nada). Un proyecto sin preparar los recibe con `init`.
+ */
+function refreshCoreTeams(dir) {
+  if (!fs.existsSync(path.join(dir, ".opensoma", "library"))) return;
+  try {
+    const child = spawn(process.execPath, [CLI, "core"], {
+      cwd: dir,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NO_COLOR: "1" },
+      windowsHide: true,
+      stdio: "ignore",
+    });
+    child.on("error", () => {});
+  } catch {
+    /* sin el motor a mano: se ponen al día antes de la próxima sesión */
+  }
 }
 
 /** Prepara el proyecto con el ejecutor interno del motor (`init`). */

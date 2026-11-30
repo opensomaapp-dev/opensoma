@@ -537,7 +537,7 @@ test("guardar como pack: el pack se importa en otro proyecto y sus roles reciben
     spawnSync("git", ["init", "-q"], { cwd: other, windowsHide: true });
     assert.equal(cli(["init"]).status, 0);
     await installPackArchive(other, r.zip);
-    assert.deepEqual(listTeams(other).map((t) => t.name), ["estudio-demandas"], "el proyecto no tenía equipo: queda el del pack");
+    assert.deepEqual(listTeams(other).map((t) => t.name), ["estudio-demandas", "scrum"], "el proyecto tenía solo el equipo de opensoma: el del pack queda por defecto");
     const agent = readFileSync(join(other, ".claude", "agents", "team-redactor.md"), "utf8");
     assert.match(agent, /Redactá la sección con el estilo del estudio/, "sus instrucciones");
     assert.match(agent, /redaccion-escritos/, "su skill");
@@ -592,7 +592,7 @@ test("instalar la propuesta: queda como un pack del proyecto (.opensoma/packs/<n
     assert.ok(installed, "Equipos sabe qué equipo tiene manual");
     assert.match(teamManual(root, installed.name), /Manual de uso/);
     assert.ok(existsSync(join(root, ".opensoma", "packs", "estudio-demandas-2", ".opensoma", "skills", "redaccion-escritos", "SKILL.md")));
-    assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas"], "el proyecto no tenía equipo: queda como el por defecto");
+    assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas", "scrum"], "el proyecto tenía solo el equipo de opensoma: queda como el por defecto");
     assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /^packs: \[estudio-demandas-2\]$/m);
     const agent = readFileSync(join(root, ".claude", "agents", "team-redactor.md"), "utf8");
     assert.match(agent, /Redactá la sección con el estilo del estudio/);
@@ -636,7 +636,7 @@ test("pasar a pack una propuesta instalada de la forma anterior: el mismo equipo
       installPack: (zip) => installPackArchive(root, zip),
     });
     assert.equal(r.pack, "estudio-demandas");
-    assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas"], "el mismo equipo, no uno más");
+    assert.deepEqual(listTeams(root).map((t) => t.name), ["estudio-demandas", "scrum"], "el mismo equipo, no uno más (y el de opensoma)");
     assert.match(readFileSync(join(root, "team.yaml"), "utf8"), /^packs: \[estudio-demandas\]$/m);
     assert.ok(!existsSync(join(libraryDir(root), "skills", "redaccion-escritos")), "la copia común se limpia");
     assert.ok(existsSync(join(root, ".claude", "skills", "redaccion-escritos", "SKILL.md")), "la skill conserva su nombre");

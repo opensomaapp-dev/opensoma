@@ -592,7 +592,7 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
       "",
     );
   }
-  // Sin camino de vuelta escrito, igual le puede devolver el trabajo a quien lo hizo antes (ver implicitPlanBack)
+  // A quién le puede devolver el trabajo (ver planReturnTargets en engine.mjs)
   if (returnTargets.length) {
     lines.push(
       "## Si lo que hicieron antes tiene que corregirse",
@@ -600,7 +600,8 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
       "No lo preguntes ni se lo pidas a la persona: quien responde una consulta no modifica archivos. Terminá con " +
         "`RESULTADO: changes_requested`, listá los cambios numerados (archivo y qué cambiar) y poné una línea `PARA: <rol>` " +
         `con quién los aplica: ${returnTargets.map((id) => `\`${id}\``).join(", ")}. Ese rol corrige y la planificación ` +
-        "vuelve a pasar por vos.",
+        "vuelve a pasar por vos. Elegí a quien le corresponde ese cambio por lo que hace; si son cambios para más de uno, " +
+        "al que trabaja primero.",
       "",
     );
   }

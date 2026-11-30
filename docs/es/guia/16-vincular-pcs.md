@@ -179,8 +179,11 @@ sprint. Uno que espera a otro muestra «Espera a P-1» y no se puede tomar; **ap
 tomar**, en el mismo sprint (muestra «Parte de lo que entregó P-1»). No hace falta cerrar el sprint para seguir. Uno
 asignado a otra PC muestra «Le toca a …» y solo esa PC lo toma.
 
-**Que un equipo te arme el backlog.** Para un pedido grande, instalá el pack **scrum** y lanzá una sesión con el
-equipo **scrum** y tu pedido. No hace el trabajo: el **Product Owner** entiende el proyecto y arma el backlog (los
+**Que un equipo te arme el backlog.** Para un pedido grande, lanzá una sesión con el equipo **scrum** y tu pedido.
+El equipo scrum viene con opensoma: ya está en **Equipos** en cada proyecto, no hay que instalar nada, se pone al
+día solo y lee las fuentes que tengas conectadas en Integraciones (Notion, Jira, Drive…). Se arregla solo: lo que
+no cierra se lo devuelven entre ellos, y a vos te llega la propuesta cerrada (o una pregunta que solo vos podés
+contestar). No hace el trabajo: el **Product Owner** entiende el proyecto y arma el backlog (los
 ítems en orden de valor y el objetivo de cada sprint), el **analista** deja cada ítem listo para empezar y el **Scrum
 Master** revisa que se pueda hacer. Cuando termina, en **Pisos → El backlog del proyecto** aparece «El equipo propone
 N ítems», agrupados por sprint: miralos y apretá **Sumar al backlog** (entran todos juntos y los ven las otras PCs) o

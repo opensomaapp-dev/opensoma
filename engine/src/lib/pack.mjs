@@ -100,6 +100,13 @@ function assertFrameworkLayout(root, label) {
  * PACK.json: `.opensoma/`. Los packs de antes la traen como `.opencode/` (opensoma nació sobre OpenCode; no tiene nada
  * que ver con esa herramienta): se siguen aceptando tal cual, sin rehacerlos.
  */
+/** Nombres de los packs que trae opensoma (`pack/core/<pack>/`): no se importan, se mantienen solos (core-packs.mjs). */
+export function corePackNames() {
+  const dir = join(resolvePackRoot(), "core");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => existsSync(join(dir, name, "PACK.json")));
+}
+
 export const PACK_CONTENT = ".opensoma";
 export const LEGACY_PACK_CONTENT = ".opencode";
 

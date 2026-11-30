@@ -146,6 +146,7 @@ the window closes, and the AI tools use it as an MCP server.
 | `lib/tool-models.mjs` | Models available in each tool (asking the tool) |
 | `lib/ollama.mjs` | Manage an Ollama server's models |
 | `lib/library.mjs`, `lib/pack-library.mjs` | The project's library (`.opensoma/library/`) and each pack's folder |
+| `lib/core-packs.mjs` | **The teams that ship with opensoma** (scrum, in `engine/pack/core/`): `ensureCorePacks` installs them and keeps them up to date in every project (when preparing it, when opening it and before each session); `coreTeamYaml` writes the team from the pack keeping each role's tool and adding the project's sources |
 | `lib/pack-install.mjs` | **Install a pack** (`.zip` or `.rar`) in a project: its library, the rest, the bindings, its team if there is none, and recompile (`installPackArchive`). The panel has its own importer with the same contract |
 | `lib/pack-merge.mjs`, `lib/pack-zip.mjs`, `lib/pack.mjs` | Install packs (bindings, specialty), read and build `.zip`; `pack.mjs` knows where each thing of a pack is: its content (`packContentDir`: `.opensoma/`, or `.opencode/` in the old ones), the panel's copy (`panelPacksDir`: `.opensoma/packs/`) and the move from `packs/` (`migratePanelPacks`) |
 | `lib/templates.mjs` | Templates with `{{PLACEHOLDERS}}` |

@@ -187,8 +187,11 @@ P-1) and cannot be taken; **as soon as that other one is delivered, it can be ta
 "Parte de lo que entregó P-1", Starts from what P-1 delivered). There is no need to close the sprint to keep going.
 One assigned to another PC shows "Le toca a …" and only that PC takes it.
 
-**Have a team build the backlog.** For a big request, install the **scrum** pack and launch a session with the
-**scrum** team and your request. It does not do the work: the **Product Owner** understands the project and builds the
+**Have a team build the backlog.** For a big request, launch a session with the **scrum** team and your request.
+The scrum team ships with opensoma: it is already under **Equipos** (Teams) in every project, there is nothing to
+install, it keeps itself up to date and it reads the sources you have connected under Integrations (Notion, Jira,
+Drive…). It sorts itself out: what does not add up is handed back among them, and you get the closed proposal (or
+a question only you can answer). It does not do the work: the **Product Owner** understands the project and builds the
 backlog (the items in order of value and each sprint's goal), the **analyst** leaves each item ready to start and the
 **Scrum Master** checks it can be done. When it finishes, **Pisos → El backlog del proyecto** shows "El equipo propone
 N ítems" (The team proposes N items), grouped by sprint: look at them and press **Sumar al backlog** (Add to the

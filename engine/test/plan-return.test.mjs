@@ -151,3 +151,35 @@ test("sin el camino de vuelta escrito (se perdió al guardar el equipo), el revi
     cleanup();
   }
 });
+
+test("un backlog que no cierra (dependencia que no existe) vuelve a quien lo escribió antes de seguir, y con varios caminos de vuelta el revisor elige con PARA", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  const { mkdirSync } = await import("node:fs");
+  try {
+    writeFileSync(join(root, "team.yaml"), TEAM.replace("  - scrum-master -> product-owner: { when: changes_requested }\n", "  - scrum-master -> product-owner: { when: changes_requested }\n  - scrum-master -> analista: { when: changes_requested }\n"));
+    const order = [];
+    const prompts = {};
+    const backlog = (deps) => JSON.stringify({ resumen: "x", sprints: [{ numero: 1, objetivo: "uno" }], items: [{ clave: "a", titulo: "El alta queda hecha", detalle: "d", entrega: "specs/a.md", depende_de: deps }] });
+    let po = 0;
+    let sm = 0;
+    const runStep = async (step) => {
+      order.push(step.roleId);
+      (prompts[step.roleId] ??= []).push(step.prompt);
+      if (step.roleId === "product-owner") {
+        mkdirSync(join(step.cwd, "specs", "scrum"), { recursive: true });
+        writeFileSync(join(step.cwd, "specs", "scrum", "backlog.json"), backlog(++po === 1 ? ["no-existe"] : []));
+      }
+      if (step.roleId === "scrum-master" && ++sm === 1) return reply("A «a» le falta un criterio.\nPARA: analista\nRESULTADO: changes_requested");
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) });
+    const state = await engine.start("Armar el backlog", { id: "p4" });
+    assert.equal(state.status, "done", state.reason);
+    // El PO lo corrige antes de que lo vea nadie; después el revisor se lo devuelve al analista (no al PO)
+    assert.deepEqual(order, ["product-owner", "product-owner", "analista", "scrum-master", "analista", "scrum-master"]);
+    assert.match(prompts["product-owner"][1], /depende de «no-existe», que no está en la propuesta/);
+    assert.match(prompts["scrum-master"][0], /con quién los aplica: `product-owner`, `analista`/);
+  } finally {
+    cleanup();
+  }
+});

@@ -345,6 +345,19 @@ function implicitPlanBack(team, roleId) {
   return plan.runLevel.slice(0, i);
 }
 
+/**
+ * A quiénes de la planificación les puede devolver el trabajo un rol: los de su recorrido (`a -> b: { when: … }`,
+ * puede haber varios: el Scrum Master al analista o al Product Owner) o, si no tiene ninguno escrito, los que
+ * trabajaron antes. Con varios, elige con una línea `PARA: <rol>`.
+ */
+function planReturnTargets(team, roleId) {
+  const plan = planTeam(team);
+  const i = plan.runLevel.indexOf(roleId);
+  if (i <= 0) return [];
+  const written = team.flow.filter((e) => e.from === roleId && e.when && plan.runLevel.indexOf(e.to) >= 0 && plan.runLevel.indexOf(e.to) < i).map((e) => e.to);
+  return written.length ? [...new Set(written)] : implicitPlanBack(team, roleId);
+}
+
 function outcomesFor(team, roleId) {
   const out = new Set(team.flow.filter((e) => e.from === roleId && e.when).map((e) => e.when));
   const plan = planTeam(team);
@@ -1560,7 +1573,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             })),
             closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description, stage: plan.close.includes(id) ? "close" : "publish" })),
             producesTasks: roleId === plan.taskProducer,
-            returnTargets: implicitPlanBack(team, roleId),
+            returnTargets: planReturnTargets(team, roleId),
             earlier: plan.runLevel
               .slice(0, state.runLevel.index)
               .filter((id) => state.planNotes?.[id])
@@ -1636,6 +1649,23 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         return stop(state, "done", `${roleId} revisó y no hay nada pendiente: todo lo que pide la orden ya está hecho.\n${tail(res.text)}`);
       }
       if (res.result === RESULT_BLOCKED) return stop(state, "blocked", `${roleId} quedó bloqueado:\n${tail(res.text)}`);
+      // Un backlog que no se puede leer no sigue de largo: lo arregla quien lo acaba de escribir (hasta dos veces),
+      // así a la persona nunca le llega una propuesta que después no se puede sumar
+      if (role.access === "write" && res.result === RESULT_OK) {
+        // (import al usarlo: board/plan.mjs → shared.mjs vuelve a pasar por el motor)
+        const { backlogProblems } = await import("../board/plan.mjs");
+        const broken = backlogProblems(state.integrationDir, state.createdAt);
+        const tries = state.backlogFixes?.[roleId] ?? 0;
+        if (broken.length && tries < 2) {
+          state.backlogFixes = { ...(state.backlogFixes ?? {}), [roleId]: tries + 1 };
+          const list = broken.map((x) => `- ${x}`).join("\n");
+          state.feedback[roleId] = [{ from: "opensoma", text: `El backlog que quedó en specs/scrum/backlog.json no se puede sumar así. Si te toca escribirlo, corregilo (y el .md, para que digan lo mismo); si no, devolvéselo a quien lo escribió con changes_requested:\n\n${list}` }];
+          save(state);
+          emit(state, { type: "run_status", status: "running", reason: `el backlog que dejó ${roleId} no cierra (${broken.length}): se le pide que lo corrija` });
+          log(`↺ ${roleId}: el backlog no cierra (${broken[0]}) → lo corrige`);
+          continue;
+        }
+      }
       if (role.access === "write") W(state).save(state.integrationDir, `${roleId}: ${firstLine(state.order)}`);
       delete state.feedback[roleId];
       // Para el rol siguiente (ver earlierBlock en prompts.mjs)
@@ -1647,7 +1677,9 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // que alguien corrigiera, terminaba haciendo consultas: quien responde una consulta no puede modificar archivos,
       // así que preguntaba y preguntaba hasta bloquearse (pasó en wa-banking-channel con el equipo scrum).
       const backIndex = (e) => plan.runLevel.indexOf(e.to);
-      let back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : null;
+      const backs = res.result && res.result !== RESULT_OK ? team.flow.filter((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : [];
+      // Con más de un camino de vuelta, el que nombra en `PARA:`; si no nombra ninguno, el primero
+      let back = backs.find((e) => e.to === parseQuestion(res.text).to) ?? backs[0] ?? null;
       // Sin camino escrito: a quien nombre en `PARA:` entre los que trabajaron antes, o al anterior
       if (!back && res.result === RETURN_TO_OWNER) {
         const earlierIds = implicitPlanBack(team, roleId).filter((id) => plan.runLevel.indexOf(id) < state.runLevel.index);

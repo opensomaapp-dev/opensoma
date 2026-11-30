@@ -218,7 +218,7 @@ Los números dicen qué pasó; a veces hace falta alguien que diga **por qué**.
 
 1. En el sprint cerrado, **Dejarle los hechos al equipo** escribe `specs/scrum/retro/sprint-<n>.md`
    (`writeRetroBrief`; al cerrar ya se escribe solo).
-2. Una sesión con el equipo **scrum** (del pack `scrum`) y el pedido «Retro del sprint N» lo lee y deja sus
+2. Una sesión con el equipo **scrum** (viene con opensoma) y el pedido «Retro del sprint N» lo lee y deja sus
    propuestas en `specs/scrum/retro.json`.
 3. En Pisos aparece «El equipo Scrum propone N cambios» (`readRetroProposal`): **Sumar a la retro** o **Descartar**.
    Sumadas, son acciones como las otras (`source: "equipo"`), para aceptar o descartar una por una.
@@ -228,7 +228,7 @@ sumada o descartada no se vuelve a ofrecer (se recuerda por su contenido, igual 
 
 ## La propuesta del backlog
 
-El equipo **scrum** (del pack `scrum`) deja el backlog en `specs/scrum/backlog.json`:
+El equipo **scrum** (viene con opensoma) deja el backlog en `specs/scrum/backlog.json`:
 
 ```json
 {
@@ -249,22 +249,53 @@ El equipo **scrum** (del pack `scrum`) deja el backlog en `specs/scrum/backlog.j
 
 Una persona lo mira en Pisos y aprieta **Sumar al backlog** o **Descartar**, como antes.
 
-## El pack `scrum`
+## El equipo `scrum` viene con opensoma
 
-Es el pack que va **siempre** en un proyecto de varias oficinas. No trae datos de ningún proyecto ni integraciones:
-sirve para cualquier área. Reemplaza al pack `programa`.
+El equipo Scrum es **parte de opensoma**: su pack vive en el repositorio (`engine/pack/core/scrum/`) y está en cada
+proyecto sin que nadie lo importe. No trae datos de ningún proyecto ni supone un rubro: sirve para cualquier área.
 
-Trae **un solo equipo**, `scrum`, con tres roles que trabajan en cadena (**product-owner** → **analista** →
-**scrum-master**, que devuelve al Product Owner si algo no cierra). Hace dos cosas, según el pedido:
+**Cómo llega y cómo se mantiene** (`engine/src/lib/core-packs.mjs` → `ensureCorePacks`). Se llama al preparar el
+proyecto (`init`), al abrirlo (opensoma lanza `core` en otro proceso) y antes de cada sesión; si no hay nada que
+cambiar, no escribe nada (compara una huella del contenido del pack con `.opensoma/core.json`).
+
+- El **pack** se copia a la biblioteca del proyecto como cualquier otro (`installPackDir`).
+- El **equipo** se escribe desde el pack cada vez que algo cambió (`coreTeamYaml`): instrucciones, recorrido, etapas
+  y permisos son siempre los de opensoma. Del archivo que había se conserva lo que es de cada PC: la herramienta, el
+  modelo y el respaldo de cada rol, si está activo, sus integraciones y los límites. Un equipo scrum guardado mal
+  (pasó en Aurora: al guardarlo desde la app perdió su camino de vuelta) se arregla solo.
+- Las **fuentes del proyecto** (las conexiones remotas de Configuración → Integraciones: Notion, Jira, Drive…) se
+  les dan a los tres roles, para que puedan leer de dónde sale el trabajo sin que nadie los tilde.
+- Si el proyecto no tiene equipo, queda como el por defecto. Con solo él, **Sesiones** sigue ofreciendo armar el
+  equipo que hace el trabajo, y el equipo del primer pack que se importa pasa a ser el por defecto
+  (`installPackTeamIfMissing`); scrum sigue instalado como uno más. Si se lo borra, vuelve.
+
+**Los roles.** Tres, en cadena: **product-owner** → **analista** → **scrum-master**. Hace dos cosas, según el pedido:
 
 | Pedido | Product Owner | Analista | Scrum Master | Qué deja |
 |--------|---------------|----------|--------------|----------|
-| Armar el backlog | Entiende el proyecto y arma el backlog | Deja cada ítem listo para empezar | Revisa que se pueda hacer | `specs/scrum/backlog.json` y `backlog.md` |
+| Armar el backlog (diga lo que diga la orden: «implementar», «construir»…) | Lee la fuente completa, entiende el proyecto y arma el backlog con sus dependencias | Deja cada ítem listo para empezar | Revisa que se pueda hacer | `specs/scrum/backlog.json` y `backlog.md` |
 | «Retro del sprint N» | Qué le costó al objetivo; qué cambia en el backlog | La causa en los ítems y los acuerdos | Lo de la forma de trabajar; cierra la propuesta | `specs/scrum/retro.json` |
 
-Quién decide qué, para que no se pisen: el Product Owner decide **qué** se hace y en qué orden; el analista, que se
-**entienda**; el Scrum Master, que se **pueda hacer**; la persona aprueba y asigna las oficinas; y **cómo** se hace
-es del equipo de cada oficina, con el pack de su oficio.
+Quién decide qué, para que no se pisen: el Product Owner decide **qué** se hace, en qué orden y qué depende de qué;
+el analista, que se **entienda**; el Scrum Master, que se **pueda hacer**; la persona aprueba y asigna las oficinas;
+y **cómo** se hace es del equipo de cada oficina.
+
+**Se arregla solo.** Lo que no cierra se le devuelve a quien le toca, nunca con una consulta ni a la persona:
+
+- el recorrido tiene tres caminos de vuelta (`analista -> product-owner`, `scrum-master -> product-owner` y
+  `scrum-master -> analista`, todos `when: changes_requested`); quien devuelve elige con una línea `PARA: <rol>`
+  (`planReturnTargets` en `engine/src/run/engine.mjs`);
+- aunque un `team.yaml` no tenga esos caminos escritos, un rol de planificación puede devolverle el trabajo a los que
+  planificaron antes (`implicitPlanBack`);
+- opensoma comprueba el `backlog.json` apenas se escribe (`backlogProblems` en `engine/src/board/plan.mjs`): JSON
+  inválido, claves repetidas, una dependencia que no existe o en círculo, un ítem sin entrega o un sprint sin
+  objetivo vuelven a quien lo escribió (hasta dos veces) antes de seguir;
+- si dos roles no se ponen de acuerdo después de tres vueltas, decide la persona.
+
+Sus skills: `scrum-fuente` (leer la fuente completa y una vez, con cada página que enlaza), `scrum-vision`,
+`scrum-backlog`, `scrum-dependencias` (qué usa cada ítem y quién lo deja; acuerdos, sprints y criterios que se
+comprueban con lo que el ítem tiene), `scrum-refinamiento`, `scrum-revision` y `scrum-retro`. Sus reglas:
+`scrum-core.md`, `scrum-trabajo.md` (cómo se arregla el equipo) y `scrum-retro.md`.
 
 ## Un tablero de antes
 

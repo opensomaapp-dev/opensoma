@@ -222,7 +222,7 @@ The numbers say what happened; sometimes someone has to say **why**. For that:
 
 1. In the closed sprint, **Dejarle los hechos al equipo** (Hand the facts to the team) writes
    `specs/scrum/retro/sprint-<n>.md` (`writeRetroBrief`; on close it is already written by itself).
-2. A session with the **scrum** team (from the `scrum` pack) and the request "Retro del sprint N" reads it and
+2. A session with the **scrum** team (it ships with opensoma) and the request "Retro del sprint N" reads it and
    leaves its proposals in `specs/scrum/retro.json`.
 3. Pisos shows "El equipo Scrum propone N cambios" (`readRetroProposal`): **Sumar a la retro** (Add to the retro) or
    **Descartar**. Once added, they are actions like the others (`source: "equipo"`), to accept or discard one by one.
@@ -232,7 +232,7 @@ added or discarded is not offered again (it is remembered by its content, like t
 
 ## The backlog proposal
 
-The **scrum** team (from the `scrum` pack) leaves the backlog in `specs/scrum/backlog.json`:
+The **scrum** team (it ships with opensoma) leaves the backlog in `specs/scrum/backlog.json`:
 
 ```json
 {
@@ -253,23 +253,56 @@ The **scrum** team (from the `scrum` pack) leaves the backlog in `specs/scrum/ba
 
 A person looks at it in Pisos and presses **Sumar al backlog** (Add to the backlog) or **Descartar**, as before.
 
-## The `scrum` pack
+## The `scrum` team ships with opensoma
 
-It is the pack that **always** goes in a multi-office project. It brings no project data and no integrations: it
-works for any area. It replaces the `programa` pack.
+The Scrum team is **part of opensoma**: its pack lives in the repository (`engine/pack/core/scrum/`) and is in every
+project without anyone importing it. It brings no project data and assumes no trade: it works for any area.
 
-It brings **a single team**, `scrum`, with three roles working in a chain (**product-owner** → **analista** →
-**scrum-master**, which returns it to the Product Owner if something does not add up). It does two things, depending
+**How it arrives and how it is kept** (`engine/src/lib/core-packs.mjs` → `ensureCorePacks`). It is called when the
+project is prepared (`init`), when it is opened (opensoma launches `core` in another process) and before each
+session; if there is nothing to change, it writes nothing (it compares a fingerprint of the pack's content with
+`.opensoma/core.json`).
+
+- The **pack** is copied to the project's library like any other (`installPackDir`).
+- The **team** is written from the pack whenever something changed (`coreTeamYaml`): instructions, flow, stages and
+  permissions are always opensoma's. From the file that was there it keeps what belongs to each PC: each role's
+  tool, model and fallback, whether it is enabled, its integrations and the limits. A scrum team saved wrongly (it
+  happened in Aurora: saving it from the app lost its way back) fixes itself.
+- The **project's sources** (the remote connections under Settings → Integrations: Notion, Jira, Drive…) are given
+  to the three roles, so they can read where the work comes from without anyone ticking them.
+- If the project has no team, it becomes the default one. With only it, **Sessions** still offers to build the team
+  that does the work, and the team of the first imported pack becomes the default (`installPackTeamIfMissing`);
+  scrum stays installed as one more. If it is deleted, it comes back.
+
+**The roles.** Three, in a chain: **product-owner** → **analista** → **scrum-master**. It does two things, depending
 on the request:
 
 | Request | Product Owner | Analyst | Scrum Master | What it leaves |
 |---------|---------------|---------|--------------|----------------|
-| Build the backlog | Understands the project and builds the backlog | Leaves each item ready to start | Checks it can be done | `specs/scrum/backlog.json` and `backlog.md` |
+| Build the backlog (whatever the order says: "implement", "build"…) | Reads the whole source, understands the project and builds the backlog with its dependencies | Leaves each item ready to start | Checks it can be done | `specs/scrum/backlog.json` and `backlog.md` |
 | "Retro del sprint N" | What it cost the goal; what changes in the backlog | The cause in the items and the agreements | The way of working; closes the proposal | `specs/scrum/retro.json` |
 
-Who decides what, so they do not step on each other: the Product Owner decides **what** is done and in which order;
-the analyst, that it is **understood**; the Scrum Master, that it **can be done**; the person approves and assigns
-the offices; and **how** it is done belongs to each office's team, with its trade's pack.
+Who decides what, so they do not step on each other: the Product Owner decides **what** is done, in which order and
+what depends on what; the analyst, that it is **understood**; the Scrum Master, that it **can be done**; the person
+approves and assigns the offices; and **how** it is done belongs to each office's team.
+
+**It sorts itself out.** What does not add up is handed back to whoever owns it, never with a question and never to
+the person:
+
+- the flow has three ways back (`analista -> product-owner`, `scrum-master -> product-owner` and
+  `scrum-master -> analista`, all `when: changes_requested`); whoever returns picks with a `PARA: <role>` line
+  (`planReturnTargets` in `engine/src/run/engine.mjs`);
+- even if a `team.yaml` does not have those paths written, a planning role can hand the work back to those who
+  planned before it (`implicitPlanBack`);
+- opensoma checks `backlog.json` as soon as it is written (`backlogProblems` in `engine/src/board/plan.mjs`): invalid
+  JSON, repeated keys, a dependency that does not exist or goes in a circle, an item with no delivery or a sprint
+  with no goal go back to whoever wrote it (up to twice) before moving on;
+- if two roles still disagree after three rounds, the person decides.
+
+Its skills: `scrum-fuente` (read the whole source once, with every page it links), `scrum-vision`, `scrum-backlog`,
+`scrum-dependencias` (what each item uses and who leaves it; agreements, sprints and criteria that can be checked
+with what the item has), `scrum-refinamiento`, `scrum-revision` and `scrum-retro`. Its rules: `scrum-core.md`,
+`scrum-trabajo.md` (how the team sorts itself out) and `scrum-retro.md`.
 
 ## A board from before
 

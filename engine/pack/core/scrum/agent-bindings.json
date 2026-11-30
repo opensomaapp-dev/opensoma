@@ -1,0 +1,48 @@
+{
+  "$schema": "./agent-bindings.schema.json",
+  "pack": "scrum",
+  "area": "scrum",
+  "description": "Qué skills y reglas recibe cada rol del equipo Scrum (arma el backlog y hace la retro de cada sprint).",
+  "bindings": {
+    "scrum-po": {
+      "skills": [
+        "scrum-fuente",
+        "scrum-vision",
+        "scrum-backlog",
+        "scrum-dependencias",
+        "scrum-retro"
+      ],
+      "rules": [
+        "scrum-core.md",
+        "scrum-trabajo.md",
+        "scrum-retro.md"
+      ]
+    },
+    "scrum-analista": {
+      "skills": [
+        "scrum-fuente",
+        "scrum-refinamiento",
+        "scrum-dependencias",
+        "scrum-retro"
+      ],
+      "rules": [
+        "scrum-core.md",
+        "scrum-trabajo.md",
+        "scrum-retro.md"
+      ]
+    },
+    "scrum-master": {
+      "skills": [
+        "scrum-fuente",
+        "scrum-revision",
+        "scrum-dependencias",
+        "scrum-retro"
+      ],
+      "rules": [
+        "scrum-core.md",
+        "scrum-trabajo.md",
+        "scrum-retro.md"
+      ]
+    }
+  }
+}

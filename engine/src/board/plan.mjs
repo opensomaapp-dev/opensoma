@@ -20,7 +20,7 @@
  * inglés) y lo que no cierra se informa como problema en vez de romper.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createSharedTasks } from "./shared.mjs";
 
@@ -55,6 +55,34 @@ export function readPlan(projectRoot) {
     return { ...parsePlan(raw), file: rel.split("\\").join("/") };
   }
   return null;
+}
+
+/**
+ * Lo que no cierra en el backlog que una sesión acaba de escribir (`specs/scrum/backlog.json`), para devolvérselo a
+ * quien lo escribió antes de que siga: JSON inválido, claves repetidas, dependencias que no existen o en círculo, y
+ * sprints sin objetivo. Vacío si no hay archivo, si es de antes de `since` o si está bien.
+ * @param {string} dir  la carpeta de trabajo de la sesión
+ * @param {string|number|null} [since]  desde cuándo cuenta (el inicio de la sesión)
+ * @returns {string[]}
+ */
+export function backlogProblems(dir, since = null) {
+  const file = join(dir, BACKLOG_FILE);
+  if (!existsSync(file)) return [];
+  try {
+    if (since && statSync(file).mtimeMs < new Date(since).getTime()) return [];
+  } catch {
+    return [];
+  }
+  const plan = parsePlan(readFileSync(file, "utf8"));
+  const problems = [...plan.problems];
+  if (!problems.length) {
+    const sprints = Math.max(0, ...plan.fronts.map((f) => f.sprint));
+    if (plan.goals.length && plan.goals.length !== sprints) {
+      problems.push(`De las dependencias salen ${sprints} sprint(s) y hay ${plan.goals.length} objetivo(s): tiene que haber uno por sprint`);
+    }
+    for (const f of plan.fronts) if (!f.deliverables) problems.push(`El ítem «${f.key}» no dice qué entrega`);
+  }
+  return problems;
 }
 
 /** Los objetivos de los sprints que trae la propuesta: una lista de textos, o de `{ numero, objetivo }`. */

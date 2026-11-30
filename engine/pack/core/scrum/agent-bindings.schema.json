@@ -1,0 +1,40 @@
+{
+  "$comment": "Esquema opcional de agent-bindings.json de un training pack",
+  "type": "object",
+  "required": [
+    "pack",
+    "bindings"
+  ],
+  "properties": {
+    "pack": {
+      "type": "string"
+    },
+    "area": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
