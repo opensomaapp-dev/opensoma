@@ -73,6 +73,7 @@ function sendPanelTokens(ses) {
   });
 }
 const { createTerminals } = require("./lib/terminals.cjs");
+const { liveRuns, byProject, stopRuns } = require("./lib/live-runs.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createBoardWatch } = require("./lib/board-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
@@ -978,7 +979,37 @@ if (!app.requestSingleInstanceLock()) {
     const arg = process.argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && fs.existsSync(a) && fs.statSync(a).isDirectory());
     if (arg && projectInfo(arg).initialized) win.webContents.once("did-finish-load", () => openProject(arg));
   });
-  app.on("before-quit", () => (mobile.stop(), projectPanels.stopAll(), stopPanel()));
+  // Las sesiones siguen trabajando aunque se cierre opensoma, y mientras tanto la carpeta del proyecto queda en uso:
+  // se avisa cuáles son y se ofrece detenerlas (`lib/live-runs.cjs`). Se pregunta una sola vez por cierre.
+  let quitAsked = false;
+  app.on("before-quit", (e) => {
+    if (!quitAsked) {
+      const live = liveRuns(recentProjects().map((r) => r.path));
+      if (live.length) {
+        const open = win && !win.isDestroyed();
+        const list = byProject(live)
+          .map((p) => `• ${p.name}: ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: p.n })}`)
+          .join("\n");
+        const buttons = [tr("Dejarlas trabajando"), tr("Detenerlas y salir"), ...(open ? [tr("Cancelar")] : [])];
+        const options = {
+          type: "question",
+          buttons,
+          defaultId: 0,
+          cancelId: open ? 2 : 0,
+          noLink: true,
+          message: tr("Hay sesiones trabajando en segundo plano"),
+          detail: `${list}\n\n${tr("Si las dejás, siguen aunque cierres opensoma (también las que esperan una respuesta tuya), y la carpeta del proyecto queda en uso: no se puede borrar ni mover hasta que terminen o las detengas. Las que detengas se pueden retomar después.")}`,
+        };
+        const choice = open ? dialog.showMessageBoxSync(win, options) : dialog.showMessageBoxSync(options);
+        if (open && choice === 2) return e.preventDefault();
+        if (choice === 1) stopRuns(live);
+      }
+      quitAsked = true;
+    }
+    mobile.stop();
+    projectPanels.stopAll();
+    stopPanel();
+  });
   app.on("window-all-closed", () => {
     stopPanel();
     app.quit();

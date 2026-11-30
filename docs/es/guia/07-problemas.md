@@ -6,6 +6,7 @@
 |---|---|
 | "no se reconoce como comando" justo después de instalar algo | Cerrá PowerShell y abrilo de nuevo. Si sigue, la carpeta del programa no está en el PATH (ver documento 1, paso 1.6). |
 | Un script de instalación no corre ("la ejecución de scripts está deshabilitada") | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` |
+| No podés borrar ni mover la carpeta de un proyecto («está en uso») después de cerrar opensoma | Quedó una sesión trabajando en segundo plano, o esperando una respuesta tuya: siguen aunque cierres la app. Abrí opensoma, entrá al proyecto y detené la sesión en **Sesiones**; o, al cerrar opensoma, elegí **Detenerlas y salir** en el aviso. Una sesión detenida se puede retomar. |
 | opensoma abre pero el proyecto no carga | Mirá el registro: **Proyecto → Registro del panel**. Si dice que falta algo, reinstalá opensoma con el instalador. |
 | El rol que publica (pr-publisher) no puede abrir el pull request | Revisá que el repo tenga remoto (`git remote -v`), que puedas hacer `git push` con tu usuario y que `gh auth login` esté hecho (`winget install --id GitHub.cli -e` si no tenés la CLI de GitHub). Después **Retomar**. |
 | "el proyecto tiene cambios sin commitear" al arrancar una corrida | El equipo necesita partir de un estado limpio: commiteá o descartá tus cambios (`git status` te dice cuáles). |

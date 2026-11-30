@@ -133,6 +133,18 @@ next-intl: **the Spanish text is the key**.
 - The panel launches the sessions with the *launcher → sitter* scheme: see
   [11](11-security-and-secrets.md#processes-on-windows).
 
+## On quit: the sessions that keep working
+
+A session runs in a separate process and **keeps going even if opensoma is closed** (including one waiting for an
+answer from the person, which never ends by itself). That process works inside the project folder, and on Windows a
+folder in use cannot be deleted or moved: it happened in Aurora, where the folder stayed locked until opensoma was
+uninstalled (the uninstaller closes those processes).
+
+So on quit (`before-quit` in `main.cjs`), `lib/live-runs.cjs` looks at the sessions of the recent projects that are
+running with their process alive (`liveRuns`) and, if there are any, asks once: **Dejarlas trabajando** (leave them
+working), **Detenerlas y salir** (stop them and quit; `stopRuns` closes the whole tree of each one; they stay cut and
+can be resumed) or **Cancelar**. With no live sessions it asks nothing.
+
 ## Tests
 
 `cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-floors, mobile-identity, e2e, links, quota,

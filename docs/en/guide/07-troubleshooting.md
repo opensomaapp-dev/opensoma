@@ -6,6 +6,7 @@
 |---|---|
 | "is not recognized as a command" right after installing something | Close PowerShell and open it again. If it persists, the program's folder is not in the PATH (see document 1, step 1.6). |
 | An installation script does not run ("running scripts is disabled") | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` |
+| You cannot delete or move a project folder ("it is in use") after closing opensoma | A session was left working in the background, or waiting for an answer from you: they keep going even if you close the app. Open opensoma, go into the project and stop the session under **Sesiones** (Sessions); or, when closing opensoma, choose **Detenerlas y salir** (stop them and quit) in the notice. A stopped session can be resumed. |
 | opensoma opens but the project does not load | Look at the log: **Proyecto → Registro del panel** (Project → Panel log). If it says something is missing, reinstall opensoma with the installer. |
 | The role that publishes (pr-publisher) cannot open the pull request | Check that the repo has a remote (`git remote -v`), that you can `git push` with your user and that `gh auth login` is done (`winget install --id GitHub.cli -e` if you do not have the GitHub CLI). Then **Retomar** (Resume). |
 | "the project has uncommitted changes" when starting a run | The team needs to start from a clean state: commit or discard your changes (`git status` tells you which). |
