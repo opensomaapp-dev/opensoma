@@ -342,6 +342,15 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
   }
   flow.push(...chain(close));
   flow.push(...chain(publish));
+  // Un rol de planificación o de cierre que revisa a otro (ej. el Scrum Master, al Product Owner) le devuelve el
+  // trabajo a ese rol. Antes ese camino no se escribía: al guardar el equipo desde la app se perdía, y el revisor solo
+  // podía preguntar (una consulta no modifica nada) y terminaba pidiéndole a la persona que aplicara los cambios.
+  const known = new Set(d.roles.map((x) => x.id));
+  for (const r of [...plan, ...close]) {
+    if (r.returnsTo && r.returnsTo !== RETURN_TO_DEV && r.returnsTo !== r.id && known.has(r.returnsTo)) {
+      flow.push({ [`${r.id} -> ${r.returnsTo}`]: { when: "changes_requested" } });
+    }
+  }
   // Un rol de entrega (ej. revisión del PR) puede devolver el trabajo: al desarrollador o a otro rol
   for (const r of publish) {
     const targets = r.returnsTo === RETURN_TO_DEV ? starts.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
