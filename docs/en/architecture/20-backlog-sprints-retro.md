@@ -266,13 +266,19 @@ session; if there is nothing to change, it writes nothing (it compares a fingerp
 - The **pack** is copied to the project's library like any other (`installPackDir`).
 - The **team** is written from the pack whenever something changed (`coreTeamYaml`): instructions, flow, stages and
   permissions are always opensoma's. From the file that was there it keeps what belongs to each PC: each role's
-  tool, model and fallback, whether it is enabled, its integrations and the limits. A scrum team saved wrongly (it
-  happened in Aurora: saving it from the app lost its way back) fixes itself.
+  tool, model and fallback, whether it is enabled, its integrations and the limits the pack does not define (the
+  cost cap). The pack's limits win: 30 steps and **45 minutes per step** (`step_minutes: 45`; with the usual 15, the
+  Product Owner was cut off while reading a large source). A scrum team saved wrongly (it happened in Aurora: saving
+  it from the app lost its way back) fixes itself.
 - The **project's sources** (the remote connections under Settings → Integrations: Notion, Jira, Drive…) are given
   to the three roles, so they can read where the work comes from without anyone ticking them.
 - If the project has no team, it becomes the default one. With only it, **Sessions** still offers to build the team
-  that does the work, and the team of the first imported pack becomes the default (`installPackTeamIfMissing`);
-  scrum stays installed as one more. If it is deleted, it comes back.
+  that does the work, and the first team of your own that is added (imported, built by hand or with AI) becomes
+  the default (`installTeam`, `installPackTeamIfMissing`); scrum stays installed as one more. If it is deleted, it
+  comes back.
+- **It is not imported**: a team file with the same name as one of opensoma's (an old `scrum`) is skipped with a
+  notice (`corePackNames` in `engine/src/lib/pack.mjs`, `installPackDir`); otherwise an old copy would overwrite
+  opensoma's.
 
 **The roles.** Three, in a chain: **product-owner** → **analista** → **scrum-master**. It does two things, depending
 on the request:

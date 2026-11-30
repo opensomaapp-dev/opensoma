@@ -261,13 +261,19 @@ cambiar, no escribe nada (compara una huella del contenido del pack con `.openso
 - El **pack** se copia a la biblioteca del proyecto como cualquier otro (`installPackDir`).
 - El **equipo** se escribe desde el pack cada vez que algo cambió (`coreTeamYaml`): instrucciones, recorrido, etapas
   y permisos son siempre los de opensoma. Del archivo que había se conserva lo que es de cada PC: la herramienta, el
-  modelo y el respaldo de cada rol, si está activo, sus integraciones y los límites. Un equipo scrum guardado mal
-  (pasó en Aurora: al guardarlo desde la app perdió su camino de vuelta) se arregla solo.
+  modelo y el respaldo de cada rol, si está activo, sus integraciones y los límites que el pack no define (el tope
+  de costo). Los límites del pack ganan: 30 pasos y **45 minutos por paso** (`step_minutes: 45`; con los 15 de
+  siempre, el Product Owner se cortaba leyendo una fuente grande). Un equipo scrum guardado mal (pasó en Aurora: al
+  guardarlo desde la app perdió su camino de vuelta) se arregla solo.
 - Las **fuentes del proyecto** (las conexiones remotas de Configuración → Integraciones: Notion, Jira, Drive…) se
   les dan a los tres roles, para que puedan leer de dónde sale el trabajo sin que nadie los tilde.
 - Si el proyecto no tiene equipo, queda como el por defecto. Con solo él, **Sesiones** sigue ofreciendo armar el
-  equipo que hace el trabajo, y el equipo del primer pack que se importa pasa a ser el por defecto
-  (`installPackTeamIfMissing`); scrum sigue instalado como uno más. Si se lo borra, vuelve.
+  equipo que hace el trabajo, y el primer equipo propio que se suma (importado, armado a mano o con IA) pasa a
+  ser el por defecto (`installTeam`, `installPackTeamIfMissing`); scrum sigue instalado como uno más. Si se lo
+  borra, vuelve.
+- **No se importa**: un archivo de equipo que se llama igual que uno de opensoma (un `scrum` viejo) se saltea con un
+  aviso (`corePackNames` en `engine/src/lib/pack.mjs`, `installPackDir`); si no, una copia vieja pisaría la de
+  opensoma.
 
 **Los roles.** Tres, en cadena: **product-owner** → **analista** → **scrum-master**. Hace dos cosas, según el pedido:
 
