@@ -66,6 +66,10 @@ the stage is enough.
 
 ## The cycle
 
+![How a session runs](diagrams/session.png)
+
+*(Editable: [`diagrams/session.drawio`](diagrams/session.drawio), opens with draw.io.)*
+
 ```
 newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task (in parallel up to limits.max_parallel):
                                                           dev ─▶ tester ─▶ reviewer ─▶ (changes_requested ↺ dev)

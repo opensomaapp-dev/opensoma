@@ -11,6 +11,12 @@ CLI para la persona ni versión web.
 
 ## Las piezas
 
+![Cómo está armado opensoma](diagramas/vision-general.png)
+
+*(Editable: [`diagramas/vision-general.drawio`](diagramas/vision-general.drawio), se abre con draw.io.)*
+
+El mismo recorrido, con los archivos de cada pieza:
+
 ```
                 ┌──────────────────────────── opensoma (Electron, desktop/) ──────────────────────┐
                 │  ventana · inicio · terminales (node-pty) · dictado · conexión al puente · pisos       │

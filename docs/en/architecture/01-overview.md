@@ -10,6 +10,12 @@ no CLI for the person and no web version.
 
 ## The pieces
 
+![How opensoma is built](diagrams/overview.png)
+
+*(Editable: [`diagrams/overview.drawio`](diagrams/overview.drawio), opens with draw.io.)*
+
+The same route, with the files of each piece:
+
 ```
                 ┌──────────────────────────── opensoma (Electron, desktop/) ──────────────────────┐
                 │  window · home · terminals (node-pty) · dictation · bridge connection · floors          │

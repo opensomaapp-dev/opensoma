@@ -5,6 +5,10 @@ they all see, **sprints** that come out of the dependencies by themselves, items
 a pull request of their own), a **sprint close** that joins what was delivered and opens **a single pull request**,
 and an automatic **retro** after each close.
 
+![One project on several PCs: backlog, sprints and retro](diagrams/several-pcs.png)
+
+*(Editable: [`diagrams/several-pcs.drawio`](diagrams/several-pcs.drawio), opens with draw.io.)*
+
 > **Status:** done in the engine, the panel and the phone (November 2026), with tests. **It still has to be tried
 > with several real PCs** (see [What is left to try](#what-is-left-to-try)).
 >
@@ -254,6 +258,10 @@ The **scrum** team (it ships with opensoma) leaves the backlog in `specs/scrum/b
 A person looks at it in Pisos and presses **Sumar al backlog** (Add to the backlog) or **Descartar**, as before.
 
 ## The `scrum` team ships with opensoma
+
+![The scrum team builds the backlog](diagrams/scrum-team.png)
+
+*(Editable: [`diagrams/scrum-team.drawio`](diagrams/scrum-team.drawio), opens with draw.io.)*
 
 The Scrum team is **part of opensoma**: its pack lives in the repository (`engine/pack/core/scrum/`) and is in every
 project without anyone importing it. It brings no project data and assumes no trade: it works for any area.

@@ -5,6 +5,10 @@ Cómo se ordena el trabajo de un proyecto que se hace entre **varias oficinas** 
 pull request propio), un **cierre de sprint** que junta lo entregado y abre **un solo pull request**, y una **retro**
 automática después de cada cierre.
 
+![Un proyecto en varias PCs: backlog, sprints y retro](diagramas/varias-pcs.png)
+
+*(Editable: [`diagramas/varias-pcs.drawio`](diagramas/varias-pcs.drawio), se abre con draw.io.)*
+
 > **Estado:** hecho en el motor, el panel y el celular (noviembre de 2026), con sus pruebas. **Falta probarlo con
 > varias PCs de verdad** (ver [Lo que falta probar](#lo-que-falta-probar)).
 >
@@ -250,6 +254,10 @@ El equipo **scrum** (viene con opensoma) deja el backlog en `specs/scrum/backlog
 Una persona lo mira en Pisos y aprieta **Sumar al backlog** o **Descartar**, como antes.
 
 ## El equipo `scrum` viene con opensoma
+
+![El equipo scrum arma el backlog](diagramas/equipo-scrum.png)
+
+*(Editable: [`diagramas/equipo-scrum.drawio`](diagramas/equipo-scrum.drawio), se abre con draw.io.)*
 
 El equipo Scrum es **parte de opensoma**: su pack vive en el repositorio (`engine/pack/core/scrum/`) y está en cada
 proyecto sin que nadie lo importe. No trae datos de ningún proyecto ni supone un rubro: sirve para cualquier área.

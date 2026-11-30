@@ -45,3 +45,19 @@ opensoma's, the phone's and the bridge's start with their folder (`panel/…`, `
 - **You are going to touch screens:** 07 and 13.
 - **You are going to touch something with keys or processes:** 11 before anything else.
 - **You are going to touch calls (Meet):** 19.
+
+## Diagrams
+
+The diagrams are in [`diagrams/`](diagrams/), made with [draw.io](https://www.drawio.com): each one has a `.drawio`
+(the editable file) and its `.png` (what the documents show and what goes into a presentation). The Spanish ones, with
+the same drawings and other names, are in `docs/es/arquitectura/diagramas/`.
+
+| Diagram | What it shows | It is in |
+|---------|---------------|----------|
+| `overview` | The pieces of opensoma and how they talk | [01](01-overview.md) |
+| `session` | A session end to end and what happens when something fails | [02](02-session-engine.md) |
+| `several-pcs` | Backlog, sprints, offices, closing the sprint and the retro | [20](20-backlog-sprints-retro.md) |
+| `scrum-team` | The scrum team building the backlog, with its returns | [20](20-backlog-sprints-retro.md) |
+
+To change one: open the `.drawio` with draw.io, edit it and export it again to PNG with the same name (File → Export
+as → PNG, zoom 200%, border 20). The change is made in both languages.

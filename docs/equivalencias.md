@@ -31,6 +31,10 @@ change the other.
 | [`arquitectura/20-backlog-sprints-retro.md`](es/arquitectura/20-backlog-sprints-retro.md) | [`architecture/20-backlog-sprints-retro.md`](en/architecture/20-backlog-sprints-retro.md) |
 | [`arquitectura/21-ayuda-entre-oficinas.md`](es/arquitectura/21-ayuda-entre-oficinas.md) | [`architecture/21-help-between-offices.md`](en/architecture/21-help-between-offices.md) |
 | [`arquitectura/README.md`](es/arquitectura/README.md) | [`architecture/README.md`](en/architecture/README.md) |
+| [`arquitectura/diagramas/vision-general.drawio`](es/arquitectura/diagramas/vision-general.drawio) (y su `.png`) | [`architecture/diagrams/overview.drawio`](en/architecture/diagrams/overview.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/sesion.drawio`](es/arquitectura/diagramas/sesion.drawio) (y su `.png`) | [`architecture/diagrams/session.drawio`](en/architecture/diagrams/session.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/varias-pcs.drawio`](es/arquitectura/diagramas/varias-pcs.drawio) (y su `.png`) | [`architecture/diagrams/several-pcs.drawio`](en/architecture/diagrams/several-pcs.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/equipo-scrum.drawio`](es/arquitectura/diagramas/equipo-scrum.drawio) (y su `.png`) | [`architecture/diagrams/scrum-team.drawio`](en/architecture/diagrams/scrum-team.drawio) (and its `.png`) |
 | [`arquitectura/oficina/MAPA-GRANDE.md`](es/arquitectura/oficina/MAPA-GRANDE.md) | [`architecture/office/BIG-MAP.md`](en/architecture/office/BIG-MAP.md) |
 | [`arquitectura/oficina/PEDIDOS-DE-ARTE.md`](es/arquitectura/oficina/PEDIDOS-DE-ARTE.md) | [`architecture/office/ART-REQUESTS.md`](en/architecture/office/ART-REQUESTS.md) |
 | [`arquitectura/oficina/FLUJOS.md`](es/arquitectura/oficina/FLUJOS.md) | [`architecture/office/FLOWS.md`](en/architecture/office/FLOWS.md) |

@@ -65,6 +65,10 @@ tareas»: alcanza con la etapa.
 
 ## El ciclo
 
+![Cómo corre una sesión](diagramas/sesion.png)
+
+*(Editable: [`diagramas/sesion.drawio`](diagramas/sesion.drawio), se abre con draw.io.)*
+
 ```
 newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  por tarea (en paralelo hasta limits.max_parallel):
                                                                   dev ─▶ tester ─▶ revisor ─▶ (changes_requested ↺ dev)
