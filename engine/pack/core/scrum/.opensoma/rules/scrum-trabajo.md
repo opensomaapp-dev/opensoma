@@ -88,7 +88,7 @@ Quien escribió o cambió `specs/scrum/backlog.json` comprueba, **leyendo el arc
 2. Las claves son únicas, sin espacios, y no cambiaron las que ya existían.
 3. Cada clave de `depende_de` existe, y no hay círculos.
 4. Armando los sprints desde las dependencias, hay exactamente un objetivo por sprint.
-5. Cada ítem tiene título, detalle y entrega.
+5. Cada ítem tiene título, detalle, entrega y oficio.
 6. `backlog.md` dice lo mismo que `backlog.json`: los mismos ítems, las mismas dependencias, los mismos objetivos.
 
 **Sin volcar los archivos una y otra vez.** Son largos, y cada vez que los abrís enteros se vuelven a pagar. Leelos

@@ -54,7 +54,7 @@ limits:
   max_parallel: 3
   max_steps: 150
   idle_minutes: 10
-  step_minutes: 30           # a step's cap (otherwise: 30 for tasks, 15 the rest); past it, another tool continues
+  step_minutes: 30           # a step's cap (otherwise: 30); past it, the same tool continues once and then another one
   ask_person: true
 
 mcp:

@@ -36,7 +36,7 @@ Skill `scrum-revision`: leé el pedido, la fuente (skill `scrum-fuente`) y **los
   - `PARA: analista` si es de cómo está escrito un ítem: alcance, criterios, datos de entrada, entrega, el archivo
     de un acuerdo;
   - `PARA: product-owner` si es de qué se hace: un ítem que falta o sobra, una dependencia, partir o juntar, el
-    orden, un objetivo de sprint, el formato del JSON.
+    orden, un objetivo de sprint, el oficio de un ítem, el formato del JSON.
   - Si hay de los dos, `PARA: product-owner`: después pasa de nuevo por el analista.
 
   La lista va **completa y numerada**: clave del ítem, severidad, qué está mal y qué tiene que quedar escrito.

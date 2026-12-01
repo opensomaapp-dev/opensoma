@@ -243,8 +243,8 @@ The **scrum** team (it ships with opensoma) leaves the backlog in `specs/scrum/b
   "resumen": "El alta de clientes, en tres sprints",
   "sprints": [{ "numero": 1, "objetivo": "Saber qué pide un alta" }, { "numero": 2, "objetivo": "El alta se puede cargar" }],
   "items": [
-    { "clave": "relevar", "titulo": "El proceso de alta está relevado", "detalle": "…", "entrega": "… en specs/altas/proceso.md", "depende_de": [] },
-    { "clave": "formulario", "titulo": "El alta se puede cargar", "detalle": "…", "entrega": "…", "depende_de": ["relevar"] }
+    { "clave": "relevar", "titulo": "El proceso de alta está relevado", "detalle": "…", "entrega": "… en specs/altas/proceso.md", "oficio": "relevamiento de procesos", "depende_de": [] },
+    { "clave": "formulario", "titulo": "El alta se puede cargar", "detalle": "…", "entrega": "…", "oficio": "formularios", "depende_de": ["relevar"] }
   ]
 }
 ```
@@ -256,6 +256,27 @@ The **scrum** team (it ships with opensoma) leaves the backlog in `specs/scrum/b
 - keeps reading `specs/programa/frentes.json` (the `programa` pack's); if both are there, the backlog wins.
 
 A person looks at it in Pisos and presses **Sumar al backlog** (Add to the backlog) or **Descartar**, as before.
+
+### Each item's craft: which team does it
+
+The Scrum team decides **what** gets done, but it does not know which teams each PC has. So that the person knows
+which team to run each item with, every item says which **craft** it needs (`"oficio": "interfaz web"`): the kind of
+work, in one to three words, **without naming a team**, only one per item and written the same way in every item
+that needs it (rule `scrum-core.md`, scrum team v1.7).
+
+- **The engine** reads it (`craft` in `readPlan`), stores it on the board item (`craft` in `board/shared.mjs`: every
+  PC sees it, and it is changed with the pencil) and, if a freshly written backlog lacks it in some item, returns it
+  to whoever wrote it (`backlogProblems`), as with a missing delivery. An old backlog, without crafts, can still be
+  added: the craft helps to choose, it does not stop anything.
+- **Pisos** shows "Oficio: …" on each item and, when it is opened, **which team can do it**: the ones installed on
+  this PC that match and the other PCs whose default team is of that craft.
+- **Sesiones**, when launching from the item, starts with that team already selected (it can be changed).
+
+The matching is done by `panel/src/lib/craft.ts`, without AI: it compares the words of the craft with the team's
+name, its description and its roles (`about` in `listTeams`), ignoring accents and plurals, with a few common
+equivalences between Spanish and English ("pruebas" / "testing", "interfaz" / "frontend"). If nothing matches it
+**suggests nothing** and says so: the person chooses. The scrum team never counts (it orders the work, it does not
+do it).
 
 ## The `scrum` team ships with opensoma
 
@@ -275,7 +296,7 @@ session; if there is nothing to change, it writes nothing (it compares a fingerp
 - The **team** is written from the pack whenever something changed (`coreTeamYaml`): instructions, flow, stages and
   permissions are always opensoma's. From the file that was there it keeps what belongs to each PC: each role's
   tool, model and fallback, whether it is enabled, its integrations and the limits the pack does not define (the
-  cost cap). The pack's limits win: 30 steps and **45 minutes per step** (`step_minutes: 45`; with the usual 15, the
+  cost cap). The pack's limits win: 30 steps and **45 minutes per step** (`step_minutes: 45`; with the 15 a planning step had then, the
   Product Owner was cut off while reading a large source). A scrum team saved wrongly (it happened in Aurora: saving
   it from the app lost its way back) fixes itself.
 - The **project's sources** (the remote connections under Settings → Integrations: Notion, Jira, Drive…) are given

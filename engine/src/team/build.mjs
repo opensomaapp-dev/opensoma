@@ -130,7 +130,9 @@ export function listTeams(projectRoot) {
     const text = readFileSync(path, "utf8");
     try {
       const t = parseTeamYaml(text);
-      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name) });
+      // `about`: de qué trabaja (sus roles y lo que hace cada uno), para sugerirlo según el oficio que pide un ítem
+      const about = t.roles.map((r) => `${r.id} ${r.description ?? ""}`).join(" ").replace(/\s+/g, " ").slice(0, 2000);
+      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), about, manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name) });
     } catch (err) {
       out.push({ name: fallbackName, isDefault, roles: 0, description: "", error: err.message });
     }

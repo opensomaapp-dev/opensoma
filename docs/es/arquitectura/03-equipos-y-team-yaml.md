@@ -54,7 +54,7 @@ limits:
   max_parallel: 3
   max_steps: 150
   idle_minutes: 10
-  step_minutes: 30           # tope de un paso (si no: 30 en tareas, 15 el resto); pasado, sigue otra herramienta
+  step_minutes: 30           # tope de un paso (si no: 30); pasado, sigue una vez la misma y después otra herramienta
   ask_person: true
 
 mcp:

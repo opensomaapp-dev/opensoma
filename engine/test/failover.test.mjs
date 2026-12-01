@@ -803,7 +803,7 @@ test("un paso que tarda demasiado sin terminar se corta y sigue en otra herramie
     const dev = used.filter((u) => u.startsWith("dev@"));
     assert.deepEqual(dev, ["dev@claude-code", "dev@cursor", "dev@cursor"], "la segunda tarea ya arranca con la otra herramienta");
     assert.equal(timeouts.dev, 30 * 60_000, "tareas: 30 min");
-    assert.equal(timeouts["tech-lead"], 15 * 60_000, "planificar: 15 min");
+    assert.equal(timeouts["tech-lead"], 30 * 60_000, "planificar: 30 min");
     const events = readFileSync(join(root, ".opensoma/runs/slow1/events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     const ev = events.find((e) => e.type === "tool_slow");
     assert.equal(ev.tool, "claude-code");

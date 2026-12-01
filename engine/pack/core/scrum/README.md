@@ -11,7 +11,7 @@ proyecto ni supone un rubro.
 
 | Rol | Al armar el backlog | En la retro de un sprint |
 |-----|---------------------|--------------------------|
-| product-owner | Lee la fuente completa, entiende el proyecto y arma el backlog: los ítems en orden de valor, sus dependencias y el objetivo de cada sprint | Dice si el objetivo se cumplió y qué cambia en el backlog |
+| product-owner | Lee la fuente completa, entiende el proyecto y arma el backlog: los ítems en orden de valor, sus dependencias, el oficio que pide cada uno y el objetivo de cada sprint | Dice si el objetivo se cumplió y qué cambia en el backlog |
 | analista | Deja cada ítem listo para empezar: alcance, criterios de aceptación comprobables, datos de entrada y entrega verificable | Busca la causa en cómo estaban escritos los ítems y los acuerdos |
 | scrum-master | Revisa que se pueda hacer: cobertura, ítems separables, dependencias que cierran, criterios comprobables y sprints parejos | Suma lo de la forma de trabajar (herramientas, skills, proceso) y cierra la propuesta |
 
@@ -61,6 +61,8 @@ Reglas: `scrum-core.md` (las palabras, el ítem listo, las dependencias, el form
 
 ## Versiones
 
+- **1.7** — Cada ítem dice qué **oficio** pide (el tipo de trabajo, en pocas palabras, sin nombrar un equipo): con
+  eso quien aprueba ve en Pisos qué equipo lo puede hacer.
 - **1.0** — Pasa a venir con opensoma. Lee la fuente completa (skill `scrum-fuente`), busca las dependencias reales
   (skill `scrum-dependencias`), cada criterio se comprueba con lo que el ítem tiene, y el equipo se arregla solo
   (regla `scrum-trabajo.md`): el analista y el Scrum Master devuelven a quien le toca.

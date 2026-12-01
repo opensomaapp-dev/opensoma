@@ -239,8 +239,8 @@ El equipo **scrum** (viene con opensoma) deja el backlog en `specs/scrum/backlog
   "resumen": "El alta de clientes, en tres sprints",
   "sprints": [{ "numero": 1, "objetivo": "Saber qué pide un alta" }, { "numero": 2, "objetivo": "El alta se puede cargar" }],
   "items": [
-    { "clave": "relevar", "titulo": "El proceso de alta está relevado", "detalle": "…", "entrega": "… en specs/altas/proceso.md", "depende_de": [] },
-    { "clave": "formulario", "titulo": "El alta se puede cargar", "detalle": "…", "entrega": "…", "depende_de": ["relevar"] }
+    { "clave": "relevar", "titulo": "El proceso de alta está relevado", "detalle": "…", "entrega": "… en specs/altas/proceso.md", "oficio": "relevamiento de procesos", "depende_de": [] },
+    { "clave": "formulario", "titulo": "El alta se puede cargar", "detalle": "…", "entrega": "…", "oficio": "formularios", "depende_de": ["relevar"] }
   ]
 }
 ```
@@ -252,6 +252,26 @@ El equipo **scrum** (viene con opensoma) deja el backlog en `specs/scrum/backlog
 - sigue leyendo `specs/programa/frentes.json` (el del pack `programa`); si están los dos, gana el backlog.
 
 Una persona lo mira en Pisos y aprieta **Sumar al backlog** o **Descartar**, como antes.
+
+### El oficio de cada ítem: qué equipo lo hace
+
+El equipo Scrum decide **qué** se hace, pero no sabe qué equipos tiene cada PC. Para que la persona sepa con qué
+equipo correr cada ítem, cada ítem dice qué **oficio** pide (`"oficio": "interfaz web"`): el tipo de trabajo, en una
+a tres palabras, **sin nombrar un equipo**, uno solo por ítem y escrito igual en todos los que lo piden (regla
+`scrum-core.md`, equipo scrum v1.7).
+
+- **El motor** lo lee (`craft` en `readPlan`), lo guarda en el ítem del tablero (`craft` en `board/shared.mjs`: lo
+  ven todas las PCs, y se cambia con el lápiz) y, si a un backlog recién escrito le falta en algún ítem, se lo
+  devuelve a quien lo escribió (`backlogProblems`), como con una entrega que falta. Un backlog viejo, sin oficios, se
+  suma igual: el oficio ayuda a elegir, no frena.
+- **Pisos** muestra «Oficio: …» en cada ítem y, al abrirlo, **qué equipo lo puede hacer**: los instalados en esta PC
+  que coinciden y las otras PCs cuyo equipo por defecto es de ese oficio.
+- **Sesiones**, al lanzar desde el ítem, arranca con ese equipo ya elegido (se puede cambiar).
+
+La coincidencia la hace `panel/src/lib/craft.ts`, sin IA: compara las palabras del oficio con el nombre del equipo,
+su descripción y sus roles (`about` en `listTeams`), sin acentos ni plurales, con unas pocas equivalencias de uso
+común entre castellano e inglés («pruebas» / «testing», «interfaz» / «frontend»). Si nada coincide **no sugiere
+nada** y lo dice: elige la persona. El equipo scrum nunca cuenta (ordena el trabajo, no lo hace).
 
 ## El equipo `scrum` viene con opensoma
 
@@ -270,8 +290,8 @@ cambiar, no escribe nada (compara una huella del contenido del pack con `.openso
 - El **equipo** se escribe desde el pack cada vez que algo cambió (`coreTeamYaml`): instrucciones, recorrido, etapas
   y permisos son siempre los de opensoma. Del archivo que había se conserva lo que es de cada PC: la herramienta, el
   modelo y el respaldo de cada rol, si está activo, sus integraciones y los límites que el pack no define (el tope
-  de costo). Los límites del pack ganan: 30 pasos y **45 minutos por paso** (`step_minutes: 45`; con los 15 de
-  siempre, el Product Owner se cortaba leyendo una fuente grande). Un equipo scrum guardado mal (pasó en Aurora: al
+  de costo). Los límites del pack ganan: 30 pasos y **45 minutos por paso** (`step_minutes: 45`; con los 15 que
+  tenía entonces un paso de planificación, el Product Owner se cortaba leyendo una fuente grande). Un equipo scrum guardado mal (pasó en Aurora: al
   guardarlo desde la app perdió su camino de vuelta) se arregla solo.
 - Las **fuentes del proyecto** (las conexiones remotas de Configuración → Integraciones: Notion, Jira, Drive…) se
   les dan a los tres roles, para que puedan leer de dónde sale el trabajo sin que nadie los tilde.

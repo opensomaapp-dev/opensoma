@@ -198,6 +198,14 @@ N ítems" (The team proposes N items), grouped by sprint: look at them and press
 backlog; they all enter together and the other PCs see them) or **Descartar** (Discard). Then assign each to a PC if
 you want, and each PC launches its session from its own.
 
+**Which team does each item.** Each item says which **craft** it needs ("Oficio: interfaz web", "Oficio:
+pruebas"): the kind of work. The Scrum team writes it by itself; on an item you create, you set it in **Qué oficio
+pide** (What craft it needs; optional). Open the item and you will see **which team can do it**: the ones on this
+PC that are of that craft and the other PCs that have such a team. When you press **Lanzar sesión**, that team is
+already selected (you can change it). If no team seems to be of that craft, it tells you and you choose, or you add
+one in **Equipos**. Backlogs built before this version carry no craft: set it with the pencil, or choose the team by
+hand.
+
 **Launch a session from an item.** On the item, press **Lanzar sesión** (Launch session): Sesiones opens with the item
 already chosen. If you don't write an order, the order is the item. The session starts on its own from what is
 already done: from the last sprint's branch if you have not merged its pull request yet (if you did, from the main

@@ -192,9 +192,11 @@ Antes de bloquear una tarea o la entrega, el motor intenta lo que haría un equi
 - **Git sin límites tontos**: `git()` lee salidas de hasta 512 MB (antes, un `status` con miles de archivos
   reventaba con `ENOBUFS`), y `ensureRunExcludes` anota en `.git/info/exclude` los compilados y las cachés de
   dependencias (`.m2-local`, `node_modules`, `target`…) para que nunca entren en los commits de una sesión.
-- **Herramientas lentas**: un paso tiene tope de tiempo (`limits.step_minutes`; si no, 30 min para los que trabajan
-  las tareas y 15 para planificar, cerrar y entregar) y se considera colgado tras `limits.idle_minutes` (10) sin
-  ninguna salida. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
+- **Herramientas lentas**: un paso tiene tope de tiempo (`limits.step_minutes`; si no, 30 min) y se considera
+  colgado tras `limits.idle_minutes` (10) sin ninguna salida. Una herramienta que llega al tope **mientras
+  trabajaba** (no colgada) sigue **una vez en su misma conversación**, con otro tope entero y solo el pedido de
+  seguir donde quedó (no vuelve a leer nada); si la herramienta no retoma conversaciones, o vuelve a llegar al tope,
+  vale lo que sigue. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
   con la lenta, y esa herramienta queda al final de la cadena del rol el resto de la sesión (`state.slowTools`).
   Eventos `tool_slow` y `tool_idle`. `OPENSOMA_STEP_MS` y `OPENSOMA_IDLE_MS` pisan esos topes (en milisegundos).
 - **Guardián de consolas** (Windows, [`console-guard.mjs`](../../../engine/src/run/console-guard.mjs)): si un paso empieza a

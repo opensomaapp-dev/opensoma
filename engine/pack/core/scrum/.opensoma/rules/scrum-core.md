@@ -21,13 +21,16 @@ después los equipos de cada oficina, ítem por ítem.
 - **Acuerdo**: lo que un ítem le deja escrito a otro para que pueda trabajar (un formato, una plantilla, un listado
   de datos, una interfaz, un criterio). Siempre es **un archivo del proyecto**, con su ruta.
 - **Oficina**: un equipo con su propia computadora. A cuál le toca cada ítem lo decide quien aprueba, no este equipo.
+- **Oficio**: el **tipo de trabajo** que pide un ítem, en una a tres palabras comunes («interfaz web», «pruebas»,
+  «redacción», «análisis de datos», «diseño»). Con eso quien aprueba sabe qué equipo lo puede hacer. No es el nombre
+  de un equipo, de una persona ni de una herramienta: este equipo no sabe qué equipos hay.
 - **Fuente**: de dónde sale el pedido (un documento, una página, un tablero, un archivo, el texto de la orden).
 
 ## Quién decide qué
 
 | Rol | Decide | No decide |
 |-----|--------|-----------|
-| Product Owner | Qué se hace, para quién, por qué y en qué orden. Las dependencias. El objetivo de cada sprint. | Cómo se hace. A qué oficina le toca. |
+| Product Owner | Qué se hace, para quién, por qué y en qué orden. Las dependencias. El objetivo de cada sprint. El oficio que pide cada ítem. | Cómo se hace. A qué oficina o a qué equipo le toca. |
 | Analista | Que cada ítem se entienda solo y se pueda dar por terminado mirándolo. | Prioridades. Alcance nuevo. Dependencias. |
 | Scrum Master | Si el backlog se puede hacer así: ítems separables, dependencias que cierran, sprints parejos. | Qué vale la pena hacer. |
 
@@ -56,6 +59,10 @@ Un ítem está listo cuando una oficina que **no estuvo en esta conversación** 
    de su archivo**.
 7. **Dependencias**: todas las reales y solo las reales (regla de abajo).
 8. **Tamaño**: una oficina lo termina en una sesión de trabajo. Si no, se parte.
+9. **Oficio**: qué tipo de trabajo es, en una a tres palabras. **Uno solo por ítem**: si un ítem pide dos oficios que
+   harían dos equipos distintos, casi siempre son dos ítems (salvo que se toquen todo el tiempo: ahí va el oficio de
+   quien lo hace de punta a punta). El mismo oficio se escribe **siempre igual** en todo el backlog, y salen pocos:
+   lo normal es entre dos y seis distintos.
 
 ## Dependencias
 
@@ -85,6 +92,7 @@ definición, una pieza, una decisión, un acceso, un entorno— y **quién lo de
       "titulo": "El proceso de alta de clientes está relevado",
       "detalle": "Para quién y para qué.\n\nIncluye: …\nNo incluye: …\n\nCriterios de aceptación:\n- …\n- …\n\nDatos de entrada: …\nFuente: <enlace, página o archivo>",
       "entrega": "El proceso paso a paso y los datos que pide, en specs/altas/proceso.md",
+      "oficio": "relevamiento de procesos",
       "depende_de": []
     },
     {
@@ -92,6 +100,7 @@ definición, una pieza, una decisión, un acceso, un entorno— y **quién lo de
       "titulo": "El alta de clientes se puede cargar",
       "detalle": "…",
       "entrega": "…",
+      "oficio": "formularios",
       "depende_de": ["relevar-altas"]
     }
   ]
@@ -104,6 +113,8 @@ definición, una pieza, una decisión, un acceso, un entorno— y **quién lo de
 - `sprints`: un objetivo por sprint, en orden. Tiene que haber **exactamente** uno por cada sprint que sale de las
   dependencias: si la cadena más larga de dependencias tiene tres ítems, hay tres sprints.
 - `entrega`: verificable, con la ruta de cada archivo que deja.
+- `oficio`: el tipo de trabajo, en una a tres palabras, en minúsculas. Va en **todos** los ítems, y el mismo oficio
+  se escribe igual en todos los que lo piden. Nunca el nombre de un equipo.
 - Es JSON válido: comillas dobles, sin comentarios ni comas de más. Entre 2 y 40 ítems.
 
 `specs/scrum/backlog.md` dice **lo mismo**, para leer: el resumen, las decisiones y los supuestos, una tabla por
@@ -125,7 +136,7 @@ nuevo y se dice en el resumen qué cambió. No se reescribe de cero.
 
 - Hacer el trabajo de un ítem, modificar el resultado del proyecto o crear tareas de sesión.
 - Inventar ítems que el pedido no pide, o datos del proyecto que nadie dio.
-- Asignar un ítem a una oficina o a una persona.
+- Asignar un ítem a una oficina, a un equipo o a una persona (el oficio dice qué tipo de trabajo es, no quién lo hace).
 - Numerar los sprints a mano contra las dependencias.
 - Secretos, claves o datos personales en los archivos.
 
@@ -134,8 +145,9 @@ nuevo y se dice en el resumen qué cambió. No se reescribe de cero.
 - **CRITICAL**: el JSON no respeta el formato, o hay un círculo de dependencias.
 - **HIGH**: una parte del pedido sin ítem · un ítem que el pedido no pide · dos ítems que hacen lo mismo · una
   dependencia que falta (el ítem usa algo que entrega otro y no lo dice) · una dependencia sin acuerdo con archivo ·
-  un criterio que no se puede comprobar con lo que el ítem tiene · un ítem sin criterios o sin entrega · un sprint
-  sin objetivo · los dos archivos dicen cosas distintas.
+  un criterio que no se puede comprobar con lo que el ítem tiene · un ítem sin criterios, sin entrega o sin oficio ·
+  un sprint sin objetivo · los dos archivos dicen cosas distintas.
 - **MEDIUM**: un criterio que no se contesta sí o no · un ítem demasiado grande · una dependencia que sobra · un
-  sprint con un solo ítem cuando otros podían ir en paralelo.
+  sprint con un solo ítem cuando otros podían ir en paralelo · el mismo oficio escrito de dos formas, o un oficio
+  que nombra un equipo o una herramienta.
 - **LOW**: redacción.

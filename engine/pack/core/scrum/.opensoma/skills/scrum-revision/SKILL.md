@@ -16,7 +16,8 @@ los archivos, no lo que dicen las respuestas de tus compañeros.
 Revisá **todo**, en este orden, y anotá cada hallazgo con su severidad (regla `scrum-core.md`):
 
 1. **Formato.** `backlog.json` es JSON válido y respeta la regla: claves únicas y sin espacios, `depende_de` con
-   claves que existen, sin círculos, cada ítem con título, detalle y entrega.
+   claves que existen, sin círculos, cada ítem con título, detalle, entrega y oficio (el tipo de trabajo, en
+   pocas palabras, escrito igual en todos los ítems que lo piden, sin nombrar un equipo).
 2. **Cobertura.** Cada parte de la fuente tiene su ítem. Ningún ítem pide algo que la fuente no pide. Lo que ya
    existía no se pide de nuevo. Si la fuente trae sus partes, hay un ítem por cada una, con su nombre.
 3. **Independencia.** Ningún ítem necesita a otro «a mitad de camino». Dos ítems no producen lo mismo.
@@ -49,7 +50,7 @@ Revisá **todo**, en este orden, y anotá cada hallazgo con su severidad (regla 
   - `PARA: analista`: cómo está escrito un ítem (alcance, criterios, datos de entrada, entrega, el archivo de un
     acuerdo).
   - `PARA: product-owner`: qué se hace (un ítem que falta o sobra, una dependencia, partir o juntar, un objetivo, el
-    formato). Si hay de los dos tipos, va al Product Owner: después vuelve a pasar por el analista.
+    oficio de un ítem, el formato). Si hay de los dos tipos, va al Product Owner: después vuelve a pasar por el analista.
 
 ## Reglas de la revisión
 

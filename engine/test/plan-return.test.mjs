@@ -159,7 +159,7 @@ test("un backlog que no cierra (dependencia que no existe) vuelve a quien lo esc
     writeFileSync(join(root, "team.yaml"), TEAM.replace("  - scrum-master -> product-owner: { when: changes_requested }\n", "  - scrum-master -> product-owner: { when: changes_requested }\n  - scrum-master -> analista: { when: changes_requested }\n"));
     const order = [];
     const prompts = {};
-    const backlog = (deps) => JSON.stringify({ resumen: "x", sprints: [{ numero: 1, objetivo: "uno" }], items: [{ clave: "a", titulo: "El alta queda hecha", detalle: "d", entrega: "specs/a.md", depende_de: deps }] });
+    const backlog = (deps) => JSON.stringify({ resumen: "x", sprints: [{ numero: 1, objetivo: "uno" }], items: [{ clave: "a", titulo: "El alta queda hecha", detalle: "d", entrega: "specs/a.md", oficio: "relevamiento", depende_de: deps }] });
     let po = 0;
     let sm = 0;
     const runStep = async (step) => {
@@ -266,3 +266,51 @@ test("si la herramienta no puede retomar su conversación, se le pide lo mismo d
     cleanup();
   }
 });
+
+test("una herramienta cortada por tiempo mientras trabajaba sigue en su misma conversación, una vez, antes de pasar a otra que empieza de cero", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const po = [];
+    const runStep = async (step) => {
+      if (step.roleId !== "product-owner") return reply("RESULTADO: ok");
+      po.push([step.tool, step.resumeSession ?? null, /Seguí donde quedaste/.test(step.prompt), /# Sesión/.test(step.prompt)]);
+      // Como Claude Code en Aurora: iba por el tercer documento de seis cuando llegó el tope
+      if (po.length === 1) return { ok: false, text: "", costUsd: 0, durationMs: 1, timedOut: true, idle: false, sessionId: "conv-7", error: "no terminó en 30 min (seguía trabajando): se cortó por tiempo" };
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x", codex: "y" }) });
+    const state = await engine.start("Armar el backlog", { id: "p8" });
+    assert.equal(state.status, "done", state.reason);
+    // Sigue la misma, en su conversación, solo con el pedido de seguir (no el encargo entero)
+    assert.deepEqual(po, [
+      ["claude-code", null, false, true],
+      ["claude-code", "conv-7", true, false],
+    ]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("si después de seguir vuelve a llegar al tope, ahí sí el paso pasa a otra herramienta", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const po = [];
+    const runStep = async (step) => {
+      if (step.roleId !== "product-owner") return reply("RESULTADO: ok");
+      po.push([step.tool, step.resumeSession ?? null]);
+      if (step.tool === "claude-code") return { ok: false, text: "", costUsd: 0, durationMs: 1, timedOut: true, idle: false, sessionId: "conv-8", error: "no terminó" };
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x", codex: "y" }) });
+    const state = await engine.start("Armar el backlog", { id: "p9" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(po, [
+      ["claude-code", null],
+      ["claude-code", "conv-8"],
+      ["codex", null],
+    ]);
+  } finally {
+    cleanup();
+  }
+});
+

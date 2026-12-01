@@ -16,6 +16,10 @@
  * tablero con los ítems. En qué sprint cae cada ítem **no se elige**: sale de las dependencias (`sprint`: 1 lo que no
  * espera a nada, 2 lo que espera a algo del 1…). Si hay propuesta en los dos archivos, gana la del backlog.
  *
+ * **El oficio.** Cada ítem del backlog dice qué **oficio** pide (`oficio`: «interfaz web», «pruebas», «redacción»…):
+ * el tipo de trabajo, en pocas palabras, sin nombrar ningún equipo (el equipo Scrum no sabe qué equipos tiene cada
+ * PC). Con eso Pisos le muestra a la persona qué equipo instalado lo puede hacer (`panel/src/lib/craft.ts`).
+ *
  * El archivo lo escribe un agente: no se confía en su forma. Se lee tolerante (acepta los nombres en castellano o en
  * inglés) y lo que no cierra se informa como problema en vez de romper.
  */
@@ -40,7 +44,7 @@ const pick = (o, ...names) => names.map((n) => o?.[n]).find((v) => v !== undefin
 
 /**
  * Lee la propuesta que haya en el proyecto.
- * @returns {{ summary: string|null, fronts: { key: string, title: string, description: string|null, deliverables: string|null, dependsOn: string[], assignedTo: string|null, sprint: number }[], goals: string[], file: string, problems: string[] }|null}
+ * @returns {{ summary: string|null, fronts: { key: string, title: string, description: string|null, deliverables: string|null, craft: string|null, dependsOn: string[], assignedTo: string|null, sprint: number }[], goals: string[], file: string, problems: string[] }|null}
  *   null: no hay propuesta. `sprint`: en cuál cae cada ítem, contando desde 1 (sale de las dependencias) ·
  *   `goals`: el objetivo de cada sprint, en orden · `file`: de qué archivo salió ·
  *   `problems`: lo que impide sumarla (se le muestra a la persona)
@@ -59,8 +63,8 @@ export function readPlan(projectRoot) {
 
 /**
  * Lo que no cierra en el backlog que una sesión acaba de escribir (`specs/scrum/backlog.json`), para devolvérselo a
- * quien lo escribió antes de que siga: JSON inválido, claves repetidas, dependencias que no existen o en círculo, y
- * sprints sin objetivo. Vacío si no hay archivo, si es de antes de `since` o si está bien.
+ * quien lo escribió antes de que siga: JSON inválido, claves repetidas, dependencias que no existen o en círculo,
+ * sprints sin objetivo e ítems sin entrega o sin oficio. Vacío si no hay archivo, si es de antes de `since` o si está bien.
  * @param {string} dir  la carpeta de trabajo de la sesión
  * @param {string|number|null} [since]  desde cuándo cuenta (el inicio de la sesión)
  * @returns {string[]}
@@ -81,6 +85,9 @@ export function backlogProblems(dir, since = null) {
       problems.push(`De las dependencias salen ${sprints} sprint(s) y hay ${plan.goals.length} objetivo(s): tiene que haber uno por sprint`);
     }
     for (const f of plan.fronts) if (!f.deliverables) problems.push(`El ítem «${f.key}» no dice qué entrega`);
+    // En un solo renglón: si faltan todos, que no sean treinta problemas
+    const noCraft = plan.fronts.filter((f) => !f.craft).map((f) => `«${f.key}»`);
+    if (noCraft.length) problems.push(`${noCraft.length === 1 ? "Un ítem no dice" : `${noCraft.length} ítems no dicen`} qué oficio pide (el campo "oficio": el tipo de trabajo, en pocas palabras, sin nombrar un equipo): ${noCraft.join(", ")}`);
   }
   return problems;
 }
@@ -123,6 +130,7 @@ function parsePlan(raw0) {
       title,
       description: text(pick(f, "detalle", "descripcion", "descripción", "description"), 8000),
       deliverables: text(pick(f, "entrega", "entregables", "deliverables"), 2000),
+      craft: text(pick(f, "oficio", "craft", "trade"), 60),
       dependsOn: [...new Set((Array.isArray(deps) ? deps : []).map((d) => String(d).trim()).filter(Boolean))].filter((d) => d !== key),
       assignedTo: text(pick(f, "pc", "oficina", "assignedTo"), 80),
     });

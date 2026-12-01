@@ -196,8 +196,11 @@ Before blocking a task or the delivery, the engine tries what an experienced tea
 - **Git without silly limits**: `git()` reads outputs up to 512 MB (before, a `status` with thousands of files blew up
   with `ENOBUFS`), and `ensureRunExcludes` writes in `.git/info/exclude` the build outputs and the dependency caches
   (`.m2-local`, `node_modules`, `target`…) so they never get into a session's commits.
-- **Slow tools**: a step has a time cap (`limits.step_minutes`; otherwise, 30 min for the ones that work the tasks and
-  15 to plan, close and deliver) and is considered hung after `limits.idle_minutes` (10) without any output. In both
+- **Slow tools**: a step has a time cap (`limits.step_minutes`; otherwise, 30 min) and is considered hung after
+  `limits.idle_minutes` (10) without any output. A tool that reaches the cap **while it was working** (not hung)
+  continues **once in its same conversation**, with a whole new cap and only the request to go on where it stopped
+  (it reads nothing again); if the tool cannot resume conversations, or reaches the cap again, what follows
+  applies. In both
   cases the step continues **right away** with the role's next tool, without retrying the slow one, and that tool stays
   at the end of the role's chain for the rest of the session (`state.slowTools`). Events `tool_slow` and `tool_idle`.
   `OPENSOMA_STEP_MS` and `OPENSOMA_IDLE_MS` override those caps (in milliseconds).

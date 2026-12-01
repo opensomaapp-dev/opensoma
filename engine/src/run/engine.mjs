@@ -7,7 +7,7 @@ import { loadRunTeam, loadTeam, runRoleOverrides, untrackSomaFiles } from "../te
 import { agentName } from "../team/render.mjs";
 import { assertCleanProject, chooseKind, createWorkspace } from "./workspace/index.mjs";
 import { listSpecs, setSpecStatus } from "../specs/store.mjs";
-import { runStep as defaultRunStep, usableTools } from "./runners.mjs";
+import { canResume, runStep as defaultRunStep, usableTools } from "./runners.mjs";
 import { tokensOfLog } from "./observability.mjs";
 import { LOGIN_HINT, clearAuthFailure, detectAuthFailure, detectConfigFailure, detectUsageLimit, exhaustedTools, limitKey, markAuthFailure, markExhausted } from "./limits.mjs";
 import { FAILOVER_ORDER, TOOLS, isLocalModel, toolChain } from "../team/spec.mjs";
@@ -78,10 +78,12 @@ import {
 
 /**
  * Tope de un paso (minutos) si el team.yaml no dice otro (limits.step_minutes): los que trabajan las tareas pueden
- * compilar y probar; planificar, cerrar y entregar no deberían tardar tanto. Pasado el tope, el paso sigue en otra
- * herramienta del rol (no se reintenta con la que se demoró).
+ * compilar y probar, y planificar también puede ser largo (un arquitecto que escribe la especificación y sus
+ * decisiones: en Aurora, Claude Code iba por el tercer documento de seis cuando lo cortaron los 15 minutos de antes).
+ * Pasado el tope, la herramienta que venía trabajando sigue una vez en su misma conversación (ver `step`); recién
+ * después el paso pasa a otra herramienta del rol.
  */
-const STEP_MINUTES = { task: 30, other: 15 };
+const STEP_MINUTES = { task: 30, other: 30 };
 const MAX_QUESTIONS_PER_STEP = 3;
 // Cuántas veces decide quien coordina por el mismo trabado (agente y tarea) antes de pasárselo a la persona
 const MAX_TRIAGES = 3;
@@ -1009,6 +1011,8 @@ export function createEngine(projectRootIn, deps = {}) {
     // …y la conversación de la herramienta que cortó: si la puede retomar, sigue ahí (con todo lo que ya leyó) en vez
     // de empezar de cero. En Aurora, Codex volvió a leer las 32 páginas de la fuente: casi un millón de tokens.
     let nudgeSession = null;
+    // A las que se cortó por tiempo y se les pidió seguir en su conversación (una vez cada una)
+    const continued = new Set();
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -1133,7 +1137,8 @@ export function createEngine(projectRootIn, deps = {}) {
           "iniciar sesión en un servicio). Que te quede trabajo por hacer no es un bloqueo: si faltaba leer, leelo ahora " +
           "(de a partes, si es mucho); si faltaba escribir, escribilo. Hacé el trabajo **entero** en este paso y terminá con " +
           "el resultado que corresponda. Solo si de verdad hace falta algo que ningún agente puede hacer, decí exactamente qué.";
-        nudgeSession = res.sessionId ?? null;
+        // (una herramienta que no retoma por id recibe el encargo entero, con el pedido de seguir)
+        nudgeSession = canResume(tool) ? (res.sessionId ?? null) : null;
         emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) cortó con «bloqueado» sin terminar: se le pide que siga` });
         log(`↺ ${tool} se dio por bloqueado → se le pide que siga`);
         continue;
@@ -1150,6 +1155,23 @@ export function createEngine(projectRootIn, deps = {}) {
           continue;
         }
         return res;
+      }
+      // **Se cortó por tiempo mientras trabajaba** (no estaba colgada): antes de pasar a otra herramienta, que empieza
+      // de cero y vuelve a leer todo, sigue ella una vez en su misma conversación, con otro tope entero. Pasó en Aurora:
+      // al arquitecto (Claude Code) le faltaba un minuto y medio para terminar seis documentos; el paso pasó a Codex,
+      // que volvió a leer las skills, los requerimientos y la fuente. Solo si la herramienta retoma por id.
+      if (res.timedOut && !res.idle && !res.consoleStorm && res.sessionId && canResume(tool) && !continued.has(tool)) {
+        continued.add(tool);
+        const minutes = Math.round(stepTimeoutMs(team, role) / 60000);
+        nudge =
+          "## Seguí donde quedaste\n\n" +
+          `El paso se cortó porque llegó a su tope de ${minutes} minutos mientras trabajabas. No se perdió nada: lo que ya ` +
+          "escribiste está en la carpeta. No vuelvas a leer lo que ya leíste ni a escribir lo que ya quedó bien: mirá qué " +
+          "falta, terminalo y cerrá el paso con el resultado que corresponda.";
+        nudgeSession = res.sessionId;
+        emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) llegó al tope de ${minutes} min mientras trabajaba: sigue en su misma conversación` });
+        log(`↺ ${tool} llegó al tope de ${minutes} min trabajando → sigue en su conversación`);
+        continue;
       }
       if (res.idle || res.timedOut) {
         // Para los pasos que siguen de este rol, esa herramienta va al final de su cadena

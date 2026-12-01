@@ -27,16 +27,19 @@ Con la fuente leída (skill `scrum-fuente`) y el proyecto entendido (skill `scru
    esencial de sus reglas y criterios (con los números y valores de la fuente) y la línea «Fuente:» con su enlace o
    ruta. El analista lo va a terminar de afinar, pero no le dejes un título y un enlace: tiene que poder trabajar
    aunque no vuelva a la fuente.
-6. **Un objetivo por sprint.** Una frase: qué se puede mostrar o usar cuando ese sprint cierra.
-7. **Escribí la propuesta**, dos archivos con el mismo contenido:
+6. **El oficio de cada ítem** (regla `scrum-core.md`). Primero armá la lista corta de oficios del proyecto (los
+   tipos de trabajo que aparecen, con palabras comunes: lo normal es entre dos y seis) y después ponele a cada ítem
+   **uno** de esa lista, escrito igual. No nombres equipos ni herramientas: no sabés qué equipos tiene cada oficina.
+7. **Un objetivo por sprint.** Una frase: qué se puede mostrar o usar cuando ese sprint cierra.
+8. **Escribí la propuesta**, dos archivos con el mismo contenido:
    - `specs/scrum/backlog.json`, con el formato exacto de la regla `scrum-core.md`;
    - `specs/scrum/backlog.md`, para leer:
      - el **resumen**;
      - **Decisiones** (lo que respondió la persona, con la fecha) y **Supuestos**;
-     - una **tabla por sprint**: objetivo, ítems, qué entrega cada uno y de qué depende;
+     - una **tabla por sprint**: objetivo, ítems, el oficio de cada uno, qué entrega y de qué depende;
      - un **diagrama Mermaid** de dependencias;
      - **el detalle de cada ítem**.
-8. **Pasá tu comprobación** (regla `scrum-trabajo.md`) leyendo el archivo que quedó.
+9. **Pasá tu comprobación** (regla `scrum-trabajo.md`) leyendo el archivo que quedó.
 
 ## Si ya había un backlog
 
@@ -51,4 +54,5 @@ va, y decí en el resumen qué cambió y por qué.
 - [ ] Hice la lista de qué usa cada ítem: no falta ni sobra ninguna dependencia, y cada una tiene su acuerdo con archivo
 - [ ] En el sprint 1 hay al menos dos ítems que arrancan en paralelo (si no, dije por qué)
 - [ ] Hay exactamente un objetivo por cada sprint que sale de las dependencias
+- [ ] Cada ítem tiene su oficio: uno solo, de una lista corta, escrito igual en todos, sin nombrar equipos
 - [ ] `backlog.json` es JSON válido con el formato de la regla, y `backlog.md` dice lo mismo

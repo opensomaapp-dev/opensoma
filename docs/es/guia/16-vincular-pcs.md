@@ -189,6 +189,13 @@ Master** revisa que se pueda hacer. Cuando termina, en **Pisos → El backlog de
 N ítems», agrupados por sprint: miralos y apretá **Sumar al backlog** (entran todos juntos y los ven las otras PCs) o
 **Descartar**. Después asignás cada uno a una PC si querés, y cada PC lanza su sesión desde el suyo.
 
+**Con qué equipo se hace cada ítem.** Cada ítem dice qué **oficio** pide («Oficio: interfaz web», «Oficio:
+pruebas»): el tipo de trabajo. El equipo Scrum lo escribe solo; en un ítem que creás vos lo ponés en **Qué oficio
+pide** (es opcional). Abrí el ítem y vas a ver **qué equipo lo puede hacer**: los de esta PC que son de ese oficio
+y las otras PCs que tienen un equipo así. Al apretar **Lanzar sesión**, ese equipo ya viene elegido (lo podés
+cambiar). Si ningún equipo parece de ese oficio, te lo dice y elegís vos, o sumás uno en **Equipos**. Los backlogs
+armados antes de esta versión no traen el oficio: se lo ponés con el lápiz, o elegís el equipo a mano.
+
 **Lanzar una sesión desde un ítem.** En el ítem, apretá **Lanzar sesión**: se abre Sesiones con el ítem ya elegido.
 Si no escribís una orden, la orden es el ítem. La sesión arranca sola de lo que ya está hecho: de la rama del último
 sprint si todavía no mergeaste su pull request (si ya lo mergeaste, de la rama principal), más lo que entregaron los

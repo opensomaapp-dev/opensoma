@@ -479,6 +479,8 @@ function parse(raw) {
       dependsOn: cleanDeps(t.dependsOn, String(t.id)),
       assignedTo: text(t.assignedTo, 80),
       deliverables: text(t.deliverables, 2000),
+      // Qué oficio pide (el tipo de trabajo, en palabras): con eso Pisos sugiere qué equipo lo puede hacer
+      craft: text(t.craft, 60),
       status: STATUSES.includes(t.status) ? t.status : "todo",
       createdAt: text(t.createdAt, 40),
       createdBy: person(t.createdBy),
@@ -697,6 +699,7 @@ const newTask = (id, f, by) => ({
   dependsOn: [],
   assignedTo: text(f.assignedTo, 80),
   deliverables: text(f.deliverables, 2000),
+  craft: text(f.craft, 60),
   status: "todo",
   createdAt: now(),
   createdBy: person(by),
@@ -824,12 +827,12 @@ export function remainingBudget(board, id, floor) {
  * cola de lo hecho sin conexión.
  */
 const OPS = {
-  create(doc, { title, description = null, dependsOn = [], assignedTo = null, deliverables = null, budgetUsd = null, budgetTokens = null, by = {} }) {
+  create(doc, { title, description = null, dependsOn = [], assignedTo = null, deliverables = null, craft = null, budgetUsd = null, budgetTokens = null, by = {} }) {
     const t = text(title, 200);
     if (!t || t.length < 3) throw new BoardError("Escribí un título para la tarea");
     doc.seq += 1;
     const id = `P-${doc.seq}`;
-    const task = newTask(id, { title: t, description, assignedTo, deliverables, budgetUsd, budgetTokens }, by);
+    const task = newTask(id, { title: t, description, assignedTo, deliverables, craft, budgetUsd, budgetTokens }, by);
     task.dependsOn = checkedDeps(doc, id, dependsOn);
     doc.tasks.push(task);
     logEvent(doc, "created", task, by);
@@ -866,7 +869,7 @@ const OPS = {
     return created;
   },
   edit(doc, { id, patch = {} }) {
-    const { title, description, dependsOn, assignedTo, deliverables, budgetUsd, budgetTokens } = patch;
+    const { title, description, dependsOn, assignedTo, deliverables, craft, budgetUsd, budgetTokens } = patch;
     const task = find(doc, id);
     if (title !== undefined) {
       const t = text(title, 200);
@@ -882,6 +885,7 @@ const OPS = {
       task.assignedTo = to;
     }
     if (deliverables !== undefined) task.deliverables = text(deliverables, 2000);
+    if (craft !== undefined) task.craft = text(craft, 60);
     if (budgetUsd !== undefined) task.budgetUsd = money(budgetUsd);
     if (budgetTokens !== undefined) task.budgetTokens = tokenCap(budgetTokens);
     task.updatedAt = now();
@@ -1568,7 +1572,7 @@ function change(projectRoot, kind, args, hooks) {
 
 /**
  * Crea un trabajo del proyecto (un frente).
- * @param {{ title: string, description?: string|null, dependsOn?: string[], assignedTo?: string|null, deliverables?: string|null, budgetUsd?: number|null, by?: object }} input
+ * @param {{ title: string, description?: string|null, dependsOn?: string[], assignedTo?: string|null, deliverables?: string|null, craft?: string|null, budgetUsd?: number|null, by?: object }} input
  */
 export function createSharedTask(projectRoot, input, hooks) {
   const t = text(input?.title, 200);
@@ -1580,7 +1584,7 @@ export function createSharedTask(projectRoot, input, hooks) {
  * Crea varios frentes de una vez (una propuesta aprobada, `board/plan.mjs`), en **un solo cambio** del tablero: o
  * entran todos o ninguno. Entre ellos se nombran por una clave propia (`key`), que acá se cambia por el número que
  * le toca a cada uno.
- * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, dependsOn?: string[], assignedTo?: string|null, budgetUsd?: number|null }[]} fronts
+ * @param {{ key: string, title: string, description?: string|null, deliverables?: string|null, craft?: string|null, dependsOn?: string[], assignedTo?: string|null, budgetUsd?: number|null }[]} fronts
  * @returns {{ key: string, id: string, title: string }[]}
  */
 export function createSharedTasks(projectRoot, fronts, { by = {}, goals = [] } = {}, hooks) {

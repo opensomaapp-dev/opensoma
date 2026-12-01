@@ -1,6 +1,6 @@
 import { tr } from "@/i18n/text";
 /** Equipos instalados en el proyecto: el por defecto primero. */
-export type InstalledTeam = { name: string; isDefault: boolean; roles: number; description: string; error?: string; /** Tiene manual de uso (lo armó el arquitecto) */ manual?: boolean; /** Viene con opensoma (scrum) */ core?: boolean };
+export type InstalledTeam = { name: string; isDefault: boolean; roles: number; description: string; /** De qué trabaja: sus roles y lo que hace cada uno */ about?: string; error?: string; /** Tiene manual de uso (lo armó el arquitecto) */ manual?: boolean; /** Viene con opensoma (scrum) */ core?: boolean };
 
 async function parseJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
