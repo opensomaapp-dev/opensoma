@@ -1003,6 +1003,9 @@ export function createEngine(projectRootIn, deps = {}) {
     const broken = new Set();
     // Herramientas que se dieron por bloqueadas en este paso: a la primera, lo intenta otra (ver más abajo)
     const blockedOn = new Set();
+    // Herramientas a las que ya se les pidió que sigan después de un «bloqueado» (una vez cada una), y lo que se les dice
+    const nudged = new Set();
+    let nudge = "";
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -1063,7 +1066,8 @@ export function createEngine(projectRootIn, deps = {}) {
         await sleepMs(Math.max(1000, until - Date.now()));
         continue;
       }
-      const res = await runOn(tool);
+      const res = await runOn(tool, nudge);
+      nudge = "";
       // Terminó, pero el sandbox no le dejó usar Docker: lo que hizo no probó nada de verdad. Desde ahora ese rol va sin
       // sandbox (como los que trabajan con contenedores) y el paso se repite una vez.
       if (res.ok && res.result !== RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && !state.hostAccess?.[role.id] && role.access === "write" && DOCKER_SANDBOX_TEXT.test(res.text ?? "")) {
@@ -1103,6 +1107,24 @@ export function createEngine(projectRootIn, deps = {}) {
       // herramienta (su sandbox, un permiso, algo que no le dejaron bajar) y no el trabajo: antes de dejar la tarea
       // trabada, lo intenta otra herramienta del rol (o una que venga andando en la sesión). Si esa también se da por
       // bloqueada, ahí sí queda trabada: es algo que tiene que resolver la persona (ej. Docker apagado).
+      // **Antes de cambiar de herramienta, se le pide a la misma que siga, una vez.** Muchas veces «bloqueado» no es un
+      // bloqueo: la herramienta cortó con el trabajo a medias. Pasó en Aurora: Codex leyó 4 fichas de 30, terminó al
+      // minuto con «la lectura de las demás quedó pendiente… bloqueado», y el paso pasó a Cursor, que estuvo 35 minutos
+      // y se colgó. Cambiar de herramienta empieza todo de cero con otra que puede ser más lenta.
+      if (res.ok && res.result === RESULT_BLOCKED && !nudged.has(tool)) {
+        nudged.add(tool);
+        const said = (cleanText(res.text).split(/\r?\n/).filter((l) => l.trim()).slice(-3).join(" ") ?? "").trim().slice(0, 500);
+        nudge =
+          "## Seguí: eso no es un bloqueo\n\n" +
+          `En el intento anterior cortaste con \`RESULTADO: ${RESULT_BLOCKED}\` y dijiste: «${said}».\n\n` +
+          `\`${RESULT_BLOCKED}\` es solo para lo que ningún agente puede hacer desde esta PC (instalar un programa, un permiso, ` +
+          "iniciar sesión en un servicio). Que te quede trabajo por hacer no es un bloqueo: si faltaba leer, leelo ahora " +
+          "(de a partes, si es mucho); si faltaba escribir, escribilo. Hacé el trabajo **entero** en este paso y terminá con " +
+          "el resultado que corresponda. Solo si de verdad hace falta algo que ningún agente puede hacer, decí exactamente qué.";
+        emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) cortó con «bloqueado» sin terminar: se le pide que siga` });
+        log(`↺ ${tool} se dio por bloqueado → se le pide que siga`);
+        continue;
+      }
       if (res.ok && res.result === RESULT_BLOCKED && blockedOn.size < 1) {
         blockedOn.add(tool);
         broken.add(tool);
@@ -1197,7 +1219,7 @@ export function createEngine(projectRootIn, deps = {}) {
       log(`⚠ ${tool} sin uso hasta ${new Date(lim.until).toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}${next ? ` → sigue ${next}` : " → se espera"}`);
     }
 
-    async function runOn(tool) {
+    async function runOn(tool, note = "") {
       // De respaldo, cada herramienta con su modelo automático (el elegido es de la herramienta principal)
       const model = modelFor(tool);
       // Contador propio: con tareas en paralelo, steps.length no identifica el paso de forma única
@@ -1224,7 +1246,7 @@ export function createEngine(projectRootIn, deps = {}) {
         roleId: role.id,
         // Las claves de las integraciones de los otros roles no le llegan a este agente
         dropEnv: secretsOutOfScope(team, role, tool),
-        prompt,
+        prompt: note ? `${prompt}\n\n${note}` : prompt,
         promptFile: join(stepDir, "prompt.md"),
         cwd,
         boardRoot: projectRoot,

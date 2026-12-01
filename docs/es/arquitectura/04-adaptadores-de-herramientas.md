@@ -171,6 +171,9 @@ Reglas importantes:
 - **Una línea JSON por evento.** La vista en vivo, el id de sesión (`sessionFrom`) y la detección de cuelgues
   (`idleMs`) dependen de que la herramienta escriba mientras trabaja. Si solo tiene salida al final, el vigilante
   la va a cortar por "colgada".
+- **El evento final.** Si la herramienta avisa con un evento que ya entregó su respuesta (`result` en Claude Code y
+  Cursor, `turn.completed` en Codex), sumalo a `FINAL_EVENT` en `runners.mjs`: después de ese evento el paso vale
+  aunque el programa no se cierre (se espera 30 s y se lo cierra), y no se lo corta por colgado.
 - **Sin interacción.** Ningún flag puede dejar a la herramienta esperando una aprobación: no hay nadie para darla.
 - **Nunca por shell.** `exec` usa `spawn` con `windowsHide`; los `.cmd` de npm se lanzan con `spawn-safe.mjs`, que
   escapa cada argumento. No construyas comandos concatenando texto.

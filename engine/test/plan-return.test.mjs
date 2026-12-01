@@ -211,3 +211,30 @@ test("después de tres devoluciones no se le pregunta a la persona: quien lo hiz
     cleanup();
   }
 });
+
+test("una herramienta que corta con «bloqueado» sin terminar: se le pide a ella misma que siga, antes de pasar a otra que empieza de cero", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const calls = [];
+    const runStep = async (step) => {
+      calls.push([step.roleId, step.tool, /Seguí: eso no es un bloqueo/.test(step.prompt)]);
+      // Como Codex en Aurora: leyó cuatro fichas de treinta y cortó
+      if (step.roleId === "product-owner" && !/Seguí: eso no es un bloqueo/.test(step.prompt)) {
+        return reply("Leí la página principal y cuatro fichas.\nLa lectura de las demás fichas quedó pendiente.\nRESULTADO: bloqueado");
+      }
+      return reply("RESULTADO: ok");
+    };
+    // Hay otra herramienta disponible: igual sigue la misma
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x", codex: "y" }) });
+    const state = await engine.start("Armar el backlog", { id: "p6" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(calls.slice(0, 2), [
+      ["product-owner", "claude-code", false],
+      ["product-owner", "claude-code", true],
+    ]);
+    assert.equal(calls.filter((c) => c[0] === "product-owner").length, 2, "no pasó a otra herramienta");
+  } finally {
+    cleanup();
+  }
+});
+
