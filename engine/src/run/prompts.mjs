@@ -50,10 +50,13 @@ export function parseWait(text) {
 
 /** Pregunta a otro rol: línea `PARA: <rol>` + el texto de la pregunta (lo que no son marcas). */
 export function parseQuestion(text) {
-  const to = String(text).match(/^\s*PARA:\s*([a-z][a-z0-9-]*)\s*$/im)?.[1] ?? null;
+  // Las herramientas adornan la línea (`PARA: analista` entre comillas invertidas, **PARA: analista**, «- PARA: …»):
+  // se lee igual. En wa-banking-channel el Scrum Master (Copilot) escribió «`PARA: analista`» y, al no leerse, la
+  // devolución fue al Product Owner, que gastó un paso en decir que no era para él.
+  const to = String(text).match(/^[\s>*_`•-]*PARA:[\s*_`]*([a-z][a-z0-9-]*)[\s*_`.]*$/im)?.[1]?.toLowerCase() ?? null;
   const question = String(text)
     .split(/\r?\n/)
-    .filter((l) => !/^\s*(PARA|RESULTADO):/i.test(l))
+    .filter((l) => !/^[\s>*_`•-]*(PARA|RESULTADO):/i.test(l))
     .join("\n")
     .trim();
   return { to, question };
