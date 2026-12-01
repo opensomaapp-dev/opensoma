@@ -216,12 +216,14 @@ test("una herramienta que corta con «bloqueado» sin terminar: se le pide a ell
   const { root, cleanup } = setup();
   try {
     const calls = [];
+    const resumes = [];
     const runStep = async (step) => {
       calls.push([step.roleId, step.tool, /Seguí: eso no es un bloqueo/.test(step.prompt)]);
       // Como Codex en Aurora: leyó cuatro fichas de treinta y cortó
       if (step.roleId === "product-owner" && !/Seguí: eso no es un bloqueo/.test(step.prompt)) {
-        return reply("Leí la página principal y cuatro fichas.\nLa lectura de las demás fichas quedó pendiente.\nRESULTADO: bloqueado");
+        return { ...reply("Leí la página principal y cuatro fichas.\nLa lectura de las demás fichas quedó pendiente.\nRESULTADO: bloqueado"), sessionId: "conv-1" };
       }
+      if (step.roleId === "product-owner") resumes.push([step.resumeSession ?? null, /## Tu rol|# Sesión/.test(step.prompt)]);
       return reply("RESULTADO: ok");
     };
     // Hay otra herramienta disponible: igual sigue la misma
@@ -233,8 +235,34 @@ test("una herramienta que corta con «bloqueado» sin terminar: se le pide a ell
       ["product-owner", "claude-code", true],
     ]);
     assert.equal(calls.filter((c) => c[0] === "product-owner").length, 2, "no pasó a otra herramienta");
+    // Sigue en su misma conversación (no vuelve a leer todo): solo le llega el pedido de seguir, no el encargo entero
+    assert.deepEqual(resumes, [["conv-1", false]]);
   } finally {
     cleanup();
   }
 });
 
+test("si la herramienta no puede retomar su conversación, se le pide lo mismo de cero (con el encargo entero)", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const po = [];
+    const runStep = async (step) => {
+      if (step.roleId !== "product-owner") return reply("RESULTADO: ok");
+      po.push([step.resumeSession ?? null, /Seguí: eso no es un bloqueo/.test(step.prompt), /# Sesión/.test(step.prompt)]);
+      if (po.length === 1) return { ...reply("Quedó pendiente.\nRESULTADO: bloqueado"), sessionId: "conv-2" };
+      // La conversación ya no existe
+      if (step.resumeSession) return { ok: false, text: "", costUsd: 0, durationMs: 1, error: "No conversation found with session ID conv-2" };
+      return reply("RESULTADO: ok");
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) });
+    const state = await engine.start("Armar el backlog", { id: "p7" });
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(po, [
+      [null, false, true],
+      ["conv-2", true, false],
+      [null, true, true],
+    ]);
+  } finally {
+    cleanup();
+  }
+});

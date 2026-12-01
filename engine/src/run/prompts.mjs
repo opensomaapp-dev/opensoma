@@ -120,7 +120,7 @@ function closing(outcomes, askable = [], { waitable = false } = {}) {
       "darle permisos a una carpeta, iniciar sesión en una cuenta, una clave o credencial, o un dato o una decisión del negocio que no está escrito en ningún lado. " +
       "**Lo demás lo resuelve el equipo:** una decisión técnica la tomás vos (o la consultás con quien sepa)" +
       (waitable ? `, y lo que hace otra tarea se espera (\`${RESULT_WAIT}\`)` : "") +
-      ". Si te bloqueás, opensoma primero se lo pasa a quien coordina el equipo, y solo si de verdad hace falta se lo pide a la persona: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés)." +
+      ". **Que te quede trabajo por hacer no es un bloqueo**: si algo llegó incompleto o es mucho, seguí de a partes en este mismo paso hasta terminarlo. Si te bloqueás, opensoma primero se lo pasa a quien coordina el equipo, y solo si de verdad hace falta se lo pide a la persona: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés)." +
       (person ? " Si la persona lo puede resolver con una respuesta, preguntale a `persona` en vez de bloquearte." : ""),
   );
   return lines.join("\n");

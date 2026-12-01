@@ -1006,6 +1006,9 @@ export function createEngine(projectRootIn, deps = {}) {
     // Herramientas a las que ya se les pidió que sigan después de un «bloqueado» (una vez cada una), y lo que se les dice
     const nudged = new Set();
     let nudge = "";
+    // …y la conversación de la herramienta que cortó: si la puede retomar, sigue ahí (con todo lo que ya leyó) en vez
+    // de empezar de cero. En Aurora, Codex volvió a leer las 32 páginas de la fuente: casi un millón de tokens.
+    let nudgeSession = null;
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -1066,8 +1069,17 @@ export function createEngine(projectRootIn, deps = {}) {
         await sleepMs(Math.max(1000, until - Date.now()));
         continue;
       }
-      const res = await runOn(tool, nudge);
+      const resumed = nudgeSession;
+      const asked = nudge;
+      const res = await runOn(tool, nudge, nudgeSession);
       nudge = "";
+      nudgeSession = null;
+      // No pudo retomar su conversación (ya no existe, o la herramienta no la aceptó): el mismo pedido, de cero
+      if (resumed && !res.ok && !res.idle && !res.timedOut && !res.consoleStorm) {
+        nudge = asked;
+        log(`↺ ${tool} no pudo retomar su conversación → se le pide de nuevo, de cero`);
+        continue;
+      }
       // Terminó, pero el sandbox no le dejó usar Docker: lo que hizo no probó nada de verdad. Desde ahora ese rol va sin
       // sandbox (como los que trabajan con contenedores) y el paso se repite una vez.
       if (res.ok && res.result !== RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && !state.hostAccess?.[role.id] && role.access === "write" && DOCKER_SANDBOX_TEXT.test(res.text ?? "")) {
@@ -1121,6 +1133,7 @@ export function createEngine(projectRootIn, deps = {}) {
           "iniciar sesión en un servicio). Que te quede trabajo por hacer no es un bloqueo: si faltaba leer, leelo ahora " +
           "(de a partes, si es mucho); si faltaba escribir, escribilo. Hacé el trabajo **entero** en este paso y terminá con " +
           "el resultado que corresponda. Solo si de verdad hace falta algo que ningún agente puede hacer, decí exactamente qué.";
+        nudgeSession = res.sessionId ?? null;
         emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) cortó con «bloqueado» sin terminar: se le pide que siga` });
         log(`↺ ${tool} se dio por bloqueado → se le pide que siga`);
         continue;
@@ -1219,7 +1232,7 @@ export function createEngine(projectRootIn, deps = {}) {
       log(`⚠ ${tool} sin uso hasta ${new Date(lim.until).toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}${next ? ` → sigue ${next}` : " → se espera"}`);
     }
 
-    async function runOn(tool, note = "") {
+    async function runOn(tool, note = "", resumeSession = null) {
       // De respaldo, cada herramienta con su modelo automático (el elegido es de la herramienta principal)
       const model = modelFor(tool);
       // Contador propio: con tareas en paralelo, steps.length no identifica el paso de forma única
@@ -1246,7 +1259,13 @@ export function createEngine(projectRootIn, deps = {}) {
         roleId: role.id,
         // Las claves de las integraciones de los otros roles no le llegan a este agente
         dropEnv: secretsOutOfScope(team, role, tool),
-        prompt: note ? `${prompt}\n\n${note}` : prompt,
+        // Retomando su conversación ya tiene el encargo: alcanza con el pedido de seguir
+        prompt: !note
+          ? prompt
+          : resumeSession
+            ? `${note}\n\nSeguís en la misma conversación: el encargo de este paso es el que ya leíste y vale entero, con su cierre obligatorio (la línea \`RESULTADO:\`). No vuelvas a leer lo que ya leíste completo.`
+            : `${prompt}\n\n${note}`,
+        ...(resumeSession ? { resumeSession } : {}),
         promptFile: join(stepDir, "prompt.md"),
         cwd,
         boardRoot: projectRoot,

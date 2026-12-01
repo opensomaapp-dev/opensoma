@@ -91,6 +91,11 @@ Quien escribió o cambió `specs/scrum/backlog.json` comprueba, **leyendo el arc
 5. Cada ítem tiene título, detalle y entrega.
 6. `backlog.md` dice lo mismo que `backlog.json`: los mismos ítems, las mismas dependencias, los mismos objetivos.
 
+**Sin volcar los archivos una y otra vez.** Son largos, y cada vez que los abrís enteros se vuelven a pagar. Leelos
+completos **una vez**; después de un cambio, comprobá con un programa que imprima solo el resumen (cuántos ítems,
+qué falla) y mirá solo la parte que tocaste. No pidas el `git diff` completo de estos archivos: alcanza con
+`git diff --stat`.
+
 ## Lo que entregás en tu respuesta
 
 Corto y para el que sigue: qué hiciste, qué decidiste y por qué, y qué supusiste. No repitas el backlog entero: está
