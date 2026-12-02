@@ -94,6 +94,11 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
   decide una vez por par (`task.arbitratedBy`): en una cadena tester → revisor → seguridad, cada uno tiene las suyas.
   Antes se contaban todas juntas contra quien hizo la tarea: en Aurora el tester devolvió tres veces, decidió el
   líder técnico, y la primera devolución del revisor de código ya fue a la persona.
+- **Sin acuerdo, en orden y una vez cada uno**: después de las vueltas decide el líder técnico y hay una vuelta con su
+  decisión; si sigue sin acuerdo decide la persona (`task.personDecided`) y hay otra con la suya; si el que revisa
+  vuelve a devolver, **no se pregunta de nuevo**: la tarea sigue su recorrido con lo pendiente anotado en la tarea.
+  Antes, después de la respuesta de la persona, cada devolución nueva le volvía a preguntar lo mismo sin fin (pasó
+  en Aurora con el revisor de código).
 - `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
   `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
   herramientas no se paga.

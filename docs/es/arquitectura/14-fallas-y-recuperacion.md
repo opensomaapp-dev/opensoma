@@ -69,6 +69,7 @@ respuesta como indicación.
 | Ninguna herramienta del rol pudo hacer el paso (sin sesión, sin cupo, no instalada) | Se le dice a la persona qué pasó; al responder se vuelven a probar todas (`state.noSession` se borra) |
 | Un rol hizo 4 consultas a otros y todavía no avanza | Primero decide quien coordina; si es de la persona, contesta la última (o decide cómo sigue) y el rol puede volver a consultar |
 | El rol consultado no pudo contestar (su herramienta no anduvo) | Contesta la persona en su lugar |
+| En una tarea, el que revisa devuelve el trabajo 3 veces y no hay acuerdo | Decide el líder técnico (una vez) y hay una vuelta con su decisión; si sigue, decide la persona (una vez) y hay otra con la suya; si el que revisa vuelve a devolver, la tarea sigue con lo pendiente anotado. A la persona no se le pregunta dos veces lo mismo |
 | En la planificación, un revisor devuelve el trabajo 3 veces y todavía falta algo | Quien lo hizo tiene una última vuelta y la planificación sigue con lo pendiente anotado; si quien revisa no puede escribir, decide la persona y su decisión manda en la vuelta que sigue |
 | En una tarea, revisor y autor no se ponen de acuerdo y no hay líder técnico (o ya decidió una vez) | Decide la persona |
 | Quien arma las tareas no crea ninguna | Se le pide de nuevo con la indicación; si tampoco, la persona dice qué hay que hacer |

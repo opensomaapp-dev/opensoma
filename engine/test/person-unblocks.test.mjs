@@ -247,3 +247,44 @@ test("lo que le falta lo hace otra tarea de la sesión: espera a que termine, se
     cleanup();
   }
 });
+
+test("a la persona se le pregunta una sola vez por la misma devolución: si el que revisa sigue sin aprobar, la tarea sigue con lo pendiente anotado", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  // Como en Aurora: «decidí vos»
+  const p = person(root, "u9", () => "decidí vos");
+  try {
+    const redactora = [];
+    let reviews = 0;
+    const engine = createEngine(root, {
+      availableTools: () => ({ "claude-code": "x" }),
+      runStep: async (step) => {
+        if (step.roleId === "coordinadora") {
+          // Decide una vez, cuando no se ponen de acuerdo
+          if (/decisión para/.test(step.prompt)) return reply("Que quede como está.\nRESULTADO: ok");
+          createBoard(root).createTask({ title: "Escrito", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"] });
+          return reply("RESULTADO: ok");
+        }
+        if (step.roleId === "redactora") {
+          redactora.push(step.prompt);
+          writeFileSync(join(step.cwd, "escrito.md"), `Escrito ${redactora.length}\n`);
+          return reply("No lo cambio: no es de esta tarea.\nRESULTADO: ok");
+        }
+        // La que revisa nunca aprueba
+        reviews += 1;
+        return reply("Falta el anexo.\nRESULTADO: changes_requested");
+      },
+    });
+    const state = await engine.start("Preparar el escrito", { id: "u9" });
+    assert.equal(state.status, "done", state.reason);
+    assert.equal(p.asked.length, 1, "una sola pregunta a la persona");
+    assert.match(p.asked[0], /revisora le devolvió la tarea a redactora 3 veces/);
+    // Tres vueltas, la del líder técnico, la de la persona, y la última devolución ya no vuelve a nadie
+    assert.equal(reviews, 5);
+    assert.match(redactora.at(-1), /Decisión de la persona después de 3 vueltas[\s\S]*decidí vos/);
+    assert.match(redactora.at(-2), /Decisión del líder técnico después de 3 vueltas[\s\S]*Que quede como está/);
+  } finally {
+    p.stop();
+    cleanup();
+  }
+});
+

@@ -2674,7 +2674,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               text:
                 `En la ronda ${pv.round} pediste:\n\n${last?.request ?? "(sin detalle)"}\n\n` +
                 `Respuesta de ${current}:\n\n${cleanText(res.text)}\n\n` +
-                (pv.decision ? `Decisión del líder técnico (manda sobre lo anterior):\n\n${pv.decision}\n\n` : "") +
+                (pv.decision ? `Decisión ${pv.decider ?? "del líder técnico"} (manda sobre lo anterior):\n\n${pv.decision}\n\n` : "") +
                 "Verificá que esos puntos estén resueltos, o que la explicación sea razonable. No agregues pedidos nuevos, " +
                 "salvo un bug grave o un criterio de aceptación sin cumplir: las mejoras opcionales van como sugerencias y no bloquean.",
             },
@@ -2691,7 +2691,26 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const loops = out.filter((e) => e.when && e.when === res.result);
         // Sin camino explícito, una devolución va al dev que hizo la tarea (ver outcomesFor)
         if (!loops.length && res.result === RETURN_TO_OWNER && current !== owner) loops.push({ from: current, to: owner, when: RETURN_TO_OWNER });
-        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
+        let loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
+        // **A la persona se le pregunta una sola vez por lo mismo.** Si ya decidieron el líder técnico y la persona,
+        // hubo una vuelta con cada decisión y el que revisa sigue devolviendo, la tarea sigue su recorrido con lo
+        // pendiente anotado (ni la persona ni el que revisa arreglan el trabajo de otro). Pasó en Aurora: el revisor
+        // de código le devolvía la tarea al dev, se le preguntaba a la persona, contestaba, y a la vuelta siguiente
+        // se le preguntaba lo mismo, sin fin.
+        if (loop && task.personDecided?.[`${current}>${loop.to}`]) {
+          const pending = cleanText(res.text).slice(0, 2000);
+          task.reviews = task.reviews ?? [];
+          task.reviews.push({ round: (task.returns?.[`${current}>${loop.to}`] ?? 0) + 1, from: current, to: loop.to, request: pending, pending: true });
+          note(task.id, `${current} sigue sin aprobar después de la decisión del líder técnico y de la persona: la tarea sigue, con esto pendiente.
+
+${pending}`);
+          emit(state, { type: "run_status", status: "running", reason: `${task.id}: ${current} y ${loop.to} siguen sin acuerdo después de tu decisión: la tarea sigue con lo pendiente anotado` });
+          log(`↷ ${task.id}: ${current} → ${loop.to} sin acuerdo después de la decisión de la persona → sigue, con lo pendiente anotado`);
+          delete task.pendingVerify?.[current];
+          save(state);
+          res.result = RESULT_OK;
+          loop = null;
+        }
         if (loop) {
           const max = team.limits.maxAttemptsPerTask;
           // Las vueltas se cuentan **por cada par** (quién devuelve → a quién): en una cadena tester → revisor →
@@ -2704,6 +2723,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           task.reviews = task.reviews ?? [];
           task.reviews.push({ round: task.returns[pair], from: current, to: loop.to, request: cleanText(res.text).slice(0, 4000) });
           let decision = null;
+          let decider = "del líder técnico";
           if (task.returns[pair] >= max) {
             // Sin acuerdo después de todas las vueltas: decide el líder técnico, y queda una última vuelta con esa decisión
             decision = task.arbitratedBy?.[pair] ? null : await arbitrate(state, team, plan, task, current, loop.to);
@@ -2718,6 +2738,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               });
               if (!got) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
               decision = got.answer;
+              decider = "de la persona";
+              task.personDecided = { ...(task.personDecided ?? {}), [pair]: true };
             }
             task.arbitrated = true;
             task.arbitratedBy = { ...(task.arbitratedBy ?? {}), [pair]: true };
@@ -2731,7 +2753,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               from: current,
               text:
                 (decision
-                  ? `Decisión del líder técnico después de ${max} vueltas (manda sobre lo que pida ${current}):\n\n${decision}\n\n---\n\n`
+                  ? `Decisión ${decider} después de ${max} vueltas (manda sobre lo que pida ${current}):\n\n${decision}\n\n---\n\n`
                   : `Devolución ${round} de ${max - 1}${round >= max - 1 ? " — es la última: si quedan diferencias, decide el líder técnico" : ""}.\n\n`) +
                 (earlier.length
                   ? `Lo que ya te había pedido antes:\n${earlier.map((h) => `- Ronda ${h.round}: ${firstLine(h.request)}`).join("\n")}\n\n`
@@ -2741,7 +2763,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
                 "\"Puntos que no cambié y por qué\": el revisor la va a ver.",
             },
           ];
-          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision } };
+          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision, decider } };
           save(state);
           emit(state, {
             type: "handoff",

@@ -94,6 +94,11 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
   per pair (`task.arbitratedBy`): in a chain tester → reviewer → security, each has its own. Before, they were all
   counted together against whoever did the task: in Aurora the tester returned three times, the tech lead decided,
   and the code reviewer's first return already went to the person.
+- **No agreement, in order and once each**: after the rounds the tech lead decides and there is a round with that
+  decision; if there is still no agreement the person decides (`task.personDecided`) and there is another round with
+  theirs; if the reviewer returns again, **nobody is asked again**: the task goes on along its path with what is
+  pending written on the task. Before, after the person's answer, every new return asked the same thing again
+  without end (it happened in Aurora with the code reviewer).
 - `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
   `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
   paid.

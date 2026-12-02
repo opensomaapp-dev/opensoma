@@ -69,6 +69,7 @@ session → Consultas), in the Office and on the phone. While it waits, the othe
 | No tool of the role could do the step (no session, no quota, not installed) | The person is told what happened; when they answer, all tools are tried again (`state.noSession` is cleared) |
 | A role asked others 4 questions and still cannot move on | Whoever coordinates decides first; if it is the person's, they answer the last one (or decide how to go on) and the role can ask again |
 | The role asked could not answer (its tool did not work) | The person answers instead |
+| In a task, the reviewer returns the work 3 times and there is no agreement | The tech lead decides (once) and there is a round with that decision; if it goes on, the person decides (once) and there is another round with theirs; if the reviewer returns again, the task goes on with what is pending written down. The person is never asked the same thing twice |
 | In planning, a reviewer returns the work 3 times and something is still missing | Whoever did it gets one last round and planning goes on with what is pending written down; if the reviewer cannot write, the person decides and the decision rules in the next round |
 | In a task, reviewer and author do not agree and there is no tech lead (or it already decided once) | The person decides |
 | Whoever builds the tasks creates none | It is asked again with guidance; if it still does not, the person says what to do |
