@@ -202,6 +202,7 @@ export default function Pisos() {
                   </Row>
                   <T kind="faint" style={{ paddingLeft: 48 }}>
                     {t.claim?.floor ?? 'una PC'}
+                    {t.craft ? ` · ${t.craft}` : ''}
                     {t.stalled ? ` · ${t.stalled.text ?? 'sin cupo'}` : ''}
                     {spentText(t) ? ` · ${spentText(t)}` : ''}
                   </T>
@@ -215,6 +216,7 @@ export default function Pisos() {
                   <T kind="muted" style={{ flex: 1 }} numberOfLines={1}>
                     {t.title}
                   </T>
+                  {t.craft ? <Badge label={t.craft.slice(0, 20)} icon="construct" /> : null}
                   <Badge label={t.assignedTo ? `para ${t.assignedTo}` : 'libre'} />
                 </Row>
               ))}
