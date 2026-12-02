@@ -169,12 +169,13 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
       const before = ref.current.call;
       const after = dispatch({ type: "remote", peer, wire: m.mensaje, at: now() }).call;
       const wire = m.mensaje;
-      // Llama el celular: es la persona, que no está frente a esta PC. Atiende el Vos, sin hacerla esperar (si esta
-      // oficina tiene apagado el contestar sola, suena como cualquier llamada, para quien esté frente a la PC)
-      if (wire.tipo === "ring" && !before && after && m.celular && live.current.autoAnswer) takeCall();
+      // Una llamada del celular **suena igual que la de otra PC**: aparece el aviso para atender o no atender y, si
+      // nadie atiende y esta oficina contesta sola, a los segundos atiende su Vos (el reloj de abajo). Antes el Vos la
+      // atendía en el momento: en la PC no llegaba a verse la llamada entrante y, en la Oficina, el Vos subía a la sala,
+      // contestaba y se iba (atendía antes de que el juego mostrara la llamada, que quedaba sonando sin nadie).
       // Lo que escribe la otra punta lo contesta el Vos (también si la persona de acá atendió: ver `vosAnswers`). Lo
       // que contesta un Vos de allá (`auto`) no: si no, dos Vos se contestarían entre ellos sin fin
-      else if (vosAnswers(ref.current.call) && ref.current.call!.id === wire.llamada) {
+      if (vosAnswers(ref.current.call) && ref.current.call!.id === wire.llamada) {
         if (wire.tipo === "say") answerAlone(wire.texto ?? "");
         // Un mensaje de voz no lo puede escuchar: lo avisa solo si no hay una persona que lo escuche
         else if (wire.tipo === "voice" && ref.current.call!.auto) dispatch({ type: "auto", msg: newId(), text: tr("Recibí tu mensaje de voz, pero sola no lo puedo escuchar: escribime la pregunta, o esperá a la persona de esta oficina."), at: now() });
@@ -183,7 +184,8 @@ export function useMeet({ pcs, myLook, project, autoAnswer = false, myName = nul
       if (!w) return;
       // El juego: entra la llamada, atendieron, no pudieron, cortaron, o dijeron algo
       if (wire.tipo === "ring") {
-        if (!before && after) showInGame(w, after);
+        // (la llamada como está ahora, no como era al entrar: si ya se atendió, el juego la muestra atendida)
+        if (!before && after) showInGame(w, ref.current.call ?? after);
         return;
       }
       if (!before || before.id !== wire.llamada) return;

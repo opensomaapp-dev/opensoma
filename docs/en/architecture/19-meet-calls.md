@@ -242,7 +242,7 @@ sequenceDiagram
   C->>P: POST /api/meet { ring } (encrypted)
   P->>M: over its WebSocket
   M->>S: studio:meet { de, celular, mensaje }
-  Note over S: if the office answers alone, the You picks up right away
+  Note over S: it rings like any call; whoever is there answers or, after 15 s, the You
   S->>M: studio:meet-enviar to «celular:ID» { accept }, { auto: greeting }
   M->>M: meetToPhone → kept in that phone's mailbox
   loop every 1.5 s, while the chat is open
@@ -264,9 +264,11 @@ sequenceDiagram
   up to 60 messages and three minutes; older ones are lost.
 - **From the PC to the phone:** the PC screen answers to `celular:<id>`; `main.cjs` recognizes it and, instead of
   going to the bridge, leaves it in the mailbox (`mobile.meetToPhone`).
-- **Who answers:** whoever calls from the phone is the person, who is not in front of the PC. If that office answers
-  alone (the default), the You picks up **right away**, without making them wait. If you turned it off, it rings on
-  the PC like any call, for whoever is there.
+- **Who answers:** a call from the phone **rings on the PC just like one from another PC**: the notice to answer or
+  not appears, and the Office shows the incoming call. If nobody answers and that office answers alone (the
+  default), after 15 seconds its You picks up and stays in the call until someone hangs up. (Before, the You picked
+  up right away: the incoming call was never seen on the PC and, in the game, the You went up to the room, answered
+  and left.)
 - **What happens to the chat** on the phone is decided by `meetApply` (a pure function): `accept` → in the call;
   `busy` → nobody answered; `end` → they hung up; `say`, `auto` and `voice` → one more bubble.
 - **On leaving** the screen or tapping **Cortar**, the phone sends `end`.
