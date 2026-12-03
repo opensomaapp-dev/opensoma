@@ -88,6 +88,19 @@ const MAX_QUESTIONS_PER_STEP = 3;
 // Cuántas veces decide quien coordina por el mismo trabado (agente y tarea) antes de pasárselo a la persona
 const MAX_TRIAGES = 3;
 
+/**
+ * ¿El agente dice, de su propio trabajo, que lo dejó **incompleto**? («El trabajo quedó incompleto», «the work is
+ * incomplete», «no pude terminar»). Habla de lo suyo: «TASK-26 sigue incompleta», dicho por quien revisa o decide, no
+ * cuenta. Lo usa `step` para no pasarle a quien revisa algo que quien lo hizo ya sabe que no está.
+ */
+const INCOMPLETE_TEXT =
+  /\b(?:el\s+)?trabajo\s+(?:qued[oó]|est[aá]|sigue|queda)\s+[*_`]*incompleto|\bqued[oó]\s+[*_`]*incompleto[*_`]*\s*[.:;,]|\bno\s+(?:lo\s+)?(?:pude|logr[eé]|llegu[eé]\s+a)\s+(?:terminar|completar)|\b(?:the\s+)?work\s+(?:is|remains|was\s+left|is\s+still)\s+[*_`]*incomplete|\bleft\s+(?:it|the\s+work)\s+[*_`]*incomplete|\b(?:could\s*n[o']t|was\s+not\s+able\s+to|wasn't\s+able\s+to)\s+(?:finish|complete)\b/i;
+export function declaresIncomplete(text) {
+  return INCOMPLETE_TEXT.test(String(text ?? ""));
+}
+/** Cuántas veces se le pide a la misma herramienta que termine lo que ella misma dijo que dejó incompleto. */
+const MAX_FINISH_NUDGES = 2;
+
 export function runsDir(projectRoot) {
   return join(projectRoot, ".opensoma", "runs");
 }
@@ -1013,6 +1026,8 @@ export function createEngine(projectRootIn, deps = {}) {
     let nudgeSession = null;
     // A las que se cortó por tiempo y se les pidió seguir en su conversación (una vez cada una)
     const continued = new Set();
+    // Cuántas veces se le pidió a cada una que termine lo que entregó diciendo que estaba incompleto
+    const unfinished = new Map();
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -1123,6 +1138,28 @@ export function createEngine(projectRootIn, deps = {}) {
       // herramienta (su sandbox, un permiso, algo que no le dejaron bajar) y no el trabajo: antes de dejar la tarea
       // trabada, lo intenta otra herramienta del rol (o una que venga andando en la sesión). Si esa también se da por
       // bloqueada, ahí sí queda trabada: es algo que tiene que resolver la persona (ej. Docker apagado).
+      // **Entregó con «ok» diciendo que el trabajo quedó incompleto**: no se le pasa a quien revisa algo que quien lo
+      // hizo ya sabe que no está. Sigue ella, en su misma conversación, hasta dos veces. Pasó en Aurora (TASK-26): el dev
+      // (Codex) trabajaba dos o tres minutos, decía «el trabajo quedó incompleto» y entregaba; el tester lo devolvía
+      // por lo mismo, cuatro vueltas, hasta que la pregunta le llegó a la persona como si no se pusieran de acuerdo.
+      // Lo que esa herramienta no puede hacer (ej. no puede abrir un navegador) lo dice con «bloqueado», y sigue otra.
+      if (res.ok && res.result === RESULT_OK && taskId && role.access === "write" && declaresIncomplete(res.text) && (unfinished.get(tool) ?? 0) < MAX_FINISH_NUDGES) {
+        unfinished.set(tool, (unfinished.get(tool) ?? 0) + 1);
+        // (si ahora se da por bloqueada, es de verdad: no se le pide de nuevo que siga, pasa a otra)
+        nudged.add(tool);
+        nudge =
+          "## Terminá el trabajo: lo entregaste incompleto\n\n" +
+          `Cerraste con \`RESULTADO: ${RESULT_OK}\` pero vos mismo dijiste que el trabajo quedó incompleto. \`${RESULT_OK}\` es para ` +
+          "cuando tu parte está **terminada**: quien revisa no puede aprobar algo que le falta, y te lo va a devolver por lo mismo.\n\n" +
+          "Hacé ahora **todo** lo que falta, en este mismo paso, sin entregar avances parciales. Si algo de lo que falta " +
+          "no lo podés hacer con esta herramienta desde esta PC (por ejemplo, no te deja abrir un navegador o correr un " +
+          `programa), hacé todo lo demás, decí exactamente qué no pudiste y por qué, y terminá con \`RESULTADO: ${RESULT_BLOCKED}\`: ` +
+          "lo va a seguir otra herramienta desde donde lo dejaste.";
+        nudgeSession = canResume(tool) ? (res.sessionId ?? null) : null;
+        emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) entregó diciendo que quedó incompleto: se le pide que lo termine` });
+        log(`↺ ${tool} entregó incompleto → se le pide que termine`);
+        continue;
+      }
       // **Antes de cambiar de herramienta, se le pide a la misma que siga, una vez.** Muchas veces «bloqueado» no es un
       // bloqueo: la herramienta cortó con el trabajo a medias. Pasó en Aurora: Codex leyó 4 fichas de 30, terminó al
       // minuto con «la lectura de las demás quedó pendiente… bloqueado», y el paso pasó a Cursor, que estuvo 35 minutos

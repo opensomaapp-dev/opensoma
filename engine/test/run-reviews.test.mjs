@@ -118,6 +118,29 @@ test("si después de la decisión sigue sin acuerdo, la tarea se traba", opts, a
   assert.match(state.reason, /máximo de 3 vueltas/);
 });
 
+test("quien entrega con ok diciendo que el trabajo quedó incompleto no pasa a revisión: se le pide que termine", opts, async () => {
+  const { state, seen } = await run({
+    // Como el dev (Codex) de Aurora en TASK-26: avanza un poco, dice que quedó incompleto y entrega igual
+    dev: (prompt, n) => (n === 1 ? "Agregué el verificador.\nEl trabajo quedó **incompleto**: falta la evidencia.\nRESULTADO: ok" : "Completé la evidencia y los tres controles pasan.\nRESULTADO: ok"),
+    reviewer: () => "Está bien.\nRESULTADO: ok",
+  });
+  assert.equal(state.status, "done", state.reason);
+  assert.equal(seen.dev.length, 2);
+  assert.match(seen.dev[1], /Terminá el trabajo: lo entregaste incompleto/);
+  assert.equal(seen.reviewer.length, 1, "quien revisa lo ve una sola vez, ya terminado");
+  assert.doesNotMatch(seen.reviewer[0], /Devolución|En la ronda/);
+});
+
+test("que quien revisa diga que una tarea sigue incompleta no es eso: no se le pide nada", async () => {
+  const { declaresIncomplete } = await import("../src/run/engine.mjs");
+  assert.equal(declaresIncomplete("**Decisión: TASK-26 sigue incompleta.** Los tres pedidos son necesarios."), false);
+  assert.equal(declaresIncomplete("La entrega está incompleta: falta el anexo."), false);
+  assert.equal(declaresIncomplete("Listo, quedó completo."), false);
+  assert.equal(declaresIncomplete("El trabajo quedó incompleto; no marqué criterios."), true);
+  assert.equal(declaresIncomplete("The work is still incomplete."), true);
+  assert.equal(declaresIncomplete("No pude terminar la prueba sin conexión."), true);
+});
+
 test("el dev le pregunta al reviewer, que responde viendo lo que lleva hecho", opts, async () => {
   const { state, seen } = await run({
     reviewer: (prompt) => (prompt.includes("## Pregunta") ? "Sí, ese enfoque está bien.\nRESULTADO: ok" : "OK.\nRESULTADO: ok"),
