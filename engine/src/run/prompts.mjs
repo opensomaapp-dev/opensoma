@@ -708,8 +708,49 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
     );
   }
   const others = otherTasksBlock(run, task);
-  lines.push(...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
+  lines.push(...returnedBeforeBlock(run, task, role), ...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
   return lines.join("\n");
+}
+
+/** Lo que pide una devolución, sin el relato de cómo llegó a eso («Voy a leer las instrucciones…»). */
+function returnGist(text, max = 900) {
+  const s = String(text ?? "").trim();
+  const head = s.search(/^#{1,4} /m);
+  // Con título, el pedido es lo que sigue; sin título, lo concreto suele estar al final
+  let body = head >= 0 && s.length - head >= 40 ? s.slice(head) : s.length > max ? `…${s.slice(-max)}` : s;
+  // Muchas devoluciones empiezan por lo que está bien y dejan el pedido para después: se saltean esas partes, así
+  // el tope no se gasta en elogios (si sacándolas no queda nada, va entera)
+  const parts = body.split(/\n(?=(?:#{1,4} |\*\*[^*\n]+\*\*:?\s*(?:\n|$)))/);
+  const asks = parts.filter((p) => !PRAISE.test(p.split("\n")[0]));
+  if (asks.length < parts.length && asks.join("").replace(/^#.*$/gm, "").trim().length >= 40) body = asks.join("\n");
+  return body.length > max ? `${body.slice(0, max)}…` : body;
+}
+/** Títulos de las partes de una devolución que no piden nada (lo que está bien, lo que pasó, lo opcional). */
+const PRAISE = /est[aá]n?\s+bien|bien\s+resuelto|lo\s+que\s+pas[oó]|qu[eé]\s+pas[oó]|cumple|aprobad|sugerencias?|no\s+bloquea|what(?:'s| is)\s+(?:good|fine)|passed|suggestions?/i;
+
+/**
+ * Lo que a este rol **ya le devolvieron en las otras tareas de la sesión**, para que no repita el mismo defecto. En
+ * Aurora (26 tareas, 46 devoluciones) 11 de las 13 devoluciones del revisor de código fueron por lo mismo (valores
+ * a mano en vez de los tokens del diseño) y varias más porque el componente no reenviaba la referencia: el dev lo
+ * corregía en una tarea y lo volvía a hacer en la siguiente, porque cada tarea empieza sin saber nada de las otras.
+ * Van las últimas, con tope: es un recordatorio, no el historial.
+ */
+export function returnedBeforeBlock(run, task, role) {
+  const all = [];
+  for (const [id, t] of Object.entries(run.tasks ?? {})) {
+    if (id === task.id) continue;
+    for (const r of t.reviews ?? []) if (r.to === role.id && String(r.request ?? "").trim()) all.push({ id, from: r.from, request: r.request });
+  }
+  if (!all.length) return [];
+  const last = all.slice(-6).reverse();
+  return [
+    "## Lo que ya te devolvieron en otras tareas de esta sesión",
+    "",
+    `En esta sesión ya te devolvieron trabajo ${all.length === 1 ? "una vez" : `${all.length} veces`}. Abajo ${last.length === 1 ? "está el pedido" : `están los últimos ${last.length} pedidos`}. ` +
+      "**Antes de entregar, repasá tu trabajo contra esta lista** y corregí lo que se repita: lo que ya te marcaron en una tarea te lo van a devolver igual en esta.",
+    "",
+    ...last.flatMap((r) => [`### ${r.id}, devuelto por ${r.from}`, "", returnGist(r.request), ""]),
+  ];
 }
 
 const TASK_STATE = { done: "terminada", running: "en curso", pending: "sin empezar", blocked: "frenada" };

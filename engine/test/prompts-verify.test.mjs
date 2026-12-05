@@ -90,3 +90,42 @@ test("el resultado: un id de tarea no es un resultado (RESULTADO: TASK-10 no es 
   assert.equal(parseResult("RESULTADO: TASK-10", []), null, "solo un id: no respondió");
   assert.equal(parseResult("RESULTADO: otra_cosa", []), "otra_cosa", "lo desconocido se sigue viendo (y se le vuelve a preguntar)");
 });
+
+test("tarea: quien la hace recibe lo que ya le devolvieron en las otras tareas de la sesión (no repite el mismo defecto)", () => {
+  const relato = "Voy a leer primero las instrucciones del rol. ".repeat(8);
+  const run = {
+    ...base.run,
+    tasks: {
+      "TASK-1": { title: "Alta", reviews: [{ from: "revisor", to: "dev", request: "NO: es de esta misma tarea" }] },
+      "TASK-2": { title: "Baja", reviews: [{ from: "revisor", to: "dev", request: `${relato}\n## Revisión\n\nUsá los tokens del diseño, no valores a mano.` }] },
+      "TASK-3": { title: "Listado", reviews: [{ from: "tester", to: "dev", request: "El componente no reenvía la referencia." }, { from: "revisor", to: "otro", request: "NO: es para otro rol" }] },
+    },
+  };
+  const p = taskPrompt({ ...base, run });
+  assert.match(p, /## Lo que ya te devolvieron en otras tareas de esta sesión/);
+  assert.match(p, /ya te devolvieron trabajo 2 veces/);
+  assert.match(p, /### TASK-2, devuelto por revisor\n\n## Revisión\n\nUsá los tokens del diseño/, "va el pedido, sin el relato de antes");
+  assert.match(p, /### TASK-3, devuelto por tester\n\nEl componente no reenvía la referencia\./);
+  assert.ok(p.indexOf("### TASK-3") < p.indexOf("### TASK-2"), "lo último, primero");
+  assert.doesNotMatch(p, /NO: es/);
+  assert.doesNotMatch(p, /Voy a leer primero/);
+  // A quien revisa no le devolvieron nada: no recibe el bloque; y sin devoluciones tampoco
+  assert.doesNotMatch(taskPrompt({ ...base, run, role: { id: "revisor", tool: "cursor" } }), /ya te devolvieron/);
+  assert.doesNotMatch(taskPrompt(base), /ya te devolvieron/);
+  // Con muchas, van las últimas seis
+  const many = { ...base.run, tasks: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`TASK-${i + 2}`, { reviews: [{ from: "revisor", to: "dev", request: `pedido ${i + 2}` }] }])) };
+  const pm = taskPrompt({ ...base, run: many });
+  assert.match(pm, /10 veces\. Abajo están los últimos 6 pedidos/);
+  assert.equal((pm.match(/^### TASK-/gm) ?? []).length, 6);
+});
+
+test("tarea: de una devolución que empieza por lo que está bien va el pedido, no los elogios", async () => {
+  const { returnedBeforeBlock } = await import("../src/run/prompts.mjs");
+  const request = `## Revisión de seguridad\n\n### Lo que está bien resuelto\n\n${"Todo validado con fallo cerrado. ".repeat(40)}\n\n### Qué corregir\n\n1. La ruta de imagen del mini-carrito se descarta en la validación.\n\n### Sugerencias (no bloquean)\n\n- Sacar el tipo forzado.`;
+  const b = returnedBeforeBlock({ tasks: { "TASK-2": { reviews: [{ from: "seguridad", to: "dev", request }] } } }, { id: "TASK-1" }, { id: "dev" }).join("\n");
+  assert.match(b, /### Qué corregir\n\n1\. La ruta de imagen del mini-carrito/);
+  assert.doesNotMatch(b, /fallo cerrado|Sacar el tipo forzado/);
+  // Si todo son elogios (no queda pedido), va entera: mejor de más que vacía
+  const only = returnedBeforeBlock({ tasks: { "TASK-2": { reviews: [{ from: "seguridad", to: "dev", request: "## Lo que está bien\n\nFalta igual reenviar la referencia en el contenedor." }] } } }, { id: "TASK-1" }, { id: "dev" }).join("\n");
+  assert.match(only, /reenviar la referencia/);
+});

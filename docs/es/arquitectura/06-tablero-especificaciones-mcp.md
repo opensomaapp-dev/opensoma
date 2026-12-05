@@ -119,6 +119,12 @@ decisión): se anota con `recordar` (tipo `dato`, `decision`, `trampa` o `comand
   otras PCs del proyecto en `refs/opensoma/memoria` (`syncMemory`, `mergeMemory`). Lo que se saca a mano desde el panel
   queda anotado en `forgotten` de `memoria.json` (`forget`, las últimas 300) para que no vuelva desde otra PC; si
   alguien lo anota de nuevo, vuelve. Detalle en [18](18-propuesta-varias-oficinas.md).
+- **Lo que ya te devolvieron en otras tareas de esta sesión** (`returnedBeforeBlock` en `prompts.mjs`): el paso de
+  una tarea recibe los últimos seis pedidos de cambios que **a ese rol** le hicieron en las otras tareas de la sesión
+  (sale de `reviews` de cada tarea), con el pedido de repasar su trabajo contra esa lista antes de entregar. De cada
+  devolución va lo pedido (hasta 900 caracteres), sin el relato del principio ni las partes de «lo que está bien» o
+  las sugerencias. En Aurora (26 tareas, 46 devoluciones) 11 de las 13 del revisor de código fueron por lo mismo
+  (valores a mano en vez de los tokens del diseño): el dev lo corregía en una tarea y lo repetía en la siguiente.
 - **Lo que ya se sabe del proyecto** (`knownBlock` en `prompts.mjs`): los pasos de planificación, de tarea y de cierre
   reciben `project.yaml` (si no es enorme) y la memoria **elegida** (`pickMemory` en `memory/store.mjs`, hasta ~6.000
   caracteres), para no salir a buscarlos. En Meridian, `project.yaml` se había leído 187 veces en 16 sesiones.
