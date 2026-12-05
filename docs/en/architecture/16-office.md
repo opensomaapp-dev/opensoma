@@ -423,3 +423,5 @@ cd panel && npm test
 
 Runs `src/lib/office/test/*.test.mjs`, and also those in `src/i18n/test/` and `src/lib/test/`, with Node 22.6 or newer
 (it loads the `.ts` without compiling).
+
+**The questions waiting for an answer come from the server, not from the events.** The bar "Un agente tiene una consulta para vos" and each agent's raised hand are corrected with `pendingQuestions`, which `readRun` computes from the saved questions and `syncRun` applies after animating the events. A question answered while the session is stopped does not leave its answer event until the agent uses it: before, the bar stayed on with the question already answered, and "Cómo seguir" opened empty. With the session working and nothing pending, that window says so.

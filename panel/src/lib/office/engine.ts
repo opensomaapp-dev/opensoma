@@ -1359,7 +1359,11 @@ export function syncRun(world: OfficeWorld, run: OfficeRunInput) {
       if (t?.skipped === true) info.skipped = true;
     }
   }
-  if (typeof run.pendingQuestions === "number") world.questions = run.pendingQuestions;
+  if (typeof run.pendingQuestions === "number") {
+    world.questions = run.pendingQuestions;
+    // Ninguna consulta espera respuesta: nadie queda con la mano levantada (pasa si se contestó con la sesión detenida)
+    if (run.pendingQuestions === 0) for (const a of world.actors) a.asking = 0;
+  }
   if (run.stages) {
     world.stages.plan = run.stages.plan ?? world.stages.plan;
     world.stages.close = run.stages.close ?? world.stages.close;

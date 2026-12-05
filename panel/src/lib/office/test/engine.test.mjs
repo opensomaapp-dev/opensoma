@@ -243,6 +243,21 @@ test("equipo grande: un pase a otra zona va por el tubo de luz, no caminando", (
   }
 });
 
+test("una consulta contestada con la sesión detenida no deja el aviso prendido: manda lo que dice el servidor", () => {
+  const w = run();
+  applyEvent(w, { type: "person_question", id: "q", from: "dev", task: "TASK-1", text: "¿Pasaporte?" });
+  const dev = w.actors[1];
+  assert.equal(w.questions, 1);
+  // La persona la contestó con la sesión frenada: no hay evento de respuesta, pero ya no espera nada
+  syncRun(w, { id: w.id, pendingQuestions: 0 });
+  assert.equal(w.questions, 0);
+  assert.equal(dev.asking, 0, "nadie queda con la mano levantada");
+  // Sin ese dato (un servidor de antes), sigue lo que cuentan los eventos
+  applyEvent(w, { type: "person_question", id: "q2", from: "dev", task: "TASK-1", text: "¿Y esto?" });
+  syncRun(w, { id: w.id });
+  assert.equal(w.questions, 1);
+});
+
 test("consultas y aprobación: levanta la mano, te espera en la sala de reuniones y vuelve al aprobar", () => {
   const w = run();
   applyEvent(w, { type: "person_question", id: "q", from: "dev", task: "TASK-1", text: "¿Pasaporte?" });
