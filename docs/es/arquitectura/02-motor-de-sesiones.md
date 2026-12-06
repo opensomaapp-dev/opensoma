@@ -99,16 +99,21 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
   vuelve a devolver, **no se pregunta de nuevo**: la tarea sigue su recorrido con lo pendiente anotado en la tarea.
   Antes, después de la respuesta de la persona, cada devolución nueva le volvía a preguntar lo mismo sin fin (pasó
   en Aurora con el revisor de código).
-- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
-  `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
+- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `max_tokens` (sin tope), `review_other_tool`
+  (false), `idle_minutes` (10), `step_minutes`, `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
   herramientas no se paga.
 
 ## Un paso: `step(state, {role, cwd, prompt, …})`
 
 1. Revisa los topes: el de gasto o de tokens que una persona le puso al frente del proyecto que trabaja la sesión
-   (`state.projectTask.budgetUsd` / `budgetTokens`, si lo hay) y el tope de pasos (`limits.max_steps`).
+   (`state.projectTask.budgetUsd` / `budgetTokens`, si lo hay) el tope de pasos (`limits.max_steps`) y el tope de consumo del equipo (`limits.max_tokens`, en tokens: vale también
+   con una sola PC). Cualquiera de los tres detiene la sesión, que se retoma subiéndolo.
 2. Elige la herramienta: `toolChain(team, role)` = la del rol + las de respaldo (`fallback:` o `FAILOVER_ORDER`),
-   filtradas por instaladas y sin límite de uso vigente (`exhaustedTools()`).
+   filtradas por instaladas y sin límite de uso vigente (`exhaustedTools()`). Con `limits.review_other_tool`, quien
+   revisa una tarea no usa la herramienta de quien la hizo: la del autor (`authorTool`: el último paso bueno del
+   dueño de la tarea) va al final de la cadena. Si no hay otra instalada o con uso, revisa con la misma. En Aurora
+   el dev y el tester corrían con Codex, que en esa PC no podía arrancar las pruebas: 22 de las 26 devoluciones del
+   tester lo decían.
 3. Arma la carpeta `.opensoma/runs/<id>/steps/NNN-<etiqueta>/` (la etiqueta es el rol en la planificación;
    `<tarea>-<rol>`, `cierre-<rol>`, `entrega-<rol>`… en el resto) con `prompt.md` (de [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
 4. Llama a `runStep(step)` del adaptador (ver [04](04-adaptadores-de-herramientas.md)) con `onActivity` para la vista

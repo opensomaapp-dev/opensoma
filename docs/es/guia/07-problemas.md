@@ -50,7 +50,8 @@
 | Una tarea quedó bloqueada con "conflictos al integrar" y los archivos son `openapi.json` u otros que genera la compilación | Pasaba porque la verificación (`mvnw verify`) regeneraba archivos del repositorio y quedaban sin guardar. Ahora opensoma los guarda solo y, si algo sin guardar frena la integración, lo resuelve sin devolverle la tarea al dev. Si aun así se bloquea, el motivo dice qué archivos son: guardalos o descartalos (`git commit` / `git restore`) y **Retomar**. |
 | Las tareas están "en curso" pero los roles dicen "listo" | opensoma está haciendo algo sin un agente (preparando la copia de la tarea, integrando, verificando o decidiendo a quién le toca un pedido). Se ve en la franja **Ahora** del equipo, con el tiempo que lleva. |
 | Un pedido tuyo (comentario en Código o el Revisor) fue a un rol que no esperabas | Lo decide la IA por defecto según la **descripción** de cada rol. Mejorá la descripción en el equipo (ver [Despachador](../funcionalidades/despachador.md)) o, en Código, cambiá la ruta antes de enviar. |
-| Gasta más de lo esperado o entra en un loop | **Detener** (corta todos los agentes al instante). Hay topes: USD 30, 3 intentos por tarea y 150 pasos. |
+| Gasta más de lo esperado o entra en un loop | **Detener** (corta todos los agentes al instante). Hay topes: 3 intentos por tarea, 150 pasos y, si lo ponés, un máximo de tokens por sesión (**Equipos → Editar equipo → Límites**): al llegar, la sesión se detiene y la retomás subiéndolo. |
+| Los agentes se devuelven mucho el trabajo | En **Equipos → Editar equipo → Límites**, marcá **Quien revisa usa otra herramienta que quien lo hizo**: el que prueba o revisa trabaja con una herramienta distinta a la del agente que hizo la tarea (si hay otra instalada y con uso), y ve lo que la primera no vio. Sirve sobre todo cuando una herramienta no puede correr las pruebas o abrir el navegador en esa PC. |
 
 ## Por herramienta
 

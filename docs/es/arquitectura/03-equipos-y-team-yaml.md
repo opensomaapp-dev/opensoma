@@ -53,6 +53,8 @@ limits:
   max_attempts_per_task: 3
   max_parallel: 3
   max_steps: 150
+  max_tokens: 30000000       # tope de consumo de la sesión, en tokens; al llegar se detiene (sin esto: sin tope)
+  review_other_tool: true    # quien revisa una tarea usa otra herramienta que quien la hizo, si tiene otra
   idle_minutes: 10
   step_minutes: 30           # tope de un paso (si no: 30); pasado, sigue una vez la misma y después otra herramienta
   ask_person: true

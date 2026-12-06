@@ -95,7 +95,7 @@ and the session's log (`cli.log`).
 | `herramienta` (tool) | The step failed and the fallback was not enough | Another tool or model for the role · resume |
 | `sesion` / `instalar` (session / install) | None of the role's tools has a session or is installed | Sign in · another tool · resume |
 | `integracion` (integration) | An integration (Notion, Penpot…) does not answer: expired key or access | Reconnect · resume |
-| `presupuesto` (budget) | The session's step cap was reached (`limits.max_steps`; the team no longer has a dollar cap) | Raise the cap (team editor → Limits) · resume |
+| `presupuesto` (budget) | The session's step cap (`limits.max_steps`) or its usage cap in tokens (`limits.max_tokens`) was reached; the team no longer has a dollar cap | Raise the cap (team editor → Limits) · resume |
 | (no `kind` of its own) | A session launched from a front of the project's board reached the usage cap of the front or of its PC (tokens, or dollars in the older ones): it stops before the next step and the reason says so | Raise the cap on the project's board (Pisos, Floors) and resume, or consider it finished |
 | `detenida` (stopped) | The person stopped it (or it was left ready to run again from a role) | Resume · hint · another tool |
 | `interno` (internal) | opensoma failed, not an agent | Resume |

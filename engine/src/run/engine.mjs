@@ -101,6 +101,20 @@ export function declaresIncomplete(text) {
 /** Cuántas veces se le pide a la misma herramienta que termine lo que ella misma dijo que dejó incompleto. */
 const MAX_FINISH_NUDGES = 2;
 
+/**
+ * Con qué herramienta **hizo** la tarea su dueño (el último paso suyo que terminó bien), para que quien la revisa use
+ * otra. null si quien pregunta es el dueño, o si todavía nadie la trabajó.
+ */
+export function authorTool(state, taskId, roleId) {
+  const owner = state.tasks?.[taskId]?.role;
+  if (!owner || owner === roleId) return null;
+  for (let i = (state.steps ?? []).length - 1; i >= 0; i--) {
+    const s = state.steps[i];
+    if (s.task === taskId && s.role === owner && s.ok && s.tool) return s.tool;
+  }
+  return null;
+}
+
 export function runsDir(projectRoot) {
   return join(projectRoot, ".opensoma", "runs");
 }
@@ -971,6 +985,19 @@ export function createEngine(projectRootIn, deps = {}) {
         budget: true,
       };
     }
+    // El tope de consumo que la persona le puso al equipo (Límites): vale también con una sola PC, sin tablero del
+    // proyecto. Va en tokens por lo mismo que el del frente; se detiene y se retoma subiéndolo
+    const maxTokens = team.limits.maxTokens;
+    if (maxTokens && (state.tokens ?? 0) >= maxTokens) {
+      const n = (v) => Math.round(v).toLocaleString("es-AR");
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de ${n(maxTokens)} tokens de esta sesión (limits.max_tokens; lleva ${n(state.tokens ?? 0)}): se frena para no gastar de más`,
+        budget: true,
+      };
+    }
     // Herramientas con login (OAuth): token vigente en el entorno del agente, renovado si hace falta.
     // Las del rol son obligatorias; las demás se intentan porque OpenCode/Cursor las cargan para todos.
     for (const m of team.mcp.filter((x) => x.auth === "oauth")) {
@@ -992,6 +1019,17 @@ export function createEngine(projectRootIn, deps = {}) {
     if (slow.length) chain = [...chain.filter((t) => !slow.includes(t)), ...chain.filter((t) => slow.includes(t))];
     if (!chain.length) {
       return { ok: false, text: "", costUsd: 0, error: `ninguna herramienta de ${role.id} está instalada (${toolChain(team, role).join(", ")})` };
+    }
+    // **Quien revisa no usa la herramienta de quien lo hizo** (si el equipo lo pide y el rol tiene otra): la del
+    // autor va al final de la cadena. En Aurora el dev y el tester corrían los dos con Codex, que en esa PC no podía
+    // arrancar las pruebas ni el navegador: el dev entregaba a ciegas y el tester revisaba a ciegas (22 de sus 26
+    // devoluciones lo decían). Si no hay otra instalada o con cupo, revisa con la misma: no se frena por esto.
+    if (team.limits.reviewOtherTool && taskId && chain.length > 1) {
+      const author = authorTool(state, taskId, role.id);
+      if (author && chain[0] === author) {
+        chain = [...chain.filter((t) => t !== author), author];
+        log(`⇄ ${role.id}: ${taskId} la hizo ${author} → revisa con ${chain[0]}`);
+      }
     }
     // Rescate: herramientas fuera de la cadena del rol que se suman si la cadena se queda sin opciones, con el modelo
     // con el que anduvieron (ver rescue)

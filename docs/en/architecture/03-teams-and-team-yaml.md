@@ -53,6 +53,8 @@ limits:
   max_attempts_per_task: 3
   max_parallel: 3
   max_steps: 150
+  max_tokens: 30000000       # the session's usage cap, in tokens; on reaching it the session stops (without it: no cap)
+  review_other_tool: true    # whoever reviews a task uses a different tool than whoever did it, if it has another
   idle_minutes: 10
   step_minutes: 30           # a step's cap (otherwise: 30); past it, the same tool continues once and then another one
   ask_person: true

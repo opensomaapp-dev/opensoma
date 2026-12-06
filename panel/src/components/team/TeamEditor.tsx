@@ -220,7 +220,7 @@ function Editor({ data: initial, dirtyRef, reload }: { data: TeamEditorData; dir
               <button
                 type="button"
                 onClick={() => {
-                  setDraft({ name: data.projectName, verify: data.suggestedVerify, maxCost: "30", maxAttempts: "3", maxParallel: "2", maxSteps: "150", idleMinutes: "10", stepMinutes: "", failover: "auto", ollamaUrl: "", ollamaModel: "", mcp: [], roles: [] });
+                  setDraft({ name: data.projectName, verify: data.suggestedVerify, maxCost: "30", maxAttempts: "3", maxParallel: "2", maxSteps: "150", maxTokensM: "", reviewOtherTool: false, idleMinutes: "10", stepMinutes: "", failover: "auto", ollamaUrl: "", ollamaModel: "", mcp: [], roles: [] });
                   setDirty(true);
                 }}
                 className="rounded border border-dashed border-line-strong p-3 text-left hover:border-accent"
@@ -1448,6 +1448,21 @@ function LimitsPanel({
         >
           <Input value={draft.maxSteps} onChange={(e) => update((d) => ({ ...d, maxSteps: e.target.value }))} inputMode="numeric" className="w-28" />
         </Field>
+        <Field
+          label={tr("Máx. tokens por sesión (en millones)")}
+          hint={tr("El tope de consumo: si la sesión lo alcanza, se detiene para no gastar de más (después se puede retomar subiéndolo). Vacío: sin tope. Una sesión mediana usa entre 10 y 30 millones.")}
+        >
+          <Input value={draft.maxTokensM} onChange={(e) => update((d) => ({ ...d, maxTokensM: e.target.value }))} inputMode="decimal" placeholder={tr("sin tope")} className="w-28" />
+        </Field>
+        <label className="flex items-start gap-2 text-ui text-ink">
+          <input type="checkbox" className="mt-1" checked={draft.reviewOtherTool} onChange={(e) => update((d) => ({ ...d, reviewOtherTool: e.target.checked }))} />
+          <span>
+            {tr("Quien revisa usa otra herramienta que quien lo hizo")}
+            <span className="block text-meta text-ink-faint">
+              {tr("El que prueba o revisa una tarea trabaja con una herramienta distinta a la del agente que la hizo, si hay otra instalada y con uso: ve lo que la primera no vio. Si no hay otra, revisa con la suya.")}
+            </span>
+          </span>
+        </label>
         <Field
           label={tr("Minutos sin actividad")}
           hint={tr("Si un agente pasa este tiempo sin hacer nada (se colgó), se corta y el paso sigue con la herramienta de respaldo del rol. Dejá margen para los comandos largos, como los tests del proyecto.")}

@@ -340,6 +340,40 @@ test("el tope en tokens frena la sesión de un frente, con cualquier herramienta
   }
 });
 
+test("el tope de tokens del equipo detiene la sesión, también sin tablero del proyecto, y se explica cómo seguir", { timeout: 60000 }, async () => {
+  const root = temp();
+  const sh = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+  try {
+    sh("init", "-q", "-b", "main");
+    writeFileSync(join(root, "README.md"), "# demo\n");
+    sh("add", "-A");
+    sh("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+    writeFileSync(
+      join(root, "team.yaml"),
+      ["version: 1", "name: prueba", "roles:", "  analista:", "    tool: codex", "    produces: [spec]", "    access: write", "  tech-lead:", "    tool: codex", "    consumes: [spec]", "    produces: [tasks]", "flow:", "  - analista -> tech-lead", "limits:", "  max_tokens: 1000", ""].join("\n"),
+    );
+    const ran = [];
+    const engine = createEngine(root, {
+      runStep: async (step) => {
+        ran.push(step.roleId);
+        mkdirSync(join(step.logFile, ".."), { recursive: true });
+        writeFileSync(step.logFile, JSON.stringify({ type: "turn.completed", usage: { input_tokens: 900, cached_input_tokens: 0, output_tokens: 300 } }) + "\n");
+        return { ok: true, text: "RESULTADO: ok", costUsd: null, durationMs: 1, exitCode: 0 };
+      },
+    });
+    const state = await engine.start("Agregar suma", { id: "t-tope" });
+    assert.deepEqual(ran, ["analista"], "el paso siguiente ya no arranca");
+    assert.equal(state.status, "stopped");
+    assert.match(state.reason, /se alcanzó el tope de 1\.000 tokens de esta sesión \(limits\.max_tokens; lleva 1\.200\)/);
+    const { diagnoseRun } = await import("../src/run/recovery.mjs");
+    const why = diagnoseRun(root, "t-tope");
+    assert.equal(why.kind, "presupuesto");
+    assert.match(why.title, /tope de consumo de la sesión/);
+  } finally {
+    clean(root);
+  }
+});
+
 test("la sesión informa cuánto de su consumo fue repetir, por rol y herramienta, y qué archivos tocó", () => {
   const steps = [
     { role: "dev", tool: "codex", task: "T-1", tokens: 100 },

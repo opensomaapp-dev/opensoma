@@ -64,6 +64,10 @@ export type TeamDraft = {
   maxParallel: string;
   /** Tope de pasos de agentes por corrida: el freno de la sesión (ya no hay tope en dólares). */
   maxSteps: string;
+  /** Tope de consumo de la sesión, en **millones** de tokens (vacío: sin tope) */
+  maxTokensM: string;
+  /** Quien revisa una tarea usa una herramienta distinta a la de quien la hizo */
+  reviewOtherTool: boolean;
   idleMinutes: string;
   /** Tope de minutos por paso (vacío: 30 para tareas, 15 para el resto) */
   stepMinutes: string;
@@ -276,6 +280,8 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
     maxAttempts: String(t.limits?.max_attempts_per_task ?? 3),
     maxParallel: String(t.limits?.max_parallel ?? 2),
     maxSteps: String(t.limits?.max_steps ?? 150),
+    maxTokensM: t.limits?.max_tokens ? String(Math.round(t.limits.max_tokens / 10_000) / 100) : "",
+    reviewOtherTool: t.limits?.review_other_tool === true,
     idleMinutes: String(t.limits?.idle_minutes ?? 10),
     stepMinutes: t.limits?.step_minutes ? String(t.limits.step_minutes) : "",
     failover: t.failover === "off" ? "off" : "auto",
@@ -365,6 +371,9 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
   if (num(d.maxAttempts) !== undefined) limits.max_attempts_per_task = num(d.maxAttempts);
   if (num(d.maxParallel) !== undefined) limits.max_parallel = num(d.maxParallel);
   if (num(d.maxSteps) !== undefined) limits.max_steps = num(d.maxSteps);
+  const millions = num(d.maxTokensM ?? "");
+  if (millions !== undefined && millions > 0) limits.max_tokens = Math.max(1000, Math.round(millions * 1_000_000));
+  if (d.reviewOtherTool) limits.review_other_tool = true;
   if (num(d.idleMinutes) !== undefined && num(d.idleMinutes) !== 10) limits.idle_minutes = num(d.idleMinutes);
   if (num(d.stepMinutes) !== undefined) limits.step_minutes = num(d.stepMinutes);
 

@@ -99,16 +99,21 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
   theirs; if the reviewer returns again, **nobody is asked again**: the task goes on along its path with what is
   pending written on the task. Before, after the person's answer, every new return asked the same thing again
   without end (it happened in Aurora with the code reviewer).
-- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
-  `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
+- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `max_tokens` (no cap), `review_other_tool`
+  (false), `idle_minutes` (10), `step_minutes`, `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
   paid.
 
 ## A step: `step(state, {role, cwd, prompt, …})`
 
 1. Checks the caps: the spending or token one a person put on the project front the session works on
-   (`state.projectTask.budgetUsd` / `budgetTokens`, if there is one) and the step cap (`limits.max_steps`).
+   (`state.projectTask.budgetUsd` / `budgetTokens`, if there is one) the step cap (`limits.max_steps`) and the team's usage cap (`limits.max_tokens`, in tokens: it also applies with a
+   single PC). Any of the three stops the session, which is resumed by raising it.
 2. Chooses the tool: `toolChain(team, role)` = the role's + the fallback ones (`fallback:` or `FAILOVER_ORDER`),
-   filtered by installed and without a current usage limit (`exhaustedTools()`).
+   filtered by installed and without a current usage limit (`exhaustedTools()`). With `limits.review_other_tool`,
+   whoever reviews a task does not use the tool of whoever did it: the author's (`authorTool`: the last good step of
+   the task's owner) goes to the end of the chain. If no other one is installed or has usage left, it reviews with
+   the same one. In Aurora the dev and the tester both ran on Codex, which on that PC could not start the tests: 22
+   of the tester's 26 returns said so.
 3. Builds the folder `.opensoma/runs/<id>/steps/NNN-<label>/` (the label is the role in planning; `<task>-<role>`,
    `cierre-<role>`, `entrega-<role>`… in the rest) with `prompt.md` (from
    [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).

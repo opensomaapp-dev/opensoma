@@ -50,12 +50,13 @@ async function run({ reviewer, dev, techLead, tester, team = TEAM }) {
   sh(["add", "-A"]);
   sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
   writeFileSync(join(root, "team.yaml"), team);
-  const seen = { dev: [], reviewer: [], techLead: [], tester: [] };
+  const seen = { dev: [], reviewer: [], techLead: [], tester: [], tools: [] };
   try {
     const state = await createEngine(root, {
       runStep: async (step) => {
         const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
         let text = "RESULTADO: ok";
+        seen.tools.push(`${step.roleId}@${step.tool}`);
         if (step.roleId === "tech-lead") {
           if (step.prompt.includes("## Pregunta") || step.prompt.includes("decisión para")) {
             seen.techLead.push(step.prompt);
@@ -188,4 +189,39 @@ test("cada revisor tiene sus propias vueltas: después de que el tester agotó l
   assert.equal(seen.techLead.length, 1, "el líder decidió una vez, por el tester");
   assert.equal(seen.reviewer.length, 2, "el revisor devolvió una vez y después aprobó");
   assert.match(seen.dev.at(-1), /Devolución 1 de 2[\s\S]*Falta validar el email/);
+});
+
+test("quien revisa usa otra herramienta que quien lo hizo, si el equipo lo pide (y si no, la suya)", opts, async () => {
+  const ok = { reviewer: () => "Bien.\nRESULTADO: ok" };
+  const asked = TEAM.replace("  ask_person: false", "  ask_person: false\n  review_other_tool: true");
+  // Sin pedirlo, cada rol trabaja con la herramienta que le eligió la persona
+  const plain = await run(ok);
+  assert.equal(plain.state.status, "done", plain.state.reason);
+  assert.deepEqual(plain.seen.tools.filter((t) => !t.startsWith("tech-lead")), ["dev@claude-code", "reviewer@claude-code"]);
+  // Pidiéndolo: la tarea la hizo claude-code, así que el revisor (que también es claude-code) va con la siguiente de su cadena
+  const other = await run({ ...ok, team: asked });
+  assert.equal(other.state.status, "done", other.state.reason);
+  const rev = other.seen.tools.find((t) => t.startsWith("reviewer@"));
+  assert.ok(rev && rev !== "reviewer@claude-code", `el revisor usó ${rev}`);
+  assert.ok(other.seen.tools.includes("dev@claude-code"), "quien hace la tarea sigue con la suya");
+  // Si el revisor no tiene otra herramienta (sin respaldo), revisa con la misma: no se frena por esto
+  const alone = await run({ ...ok, team: asked.replace("version: 1", "version: 1\nfailover: off") });
+  assert.equal(alone.state.status, "done", alone.state.reason);
+  assert.ok(alone.seen.tools.includes("reviewer@claude-code"));
+});
+
+test("con qué herramienta se hizo una tarea: el último paso bueno de su dueño", async () => {
+  const { authorTool } = await import("../src/run/engine.mjs");
+  const state = {
+    tasks: { "TASK-1": { role: "dev" } },
+    steps: [
+      { task: "TASK-1", role: "dev", tool: "codex", ok: true },
+      { task: "TASK-1", role: "tester", tool: "cursor", ok: true },
+      { task: "TASK-1", role: "dev", tool: "copilot", ok: false },
+      { task: "TASK-2", role: "dev", tool: "claude-code", ok: true },
+    ],
+  };
+  assert.equal(authorTool(state, "TASK-1", "tester"), "codex", "ni el paso que falló ni el de otra tarea");
+  assert.equal(authorTool(state, "TASK-1", "dev"), null, "el dueño no se revisa a sí mismo");
+  assert.equal(authorTool(state, "TASK-9", "tester"), null);
 });

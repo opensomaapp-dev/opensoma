@@ -69,7 +69,7 @@ export type TeamYaml = {
   roles: Record<string, RoleYaml>;
   flow?: (string | Record<string, { when?: string }>)[];
   gates?: { after: string }[];
-  limits?: { max_cost_usd?: number; max_attempts_per_task?: number; max_parallel?: number; max_steps?: number; idle_minutes?: number; step_minutes?: number };
+  limits?: { max_cost_usd?: number; max_attempts_per_task?: number; max_parallel?: number; max_steps?: number; max_tokens?: number; review_other_tool?: boolean; idle_minutes?: number; step_minutes?: number };
   /** auto: si una herramienta se queda sin uso, sigue otra instalada · off: se espera a que se renueve. */
   failover?: "auto" | "off";
   /** Ollama (modelos locales): servidor (esta PC u otro del equipo) y modelo por defecto. */

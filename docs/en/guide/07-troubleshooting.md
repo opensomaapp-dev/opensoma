@@ -50,7 +50,8 @@
 | A task got blocked with "conflicts when integrating" and the files are `openapi.json` or others the build generates | It happened because the verification (`mvnw verify`) regenerated repository files and they were left unsaved. Now opensoma saves them on its own and, if something unsaved stops the integration, it solves it without sending the task back to the dev. If it still gets blocked, the reason says which files: commit or discard them (`git commit` / `git restore`) and **Retomar**. |
 | The tasks are "in progress" but the roles say "done" | opensoma is doing something without an agent (preparing the task's copy, integrating, verifying or deciding who handles a request). It shows in the team's **Ahora** (Now) strip, with how long it has taken. |
 | A request of yours (a comment in Code or the Reviewer) went to a role you did not expect | By default the AI decides according to each role's **description**. Improve the description in the team (see [Dispatcher](../features/dispatcher.md)) or, in Code, change the route before sending. |
-| It spends more than expected or enters a loop | **Detener** (cuts all agents instantly). There are caps: USD 30, 3 attempts per task and 150 steps. |
+| It spends more than expected or enters a loop | **Detener** (cuts all agents instantly). There are caps: 3 attempts per task, 150 steps and, if you set it, a maximum of tokens per session (**Equipos → Editar equipo → Límites**): on reaching it, the session stops and you resume it by raising it. |
+| The agents keep returning the work to each other | In **Equipos → Editar equipo → Límites**, tick **Quien revisa usa otra herramienta que quien lo hizo**: whoever tests or reviews works with a different tool than the agent that did the task (if another one is installed and has usage left), and sees what the first one missed. It helps most when a tool cannot run the tests or open the browser on that PC. |
 
 ## By tool
 

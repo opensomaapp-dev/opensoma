@@ -92,7 +92,7 @@ export class TeamSpecError extends Error {
  * @property {Role[]} roles
  * @property {Edge[]} flow
  * @property {{ after: string }[]} gates
- * @property {{ maxCostUsd: number|null, maxAttemptsPerTask: number, maxParallel: number, maxSteps: number, idleMinutes: number, stepMinutes: number|null, askPerson: boolean }} limits
+ * @property {{ maxCostUsd: number|null, maxAttemptsPerTask: number, maxParallel: number, maxSteps: number, maxTokens: number|null, reviewOtherTool: boolean, idleMinutes: number, stepMinutes: number|null, askPerson: boolean }} limits
  * @property {McpServer[]} mcp
  * @property {{ command: string, timeoutMin: number }|null} verify  comando que prueba el proyecto integrado
  * @property {string[]|null} packs  packs de los que toma lo suyo (null = todos los instalados)
@@ -253,6 +253,14 @@ export function normalizeTeam(raw) {
   // Tope de pasos de agentes por corrida: frena un loop aunque la herramienta no informe costo (planes)
   const maxSteps = lim.max_steps ?? 150;
   req(Number.isInteger(maxSteps) && maxSteps >= 5, "limits.max_steps debe ser un entero ≥ 5");
+  // Tope de consumo de la sesión, en tokens (casi todas las herramientas informan cuántos usaron; casi ninguna cuánto
+  // costó): al llegar, la sesión se detiene y se puede retomar subiéndolo. Sin esto no hay tope de consumo
+  const maxTokens = lim.max_tokens ?? null;
+  req(maxTokens === null || (Number.isInteger(maxTokens) && maxTokens >= 1000), "limits.max_tokens debe ser un entero ≥ 1000");
+  // Quien revisa una tarea usa una herramienta distinta a la de quien la hizo (si tiene otra en su cadena): otra
+  // herramienta ve lo que la primera no vio y puede lo que la primera no puede (ver `step` en engine.mjs)
+  const reviewOtherTool = lim.review_other_tool ?? false;
+  req(typeof reviewOtherTool === "boolean", "limits.review_other_tool debe ser true o false");
   // Vigilante: un paso sin ninguna actividad de la herramienta durante estos minutos quedó colgado y se corta
   const idleMinutes = lim.idle_minutes ?? 10;
   req(Number.isInteger(idleMinutes) && idleMinutes >= 2 && idleMinutes <= 240, "limits.idle_minutes debe ser un entero entre 2 y 240");
@@ -348,7 +356,7 @@ export function normalizeTeam(raw) {
     flow: off.flow,
     gates: off.gates,
     disabledRoles: off.disabled,
-    limits: { maxCostUsd, maxAttemptsPerTask, maxParallel, maxSteps, idleMinutes, stepMinutes, askPerson },
+    limits: { maxCostUsd, maxAttemptsPerTask, maxParallel, maxSteps, maxTokens, reviewOtherTool, idleMinutes, stepMinutes, askPerson },
     mcp,
     verify,
     workspace,
