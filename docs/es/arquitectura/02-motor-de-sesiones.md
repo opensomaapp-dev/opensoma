@@ -76,6 +76,22 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
         ─▶  close  ─▶  verificación final (verify) + reporte  ─▶  publish
 ```
 
+- **Una devolución no repite todo el recorrido** (`skips` y `advance` en `taskPipeline`). Cuando alguien del recorrido
+  da por buena una tarea, queda anotado cómo estaba (`task.approved[rol]`, un commit). Si después otro la devuelve y
+  quien la hizo la corrige, los que ya la habían aprobado **no la revisan de nuevo** mientras lo que cambió desde su
+  aprobación sea chico (`SMALL_FIX_LINES`, 200 líneas entre agregadas y sacadas, contadas con `changedLines`): la mira
+  quien la devolvió, y sigue con los que todavía no la vieron. Un arreglo más grande ya es otro trabajo y vuelve a
+  pasar por todos. Quien devolvió recibe **solo lo que cambió desde su devolución** («Lo que cambió desde tu
+  devolución», `task.verifySince`), también si escribe (el tester), en vez del cambio entero de la tarea. La
+  verificación del proyecto corre igual al integrar. En Aurora el 59 % del consumo de una sesión fue después de una
+  devolución: el revisor de código devolvía una tarea, el dev la corregía y el tester, que ya la había aprobado, la
+  probaba entera otra vez y abría otra vuelta.
+- **Revisores solo cuando hace falta** (`when_needed: true` en el rol). A quien reparte las tareas se le pide que en
+  cada una marque cuáles de esos revisores la tienen que ver, con etiquetas `revisa:<rol>` (o `revisa:nadie`); la
+  tarea guarda las marcas (`reviewMarks` → `task.reviewBy`) y el recorrido saltea al revisor que no está marcado. Una
+  tarea **sin ninguna** etiqueta `revisa:` la revisan todos, como siempre: nadie se queda sin revisión porque quien
+  planificó se olvidó. No vale para los pedidos con ruta propia (ahí la ruta ya dice quién interviene). En Aurora,
+  seguridad revisó las 26 tareas de una sesión (46 millones de tokens) y devolvió 3.
 - **Quien no tiene tareas, las pide.** Al terminar quien reparte (`taskProducer`), el motor mira el tablero: si algún
   agente de `assignable` que no es `chained` no tiene ninguna tarea suya, se las pide a quien reparte una vez
   (`missingTasksText`, evento `tasks_requested`), y quien reparte las crea o explica por qué a ese no le toca nada.

@@ -1055,6 +1055,18 @@ export function RoleFields({
         </span>
       </label>
 
+      {role.stage === "task" && !dev ? (
+        <label className="flex items-start gap-2 text-ui text-ink">
+          <input type="checkbox" className="mt-1" checked={role.whenNeeded} onChange={(e) => onChange({ whenNeeded: e.target.checked })} />
+          <span>
+            {tr("Revisa solo las tareas que lo necesitan")}
+            <span className="block text-meta text-ink-faint">
+              {tr("Quien planifica marca en cada tarea si este agente la tiene que ver, según lo que toca (por ejemplo, seguridad en lo que maneja datos o permisos). Sin marcar, revisa todas.")}
+            </span>
+          </span>
+        </label>
+      ) : null}
+
       {(role.stage === "task" && !dev) || role.stage === "publish" ? (
         <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: quien revisa le devuelve el trabajo a quien lo hizo, con la lista de correcciones.")}>
           <select

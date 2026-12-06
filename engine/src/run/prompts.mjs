@@ -581,6 +581,15 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
         `Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
         "",
       );
+      const needed = chained.filter((d) => d.whenNeeded);
+      if (needed.length) {
+        lines.push(
+          `De esos, ${needed.map((d) => `\`${d.id}\``).join(", ")} **no ${needed.length > 1 ? "revisan" : "revisa"} todas las tareas**: solo las que lo necesitan por lo que tocan ` +
+            "(según lo que hace cada uno, arriba). En CADA tarea sumá una etiqueta `revisa:<agente>` por cada uno de ellos que la tenga que " +
+            "ver, o `revisa:nadie` si no hace falta ninguno. Ante la duda, sumalo: una tarea sin ninguna etiqueta `revisa:` la revisan todos.",
+          "",
+        );
+      }
     }
     if (doers.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
       lines.push(
@@ -649,7 +658,7 @@ function changedBlock(changed) {
 }
 
 /** Paso sobre una tarea (dev, tester, reviewer…): trabaja en el worktree de la tarea. */
-export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes, cwd, askable, verify = null, impact = [] }) {
+export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = false, feedback, outcomes, cwd, askable, verify = null, impact = [] }) {
   const lines = [
     `# Sesión ${run.id} — ${task.id} — paso de ${role.id}`,
     "",
@@ -681,7 +690,18 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
       : []),
   ];
   if (diff?.trim()) {
-    lines.push("## Cambios hechos en esta tarea hasta ahora", "", "```diff", clip(diff, 40000), "```", "");
+    if (diffSinceReturn) {
+      lines.push(
+        "## Lo que cambió desde tu devolución",
+        "",
+        "Es solo lo que se tocó después de lo que pediste: mirá eso contra tu pedido. El resto de la tarea ya lo viste; no la revises de nuevo entera.",
+        "",
+        "```diff",
+        clip(diff, 40000),
+        "```",
+        "",
+      );
+    } else lines.push("## Cambios hechos en esta tarea hasta ahora", "", "```diff", clip(diff, 40000), "```", "");
   }
   if (impact.length) {
     lines.push(

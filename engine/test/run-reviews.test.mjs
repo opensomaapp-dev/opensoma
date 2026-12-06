@@ -42,7 +42,7 @@ limits:
 `;
 
 /** Corre el equipo con un dev y un reviewer de mentira; devuelve qué recibió cada uno. */
-async function run({ reviewer, dev, techLead, tester, team = TEAM }) {
+async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], devLines = null }) {
   const root = mkdtempSync(join(tmpdir(), "osm-rev-"));
   const sh = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
   sh(["init", "-q", "-b", "main"]);
@@ -50,7 +50,7 @@ async function run({ reviewer, dev, techLead, tester, team = TEAM }) {
   sh(["add", "-A"]);
   sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
   writeFileSync(join(root, "team.yaml"), team);
-  const seen = { dev: [], reviewer: [], techLead: [], tester: [], tools: [] };
+  const seen = { dev: [], reviewer: [], techLead: [], tester: [], tools: [], plan: [] };
   try {
     const state = await createEngine(root, {
       runStep: async (step) => {
@@ -61,10 +61,14 @@ async function run({ reviewer, dev, techLead, tester, team = TEAM }) {
           if (step.prompt.includes("## Pregunta") || step.prompt.includes("decisión para")) {
             seen.techLead.push(step.prompt);
             text = techLead?.(step.prompt) ?? "Que el dev agregue solo la validación de email; el resto queda como mejora.\nRESULTADO: ok";
-          } else createBoard(root).createTask({ title: "Alta de usuario", description: "x", labels: [`run:${runId}`, "role:dev"] });
+          } else {
+            seen.plan.push(step.prompt);
+            createBoard(root).createTask({ title: "Alta de usuario", description: "x", labels: [`run:${runId}`, "role:dev", ...labels] });
+          }
         } else if (step.roleId === "dev") {
           seen.dev.push(step.prompt);
-          writeFileSync(join(step.cwd, "UserService.java"), `class UserService { int v = ${seen.dev.length}; }\n`);
+          const extra = devLines?.(seen.dev.length) ?? 0;
+          writeFileSync(join(step.cwd, "UserService.java"), `class UserService { int v = ${seen.dev.length}; }\n${Array.from({ length: extra }, (_, i) => `// ${seen.dev.length}-${i}\n`).join("")}`);
           text = dev?.(step.prompt, seen.dev.length) ?? "Listo.\nRESULTADO: ok";
         } else if (step.roleId === "reviewer") {
           seen.reviewer.push(step.prompt);
@@ -224,4 +228,47 @@ test("con qué herramienta se hizo una tarea: el último paso bueno de su dueño
   assert.equal(authorTool(state, "TASK-1", "tester"), "codex", "ni el paso que falló ni el de otra tarea");
   assert.equal(authorTool(state, "TASK-1", "dev"), null, "el dueño no se revisa a sí mismo");
   assert.equal(authorTool(state, "TASK-9", "tester"), null);
+});
+
+test("una devolución no repite todo el recorrido: quien ya aprobó no revisa de nuevo un arreglo chico, y quien devolvió ve solo lo que cambió", opts, async () => {
+  const back = { tester: () => "Probado.\nRESULTADO: ok", reviewer: (_, n) => (n === 1 ? "1. Falta validar el email.\nRESULTADO: changes_requested" : "Resuelto.\nRESULTADO: ok"), team: TEAM_CHAIN };
+  const small = await run(back);
+  assert.equal(small.state.status, "done", small.state.reason);
+  assert.equal(small.seen.dev.length, 2);
+  assert.equal(small.seen.tester.length, 1, "el tester ya la había aprobado: no la prueba otra vez");
+  assert.equal(small.seen.reviewer.length, 2);
+  assert.match(small.seen.reviewer[1], /## Lo que cambió desde tu devolución/);
+  assert.match(small.seen.reviewer[1], /int v = 2/);
+  assert.doesNotMatch(small.seen.reviewer[1], /## Cambios hechos en esta tarea hasta ahora/);
+  assert.match(small.seen.reviewer[0], /## Cambios hechos en esta tarea hasta ahora/);
+  // Un arreglo grande ya es otro trabajo: vuelve a pasar por todos
+  const big = await run({ ...back, devLines: (n) => (n === 2 ? 300 : 0) });
+  assert.equal(big.state.status, "done", big.state.reason);
+  assert.equal(big.seen.tester.length, 2, "con 300 líneas nuevas el tester la prueba de nuevo");
+});
+
+test("un revisor «solo cuando hace falta» revisa las tareas que quien planificó marcó para él; sin marcas, todas", opts, async () => {
+  const { changedLines, reviewMarks } = await import("../src/run/engine.mjs");
+  assert.equal(changedLines("--- a/x\n+++ b/x\n@@ -1 +1,2 @@\n-uno\n+dos\n+tres\n igual\n"), 3);
+  assert.deepEqual(reviewMarks(["run:x", "revisa:reviewer"]), ["reviewer"]);
+  assert.deepEqual(reviewMarks(["revisa:nadie"]), ["nadie"]);
+  assert.equal(reviewMarks(["run:x", "role:dev"]), null);
+  const team = TEAM.replace("    description: Revisa calidad", "    description: Revisa calidad\n    when_needed: true");
+  assert.notEqual(team, TEAM);
+  const ok = { reviewer: () => "Bien.\nRESULTADO: ok", team };
+  // A quien planifica se le explica cómo marcar
+  const none = await run({ ...ok, labels: ["revisa:nadie"] });
+  assert.equal(none.state.status, "done", none.state.reason);
+  assert.match(none.seen.plan[0], /`reviewer` \*\*no revisa todas las tareas\*\*[\s\S]*`revisa:<agente>`[\s\S]*`revisa:nadie`/);
+  assert.equal(none.seen.reviewer.length, 0, "la tarea no era para él");
+  const marked = await run({ ...ok, labels: ["revisa:reviewer"] });
+  assert.equal(marked.seen.reviewer.length, 1);
+  // Quien planificó no marcó nada: nadie se queda sin revisión
+  const plain = await run(ok);
+  assert.equal(plain.state.status, "done", plain.state.reason);
+  assert.equal(plain.seen.reviewer.length, 1);
+  // Y un equipo que no lo pide no recibe la explicación
+  const usual = await run({ reviewer: () => "Bien.\nRESULTADO: ok", labels: ["revisa:nadie"] });
+  assert.doesNotMatch(usual.seen.plan[0], /revisa:/);
+  assert.equal(usual.seen.reviewer.length, 1, "sin la opción, la etiqueta no saltea a nadie");
 });

@@ -35,6 +35,8 @@ export type RoleYaml = {
   templates?: string[];
   inherit?: boolean;
   replicas?: number;
+  /** Revisa solo las tareas que quien planifica marcó para él, no todas. */
+  when_needed?: boolean;
   produces?: string[];
   consumes?: string[];
   access?: "read-only" | "write";

@@ -30,6 +30,7 @@ roles:                         # a map: role id → configuration
     stage: task                # does the tasks whoever plans assigns to it (no flag needed)
     access: write
     replicas: 2                # up to 2 tasks in parallel with this role (from 1 to 8)
+    # when_needed: true        # (on a reviewer) reviews only the tasks whoever plans marked for it, not all of them
     skills: [spring-boot]
     rules: [java-style]
     templates: [adr]

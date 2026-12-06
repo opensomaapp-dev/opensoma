@@ -77,6 +77,22 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
         ─▶  close  ─▶  final verification (verify) + report  ─▶  publish
 ```
 
+- **A return does not repeat the whole path** (`skips` and `advance` in `taskPipeline`). When someone on the path
+  approves a task, how it was at that point is recorded (`task.approved[role]`, a commit). If someone else returns it
+  later and whoever did it fixes it, those who had already approved it **do not review it again** as long as what
+  changed since their approval is small (`SMALL_FIX_LINES`, 200 lines added plus removed, counted with
+  `changedLines`): whoever returned it looks at it, and it goes on to those who have not seen it yet. A bigger fix is
+  new work and goes through everyone again. Whoever returned it gets **only what changed since their return** («Lo que
+  cambió desde tu devolución», `task.verifySince`), also if it writes (the tester), instead of the task's whole
+  change. The project's verification still runs on integration. In Aurora 59% of a session's usage came after a
+  return: the code reviewer returned a task, the dev fixed it and the tester, who had already approved it, tested it
+  all over again and opened another round.
+- **Reviewers only when needed** (`when_needed: true` on the role). Whoever hands out the tasks is asked to mark, on
+  each one, which of those reviewers have to look at it, with `revisa:<role>` labels (or `revisa:nadie`); the task
+  keeps the marks (`reviewMarks` → `task.reviewBy`) and the path skips a reviewer that is not marked. A task with
+  **no** `revisa:` label is reviewed by everyone, as always: nobody goes unreviewed because whoever planned forgot.
+  It does not apply to requests with their own route (there the route already says who takes part). In Aurora,
+  security reviewed all 26 tasks of a session (46 million tokens) and returned 3.
 - **Whoever has no tasks asks for them.** When whoever hands out the work (`taskProducer`) finishes, the engine looks at
   the board: if an `assignable` agent that is not `chained` has no task of its own, it asks whoever hands out the work
   once (`missingTasksText`, `tasks_requested` event), who creates them or explains why that one has nothing to do. If it

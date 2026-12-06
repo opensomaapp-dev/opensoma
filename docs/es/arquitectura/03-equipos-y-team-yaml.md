@@ -30,6 +30,7 @@ roles:                         # un mapa: id del rol → configuración
     area: backend              # solo le llegan skills de packs de esa especialidad
     access: write
     replicas: 2                # hasta 2 tareas en paralelo con este rol (de 1 a 8)
+    # when_needed: true        # (en un revisor) revisa solo las tareas que quien planifica marcó para él, no todas
     skills: [spring-boot]
     rules: [java-style]
     templates: [adr]

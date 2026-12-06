@@ -53,6 +53,7 @@ export class TeamSpecError extends Error {
  * @property {string[]} rules      rules propias del rol (archivos de rules/ de la biblioteca de opensoma)
  * @property {boolean} inherit     heredar skills/rules que los training packs asignan al agente base
  * @property {number} replicas
+ * @property {boolean} whenNeeded   revisa solo las tareas que quien planifica marcó para él (`revisa:<rol>`), no todas
  * @property {string[]} produces
  * @property {string[]} consumes
  * @property {"read-only"|"write"} access
@@ -197,6 +198,7 @@ export function normalizeTeam(raw) {
       req(r.stage === undefined || STAGES.includes(r.stage), `${at}.stage debe ser ${STAGES.join(" | ")}`);
       req(r.mcp === undefined || isStringList(r.mcp), `${at}.mcp debe ser una lista de servidores de mcp:`);
       req(r.enabled === undefined || typeof r.enabled === "boolean", `${at}.enabled debe ser true o false`);
+      req(r.when_needed === undefined || typeof r.when_needed === "boolean", `${at}.when_needed debe ser true o false`);
       for (const m of listOf(r.mcp)) req(mcpNames.has(m), `${at}.mcp: el servidor "${m}" no está definido en mcp:`);
       roles.push({
         id,
@@ -211,6 +213,7 @@ export function normalizeTeam(raw) {
         rules: listOf(r.rules).map((x) => (x.endsWith(".md") ? x : `${x}.md`)),
         inherit: r.inherit ?? true,
         replicas,
+        whenNeeded: r.when_needed === true,
         produces: listOf(r.produces),
         consumes: listOf(r.consumes),
         access,

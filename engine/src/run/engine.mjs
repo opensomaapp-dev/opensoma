@@ -115,6 +115,31 @@ export function authorTool(state, taskId, roleId) {
   return null;
 }
 
+/**
+ * Hasta cuántas líneas cambiadas un arreglo es **chico**: quien ya había aprobado la tarea no la vuelve a revisar por
+ * eso (lo mira quien lo pidió). Más que esto ya es otro trabajo, y vuelve a pasar por todos.
+ */
+export const SMALL_FIX_LINES = 200;
+
+/** Cuántas líneas agrega o saca un diff (sin contar los encabezados `+++` / `---` de cada archivo). */
+export function changedLines(diff) {
+  let n = 0;
+  for (const l of String(diff ?? "").split("\n")) {
+    if ((l[0] === "+" || l[0] === "-") && !l.startsWith("+++") && !l.startsWith("---")) n++;
+  }
+  return n;
+}
+
+/**
+ * Qué revisores «solo cuando hace falta» marcó quien planificó para una tarea (etiquetas `revisa:<rol>`;
+ * `revisa:nadie` = ninguno). null si la tarea no tiene ninguna de esas etiquetas: entonces la revisan todos, como
+ * siempre (nadie se queda sin revisión porque quien planificó se olvidó de marcar).
+ */
+export function reviewMarks(labels) {
+  const marks = (labels ?? []).map((x) => /^revisa:(\S+)$/.exec(x)?.[1]).filter(Boolean);
+  return marks.length ? marks : null;
+}
+
 export function runsDir(projectRoot) {
   return join(projectRoot, ".opensoma", "runs");
 }
@@ -1706,6 +1731,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               id,
               description: plan.byId.get(id).description,
               replicas: plan.byId.get(id).replicas,
+              whenNeeded: plan.byId.get(id).whenNeeded === true,
               // (de quién recibe el trabajo en el recorrido, si recibe)
               after: plan.chained.has(id) ? team.flow.filter((e) => !e.when && e.to === id && plan.pipeline.has(e.from)).map((e) => e.from) : [],
             })),
@@ -2488,6 +2514,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           ...(!route && t.labels?.includes(DISPATCH_LABEL) ? { dispatch: true } : {}),
           // Tarea que integra una rama (etiqueta integrar:<rama>, ej. el equipo de release juntando PRs)
           ...(integrateRef(t.labels) ? { integrate: integrateRef(t.labels) } : {}),
+          // Qué revisores «solo cuando hace falta» la tienen que ver (ver reviewMarks)
+          ...(reviewMarks(t.labels) ? { reviewBy: reviewMarks(t.labels) } : {}),
         };
         emit(state, { type: "task", task: t.id, title: t.title, status: "pending", role: startAt ?? role });
       }
@@ -2694,6 +2722,38 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         if (inPath(task.resumeAt) || task.resumeAt === owner) current = task.resumeAt;
         delete task.resumeAt;
       }
+      // **Una devolución no repite todo el recorrido.** Por qué un rol no revisa (de nuevo) esta tarea, o null si le
+      // toca. (1) Ya la había aprobado y lo que cambió después es chico: lo mira quien lo pidió, no todos de cero. En
+      // Aurora el 59 % del consumo de una sesión fue después de una devolución: el revisor de código devolvía TASK-12,
+      // el dev la corregía y el tester —que ya la había aprobado— la probaba entera otra vez (9 millones de tokens) y
+      // abría otra vuelta. La verificación del proyecto corre igual al integrar. (2) Es un revisor «solo cuando hace
+      // falta» y quien planificó no marcó esta tarea para él (en Aurora, seguridad revisó las 26 tareas y devolvió 3).
+      const skips = (id) => {
+        if (!route && plan.byId.get(id)?.whenNeeded && task.reviewBy && !task.reviewBy.includes(id)) {
+          return `${id} no revisa esta tarea: quien planificó no la marcó para él`;
+        }
+        const sha = id !== owner ? task.approved?.[id] : null;
+        if (!sha) return null;
+        const n = changedLines(W(state).diffSince(task.dir, sha));
+        if (n <= SMALL_FIX_LINES) return `${id} ya la había aprobado y lo que cambió después es chico (${n} línea(s)): no la revisa de nuevo`;
+        delete task.approved[id];
+        return null;
+      };
+      // El siguiente del recorrido (revisar, probar…), nunca de vuelta a quien la hizo, salteando a los que no les toca
+      const advance = (from) => {
+        const seen = new Set([from]);
+        let next = from;
+        for (;;) {
+          const at = next;
+          next = route ? (route[route.indexOf(at) + 1] ?? null) : (team.flow.find((e) => e.from === at && inPath(e.to) && !e.when && e.to !== owner)?.to ?? null);
+          if (!next || seen.has(next)) return null;
+          seen.add(next);
+          const why = skips(next);
+          if (!why) return next;
+          note(task.id, `${why}.`);
+          log(`↷ ${task.id}: ${why}`);
+        }
+      };
       while (current) {
         visited.add(current);
         const role = escalatedRole(state, team, plan, task, current);
@@ -2705,13 +2765,18 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           feedback: task.feedback[current],
           buildPrompt: (feedback, askable) => {
             const changes = W(state).diffSince(task.dir, task.dir === projectRoot ? task.startSha : state.branch);
+            // Quien devolvió la tarea y la vuelve a ver recibe **solo lo que cambió desde su devolución** (también si
+            // escribe, como el tester): el resto ya lo vio
+            const since = task.verifySince?.[current];
+            const fix = since ? W(state).diffSince(task.dir, since) : "";
             return taskPrompt({
               run: state,
               cwd: task.dir,
               role,
               task,
               taskText: safeView(task.id),
-              diff: role.access === "read-only" ? changes : "",
+              diff: fix.trim() ? fix : role.access === "read-only" ? changes : "",
+              diffSinceReturn: Boolean(fix.trim()),
               // Qué toca lo que ya cambió la tarea (quién lo usa, qué pruebas): para no explorar el proyecto buscándolo
               impact: impactOf(task.dir, changes),
               feedback,
@@ -2727,6 +2792,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           return blockTask(state, task, `${current} falló: ${res.error}`);
         }
         delete task.feedback[current];
+        if (task.verifySince) delete task.verifySince[current];
         // Conflicto al integrar que el dev resolvió juntando las dos versiones, sin tocar nada más: lo de cada lado ya
         // pasó por el tester y el revisor, así que no se repite el recorrido (la verificación del proyecto igual corre
         // al integrar). Sin verificación, solo con archivos de texto; con cualquier duda, recorrido completo.
@@ -2754,6 +2820,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
                 "salvo un bug grave o un criterio de aceptación sin cumplir: las mejoras opcionales van como sugerencias y no bloquean.",
             },
           ];
+          if (pv.sha) task.verifySince = { ...(task.verifySince ?? {}), [rev]: pv.sha };
           delete task.pendingVerify[rev];
         }
         note(task.id, `${current}: ${res.result}. ${summary(res.text)}`);
@@ -2838,7 +2905,9 @@ ${pending}`);
                 "\"Puntos que no cambié y por qué\": el revisor la va a ver.",
             },
           ];
-          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision, decider } };
+          // (sha: cómo estaba la tarea cuando la devolvió, para mostrarle después solo lo que cambió)
+          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision, decider, sha: W(state).head(task.dir) } };
+          if (task.approved) delete task.approved[current];
           save(state);
           emit(state, {
             type: "handoff",
@@ -2877,13 +2946,13 @@ ${pending}`);
           save(state);
           break;
         }
-        if (!route) {
-          // El siguiente del recorrido (revisar, probar…), nunca de vuelta a quien la hizo. Después de una devolución
-          // vuelve a pasar por los mismos: el que pidió el cambio lo mira de nuevo
-          current = out.find((e) => !e.when && e.to !== owner)?.to ?? null;
-          continue;
+        // Quien recibió el trabajo de otro y lo dio por bueno: queda anotado cómo estaba la tarea cuando la aprobó
+        if (current !== owner) {
+          task.approved = { ...(task.approved ?? {}), [current]: W(state).head(task.dir) };
+          save(state);
         }
-        current = route[route.indexOf(current) + 1] ?? null;
+        current = advance(current);
+        if (!route) continue;
         // Ruta decidida por la IA: con el trabajo hecho, se comprueba (una vez) si hace falta sumar a alguien
         if (!current && task.routeCheck) {
           task.routeCheck = false;

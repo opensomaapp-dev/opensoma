@@ -23,6 +23,8 @@ export type RoleDraft = {
   access: "read-only" | "write";
   mcp: string[];
   gate: boolean;
+  /** Revisa solo las tareas que lo necesitan (las marca quien planifica), no todas */
+  whenNeeded: boolean;
   returnsTo: string | null;
   /** Área o responsabilidad: el tech lead la usa para asignar tareas (ej. "servicio users en services/users"). */
   description: string;
@@ -193,6 +195,7 @@ export function roleFromPreset(
     access: p.access,
     mcp: (p.mcp ?? []).filter((m) => mcpNames.includes(m)),
     gate: Boolean(p.gate),
+    whenNeeded: false,
     returnsTo: p.returnsTo ?? null,
     description: p.description ?? "",
     area: p.area ?? "",
@@ -264,6 +267,7 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         access: r.access ?? "read-only",
         mcp: r.mcp ?? [],
         gate: gates.has(id),
+        whenNeeded: r.when_needed === true,
         returnsTo: loops.get(id) ?? null,
         description: r.description ?? "",
         area: r.area ?? "",
@@ -316,6 +320,7 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     if (r.description.trim()) y.description = r.description.trim();
     if (r.area.trim()) y.area = r.area.trim().toLowerCase();
     if (r.stage === "task" && r.replicas > 1) y.replicas = r.replicas;
+    if (r.stage === "task" && r.whenNeeded) y.when_needed = true;
     y.access = r.access;
     if (produces.length) y.produces = produces;
     if (consumes.length) y.consumes = consumes;
