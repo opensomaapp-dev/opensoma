@@ -658,7 +658,7 @@ function changedBlock(changed) {
 }
 
 /** Paso sobre una tarea (dev, tester, reviewer…): trabaja en el worktree de la tarea. */
-export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = false, feedback, outcomes, cwd, askable, verify = null, impact = [] }) {
+export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = false, feedback, outcomes, cwd, askable, verify = null, verified = false, impact = [] }) {
   const lines = [
     `# Sesión ${run.id} — ${task.id} — paso de ${role.id}`,
     "",
@@ -681,7 +681,14 @@ export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = 
     "",
     // Algunas herramientas corren en un sandbox que no deja lanzar procesos (ej. Codex en Windows): la verificación
     // real la hace opensoma afuera, así que no tiene sentido dejar criterios pendientes por eso
-    ...(verify
+    ...(verify && verified
+      ? [
+          `Verificación del proyecto: \`${verify}\`. El orquestador **ya la corrió** sobre este mismo trabajo, fuera de tu entorno, y **pasó**. ` +
+            "No hace falta que la corras entera de nuevo, y no devuelvas la tarea porque en tu entorno no se pueda correr (permisos, sandbox): " +
+            "hacé lo tuyo (probar o revisar lo que esa verificación no cubre) con lo que puedas, y anotá en una nota lo que no pudiste.",
+          "",
+        ]
+      : verify
       ? [
           `Verificación del proyecto: \`${verify}\`. El orquestador la corre después de tu paso, fuera de tu entorno, y su resultado es el que vale. ` +
             "Si en tu entorno no se puede correr así (permisos, sandbox), probá de la forma que puedas y no dejes por eso un criterio pendiente ni la tarea bloqueada: anotalo en una nota.",

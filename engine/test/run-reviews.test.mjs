@@ -42,7 +42,7 @@ limits:
 `;
 
 /** Corre el equipo con un dev y un reviewer de mentira; devuelve qué recibió cada uno. */
-async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], devLines = null }) {
+async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], devLines = null, verify = null }) {
   const root = mkdtempSync(join(tmpdir(), "osm-rev-"));
   const sh = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
   sh(["init", "-q", "-b", "main"]);
@@ -79,6 +79,7 @@ async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], 
         }
         return { ok: true, text, costUsd: 0, durationMs: 1 };
       },
+      ...(verify ? { runVerify: async () => verify(seen) } : {}),
     }).start("usuarios", { id: "v1" });
     return { state, seen };
   } finally {
@@ -271,4 +272,32 @@ test("un revisor «solo cuando hace falta» revisa las tareas que quien planific
   const usual = await run({ reviewer: () => "Bien.\nRESULTADO: ok", labels: ["revisa:nadie"] });
   assert.doesNotMatch(usual.seen.plan[0], /revisa:/);
   assert.equal(usual.seen.reviewer.length, 1, "sin la opción, la etiqueta no saltea a nadie");
+});
+
+test("la verificación del proyecto corre apenas el dev entrega: si falla vuelve a él sin que nadie más gaste un paso, y quien revisa sabe que ya pasó", opts, async () => {
+  const team = TEAM_CHAIN.replace("name: devoluciones", 'name: devoluciones\nverify: "node check.mjs"');
+  assert.notEqual(team, TEAM_CHAIN);
+  const calls = [];
+  const { state, seen } = await run({
+    team,
+    tester: () => "Probado.\nRESULTADO: ok",
+    reviewer: () => "Bien.\nRESULTADO: ok",
+    // Falla con lo primero que entrega el dev (las dos veces: no es un test inestable) y pasa con su corrección
+    verify: (now) => {
+      calls.push({ dev: now.dev.length, tester: now.tester.length });
+      const ok = now.dev.length >= 2;
+      return { ok, exitCode: ok ? 0 : 1, output: ok ? "todo bien" : "FAILED tests/test_alta.py::test_email - assert 1 == 2", durationMs: 1, timedOut: false };
+    },
+  });
+  assert.equal(state.status, "done", state.reason);
+  assert.deepEqual(calls.slice(0, 2), [{ dev: 1, tester: 0 }, { dev: 1, tester: 0 }], "se verifica antes de que el tester la vea");
+  assert.equal(seen.dev.length, 2);
+  assert.match(seen.dev[1], /verificación del proyecto[\s\S]*`node check\.mjs` falla[\s\S]*test_email/);
+  assert.equal(seen.tester.length, 1, "el tester la ve una sola vez, ya verificada");
+  assert.equal(seen.reviewer.length, 1);
+  assert.match(seen.tester[0], /\*\*ya la corrió\*\* sobre este mismo trabajo[\s\S]*\*\*pasó\*\*/);
+  assert.match(seen.reviewer[0], /\*\*ya la corrió\*\*/);
+  assert.doesNotMatch(seen.dev[0], /ya la corrió/);
+  // Dos que fallaron, la que pasó y la verificación final de la sesión: al integrar la tarea no se repite
+  assert.equal(calls.length, 4, "al integrar no se repite: es el mismo trabajo sobre lo mismo");
 });

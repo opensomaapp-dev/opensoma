@@ -77,6 +77,18 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
         ─▶  close  ─▶  final verification (verify) + report  ─▶  publish
 ```
 
+- **The project's verification runs as soon as whoever did the task hands it in** (`trialVerify`), before passing it
+  to whoever tests or reviews: holding the integration lock, it joins the task's branch with what is already
+  integrated, runs `verify:` and undoes the join (the real integration is still at the end, with everything
+  approved). If it fails, the task goes back to whoever did it with the error (the same path as a verification that
+  fails on integration: `verify:<role>` in `task.attempts`), without anyone else spending a step. If it passes, it is
+  kept in `task.trial` (`sha`, `base`, `ok`, `clean`): whoever tests or reviews reads in their assignment that the
+  verification **already ran and passed** on that same work (they do not return it because it cannot be run in their
+  environment), and on integration it is not repeated if nobody touched the task and nothing was integrated since
+  (and the verification regenerated no files). If the branch cannot be joined, it is not tried: the conflict is
+  solved on integration, as always. Before, the verification only ran at the end: in Aurora the dev and the tester
+  used a tool that on that PC could not start the tests, the dev handed in without having run them and the tester
+  returned it (22 of its 26 returns said so).
 - **A return does not repeat the whole path** (`skips` and `advance` in `taskPipeline`). When someone on the path
   approves a task, how it was at that point is recorded (`task.approved[role]`, a commit). If someone else returns it
   later and whoever did it fixes it, those who had already approved it **do not review it again** as long as what

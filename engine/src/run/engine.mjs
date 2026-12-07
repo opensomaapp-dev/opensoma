@@ -2319,6 +2319,40 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     }
   }
 
+  /**
+   * **La verificación del proyecto corre apenas quien hizo la tarea la entrega**, antes de pasársela a quien prueba o
+   * revisa: se junta el trabajo con lo ya integrado, se verifica y se deshace (la integración de verdad es al final,
+   * con todo aprobado). Si falla, la tarea vuelve a quien la hizo con el error, sin que nadie más gaste un paso. Antes
+   * corría recién al final: en Aurora el dev y el tester usaban una herramienta que en esa PC no podía arrancar las
+   * pruebas, el dev entregaba sin haberlas corrido y el tester lo devolvía (22 de sus 26 devoluciones lo decían).
+   * Devuelve null si no se pudo probar (no se pudo juntar: eso se resuelve al integrar) o el resultado, con `clean` si
+   * la verificación no regeneró archivos.
+   */
+  async function trialVerify(state, team, task) {
+    return withIntegrationLock(async () => {
+      const sha = W(state).head(task.dir);
+      const base = W(state).head(state.integrationDir);
+      // Hecha directo en la carpeta del proyecto: ya está ahí, se verifica tal cual
+      if (task.dir === state.integrationDir) {
+        const { v } = await verifyWithRetry(state, team, task.id);
+        return { v, sha, base, clean: false };
+      }
+      const merged = W(state).merge(state.integrationDir, task.branch, `Prueba de ${task.id} ${task.title}`, { regenerable: state.regenerated ?? [] });
+      if (!merged.ok) return null;
+      const joined = W(state).head(state.integrationDir);
+      let v;
+      try {
+        ({ v } = await verifyWithRetry(state, team, task.id));
+      } finally {
+        const clean = W(state).head(state.integrationDir) === joined;
+        W(state).resetTo(state.integrationDir, base, { keepLocal: state.integrationDir === projectRoot });
+        prepareWorktree(state, state.integrationDir, state.branch, state.baseBranch);
+        if (v) v.clean = clean;
+      }
+      return { v, sha, base, clean: v.clean === true };
+    });
+  }
+
   async function verifyOnce(state, team, taskId) {
     let before = [];
     try {
@@ -2754,6 +2788,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           log(`↷ ${task.id}: ${why}`);
         }
       };
+      // La verificación falló apenas la entregó quien la hizo (ver trialVerify): vuelve a él sin integrar nada
+      let earlyFail = null;
       while (current) {
         visited.add(current);
         const role = escalatedRole(state, team, plan, task, current);
@@ -2777,6 +2813,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               taskText: safeView(task.id),
               diff: fix.trim() ? fix : role.access === "read-only" ? changes : "",
               diffSinceReturn: Boolean(fix.trim()),
+              // Quien prueba o revisa sabe que la verificación del proyecto ya pasó sobre este mismo trabajo
+              verified: current !== owner && task.trial?.ok === true && task.trial.sha === W(state).head(task.dir),
               // Qué toca lo que ya cambió la tarea (quién lo usa, qué pruebas): para no explorar el proyecto buscándolo
               impact: impactOf(task.dir, changes),
               feedback,
@@ -2946,6 +2984,20 @@ ${pending}`);
           save(state);
           break;
         }
+        // Quien hizo la tarea la entregó: la verificación del proyecto corre ahora, antes de que la vea nadie más
+        if (current === owner && team.verify && role.access === "write" && task.trial?.sha !== W(state).head(task.dir)) {
+          const trial = await trialVerify(state, team, task);
+          if (state.status !== "running") return;
+          if (trial) {
+            task.trial = { sha: trial.sha, base: trial.base, ok: trial.v.ok, clean: trial.clean };
+            save(state);
+            if (!trial.v.ok) {
+              earlyFail = trial.v;
+              break;
+            }
+            note(task.id, `La verificación del proyecto pasó sobre lo que entregó ${current}: sigue el recorrido.`);
+          }
+        }
         // Quien recibió el trabajo de otro y lo dio por bueno: queda anotado cómo estaba la tarea cuando la aprobó
         if (current !== owner) {
           task.approved = { ...(task.approved ?? {}), [current]: W(state).head(task.dir) };
@@ -2967,7 +3019,7 @@ ${pending}`);
       }
 
       // Integración + verificación (de a una tarea por vez)
-      const integ = await withIntegrationLock(async () => {
+      const integ = earlyFail ? { verifyFailed: earlyFail } : await withIntegrationLock(async () => {
         const before = W(state).head(state.integrationDir);
         // Si la tarea se hizo directo en el proyecto no hay nada que mergear
         if (task.dir !== state.integrationDir) {
@@ -2995,6 +3047,12 @@ ${pending}`);
           if (!merged.ok) return { conflict: merged.detail };
         }
         if (!team.verify) return { ok: true };
+        // Ya se verificó este mismo trabajo sobre esto mismo (nadie tocó la tarea ni integró nada desde entonces): no
+        // se corre dos veces
+        if (task.trial?.ok && task.trial.sha === W(state).head(task.dir) && (task.dir === state.integrationDir || (task.trial.clean && task.trial.base === before))) {
+          log(`✓ ${task.id}: la verificación ya había pasado sobre este mismo trabajo`);
+          return { ok: true, verified: true };
+        }
         const { v } = await verifyWithRetry(state, team, task.id);
         if (v.ok) return { ok: true, verified: true };
         // Si vino de una copia aparte se deshace la integración; si se hizo en el proyecto, el dev lo corrige ahí

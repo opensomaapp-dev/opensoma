@@ -76,6 +76,17 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
         ─▶  close  ─▶  verificación final (verify) + reporte  ─▶  publish
 ```
 
+- **La verificación del proyecto corre apenas quien hizo la tarea la entrega** (`trialVerify`), antes de pasársela a
+  quien prueba o revisa: con el candado de integración, junta la rama de la tarea con lo ya integrado, corre `verify:`
+  y deshace la unión (la integración de verdad sigue siendo al final, con todo aprobado). Si falla, la tarea vuelve a
+  quien la hizo con el error (el mismo camino que una verificación que falla al integrar: `verify:<rol>` en
+  `task.attempts`), sin que nadie más gaste un paso. Si pasa, queda en `task.trial` (`sha`, `base`, `ok`, `clean`):
+  quien prueba o revisa lee en su encargo que la verificación **ya corrió y pasó** sobre ese mismo trabajo (no la
+  devuelve porque en su entorno no se pueda correr), y al integrar no se repite si nadie tocó la tarea ni se integró
+  nada desde entonces (y la verificación no regeneró archivos). Si la rama no se puede juntar, no se prueba: el
+  conflicto se resuelve al integrar, como siempre. Antes la verificación corría recién al final: en Aurora el dev y
+  el tester usaban una herramienta que en esa PC no podía arrancar las pruebas, el dev entregaba sin haberlas corrido
+  y el tester lo devolvía (22 de sus 26 devoluciones lo decían).
 - **Una devolución no repite todo el recorrido** (`skips` y `advance` en `taskPipeline`). Cuando alguien del recorrido
   da por buena una tarea, queda anotado cómo estaba (`task.approved[rol]`, un commit). Si después otro la devuelve y
   quien la hizo la corrige, los que ya la habían aprobado **no la revisan de nuevo** mientras lo que cambió desde su
