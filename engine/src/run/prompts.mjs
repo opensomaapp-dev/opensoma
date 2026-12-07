@@ -552,6 +552,16 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
       "- criterios de aceptación verificables",
       "- dependencias entre tareas si una necesita a otra",
       "- tareas chicas: cada una se hace, se controla y se revisa por separado",
+      // En Aurora la primera tarea («esqueleto del proyecto y el comando del catálogo») traía un criterio que recién se
+      // cumplía con la sexta (el catálogo): quien la hizo pidió esperarla, quien la probó la devolvió dos veces por eso, y
+      // las otras doce quedaron atrás
+      "- **cada tarea se termina y se comprueba sola**, con lo que ya existe y lo que dejan las tareas de las que depende. " +
+        "No le pongas un criterio de aceptación que recién se cumple cuando termine una tarea que viene después: ese criterio va en la otra",
+      // Y el diseño de las pantallas se lo dio a quien programa: el diseñador escribió documentos y nadie diseñó nada
+      "- **a cada agente, el trabajo que dice su descripción** (abajo), hecho como ahí dice y con las herramientas que nombra. " +
+        "Si lo que hace uno es la base de lo que hace otro (definir, diseñar, modelar antes de construir), creá primero la tarea " +
+        "del primero y hacé que la del segundo dependa de ella. No le des a un agente el trabajo que es de otro, ni saltees a uno " +
+        "porque otro «también podría hacerlo»",
       "",
     );
     if (!one) {
@@ -679,6 +689,15 @@ export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = 
     ...workdir(cwd, cwd === run.projectRoot ? "el proyecto, rama actual" : `copia de trabajo propia de ${task.id}; se integra al proyecto cuando se aprueba`),
     "Trabajá solo en lo que esta tarea necesita. No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
     "",
+    // En Aurora las tareas del diseñador nombraban solo documentos: escribió 215 KB de texto y no abrió la herramienta de
+    // diseño que sus instrucciones le piden usar siempre; quien revisa lo aprobó porque «para el alcance de la tarea» alcanzaba
+    "**La tarea dice qué hay que hacer; tus instrucciones y tus skills dicen cómo se hace en tu oficio y qué se entrega** " +
+      "(con qué herramienta, en qué formato, con qué evidencia). Si la tarea nombra menos que eso —por ejemplo, solo un documento—, " +
+      "entregá igual lo que piden tus instrucciones: el texto de una tarea no te exime de ellas." +
+      (task.role && role.id !== task.role
+        ? " Si estás probando o revisando, mirá el trabajo contra los criterios de la tarea **y** contra lo que tus instrucciones piden de una entrega así: si falta, devolvela."
+        : ""),
+    "",
     // Algunas herramientas corren en un sandbox que no deja lanzar procesos (ej. Codex en Windows): la verificación
     // real la hace opensoma afuera, así que no tiene sentido dejar criterios pendientes por eso
     ...(verify && verified
@@ -734,7 +753,7 @@ export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = 
       "",
     );
   }
-  const others = otherTasksBlock(run, task);
+  const others = otherTasksBlock(run, task, role);
   lines.push(...returnedBeforeBlock(run, task, role), ...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
   return lines.join("\n");
 }
@@ -794,15 +813,38 @@ const TASK_STATE = { done: "terminada", running: "en curso", pending: "sin empez
  * reintentos y la DLQ que hacía TASK-3 al mismo tiempo, no lo sabía, y le preguntó a la persona si podía «integrar la
  * implementación aprobada».
  */
-function otherTasksBlock(run, task) {
+function otherTasksBlock(run, task, role = null) {
   const others = Object.entries(run.tasks ?? {}).filter(([id]) => id !== task.id);
   if (!others.length) return [];
+  // Las que esperan a esta (directo o a través de otras): van después, y lo que les toca no es de esta tarea
+  const needs = (id, target, seen = new Set()) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const t = run.tasks[id];
+    const deps = [...(t?.waitingFor ?? []), ...(t?.waitsOn ?? [])];
+    return deps.includes(target) || deps.some((d) => needs(d, target, seen));
+  };
+  const after = new Set(others.filter(([id, t]) => t.status !== "done" && needs(id, task.id)).map(([id]) => id));
+  const reviewing = Boolean(role && task.role && role.id !== task.role);
   return [
     "## Las otras tareas de esta sesión",
     "",
     "Las hace el equipo en paralelo o después de la tuya. Si lo que te falta lo hace una que no terminó, esperala (ver el cierre); si ya terminó, su trabajo ya está integrado en la rama de la sesión.",
+    ...(after.size
+      ? [
+          "",
+          "Las marcadas **va después de esta** dependen de esta tarea: no arrancan hasta que esta termine, así que **no se las puede esperar**. " +
+            "Lo que les toca a ellas no es de esta tarea: no lo hagas acá ni lo pidas acá. Esta tarea llega hasta donde se puede sin ellas" +
+            (reviewing
+              ? ". **Si estás probando o revisando:** que todavía no ande algo que hace una de esas tareas **no es motivo para devolver esta**. " +
+                "Comprobá lo que esta tarea puede dar hoy; lo que recién se va a poder comprobar cuando esa otra termine, dejalo anotado y seguí."
+              : "; si algo tuyo recién se va a poder comprobar entonces, dejalo anotado y entregá."),
+        ]
+      : []),
     "",
-    ...others.slice(0, 40).map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""})`),
+    ...others
+      .slice(0, 40)
+      .map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""}${after.has(id) ? ", **va después de esta**" : ""})`),
     ...(others.length > 40 ? [`- … y ${others.length - 40} más`] : []),
     "",
   ];

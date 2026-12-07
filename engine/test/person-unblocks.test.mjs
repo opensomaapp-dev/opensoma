@@ -319,6 +319,10 @@ test("una tarea no puede esperar a otra que depende de ella: se le dice que la s
     assert.equal(p.asked.length, 0);
     assert.equal(base.length, 2, "se le contestó en el mismo paso");
     assert.match(base[1], /No podés esperar a \S+: esa tarea espera a que termine la tuya/);
+    // Y ya desde el primer encargo sabe cuáles van después de la suya (lo que les toca no es de esta tarea)
+    assert.match(base[0], /— Usar la base \([^)]*\*\*va después de esta\*\*\)/);
+    assert.match(base[0], /— Armar el catálogo \([^)]*\*\*va después de esta\*\*\)/);
+    assert.match(base[0], /no se las puede esperar/);
     const events = readFileSync(join(root, ".opensoma", "runs", "u9", "events.jsonl"), "utf8");
     assert.doesNotMatch(events, /"type":"task_waiting"/, "la tarea no quedó en pausa");
     assert.doesNotMatch(events, /"type":"task_deps_ignored"/);

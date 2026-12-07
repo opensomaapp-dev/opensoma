@@ -129,3 +129,55 @@ test("tarea: de una devolución que empieza por lo que está bien va el pedido, 
   const only = returnedBeforeBlock({ tasks: { "TASK-2": { reviews: [{ from: "seguridad", to: "dev", request: "## Lo que está bien\n\nFalta igual reenviar la referencia en el contenedor." }] } } }, { id: "TASK-1" }, { id: "dev" }).join("\n");
   assert.match(only, /reenviar la referencia/);
 });
+
+test("cada encargo marca qué tareas van después de esta: no se esperan, y quien revisa no devuelve por lo que les toca a ellas", () => {
+  const run = {
+    ...base.run,
+    tasks: {
+      "TASK-1": { title: "Armar la base", role: "dev", status: "running" },
+      "TASK-2": { title: "Usar la base", role: "dev", status: "pending", waitingFor: ["TASK-1"] },
+      "TASK-3": { title: "Armar el catálogo", role: "dev", status: "pending", waitingFor: ["TASK-2"] },
+      "TASK-4": { title: "Otra cosa", role: "dev", status: "pending", waitingFor: [] },
+    },
+  };
+  const task = { ...base.task, id: "TASK-1", role: "dev" };
+  const owner = taskPrompt({ ...base, run, task, role: { ...base.role, id: "dev" } });
+  assert.match(owner, /— Usar la base \([^)]*\*\*va después de esta\*\*\)/);
+  assert.match(owner, /— Armar el catálogo \([^)]*\*\*va después de esta\*\*\)/, "también la que depende a través de otra");
+  assert.doesNotMatch(owner, /— Otra cosa \([^)]*va después/);
+  assert.match(owner, /no se las puede esperar/);
+  assert.match(owner, /dejalo anotado y entregá/);
+  assert.doesNotMatch(owner, /Si estás probando o revisando/);
+  const tester = taskPrompt({ ...base, run, task, role: { ...base.role, id: "tester" } });
+  assert.match(tester, /Si estás probando o revisando:\*\* que todavía no ande algo que hace una de esas tareas \*\*no es motivo para devolver esta\*\*/);
+  // Sin tareas que dependan de esta, no se dice nada de eso
+  assert.doesNotMatch(taskPrompt({ ...base, run, task: { ...task, id: "TASK-4" } }), /va después de esta/);
+});
+
+test("quien planifica: cada tarea se comprueba sola y a cada agente le toca el trabajo que dice su descripción", () => {
+  const p = runLevelPrompt({
+    run: base.run,
+    role: { id: "tech-lead", tool: "codex", produces: ["tasks"] },
+    feedback: [],
+    outcomes: [],
+    cwd: "/p",
+    askable: [],
+    producesTasks: true,
+    taskRoles: [
+      { id: "disenador", description: "Diseña cada pantalla antes de programarla", replicas: 1, after: [] },
+      { id: "dev", description: "Construye las pantallas desde el diseño", replicas: 1, after: [] },
+    ],
+  });
+  assert.match(p, /cada tarea se termina y se comprueba sola/);
+  assert.match(p, /No le pongas un criterio de aceptación que recién se cumple cuando termine una tarea que viene después/);
+  assert.match(p, /a cada agente, el trabajo que dice su descripción/);
+  assert.match(p, /creá primero la tarea del primero y hacé que la del segundo dependa de ella/);
+});
+
+test("la tarea dice qué hacer y las instrucciones del agente cómo se entrega: una tarea que nombra menos no lo exime", () => {
+  const task = { ...base.task, role: "dev" };
+  const owner = taskPrompt({ ...base, task });
+  assert.match(owner, /Si la tarea nombra menos que eso[^.]*entregá igual lo que piden tus instrucciones/);
+  assert.doesNotMatch(owner, /contra lo que tus instrucciones piden de una entrega así/);
+  assert.match(taskPrompt({ ...base, task, role: { ...base.role, id: "revisor" } }), /contra lo que tus instrucciones piden de una entrega así: si falta, devolvela/);
+});
