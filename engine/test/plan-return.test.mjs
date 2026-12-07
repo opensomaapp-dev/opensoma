@@ -319,6 +319,7 @@ test("la devolución del plan le llega entera a quien lo escribió, no solo sus 
   const { root, cleanup } = setup();
   try {
     const prompts = [];
+    const reviewer = [];
     let reviews = 0;
     const points = Array.from({ length: 12 }, (_, i) => `${i + 1}. \`item-${i + 1}\` usa lo de otro ítem y no lo tiene en depende_de: sumalo.`);
     const runStep = async (step) => {
@@ -326,6 +327,7 @@ test("la devolución del plan le llega entera a quien lo escribió, no solo sus 
         prompts.push(step.prompt);
         writeFileSync(join(step.cwd, "backlog.md"), `# Backlog ${prompts.length}\n`);
       }
+      if (step.roleId === "scrum-master") reviewer.push(step.prompt);
       if (step.roleId === "scrum-master" && ++reviews === 1) {
         return reply(
           ["Revisé el backlog.", "", "**PARA: product-owner**", "", ...points, "", "En cada caso actualizá el JSON y el MD.", "", "## Sugerencias (no bloquean)", "", "- Una.", "- Dos.", "", "RESULTADO: changes_requested"].join("\n"),
@@ -338,6 +340,11 @@ test("la devolución del plan le llega entera a quien lo escribió, no solo sus 
     const asked = prompts[1].split("## Devoluciones y respuestas a tener en cuenta")[1] ?? "";
     for (const p of points) assert.ok(asked.includes(p), `falta: ${p}`);
     assert.match(asked, /Sugerencias \(no bloquean\)/);
+    // Quien devolvió vuelve con su pedido y lo comprueba: no alcanza con que el otro diga que lo aplicó
+    assert.doesNotMatch(reviewer[0], /pediste:/);
+    const mine = reviewer[1].split("pediste:")[1] ?? "";
+    for (const p of points) assert.ok(mine.includes(p), `al que devolvió le falta: ${p}`);
+    assert.match(mine, /Respuesta de product-owner:[\s\S]*punto por punto/);
     assert.doesNotMatch(asked.split("## Lo que entregás")[0].split("## Cierre")[0], /^\**RESULTADO: changes_requested/m);
   } finally {
     cleanup();

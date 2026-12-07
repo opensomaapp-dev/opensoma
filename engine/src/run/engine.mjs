@@ -1836,6 +1836,24 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       delete state.feedback[roleId];
       // Para el rol siguiente (ver earlierBlock en prompts.mjs)
       state.planNotes = { ...(state.planNotes ?? {}), [roleId]: handoff(res.text) };
+      // **Quien devolvió el plan vuelve con su propio pedido y lo comprueba punto por punto**, como en las tareas. Antes
+      // volvía sin nada: en Aurora el analista pidió cinco cambios, al product owner no le llegaron, contestó «todo
+      // aplicado» sobre los de la vuelta anterior, y el analista le creyó y aprobó sin que se hubiera tocado ninguno.
+      for (const [asker, a] of Object.entries(state.planAsked ?? {})) {
+        if (a.to !== roleId) continue;
+        state.feedback[asker] = [
+          {
+            from: `tu devolución anterior (vuelta ${a.round}) y la respuesta de ${roleId}`,
+            text:
+              `En la vuelta ${a.round} pediste:\n\n${a.request}\n\n` +
+              `Respuesta de ${roleId}:\n\n${said(cleanText(res.text))}\n\n` +
+              `Comprobá **en los archivos**, punto por punto, que cada pedido esté resuelto: que ${roleId} diga que lo aplicó no alcanza. ` +
+              "Lo que siga sin resolver, devolvelo de nuevo nombrando cada punto. No agregues pedidos nuevos, salvo un error " +
+              "que impida seguir: las mejoras opcionales van como sugerencias y no bloquean.",
+          },
+        ];
+        delete state.planAsked[asker];
+      }
 
       // Le devuelve el trabajo a un rol anterior de la planificación (`scrum-master -> product-owner: { when:
       // changes_requested }`): ese rol lo corrige y la planificación sigue de ahí, pasando de nuevo por los que vienen
@@ -1880,7 +1898,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             taskId: null,
             label: `${roleId}-devolucion`,
             why: `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no se ponen de acuerdo. Decidí vos cómo sigue:`,
-            detail: `Lo que pide ${roleId}:\n${tail(res.text)}`,
+            detail: `Lo que pide ${roleId}:\n${said(returnRequest(res.text), 6000)}`,
           });
           if (!decided) return stop(state, "blocked", `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no cierra:\n${tail(res.text)}`);
           state.planDecided = decided;
@@ -1893,6 +1911,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         delete state.planDecided;
         const last = Boolean(state.planLastNow);
         delete state.planLastNow;
+        state.planAsked = { ...(state.planAsked ?? {}), [roleId]: { to: back.to, round: state.planReturns[key], request: returnRequest(res.text) } };
         state.feedback[back.to] = [
           // El pedido entero, no sus últimas líneas: en Aurora el product owner recibía solo el final de la devolución
           // (los dos últimos puntos de seis, o ninguno), corregía eso y el mismo pedido volvía una y otra vez
