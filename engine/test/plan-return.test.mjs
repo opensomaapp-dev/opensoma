@@ -314,3 +314,32 @@ test("si después de seguir vuelve a llegar al tope, ahí sí el paso pasa a otr
   }
 });
 
+
+test("la devolución del plan le llega entera a quien lo escribió, no solo sus últimas líneas", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  try {
+    const prompts = [];
+    let reviews = 0;
+    const points = Array.from({ length: 12 }, (_, i) => `${i + 1}. \`item-${i + 1}\` usa lo de otro ítem y no lo tiene en depende_de: sumalo.`);
+    const runStep = async (step) => {
+      if (step.roleId === "product-owner") {
+        prompts.push(step.prompt);
+        writeFileSync(join(step.cwd, "backlog.md"), `# Backlog ${prompts.length}\n`);
+      }
+      if (step.roleId === "scrum-master" && ++reviews === 1) {
+        return reply(
+          ["Revisé el backlog.", "", "**PARA: product-owner**", "", ...points, "", "En cada caso actualizá el JSON y el MD.", "", "## Sugerencias (no bloquean)", "", "- Una.", "- Dos.", "", "RESULTADO: changes_requested"].join("\n"),
+        );
+      }
+      return reply("RESULTADO: ok");
+    };
+    const state = await createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x" }) }).start("Armar el backlog", { id: "p9" });
+    assert.equal(state.status, "done", state.reason);
+    const asked = prompts[1].split("## Devoluciones y respuestas a tener en cuenta")[1] ?? "";
+    for (const p of points) assert.ok(asked.includes(p), `falta: ${p}`);
+    assert.match(asked, /Sugerencias \(no bloquean\)/);
+    assert.doesNotMatch(asked.split("## Lo que entregás")[0].split("## Cierre")[0], /^\**RESULTADO: changes_requested/m);
+  } finally {
+    cleanup();
+  }
+});

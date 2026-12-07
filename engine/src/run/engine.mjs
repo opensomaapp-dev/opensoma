@@ -1892,7 +1892,9 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const last = Boolean(state.planLastNow);
         delete state.planLastNow;
         state.feedback[back.to] = [
-          { from: roleId, text: tail(res.text) },
+          // El pedido entero, no sus últimas líneas: en Aurora el product owner recibía solo el final de la devolución
+          // (los dos últimos puntos de seis, o ninguno), corregía eso y el mismo pedido volvía una y otra vez
+          { from: roleId, text: returnRequest(res.text) },
           ...(last
             ? [
                 {
@@ -3746,6 +3748,21 @@ function firstLine(text) {
 
 function tail(text) {
   return String(text ?? "").trim().split(/\r?\n/).slice(-8).join("\n");
+}
+
+/**
+ * Lo que pide quien devuelve un trabajo, para pasárselo entero a quien lo corrige (sin RESULTADO/PARA). Si es
+ * larguísimo se conserva el final, que es donde va la lista de cambios.
+ */
+export const RETURN_REQUEST_MAX = 12000;
+export function returnRequest(text) {
+  const out = String(text ?? "")
+    .trim()
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*\**(RESULTADO|PARA):/i.test(l))
+    .join("\n")
+    .trim();
+  return out.length <= RETURN_REQUEST_MAX ? out : `…${out.slice(-RETURN_REQUEST_MAX)}`;
 }
 
 /** La respuesta final de un rol, para pasársela al siguiente (sin RESULTADO/PARA, con tope). */

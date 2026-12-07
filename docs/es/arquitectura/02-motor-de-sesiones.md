@@ -182,7 +182,7 @@ Además, sin que nadie lo tenga que configurar en el equipo:
 - **Devolver en la planificación**: un rol de planificación con un camino de vuelta a uno anterior (en el equipo
   Scrum, `scrum-master -> product-owner: { when: changes_requested }`) le devuelve el trabajo: ese rol lo corrige con
   la devolución como `feedback`, y la planificación sigue de ahí, pasando de nuevo por los que vienen después
-  (`state.planReturns`). Hasta 3 vueltas por par de roles (`MAX_PLAN_RETURNS`). A la cuarta, si quien revisa puede escribir
+  (`state.planReturns`). A quien corrige le llega el pedido **entero** (`returnRequest`, hasta 12.000 caracteres), no sus últimas líneas. Hasta 3 vueltas por par de roles (`MAX_PLAN_RETURNS`). A la cuarta, si quien revisa puede escribir
   (`access: write`), hay **una última vuelta**: quien lo hizo lo corrige una vez más, avisado de que es la última
   (`state.planLast`); si después de esa vuelven a pedirle cambios, la planificación sigue y lo pendiente le llega al
   rol siguiente. El que revisa no arregla el trabajo de otro. Solo si quien revisa no puede escribir decide la
