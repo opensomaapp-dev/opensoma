@@ -740,7 +740,7 @@ export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = 
 }
 
 /** Lo que pide una devolución, sin el relato de cómo llegó a eso («Voy a leer las instrucciones…»). */
-function returnGist(text, max = 900) {
+export function returnGist(text, max = 900) {
   const s = String(text ?? "").trim();
   const head = s.search(/^#{1,4} /m);
   // Con título, el pedido es lo que sigue; sin título, lo concreto suele estar al final
@@ -750,6 +750,12 @@ function returnGist(text, max = 900) {
   const parts = body.split(/\n(?=(?:#{1,4} |\*\*[^*\n]+\*\*:?\s*(?:\n|$)))/);
   const asks = parts.filter((p) => !PRAISE.test(p.split("\n")[0]));
   if (asks.length < parts.length && asks.join("").replace(/^#.*$/gm, "").trim().length >= 40) body = asks.join("\n");
+  // Si no entra, van las partes que traen una lista numerada (el pedido), no el relato de lo que miró, que suele ir
+  // primero y se llevaba todo el lugar
+  if (body.length > max) {
+    const listed = body.split(/\n(?=(?:#{1,4} |\*\*[^*\n]+\*\*:?\s*(?:\n|$)))/).filter((p) => !PRAISE.test(p.split("\n")[0]) && /^\s*\d+[.)]\s/m.test(p));
+    if (listed.length) body = listed.join("\n").replace(/^\s*(?:#{1,4} .*|\*\*[^*\n]+\*\*:?)\s*\n+/, "");
+  }
   return body.length > max ? `${body.slice(0, max)}…` : body;
 }
 /** Títulos de las partes de una devolución que no piden nada (lo que está bien, lo que pasó, lo opcional). */
@@ -930,9 +936,9 @@ export function arbitrationPrompt({ run, arbiter, task, taskText, reviewer, owne
     ...history.flatMap((h) => [
       `### Ronda ${h.round}: ${h.from} pidió`,
       "",
-      clip(h.request, 3000),
+      said(h.request),
       "",
-      ...(h.reply ? [`**Respuesta de ${h.to}:**`, "", clip(h.reply, 3000), ""] : []),
+      ...(h.reply ? [`**Respuesta de ${h.to}:**`, "", said(h.reply), ""] : []),
     ]),
     ...(changes?.trim() ? ["## Cómo quedó el trabajo de la tarea (cambios)", "", "```diff", clip(changes, 20000), "```", ""] : []),
     "## Qué tenés que decidir",
@@ -1021,7 +1027,7 @@ export function deliveryArbitrationPrompt({ run, arbiter, reviewer, fixer, histo
     "",
     "## Lo que pidió en cada vuelta",
     "",
-    ...history.flatMap((h) => [`### Vuelta ${h.round}: ${h.from} pidió`, "", clip(h.request, 3000), ""]),
+    ...history.flatMap((h) => [`### Vuelta ${h.round}: ${h.from} pidió`, "", said(h.request), ""]),
     "## Qué tenés que decidir",
     "",
     "- Revisá en la carpeta si lo que se pide ya está hecho (a veces el revisor repite un pedido ya resuelto).",
@@ -1051,6 +1057,21 @@ export function testExcerpt(output, maxChars = 10000) {
   }
   const text = out.join("\n");
   return text.length <= maxChars ? text : `…\n${text.slice(-maxChars)}`;
+}
+
+/**
+ * **Lo que dijo un agente y otro necesita para trabajar** (un pedido de cambios, una respuesta): entero, y si es
+ * larguísimo se conservan el principio y el final (el pedido concreto suele ir al final, después del relato), con
+ * el corte a la vista. Nunca «las primeras N letras» ni «las últimas líneas»: en Aurora al product owner le llegaban
+ * las últimas 8 líneas de cada devolución (2 de 6 puntos, o ninguno) y el mismo pedido volvía una y otra vez.
+ */
+export const SAID_MAX = 12000;
+export function said(text, max = SAID_MAX) {
+  const s = String(text ?? "").trim();
+  if (s.length <= max) return s;
+  const head = Math.floor(max / 4);
+  const tail = max - head;
+  return `${s.slice(0, head)}\n\n… (se saltean ${s.length - max} caracteres del medio) …\n\n${s.slice(-tail)}`;
 }
 
 function clip(text, max) {
@@ -1249,7 +1270,7 @@ export function deliveryFixPrompt({ run, role, cwd, from, text, attempt, feedbac
     `El trabajo ya estaba terminado y entregado, pero **${from}** lo revisó y pidió cambios:`,
     "",
     "```",
-    String(text ?? "").trim().slice(0, 12000),
+    said(text),
     "```",
     "",
     "Aplicá los cambios que correspondan (los bloqueantes primero) sin romper lo que hizo el resto del equipo, y corré la " +

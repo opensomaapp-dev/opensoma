@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEngine } from "../src/run/engine.mjs";
 import { createBoard } from "../src/run/board.mjs";
-import { testExcerpt } from "../src/run/prompts.mjs";
+import { said, testExcerpt } from "../src/run/prompts.mjs";
 import { resolveExecutable, runCli } from "../src/lib/workflow-tools.mjs";
 
 // El tablero es nativo de opensoma: no hace falta instalar nada
@@ -300,4 +300,70 @@ test("la verificación del proyecto corre apenas el dev entrega: si falla vuelve
   assert.doesNotMatch(seen.dev[0], /ya la corrió/);
   // Dos que fallaron, la que pasó y la verificación final de la sesión: al integrar la tarea no se repite
   assert.equal(calls.length, 4, "al integrar no se repite: es el mismo trabajo sobre lo mismo");
+});
+
+/**
+ * Una devolución **como las escriben los agentes de verdad** (así fueron las de Aurora): primero cuentan largo lo que
+ * miraron, el pedido numerado va al final, con el PARA en negrita en el medio y las sugerencias después. Las pruebas
+ * de una línea («Falta X.») no ven lo que se pierde cuando el motor recorta.
+ */
+function realReturn(points, { story = 6000 } = {}) {
+  const told = [];
+  for (let i = 0; told.join("\n").length < story; i++) told.push(`Revisé el archivo ${i} contra los criterios de aceptación, corrí lo que pude y comparé el resultado con lo que pide la especificación, punto por punto.`);
+  return [
+    "## Qué hice",
+    "",
+    ...told,
+    "",
+    "## Cambios a aplicar",
+    "",
+    "**PARA: dev**",
+    "",
+    ...points,
+    "",
+    "En cada caso corregí el archivo y su prueba.",
+    "",
+    "## Sugerencias (no bloquean)",
+    "",
+    "- Renombrar la variable.",
+    "- Sumar un comentario.",
+    "- Ordenar los imports.",
+    "",
+    "RESULTADO: changes_requested",
+  ].join("\n");
+}
+const POINTS = Array.from({ length: 9 }, (_, i) => `${i + 1}. \`Archivo${i + 1}.java\` — falta validar el campo-${i + 1}: agregalo.`);
+const hasAll = (text, where) => {
+  for (const pt of POINTS) assert.ok(String(text).includes(pt), `${where}: se perdió «${pt}»`);
+};
+
+test("una devolución larga, como las de verdad, le llega entera a quien corrige y a quien la verifica después", opts, async () => {
+  const { state, seen } = await run({
+    reviewer: (_, n) => (n === 1 ? realReturn(POINTS) : "Resuelto.\nRESULTADO: ok"),
+  });
+  assert.equal(state.status, "done", state.reason);
+  hasAll(seen.dev[1], "el dev");
+  // Quien devolvió vuelve con su propio pedido: antes se guardaban las primeras 4000 letras (el relato, sin el pedido)
+  hasAll(seen.reviewer[1].split("En la ronda 1 pediste:")[1], "el revisor, al verificar");
+});
+
+test("con una devolución larga, quien decide cuando no hay acuerdo ve todo lo que se pidió", opts, async () => {
+  const { state, seen } = await run({
+    reviewer: (prompt) => (prompt.includes("Decisión del líder técnico") ? "Con la decisión, está bien.\nRESULTADO: ok" : realReturn(POINTS)),
+  });
+  assert.equal(state.status, "done", state.reason);
+  assert.equal(seen.techLead.length, 1);
+  hasAll(seen.techLead[0], "el líder técnico");
+  // Y en la vuelta siguiente, de la ronda anterior le queda al dev lo que se pedía, no la primera línea del relato
+  const before = seen.dev[2].split("Lo que ya te había pedido antes:")[1]?.split("Pedido de ahora:")[0] ?? "";
+  assert.match(before, /Ronda 1: [\s\S]*Archivo1\.java/);
+});
+
+test("lo que dijo un agente no se corta por el principio ni por el final: si es larguísimo, se saltea el medio y se avisa", () => {
+  assert.equal(said("  corto  "), "corto");
+  const long = `EMPIEZA ${"x".repeat(30000)} TERMINA`;
+  const out = said(long);
+  assert.ok(out.startsWith("EMPIEZA") && out.endsWith("TERMINA"));
+  assert.match(out, /se saltean \d+ caracteres del medio/);
+  assert.ok(out.length < 12200);
 });

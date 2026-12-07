@@ -153,6 +153,7 @@ cd mobile/bridge && npm test         # el puente (levanta el simulador de Cloudf
   dato, una decisión) **se le pregunta a la persona y la sesión espera** (`personUnblocks` en
   `engine/src/run/engine.mjs`). Nunca frenes una sesión por algo que la persona puede resolver: ver
   [doc 14](docs/es/arquitectura/14-fallas-y-recuperacion.md).
+- **Lo que un agente le pasa a otro va entero** (un pedido de cambios, una respuesta, lo que dejó el rol anterior): con `said` de `engine/src/run/prompts.mjs`, nunca con `slice(0, N)` ni «las últimas líneas». Y su prueba usa un texto largo, como los de los agentes de verdad (`realReturn` en `engine/test/run-reviews.test.mjs`), no una frase.
 - Comentarios que explican el **porqué** (trampas de una herramienta, casos de Windows), con la densidad del archivo.
 - **Tablas y listas que pueden crecer, con paginador** (`Pager` y `usePaged` de `panel/src/components/ui/pager.tsx`), no
   cortadas con `slice(0, N)`: así ninguna pantalla se hace gigante y no queda nada sin mostrar.

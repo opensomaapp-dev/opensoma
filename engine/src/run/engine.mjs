@@ -55,6 +55,8 @@ import {
   runLevelPrompt,
   specInline,
   taskPrompt,
+  said,
+  returnGist,
 } from "./prompts.mjs";
 
 /**
@@ -2212,7 +2214,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && e.to !== roleId) : null;
         if (back && plan.byId.has(back.to)) {
           state.deliveryReturns = (state.deliveryReturns ?? 0) + 1;
-          state.deliveryHistory = [...(state.deliveryHistory ?? []), { round: state.deliveryReturns, from: roleId, request: cleanText(res.text).slice(0, 4000) }];
+          state.deliveryHistory = [...(state.deliveryHistory ?? []), { round: state.deliveryReturns, from: roleId, request: said(cleanText(res.text)) }];
           const max = team.limits.maxAttemptsPerTask;
           if (state.deliveryReturns > max) {
             // Antes de trabar la entrega: una vuelta más con la herramienta más capaz del que corrige y, si igual
@@ -2257,7 +2259,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           if (fix.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo aplicar los cambios que pidió ${roleId}:\n${tail(fix.text)}`);
           W(state).save(state.integrationDir, `${fixer.id}: cambios pedidos por ${roleId}`);
           // Lo que respondió quien corrigió: al volver a entregar se contesta en cada hilo de la revisión
-          state.deliveryHistory.at(-1).reply = cleanText(fix.text).slice(0, 4000);
+          state.deliveryHistory.at(-1).reply = said(cleanText(fix.text));
           state.deliveryHistory.at(-1).by = fixer.id;
           delete state.feedback[roleId];
           if (state.verify) state.verify.final = false;
@@ -2848,7 +2850,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         for (const [rev, pv] of Object.entries(task.pendingVerify ?? {})) {
           if (pv.to !== current) continue;
           const last = (task.reviews ?? []).filter((h) => h.from === rev && h.to === current).at(-1);
-          if (last) last.reply = cleanText(res.text).slice(0, 4000);
+          if (last) last.reply = said(cleanText(res.text));
           task.feedback[rev] = [
             {
               from: `tu devolución anterior (ronda ${pv.round}) y la respuesta de ${current}`,
@@ -2880,7 +2882,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         // de código le devolvía la tarea al dev, se le preguntaba a la persona, contestaba, y a la vuelta siguiente
         // se le preguntaba lo mismo, sin fin.
         if (loop && task.personDecided?.[`${current}>${loop.to}`]) {
-          const pending = cleanText(res.text).slice(0, 2000);
+          const pending = said(cleanText(res.text));
           task.reviews = task.reviews ?? [];
           task.reviews.push({ round: (task.returns?.[`${current}>${loop.to}`] ?? 0) + 1, from: current, to: loop.to, request: pending, pending: true });
           note(task.id, `${current} sigue sin aprobar después de la decisión del líder técnico y de la persona: la tarea sigue, con esto pendiente.
@@ -2903,7 +2905,7 @@ ${pending}`);
           task.returns = { ...(task.returns ?? {}), [pair]: (task.returns?.[pair] ?? 0) + 1 };
           task.attempts[loop.to] = (task.attempts[loop.to] ?? 0) + 1;
           task.reviews = task.reviews ?? [];
-          task.reviews.push({ round: task.returns[pair], from: current, to: loop.to, request: cleanText(res.text).slice(0, 4000) });
+          task.reviews.push({ round: task.returns[pair], from: current, to: loop.to, request: said(cleanText(res.text)) });
           let decision = null;
           let decider = "del líder técnico";
           if (task.returns[pair] >= max) {
@@ -2916,7 +2918,7 @@ ${pending}`);
                 taskId: task.id,
                 label: `${task.id.toLowerCase()}-${current}-vueltas`,
                 why: `${task.id}: ${current} le devolvió la tarea a ${loop.to} ${max} veces y no se ponen de acuerdo. Decidí vos cómo sigue:`,
-                detail: `Lo que pide ${current}:\n${cleanText(res.text).slice(0, 3000)}`,
+                detail: `Lo que pide ${current}:\n${said(cleanText(res.text), 6000)}`,
               });
               if (!got) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
               decision = got.answer;
@@ -2938,7 +2940,7 @@ ${pending}`);
                   ? `Decisión ${decider} después de ${max} vueltas (manda sobre lo que pida ${current}):\n\n${decision}\n\n---\n\n`
                   : `Devolución ${round} de ${max - 1}${round >= max - 1 ? " — es la última: si quedan diferencias, decide el líder técnico" : ""}.\n\n`) +
                 (earlier.length
-                  ? `Lo que ya te había pedido antes:\n${earlier.map((h) => `- Ronda ${h.round}: ${firstLine(h.request)}`).join("\n")}\n\n`
+                  ? `Lo que ya te había pedido antes:\n${earlier.map((h) => `- Ronda ${h.round}: ${returnGist(h.request, 600).replace(/\n+/g, " ")}`).join("\n")}\n\n`
                   : "") +
                 `Pedido de ahora:\n\n${cleanText(res.text)}\n\n` +
                 "Resolvé cada punto. Si no estás de acuerdo con alguno, explicá por qué al final, en una sección " +
@@ -3752,9 +3754,8 @@ function tail(text) {
 
 /**
  * Lo que pide quien devuelve un trabajo, para pasárselo entero a quien lo corrige (sin RESULTADO/PARA). Si es
- * larguísimo se conserva el final, que es donde va la lista de cambios.
+ * larguísimo, ver `said` en prompts.mjs.
  */
-export const RETURN_REQUEST_MAX = 12000;
 export function returnRequest(text) {
   const out = String(text ?? "")
     .trim()
@@ -3762,7 +3763,7 @@ export function returnRequest(text) {
     .filter((l) => !/^\s*\**(RESULTADO|PARA):/i.test(l))
     .join("\n")
     .trim();
-  return out.length <= RETURN_REQUEST_MAX ? out : `…${out.slice(-RETURN_REQUEST_MAX)}`;
+  return said(out);
 }
 
 /** La respuesta final de un rol, para pasársela al siguiente (sin RESULTADO/PARA, con tope). */
@@ -3772,7 +3773,7 @@ function handoff(text) {
     .split(/\r?\n/)
     .filter((l) => !/^\s*(RESULTADO|PARA):/i.test(l));
   const out = lines.join("\n").trim();
-  return out.length <= 2000 ? out : `…${out.slice(-2000)}`;
+  return said(out, 6000);
 }
 
 /** Archivos creados o cambiados desde que arrancó la sesión, sin lo de opensoma. */
