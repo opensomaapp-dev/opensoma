@@ -38,7 +38,7 @@ team, a law firm, a marketing agency or any other area.
 
 Before something reaches the person, the team tries to solve it alone. There are two mechanisms (`engine.mjs`):
 
-- **Waiting for another task** (`RESULTADO: espera` + `ESPERA: TASK-…`). Each task step sees «Las otras tareas de
+- **Waiting for another task** (`RESULTADO: espera` + `ESPERA: TASK-…`). A task cannot wait for one that waits for it, directly or through others (`waitTargets`): it is told in the same step that its own goes first and it goes on, without pausing. Each task step sees «Las otras tareas de
   esta sesión» (the other tasks of this session), with their status. If what it is missing is being done by another
   one that has not finished, the agent leaves done what it can and waits for it: the task is paused (`pauseTask`,
   event `task_waiting`), resumed when that one ends with its work already merged in the folder (`resumeAfterWait`,

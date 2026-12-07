@@ -38,7 +38,7 @@ estudio jurídico, una agencia de marketing o cualquier otra área.
 
 Antes de que algo le llegue a la persona, el equipo lo intenta resolver solo. Hay dos mecanismos (`engine.mjs`):
 
-- **Esperar a otra tarea** (`RESULTADO: espera` + `ESPERA: TASK-…`). Cada paso de una tarea ve «Las otras tareas de
+- **Esperar a otra tarea** (`RESULTADO: espera` + `ESPERA: TASK-…`). No se puede esperar a una tarea que espera a esta, directo o a través de otras (`waitTargets`): se le contesta en el mismo paso que la suya va primero y sigue, sin pausarse. Cada paso de una tarea ve «Las otras tareas de
   esta sesión», con su estado. Si lo que le falta lo está haciendo otra que no terminó, el agente deja hecho lo que
   puede y la espera: la tarea se pausa (`pauseTask`, evento `task_waiting`), se retoma cuando esa termina con su
   trabajo ya junto en la carpeta (`resumeAfterWait`, evento `task_resumed`) y sigue **el mismo rol** desde donde

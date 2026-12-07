@@ -288,3 +288,42 @@ test("a la persona se le pregunta una sola vez por la misma devolución: si el q
   }
 });
 
+
+test("una tarea no puede esperar a otra que depende de ella: se le dice que la suya va primero y sigue, sin quedar las dos en pausa", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  const p = person(root, "u9", () => "no debería preguntarme");
+  try {
+    const base = [];
+    const engine = createEngine(root, {
+      availableTools: () => ({ "claude-code": "x" }),
+      runStep: async (step) => {
+        if (step.roleId === "coordinadora") {
+          const b = createBoard(root);
+          const first = b.createTask({ title: "Armar la base", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"] });
+          const middle = b.createTask({ title: "Usar la base", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"], dependsOn: [first] });
+          b.createTask({ title: "Armar el catálogo", description: "x", labels: [`run:${runIdOf(step)}`, "role:redactora"], dependsOn: [middle] });
+          return reply("RESULTADO: ok");
+        }
+        if (step.roleId === "redactora" && /Armar la base/.test(step.prompt.split("## Las otras tareas")[0])) {
+          base.push(step.prompt);
+          writeFileSync(join(step.cwd, "base.md"), "Base\n");
+          // Como plataforma en Aurora: hizo lo suyo y pide esperar a la tarea del catálogo, que depende de la suya
+          const other = step.prompt.match(/^- (\S+) — Armar el catálogo/m)?.[1];
+          if (base.length === 1) return reply(`La base quedó; el comando del catálogo todavía no arranca.\nESPERA: ${other}\nRESULTADO: espera`);
+        }
+        return reply("RESULTADO: ok");
+      },
+    });
+    const state = await engine.start("Base y catálogo", { id: "u9" });
+    assert.equal(state.status, "done", state.reason);
+    assert.equal(p.asked.length, 0);
+    assert.equal(base.length, 2, "se le contestó en el mismo paso");
+    assert.match(base[1], /No podés esperar a \S+: esa tarea espera a que termine la tuya/);
+    const events = readFileSync(join(root, ".opensoma", "runs", "u9", "events.jsonl"), "utf8");
+    assert.doesNotMatch(events, /"type":"task_waiting"/, "la tarea no quedó en pausa");
+    assert.doesNotMatch(events, /"type":"task_deps_ignored"/);
+  } finally {
+    p.stop();
+    cleanup();
+  }
+});

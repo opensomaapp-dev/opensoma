@@ -3259,6 +3259,27 @@ ${pending}`);
     if (!task) return { wait: [], note: "Este paso no es de una tarea: no hay a quién esperar. Resolvelo con el equipo o decidilo vos." };
     const waited = new Set(task.waitedOn ?? []);
     const known = ids.filter((id) => id !== taskId && state.tasks[id]);
+    // **No se puede esperar a una tarea que espera a esta** (directo o a través de otras): ninguna de las dos
+    // arrancaría nunca. En Aurora la tarea del esqueleto del proyecto terminó lo suyo y pidió esperar a la del
+    // catálogo, que dependía de ella: quedó en pausa con todas las demás atrás, hasta que no quedó nada corriendo.
+    const needsMe = (id, seen = new Set()) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const t = state.tasks[id];
+      const deps = [...(t?.waitingFor ?? []), ...(t?.waitsOn ?? [])];
+      return deps.includes(taskId) || deps.some((d) => needsMe(d, seen));
+    };
+    const circular = known.filter((id) => state.tasks[id].status !== "done" && needsMe(id));
+    if (circular.length) {
+      return {
+        wait: [],
+        note:
+          `No podés esperar a ${circular.join(", ")}: ${circular.length > 1 ? "esas tareas esperan" : "esa tarea espera"} a que termine la tuya (${taskId}), ` +
+          "así que ninguna arrancaría. Tu tarea va primero: terminá lo que le toca con lo que hay y entregala. Lo que le toca " +
+          `a ${circular.join(", ")} lo hace ${circular.length > 1 ? "cada una" : "esa tarea"} después, sobre tu trabajo: no lo hagas vos ni lo esperes; ` +
+          "si algo de lo tuyo recién se va a poder comprobar entonces, dejalo anotado.",
+      };
+    }
     const wait = known.filter((id) => state.tasks[id].status !== "done" && !waited.has(id));
     if (wait.length) return { wait, note: "" };
     if (!known.length) {
