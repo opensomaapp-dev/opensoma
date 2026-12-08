@@ -90,9 +90,15 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
 - **Una devolución no repite todo el recorrido** (`skips` y `advance` en `taskPipeline`). Cuando alguien del recorrido
   da por buena una tarea, queda anotado cómo estaba (`task.approved[rol]`, un commit). Si después otro la devuelve y
   quien la hizo la corrige, los que ya la habían aprobado **no la revisan de nuevo** mientras lo que cambió desde su
-  aprobación sea chico (`SMALL_FIX_LINES`, 200 líneas entre agregadas y sacadas, contadas con `changedLines`): la mira
-  quien la devolvió, y sigue con los que todavía no la vieron. Un arreglo más grande ya es otro trabajo y vuelve a
-  pasar por todos. Quien devolvió recibe **solo lo que cambió desde su devolución** («Lo que cambió desde tu
+  aprobación sea chico (`SMALL_FIX_LINES`, 200 líneas entre agregadas y sacadas, contadas por archivo con
+  `changedByFile`): la mira quien la devolvió, y sigue con los que todavía no la vieron. En esa cuenta **no entran los
+  archivos que escribe un programa**: los que regenera la verificación (`state.regenerated`) y los de versiones
+  exactas de las dependencias (`writtenByAProgram`: `*-lock.*`, `*.lock`, `*.sum`), que con un arreglo de dos líneas
+  mueven cientos. Tampoco la revisan de nuevo si el arreglo es más grande (hasta `ASKED_FIX_LINES`, 600) pero **todo
+  lo que tocó está en los archivos que nombró quien la devolvió** (`namesFile` sobre su pedido). Si el arreglo tocó
+  algo que nadie pidió, o rehízo el archivo, sí la vuelven a ver, pero reciben **solo lo que cambió desde su
+  aprobación** («Lo que cambió desde que la aprobaste», `task.recheck`), no la tarea entera. Y a quien devolvió se le
+  dice que es quien mira el arreglo: además de su pedido, le toca avisar si rompió algo que estaba bien. Quien devolvió recibe **solo lo que cambió desde su devolución** («Lo que cambió desde tu
   devolución», `task.verifySince`), también si escribe (el tester), en vez del cambio entero de la tarea. La
   verificación del proyecto corre igual al integrar. En Aurora el 59 % del consumo de una sesión fue después de una
   devolución: el revisor de código devolvía una tarea, el dev la corregía y el tester, que ya la había aprobado, la

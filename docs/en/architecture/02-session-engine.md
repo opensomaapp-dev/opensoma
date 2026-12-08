@@ -92,9 +92,16 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
 - **A return does not repeat the whole path** (`skips` and `advance` in `taskPipeline`). When someone on the path
   approves a task, how it was at that point is recorded (`task.approved[role]`, a commit). If someone else returns it
   later and whoever did it fixes it, those who had already approved it **do not review it again** as long as what
-  changed since their approval is small (`SMALL_FIX_LINES`, 200 lines added plus removed, counted with
-  `changedLines`): whoever returned it looks at it, and it goes on to those who have not seen it yet. A bigger fix is
-  new work and goes through everyone again. Whoever returned it gets **only what changed since their return** («Lo que
+  changed since their approval is small (`SMALL_FIX_LINES`, 200 lines added plus removed, counted per file with
+  `changedByFile`): whoever returned it looks at it, and it goes on to those who have not seen it yet. That count
+  **leaves out the files a program writes**: the ones verification regenerates (`state.regenerated`) and the ones
+  with the exact versions of the dependencies (`writtenByAProgram`: `*-lock.*`, `*.lock`, `*.sum`), where a two-line
+  fix moves hundreds of lines. They do not review it again either if the fix is bigger (up to `ASKED_FIX_LINES`, 600)
+  but **everything it touched is in the files named by whoever returned it** (`namesFile` on their request). If the
+  fix touched something nobody asked for, or rewrote the file, they do see it again, but they get **only what changed
+  since their approval** («Lo que cambió desde que la aprobaste», `task.recheck`), not the whole task. And whoever
+  returned it is told they are the one looking at the fix: besides their request, they have to say if it broke
+  something that was fine. Whoever returned it gets **only what changed since their return** («Lo que
   cambió desde tu devolución», `task.verifySince`), also if it writes (the tester), instead of the task's whole
   change. The project's verification still runs on integration. In Aurora 59% of a session's usage came after a
   return: the code reviewer returned a task, the dev fixed it and the tester, who had already approved it, tested it

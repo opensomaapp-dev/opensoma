@@ -42,7 +42,7 @@ limits:
 `;
 
 /** Corre el equipo con un dev y un reviewer de mentira; devuelve qué recibió cada uno. */
-async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], devLines = null, verify = null }) {
+async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], devLines = null, devWrites = null, verify = null }) {
   const root = mkdtempSync(join(tmpdir(), "osm-rev-"));
   const sh = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
   sh(["init", "-q", "-b", "main"]);
@@ -69,6 +69,7 @@ async function run({ reviewer, dev, techLead, tester, team = TEAM, labels = [], 
           seen.dev.push(step.prompt);
           const extra = devLines?.(seen.dev.length) ?? 0;
           writeFileSync(join(step.cwd, "UserService.java"), `class UserService { int v = ${seen.dev.length}; }\n${Array.from({ length: extra }, (_, i) => `// ${seen.dev.length}-${i}\n`).join("")}`);
+          devWrites?.(step.cwd, seen.dev.length);
           text = dev?.(step.prompt, seen.dev.length) ?? "Listo.\nRESULTADO: ok";
         } else if (step.roleId === "reviewer") {
           seen.reviewer.push(step.prompt);
@@ -246,6 +247,44 @@ test("una devolución no repite todo el recorrido: quien ya aprobó no revisa de
   const big = await run({ ...back, devLines: (n) => (n === 2 ? 300 : 0) });
   assert.equal(big.state.status, "done", big.state.reason);
   assert.equal(big.seen.tester.length, 2, "con 300 líneas nuevas el tester la prueba de nuevo");
+  // …pero ve solo lo que cambió desde que la aprobó, no la tarea entera otra vez
+  assert.match(big.seen.tester[1], /## Lo que cambió desde que la aprobaste/);
+  assert.match(big.seen.tester[1], /no revises ni pruebes la tarea entera de nuevo/);
+  assert.doesNotMatch(big.seen.tester[1], /## Cambios hechos en esta tarea hasta ahora|## Lo que cambió desde tu devolución/);
+  // Y quien devolvió sabe que es quien mira el arreglo: le toca avisar si rompió algo de alrededor
+  assert.match(small.seen.reviewer[1], /Sos quien mira este arreglo[\s\S]*no haya roto ni sacado algo que estaba bien/);
+});
+
+test("después de una devolución, quien ya aprobó vuelve a mirar solo si el arreglo tocó algo que nadie pidió; los archivos que escribe un programa no cuentan", opts, async () => {
+  const names = (_, n) =>
+    n === 1
+      ? "Revisé el alta completa.\n\n1. `UserService.java`: falta validar el email antes de guardar y el mensaje de error no dice qué campo falló.\n2. `UserService.java`: el método mezcla la validación con el guardado; separalos.\n\nRESULTADO: changes_requested"
+      : "Resuelto.\nRESULTADO: ok";
+  const base = { tester: () => "Probado.\nRESULTADO: ok", reviewer: names, team: TEAM_CHAIN };
+  // Arreglo mediano, todo en el archivo que nombró el revisor: lo mira el revisor, el tester no repite
+  const asked = await run({ ...base, devLines: (n) => (n === 2 ? 300 : 0) });
+  assert.equal(asked.state.status, "done", asked.state.reason);
+  assert.equal(asked.seen.tester.length, 1, "300 líneas en el archivo pedido: el tester no la prueba de nuevo");
+  assert.equal(asked.seen.reviewer.length, 2);
+  // Rehacer el archivo ya es otro trabajo, lo haya pedido quien lo haya pedido
+  const rewrite = await run({ ...base, devLines: (n) => (n === 2 ? 700 : 0) });
+  assert.equal(rewrite.seen.tester.length, 2, "700 líneas: vuelve a pasar por el tester");
+  // El arreglo tocó además un archivo que nadie pidió: el tester lo ve de nuevo
+  const beyond = await run({
+    ...base,
+    devWrites: (cwd, n) => n === 2 && writeFileSync(join(cwd, "Billing.java"), Array.from({ length: 300 }, (_, i) => `// cobro ${i}\n`).join("")),
+  });
+  assert.equal(beyond.state.status, "done", beyond.state.reason);
+  assert.equal(beyond.seen.tester.length, 2, "tocó Billing.java, que nadie pidió");
+  assert.match(beyond.seen.tester[1], /## Lo que cambió desde que la aprobaste[\s\S]*Billing\.java/);
+  // Un arreglo chico que mueve cientos de líneas de las versiones de las dependencias sigue siendo chico
+  const lock = await run({
+    ...base,
+    reviewer: (_, n) => (n === 1 ? "1. Subí la dependencia vulnerable.\nRESULTADO: changes_requested" : "Resuelto.\nRESULTADO: ok"),
+    devWrites: (cwd, n) => n === 2 && writeFileSync(join(cwd, "pnpm-lock.yaml"), Array.from({ length: 900 }, (_, i) => `  paquete-${i}: 1.0.${i}\n`).join("")),
+  });
+  assert.equal(lock.state.status, "done", lock.state.reason);
+  assert.equal(lock.seen.tester.length, 1, "pnpm-lock.yaml lo escribe un programa: no cuenta");
 });
 
 test("un revisor «solo cuando hace falta» revisa las tareas que quien planificó marcó para él; sin marcas, todas", opts, async () => {

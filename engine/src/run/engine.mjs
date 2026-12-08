@@ -123,6 +123,50 @@ export function authorTool(state, taskId, roleId) {
  */
 export const SMALL_FIX_LINES = 200;
 
+/**
+ * Hasta cuántas líneas quien ya aprobó no vuelve a mirar un arreglo que tocó **solo los archivos que nombró quien
+ * devolvió la tarea** (más que eso ya es rehacer el trabajo, lo haya pedido quien lo haya pedido).
+ */
+export const ASKED_FIX_LINES = 600;
+
+/**
+ * Archivos que escribe un programa y nadie revisa a mano (los de versiones exactas de las dependencias): no cuentan
+ * para saber si un arreglo es chico. Un arreglo de dos líneas que cambia una dependencia mueve cientos de líneas de
+ * estos archivos, y con eso la tarea volvía a pasar por todos.
+ */
+const WRITTEN_BY_A_PROGRAM = /(^|\/)[^/]*([-.]lock(\.[a-z0-9]+)?|\.lockb|\.sum)$/i;
+export const writtenByAProgram = (file) => WRITTEN_BY_A_PROGRAM.test(String(file ?? ""));
+
+/** Cuántas líneas cambió un diff en cada archivo (sirve el de git y el de las versiones propias). */
+export function changedByFile(diff) {
+  const out = new Map();
+  let file = "";
+  for (const l of String(diff ?? "").split("\n")) {
+    const head = l.match(/^diff --git a\/(.+?) b\/(.+)$/);
+    if (head) {
+      file = head[2];
+      if (!out.has(file)) out.set(file, 0);
+      continue;
+    }
+    if (l.startsWith("+++") || l.startsWith("---")) continue;
+    if (l[0] === "+" || l[0] === "-") out.set(file, (out.get(file) ?? 0) + 1);
+  }
+  return out;
+}
+
+/**
+ * Si un pedido (la devolución de quien revisa) nombra un archivo: por su ruta o por su nombre. Un nombre muy corto
+ * (`a.ts`) solo vale con la ruta, para que no coincida con cualquier cosa.
+ */
+export function namesFile(request, file) {
+  const text = String(request ?? "");
+  const path = String(file ?? "").replace(/\\/g, "/");
+  if (!path) return false;
+  if (text.includes(path)) return true;
+  const base = path.split("/").pop();
+  return base.length >= 6 && text.includes(base);
+}
+
 /** Cuántas líneas agrega o saca un diff (sin contar los encabezados `+++` / `---` de cada archivo). */
 export function changedLines(diff) {
   let n = 0;
@@ -2793,8 +2837,20 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         }
         const sha = id !== owner ? task.approved?.[id] : null;
         if (!sha) return null;
-        const n = changedLines(W(state).diffSince(task.dir, sha));
+        // Lo que cambió desde que la aprobó, sin los archivos que escribe un programa (los que regenera la
+        // verificación y los de versiones exactas de las dependencias): esos no los revisa nadie a mano
+        const regenerated = new Set(state.regenerated ?? []);
+        const touched = [...changedByFile(W(state).diffSince(task.dir, sha))].filter(([f]) => !regenerated.has(f) && !writtenByAProgram(f));
+        const n = touched.reduce((a, [, lines]) => a + lines, 0);
         if (n <= SMALL_FIX_LINES) return `${id} ya la había aprobado y lo que cambió después es chico (${n} línea(s)): no la revisa de nuevo`;
+        // Más grande, pero **todo en los archivos que nombró quien la devolvió**: lo mira quien lo pidió, que es quien
+        // sabe qué pidió. Si el arreglo tocó algo que nadie pidió, ahí sí lo ven de nuevo los que ya habían aprobado.
+        const asked = (task.reviews ?? []).filter((h) => h.to === owner && h.from !== id).at(-1);
+        if (asked && n <= ASKED_FIX_LINES && touched.every(([f]) => f && namesFile(asked.request, f))) {
+          return `${id} ya la había aprobado y lo que cambió después (${n} línea(s)) está todo en los archivos que pidió corregir ${asked.from}: no la revisa de nuevo`;
+        }
+        // La vuelve a ver, pero **solo lo que cambió desde que la aprobó** (el resto ya lo dio por bueno)
+        task.recheck = { ...(task.recheck ?? {}), [id]: sha };
         delete task.approved[id];
         return null;
       };
@@ -2828,7 +2884,9 @@ Respuesta: ${got.answer.slice(0, 600)}`);
             const changes = W(state).diffSince(task.dir, task.dir === projectRoot ? task.startSha : state.branch);
             // Quien devolvió la tarea y la vuelve a ver recibe **solo lo que cambió desde su devolución** (también si
             // escribe, como el tester): el resto ya lo vio
-            const since = task.verifySince?.[current];
+            const returned = task.verifySince?.[current];
+            // …y quien ya la había aprobado y la vuelve a ver, solo lo que cambió desde su aprobación
+            const since = returned ?? task.recheck?.[current];
             const fix = since ? W(state).diffSince(task.dir, since) : "";
             return taskPrompt({
               run: state,
@@ -2837,7 +2895,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               task,
               taskText: safeView(task.id),
               diff: fix.trim() ? fix : role.access === "read-only" ? changes : "",
-              diffSinceReturn: Boolean(fix.trim()),
+              diffSinceReturn: Boolean(fix.trim()) && Boolean(returned),
+              diffSinceApproval: Boolean(fix.trim()) && !returned,
               // Quien prueba o revisa sabe que la verificación del proyecto ya pasó sobre este mismo trabajo
               verified: current !== owner && task.trial?.ok === true && task.trial.sha === W(state).head(task.dir),
               // Qué toca lo que ya cambió la tarea (quién lo usa, qué pruebas): para no explorar el proyecto buscándolo
@@ -2856,6 +2915,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         }
         delete task.feedback[current];
         if (task.verifySince) delete task.verifySince[current];
+        if (task.recheck) delete task.recheck[current];
         // Conflicto al integrar que el dev resolvió juntando las dos versiones, sin tocar nada más: lo de cada lado ya
         // pasó por el tester y el revisor, así que no se repite el recorrido (la verificación del proyecto igual corre
         // al integrar). Sin verificación, solo con archivos de texto; con cualquier duda, recorrido completo.

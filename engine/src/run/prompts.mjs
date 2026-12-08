@@ -668,7 +668,7 @@ function changedBlock(changed) {
 }
 
 /** Paso sobre una tarea (dev, tester, reviewer…): trabaja en el worktree de la tarea. */
-export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = false, feedback, outcomes, cwd, askable, verify = null, verified = false, impact = [] }) {
+export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = false, diffSinceApproval = false, feedback, outcomes, cwd, askable, verify = null, verified = false, impact = [] }) {
   const lines = [
     `# Sesión ${run.id} — ${task.id} — paso de ${role.id}`,
     "",
@@ -726,6 +726,24 @@ export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = 
         "## Lo que cambió desde tu devolución",
         "",
         "Es solo lo que se tocó después de lo que pediste: mirá eso contra tu pedido. El resto de la tarea ya lo viste; no la revises de nuevo entera.",
+        "",
+        // Los que ya la habían aprobado no vuelven a mirar un arreglo chico o que toca solo lo pedido: este rol es
+        // quien ve el arreglo, así que también le toca avisar si rompió algo de alrededor
+        "**Sos quien mira este arreglo**: los que ya habían aprobado la tarea no la revisan de nuevo si el arreglo es chico o toca solo lo que pediste. " +
+          "Además de tu pedido, fijate que el arreglo no haya roto ni sacado algo que estaba bien (una prueba, un comportamiento, otra parte del mismo archivo): " +
+          "si lo hizo, devolvela diciendo qué.",
+        "",
+        "```diff",
+        clip(diff, 40000),
+        "```",
+        "",
+      );
+    } else if (diffSinceApproval) {
+      lines.push(
+        "## Lo que cambió desde que la aprobaste",
+        "",
+        "Ya habías dado por buena esta tarea. Después otro rol la devolvió y se corrigió: esto es **solo lo que cambió desde tu aprobación**. " +
+          "Mirá eso, y lo que eso pueda afectar de lo que ya habías visto. El resto ya lo aprobaste: no revises ni pruebes la tarea entera de nuevo.",
         "",
         "```diff",
         clip(diff, 40000),
