@@ -689,6 +689,11 @@ export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = 
     ...workdir(cwd, cwd === run.projectRoot ? "el proyecto, rama actual" : `copia de trabajo propia de ${task.id}; se integra al proyecto cuando se aprueba`),
     "Trabajá solo en lo que esta tarea necesita. No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
     "",
+    // El agente no sabía que el paso tiene un tope: en Aurora el diseñador se pasó más de media hora sacando capturas
+    "**El paso tiene un tope de tiempo: usalo en el trabajo de la tarea.** Lo que va alrededor (evidencia, comprobaciones, " +
+      "capturas, informes) se hace por el camino más corto y una sola vez, al final: no armes un programa para producirlo si " +
+      "tu herramienta ya te lo da, no rehagas todo por un cambio chico y no te quedes esperando en un bucle a que algo termine.",
+    "",
     // En Aurora las tareas del diseñador nombraban solo documentos: escribió 215 KB de texto y no abrió la herramienta de
     // diseño que sus instrucciones le piden usar siempre; quien revisa lo aprobó porque «para el alcance de la tarea» alcanzaba
     "**La tarea dice qué hay que hacer; tus instrucciones y tus skills dicen cómo se hace en tu oficio y qué se entrega** " +
@@ -1107,6 +1112,69 @@ export function testExcerpt(output, maxChars = 10000) {
  * el corte a la vista. Nunca «las primeras N letras» ni «las últimas líneas»: en Aurora al product owner le llegaban
  * las últimas 8 líneas de cada devolución (2 de 6 puntos, o ninguno) y el mismo pedido volvía una y otra vez.
  */
+/**
+ * **En qué se le fue el tiempo a un paso**, para decírselo al agente cuando llega al tope y sigue. Sale de la actividad
+ * del paso (lo mismo que se ve en la sesión en vivo), así que sirve para cualquier herramienta y cualquier oficio: cada
+ * cosa dura hasta la siguiente, y lo mismo repetido se suma. Devuelve solo lo que pesa (dos minutos o más y al menos
+ * el 15 % del paso), o nada si el tiempo estuvo repartido.
+ * En Aurora el diseñador llegó dos veces al tope de 30 minutos: sus instrucciones pedían capturas guardadas y armó un
+ * programa con un navegador para sacar 21, que rehízo entero cuatro veces; más de la mitad de cada paso fue esperar eso,
+ * y nadie se lo dijo.
+ * @param {{ at: number, kind?: string, text: string }[]} activity
+ * @param {number} end cuándo se cortó el paso (ms)
+ * @returns {string[]} líneas de una lista, de lo que más tiempo llevó a lo que menos
+ */
+export function timeSpent(activity, end) {
+  const list = (activity ?? []).filter((a) => a && Number.isFinite(a.at));
+  if (list.length < 2) return [];
+  const total = end - list[0].at;
+  if (!(total > 0)) return [];
+  // Lo mismo con otros números es lo mismo (la tanda 3 y la 4); otro archivo ya es otra cosa
+  const key = (a) =>
+    String(a.text ?? "")
+      .replace(/\d+/g, "#")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+  const groups = new Map();
+  list.forEach((a, i) => {
+    // Lo que el agente dice (texto) es pensar o escribir: no es una espera
+    if (a.kind === "text") return;
+    const ms = (list[i + 1]?.at ?? end) - a.at;
+    const k = key(a);
+    if (!k) return;
+    const g = groups.get(k) ?? { ms: 0, times: 0, text: String(a.text ?? "").replace(/\s+/g, " ").trim() };
+    g.ms += ms;
+    g.times += 1;
+    groups.set(k, g);
+  });
+  return [...groups.values()]
+    .filter((g) => g.ms >= 2 * 60_000 && g.ms >= total * 0.15)
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 4)
+    .map((g) => `- ${Math.round(g.ms / 60_000)} min${g.times > 1 ? ` (${g.times} veces)` : ""}: \`${g.text.slice(0, 160).replace(/`/g, "'")}\``);
+}
+
+/** Lo que se le dice al agente que llegó al tope del paso mientras trabajaba, con en qué se le fue el tiempo. */
+export function timeCapNudge(minutes, activity = [], end = Date.now()) {
+  const spent = timeSpent(activity, end);
+  return (
+    "## Seguí donde quedaste\n\n" +
+    `El paso se cortó porque llegó a su tope de ${minutes} minutos mientras trabajabas. No se perdió nada: lo que ya ` +
+    "escribiste está en la carpeta. No vuelvas a leer lo que ya leíste ni a escribir lo que ya quedó bien: mirá qué " +
+    "falta, terminalo y cerrá el paso con el resultado que corresponda." +
+    (spent.length
+      ? "\n\n**En esto se te fue la mayor parte del tiempo** (cada cosa, hasta que empezaste la siguiente):\n\n" +
+        spent.join("\n") +
+        "\n\nAntes de seguir, fijate si eso es el trabajo de la tarea o algo alrededor (evidencia, una comprobación, esperar a " +
+        "que termine un programa). Si es algo alrededor, **no lo repitas igual**: buscá la forma corta (lo que ya te da tu " +
+        "herramienta, una muestra en vez de todo, solo lo que cambió), hacelo una sola vez al final, y si aun así no entra, " +
+        "entregá el trabajo y dejá anotado qué quedó sin esa evidencia. No rehagas una tanda entera por un cambio chico ni te " +
+        "quedes esperando en un bucle."
+      : "")
+  );
+}
+
 export const SAID_MAX = 12000;
 export function said(text, max = SAID_MAX) {
   const s = String(text ?? "").trim();

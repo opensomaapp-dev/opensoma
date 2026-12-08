@@ -181,3 +181,29 @@ test("la tarea dice qué hacer y las instrucciones del agente cómo se entrega: 
   assert.doesNotMatch(owner, /contra lo que tus instrucciones piden de una entrega así/);
   assert.match(taskPrompt({ ...base, task, role: { ...base.role, id: "revisor" } }), /contra lo que tus instrucciones piden de una entrega así: si falta, devolvela/);
 });
+
+test("timeSpent: solo lo que pesa en el paso (dos minutos o más y el 15 % del paso), sumando lo repetido; si el tiempo estuvo repartido, nada", async () => {
+  const { timeSpent, timeCapNudge } = await import("../src/run/prompts.mjs");
+  const min = 60_000;
+  const spread = Array.from({ length: 30 }, (_, i) => ({ at: i * min, kind: "tool", text: `Edit src/archivo-${String.fromCharCode(97 + i)}.ts` }));
+  assert.deepEqual(timeSpent(spread, 30 * min), []);
+  assert.doesNotMatch(timeCapNudge(30, spread, 30 * min), /se te fue/);
+  assert.deepEqual(timeSpent([], 1), []);
+  const loop = [
+    { at: 0, kind: "tool", text: "Read README.md" },
+    { at: 2 * min, kind: "tool", text: "until [ $(ls out | wc -l) -ge 21 ]; do sleep 10; done" },
+    { at: 10 * min, kind: "text", text: "Sigo esperando" },
+    { at: 11 * min, kind: "tool", text: "until [ $(ls out | wc -l) -ge 12 ]; do sleep 15; done" },
+    { at: 19 * min, kind: "tool", text: "Read out/1.png" },
+  ];
+  const lines = timeSpent(loop, 20 * min);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^- 16 min \(2 veces\): `until /);
+  // El aviso del tope nombra los minutos del paso y no pierde el pedido de siempre
+  assert.match(timeCapNudge(45, loop, 20 * min), /tope de 45 minutos[\s\S]*mirá qué falta[\s\S]*- 16 min \(2 veces\)/);
+});
+
+test("el encargo de una tarea avisa que el paso tiene un tope de tiempo y que lo de alrededor va por el camino corto", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../src/run/prompts.mjs", import.meta.url), "utf8");
+  assert.match(src, /El paso tiene un tope de tiempo: usalo en el trabajo de la tarea/);
+});

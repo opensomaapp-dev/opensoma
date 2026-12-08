@@ -237,7 +237,11 @@ Before blocking a task or the delivery, the engine tries what an experienced tea
 - **Slow tools**: a step has a time cap (`limits.step_minutes`; otherwise, 30 min) and is considered hung after
   `limits.idle_minutes` (10) without any output. A tool that reaches the cap **while it was working** (not hung)
   continues **once in its same conversation**, with a whole new cap and only the request to go on where it stopped
-  (it reads nothing again); if the tool cannot resume conversations, or reaches the cap again, what follows
+  (it reads nothing again) **and where its time went**: what it waited on the most, taken from the step's activity
+  (`timeSpent` in `prompts.mjs`: each thing lasts until the next one, repeats are added up, and only what took two
+  minutes or more and at least 15 % of the step is listed), with the request not to repeat it the same way if it is
+  not the task's work. The assignment of every task also says the step has a cap and that what goes around the work
+  (evidence, checks) takes the short path, once; if the tool cannot resume conversations, or reaches the cap again, what follows
   applies. In both
   cases the step continues **right away** with the role's next tool, without retrying the slow one, and that tool stays
   at the end of the role's chain for the rest of the session (`state.slowTools`). Events `tool_slow` and `tool_idle`.

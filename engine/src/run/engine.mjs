@@ -55,7 +55,7 @@ import {
   runLevelPrompt,
   specInline,
   taskPrompt,
-  said,
+  said, timeCapNudge,
   returnGist,
 } from "./prompts.mjs";
 
@@ -964,6 +964,9 @@ export function createEngine(projectRootIn, deps = {}) {
   }
 
   async function step(state, { role, cwd, prompt, label, taskId, access }) {
+    // La actividad del intento en curso, con su hora: para decirle en qué se le fue el tiempo si llega al tope.
+    // Va acá arriba porque `runOn` la usa y el modelo local lo llama antes que el resto
+    let stepActivity = [];
     const team = loadRunTeam(projectRoot, state);
     // Con la sesión andando, la persona puede cambiarle la herramienta a un rol que no está trabajando: el próximo
     // paso de ese rol ya va con la nueva (el rol que llega es de cuando arrancó la etapa)
@@ -1265,11 +1268,8 @@ export function createEngine(projectRootIn, deps = {}) {
       if (res.timedOut && !res.idle && !res.consoleStorm && res.sessionId && canResume(tool) && !continued.has(tool)) {
         continued.add(tool);
         const minutes = Math.round(stepTimeoutMs(team, role) / 60000);
-        nudge =
-          "## Seguí donde quedaste\n\n" +
-          `El paso se cortó porque llegó a su tope de ${minutes} minutos mientras trabajabas. No se perdió nada: lo que ya ` +
-          "escribiste está en la carpeta. No vuelvas a leer lo que ya leíste ni a escribir lo que ya quedó bien: mirá qué " +
-          "falta, terminalo y cerrá el paso con el resultado que corresponda.";
+        // …y se le dice en qué se le fue el tiempo (ver `timeSpent`): si fue en algo alrededor del trabajo, que no lo repita
+        nudge = timeCapNudge(minutes, stepActivity, Date.now());
         nudgeSession = res.sessionId;
         emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) llegó al tope de ${minutes} min mientras trabajaba: sigue en su misma conversación` });
         log(`↺ ${tool} llegó al tope de ${minutes} min trabajando → sigue en su conversación`);
@@ -1373,8 +1373,10 @@ export function createEngine(projectRootIn, deps = {}) {
           .split(`${cwd}/`).join("")
           .split(`${projectRoot}\\`).join("")
           .split(`${projectRoot}/`).join("");
+      stepActivity = [];
       const res = await runStep({
         onActivity: (a) => {
+          stepActivity.push({ at: Date.now(), kind: a.kind, text: String(a.text ?? "") });
           // Cómo lee el agente las instrucciones del paso es mecánica interna: no va al registro
           if (!isInternalActivity(a.text, join(stepDir, "prompt.md"))) emit(state, { type: "activity", step: n, role: role.id, task: taskId ?? null, kind: a.kind, text: shorten(a.text) });
         },

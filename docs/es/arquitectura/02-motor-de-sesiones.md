@@ -232,7 +232,11 @@ Antes de bloquear una tarea o la entrega, el motor intenta lo que haría un equi
 - **Herramientas lentas**: un paso tiene tope de tiempo (`limits.step_minutes`; si no, 30 min) y se considera
   colgado tras `limits.idle_minutes` (10) sin ninguna salida. Una herramienta que llega al tope **mientras
   trabajaba** (no colgada) sigue **una vez en su misma conversación**, con otro tope entero y solo el pedido de
-  seguir donde quedó (no vuelve a leer nada); si la herramienta no retoma conversaciones, o vuelve a llegar al tope,
+  seguir donde quedó (no vuelve a leer nada) **y en qué se le fue el tiempo**: lo que más esperó, sacado de la
+  actividad del paso (`timeSpent` en `prompts.mjs`: cada cosa dura hasta la siguiente, lo repetido se suma, y solo
+  figura lo que llevó dos minutos o más y al menos el 15 % del paso), con el pedido de no repetirlo igual si no es el
+  trabajo de la tarea. Además el encargo de cada tarea avisa que el paso tiene un tope y que lo de alrededor
+  (evidencia, comprobaciones) va por el camino corto y una sola vez; si la herramienta no retoma conversaciones, o vuelve a llegar al tope,
   vale lo que sigue. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
   con la lenta, y esa herramienta queda al final de la cadena del rol el resto de la sesión (`state.slowTools`).
   Eventos `tool_slow` y `tool_idle`. `OPENSOMA_STEP_MS` y `OPENSOMA_IDLE_MS` pisan esos topes (en milisegundos).

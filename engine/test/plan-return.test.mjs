@@ -350,3 +350,43 @@ test("la devolución del plan le llega entera a quien lo escribió, no solo sus 
     cleanup();
   }
 });
+
+test("al que llega al tope del paso se le dice en qué se le fue el tiempo, con cualquier equipo: sale de su actividad", { timeout: 120000 }, async () => {
+  const { root, cleanup } = setup();
+  const now = Date.now;
+  let skew = 0;
+  Date.now = () => now() + skew;
+  try {
+    const po = [];
+    const runStep = async (step) => {
+      if (step.roleId !== "product-owner") return reply("RESULTADO: ok");
+      po.push(step.prompt);
+      if (po.length > 1) return reply("RESULTADO: ok");
+      // Como el diseñador en Aurora: un rato de trabajo y después tandas largas de un programa que saca capturas
+      const did = (min, kind, text) => {
+        step.onActivity({ kind, text });
+        skew += min * 60_000;
+      };
+      did(2, "text", "Empiezo por leer el pedido.");
+      did(3, "tool", "Write specs/backlog.md");
+      did(9, "tool", "Bash cd C:/trabajo/p8 && node C:/tmp/capturar.mjs tanda 1");
+      did(1, "tool", "Edit specs/backlog.md");
+      did(9, "tool", "Bash cd C:/trabajo/p8 && node C:/tmp/capturar.mjs tanda 2");
+      did(6, "text", "Mientras tanto escribo la documentación, que es larga.");
+      return { ok: false, text: "", costUsd: 0, durationMs: 1, timedOut: true, idle: false, sessionId: "conv-9", error: "no terminó en 30 min (seguía trabajando): se cortó por tiempo" };
+    };
+    const engine = createEngine(root, { runStep, availableTools: () => ({ "claude-code": "x", codex: "y" }) });
+    const state = await engine.start("Armar el backlog", { id: "p10" });
+    assert.equal(state.status, "done", state.reason);
+    assert.equal(po.length, 2);
+    assert.match(po[1], /Seguí donde quedaste/);
+    assert.match(po[1], /En esto se te fue la mayor parte del tiempo/);
+    // Las dos tandas del mismo programa se suman, aunque cambie el número; lo que escribió o dijo no figura
+    assert.match(po[1], /- 18 min \(2 veces\): `Bash cd C:\/trabajo\/p8 && node C:\/tmp\/capturar\.mjs tanda 1`/);
+    assert.doesNotMatch(po[1], /Write specs|Edit specs|Mientras tanto/);
+    assert.match(po[1], /no lo repitas igual/);
+  } finally {
+    Date.now = now;
+    cleanup();
+  }
+});
