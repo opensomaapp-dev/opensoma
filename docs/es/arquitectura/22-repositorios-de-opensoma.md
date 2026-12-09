@@ -1,0 +1,107 @@
+# 22 · Repositorios de opensoma: lo de opensoma, aparte del trabajo
+
+Lo que opensoma comparte entre las PCs de un proyecto (el backlog, los sprints, la retro, las decisiones, la memoria)
+puede ir en un **repositorio de git propio**, aparte de donde está el trabajo. Este documento cuenta qué hay hecho,
+cómo está armado y qué falta.
+
+> **Estado:** primera parte de la etapa 1 del [plan](../../../planificacion/01-donde-se-guarda-el-trabajo.md). Está
+> probado con pruebas automáticas y repositorios de git de verdad en carpetas; **falta probarlo contra servidores
+> reales** (GitHub, GitLab, Bitbucket, Azure DevOps) y entre dos PCs de verdad.
+
+## La idea, en pocas líneas
+
+- Son **dos lugares**: el **repositorio de opensoma** (siempre git, siempre privado) y el **lugar del trabajo** (hoy
+  el repositorio del proyecto, o una carpeta sin git).
+- El repositorio de opensoma se **conecta en el inicio** de la app, antes de crear o abrir un proyecto. Cada proyecto
+  elige cuál usa en su **Configuración**.
+- En el lugar del trabajo **no queda nada de opensoma**.
+- **Con una sola PC no cambia nada**: conectar un repositorio es opcional. Un proyecto que no lo conecta sigue
+  compartiendo como antes, por su propio remoto ([18](18-propuesta-varias-oficinas.md)).
+
+## Qué se guarda y dónde
+
+| Qué | Dónde |
+|-----|-------|
+| Los repositorios conectados en esta PC (nombre y dirección, **sin claves**) | `~/.opensoma/repositorios.json` |
+| Una copia local de cada uno, sin archivos de trabajo, donde se arman los commits | `~/.opensoma/repositorios/<id>.git` |
+| A qué repositorio y a qué proyecto está conectada una carpeta | `<proyecto>/.opensoma/repositorio.json` |
+| La lista de proyectos del repositorio | rama `opensoma/proyectos`, archivo `proyectos.json` |
+| El backlog de un proyecto | rama `opensoma/<proyecto>/tablero` |
+| La memoria compartida de un proyecto | rama `opensoma/<proyecto>/memoria` |
+
+Son **ramas comunes**, no referencias propias: andan en cualquier servidor de git. En un repositorio caben muchos
+proyectos; cada uno tiene su identidad (16 caracteres), la misma en todas las PCs.
+
+## La prueba de conexión
+
+Antes de conectar un repositorio, `probeRepo` lo prueba con datos que después borra. Son cinco pasos, en orden; si
+uno falla, los siguientes no se hacen y el repositorio **no se conecta**:
+
+| Paso | Qué comprueba |
+|------|---------------|
+| `llega` | Se llega al repositorio con la cuenta de git de la PC |
+| `privado` | **No** se puede leer sin cuenta |
+| `escribe` | Se puede subir una rama |
+| `arbitra` | Una subida que no continúa lo que hay se **rechaza** (lo que evita que dos PCs se pisen) |
+| `borra` | Se puede borrar la rama de prueba |
+
+## Siempre privado
+
+- **Cómo se sabe:** se intenta leer **sin ninguna cuenta** (`anonymousRead`): sin la configuración de git de la
+  persona ni del sistema, sin administrador de credenciales y sin nada que pueda contestar una clave. Si igual se
+  lee, es público. Una dirección por ssh se prueba por https, que es por donde lee cualquiera.
+- **Una carpeta** (local o de red) figura como «carpeta»: la protege quien da acceso a esa carpeta.
+- **Se vuelve a mirar cada 6 horas** (`assertPrivate`, antes de subir). Si quedó público tira `OfflineError`: lo que
+  se quería subir queda en la **cola de la PC**, igual que sin conexión, y las sesiones siguen. Cuando vuelve a ser
+  privado, la cola se sube sola.
+- **Sin red no se sabe:** vale lo último que se vio.
+- **Una dirección con la clave escrita** (`https://usuario:clave@…`) se rechaza: no llega al archivo ni a la línea
+  de comandos del proceso aparte.
+
+## Conectar un proyecto
+
+`linkProject(carpeta, repositorio, { project, name })`:
+
+1. **Qué proyecto es:** el que se indica; si no, el que ya está anotado con el mismo repositorio de trabajo; si no,
+   uno nuevo.
+2. **Lleva lo que ya había:** si el proyecto compartía su backlog o su memoria por su propio remoto
+   (`refs/opensoma/tablero`, `refs/opensoma/memoria`) y en el repositorio de opensoma todavía no hay nada, los sube
+   ahí con toda su historia.
+3. Escribe `.opensoma/repositorio.json`.
+
+Desde ese momento `board/shared-ref.mjs` manda el backlog y la memoria de ese proyecto al repositorio de opensoma, y
+`sharedProject` devuelve la identidad anotada ahí. Por eso un proyecto **sin remoto** (su trabajo no está en git)
+también tiene backlog compartido.
+
+## Las piezas
+
+| Archivo | Qué hace |
+|---------|----------|
+| `engine/src/board/ref-store.mjs` | Un archivo en una referencia de un remoto: bajar, cambiar y subir sin forzar |
+| `engine/src/board/shared-ref.mjs` | Decide a qué repositorio va lo compartido de cada proyecto (`sharedRef`, `canShare`) |
+| `engine/src/repos/opensoma-repos.mjs` | La lista de la PC, la prueba de conexión, si es privado, los proyectos, conectar una carpeta |
+| `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) |
+| `engine/src/lib/shared-project.mjs` | `sharedProject` (la identidad) y `workRepo` (el repositorio del trabajo) |
+| `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | El pedido desde el inicio, en un proceso aparte |
+| `desktop/ui/home.html` | El diálogo **Repositorio de opensoma…** |
+| `panel/src/components/project/OpensomaRepo.tsx`, `panel/src/lib/fs/opensoma-repo-fs.ts`, `/api/project/repo` | La sección en Configuración del proyecto |
+
+`/api/project/repo` **no está** en la lista de lo que puede pedir el celular ni otra PC.
+
+Pruebas: `engine/test/opensoma-repos.test.mjs`.
+
+## Lo que falta
+
+- **Entrar desde la app.** Hoy se usa la cuenta de git que ya tiene la PC. Falta el inicio de sesión desde opensoma
+  y las claves guardadas cifradas.
+- **Las sesiones publicadas** (`relay.mjs`) siguen dejando su resumen en el repositorio del trabajo
+  (`refs/opensoma/sesiones/…`).
+- **Un proyecto cuyo repositorio es público y no conectó uno de opensoma** sigue compartiendo por ahí. Falta
+  decidir si se le pide uno privado.
+- **Todas las PCs de un proyecto tienen que conectarlo.** Una que no lo hizo sigue escribiendo en el backlog viejo,
+  y no hay aviso.
+- **Sumar una oficina en un paso:** el equipo todavía no viaja por el repositorio de opensoma.
+- **Cerrar el sprint fuera de GitHub** y con el trabajo en una carpeta.
+- **Preguntarle al proveedor** si el repositorio es privado (hoy se comprueba leyendo sin cuenta, que vale para
+  cualquier servidor pero no distingue «interno de la organización»).
+- **Servidores con lectura anónima por `git://`:** no se detectan.

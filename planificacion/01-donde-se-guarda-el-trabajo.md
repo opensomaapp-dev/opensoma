@@ -1,6 +1,6 @@
 # Plan 1 — Dónde se guarda y se comparte el trabajo
 
-**Estado:** planificación para revisar, **versión 3**. No se tocó código.
+**Estado:** versión 3 del plan. **En desarrollo:** la primera parte de la etapa 1 ya está hecha (ver «Avance del desarrollo»).
 **Fecha:** 9 de diciembre de 2026.
 **Sale de:** [la propuesta de áreas](00-propuesta-areas.md) y de tus respuestas a la versión 1 de este plan.
 
@@ -31,6 +31,72 @@ Tus respuestas cambiaron el diseño de fondo. Las dejo acá para que quede regis
 Siguen **sin contestar** las preguntas del final (la 2 y la 5 vienen de la versión 1).
 
 > NOTA:
+
+---
+
+## Avance del desarrollo
+
+**Rama:** `almacenes-opensoma`. **Última actualización:** 9 de diciembre de 2026.
+
+### Lo que ya está desarrollado
+
+Es la primera parte de la etapa 1. Cómo está hecho por dentro:
+[doc 22](../docs/es/arquitectura/22-repositorios-de-opensoma.md).
+
+| # | Qué | Punto del plan | Cómo lo probé yo |
+|---|-----|----------------|------------------|
+| D1 | **Conectar un repositorio de opensoma desde el inicio** (botón «Repositorio de opensoma…»): dirección, nombre, lista de conectados, quitar | 5.1, 5.2 | Pruebas automáticas del motor y de la app. **La pantalla no la abrí**: falta verla |
+| D2 | **Prueba de conexión** antes de conectar: llega, es privado, escribe, dos PCs no se pisan, borra lo que usó | 5.4 | Automática, con repositorios de git de verdad en carpetas. También corrí el pedido que hace el inicio, de punta a punta, contra una carpeta |
+| D3 | **Siempre privado**: uno público no se conecta; se vuelve a mirar cada 6 horas; si quedó público no se sube nada, queda en la cola de la PC y la sesión sigue | 4.1 | Automática. Además probé la lectura sin cuenta contra GitHub: detecta un repositorio público, por https y por ssh. Con un repositorio **privado de verdad** no lo probé |
+| D4 | **Una dirección con la clave escrita se rechaza** y en el archivo de la PC no queda ninguna clave | 5.3 | Automática |
+| D5 | **Elegir el repositorio en la Configuración del proyecto**: como proyecto nuevo o como uno que ya anotó otra PC; desconectar | 5.2 | Tipos, lint y textos en los dos idiomas. **La pantalla no la abrí** |
+| D6 | **El backlog y la memoria van al repositorio de opensoma**; en el repositorio del trabajo no queda nada | 2, 3 | Automática, con dos oficinas |
+| D7 | **La misma identidad del proyecto en todas las PCs**, anotada en el repositorio de opensoma | 5.5 | Automática |
+| D8 | **Un proyecto sin git comparte su backlog** (no se le arma ningún repositorio a la carpeta) | 3 | Automática |
+| D9 | **Al conectar, el backlog que ya se compartía se lleva solo** al repositorio nuevo, con su historia | 4.1 | Automática |
+| D10 | **Los proyectos de hoy siguen igual** si no conectan nada | R8 | La tanda completa de pruebas del motor |
+
+### Tus pruebas
+
+Para probar hace falta un repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya pueda entrar.
+
+| # | Qué probar | Resultado | Notas |
+|---|-----------|-----------|-------|
+| P1 | Inicio → «Repositorio de opensoma…» → pegar la dirección del repositorio privado → «Probar y conectar». Tienen que salir los cinco pasos en verde y quedar en la lista | | |
+| P2 | Lo mismo con un repositorio **público**. Tiene que frenar en «Es público» y no conectarlo | | |
+| P3 | Lo mismo con una dirección que no existe, o a la que la PC no puede entrar. Tiene que decir que no llega | | |
+| P4 | Abrir un proyecto → Configuración → «Repositorio de opensoma» → «Uno nuevo» + nombre → «Conectar este proyecto» | | |
+| P5 | En ese proyecto, crear un ítem en el backlog (Pisos). Mirar en el servidor: tiene que aparecer en el repositorio de opensoma (rama `opensoma/…/tablero`) y **no** en el del trabajo | | |
+| P6 | Conectar un proyecto que **ya tenía backlog** compartido. El backlog tiene que seguir ahí después de conectarlo | | |
+| P7 | En una **segunda PC**: conectar el mismo repositorio en el inicio, abrir el mismo proyecto, y en Configuración elegir **ese proyecto** de la lista. Las dos PCs tienen que ver el mismo backlog | | |
+| P8 | Un proyecto que es una **carpeta sin git**: conectarlo y crear un ítem | | |
+| P9 | Volver **público** el repositorio en el servidor y esperar (o quitarlo y conectarlo de nuevo). No tiene que subir nada, y en Configuración tiene que avisar | | |
+| P10 | Inicio → «Quitar» un repositorio. El proyecto que lo usaba tiene que avisar qué falta | | |
+| P11 | La pantalla en **inglés** | | |
+| P12 | Un proyecto que **no conecta nada** sigue compartiendo como antes | | |
+
+> NOTA (lo que veas raro, o lo que quieras cambiar):
+
+### Lo que quedó pendiente
+
+| Qué | Por qué no lo hice todavía |
+|-----|----------------------------|
+| **Entrar desde la app** (inicio de sesión en GitHub, GitLab, etc., claves cifradas, llave SSH) — 5.3 | Es grande y toca seguridad. Por ahora se usa la cuenta de git que ya tiene la PC. Va en la próxima tanda |
+| **Probar en servidores gratis** (etapa 0) | Necesita tus cuentas de GitLab, Bitbucket y Azure DevOps |
+| **Sumar una oficina en un paso** (5.6): que el equipo viaje por el repositorio de opensoma | Antes tengo que comprobar cómo llegan hoy los equipos a una segunda PC |
+| **Avisar a la PC que no conectó el repositorio**: hoy sigue escribiendo en el backlog viejo, sin aviso | Lo vi al desarrollar. Por ahora hay que conectarlo en todas las PCs |
+| **Las sesiones publicadas** siguen dejando su resumen en el repositorio del trabajo | Es otra pieza (`relay.mjs`); la separo en la próxima tanda |
+| **Preguntarle al proveedor si es privado** (4.1) | Hoy se comprueba leyendo sin cuenta, que vale para cualquier servidor. No distingue «interno de la organización», y no detecta lectura anónima por `git://` |
+| **Cerrar el sprint fuera de GitHub** y con revisión en opensoma (5.7, etapa 2) | Depende de la pregunta 4 |
+| **El trabajo en una carpeta o en la nube** (etapas 3 y 5): la lista del trabajo, entregar un ítem sin git | Depende de las preguntas 2, 3, 4 y 5, y arranca con un prototipo |
+| **Varias áreas** (5.8, etapa 4) | Va en su propio plan |
+| **Usuarios y permisos de cada lugar desde opensoma** (5.9, etapa 6) | Es lo último |
+| **Un proyecto de hoy con repositorio público** | Depende de la pregunta 7 |
+
+Las preguntas del punto 9 siguen abiertas. Para lo desarrollado tomé estas dos decisiones, que podés cambiar:
+
+- En un repositorio de opensoma caben **varios proyectos**, cada uno con su backlog (pregunta 1).
+- Una PC puede tener conectado **más de un repositorio** de opensoma (pregunta 6).
 
 ---
 

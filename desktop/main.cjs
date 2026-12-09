@@ -706,6 +706,17 @@ ipcMain.handle("studio:modelos", (_e, tool) => queryAgents(OPENSOMA_ROOT, ["mode
 // Uso de los planes (con a qué hora se termina al ritmo actual) para el inicio: en el proceso aparte
 ipcMain.handle("studio:planes", () => queryAgents(OPENSOMA_ROOT, ["planes"]));
 ipcMain.handle("studio:proyectos-resumen", () => queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]));
+// Los repositorios de opensoma de esta PC (el inicio: conectar uno antes de abrir un proyecto). Solo estas acciones,
+// y una dirección con la clave escrita no llega ni a la línea de comandos del proceso aparte
+const REPO_ACTIONS = new Set(["lista", "conectar", "quitar", "proyectos"]);
+ipcMain.handle("studio:repositorios", (_e, { accion, datos } = {}) => {
+  if (!REPO_ACTIONS.has(accion)) throw new Error("Acción desconocida");
+  const url = typeof datos?.url === "string" ? datos.url.trim().slice(0, 2000) : null;
+  if (url && /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url)) throw new Error(tr("La dirección trae una clave escrita: sacala. Se entra con la cuenta de git de esta PC."));
+  const limpio = { url, nombre: typeof datos?.nombre === "string" ? datos.nombre.trim().slice(0, 80) : null, id: typeof datos?.id === "string" ? datos.id.slice(0, 12) : null };
+  // Probar un repositorio hace varios viajes a la red
+  return queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 5 * 60_000 });
+});
 // Versión nueva del panel: el panel pregunta si hay una lista y puede pedir usarla
 ipcMain.handle("studio:panel-hay-nuevo", () => Boolean(panel && !panelBuild && hasNewBuild(PANEL_ROOT)));
 ipcMain.handle("studio:panel-usar-nuevo", () => {

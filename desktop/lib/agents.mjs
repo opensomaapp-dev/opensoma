@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 /**
  * Consultas de la pantalla de inicio que lanzan programas (el estado de cada herramienta, sus modelos). Corren en
  * un proceso aparte —no en el de opensoma— para que la ventana no se congele mientras las herramientas responden.
- * Uso: agents.mjs estado [fresco] | planes | modelos <herramienta> | proyectos '<["ruta", …]>'  → JSON por la salida.
+ * Uso: agents.mjs estado [fresco] | planes | modelos <herramienta> | proyectos '<["ruta", …]>' | repositorios '<{accion, datos}>'  → JSON por la salida.
  */
 const root = process.env.OPENSOMA_ROOT;
 const engine = (rel) => import(pathToFileURL(join(root, "src", ...rel.split("/"))).href);
@@ -41,6 +41,16 @@ if (cmd === "estado") {
 } else if (cmd === "modelos") {
   const { listModels } = await engine("lib/tool-models.mjs");
   out = await listModels(String(arg));
+} else if (cmd === "repositorios") {
+  // Los repositorios de opensoma de esta PC (donde va el backlog y lo demás que opensoma comparte): la lista, probar
+  // y conectar uno, quitarlo, y los proyectos anotados en uno. Corren `git` contra la red: por eso van acá
+  const repos = await engine("repos/opensoma-repos.mjs");
+  const { accion, datos = {} } = JSON.parse(String(arg || "{}"));
+  if (accion === "lista") out = { repos: repos.listRepos() };
+  else if (accion === "conectar") out = { ...repos.addRepo({ url: datos.url, name: datos.nombre ?? null }), repos: repos.listRepos() };
+  else if (accion === "quitar") out = { repos: repos.removeRepo(String(datos.id)) };
+  else if (accion === "proyectos") out = { proyectos: repos.repoProjects(String(datos.id)) };
+  else throw new Error(`Consulta desconocida: repositorios ${accion}`);
 } else {
   throw new Error(`Consulta desconocida: ${cmd}`);
 }

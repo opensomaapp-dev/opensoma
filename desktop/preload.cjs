@@ -34,6 +34,13 @@ contextBridge.exposeInMainWorld("studio", {
   proyectosResumen: () => ipcRenderer.invoke("studio:proyectos-resumen"),
   // Uso de cada plan y a qué hora se termina al ritmo actual (pantalla de inicio)
   planes: () => ipcRenderer.invoke("studio:planes"),
+  // Los repositorios de opensoma de esta PC (donde va el backlog y lo demás que opensoma comparte entre las PCs)
+  repositorios: {
+    lista: () => ipcRenderer.invoke("studio:repositorios", { accion: "lista" }),
+    conectar: (url, nombre) => ipcRenderer.invoke("studio:repositorios", { accion: "conectar", datos: { url, nombre } }),
+    quitar: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "quitar", datos: { id } }),
+    proyectos: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "proyectos", datos: { id } }),
+  },
   // Abre el dictado del sistema (Windows: Win+H; macOS: Iniciar dictado): escribe lo que decís en la caja con el foco
   dictado: () => ipcRenderer.invoke("studio:dictado"),
   // Mobile: conexión con el puente y vinculación (la usa la pantalla Mobile del panel)

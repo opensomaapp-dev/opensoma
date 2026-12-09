@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
+import { projectLink } from "../repos/link.mjs";
 
 /**
  * Lleva la dirección de un repositorio a una forma única: sin protocolo, **sin usuario ni contraseña** (una dirección
@@ -85,6 +86,18 @@ export function remotesIn(configText) {
  *   proyecto no se puede compartir entre PCs.
  */
 export function sharedProject(projectRoot) {
+  // Conectado a un repositorio de opensoma: la identidad es la que tiene anotada ahí, igual en todas las PCs aunque
+  // el trabajo no esté en git o cada una lo tenga en otra dirección
+  const link = projectLink(projectRoot);
+  if (link) return { id: createHash("sha256").update(`opensoma-proyecto:${link.project}`).digest("hex").slice(0, 16), repo: [link.where, link.name].filter(Boolean).join(" · ") || link.project };
+  return workRepo(projectRoot);
+}
+
+/**
+ * El repositorio **del trabajo** de un proyecto (su remoto de git), esté o no conectado a un repositorio de opensoma.
+ * @returns {{ id: string, repo: string } | null}  como `sharedProject`; `null` si no tiene un remoto en un servidor
+ */
+export function workRepo(projectRoot) {
   try {
     const dir = gitConfigDir(projectRoot);
     if (!dir) return null;

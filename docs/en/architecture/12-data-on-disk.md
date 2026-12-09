@@ -94,6 +94,7 @@ a repository's history is not rewritten on its own: cleaning it up is the person
 |---------|-----|
 | `secrets.json` | Encrypted keys (DPAPI on Windows; on macOS and Linux, AES-256-GCM with the master key in the Keychain or the Secret Service; without a store, a file with `600` permissions) |
 | `limits.json` | Tools/models out of usage until their reset time (automatic fallback) |
+| `repositorios.json`, `repositorios/<id>.git` | The opensoma repositories connected on this PC (name and address, no secrets) and the local copy of each one where commits are built — `repos/opensoma-repos.mjs`, [22](22-opensoma-repositories.md) |
 | `cuentas.json` | Which account each tool was seen with. If it changes, what was noted for the previous one is deleted: expired session (`auth.json`), out of usage (`limits.json`) and the month's credits (`usage.json`) — `accounts.mjs` |
 | `auth.json` | Tools that failed for lack of a session |
 | `cuentas-lentas.json` | Remembered account of the tools that are slow to say it (the catalog's `cacheMinutes`; Qoder) |

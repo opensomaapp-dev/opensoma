@@ -138,6 +138,26 @@ Con opensoma abierto en al menos dos PCs que ya entraron con tu cuenta:
 Tocá una sesión en **Otros pisos**: se abre en la Oficina de esa PC (necesitás tener al menos un proyecto en esta PC
 para abrir la Oficina).
 
+### El repositorio de opensoma (opcional)
+
+El backlog, los sprints, las decisiones y la memoria que comparten las PCs pueden ir en un **repositorio de git
+aparte**, privado, en vez de ir junto con el trabajo. Sirve cuando no querés nada de opensoma en el repositorio del
+proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de documentos, por ejemplo).
+
+1. En el **inicio** de opensoma tocá **Repositorio de opensoma…**.
+2. Pegá la dirección de un repositorio de git **privado** y vacío (de GitHub, GitLab, Bitbucket, tu propio servidor)
+   y, si querés, ponele un nombre. La PC ya tiene que poder entrar a ese servidor con su cuenta de git.
+3. Tocá **Probar y conectar**. opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se
+   pueden pisar, y borra lo que usó para probar. Si es público, no lo conecta.
+4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, elegí el repositorio. En la primera
+   PC dejá **Uno nuevo** y ponele un nombre; en las demás PCs elegí **ese mismo proyecto** de la lista.
+
+Hacelo en **todas** las PCs del proyecto: una que no lo conectó sigue viendo el backlog de antes. Si el proyecto ya
+compartía su backlog, al conectarlo se lleva solo al repositorio nuevo.
+
+Si alguien vuelve público ese repositorio, opensoma deja de subir ahí y lo avisa en Configuración; lo que hagas queda
+en la PC y se sube solo cuando vuelve a ser privado.
+
 ### El mismo proyecto en varias PCs (Pisos)
 
 Si clonaste **el mismo repositorio** en más de una PC, opensoma lo reconoce como un solo proyecto (por la dirección de

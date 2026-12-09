@@ -30,6 +30,7 @@ change the other.
 | [`arquitectura/19-meet-llamadas.md`](es/arquitectura/19-meet-llamadas.md) | [`architecture/19-meet-calls.md`](en/architecture/19-meet-calls.md) |
 | [`arquitectura/20-backlog-sprints-retro.md`](es/arquitectura/20-backlog-sprints-retro.md) | [`architecture/20-backlog-sprints-retro.md`](en/architecture/20-backlog-sprints-retro.md) |
 | [`arquitectura/21-ayuda-entre-oficinas.md`](es/arquitectura/21-ayuda-entre-oficinas.md) | [`architecture/21-help-between-offices.md`](en/architecture/21-help-between-offices.md) |
+| [`arquitectura/22-repositorios-de-opensoma.md`](es/arquitectura/22-repositorios-de-opensoma.md) | [`architecture/22-opensoma-repositories.md`](en/architecture/22-opensoma-repositories.md) |
 | [`arquitectura/README.md`](es/arquitectura/README.md) | [`architecture/README.md`](en/architecture/README.md) |
 | [`arquitectura/diagramas/vision-general.drawio`](es/arquitectura/diagramas/vision-general.drawio) (y su `.png`) | [`architecture/diagrams/overview.drawio`](en/architecture/diagrams/overview.drawio) (and its `.png`) |
 | [`arquitectura/diagramas/sesion.drawio`](es/arquitectura/diagramas/sesion.drawio) (y su `.png`) | [`architecture/diagrams/session.drawio`](en/architecture/diagrams/session.drawio) (and its `.png`) |

@@ -17,6 +17,7 @@
       <button class="principal" id="abrir">Abrir carpeta…</button>
       <button id="nuevo">Nuevo proyecto…</button>
       <button id="celular">Vincular celular…</button>
+      <button id="repos" title="Dónde va lo que opensoma comparte entre las PCs: el backlog, los sprints, las decisiones y la memoria">Repositorio de opensoma…</button>
       <label class="idioma" title="Idioma de opensoma">Idioma
         <select id="idioma">
           <option value="es">Español</option>
@@ -42,6 +43,29 @@
     <div class="acciones dlg-acciones">
       <button id="cel-otro">Generar otro código</button>
       <button class="principal" id="cel-cerrar">Listo</button>
+    </div>
+  </dialog>
+
+  <!-- El repositorio de opensoma: se conecta acá, antes de crear o abrir un proyecto -->
+  <dialog id="dlg-repos" class="dlg-celular dlg-repos" aria-labelledby="dlg-repos-titulo">
+    <div class="dlg-cab">
+      <h2 id="dlg-repos-titulo">Repositorio de opensoma</h2>
+    </div>
+    <p class="tenue">Es el repositorio de git donde va lo que opensoma comparte entre las PCs: el backlog, los sprints, las decisiones y la memoria.
+      Tiene que ser privado. El trabajo de cada proyecto puede estar en otro lado.</p>
+    <p class="tenue">Con una sola PC no hace falta conectar ninguno.</p>
+    <h3 class="chico-titulo">Conectados en esta PC</h3>
+    <ul id="repos-lista" class="repos-lista"></ul>
+    <h3 class="chico-titulo">Conectar uno</h3>
+    <div class="repos-form">
+      <input id="repos-url" type="text" spellcheck="false" autocomplete="off" placeholder="https://servidor/organizacion/repositorio.git" aria-label="Dirección del repositorio" />
+      <input id="repos-nombre" type="text" maxlength="80" placeholder="Nombre (por ejemplo, el del área)" aria-label="Nombre" />
+    </div>
+    <p class="tenue repos-nota">Se entra con la cuenta de git que ya tiene esta PC. Antes de conectarlo opensoma lo prueba y borra lo que usó para probar.</p>
+    <ul id="repos-pasos" class="repos-pasos" hidden></ul>
+    <div class="acciones dlg-acciones">
+      <button id="repos-conectar">Probar y conectar</button>
+      <button class="principal" id="repos-cerrar">Listo</button>
     </div>
   </dialog>
 
@@ -331,6 +355,107 @@
     $("cel-otro").onclick = generar;
     $("cel-cerrar").onclick = () => dlg.close();
     dlg.addEventListener("close", () => clearInterval(timer));
+  }
+
+  // ── El repositorio de opensoma ──────────────────────────────────────────────
+  // Se conecta acá, antes de crear o abrir un proyecto. Cada proyecto elige después cuál usa (en su Configuración).
+  {
+    const dlg = $("dlg-repos");
+    const api = window.studio?.repositorios;
+    if (!api) $("repos").hidden = true;
+    const limpio = (err) => String(err?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+    // Cada paso de la prueba de conexión, con lo que se le dice a la persona si anda y si no
+    const PASOS = {
+      llega: [tr("Se llega al repositorio"), tr("No se pudo llegar al repositorio")],
+      privado: [tr("Es privado"), tr("Es público: lo de opensoma tiene que ir en un repositorio privado")],
+      escribe: [tr("Se puede escribir"), tr("No se pudo escribir")],
+      arbitra: [tr("Dos PCs no se pueden pisar"), tr("No sirve para varias PCs")],
+      borra: [tr("Se borró lo de la prueba"), tr("No se pudo borrar lo de la prueba")],
+    };
+    const QUIEN_LEE = { private: tr("Privado"), local: tr("Carpeta"), public: tr("Público: no se sube nada") };
+
+    function pintarPasos(pasos) {
+      $("repos-pasos").hidden = !pasos?.length;
+      $("repos-pasos").replaceChildren(
+        ...(pasos ?? []).map((p) =>
+          el("li", { class: p.ok ? "ok" : "mal" }, el("b", {}, p.ok ? "✓ " : "✕ ", PASOS[p.id]?.[p.ok ? 0 : 1] ?? p.id), p.ok || !p.detail ? null : el("span", { class: "tenue" }, ` — ${p.detail}`)),
+        ),
+      );
+    }
+    async function verProyectos(repo, donde) {
+      donde.replaceChildren(el("span", { class: "tenue" }, tr("Buscando los proyectos…")));
+      try {
+        const { proyectos } = await api.proyectos(repo.id);
+        donde.replaceChildren(
+          proyectos.length
+            ? el("span", { class: "tenue" }, tr("{n, plural, one {# proyecto} other {# proyectos}}: {names}", { n: proyectos.length, names: listaTexto(proyectos.map((p) => p.name)) }))
+            : el("span", { class: "tenue" }, tr("Todavía no tiene proyectos. Abrí uno y conectalo desde su Configuración.")),
+        );
+      } catch (err) {
+        donde.replaceChildren(el("span", { class: "mal" }, tr("No se pudieron leer sus proyectos: {error}", { error: limpio(err) })));
+      }
+    }
+    function pintarLista(repos) {
+      $("repos-lista").replaceChildren(
+        ...(repos.length
+          ? repos.map((r) => {
+              const proyectos = el("div", { class: "repos-proyectos" });
+              verProyectos(r, proyectos);
+              return el(
+                "li",
+                {},
+                el("div", { class: "repos-fila" }, el("b", {}, r.name), el("span", { class: `estado-puente ${r.visibility === "public" ? "mal" : "ok"}` }, QUIEN_LEE[r.visibility] ?? r.visibility), el("button", { class: "chico", onclick: () => quitar(r) }, tr("Quitar"))),
+                el("div", { class: "tenue repos-donde" }, r.where),
+                proyectos,
+              );
+            })
+          : [el("li", { class: "tenue" }, tr("Todavía no conectaste ninguno."))]),
+      );
+    }
+    async function cargar() {
+      try {
+        pintarLista((await api.lista()).repos);
+      } catch (err) {
+        $("repos-lista").replaceChildren(el("li", { class: "mal" }, limpio(err)));
+      }
+    }
+    async function quitar(r) {
+      if (!confirm(tr("¿Quitar «{name}» de esta PC?\n\nNo se borra nada en el servidor. Los proyectos que lo usan dejan de compartir hasta que lo conectes de nuevo.", { name: r.name }))) return;
+      try {
+        pintarLista((await api.quitar(r.id)).repos);
+      } catch (err) {
+        alert(limpio(err));
+      }
+    }
+    $("repos-conectar").onclick = async () => {
+      const url = $("repos-url").value.trim();
+      if (!url) return $("repos-url").focus();
+      const boton = $("repos-conectar");
+      boton.disabled = true;
+      boton.textContent = tr("Probando…");
+      pintarPasos(null);
+      try {
+        const r = await api.conectar(url, $("repos-nombre").value.trim() || null);
+        pintarPasos(r.steps);
+        if (r.ok) {
+          $("repos-url").value = "";
+          $("repos-nombre").value = "";
+          pintarLista(r.repos);
+        }
+      } catch (err) {
+        $("repos-pasos").hidden = false;
+        $("repos-pasos").replaceChildren(el("li", { class: "mal" }, limpio(err)));
+      } finally {
+        boton.disabled = false;
+        boton.textContent = tr("Probar y conectar");
+      }
+    };
+    $("repos").onclick = () => {
+      pintarPasos(null);
+      dlg.showModal();
+      cargar();
+    };
+    $("repos-cerrar").onclick = () => dlg.close();
   }
 
   // ── Tablero de proyectos ──────────────────────────────────────────────────

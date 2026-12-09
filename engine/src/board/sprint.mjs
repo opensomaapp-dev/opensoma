@@ -30,7 +30,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { sharedProject } from "../lib/shared-project.mjs";
+import { workRepo } from "../lib/shared-project.mjs";
 import { runsDir } from "../run/engine.mjs";
 import { NETWORK_MS, gitRemote, remoteOf } from "../run/relay.mjs";
 import { remember } from "../memory/store.mjs";
@@ -174,7 +174,7 @@ export function openSprintPr(projectRoot, { n, goal = null, integration }, { git
     ...(report ? ["<details><summary>Informe de la integración</summary>", "", report.trim(), "", "</details>", ""] : []),
     "_Lo abrió opensoma al cerrar el sprint._",
   ].join("\n");
-  const repo = sharedProject(projectRoot)?.repo ?? null;
+  const repo = workRepo(projectRoot)?.repo ?? null;
   const link = repo && repo.startsWith("github.com/") ? `https://${repo}/compare/${encodeURIComponent(baseBranch)}...${encodeURIComponent(branch)}?expand=1` : null;
   const tmp = mkdtempSync(join(tmpdir(), "opensoma-pr-"));
   try {

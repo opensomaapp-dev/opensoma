@@ -1,0 +1,106 @@
+# 22 · opensoma repositories: what opensoma shares, apart from the work
+
+What opensoma shares between a project's PCs (the backlog, the sprints, the retro, the decisions, the memory) can
+live in a **git repository of its own**, apart from where the work is. This document explains what is built, how it
+is put together and what is missing.
+
+> **Status:** first part of stage 1 of the [plan](../../../planificacion/01-donde-se-guarda-el-trabajo.md). It is
+> covered by automated tests with real git repositories in folders; **it still has to be tested against real
+> servers** (GitHub, GitLab, Bitbucket, Azure DevOps) and between two real PCs.
+
+## The idea, in a few lines
+
+- There are **two places**: the **opensoma repository** (always git, always private) and the **place of the work**
+  (today the project's repository, or a folder without git).
+- The opensoma repository is **connected on the home screen** of the app, before creating or opening a project.
+  Each project picks which one it uses in its **Settings**.
+- **Nothing of opensoma** is left in the place of the work.
+- **With a single PC nothing changes**: connecting a repository is optional. A project that does not connect one
+  keeps sharing as before, through its own remote ([18](18-multi-office-proposal.md)).
+
+## What is stored and where
+
+| What | Where |
+|------|-------|
+| The repositories connected on this PC (name and address, **no secrets**) | `~/.opensoma/repositorios.json` |
+| A local copy of each one, without working files, where commits are built | `~/.opensoma/repositorios/<id>.git` |
+| Which repository and which project a folder is connected to | `<project>/.opensoma/repositorio.json` |
+| The repository's list of projects | branch `opensoma/proyectos`, file `proyectos.json` |
+| A project's backlog | branch `opensoma/<project>/tablero` |
+| A project's shared memory | branch `opensoma/<project>/memoria` |
+
+They are **ordinary branches**, not custom references: they work on any git server. One repository holds many
+projects; each has its identity (16 characters), the same on every PC.
+
+## The connection test
+
+Before connecting a repository, `probeRepo` tests it with data it deletes afterwards. Five steps, in order; if one
+fails, the following ones are skipped and the repository is **not connected**:
+
+| Step | What it checks |
+|------|----------------|
+| `llega` | The repository can be reached with the PC's git account |
+| `privado` | It can **not** be read without an account |
+| `escribe` | A branch can be pushed |
+| `arbitra` | A push that does not continue what is there is **rejected** (what keeps two PCs from overwriting each other) |
+| `borra` | The test branch can be deleted |
+
+## Always private
+
+- **How it is known:** it tries to read **with no account at all** (`anonymousRead`): without the person's or the
+  system's git configuration, without a credential manager and without anything that could answer a password. If it
+  can still be read, it is public. An ssh address is tested over https, which is how anyone would read it.
+- **A folder** (local or on the network) shows as “folder”: whoever grants access to that folder protects it.
+- **It is checked again every 6 hours** (`assertPrivate`, before pushing). If it became public it throws
+  `OfflineError`: what was going to be pushed stays in the **PC's queue**, just like when offline, and sessions keep
+  going. When it is private again, the queue is pushed on its own.
+- **Without network it cannot be known:** the last value seen stands.
+- **An address with the password written in it** (`https://user:password@…`) is rejected: it reaches neither the
+  file nor the command line of the separate process.
+
+## Connecting a project
+
+`linkProject(folder, repository, { project, name })`:
+
+1. **Which project it is:** the one given; otherwise the one already listed with the same work repository;
+   otherwise a new one.
+2. **It moves what was already there:** if the project shared its backlog or its memory through its own remote
+   (`refs/opensoma/tablero`, `refs/opensoma/memoria`) and the opensoma repository has nothing yet, it pushes them
+   there with their whole history.
+3. It writes `.opensoma/repositorio.json`.
+
+From then on `board/shared-ref.mjs` sends that project's backlog and memory to the opensoma repository, and
+`sharedProject` returns the identity listed there. That is why a project **without a remote** (its work is not in
+git) also gets a shared backlog.
+
+## The pieces
+
+| File | What it does |
+|------|--------------|
+| `engine/src/board/ref-store.mjs` | A file in a reference of a remote: fetch, change and push without forcing |
+| `engine/src/board/shared-ref.mjs` | Decides which repository each project's shared data goes to (`sharedRef`, `canShare`) |
+| `engine/src/repos/opensoma-repos.mjs` | The PC's list, the connection test, whether it is private, the projects, connecting a folder |
+| `engine/src/repos/link.mjs` | The `.opensoma/repositorio.json` file (without running programs) |
+| `engine/src/lib/shared-project.mjs` | `sharedProject` (the identity) and `workRepo` (the work repository) |
+| `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | The request from the home screen, in a separate process |
+| `desktop/ui/home.html` | The **opensoma repository…** dialog |
+| `panel/src/components/project/OpensomaRepo.tsx`, `panel/src/lib/fs/opensoma-repo-fs.ts`, `/api/project/repo` | The section in the project's Settings |
+
+`/api/project/repo` is **not** in the list of what the phone or another PC may request.
+
+Tests: `engine/test/opensoma-repos.test.mjs`.
+
+## What is missing
+
+- **Signing in from the app.** Today it uses the git account the PC already has. Signing in from opensoma and
+  secrets stored encrypted are missing.
+- **Published sessions** (`relay.mjs`) still leave their summary in the work repository
+  (`refs/opensoma/sesiones/…`).
+- **A project whose repository is public and has not connected an opensoma one** keeps sharing there. Whether to
+  ask it for a private one is still to be decided.
+- **Every PC of a project has to connect it.** One that did not keeps writing to the old backlog, with no warning.
+- **Adding an office in one step:** the team does not travel through the opensoma repository yet.
+- **Closing the sprint outside GitHub** and with the work in a folder.
+- **Asking the provider** whether the repository is private (today it is checked by reading without an account,
+  which works for any server but does not tell “internal to the organization” apart).
+- **Servers with anonymous reading over `git://`:** not detected.

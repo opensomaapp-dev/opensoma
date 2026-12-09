@@ -146,6 +146,26 @@ With opensoma open on at least two PCs that already signed in with your account:
 Click a session in **Otros pisos**: it opens in that PC's Office (you need at least one project on this PC to open the
 Office).
 
+### The opensoma repository (optional)
+
+The backlog, the sprints, the decisions and the memory that the PCs share can live in a **separate, private git
+repository** instead of travelling with the work. It helps when you want nothing of opensoma in the project's
+repository, or when the project's work is not in git (a folder of documents, for example).
+
+1. On the opensoma **home screen** click **opensoma repository…**.
+2. Paste the address of an empty, **private** git repository (GitHub, GitLab, Bitbucket, your own server) and, if
+   you like, give it a name. The PC must already be able to sign in to that server with its git account.
+3. Click **Test and connect**. opensoma checks that it can reach it, that it is private, that it can write and that
+   two PCs cannot overwrite each other, and deletes what it used for the test. If it is public, it is not connected.
+4. Open the project, go to **Settings** and, under **opensoma repository**, pick the repository. On the first PC
+   leave **A new one** and give it a name; on the other PCs pick **that same project** from the list.
+
+Do it on **every** PC of the project: one that did not connect it keeps seeing the old backlog. If the project
+already shared its backlog, connecting it moves the backlog to the new repository on its own.
+
+If someone makes that repository public, opensoma stops uploading there and says so in Settings; what you do stays on
+the PC and is uploaded on its own once it is private again.
+
 ### The same project on several PCs (Pisos)
 
 If you cloned **the same repository** on more than one PC, opensoma recognises it as a single project (by its remote

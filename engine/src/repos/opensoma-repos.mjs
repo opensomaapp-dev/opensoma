@@ -1,0 +1,347 @@
+/**
+ * **Los repositorios de opensoma** de esta PC: los repositorios de git donde va lo que opensoma comparte entre las
+ * PCs (el backlog, los sprints, las decisiones, la memoria), aparte de donde está el trabajo
+ * (planificacion/01-donde-se-guarda-el-trabajo.md, docs/es/arquitectura/22-repositorios-de-opensoma.md).
+ *
+ * - **Conectar** uno (`addRepo`) lo **prueba** antes (`probeRepo`): que se llega, que es **privado**, que se puede
+ *   escribir y que rechaza una subida cuando otra llegó antes (lo que evita que dos PCs se pisen). Uno público no se
+ *   conecta: lo de opensoma es interno de la organización.
+ * - La lista queda en `~/.opensoma/repositorios.json` (sin claves: solo la dirección). De cada uno hay una copia
+ *   local sin archivos de trabajo en `~/.opensoma/repositorios/<id>.git`, donde se arman los commits.
+ * - Cada **proyecto** queda anotado en el repositorio (`opensoma/proyectos`), con una identidad que es la misma en
+ *   todas las PCs. `linkProject` conecta la carpeta de esta PC con ese proyecto (`repos/link.mjs`).
+ * - Cada tanto se vuelve a mirar que siga privado (`assertPrivate`): si alguien lo hizo público, no se sube nada más.
+ *
+ * Se entra con la cuenta de git que ya tiene la PC. Corre `git` contra la red: llamarlo desde un proceso aparte.
+ */
+import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { NO_CREDENTIALS, OfflineError, hostOf, refStore } from "../board/ref-store.mjs";
+import { normalizeRemote, workRepo } from "../lib/shared-project.mjs";
+import { gitRemote as g, NETWORK_MS } from "../run/relay.mjs";
+import { PROJECT_ID, REPO_ID, projectLink, removeLink, writeLink } from "./link.mjs";
+
+// En los tests (node --test) nunca se toca la carpeta real de la persona
+const home = () => process.env.OPENSOMA_HOME || (process.env.NODE_TEST_CONTEXT ? join(tmpdir(), `opensoma-test-${process.pid}`) : join(homedir(), ".opensoma"));
+const registryFile = () => join(home(), "repositorios.json");
+const mirrorDir = (id) => join(home(), "repositorios", `${id}.git`);
+
+/** La rama con la lista de proyectos del repositorio, y su última copia. */
+const PROJECTS_REF = "refs/heads/opensoma/proyectos";
+const PROJECTS_COPY = "refs/opensoma/remoto/proyectos";
+const PROJECTS_FILE = "proyectos.json";
+/** Cada cuánto se vuelve a mirar que el repositorio siga privado. */
+export const PRIVACY_CHECK_MS = 6 * 60 * 60_000;
+const MAX_PROJECTS = 500;
+/** Lo que el proyecto ya compartía por su propio remoto, y cómo se llama en un repositorio de opensoma. */
+const OWN_REFS = [
+  ["refs/opensoma/tablero", "tablero"],
+  ["refs/opensoma/memoria", "memoria"],
+];
+
+const text = (v, max) => {
+  const s = String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  return s || null;
+};
+
+// ─── La lista de esta PC ────────────────────────────────────────────────────────────────────────────────────────
+
+function readRegistry() {
+  try {
+    const d = JSON.parse(readFileSync(registryFile(), "utf8"));
+    return (Array.isArray(d?.repos) ? d.repos : []).filter((r) => REPO_ID.test(String(r?.id)) && typeof r.url === "string" && r.url);
+  } catch {
+    return [];
+  }
+}
+function writeRegistry(repos) {
+  mkdirSync(home(), { recursive: true });
+  const file = registryFile();
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ repos }, null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
+}
+function update(id, change) {
+  const repos = readRegistry();
+  const i = repos.findIndex((r) => r.id === id);
+  if (i < 0) return null;
+  repos[i] = { ...repos[i], ...change };
+  writeRegistry(repos);
+  return repos[i];
+}
+
+/** Una carpeta de esta PC o de la red (no un servidor): `C:\…`, `/…`, `\\servidor\…`, `file://…`. */
+const isLocal = (url) => /^file:\/\//i.test(url) || !normalizeRemote(url);
+
+/** Lo que identifica al repositorio: servidor y ruta, sin protocolo ni usuario (o la carpeta, si es local). */
+function whereOf(url) {
+  return normalizeRemote(url) ?? resolve(url.replace(/^file:\/\//i, "")).replace(/\\/g, "/").toLowerCase();
+}
+const idOf = (url) => createHash("sha256").update(`opensoma-repositorio:${whereOf(url)}`).digest("hex").slice(0, 12);
+
+/** Una dirección que trae una clave (`https://usuario:clave@…`): no se guarda, las claves no van en archivos. */
+const carriesSecret = (url) => /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url);
+
+function cleanUrl(raw) {
+  const url = String(raw ?? "").trim();
+  if (!url || /[\r\n\0]/.test(url) || url.startsWith("-")) throw new Error("Falta la dirección del repositorio");
+  if (carriesSecret(url)) throw new Error("La dirección trae una clave escrita: sacala (queda solo https://servidor/ruta). Se entra con la cuenta de git de esta PC, no con una clave en la dirección");
+  return url;
+}
+
+/**
+ * Los repositorios de opensoma conectados en esta PC.
+ * @returns {{ id: string, name: string, url: string, where: string, visibility: "private"|"public"|"local", addedAt: string, checkedAt: string|null }[]}
+ */
+export function listRepos() {
+  return readRegistry().map((r) => ({ id: r.id, name: r.name ?? r.where ?? r.id, url: r.url, where: r.where ?? whereOf(r.url), visibility: r.visibility ?? "private", addedAt: r.addedAt ?? null, checkedAt: r.checkedAt ?? null }));
+}
+
+function repoOf(id) {
+  const repo = REPO_ID.test(String(id)) ? readRegistry().find((r) => r.id === id) : null;
+  if (!repo) throw new Error("Ese repositorio de opensoma no está conectado en esta PC: conectalo desde el inicio de opensoma");
+  return repo;
+}
+
+/**
+ * La copia local del repositorio (sin archivos de trabajo), donde se arman los commits. La crea si no está.
+ * @returns {string}  la carpeta
+ */
+export function mirrorOf(id) {
+  const repo = repoOf(id);
+  const dir = mirrorDir(repo.id);
+  if (!existsSync(join(dir, "HEAD"))) {
+    mkdirSync(dir, { recursive: true });
+    g(dir, ["init", "-q", "--bare"]);
+  }
+  const current = g(dir, ["remote", "get-url", "origin"], { allowFail: true });
+  if (!current.ok) g(dir, ["remote", "add", "origin", repo.url]);
+  else if (current.out !== repo.url) g(dir, ["remote", "set-url", "origin", repo.url]);
+  return dir;
+}
+
+// ─── ¿Es privado? ───────────────────────────────────────────────────────────────────────────────────────────────
+
+const NETWORK_DOWN = /could not resolve host|timed out|failed to connect|connection refused|network is unreachable|couldn't connect|connection reset|SSL|certificate/i;
+
+/**
+ * Intenta leer el repositorio **sin ninguna cuenta**: sin la configuración de git de la persona ni del sistema (ahí
+ * están las cuentas guardadas) y sin nada que pueda contestar una clave. Si igual se puede leer, es público.
+ * Por ssh siempre hace falta una llave, así que se prueba la misma dirección por https, que es por donde lee cualquiera.
+ * @returns {{ ok: boolean, err: string }}
+ */
+function anonymousRead(url) {
+  const where = normalizeRemote(url);
+  const scheme = /^http:\/\//i.test(url) ? "http" : "https";
+  const tmp = mkdtempSync(join(tmpdir(), "opensoma-anonimo-"));
+  try {
+    const empty = join(tmp, "gitconfig");
+    writeFileSync(empty, "");
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" };
+    for (const k of ["GIT_ASKPASS", "SSH_ASKPASS", "GIT_SSH", "GIT_SSH_COMMAND"]) delete env[k];
+    const r = spawnSync("git", ["-c", "credential.helper=", "ls-remote", `${scheme}://${where}`], { cwd: tmp, encoding: "utf8", windowsHide: true, timeout: 30_000, env });
+    return { ok: r.status === 0, err: String(r.stderr ?? r.error?.message ?? "").trim() };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+/**
+ * ¿Quién puede leer el repositorio?
+ * @returns {"private"|"public"|"local"|"unknown"}  `local`: una carpeta (la protege quien da acceso a esa carpeta) ·
+ *   `unknown`: no se pudo saber ahora (sin red)
+ */
+export function visibility(url, { anonymous = anonymousRead } = {}) {
+  if (isLocal(url)) return "local";
+  const r = anonymous(url);
+  if (r.ok) return "public";
+  return NETWORK_DOWN.test(r.err) && !NO_CREDENTIALS.test(r.err) ? "unknown" : "private";
+}
+
+/**
+ * Antes de subir algo: el repositorio tiene que seguir privado. Se vuelve a mirar cada `PRIVACY_CHECK_MS`.
+ * Si quedó público tira `OfflineError`: lo que se quería subir queda en la cola de la PC, como sin conexión, y las
+ * sesiones siguen.
+ */
+export function assertPrivate(id, { now = Date.now(), anonymous } = {}) {
+  let repo = repoOf(id);
+  const checked = Date.parse(repo.checkedAt ?? "");
+  if (!Number.isFinite(checked) || now - checked > PRIVACY_CHECK_MS) {
+    const v = visibility(repo.url, { anonymous });
+    // Sin red no se sabe: vale lo último que se vio, y se vuelve a mirar la próxima vez
+    if (v !== "unknown") repo = update(id, { visibility: v, checkedAt: new Date(now).toISOString() }) ?? repo;
+  }
+  if (repo.visibility === "public") {
+    throw new OfflineError(`El repositorio de opensoma «${repo.name ?? repo.where}» quedó público: cualquiera podría leer el backlog y las decisiones. opensoma no sube nada más ahí. Volvelo privado en ${hostOf(repo.url)} (o conectá otro): lo que quedó sin subir se sube solo.`);
+  }
+}
+
+// ─── La prueba de conexión ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Prueba un repositorio antes de usarlo para lo de opensoma, con datos de prueba que después borra.
+ * @returns {{ ok: boolean, visibility: string, steps: { id: "llega"|"privado"|"escribe"|"arbitra"|"borra", ok: boolean, detail: string|null }[] }}
+ *   Los pasos, en orden; si uno falla, los siguientes no se hacen.
+ */
+export function probeRepo(rawUrl, { anonymous } = {}) {
+  const url = cleanUrl(rawUrl);
+  const steps = [];
+  const step = (id, ok, detail = null) => (steps.push({ id, ok, detail: ok ? null : text(detail, 600) }), ok);
+  const done = (v = "unknown") => ({ ok: steps.every((s) => s.ok) && steps.length === 5, visibility: v, steps });
+  const tmp = mkdtempSync(join(tmpdir(), "opensoma-prueba-"));
+  const branch = `refs/heads/opensoma/prueba-${randomBytes(4).toString("hex")}`;
+  try {
+    g(tmp, ["init", "-q", "--bare"]);
+    const reach = g(tmp, ["ls-remote", url], { allowFail: true, timeoutMs: NETWORK_MS });
+    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? `git no tiene guardada en esta PC una cuenta que pueda entrar a ${hostOf(url)}` : reach.err || reach.out)) return done();
+    const v = visibility(url, { anonymous });
+    if (!step("privado", v !== "public", "cualquiera puede leerlo sin cuenta")) return done(v);
+    const commit = (content, parent) => {
+      const blob = g(tmp, ["hash-object", "-w", "--stdin"], { input: content }).out;
+      const tree = g(tmp, ["mktree"], { input: `100644 blob ${blob}\tprueba.txt\n` }).out;
+      return g(tmp, ["-c", "user.name=opensoma", "-c", "user.email=prueba@localhost", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", "Prueba de conexión de opensoma"]).out;
+    };
+    const first = commit("uno\n");
+    const wrote = g(tmp, ["push", url, `${first}:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
+    if (!step("escribe", wrote.ok, NO_CREDENTIALS.test(wrote.err) ? `la cuenta de git de esta PC puede leer en ${hostOf(url)} pero no tiene permiso para escribir` : wrote.err || wrote.out)) return done(v);
+    // Otra PC que no vio lo anterior: su subida no continúa lo que hay, y git la tiene que rechazar
+    const stale = g(tmp, ["push", url, `${commit("otro\n")}:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
+    step("arbitra", !stale.ok, "aceptó una subida que pisaba a otra: dos PCs se podrían pisar");
+    const removed = g(tmp, ["push", url, `:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
+    step("borra", removed.ok, removed.err || removed.out);
+    return done(v);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
+// ─── Conectar y quitar ──────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Conecta un repositorio de opensoma en esta PC, después de probarlo. Si la prueba falla no se conecta.
+ * @returns {{ ok: boolean, steps: object[], repo: object|null }}
+ */
+export function addRepo({ url: rawUrl, name = null }, { anonymous, now = Date.now() } = {}) {
+  const url = cleanUrl(rawUrl);
+  const probe = probeRepo(url, { anonymous });
+  if (!probe.ok) return { ok: false, steps: probe.steps, repo: null };
+  const id = idOf(url);
+  const where = whereOf(url);
+  const at = new Date(now).toISOString();
+  const repos = readRegistry();
+  const prev = repos.find((r) => r.id === id);
+  const entry = { id, name: text(name, 80) ?? prev?.name ?? where.split("/").filter(Boolean).at(-1) ?? where, url, where, visibility: probe.visibility === "unknown" ? "private" : probe.visibility, addedAt: prev?.addedAt ?? at, checkedAt: at };
+  writeRegistry([...repos.filter((r) => r.id !== id), entry]);
+  mirrorOf(id);
+  return { ok: true, steps: probe.steps, repo: listRepos().find((r) => r.id === id) };
+}
+
+/** Saca un repositorio de la lista de esta PC (no borra nada en el servidor). Los proyectos conectados a él dejan de compartir hasta conectarlo de nuevo. */
+export function removeRepo(id) {
+  const repo = repoOf(id);
+  writeRegistry(readRegistry().filter((r) => r.id !== repo.id));
+  rmSync(mirrorDir(repo.id), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  return listRepos();
+}
+
+// ─── Los proyectos de un repositorio ────────────────────────────────────────────────────────────────────────────
+
+function projectsStore(id, projectRoot = null) {
+  return refStore({ cwd: mirrorOf(id), remote: "origin", ref: PROJECTS_REF, localCopy: PROJECTS_COPY, file: PROJECTS_FILE, what: "la lista de proyectos del repositorio de opensoma", identityDir: projectRoot ?? undefined, guard: () => assertPrivate(id) });
+}
+
+function parseProjects(raw) {
+  let d = null;
+  try {
+    d = raw ? JSON.parse(raw) : null;
+  } catch {
+    /* archivo dañado: se empieza de nuevo */
+  }
+  return (Array.isArray(d?.projects) ? d.projects : [])
+    .filter((p) => PROJECT_ID.test(String(p?.id)))
+    .slice(0, MAX_PROJECTS)
+    .map((p) => ({ id: p.id, name: text(p.name, 120) ?? p.id, work: text(p.work, 300), at: text(p.at, 40), by: text(p.by, 200) }));
+}
+
+/**
+ * Los proyectos anotados en un repositorio de opensoma.
+ * @returns {{ id: string, name: string, work: string|null, at: string|null, by: string|null }[]}  `work`: dónde está
+ *   su trabajo, si es un repositorio de git en un servidor (servidor y ruta)
+ */
+export function repoProjects(id) {
+  const store = projectsStore(id);
+  const { tip } = store.fetch();
+  return parseProjects(tip ? store.show(tip) : null);
+}
+
+/**
+ * Conecta la carpeta de un proyecto de esta PC con un repositorio de opensoma.
+ *
+ * - Qué proyecto es: el que se indica (`project`), o el que ya está anotado con el mismo repositorio de trabajo, o uno
+ *   nuevo.
+ * - Si el proyecto ya compartía su backlog o su memoria por su propio remoto, se **llevan** al repositorio de opensoma
+ *   (si ahí todavía no hay nada), con toda su historia.
+ * @param {{ project?: string|null, name?: string|null, by?: string|null }} [opts]
+ * @returns {{ link: object, created: boolean, moved: string[] }}  `moved`: lo que se llevó («tablero», «memoria»)
+ */
+export function linkProject(projectRoot, repoId, { project = null, name = null, by = null } = {}) {
+  const repo = repoOf(repoId);
+  const work = workRepo(projectRoot)?.repo ?? null;
+  let created = false;
+  const entry = projectsStore(repoId, projectRoot).apply(`Proyecto: ${text(name, 120) ?? basename(projectRoot)}`, (raw) => {
+    const projects = parseProjects(raw);
+    let p = project ? projects.find((x) => x.id === project) : work ? projects.find((x) => x.work === work) : null;
+    if (project && !p) throw new Error("Ese proyecto no está en el repositorio de opensoma");
+    created = !p;
+    if (!p) {
+      if (projects.length >= MAX_PROJECTS) throw new Error("El repositorio de opensoma ya tiene demasiados proyectos");
+      p = { id: randomBytes(8).toString("hex"), name: text(name, 120) ?? basename(projectRoot), work, at: new Date().toISOString(), by: text(by, 200) };
+      projects.push(p);
+    }
+    return { text: `${JSON.stringify({ projects }, null, 2)}\n`, result: p };
+  });
+  const moved = [];
+  for (const [own, kind] of OWN_REFS) {
+    try {
+      if (moveOwnRef(projectRoot, repo.url, own, `refs/heads/opensoma/${entry.id}/${kind}`)) moved.push(kind);
+    } catch {
+      /* no se pudo llevar: el proyecto queda conectado igual, con lo que haya en el repositorio de opensoma */
+    }
+  }
+  const link = { repo: repo.id, project: entry.id, name: entry.name, where: repo.where ?? whereOf(repo.url) };
+  writeLink(projectRoot, link);
+  return { link, created, moved };
+}
+
+/** Lleva lo que el proyecto compartía por su remoto al repositorio de opensoma, si ahí todavía no hay nada. */
+function moveOwnRef(projectRoot, url, own, target) {
+  const names = g(projectRoot, ["remote"], { allowFail: true });
+  const remotes = names.ok ? names.out.split(/\r?\n/).filter(Boolean) : [];
+  if (!remotes.length) return false;
+  const remote = remotes.includes("origin") ? "origin" : remotes.sort()[0];
+  const there = g(projectRoot, ["ls-remote", url, target], { allowFail: true, timeoutMs: NETWORK_MS });
+  if (!there.ok || there.out) return false;
+  const tmpRef = `refs/opensoma/llevar/${target.split("/").at(-1)}`;
+  if (!g(projectRoot, ["fetch", "--no-tags", remote, `+${own}:${tmpRef}`], { allowFail: true, timeoutMs: NETWORK_MS }).ok) return false;
+  const pushed = g(projectRoot, ["push", url, `${tmpRef}:${target}`], { allowFail: true, timeoutMs: NETWORK_MS });
+  g(projectRoot, ["update-ref", "-d", tmpRef], { allowFail: true });
+  return pushed.ok;
+}
+
+/** Desconecta la carpeta del repositorio de opensoma (el proyecto sigue anotado ahí, para las otras PCs). */
+export function unlinkProject(projectRoot) {
+  removeLink(projectRoot);
+}
+
+/**
+ * Cómo está conectado un proyecto, para su pantalla de configuración.
+ * @returns {{ link: object|null, connected: boolean, repos: object[], work: string|null }}  `connected`: el
+ *   repositorio de su conexión sigue en la lista de esta PC · `work`: su repositorio de trabajo (servidor y ruta)
+ */
+export function projectRepoStatus(projectRoot) {
+  const link = projectLink(projectRoot);
+  const repos = listRepos();
+  return { link, connected: Boolean(link && repos.some((r) => r.id === link.repo)), repos, work: workRepo(projectRoot)?.repo ?? null };
+}
