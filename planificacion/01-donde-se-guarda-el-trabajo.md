@@ -56,6 +56,13 @@ Es la primera parte de la etapa 1. Cómo está hecho por dentro:
 | D9 | **Al conectar, el backlog que ya se compartía se lleva solo** al repositorio nuevo, con su historia | 4.1 | Automática |
 | D10 | **Los proyectos de hoy siguen igual** si no conectan nada | R8 | La tanda completa de pruebas del motor |
 
+### Lo que salió de tus pruebas
+
+| Fecha | Qué encontraste | Qué hice |
+|-------|-----------------|----------|
+| 9 de diciembre | P1: al conectar un repositorio privado de GitHub aparecía «Node.js v24.21.0» en rojo y no se conectaba | La conexión salía bien pero fallaba al borrar una carpeta temporal en Windows. Arreglado, y probado contra ese mismo repositorio: los cinco pasos dan bien y lo detecta como privado |
+| 9 de diciembre | Faltaba que dijera que ya quedó conectado y que se validó que es privado | Al conectar ahora lo dice arriba de los pasos, y en la lista figura como «Privado» |
+
 ### Tus pruebas
 
 Para probar hace falta un repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya pueda entrar.
