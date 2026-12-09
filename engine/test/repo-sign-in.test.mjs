@@ -84,6 +84,7 @@ test("el registro de un servidor propio: opensoma averigua solo si es GitHub o G
   const github = await onlyServer("/login/device/code", code);
   const refuses = await onlyServer("/oauth/authorize_device", { error: "invalid_client", error_description: "Client authentication failed" });
   const other = await onlyServer("/nada", code);
+  const unticked = await onlyServer("/oauth/authorize_device", { error: "access_denied", error_description: "The resource owner or authorization server denied the request." });
   try {
     assert.equal((await registerApp(gitlab.url, "0123456789abcdef0123456789abcdef")).provider, "gitlab");
     assert.equal((await registerApp(github.url, "Iv23liClienteDePrueba")).provider, "github");
@@ -94,8 +95,18 @@ test("el registro de un servidor propio: opensoma averigua solo si es GitHub o G
     await assert.rejects(registerApp(other.url, "0123456789abcdef0123456789abcdef"), /no contestó como un GitHub ni como un GitLab/);
     await assert.rejects(registerApp("http://127.0.0.1:1/empresa/opensoma.git", "0123456789abcdef0123456789abcdef"), /No se pudo llegar/);
     await assert.rejects(registerApp(gitlab.url, "con espacios"), /no parece válido/);
+    // Un GitLab que reconoce la aplicación pero no la tiene habilitada para esto (lo que contesta uno de verdad): queda
+    // registrado como GitLab, y al iniciar sesión se dice qué casilla falta
+    assert.equal((await registerApp(unticked.url, "0123456789abcdef0123456789abcdef")).provider, "gitlab");
+    await assert.rejects(startSignIn(unticked.url), /Device authorization grant/);
+    // Un registro que quedó con el tipo equivocado (un GitLab anotado como GitHub) se arregla solo al iniciar sesión
+    saveApp(gitlab.url, "github", "0123456789abcdef0123456789abcdef");
+    const started = await startSignIn(gitlab.url).catch((err) => err);
+    assert.match(String(started.message), /no es suya/, "llegó a pedirle el código como GitLab (la página de mentira es de otro servidor)");
+    assert.equal(appFor(gitlab.url).provider, "gitlab");
+    cancelSignIn();
   } finally {
-    await Promise.all([gitlab, github, refuses, other].map((s) => s.close()));
+    await Promise.all([gitlab, github, refuses, other, unticked].map((s) => s.close()));
     clean();
   }
 });

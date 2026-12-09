@@ -73,7 +73,7 @@ la aplicación: solo su identificador, que es público.
 
 | | GitHub | GitLab |
 |---|---|---|
-| Cómo se registra opensoma | Como **GitHub App**, con «Enable Device Flow», permiso de **Contents** (leer y escribir) y **Metadata** (leer), y accesos de usuario que vencen | Como aplicación **no confidencial**, con los permisos `read_user` y `write_repository` (GitLab 17.9 o posterior) |
+| Cómo se registra opensoma | Como **GitHub App**, con «Enable Device Flow», permiso de **Contents** (leer y escribir) y **Metadata** (leer), y accesos de usuario que vencen | Como aplicación **no confidencial**, con «Device authorization grant» tildado (en las versiones nuevas es una casilla de cada aplicación y viene apagada; sin ella el servidor contesta `access_denied` y opensoma dice qué falta) y los permisos `read_user` y `write_repository` (GitLab 17.9 o posterior) |
 | A qué llega el acceso | Solo a los repositorios donde el administrador **instaló** la aplicación y a los que la persona ya entra | A los proyectos a los que entra la persona (GitLab no deja acotarlo a uno) |
 | Cuánto dura | 8 horas, y se renueva solo durante 6 meses | 2 horas, y se renueva solo |
 | Usuario que recibe git | `x-access-token` | `oauth2` |

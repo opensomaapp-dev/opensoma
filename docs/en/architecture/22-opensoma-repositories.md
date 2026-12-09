@@ -73,7 +73,7 @@ application secret: only its identifier, which is public.
 
 | | GitHub | GitLab |
 |---|---|---|
-| How opensoma is registered | As a **GitHub App**, with "Enable Device Flow", **Contents** (read and write) and **Metadata** (read) permissions, and expiring user tokens | As a **non-confidential** application, with the `read_user` and `write_repository` scopes (GitLab 17.9 or later) |
+| How opensoma is registered | As a **GitHub App**, with "Enable Device Flow", **Contents** (read and write) and **Metadata** (read) permissions, and expiring user tokens | As a **non-confidential** application, with "Device authorization grant" ticked (in recent versions it is a per-application checkbox, off by default; without it the server answers `access_denied` and opensoma says what is missing) and the `read_user` and `write_repository` scopes (GitLab 17.9 or later) |
 | What the token reaches | Only the repositories where the administrator **installed** the app and the person can already access | The projects the person can access (GitLab cannot limit it to one) |
 | How long it lasts | 8 hours, renewed automatically for 6 months | 2 hours, renewed automatically |
 | User handed to git | `x-access-token` | `oauth2` |

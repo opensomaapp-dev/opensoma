@@ -160,6 +160,10 @@ const APP_PROBLEMS = {
   unauthorized_client: "La aplicación no tiene permitido iniciar sesión con un código: lo habilita quien la registró",
   invalid_scope: "La aplicación no tiene los permisos que opensoma necesita (leer el usuario y escribir en los repositorios): los marca quien la registró",
 };
+// Al pedir el código, GitLab contesta «access_denied» cuando reconoce la aplicación pero no la tiene habilitada para
+// iniciar sesión con un código (desde GitLab 18.x es una casilla de cada aplicación, apagada en las nuevas)
+const DEVICE_DENIED = "El servidor reconoce la aplicación de opensoma, pero no la deja iniciar sesión con un código: quien la registró tiene que editarla y tildar «Device authorization grant»";
+const deviceProblem = (data) => (data.error === "access_denied" ? new Error(DEVICE_DENIED) : problem(data));
 const problem = (data) => new Error(APP_PROBLEMS[data.error] ?? `El servidor no dejó iniciar sesión: ${data.error_description ?? data.error}`);
 
 /**
@@ -185,7 +189,8 @@ export async function registerApp(url, clientId) {
       if (/no contestó como se esperaba/.test(err?.message ?? "")) reached = true;
       continue;
     }
-    if (data.device_code && data.user_code) return saveApp(url, provider, id);
+    // «access_denied»: es ese tipo de servidor y reconoce la aplicación; lo que falta se dice al iniciar sesión
+    if ((data.device_code && data.user_code) || data.error === "access_denied") return saveApp(url, provider, id);
     // Contestó como ese tipo de servidor, pero no aceptó la aplicación: es lo que hay que contarle a la persona
     if (APP_PROBLEMS[data.error]) refused ??= problem(data);
   }
@@ -223,11 +228,21 @@ export class NeedsAppError extends Error {}
 export async function startSignIn(url) {
   const scope = scopeOf(url);
   if (!scope) throw new Error("Con el navegador se entra solo a direcciones https://. Para una dirección ssh hace falta una llave en esta PC");
-  const app = appFor(url);
+  let app = appFor(url);
   if (!app) throw new NeedsAppError(`opensoma todavía no está registrado como aplicación en ${serverOf(url).host}`);
-  const p = PROVIDERS[app.provider];
-  const data = await post(p.device(app.base), { client_id: app.clientId, scope: p.scope });
-  if (data.error || !data.device_code || !data.user_code) throw problem(data.error ? data : { error: "respuesta incompleta" });
+  let p = PROVIDERS[app.provider];
+  let data;
+  try {
+    data = await post(p.device(app.base), { client_id: app.clientId, scope: p.scope });
+  } catch (err) {
+    // Un registro propio guardado con el tipo de servidor equivocado (un GitLab anotado como GitHub): se arregla solo,
+    // averiguando qué servidor es, en vez de pedirle a la persona que lo corrija
+    if (!app.own || !/no contestó como se esperaba/.test(err?.message ?? "")) throw err;
+    app = await registerApp(url, app.clientId);
+    p = PROVIDERS[app.provider];
+    data = await post(p.device(app.base), { client_id: app.clientId, scope: p.scope });
+  }
+  if (data.error || !data.device_code || !data.user_code) throw deviceProblem(data.error ? data : { error: "respuesta incompleta" });
   // La página tiene que ser del mismo servidor: no se abre en el navegador cualquier dirección que venga en la respuesta
   const page = [data.verification_uri_complete, data.verification_uri].find((u) => sameServer(u, app.base));
   if (!page) throw new Error("El servidor contestó una página para confirmar que no es suya: no se abre");

@@ -35,7 +35,7 @@ Esa clave no se comparte ni se pega en ningún chat. GitLab borra ese archivo a 
 1. **Admin area → Applications → Add new application**.
 2. Nombre: `opensoma`.
 3. Redirect URI: `http://localhost:8929` (lo pide, pero no se usa).
-4. **Desmarcá «Confidential»**.
+4. **Desmarcá «Confidential»** y **tildá «Device authorization grant»** (en las aplicaciones nuevas viene apagada, y sin eso GitLab no deja iniciar sesión con un código).
 5. Marcá `read_user` y `write_repository`.
 6. Guardá y copiá el **Application ID**. No es una clave: se puede compartir.
 

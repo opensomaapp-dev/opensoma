@@ -21,6 +21,7 @@ Con el GitLab de esta carpeta ya levantado ([cómo levantarlo](README.md)). Son 
    - Nombre: `opensoma`.
    - Redirect URI: `http://localhost:8929`.
    - **Desmarcá «Confidential»**.
+   - **Tildá «Device authorization grant»** (viene apagada en las aplicaciones nuevas).
    - Marcá `read_user` y `write_repository`.
    - Guardá y dejá a mano el **Application ID**.
 3. **Creá dos proyectos privados y vacíos** (sin README): `opensoma-prueba` y `opensoma-clave`.

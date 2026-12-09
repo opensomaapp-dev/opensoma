@@ -579,7 +579,7 @@ Y lo que va con eso, en el mismo desarrollo y no después:
 - **D. Registrar opensoma en GitHub y en GitLab.** El código ya está (C11); falta este trámite, que te toca a vos:
   - **GitHub**, como «GitHub App» (no «OAuth App»): nombre «opensoma», permiso **Contents: lectura y escritura** y
     **Metadata: lectura**, marcar **Enable Device Flow** y que los accesos de usuario **venzan**.
-  - **GitLab**, como aplicación de usuario o de grupo: **sin** marcar «Confidential», con los permisos `read_user`
+  - **GitLab**, como aplicación de usuario o de grupo: **sin** marcar «Confidential», **con** «Device authorization grant» tildado (visto en GitLab 19.6: viene apagado en las aplicaciones nuevas), con los permisos `read_user`
     y `write_repository`. Pide una dirección de retorno aunque no se use: sirve cualquiera https tuya.
   - Me pasás los dos **identificadores** (Client ID / Application ID): son públicos y van en `BUILT_IN` de
     `engine/src/repos/sign-in.mjs`. El *client secret* y la clave privada no hacen falta: no me los pases.
