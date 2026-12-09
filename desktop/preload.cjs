@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("studio", {
   idiomaCambiado: () => ipcRenderer.invoke("studio:idioma-cambiado"),
   // Elegir el idioma desde el inicio ("es" | "en" | "sistema"): opensoma lo guarda y vuelve a cargar el inicio
   idioma: (idioma) => ipcRenderer.invoke("studio:idioma", idioma),
+  // El tema del inicio ("claro" | "oscuro" | "sistema"): sin argumento devuelve el elegido
+  tema: (tema) => ipcRenderer.invoke("studio:tema", tema),
   recent: () => ipcRenderer.invoke("studio:recent"),
   pick: (title) => ipcRenderer.invoke("studio:pick", title),
   info: (dir) => ipcRenderer.invoke("studio:info", dir),

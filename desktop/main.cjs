@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, safeStorage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, safeStorage, shell } = require("electron");
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const { registerIdentity } = require("./lib/app-identity.cjs");
@@ -176,6 +176,20 @@ const projectsRoot = () => readStudioSettings().carpetaProyectos || defaultProje
 function saveProjectsRoot(dir) {
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify({ ...readStudioSettings(), carpetaProyectos: dir }, null, 2) + "\n");
+}
+// El tema del inicio de opensoma: claro, oscuro o el de la PC. Vale solo para la app (no toca la configuración del
+// sistema): el inicio se dibuja según lo que la app le dice que es el tema. El panel tiene el suyo, en su Configuración
+const THEMES = { claro: "light", oscuro: "dark", sistema: "system" };
+const readTheme = () => (readStudioSettings().tema in THEMES ? readStudioSettings().tema : "sistema");
+function applyTheme(tema = readTheme()) {
+  nativeTheme.themeSource = THEMES[tema] ?? "system";
+}
+function saveTheme(tema) {
+  if (!(tema in THEMES)) throw new Error("Tema desconocido");
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify({ ...readStudioSettings(), tema }, null, 2) + "\n");
+  applyTheme(tema);
+  return tema;
 }
 /** Proyecto nuevo pedido desde el celular: carpeta adentro de la de proyectos, preparada y en los recientes. */
 async function createProjectFromPhone(nombre) {
@@ -637,6 +651,12 @@ ipcMain.handle("studio:recent", () => listRecent(settingsFile()));
 ipcMain.on("studio:i18n", (e) => {
   e.returnValue = { locale: i18n.locale(), preference: i18n.readLanguage(), messages: i18n.messages() };
 });
+// El selector de tema del inicio (claro, oscuro o el de la PC)
+ipcMain.handle("studio:tema", (e, tema) => {
+  if (tema === undefined || tema === null) return readTheme();
+  if (!fromHome(e)) throw new Error("Solo desde el inicio de opensoma");
+  return saveTheme(String(tema));
+});
 // El selector de idioma del inicio
 ipcMain.handle("studio:idioma", (e, idioma) => {
   if (!fromHome(e)) throw new Error("Solo desde el inicio de opensoma");
@@ -977,6 +997,7 @@ if (!app.requestSingleInstanceLock()) {
     loadShellPath().then(() => forgetQuery("agentes-estado"));
     // Con «El de la PC» en Configuración, el idioma de opensoma es el del sistema
     i18n.setSystemLocale(app.getLocale());
+    applyTheme();
     buildMenu();
     createWindow();
     // Conexión con el puente del celular (si la persona ya cargó su dirección)

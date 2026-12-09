@@ -18,6 +18,13 @@
       <button id="nuevo">Nuevo proyecto…</button>
       <button id="celular">Vincular celular…</button>
       <button id="repos" title="Dónde va lo que opensoma comparte entre las PCs: el backlog, los sprints, las decisiones y la memoria">Repositorio de opensoma…</button>
+      <label class="idioma" title="Tema del inicio de opensoma">Tema
+        <select id="tema">
+          <option value="claro">Claro</option>
+          <option value="oscuro">Oscuro</option>
+          <option value="sistema">El de la PC</option>
+        </select>
+      </label>
       <label class="idioma" title="Idioma de opensoma">Idioma
         <select id="idioma">
           <option value="es">Español</option>
@@ -281,6 +288,12 @@
     $("idioma").value = I18N.preference ?? "sistema";
     $("idioma").onchange = (e) => studio.idioma(e.target.value);
   } else $("idioma").closest("label").hidden = true;
+
+  // Tema del inicio: opensoma lo guarda y lo aplica al momento (los colores salen del tema que informa la app)
+  if (studio.tema) {
+    studio.tema().then((t) => ($("tema").value = t)).catch(() => {});
+    $("tema").onchange = (e) => studio.tema(e.target.value);
+  } else $("tema").closest("label").hidden = true;
 
   $("nuevo").onclick = async () => {
     const dir = await studio.pick(tr("Carpeta para el proyecto nuevo (podés crearla desde el diálogo)"));

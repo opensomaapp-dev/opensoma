@@ -375,5 +375,9 @@
   "Esta PC comparte el backlog, los sprints, las decisiones y la memoria por: {names}": "This PC shares the backlog, the sprints, the decisions and the memory through: {names}",
   "Celular": "Phone",
   "{n} vinculados": "{n} linked",
-  "Celulares vinculados a esta PC: {names}": "Phones linked to this PC: {names}"
+  "Celulares vinculados a esta PC: {names}": "Phones linked to this PC: {names}",
+  "Tema del inicio de opensoma": "Theme of the opensoma home screen",
+  "Tema": "Theme",
+  "Claro": "Light",
+  "Oscuro": "Dark"
 }
