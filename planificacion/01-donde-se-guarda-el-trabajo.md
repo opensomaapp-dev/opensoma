@@ -49,7 +49,7 @@ repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya 
 
 | Cambio | Qué es | Estado | Tus pruebas |
 |--------|--------|--------|-------------|
-| C1 | Conectar un repositorio de opensoma desde el inicio | Hecho | 1 de 6 vista |
+| C1 | Conectar un repositorio de opensoma desde el inicio | Hecho. Con tus dos comentarios ya aplicados | 6 de 6 anduvieron. Faltan las 4 nuevas (C1.7 a C1.10) |
 | C2 | Elegir el repositorio en la Configuración del proyecto | Hecho | Sin probar |
 | C3 | El backlog y la memoria van al repositorio de opensoma | Hecho | Sin probar |
 | C4 | Siempre privado | Hecho | Sin probar |
@@ -86,17 +86,23 @@ hace la pantalla contra tu repositorio privado de GitHub: los cinco pasos dan bi
 |-----------------|----------|
 | Al conectar aparecía «Node.js v24.21.0» en rojo y no se conectaba | La conexión salía bien pero fallaba al borrar una carpeta temporal en Windows. Arreglado |
 | Faltaba que dijera que ya quedó conectado y que se validó que es privado | Ahora lo dice arriba de los pasos, y en la lista figura como «Privado» |
+| Los avisos tienen que verse más profesionales, con colores de bien, cuidado y error (C1.2 a C1.5) | El resultado de la prueba ahora es una alerta con ícono y color: verde si conectó, ámbar si el repositorio es público, rojo si falló. Cada paso lleva su ícono verde o rojo. Las ventanas del sistema («¿Quitar…?», los errores, «¿La preparo?» al abrir una carpeta) pasaron a ser ventanitas propias de opensoma, con el mismo código de colores |
+| El botón **Listo** no tiene que estar habilitado hasta que la conexión se probó y dio todo bien | **Listo** arranca deshabilitado y se habilita cuando una prueba da bien. Mientras tanto el botón principal es **Probar y conectar**. Sumé **Cerrar** para salir sin conectar nada (si no, no había cómo cerrar el diálogo) |
 
 **Tus pruebas:**
 
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|-----------|---------------------|-----------|-------|
-| C1.1 | Pegar la dirección del repositorio privado → **Probar y conectar** | Cinco pasos en verde, el mensaje «Listo: … quedó conectado … es privado», y aparece en la lista | Anduvo (lo vi en tu captura, después del arreglo) | |
-| C1.2 | Lo mismo con un repositorio **público** | Frena en «Es público» y no lo conecta | | |
-| C1.3 | Una dirección que no existe | Dice que no se pudo llegar | | |
-| C1.4 | Una dirección con la clave escrita (`https://usuario:clave@github.com/…`, con una clave inventada) | La rechaza y pide sacarla | | |
-| C1.5 | **Quitar** el repositorio y volver a conectarlo | Pide confirmar, sale de la lista, y se puede conectar de nuevo | | |
-| C1.6 | Cuánto tarda **Probar y conectar** | Anotá los segundos | | |
+| C1.1 | Pegar la dirección del repositorio privado → **Probar y conectar** | Cinco pasos en verde, el mensaje de que quedó conectado y es privado, y aparece en la lista | Anduvo | |
+| C1.2 | Lo mismo con un repositorio **público** | Frena en «Es público» y no lo conecta | Anduvo | Mejorar los avisos y el botón Listo → hecho, ver C1.7 a C1.10 |
+| C1.3 | Una dirección que no existe | Dice que no se pudo llegar | Anduvo | Ídem |
+| C1.4 | Una dirección con la clave escrita (`https://usuario:clave@github.com/…`, con una clave inventada) | La rechaza y pide sacarla | Anduvo | Ídem |
+| C1.5 | **Quitar** el repositorio y volver a conectarlo | Pide confirmar, sale de la lista, y se puede conectar de nuevo | Anduvo | Ídem |
+| C1.6 | Cuánto tarda **Probar y conectar** | Anotá los segundos | Aprobado | |
+| C1.7 | **Nueva.** Conectar el privado, el público y una dirección que no existe, uno después del otro | Alerta **verde** al conectar, **ámbar** con el público, **roja** con la que no existe. Los pasos con su ícono verde o rojo | | |
+| C1.8 | **Nueva.** Abrir el diálogo y mirar **Listo**. Probar una dirección que falla. Después conectar una que anda | **Listo** deshabilitado al abrir y después de la falla; se habilita cuando conecta. **Cerrar** anda siempre | | |
+| C1.9 | **Nueva.** **Quitar** un repositorio | La pregunta sale en una ventanita de opensoma (ámbar), no en la del sistema. Al aceptar, alerta verde de que se quitó | | |
+| C1.10 | **Nueva.** Las alertas y la ventanita en tema **Claro**, y en **inglés** | Se leen bien y están traducidas | | |
 
 > NOTA:
 

@@ -407,10 +407,28 @@ td .cambio { float: none; }
 .repos-form { display: grid; gap: 8px; }
 .repos-form input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; }
 .repos-nota { font-size: 12px; margin: 8px 0 0; }
-.repos-pasos { margin-top: 12px; gap: 4px; }
-.repos-pasos .ok b { color: var(--ok); }
+.repos-pasos { margin-top: 10px; gap: 6px; }
+.repos-pasos li { display: flex; align-items: flex-start; gap: 8px; }
+.repos-pasos .ok .alerta-icono { background: var(--ok); }
+.repos-pasos .mal .alerta-icono { background: var(--danger); }
+#repos-resultado { margin-top: 14px; }
+/* Las alertas: bien (verde), cuidado (ámbar) y error (rojo). El fondo es el mismo color, apenas */
+.alerta { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--tono); background: color-mix(in srgb, var(--tono) 12%, transparent); font-size: 13px; }
+.alerta.ok, .dlg-pregunta.ok { --tono: var(--ok); }
+.alerta.aviso, .dlg-pregunta.aviso { --tono: var(--warn); }
+.alerta.error, .dlg-pregunta.error { --tono: var(--danger); }
+.alerta b { color: var(--text); }
+.alerta-texto { color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.alerta-icono { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--tono); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.alerta-icono.chico { width: 16px; height: 16px; font-size: 10px; margin-top: 1px; }
+/* La ventanita de una pregunta o un aviso */
+.dlg-pregunta { width: min(420px, calc(100vw - 32px)); border-top: 3px solid var(--tono); }
+.pregunta-cab { display: flex; align-items: center; gap: 10px; }
+.pregunta-cab h2 { margin: 0; font-size: 16px; }
+.pregunta-cab .alerta-icono { width: 26px; height: 26px; font-size: 14px; }
+.pregunta-texto { color: var(--muted); font-size: 13px; margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dlg-pregunta.error #dlg-pregunta-si, .dlg-pregunta.aviso #dlg-pregunta-si { background: var(--tono); border-color: var(--tono); color: #fff; }
 .repos-pasos .mal, .repos-lista .mal, .repos-proyectos .mal { color: var(--danger); }
-.repos-listo { margin-bottom: 4px; }
 /* Los botones del inicio que muestran su estado (repositorio de opensoma, celular): punto, nombre y una etiqueta */
 .acciones button.conectado { display: inline-flex; align-items: center; gap: 8px; }
 .repos-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }

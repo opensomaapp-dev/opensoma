@@ -69,10 +69,25 @@
       <input id="repos-nombre" type="text" maxlength="80" placeholder="Nombre (por ejemplo, el del área)" aria-label="Nombre" />
     </div>
     <p class="tenue repos-nota">Se entra con la cuenta de git que ya tiene esta PC. Antes de conectarlo opensoma lo prueba y borra lo que usó para probar.</p>
+    <div id="repos-resultado" hidden></div>
     <ul id="repos-pasos" class="repos-pasos" hidden></ul>
     <div class="acciones dlg-acciones">
-      <button id="repos-conectar">Probar y conectar</button>
-      <button class="principal" id="repos-cerrar">Listo</button>
+      <button id="repos-cancelar">Cerrar</button>
+      <button class="principal" id="repos-conectar">Probar y conectar</button>
+      <button id="repos-cerrar" disabled title="Se habilita cuando la prueba de conexión da bien">Listo</button>
+    </div>
+  </dialog>
+
+  <!-- Las preguntas y los avisos del inicio, con el color de lo que son (bien, cuidado, error) -->
+  <dialog id="dlg-pregunta" class="dlg-celular dlg-pregunta" aria-labelledby="dlg-pregunta-titulo">
+    <div class="pregunta-cab">
+      <span id="dlg-pregunta-icono" class="alerta-icono"></span>
+      <h2 id="dlg-pregunta-titulo"></h2>
+    </div>
+    <p id="dlg-pregunta-texto" class="pregunta-texto"></p>
+    <div class="acciones dlg-acciones">
+      <button id="dlg-pregunta-no">Cancelar</button>
+      <button class="principal" id="dlg-pregunta-si"></button>
     </div>
   </dialog>
 
@@ -270,7 +285,13 @@
   async function abrir(dir) {
     const info = await studio.info(dir);
     if (!info.initialized) {
-      if (!confirm(tr("La carpeta todavía no tiene opensoma.\n\n{dir}\n\n¿La preparo? (crea .opensoma/ y la biblioteca vacía; no toca tus archivos)", { dir }))) return;
+      const si = await preguntar({
+        tipo: "aviso",
+        titulo: tr("La carpeta todavía no tiene opensoma"),
+        texto: [dir, tr("¿La preparo? Crea .opensoma/ y la biblioteca vacía; no toca tus archivos.")].join("\n\n"),
+        aceptar: tr("Preparar"),
+      });
+      if (!si) return;
       aviso(tr("Preparando la carpeta…"));
       const r = await studio.init(dir);
       if (!r.ok) return aviso(tr("No se pudo preparar la carpeta:\n{output}", { output: r.output }));
@@ -414,9 +435,20 @@
       $("repos-pasos").hidden = !pasos?.length;
       $("repos-pasos").replaceChildren(
         ...(pasos ?? []).map((p) =>
-          el("li", { class: p.ok ? "ok" : "mal" }, el("b", {}, p.ok ? "✓ " : "✕ ", PASOS[p.id]?.[p.ok ? 0 : 1] ?? p.id), p.ok || !p.detail ? null : el("span", { class: "tenue" }, ` — ${p.detail}`)),
+          el("li", { class: p.ok ? "ok" : "mal" }, el("span", { class: "alerta-icono chico" }, p.ok ? "✓" : "✕"), el("span", {}, el("b", {}, PASOS[p.id]?.[p.ok ? 0 : 1] ?? p.id), p.ok || !p.detail ? null : el("span", { class: "tenue" }, ` — ${p.detail}`))),
         ),
       );
+    }
+    // El resultado de la prueba, con el color de lo que pasó: bien (verde), cuidado (ámbar) o error (rojo)
+    function pintarResultado(tipo, titulo, texto) {
+      $("repos-resultado").hidden = !tipo;
+      $("repos-resultado").replaceChildren(...(tipo ? [alerta(tipo, titulo, texto)] : []));
+    }
+    // «Listo» recién se habilita cuando una prueba de conexión dio bien; hasta ahí el botón principal es probar
+    function habilitarListo(si) {
+      $("repos-cerrar").disabled = !si;
+      $("repos-cerrar").classList.toggle("principal", si);
+      $("repos-conectar").classList.toggle("principal", !si);
     }
     async function verProyectos(repo, donde) {
       donde.replaceChildren(el("span", { class: "tenue" }, tr("Buscando los proyectos…")));
@@ -477,11 +509,19 @@
       }
     }
     async function quitar(r) {
-      if (!confirm(tr("¿Quitar «{name}» de esta PC?\n\nNo se borra nada en el servidor. Los proyectos que lo usan dejan de compartir hasta que lo conectes de nuevo.", { name: r.name }))) return;
+      const si = await preguntar({
+        tipo: "aviso",
+        titulo: tr("¿Quitar «{name}» de esta PC?", { name: r.name }),
+        texto: tr("No se borra nada en el servidor. Los proyectos que lo usan dejan de compartir hasta que lo conectes de nuevo."),
+        aceptar: tr("Quitar"),
+      });
+      if (!si) return;
       try {
         pintarLista((await api.quitar(r.id)).repos);
+        pintarPasos(null);
+        pintarResultado("ok", tr("Se quitó «{name}» de esta PC", { name: r.name }), tr("En el servidor no se borró nada."));
       } catch (err) {
-        alert(limpio(err));
+        preguntar({ tipo: "error", titulo: tr("No se pudo quitar"), texto: limpio(err), aceptar: tr("Entendido"), cancelar: false });
       }
     }
     $("repos-conectar").onclick = async () => {
@@ -491,21 +531,29 @@
       boton.disabled = true;
       boton.textContent = tr("Probando…");
       pintarPasos(null);
+      pintarResultado(null);
       try {
         const r = await api.conectar(url, $("repos-nombre").value.trim() || null);
         pintarPasos(r.steps);
         if (r.ok) {
           // Que quede dicho con todas las letras: está conectado y se comprobó que es privado
-          $("repos-pasos").prepend(
-            el("li", { class: "ok repos-listo" }, el("b", {}, r.repo.visibility === "local" ? tr("Listo: «{name}» quedó conectado en esta PC.", { name: r.repo.name }) : tr("Listo: «{name}» quedó conectado en esta PC, y se comprobó que es privado.", { name: r.repo.name }))),
+          pintarResultado(
+            "ok",
+            tr("«{name}» quedó conectado en esta PC", { name: r.repo.name }),
+            r.repo.visibility === "local" ? tr("La prueba de conexión dio bien.") : tr("La prueba de conexión dio bien y se comprobó que es privado."),
           );
           $("repos-url").value = "";
           $("repos-nombre").value = "";
           pintarLista(r.repos);
+          habilitarListo(true);
+        } else {
+          // Un repositorio público no es una falla de la conexión: es un cuidado (ámbar). Lo demás, error (rojo)
+          const fallo = r.steps?.find((p) => !p.ok);
+          if (fallo?.id === "privado") pintarResultado("aviso", tr("No se conectó: el repositorio es público"), tr("Lo de opensoma tiene que ir en un repositorio privado. Hacelo privado en el servidor y probá de nuevo."));
+          else pintarResultado("error", tr("No se conectó"), tr("Falló un paso de la prueba. Abajo está cuál y por qué."));
         }
       } catch (err) {
-        $("repos-pasos").hidden = false;
-        $("repos-pasos").replaceChildren(el("li", { class: "mal" }, limpio(err)));
+        pintarResultado("error", tr("No se conectó"), limpio(err));
       } finally {
         boton.disabled = false;
         boton.textContent = tr("Probar y conectar");
@@ -513,17 +561,41 @@
     };
     $("repos").onclick = () => {
       pintarPasos(null);
+      pintarResultado(null);
+      habilitarListo(false);
       dlg.showModal();
       cargar();
     };
     // Al abrir opensoma: el botón ya dice a qué está conectada la PC (lee la lista de esta PC, sin ir a la red)
     api?.lista().then((r) => pintarEstado(r.repos)).catch(() => {});
-    $("repos-cerrar").onclick = () => dlg.close();
+    $("repos-cerrar").onclick = $("repos-cancelar").onclick = () => dlg.close();
   }
 
   // ── Tablero de proyectos ──────────────────────────────────────────────────
   // Los textos (nombres, rutas, órdenes) van siempre con textContent: vienen de las carpetas, no de opensoma.
   const SVG = "http://www.w3.org/2000/svg";
+  // Una alerta dentro de una pantalla: ícono, título y texto, con el color de lo que es
+  const ICONO_ALERTA = { ok: "✓", aviso: "!", error: "✕" };
+  function alerta(tipo, titulo, texto) {
+    return el("div", { class: `alerta ${tipo}`, role: tipo === "error" ? "alert" : "status" }, el("span", { class: "alerta-icono" }, ICONO_ALERTA[tipo]), el("div", {}, el("b", {}, titulo), texto ? el("div", { class: "alerta-texto" }, texto) : null));
+  }
+  // Una pregunta o un aviso en su propia ventanita (en vez de los del sistema). Devuelve si la persona aceptó
+  function preguntar({ tipo = "aviso", titulo, texto = "", aceptar, cancelar = true }) {
+    const dlg = $("dlg-pregunta");
+    dlg.className = `dlg-celular dlg-pregunta ${tipo}`;
+    $("dlg-pregunta-icono").textContent = ICONO_ALERTA[tipo];
+    $("dlg-pregunta-titulo").textContent = titulo;
+    $("dlg-pregunta-texto").textContent = texto;
+    $("dlg-pregunta-si").textContent = aceptar;
+    $("dlg-pregunta-no").hidden = !cancelar;
+    return new Promise((resolver) => {
+      dlg.returnValue = "";
+      $("dlg-pregunta-si").onclick = () => dlg.close("si");
+      $("dlg-pregunta-no").onclick = () => dlg.close();
+      dlg.onclose = () => resolver(dlg.returnValue === "si");
+      dlg.showModal();
+    });
+  }
   function el(tag, props = {}, ...hijos) {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
