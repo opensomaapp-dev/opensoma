@@ -95,6 +95,8 @@ test("el registro de un servidor propio: opensoma averigua solo si es GitHub o G
     await assert.rejects(registerApp(other.url, "0123456789abcdef0123456789abcdef"), /no contestó como un GitHub ni como un GitLab/);
     await assert.rejects(registerApp("http://127.0.0.1:1/empresa/opensoma.git", "0123456789abcdef0123456789abcdef"), /No se pudo llegar/);
     await assert.rejects(registerApp(gitlab.url, "con espacios"), /no parece válido/);
+    // Pegaron la clave secreta de la aplicación en vez del identificador: se dice eso, y no sale de la PC
+    await assert.rejects(registerApp(gitlab.url, "gloas-0123456789abcdef0123456789abcdef"), /clave secreta de la aplicación/);
     // Un GitLab que reconoce la aplicación pero no la tiene habilitada para esto (lo que contesta uno de verdad): queda
     // registrado como GitLab, y al iniciar sesión se dice qué casilla falta
     assert.equal((await registerApp(unticked.url, "0123456789abcdef0123456789abcdef")).provider, "gitlab");

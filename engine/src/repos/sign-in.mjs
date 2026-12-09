@@ -68,6 +68,11 @@ export const BUILT_IN = {
 
 const CLIENT_ID = /^[\w.-]{8,200}$/;
 
+// GitLab muestra el identificador y, al lado, la clave secreta de la aplicación (empieza con «gloas-»): es fácil copiar
+// la que no es. La clave secreta no se guarda ni se manda a ningún lado: se avisa y listo
+const LOOKS_SECRET = /^gloas-/i;
+const NOT_THE_ID = "Eso es la clave secreta de la aplicación (el «Secret»), no el identificador: opensoma no la usa. Copiá el «Application ID», que está arriba del Secret. Y como la clave quedó a la vista, conviene renovarla en el servidor";
+
 /** Protocolo y servidor de una dirección https, y el servidor solo. `null` si no es https. */
 function serverOf(url) {
   const scope = scopeOf(url);
@@ -113,6 +118,7 @@ export function saveApp(url, provider, clientId) {
   if (!server) throw new Error("Con el navegador se entra solo a direcciones https://");
   if (!PROVIDERS[provider]) throw new Error("Elegí si el servidor es GitHub o GitLab");
   const id = String(clientId ?? "").trim();
+  if (LOOKS_SECRET.test(id)) throw new Error(NOT_THE_ID);
   if (!CLIENT_ID.test(id)) throw new Error("Ese identificador de la aplicación no parece válido: es el «Client ID» (en GitLab, «Application ID») que da el servidor al registrarla");
   mkdirSync(home(), { recursive: true });
   const f = appsFile();
@@ -176,6 +182,7 @@ export async function registerApp(url, clientId) {
   const server = serverOf(url);
   if (!server) throw new Error("Con el navegador se entra solo a direcciones https://");
   const id = String(clientId ?? "").trim();
+  if (LOOKS_SECRET.test(id)) throw new Error(NOT_THE_ID);
   if (!CLIENT_ID.test(id)) throw new Error("Ese identificador de la aplicación no parece válido: es el «Client ID» (en GitLab, «Application ID») que da el servidor al registrarla");
   let refused = null;
   let reached = false;
