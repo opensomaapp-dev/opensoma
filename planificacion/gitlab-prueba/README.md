@@ -16,11 +16,9 @@ Parado en esta carpeta (`planificacion/gitlab-prueba`):
 docker compose up -d
 ```
 
-La primera vez tarda entre 5 y 10 minutos. Está listo cuando el estado dice `healthy`:
-
-```powershell
-docker compose ps
-```
+La primera vez tarda entre 5 y 10 minutos. Está listo cuando `http://localhost:8929` muestra la pantalla para
+entrar. Mientras arranca muestra «502: Waiting for GitLab to boot» y se recarga sola: es normal. No te guíes por el
+estado `healthy` de Docker, que aparece antes de que esté listo.
 
 ## 2. Entrar como administrador
 
@@ -56,7 +54,7 @@ http://localhost:8929/root/opensoma-prueba.git
 3. Tocá **Iniciar sesión con GitLab**. Se abre el navegador: escribí el código que muestra opensoma y aceptá.
 4. Tocá **Probar y conectar**. Tienen que dar bien los cinco pasos.
 
-Las pruebas a anotar en el plan son C11.1 a C11.9.
+El paso a paso de las pruebas, con qué anotar en el plan, está en [PRUEBAS.md](PRUEBAS.md).
 
 ## Apagarlo y borrarlo
 
@@ -80,7 +78,8 @@ docker compose down -v
 
 ## Si algo no anda
 
-- **La página no abre o da error 502**: todavía está arrancando. Esperá a que `docker compose ps` diga `healthy`.
+- **La página da error 502**: todavía está arrancando. Se recarga sola; si pasan 15 minutos, mirá el registro con
+  `docker compose logs --tail 50 gitlab`.
 - **Anda muy lento**: el archivo le baja el consumo a propósito. Dale más memoria a Docker Desktop.
 - **El puerto 8929 está ocupado**: cambialo en `docker-compose.yml` en los dos lugares (`ports` y `external_url`) y
   usá ese número en todas las direcciones de arriba.
