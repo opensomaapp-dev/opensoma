@@ -83,15 +83,19 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
   async function saveApp() {
     setBusy(true);
     setNote(null);
+    let saved = false;
     try {
       setState(await api!.app(url, client.trim()));
       setAskApp(false);
       setClient("");
+      saved = true;
     } catch (err) {
       setNote({ kind: "error", title: tr("No se pudo guardar"), text: reason(err) });
     } finally {
       setBusy(false);
     }
+    // Guardado el identificador, sigue solo: abre el navegador para iniciar sesión (un paso menos para la persona)
+    if (saved) void start();
   }
 
   async function signOut() {
@@ -131,14 +135,14 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
       ) : askApp ? (
         <div className="grid gap-2 rounded-lg border border-line p-3">
           <p className="text-ui text-ink">
-            <b>{tr("opensoma todavía no está registrado en {host}.", { host: state.host ?? "" })}</b> {tr("Quien administra ese servidor lo registra una vez como aplicación y el servidor le da un identificador. No es una clave: se puede compartir con las demás PCs. Si el servidor es GitHub o GitLab lo averigua opensoma.")}
+            <b>{state.ownApp ? tr("Cambiar el identificador de opensoma en {host}.", { host: state.host ?? "" }) : tr("opensoma todavía no está registrado en {host}.", { host: state.host ?? "" })}</b> {tr("Quien administra ese servidor lo registra una vez como aplicación y el servidor le da un identificador. No es una clave: se puede compartir con las demás PCs. Si el servidor es GitHub o GitLab lo averigua opensoma.")}
           </p>
           <div className="grid gap-2">
             <Input value={client} onChange={(e) => setClient(e.target.value)} maxLength={200} spellCheck={false} autoComplete="off" placeholder={tr("Identificador de la aplicación (Client ID)")} aria-label={tr("Identificador de la aplicación (Client ID)")} />
           </div>
           <div className="flex gap-2">
             <Button size="sm" disabled={busy || !client.trim()} onClick={saveApp}>
-              {tr("Guardar")}
+              {tr("Guardar e iniciar sesión")}
             </Button>
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => setAskApp(false)}>
               {tr("Cancelar")}
