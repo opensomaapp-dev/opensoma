@@ -1,0 +1,36 @@
+# Un GitLab local para probar «Iniciar sesión con GitLab» (C11 del plan 01) como si fuera el servidor de una empresa.
+# Solo para pruebas en una PC de desarrollo: va por http y sin copias de respaldo.
+#
+# Levantar:  docker compose up -d          (tarda 5 a 10 minutos la primera vez; listo cuando el estado es «healthy»)
+# Estado:    docker compose ps
+# Apagar:    docker compose stop           (no pierde nada)
+# Borrar:    docker compose down -v        (borra también los datos)
+#
+# Se entra en http://localhost:8929 con el usuario «root». La clave inicial:
+#   docker compose exec gitlab cat /etc/gitlab/initial_root_password
+services:
+  gitlab:
+    # Tiene que ser 17.9 o posterior: desde ahí el inicio de sesión con código viene habilitado
+    image: gitlab/gitlab-ce:latest
+    container_name: gitlab-prueba
+    hostname: localhost
+    restart: unless-stopped
+    shm_size: 256m
+    ports:
+      - "8929:8929"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://localhost:8929'
+        # Menos consumo: es para una sola persona probando
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 5
+        prometheus_monitoring['enable'] = false
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+
+volumes:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
