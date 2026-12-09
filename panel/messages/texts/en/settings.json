@@ -132,6 +132,7 @@
   "Esta PC todavía no tiene ningún repositorio de opensoma. Se conecta desde el inicio de opensoma, con el botón «Repositorio de opensoma…». Con una sola PC no hace falta.": "This PC has no opensoma repository yet. You connect one from the opensoma home screen, with the “opensoma repository…” button. With a single PC you don't need it.",
   "El trabajo de este proyecto está en {work}. Si ya compartía su backlog por ahí, al conectarlo se lleva al repositorio de opensoma.": "This project's work is in {work}. If it already shared its backlog there, connecting it moves the backlog to the opensoma repository.",
   "Repositorio": "Repository",
+  "Se va a guardar en «{repo}».": "It will be kept in \"{repo}\".",
   "Qué proyecto es": "Which project it is",
   "Uno nuevo (esta es la primera PC que lo conecta)": "A new one (this is the first PC to connect it)",
   "Nombre del proyecto": "Project name",

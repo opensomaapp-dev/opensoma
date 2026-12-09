@@ -157,8 +157,9 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
    ninguna clave: cada PC entra con su propia cuenta.
 3. Tocá **Probar y conectar**. opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se
    pueden pisar, y borra lo que usó para probar. Si es público, no lo conecta.
-4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, elegí el repositorio. En la primera
-   PC dejá **Uno nuevo** y ponele un nombre; en las demás PCs elegí **ese mismo proyecto** de la lista.
+4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, tocá **Conectar este proyecto**.
+   opensoma ya propone todo: el repositorio (si hay uno solo no lo pregunta), el nombre (el del repositorio del
+   trabajo) y, en las demás PCs, **ese mismo proyecto** que anotó la primera. Solo cambiás algo si no es lo que querés.
 
 Hacelo en **todas** las PCs del proyecto. Una que todavía no lo conectó ve el backlog como estaba, con un aviso de
 que ahora está en el repositorio de opensoma (también en su Configuración); lo que hagas ahí mientras tanto queda

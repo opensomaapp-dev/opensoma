@@ -158,7 +158,7 @@ los dos idiomas: **no la abrí**.
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|-----------|---------------------|-----------|-------|
 | C2.1 | Abrir un proyecto → Configuración. Mirar la sección nueva | Se ve bien, en claro y en oscuro | | |
-| C2.2 | Elegir el repositorio, dejar **Uno nuevo**, ponerle nombre → **Conectar este proyecto** | Dice «Conectado a … como el proyecto …» | | |
+| C2.2 | Con un solo repositorio conectado: el nombre ya viene puesto → **Conectar este proyecto** (con varios, elegir el repositorio) | C2.2 | Elegir el repositorio, dejar **Uno nuevo**, ponerle nombre → **Conectar este proyecto** | Dice «Conectado a … como el proyecto …» | | |
 | C2.3 | Volver al inicio → **Repositorio de opensoma…** | En el repositorio figura el proyecto con ese nombre | | |
 | C2.4 | **Desconectar este proyecto** y volver a conectarlo eligiendo el proyecto de la lista (no «Uno nuevo») | Vuelve a quedar conectado al mismo proyecto | | |
 | C2.5 | En una **segunda PC**: conectar el repositorio en el inicio, abrir el mismo proyecto y elegir **ese proyecto** de la lista | Queda conectado. Necesita que esa PC ya entre a GitHub con git | | |

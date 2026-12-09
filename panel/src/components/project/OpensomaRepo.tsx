@@ -30,8 +30,10 @@ export function OpensomaRepo() {
   const queryClient = useQueryClient();
   const status = useQuery({ queryKey: ["proyecto", "repositorio"], queryFn: () => call<RepoStatus>() });
   const [repo, setRepo] = useState("");
-  const [project, setProject] = useState(NEW);
-  const [name, setName] = useState("");
+  // Sin tocar (`null`), opensoma propone: el proyecto que ya anotó otra PC con ese nombre, o uno nuevo con el nombre
+  // del repositorio del trabajo. Así, en el caso común, alcanza con tocar el botón
+  const [picked, setPicked] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const chosen = repo || status.data?.repos[0]?.id || "";
   // Lee el repositorio remoto: solo cuando hay uno elegido y el proyecto todavía no está conectado
@@ -56,6 +58,10 @@ export function OpensomaRepo() {
   }
 
   const data = status.data;
+  const suggested = (data?.work ?? "").split("/").filter(Boolean).at(-1) ?? "";
+  const listed = projects.data ?? [];
+  const project = picked ?? listed.find((p) => p.name.toLowerCase() === suggested.toLowerCase())?.id ?? NEW;
+  const name = typed ?? suggested;
   return (
     <section className="space-y-3">
       <h2 className="text-[18px] font-semibold leading-[26px] text-ink">{tr("Repositorio de opensoma")}</h2>
@@ -85,39 +91,47 @@ export function OpensomaRepo() {
       ) : (
         <div className="space-y-3">
           {data.work ? <p className="text-meta text-ink-faint">{tr("El trabajo de este proyecto está en {work}. Si ya compartía su backlog por ahí, al conectarlo se lleva al repositorio de opensoma.", { work: data.work })}</p> : null}
-          <label className="block space-y-1">
-            <span className="text-ui text-ink-muted">{tr("Repositorio")}</span>
-            <select className={select} value={chosen} disabled={busy} onChange={(e) => (setRepo(e.target.value), setProject(NEW))}>
-              {data.repos.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} — {r.where}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-ui text-ink-muted">{tr("Qué proyecto es")}</span>
-            <select className={select} value={project} disabled={busy || projects.isLoading} onChange={(e) => setProject(e.target.value)}>
-              <option value={NEW}>{tr("Uno nuevo (esta es la primera PC que lo conecta)")}</option>
-              {(projects.data ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* Lo que no hay que elegir no se pregunta: con un solo repositorio no hay lista, y si ninguna PC anotó
+              todavía un proyecto ahí, es uno nuevo */}
+          {data.repos.length > 1 ? (
+            <label className="block space-y-1">
+              <span className="text-ui text-ink-muted">{tr("Repositorio")}</span>
+              <select className={select} value={chosen} disabled={busy} onChange={(e) => (setRepo(e.target.value), setPicked(null))}>
+                {data.repos.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} — {r.where}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="text-ui text-ink">{tr("Se va a guardar en «{repo}».", { repo: data.repos[0].name })}</p>
+          )}
+          {listed.length > 0 ? (
+            <label className="block space-y-1">
+              <span className="text-ui text-ink-muted">{tr("Qué proyecto es")}</span>
+              <select className={select} value={project} disabled={busy || projects.isLoading} onChange={(e) => setPicked(e.target.value)}>
+                <option value={NEW}>{tr("Uno nuevo (esta es la primera PC que lo conecta)")}</option>
+                {listed.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {projects.isError ? <p className="text-ui text-danger">{projects.error instanceof Error ? projects.error.message : String(projects.error)}</p> : null}
           {project === NEW ? (
             <label className="block space-y-1">
               <span className="text-ui text-ink-muted">{tr("Nombre del proyecto")}</span>
-              <Input value={name} maxLength={120} disabled={busy} onChange={(e) => setName(e.target.value)} placeholder={tr("Como lo van a ver las otras PCs")} />
+              <Input value={name} maxLength={120} disabled={busy} onChange={(e) => setTyped(e.target.value)} placeholder={tr("Como lo van a ver las otras PCs")} />
             </label>
           ) : (
             <p className="text-meta text-ink-faint">{tr("Elegí el mismo proyecto que conectó la otra PC: así las dos ven el mismo backlog.")}</p>
           )}
           <Button
             type="button"
-            disabled={busy || !chosen}
+            disabled={busy || !chosen || projects.isLoading}
             onClick={() =>
               void run({ op: "link", repo: chosen, project: project || null, name: name.trim() || null }, (r) =>
                 r.moved?.length ? tr("Proyecto conectado. El backlog que ya compartía se llevó al repositorio de opensoma.") : tr("Proyecto conectado al repositorio de opensoma"),
