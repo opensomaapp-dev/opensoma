@@ -69,9 +69,6 @@
     </div>
   </dialog>
 
-  <!-- A qué repositorio de opensoma está conectada esta PC: a la vista, sin abrir el diálogo -->
-  <button type="button" id="repos-estado" class="repos-estado" hidden></button>
-
   <div id="aviso" class="aviso" hidden></div>
 
   <!-- Filtros del tablero: período, proyectos y herramientas (se combinan; vacío = todos) -->
@@ -398,20 +395,25 @@
         donde.replaceChildren(el("span", { class: "mal" }, tr("No se pudieron leer sus proyectos: {error}", { error: limpio(err) })));
       }
     }
-    // En el inicio, a la vista: a qué repositorio está conectada esta PC (o el aviso de que uno quedó público)
+    // En el inicio, a la vista y en el mismo botón: a qué repositorio está conectada esta PC y si es privado
+    const boton = $("repos");
+    const sinConectar = boton.textContent;
+    const ETIQUETA = { private: tr("Privado"), local: tr("Carpeta"), public: tr("Público") };
     function pintarEstado(repos) {
-      const linea = $("repos-estado");
-      linea.hidden = !repos.length;
-      if (!repos.length) return;
-      const publicos = repos.filter((r) => r.visibility === "public");
-      linea.className = `repos-estado ${publicos.length ? "mal" : "ok"}`;
-      const nombres = listaTexto(repos.map((r) => r.name));
-      linea.replaceChildren(
+      const publico = repos.find((r) => r.visibility === "public");
+      boton.classList.toggle("conectado", repos.length > 0);
+      boton.classList.toggle("mal", Boolean(publico));
+      if (!repos.length) return boton.replaceChildren(sinConectar);
+      const uno = publico ?? repos[0];
+      boton.replaceChildren(
         el("span", { class: "repos-punto" }),
-        publicos.length
-          ? tr("El repositorio de opensoma «{name}» quedó público: no se sube nada ahí hasta que vuelva a ser privado.", { name: publicos[0].name })
-          : tr("{n, plural, one {Conectado al repositorio de opensoma «{names}» (privado)} other {Conectado a # repositorios de opensoma: {names}}}", { n: repos.length, names: nombres }),
+        el("span", { class: "repos-rotulo" }, tr("Repositorio")),
+        el("b", { class: "repos-nombre" }, repos.length === 1 || publico ? uno.name : tr("{n} conectados", { n: repos.length })),
+        el("span", { class: "repos-etiqueta" }, ETIQUETA[uno.visibility] ?? uno.visibility),
       );
+      boton.title = publico
+        ? tr("El repositorio de opensoma «{name}» quedó público: no se sube nada ahí hasta que vuelva a ser privado.", { name: publico.name })
+        : tr("Esta PC comparte el backlog, los sprints, las decisiones y la memoria por: {names}", { names: listaTexto(repos.map((r) => r.name)) });
     }
     function pintarLista(repos) {
       pintarEstado(repos);
@@ -473,12 +475,12 @@
         boton.textContent = tr("Probar y conectar");
       }
     };
-    $("repos").onclick = $("repos-estado").onclick = () => {
+    $("repos").onclick = () => {
       pintarPasos(null);
       dlg.showModal();
       cargar();
     };
-    // Al abrir opensoma: solo la línea del inicio (lee la lista de esta PC, sin ir a la red)
+    // Al abrir opensoma: el botón ya dice a qué está conectada la PC (lee la lista de esta PC, sin ir a la red)
     api?.lista().then((r) => pintarEstado(r.repos)).catch(() => {});
     $("repos-cerrar").onclick = () => dlg.close();
   }

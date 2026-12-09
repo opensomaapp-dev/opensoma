@@ -369,5 +369,8 @@
   "Listo: «{name}» quedó conectado en esta PC.": "Done: “{name}” is connected on this PC.",
   "Listo: «{name}» quedó conectado en esta PC, y se comprobó que es privado.": "Done: “{name}” is connected on this PC, and it was checked to be private.",
   "El repositorio de opensoma «{name}» quedó público: no se sube nada ahí hasta que vuelva a ser privado.": "The opensoma repository “{name}” became public: nothing is uploaded there until it is private again.",
-  "{n, plural, one {Conectado al repositorio de opensoma «{names}» (privado)} other {Conectado a # repositorios de opensoma: {names}}}": "{n, plural, one {Connected to the opensoma repository “{names}” (private)} other {Connected to # opensoma repositories: {names}}}"
+  "Público": "Public",
+  "Repositorio": "Repository",
+  "{n} conectados": "{n} connected",
+  "Esta PC comparte el backlog, los sprints, las decisiones y la memoria por: {names}": "This PC shares the backlog, the sprints, the decisions and the memory through: {names}"
 }
