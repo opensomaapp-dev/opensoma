@@ -58,6 +58,7 @@ repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya 
 | C7 | El inicio, hecho con lo mismo que el resto de la interfaz | Hecho | Sin probar |
 | C8 | Avisar a la PC que todavía no conectó el repositorio (era F2) | Hecho | Sin probar |
 | C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma (era F3) | Hecho | Sin probar |
+| C10 | Entrar con usuario y clave de acceso cargados en la app (primera parte de F1) | Hecho | Sin probar |
 | — | Entrar desde la app (usuario, token, llave) | **Pendiente** | — |
 | — | Lo demás de las etapas 1 a 6 | **Pendiente** | — |
 
@@ -338,13 +339,49 @@ conectar, repositorio público). **No lo vi en pantalla.**
 
 ---
 
+### C10 — Entrar con usuario y clave de acceso cargados en la app
+
+**Qué se desarrolló** (primera parte de F1; me dijiste que arranque):
+
+- En **Repositorio de opensoma…**, al conectar, hay una parte nueva: **Cuenta para entrar (opcional)**, con usuario
+  y clave de acceso (token). Sirve para la PC que nunca usó git.
+- La prueba de conexión se hace con esa cuenta. Si da bien, la clave se guarda **cifrada** en esa PC.
+- opensoma se la pasa a git en el momento: no queda escrita en ningún archivo, no va en la línea de comandos y **no
+  toca la configuración de git de la PC**. Vale solo para ese repositorio, no para los demás del mismo servidor.
+- En la lista se ve con qué cuenta entra cada repositorio.
+- Si dejás los dos vacíos, todo sigue como antes (la cuenta de git de la PC).
+
+**Cómo lo probé yo:** pruebas automáticas con git de verdad: que git recibe el usuario y la clave enteros para ese
+repositorio y nada para otro, que la clave no queda en el archivo ni en la línea de comandos. **No lo probé contra un
+servidor de verdad** (no tengo cuentas ni debo cargar claves): eso lo tenés que probar vos.
+
+**Lo que no hace todavía:** iniciar sesión con el navegador, llaves SSH, y cambiar la cuenta de un repositorio ya
+conectado (hoy: quitarlo y conectarlo de nuevo, o conectar otra vez la misma dirección con la cuenta nueva).
+
+**Tus pruebas** (lo ideal: una PC o un usuario de Windows que nunca entró a ese servidor con git):
+
+| # | Qué probar | Qué tiene que pasar | Resultado | Notas |
+|---|-----------|---------------------|-----------|-------|
+| C10.1 | Conectar un repositorio privado **https** con tu usuario y una clave de acceso con permiso de escritura | Los cinco pasos dan bien; en la lista dice «Entra como …» | | |
+| C10.2 | Lo mismo con una clave mal escrita | Falla el primer paso: «no aceptó ese usuario y esa clave» | | |
+| C10.3 | Con una clave de solo lectura | Falla en «escribe», diciendo que esa cuenta no tiene permiso | | |
+| C10.4 | Poner solo el usuario, o solo la clave | Aviso amarillo: faltan los dos datos | | |
+| C10.5 | Con usuario y clave en una dirección `git@…` (ssh) | Dice que usuario y clave valen solo para https | | |
+| C10.6 | Conectar un proyecto a ese repositorio, crear un ítem, cerrar opensoma, abrirlo y crear otro | Los dos se suben sin que git pida nada | | |
+| C10.7 | Mirar el Administrador de credenciales de Windows y `~/.opensoma/repositorios-claves.json` | En Windows no aparece esa cuenta; en el archivo la clave no se lee | | |
+| C10.8 | Quitar el repositorio | Se va también su cuenta | | |
+
+> NOTA:
+
+---
+
 ### Lo que falta desarrollar
 
 En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 
 | # | Qué | Punto del plan | Por qué todavía no |
 |---|-----|----------------|--------------------|
-| F1 | **Entrar desde la app**: usuario y token, inicio de sesión en GitHub, GitLab y demás, llave SSH, todo cifrado | 5.3 | Es grande y toca seguridad. Hoy se usa la cuenta de git de la PC. Es lo que más falta hace para una segunda PC ❓ (pregunta A) |
+| F1 | **Entrar desde la app**, lo que falta: iniciar sesión con el navegador (GitHub, GitLab y demás), llave SSH generada por opensoma, cambiar la cuenta de un repositorio ya conectado, y las cuentas del lugar del trabajo | 5.3 | Usuario y clave de acceso ya está: es **C10**. Lo del navegador espera tu respuesta ❓ (pregunta D) |
 | F2 | ~~Avisar a la PC que no conectó el repositorio~~ | 5.5 | **Hecho: es C8** |
 | F3 | ~~Las sesiones publicadas~~ | 2 | **Hecho: es C9** |
 | F4 | **Sumar una oficina en un paso**: que el equipo viaje por el repositorio de opensoma | 5.6 | Antes tengo que comprobar cómo llegan hoy los equipos a una segunda PC |
@@ -365,8 +402,13 @@ En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 
 **Nuevas, de esta tanda:**
 
-- **A. ¿Hago ahora «entrar desde la app» (F1), antes que lo demás?** Recomiendo que sí: sin eso una PC que nunca
+- **A. ~~¿Hago ahora «entrar desde la app» (F1)?~~ Contestada: sí. La primera parte es C10.** ~~Pregunta original:~~ Recomiendo que sí: sin eso una PC que nunca
   usó git no puede conectar un repositorio privado.
+  > NOTA:
+- **D. Iniciar sesión con el navegador (GitHub, GitLab, Bitbucket, Azure DevOps).** Para eso opensoma tiene que
+  estar **registrado como aplicación** en cada proveedor, con una cuenta tuya o de la empresa (es un trámite que hacés
+  vos en cada uno y me pasás el identificador público, que no es una clave). ¿Lo querés? ¿Con cuál empezamos? Mientras
+  tanto, con usuario y clave de acceso (C10) ya se entra a cualquiera de ellos.
   > NOTA:
 - **B. ¿Un solo tema para toda la app?** Hoy el inicio tiene el suyo y el panel de cada proyecto el suyo. Puedo
   hacer que el del inicio mande en los dos.

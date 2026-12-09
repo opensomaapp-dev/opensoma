@@ -66,5 +66,5 @@
   "Cancelar": "Cancel",
   "Hay sesiones trabajando en segundo plano": "There are sessions working in the background",
   "Si las dejás, siguen aunque cierres opensoma (también las que esperan una respuesta tuya), y la carpeta del proyecto queda en uso: no se puede borrar ni mover hasta que terminen o las detengas. Las que detengas se pueden retomar después.": "If you leave them, they keep going even with opensoma closed (including the ones waiting for an answer from you), and the project folder stays in use: it cannot be deleted or moved until they finish or you stop them. The ones you stop can be resumed later.",
-  "La dirección trae una clave escrita: sacala. Se entra con la cuenta de git de esta PC.": "The address has a password written in it: remove it. It signs in with this PC's git account."
+  "La dirección trae una clave escrita: sacala. La clave se carga aparte, en su casilla.": "The address has a password written in it: remove it. The password is entered separately, in its own field."
 }

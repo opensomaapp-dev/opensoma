@@ -83,6 +83,10 @@ function Body({ onClose, repos, onRepos }: Props) {
   const ask = useAsk();
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  // La cuenta para entrar, si la PC no tiene una en git. La clave vive solo acá hasta que se manda: no se guarda en
+  // la pantalla ni vuelve de la app
+  const [user, setUser] = useState("");
+  const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [steps, setSteps] = useState<ProbeStep[]>([]);
   const [result, setResult] = useState<Result>(null);
@@ -98,11 +102,19 @@ function Body({ onClose, repos, onRepos }: Props) {
 
   async function connect() {
     if (!url.trim() || busy) return;
+    // Usuario y clave van juntos: con uno solo no se puede entrar
+    if (Boolean(user.trim()) !== Boolean(secret.trim())) {
+      setSteps([]);
+      setResult({ kind: "aviso", title: tr("Falta un dato de la cuenta"), text: tr("Para entrar con una cuenta hacen falta el usuario y la clave de acceso. Si esta PC ya entra con git, dejá los dos vacíos.") });
+      return;
+    }
     setBusy(true);
     setSteps([]);
     setResult(null);
     try {
-      const r = await studio!.repositorios!.conectar(url.trim(), name.trim() || null);
+      const r = await studio!.repositorios!.conectar(url.trim(), name.trim() || null, user.trim() ? { usuario: user.trim(), clave: secret.trim() } : undefined);
+      // La clave no queda en la pantalla, haya salido bien o mal
+      setSecret("");
       setSteps(r.steps ?? []);
       if (r.ok) {
         // Que quede dicho con todas las letras: está conectado y se comprobó que es privado
@@ -115,6 +127,7 @@ function Body({ onClose, repos, onRepos }: Props) {
         });
         setUrl("");
         setName("");
+        setUser("");
         onRepos(r.repos);
         setDone(true);
       } else if (r.steps?.find((p) => !p.ok)?.id === "privado") {
@@ -192,6 +205,7 @@ function Body({ onClose, repos, onRepos }: Props) {
                   </Button>
                 </div>
                 <Faint className="break-all">{r.where}</Faint>
+                <Faint>{r.account ? tr("Entra como {user} (cuenta cargada en opensoma)", { user: r.account }) : r.visibility === "local" ? null : tr("Entra con la cuenta de git de esta PC")}</Faint>
                 <RepoProjects repo={r} />
               </li>
             ))
@@ -213,7 +227,13 @@ function Body({ onClose, repos, onRepos }: Props) {
           onKeyDown={(e) => e.key === "Enter" && connect()}
         />
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={tr("Nombre (por ejemplo, el del área)")} aria-label={tr("Nombre")} onKeyDown={(e) => e.key === "Enter" && connect()} />
-        <Faint>{tr("Se entra con la cuenta de git que ya tiene esta PC. Antes de conectarlo opensoma lo prueba y borra lo que usó para probar.")}</Faint>
+        <Faint>{tr("Antes de conectarlo opensoma lo prueba y borra lo que usó para probar.")}</Faint>
+        <h4 className="mt-1 text-ui font-semibold text-ink">{tr("Cuenta para entrar (opcional)")}</h4>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Input value={user} onChange={(e) => setUser(e.target.value)} maxLength={200} spellCheck={false} autoComplete="off" placeholder={tr("Usuario")} aria-label={tr("Usuario")} onKeyDown={(e) => e.key === "Enter" && connect()} />
+          <Input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" maxLength={4000} spellCheck={false} autoComplete="new-password" placeholder={tr("Clave de acceso (token)")} aria-label={tr("Clave de acceso (token)")} onKeyDown={(e) => e.key === "Enter" && connect()} />
+        </div>
+        <Faint>{tr("Si esta PC ya entra a ese servidor con git, dejalo vacío. Si no, poné tu usuario y una clave de acceso que hayas creado en el servidor, con permiso para leer y escribir en ese repositorio. Se guarda cifrada en esta PC y se usa solo para ese repositorio. Sirve para direcciones https.")}</Faint>
       </div>
 
       {result ? (

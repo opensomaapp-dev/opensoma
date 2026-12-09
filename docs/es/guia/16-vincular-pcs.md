@@ -146,7 +146,9 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
 
 1. En el **inicio** de opensoma tocá **Repositorio de opensoma…**.
 2. Pegá la dirección de un repositorio de git **privado** y vacío (de GitHub, GitLab, Bitbucket, tu propio servidor)
-   y, si querés, ponele un nombre. La PC ya tiene que poder entrar a ese servidor con su cuenta de git.
+   y, si querés, ponele un nombre. Si la PC ya entra a ese servidor con git, no hace falta nada más. Si no, en
+   **Cuenta para entrar** poné tu usuario y una **clave de acceso** (token) creada en el servidor, con permiso para
+   leer y escribir en ese repositorio: opensoma la guarda cifrada en esa PC y la usa solo para ese repositorio.
 3. Tocá **Probar y conectar**. opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se
    pueden pisar, y borra lo que usó para probar. Si es público, no lo conecta.
 4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, elegí el repositorio. En la primera

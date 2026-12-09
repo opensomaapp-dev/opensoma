@@ -145,6 +145,8 @@ export type Repo = {
   name: string;
   where: string;
   visibility: Visibility;
+  /** El usuario con el que entra, si se cargó una cuenta en opensoma (si no, la cuenta de git de la PC) */
+  account?: string | null;
 };
 export type ProbeStep = { id: string; ok: boolean; detail?: string };
 export type ConnectResult = {
@@ -188,7 +190,7 @@ export type Studio = {
   planes?: () => Promise<Plans>;
   repositorios?: {
     lista: () => Promise<{ repos: Repo[] }>;
-    conectar: (url: string, nombre: string | null) => Promise<ConnectResult>;
+    conectar: (url: string, nombre: string | null, cuenta?: { usuario: string; clave: string }) => Promise<ConnectResult>;
     quitar: (id: string) => Promise<{ repos: Repo[] }>;
     proyectos: (id: string) => Promise<{ proyectos: { name: string }[] }>;
   };

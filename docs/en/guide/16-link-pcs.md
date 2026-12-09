@@ -154,7 +154,10 @@ repository, or when the project's work is not in git (a folder of documents, for
 
 1. On the opensoma **home screen** click **opensoma repository…**.
 2. Paste the address of an empty, **private** git repository (GitHub, GitLab, Bitbucket, your own server) and, if
-   you like, give it a name. The PC must already be able to sign in to that server with its git account.
+   you like, give it a name. If the PC already signs in to that server with git, nothing else is needed. Otherwise,
+   under **Cuenta para entrar** (Account to sign in) enter your user and an **access token** created on the server,
+   with permission to read and write in that repository: opensoma stores it encrypted on that PC and uses it only for
+   that repository.
 3. Click **Test and connect**. opensoma checks that it can reach it, that it is private, that it can write and that
    two PCs cannot overwrite each other, and deletes what it used for the test. If it is public, it is not connected.
 4. Open the project, go to **Settings** and, under **opensoma repository**, pick the repository. On the first PC

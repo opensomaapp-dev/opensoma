@@ -18,6 +18,20 @@ test("consultas de agentes: en otro proceso (Electron como Node), sin ventana, c
   assert.equal(call.opts.windowsHide, true);
 });
 
+test("consultas de agentes: lo que trae una clave le llega al proceso por su entrada, no por la línea de comandos", async () => {
+  let call;
+  let received = null;
+  const execFileImpl = (exe, args, opts, cb) => {
+    call = { args };
+    setImmediate(() => cb(null, JSON.stringify({ ok: true }), ""));
+    return { stdin: { end: (text) => (received = text) } };
+  };
+  const secret = JSON.stringify({ accion: "conectar", datos: { usuario: "ana", clave: "ghp_clave-de-prueba" } });
+  await queryAgents("C:/opensoma", ["repositorios", "-"], { execFileImpl, input: secret });
+  assert.equal(received, secret);
+  assert.ok(!call.args.join(" ").includes("ghp_"), "la clave no está en la línea de comandos");
+});
+
 test("consultas de agentes: si falla, el error es el último renglón de lo que dijo", async () => {
   const execFileImpl = (_e, _a, _o, cb) => cb(new Error("exit 1"), "", "trace…\nError: Consulta desconocida: x");
   await assert.rejects(queryAgents("C:/opensoma", ["x"], { execFileImpl }), /Consulta desconocida: x/);

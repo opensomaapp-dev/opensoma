@@ -8,7 +8,12 @@ import { pathToFileURL } from "node:url";
  */
 const root = process.env.OPENSOMA_ROOT;
 const engine = (rel) => import(pathToFileURL(join(root, "src", ...rel.split("/"))).href);
-const [cmd, arg] = process.argv.slice(2);
+const [cmd, given] = process.argv.slice(2);
+// «-»: lo que se pide llega por la entrada y no por la línea de comandos (trae una clave)
+const arg = given === "-" ? await new Promise((done) => {
+  let all = "";
+  process.stdin.setEncoding("utf8").on("data", (d) => (all += d)).on("end", () => done(all));
+}) : given;
 
 let out;
 if (cmd === "estado") {
@@ -47,7 +52,7 @@ if (cmd === "estado") {
   const repos = await engine("repos/opensoma-repos.mjs");
   const { accion, datos = {} } = JSON.parse(String(arg || "{}"));
   if (accion === "lista") out = { repos: repos.listRepos() };
-  else if (accion === "conectar") out = { ...repos.addRepo({ url: datos.url, name: datos.nombre ?? null }), repos: repos.listRepos() };
+  else if (accion === "conectar") out = { ...repos.addRepo({ url: datos.url, name: datos.nombre ?? null, user: datos.usuario ?? null, secret: datos.clave ?? null }), repos: repos.listRepos() };
   else if (accion === "quitar") out = { repos: repos.removeRepo(String(datos.id)) };
   else if (accion === "proyectos") out = { proyectos: repos.repoProjects(String(datos.id)) };
   else throw new Error(`Consulta desconocida: repositorios ${accion}`);

@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld("studio", {
   // Los repositorios de opensoma de esta PC (donde va el backlog y lo demás que opensoma comparte entre las PCs)
   repositorios: {
     lista: () => ipcRenderer.invoke("studio:repositorios", { accion: "lista" }),
-    conectar: (url, nombre) => ipcRenderer.invoke("studio:repositorios", { accion: "conectar", datos: { url, nombre } }),
+    conectar: (url, nombre, cuenta) => ipcRenderer.invoke("studio:repositorios", { accion: "conectar", datos: { url, nombre, usuario: cuenta?.usuario, clave: cuenta?.clave } }),
     quitar: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "quitar", datos: { id } }),
     proyectos: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "proyectos", datos: { id } }),
   },

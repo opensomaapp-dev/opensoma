@@ -22,6 +22,7 @@ import { basename, join, resolve } from "node:path";
 import { NO_CREDENTIALS, OfflineError, hostOf, refStore } from "../board/ref-store.mjs";
 import { normalizeRemote, workRepo } from "../lib/shared-project.mjs";
 import { gitRemote as g, NETWORK_MS } from "../run/relay.mjs";
+import { accountUsers, checkAccount, removeAccount, saveAccount, withAccount } from "./credentials.mjs";
 import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, parseMoved, projectLink, removeLink, writeLink } from "./link.mjs";
 
 // En los tests (node --test) nunca se toca la carpeta real de la persona
@@ -100,16 +101,18 @@ const carriesSecret = (url) => /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test
 function cleanUrl(raw) {
   const url = String(raw ?? "").trim();
   if (!url || /[\r\n\0]/.test(url) || url.startsWith("-")) throw new Error("Falta la dirección del repositorio");
-  if (carriesSecret(url)) throw new Error("La dirección trae una clave escrita: sacala (queda solo https://servidor/ruta). Se entra con la cuenta de git de esta PC, no con una clave en la dirección");
+  if (carriesSecret(url)) throw new Error("La dirección trae una clave escrita: sacala (queda solo https://servidor/ruta). La clave se carga aparte, en su casilla, o se entra con la cuenta de git de esta PC");
   return url;
 }
 
 /**
  * Los repositorios de opensoma conectados en esta PC.
- * @returns {{ id: string, name: string, url: string, where: string, visibility: "private"|"public"|"local", addedAt: string, checkedAt: string|null }[]}
+ * @returns {{ id: string, name: string, url: string, where: string, visibility: "private"|"public"|"local", addedAt: string, checkedAt: string|null, account: string|null }[]}
+ *   `account`: el usuario con el que entra, si la persona cargó una cuenta en opensoma (null: la cuenta de git de la PC)
  */
 export function listRepos() {
-  return readRegistry().map((r) => ({ id: r.id, name: r.name ?? r.where ?? r.id, url: r.url, where: r.where ?? whereOf(r.url), visibility: r.visibility ?? "private", addedAt: r.addedAt ?? null, checkedAt: r.checkedAt ?? null }));
+  const users = accountUsers();
+  return readRegistry().map((r) => ({ id: r.id, name: r.name ?? r.where ?? r.id, url: r.url, where: r.where ?? whereOf(r.url), visibility: r.visibility ?? "private", addedAt: r.addedAt ?? null, checkedAt: r.checkedAt ?? null, account: users[r.id] ?? null }));
 }
 
 function repoOf(id) {
@@ -203,7 +206,12 @@ export function assertPrivate(id, { now = Date.now(), anonymous } = {}) {
  * @returns {{ ok: boolean, visibility: string, steps: { id: "llega"|"privado"|"escribe"|"arbitra"|"borra", ok: boolean, detail: string|null }[] }}
  *   Los pasos, en orden; si uno falla, los siguientes no se hacen.
  */
-export function probeRepo(rawUrl, { anonymous } = {}) {
+export function probeRepo(rawUrl, { anonymous, account = null } = {}) {
+  // Con una cuenta todavía sin guardar: toda la prueba entra con ella
+  return withAccount(account, () => probeSteps(rawUrl, { anonymous, account }));
+}
+
+function probeSteps(rawUrl, { anonymous, account }) {
   const url = cleanUrl(rawUrl);
   const steps = [];
   const step = (id, ok, detail = null) => (steps.push({ id, ok, detail: ok ? null : text(detail, 600) }), ok);
@@ -213,7 +221,7 @@ export function probeRepo(rawUrl, { anonymous } = {}) {
   try {
     g(tmp, ["init", "-q", "--bare"]);
     const reach = g(tmp, ["ls-remote", url], { allowFail: true, timeoutMs: NETWORK_MS });
-    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? `git no tiene guardada en esta PC una cuenta que pueda entrar a ${hostOf(url)}` : reach.err || reach.out)) return done();
+    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? (account ? `${hostOf(url)} no aceptó ese usuario y esa clave de acceso` : `esta PC no tiene una cuenta que pueda entrar a ${hostOf(url)}: cargá un usuario y una clave de acceso`) : reach.err || reach.out)) return done();
     const v = visibility(url, { anonymous });
     if (!step("privado", v !== "public", "cualquiera puede leerlo sin cuenta")) return done(v);
     const commit = (content, parent) => {
@@ -223,7 +231,7 @@ export function probeRepo(rawUrl, { anonymous } = {}) {
     };
     const first = commit("uno\n");
     const wrote = g(tmp, ["push", url, `${first}:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
-    if (!step("escribe", wrote.ok, NO_CREDENTIALS.test(wrote.err) ? `la cuenta de git de esta PC puede leer en ${hostOf(url)} pero no tiene permiso para escribir` : wrote.err || wrote.out)) return done(v);
+    if (!step("escribe", wrote.ok, NO_CREDENTIALS.test(wrote.err) ? `${account ? "esa cuenta" : "la cuenta de git de esta PC"} puede leer en ${hostOf(url)} pero no tiene permiso para escribir` : wrote.err || wrote.out)) return done(v);
     // Otra PC que no vio lo anterior: su subida no continúa lo que hay, y git la tiene que rechazar
     const stale = g(tmp, ["push", url, `${commit("otro\n")}:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
     step("arbitra", !stale.ok, "aceptó una subida que pisaba a otra: dos PCs se podrían pisar");
@@ -241,11 +249,14 @@ export function probeRepo(rawUrl, { anonymous } = {}) {
  * Conecta un repositorio de opensoma en esta PC, después de probarlo. Si la prueba falla no se conecta.
  * @returns {{ ok: boolean, steps: object[], repo: object|null }}
  */
-export function addRepo({ url: rawUrl, name = null }, { anonymous, now = Date.now() } = {}) {
+export function addRepo({ url: rawUrl, name = null, user = null, secret = null }, { anonymous, now = Date.now() } = {}) {
   const url = cleanUrl(rawUrl);
-  const probe = probeRepo(url, { anonymous });
+  // Con usuario y clave: se prueba con esa cuenta, y se guarda (cifrada) recién si la prueba dio bien
+  const account = user || secret ? checkAccount(url, user, secret) : null;
+  const probe = probeRepo(url, { anonymous, account });
   if (!probe.ok) return { ok: false, steps: probe.steps, repo: null };
   const id = idOf(url);
+  if (account) saveAccount(id, url, account.user, account.secret);
   const where = whereOf(url);
   const at = new Date(now).toISOString();
   const repos = readRegistry();
@@ -260,6 +271,7 @@ export function addRepo({ url: rawUrl, name = null }, { anonymous, now = Date.no
 export function removeRepo(id) {
   const repo = repoOf(id);
   writeRegistry(readRegistry().filter((r) => r.id !== repo.id));
+  removeAccount(repo.id);
   discard(mirrorDir(repo.id));
   return listRepos();
 }

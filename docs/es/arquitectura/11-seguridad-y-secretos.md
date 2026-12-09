@@ -77,6 +77,14 @@ propio de la persona (`OWN_CLIENTS`; id y secreto en Claves).
   (sería saltarse la regla del servicio): cada herramienta inicia sesión con su propio login y guarda el acceso ella
   misma ([`src/lib/mcp-tool-login.mjs`](../../../engine/src/lib/mcp-tool-login.mjs)).
 
+## La cuenta de git de un repositorio de opensoma ([`src/repos/credentials.mjs`](../../../engine/src/repos/credentials.mjs))
+
+El usuario y la clave de acceso que la persona carga para entrar a un repositorio de opensoma no van con las demás
+claves (esas llegan a las herramientas de IA en cada sesión): se guardan en `~/.opensoma/repositorios-claves.json`,
+la clave cifrada con el almacén del sistema. A git le llegan solo por el entorno de su proceso, para esa dirección y
+nada más, sin tocar la configuración de git de la PC; de la pantalla al motor viajan por la entrada del proceso
+aparte, nunca por la línea de comandos. El detalle está en [22](22-repositorios-de-opensoma.md).
+
 ## Ejecución sin inyección ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
 
 - POSIX: `spawn` directo, sin shell.

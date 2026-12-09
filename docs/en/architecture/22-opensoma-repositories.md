@@ -24,6 +24,7 @@ is put together and what is missing.
 |------|-------|
 | The repositories connected on this PC (name and address, **no secrets**) | `~/.opensoma/repositorios.json` |
 | A local copy of each one, without working files, where commits are built | `~/.opensoma/repositorios/<id>.git` |
+| The account to sign in to each one, if the person entered it in opensoma (the user in the open; the secret, **encrypted**) | `~/.opensoma/repositorios-claves.json` |
 | Which repository and which project a folder is connected to | `<project>/.opensoma/repositorio.json` |
 | The repository's list of projects | branch `opensoma/proyectos`, file `proyectos.json` |
 | A project's backlog | branch `opensoma/<project>/tablero` |
@@ -45,6 +46,23 @@ fails, the following ones are skipped and the repository is **not connected**:
 | `escribe` | A branch can be pushed |
 | `arbitra` | A push that does not continue what is there is **rejected** (what keeps two PCs from overwriting each other) |
 | `borra` | The test branch can be deleted |
+
+## Which account it signs in with
+
+By default, the git account the PC already has. If the PC has none, **a user and an access token** of the server are
+entered when connecting (`repos/credentials.mjs`):
+
+- The connection test runs with that account (`withAccount`), and it is saved only if the test passed.
+- The secret is encrypted with the system keystore (`sealItems`), in a file apart from the other keys: those are
+  passed to the AI tools in every session, and this one is only for git.
+- It reaches git **only through its process environment** (`gitAuthEnv`, which `gitRemote` adds on every call):
+  `GIT_CONFIG_COUNT`… tells git, for that address and with its path (`useHttpPath`), to use a helper that answers
+  the user and the secret found in two other variables. It is not written to files, it does not go on the command
+  line, the PC's git configuration and its credential manager are not touched, and it is not valid for another
+  repository on the same server.
+- From the screen to the engine the secret travels through the separate process's input (`input` of `queryAgents`),
+  not its arguments, and it does not come back to the screen.
+- It works for `https://` addresses. Over ssh it signs in with the PC's key.
 
 ## Always private
 
@@ -103,6 +121,7 @@ The notice is not removed when a PC disconnects: the others are still on the ope
 | `engine/src/board/ref-store.mjs` | A file in a reference of a remote: fetch, change and push without forcing |
 | `engine/src/board/shared-ref.mjs` | Decides which repository each project's shared data goes to (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | The PC's list, the connection test, whether it is private, the projects, connecting a folder |
+| `engine/src/repos/credentials.mjs` | The account entered in opensoma for each repository: storing it encrypted and handing it to git through the environment |
 | `engine/src/repos/link.mjs` | The `.opensoma/repositorio.json` file (without running programs) and the format of the moved notice |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (the identity) and `workRepo` (the work repository) |
 | `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | The request from the home screen, in a separate process |
@@ -111,12 +130,12 @@ The notice is not removed when a PC disconnects: the others are still on the ope
 
 `/api/project/repo` is **not** in the list of what the phone or another PC may request.
 
-Tests: `engine/test/opensoma-repos.test.mjs`.
+Tests: `engine/test/opensoma-repos.test.mjs`, `engine/test/repo-credentials.test.mjs`.
 
 ## What is missing
 
-- **Signing in from the app.** Today it uses the git account the PC already has. Signing in from opensoma and
-  secrets stored encrypted are missing.
+- **Signing in from the app**, what is missing: signing in with the browser (GitHub, GitLab…), generating an ssh
+  key, and changing or removing the account of an already connected repository without removing it.
 - **A project whose repository is public and has not connected an opensoma one** keeps sharing there. Whether to
   ask it for a private one is still to be decided.
 - **Every PC of a project has to connect it.** One that did not keeps writing to the old backlog, with no warning.

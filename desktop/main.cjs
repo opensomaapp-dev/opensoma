@@ -732,9 +732,14 @@ const REPO_ACTIONS = new Set(["lista", "conectar", "quitar", "proyectos"]);
 ipcMain.handle("studio:repositorios", (_e, { accion, datos } = {}) => {
   if (!REPO_ACTIONS.has(accion)) throw new Error("Acción desconocida");
   const url = typeof datos?.url === "string" ? datos.url.trim().slice(0, 2000) : null;
-  if (url && /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url)) throw new Error(tr("La dirección trae una clave escrita: sacala. Se entra con la cuenta de git de esta PC."));
+  if (url && /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url)) throw new Error(tr("La dirección trae una clave escrita: sacala. La clave se carga aparte, en su casilla."));
   const limpio = { url, nombre: typeof datos?.nombre === "string" ? datos.nombre.trim().slice(0, 80) : null, id: typeof datos?.id === "string" ? datos.id.slice(0, 12) : null };
+  // La cuenta para entrar (usuario y clave de acceso), solo al conectar. La clave no va en la línea de comandos del
+  // proceso aparte: le llega por su entrada. Tampoco se registra ni vuelve a la pantalla
+  const usuario = accion === "conectar" && typeof datos?.usuario === "string" ? datos.usuario.trim().slice(0, 200) : "";
+  const clave = accion === "conectar" && typeof datos?.clave === "string" ? datos.clave.trim().slice(0, 4000) : "";
   // Probar un repositorio hace varios viajes a la red
+  if (usuario || clave) return queryAgents(OPENSOMA_ROOT, ["repositorios", "-"], { timeoutMs: 5 * 60_000, input: JSON.stringify({ accion, datos: { ...limpio, usuario, clave } }) });
   return queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 5 * 60_000 });
 });
 // Versión nueva del panel: el panel pregunta si hay una lista y puede pedir usarla

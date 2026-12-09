@@ -23,6 +23,7 @@ import { join } from "node:path";
 import { loadRun, runsDir, RUN_BRANCH_PREFIX } from "./engine.mjs";
 import { identityArgs } from "./git.mjs";
 import { sharedProject } from "../lib/shared-project.mjs";
+import { gitAuthEnv } from "../repos/credentials.mjs";
 import { projectLink } from "../repos/link.mjs";
 import { assertPrivate, repoUrl } from "../repos/opensoma-repos.mjs";
 
@@ -43,7 +44,8 @@ export function gitRemote(cwd, args, { input, allowFail = false, timeoutMs = 60_
     timeout: timeoutMs,
     maxBuffer: 64 * 1024 * 1024,
     // Sin terminal: si el remoto pide usuario y clave, que falle con su mensaje en vez de quedarse esperando
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    // Y con las cuentas que la persona cargó en opensoma para sus repositorios (solo en el entorno de este git)
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...gitAuthEnv() },
   });
   if (r.error) throw new Error(r.error.code === "ETIMEDOUT" ? "El repositorio remoto no respondió a tiempo" : `git no disponible: ${r.error.message}`);
   const out = (r.stdout || "").trim();

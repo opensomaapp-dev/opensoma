@@ -24,6 +24,7 @@ cómo está armado y qué falta.
 |-----|-------|
 | Los repositorios conectados en esta PC (nombre y dirección, **sin claves**) | `~/.opensoma/repositorios.json` |
 | Una copia local de cada uno, sin archivos de trabajo, donde se arman los commits | `~/.opensoma/repositorios/<id>.git` |
+| La cuenta para entrar a cada uno, si la persona la cargó en opensoma (el usuario a la vista; la clave, **cifrada**) | `~/.opensoma/repositorios-claves.json` |
 | A qué repositorio y a qué proyecto está conectada una carpeta | `<proyecto>/.opensoma/repositorio.json` |
 | La lista de proyectos del repositorio | rama `opensoma/proyectos`, archivo `proyectos.json` |
 | El backlog de un proyecto | rama `opensoma/<proyecto>/tablero` |
@@ -45,6 +46,23 @@ uno falla, los siguientes no se hacen y el repositorio **no se conecta**:
 | `escribe` | Se puede subir una rama |
 | `arbitra` | Una subida que no continúa lo que hay se **rechaza** (lo que evita que dos PCs se pisen) |
 | `borra` | Se puede borrar la rama de prueba |
+
+## Con qué cuenta se entra
+
+Por defecto, con la cuenta de git que ya tiene la PC. Si la PC no tiene una, al conectar se cargan **un usuario y una
+clave de acceso** del servidor (`repos/credentials.mjs`):
+
+- La prueba de conexión corre con esa cuenta (`withAccount`), y se guarda recién si dio bien.
+- La clave se cifra con el almacén del sistema (`sealItems`), en un archivo aparte del de las demás claves: esas se
+  les pasan a las herramientas de IA en cada sesión, y esta es solo para git.
+- A git le llega **solo por el entorno de su proceso** (`gitAuthEnv`, que `gitRemote` suma en cada llamada): con
+  `GIT_CONFIG_COUNT`… se le indica, para esa dirección y con su ruta (`useHttpPath`), un ayudante que contesta el
+  usuario y la clave que están en otras dos variables. No se escribe en archivos, no va en la línea de comandos, no
+  se toca la configuración de git de la PC ni su administrador de credenciales, y no vale para otro repositorio del
+  mismo servidor.
+- De la pantalla al motor la clave viaja por la entrada del proceso aparte (`input` de `queryAgents`), no por sus
+  argumentos, y no vuelve a la pantalla.
+- Vale para direcciones `https://`. Por ssh se entra con la llave de la PC.
 
 ## Siempre privado
 
@@ -101,6 +119,7 @@ El aviso no se borra al desconectar una PC: las otras siguen en el repositorio d
 | `engine/src/board/ref-store.mjs` | Un archivo en una referencia de un remoto: bajar, cambiar y subir sin forzar |
 | `engine/src/board/shared-ref.mjs` | Decide a qué repositorio va lo compartido de cada proyecto (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | La lista de la PC, la prueba de conexión, si es privado, los proyectos, conectar una carpeta |
+| `engine/src/repos/credentials.mjs` | La cuenta cargada en opensoma para cada repositorio: guardarla cifrada y pasársela a git por el entorno |
 | `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) y el formato del aviso de mudanza |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (la identidad) y `workRepo` (el repositorio del trabajo) |
 | `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | El pedido desde el inicio, en un proceso aparte |
@@ -109,12 +128,12 @@ El aviso no se borra al desconectar una PC: las otras siguen en el repositorio d
 
 `/api/project/repo` **no está** en la lista de lo que puede pedir el celular ni otra PC.
 
-Pruebas: `engine/test/opensoma-repos.test.mjs`.
+Pruebas: `engine/test/opensoma-repos.test.mjs`, `engine/test/repo-credentials.test.mjs`.
 
 ## Lo que falta
 
-- **Entrar desde la app.** Hoy se usa la cuenta de git que ya tiene la PC. Falta el inicio de sesión desde opensoma
-  y las claves guardadas cifradas.
+- **Entrar desde la app**, lo que falta: iniciar sesión con el navegador (GitHub, GitLab…), generar una llave ssh, y
+  cambiar o sacar la cuenta de un repositorio ya conectado sin quitarlo.
 - **Un proyecto cuyo repositorio es público y no conectó uno de opensoma** sigue compartiendo por ahí. Falta
   decidir si se le pide uno privado.
 - **Todas las PCs de un proyecto tienen que conectarlo.** Una que no lo hizo sigue escribiendo en el backlog viejo,
