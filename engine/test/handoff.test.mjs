@@ -155,3 +155,53 @@ test("vigilante: una herramienta que deja de escribir se corta como colgada", { 
     rmSync(base, { recursive: true, force: true });
   }
 });
+
+test("una herramienta que ya entregó su respuesta y no se cierra: el paso vale, no se da por colgada", { timeout: 60_000 }, async () => {
+  const base = tmp("osm-done-");
+  const bin = join(base, "bin");
+  mkdirSync(bin, { recursive: true });
+  // Entrega la respuesta final y el programa queda abierto para siempre (pasó con Cursor en Aurora)
+  writeFileSync(
+    join(bin, "fake-codex.mjs"),
+    'const out = (o) => process.stdout.write(JSON.stringify(o) + "\\n");\n' +
+      'out({ type: "thread.started", thread_id: "th-9" });\n' +
+      'out({ type: "item.completed", item: { id: "i1", type: "agent_message", text: "Backlog armado.\\nRESULTADO: ok" } });\n' +
+      'out({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } });\n' +
+      "setInterval(() => {}, 1000);\n",
+  );
+  if (isWin) writeFileSync(join(bin, "codex.cmd"), `@"${process.execPath}" "%~dp0fake-codex.mjs" %*\r\n`);
+  else writeFileSync(join(bin, "codex"), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/fake-codex.mjs" "$@"\n`, { mode: 0o755 });
+  const prev = { PATH: process.env.PATH, GRACE: process.env.OPENSOMA_DONE_GRACE_MS };
+  process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
+  process.env.OPENSOMA_DONE_GRACE_MS = "800";
+  try {
+    const { runStep } = await import(`../src/run/runners.mjs?done=${Date.now()}`);
+    const t0 = Date.now();
+    const res = await runStep({
+      tool: "codex",
+      agent: "team-dev",
+      roleId: "dev",
+      prompt: "x",
+      promptFile: join(base, "s", "prompt.md"),
+      cwd: base,
+      boardRoot: base,
+      model: null,
+      access: "write",
+      budgetUsd: null,
+      timeoutMs: 50_000,
+      // Más corto que el tope: si contara como colgada, saltaría esto
+      idleMs: 20_000,
+      logFile: join(base, "s", "output.log"),
+    });
+    assert.equal(res.ok, true, res.error);
+    assert.equal(res.idle, false);
+    assert.equal(res.timedOut, false);
+    assert.match(res.text, /RESULTADO: ok/);
+    assert.ok(Date.now() - t0 < 15_000, "no esperó a que la dieran por colgada");
+  } finally {
+    process.env.PATH = prev.PATH;
+    if (prev.GRACE === undefined) delete process.env.OPENSOMA_DONE_GRACE_MS;
+    else process.env.OPENSOMA_DONE_GRACE_MS = prev.GRACE;
+    rmSync(base, { recursive: true, force: true });
+  }
+});

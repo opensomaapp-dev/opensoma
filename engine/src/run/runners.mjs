@@ -377,16 +377,19 @@ export async function runStep(step) {
     const { activity } = built;
     const onLine = (line) => {
       const ev = safeJson(line);
-      if (!ev) return;
+      if (!ev) return false;
       sessionId ??= sessionFrom(ev);
-      if (!step.onActivity) return;
-      for (const a of activity(ev)) {
-        try {
-          step.onActivity(a);
-        } catch {
-          /* la vista en vivo nunca corta el paso */
+      if (step.onActivity) {
+        for (const a of activity(ev)) {
+          try {
+            step.onActivity(a);
+          } catch {
+            /* la vista en vivo nunca corta el paso */
+          }
         }
       }
+      // true: la herramienta ya entregó su respuesta final (`exec` no espera más que un rato a que se cierre)
+      return Boolean(FINAL_EVENT[step.tool]?.(ev));
     };
     // Se corta solo si ya se sabe qué sesión retomar
     const shouldStop = canHandOff ? () => Boolean(sessionId) && readControl(step.stepDir)?.action === "takeover" : null;
@@ -1291,6 +1294,20 @@ function toolEnv() {
   return e;
 }
 
+/**
+ * El evento con el que cada herramienta **entrega su respuesta final**. Después de ese evento el trabajo está hecho:
+ * si el programa no se cierra solo, se lo cierra y el paso vale (ver `exec`). Pasó en Aurora con Cursor: armó el
+ * backlog en 4 minutos, escribió su `result` con «RESULTADO: ok» y el programa quedó abierto; opensoma esperó 30
+ * minutos, lo dio por colgado y tiró el trabajo, que otra herramienta volvió a hacer de cero.
+ */
+const FINAL_EVENT = {
+  cursor: (ev) => ev.type === "result",
+  "claude-code": (ev) => ev.type === "result",
+  codex: (ev) => ev.type === "turn.completed",
+};
+/** Cuánto se espera a que el programa se cierre solo después de entregar. */
+const doneGraceMs = () => Number(process.env.OPENSOMA_DONE_GRACE_MS) || 30_000;
+
 async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, shouldStop, dropEnv = null }) {
   // Las ventanas de consola que ya había (de la persona): el guardián cuenta solo las que abra el paso
   const guarding = isWin && process.env.OPENSOMA_GUARDIAN_CONSOLAS !== "0" && !process.env.NODE_TEST_CONTEXT;
@@ -1329,10 +1346,21 @@ async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, s
     // Vigilante: si la herramienta no escribe nada durante idleMs, quedó colgada (se corta y el motor decide)
     let idle = false;
     let idleTimer = null;
+    // La herramienta ya entregó su respuesta final: desde ahí no cuenta como colgada ni como fuera de tiempo. Si el
+    // programa no se cierra solo en `doneGraceMs`, se lo cierra y el paso vale.
+    let done = false;
+    let doneTimer = null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(idleTimer);
+      doneTimer = setTimeout(() => killTree(child.pid), doneGraceMs());
+    };
     const touch = () => {
-      if (!idleMs) return;
+      if (!idleMs || done) return;
       clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
+        if (done) return;
         idle = true;
         timedOut = true;
         killTree(child.pid);
@@ -1347,13 +1375,14 @@ async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, s
       pending += chunk;
       const lines = pending.split(/\r?\n/);
       pending = lines.pop();
-      for (const l of lines) if (l.trim()) onLine(l);
+      for (const l of lines) if (l.trim() && onLine(l) === true) finish();
     });
     child.stderr.on("data", (d) => {
       touch();
       stderr += d;
     });
     const timer = setTimeout(() => {
+      if (done) return;
       timedOut = true;
       killTree(child.pid);
     }, timeoutMs);
@@ -1369,9 +1398,10 @@ async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, s
     child.on("close", (code) => {
       clearTimeout(timer);
       clearTimeout(idleTimer);
+      clearTimeout(doneTimer);
       if (watch) clearInterval(watch);
       unguard();
-      if (onLine && pending.trim()) onLine(pending);
+      if (onLine && pending.trim() && onLine(pending) === true) done = true;
       // Si el guardián cortó el paso, queda en el registro qué programas corría (para saber quién abría las ventanas)
       const storm = consoleStorm
         ? `\n--- guardián de consolas ---\nSe cortó: abrió ${consoleStorm.count} ventana(s) de consola.\nProgramas del paso:\n${consoleStorm.programs.join("\n")}\n`
@@ -1382,6 +1412,8 @@ async function exec(exe, args, { cwd, timeoutMs, idleMs, logFile, onLine, env, s
       } catch {
         /* el log no es crítico */
       }
+      // Ya había entregado: vale aunque lo haya cerrado opensoma (su código de salida no dice nada)
+      if (done && !consoleStorm && !stopped) return resolve({ exitCode: 0, stdout, stderr, timedOut: false, idle: false, stopped, consoleStorm: null });
       resolve({ exitCode: consoleStorm || timedOut ? null : code, stdout, stderr, timedOut, idle: idle || Boolean(consoleStorm), stopped, consoleStorm });
     });
     child.on("error", (err) => {

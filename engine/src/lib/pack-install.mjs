@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { c } from "./ui.mjs";
-import { migratePanelPacks, packContentDir, packDisplayName, readPackMeta, resolvePackRoot } from "./pack.mjs";
+import { corePackNames, migratePanelPacks, packContentDir, packDisplayName, readPackMeta, resolvePackRoot } from "./pack.mjs";
 import { installPackTeamIfMissing, packTeamIds, pinTeamsToPacks, rebuildTeamIfPresent } from "../team/build.mjs";
 import { addPackProjectSections, projectIdentityProblem } from "./project-identity.mjs";
 import { LIBRARY, migrateLegacyLibrary } from "./library.mjs";
@@ -59,89 +59,107 @@ export async function installPackArchive(targetDir, packPathArg, { force: forceO
   cleanup = extracted.cleanup;
 
   try {
-    const meta = readPackMeta(packRoot);
-    const name = packDisplayName(packRoot);
-
-    say("");
-    say(c.bold("  add") + `  ${c.cyan(name)}`);
-    say(c.dim(`  pack    ${packRoot}`));
-    say(c.dim(`  into    ${targetDir}`));
-    say("");
-
-    // Proyecto con la biblioteca vieja en .opencode/: se pasa a .opensoma/library
-    if (migrateLegacyLibrary(targetDir)) say(c.green("  ✓") + ` biblioteca movida de .opencode/ a ${LIBRARY}/`);
-    // Las copias de los packs que guardaba el panel en packs/ (raíz del proyecto) van a .opensoma/packs/
-    const movedPacks = migratePanelPacks(targetDir);
-    if (movedPacks.length) say(c.green("  ✓") + ` copias de los packs movidas de packs/ a .opensoma/packs/ (${movedPacks.join(", ")})`);
-    const library = join(targetDir, LIBRARY);
-    if (!existsSync(library)) {
-      throw new Error(
-        `Este proyecto todavía no está preparado para opensoma (${targetDir}): abrilo en opensoma.`,
-      );
-    }
-
-    // Un pack puede traer agentes propios (de su rubro), pero no reemplazar los del framework
-    const content = packContentDir(packRoot);
-    const packAgents = join(content, "agents");
-    if (existsSync(packAgents)) {
-      const frameworkAgents = join(packContentDir(resolvePackRoot()), "agents");
-      const clash = conflictingPackAgents(readdirSync(packAgents), existsSync(frameworkAgents) ? readdirSync(frameworkAgents) : []);
-      if (clash.length) throw new Error(`${AGENTS_IN_PACK_ERROR} (${clash.join(", ")})`);
-    }
-
-    // Skills, rules y equipos del pack → biblioteca de opensoma (cada herramienta recibe después solo lo de sus roles)
-    // Los equipos que no dicen qué packs usan quedan con los que ya estaban (no reciben lo del pack nuevo sin decidirlo)
-    const pinned = pinTeamsToPacks(targetDir, installedPacks(targetDir).filter((p) => p !== name));
-    if (pinned.length) say(c.dim(`  · ${pinned.length} equipo(s) quedan con sus packs de antes; para sumarle ${name} a uno: Equipo → Packs de este equipo`));
-    // Agentes base, skills, reglas, plantillas y equipos del pack: en su carpeta (no se mezclan con los de otros packs)
-    const { removedFromCommon } = installPackLibrary(targetDir, name, content, frameworkFilesOf(resolvePackRoot()));
-    say(c.green("  ✓") + ` ${LIBRARY}/packs/${name}` + (removedFromCommon.length ? c.dim(` (se ordenaron ${removedFromCommon.length} archivos que estaban mezclados)`) : ""));
-    // Lo demás del pack (comandos, requisitos…): a la biblioteca común, como antes
-    mergeTree(content, library, {
-      label: `${LIBRARY} (resto del pack)`,
-      skip: PACK_KINDS,
-    });
-
-    // Pack templates/ stay in the pack (opencode.merge.json, examples).
-    // Never copy them into the project — framework templates live in opensoma/pack/templates/.
-
-    mergeOpencodeJson(targetDir, packRoot, { force });
-    mergeTrainingBindings(targetDir, packRoot, name, absArchive);
-    maybeNotePackTemplates(packRoot);
-    updateMarker(targetDir, name, meta, absArchive);
-
-    // El pack trae equipos listos: si el proyecto no tiene uno, se instala el primero
-    const packTeams = packTeamIds(content);
-    const installedTeam = installPackTeamIfMissing(targetDir, packTeams, name);
-    if (installedTeam) {
-      say(c.green("  ✓") + ` equipo ${c.cyan(installedTeam)} creado desde el pack  ${c.dim("(team.yaml)")}`);
-    } else if (packTeams.length) {
-      say(
-        c.dim(`  · el pack trae ${packTeams.length} equipo(s) listo(s): ${packTeams.join(", ")}. Ya tenés un equipo; los demás están en Equipos → Equipos de tus packs`),
-      );
-    }
-
-    // Los agentes del equipo (team-*.md) tienen las skills/rules adentro: se regeneran con el pack nuevo
-    const team = rebuildTeamIfPresent(targetDir, resolvePackRoot());
-    if (team?.error) {
-      say(c.yellow("  !") + ` equipo: ${team.error}`);
-    } else if (team) {
-      say(c.green("  ✓") + ` equipo actualizado  ${c.dim(`${team.written.length} agente(s)/skill(s) regenerados`)}`);
-      for (const p of team.conflicts) say(c.yellow("  !") + ` no se tocó ${p}`);
-    }
-
-    // Identidad que pide el pack (ej. java.group_id / java.base_package): se agrega a project.yaml para completar
-    const sections = addPackProjectSections(targetDir, packRoot);
-    if (sections.length) say(c.green("  ✓") + ` project.yaml: se agregó ${sections.join(", ")} ${c.dim("(completalo con los datos reales)")}`);
-    const identity = projectIdentityProblem(targetDir);
-    if (identity) say("\n" + c.yellow("  ! ") + identity.split("\n").join("\n  "));
-
-    say("");
-    say(c.bold(c.green("  Done.")) + ` ${c.cyan(name)} → ${targetDir}`);
-    say(c.dim(`  bindings → ${join(library, "training-bindings.json")}`));
+    installPackDir(targetDir, packRoot, { force, source: absArchive });
   } finally {
     if (cleanup) cleanup();
   }
+}
+
+/**
+ * Instala un pack desde su carpeta ya abierta (la de un archivo recién extraído, o un pack que trae opensoma: ver
+ * core-packs.mjs). `team: false` no instala su equipo aunque el proyecto no tenga ninguno y `rebuild: false` no vuelve
+ * a compilar el equipo (lo hace quien llama).
+ * @param {string} targetDir
+ * @param {string} packRoot  la carpeta del pack (con PACK.json y .opensoma/)
+ * @param {{ force?: boolean, source?: string, log?: (line: string) => void, team?: boolean, rebuild?: boolean }} [opts]
+ */
+export function installPackDir(targetDir, packRoot, { force = false, source = packRoot, log = null, team: withTeam = true, rebuild = true, core = false } = {}) {
+  if (log) say = (line = "") => log(String(line));
+  // Un pack que ya viene con opensoma (scrum) no se importa: si no, una copia vieja pisaría la de opensoma
+  if (!core && corePackNames().includes(packDisplayName(packRoot))) {
+    say(c.dim(`  · ${packDisplayName(packRoot)} ya viene con opensoma y se mantiene al día solo: no hace falta importarlo`));
+    return;
+  }
+  const meta = readPackMeta(packRoot);
+  const name = packDisplayName(packRoot);
+
+  say("");
+  say(c.bold("  add") + `  ${c.cyan(name)}`);
+  say(c.dim(`  pack    ${packRoot}`));
+  say(c.dim(`  into    ${targetDir}`));
+  say("");
+
+  // Proyecto con la biblioteca vieja en .opencode/: se pasa a .opensoma/library
+  if (migrateLegacyLibrary(targetDir)) say(c.green("  ✓") + ` biblioteca movida de .opencode/ a ${LIBRARY}/`);
+  // Las copias de los packs que guardaba el panel en packs/ (raíz del proyecto) van a .opensoma/packs/
+  const movedPacks = migratePanelPacks(targetDir);
+  if (movedPacks.length) say(c.green("  ✓") + ` copias de los packs movidas de packs/ a .opensoma/packs/ (${movedPacks.join(", ")})`);
+  const library = join(targetDir, LIBRARY);
+  if (!existsSync(library)) {
+    throw new Error(
+      `Este proyecto todavía no está preparado para opensoma (${targetDir}): abrilo en opensoma.`,
+    );
+  }
+
+  // Un pack puede traer agentes propios (de su rubro), pero no reemplazar los del framework
+  const content = packContentDir(packRoot);
+  const packAgents = join(content, "agents");
+  if (existsSync(packAgents)) {
+    const frameworkAgents = join(packContentDir(resolvePackRoot()), "agents");
+    const clash = conflictingPackAgents(readdirSync(packAgents), existsSync(frameworkAgents) ? readdirSync(frameworkAgents) : []);
+    if (clash.length) throw new Error(`${AGENTS_IN_PACK_ERROR} (${clash.join(", ")})`);
+  }
+
+  // Skills, rules y equipos del pack → biblioteca de opensoma (cada herramienta recibe después solo lo de sus roles)
+  // Los equipos que no dicen qué packs usan quedan con los que ya estaban (no reciben lo del pack nuevo sin decidirlo)
+  const pinned = pinTeamsToPacks(targetDir, installedPacks(targetDir).filter((p) => p !== name));
+  if (pinned.length) say(c.dim(`  · ${pinned.length} equipo(s) quedan con sus packs de antes; para sumarle ${name} a uno: Equipo → Packs de este equipo`));
+  // Agentes base, skills, reglas, plantillas y equipos del pack: en su carpeta (no se mezclan con los de otros packs)
+  const { removedFromCommon } = installPackLibrary(targetDir, name, content, frameworkFilesOf(resolvePackRoot()));
+  say(c.green("  ✓") + ` ${LIBRARY}/packs/${name}` + (removedFromCommon.length ? c.dim(` (se ordenaron ${removedFromCommon.length} archivos que estaban mezclados)`) : ""));
+  // Lo demás del pack (comandos, requisitos…): a la biblioteca común, como antes
+  mergeTree(content, library, {
+    label: `${LIBRARY} (resto del pack)`,
+    skip: PACK_KINDS,
+  });
+
+  // Pack templates/ stay in the pack (opencode.merge.json, examples).
+  // Never copy them into the project — framework templates live in opensoma/pack/templates/.
+
+  mergeOpencodeJson(targetDir, packRoot, { force });
+  mergeTrainingBindings(targetDir, packRoot, name, source);
+  maybeNotePackTemplates(packRoot);
+  updateMarker(targetDir, name, meta, source);
+
+  // El pack trae equipos listos: si el proyecto no tiene uno, se instala el primero
+  const packTeams = packTeamIds(content);
+  const installedTeam = withTeam ? installPackTeamIfMissing(targetDir, packTeams, name) : null;
+  if (installedTeam) {
+    say(c.green("  ✓") + ` equipo ${c.cyan(installedTeam)} creado desde el pack  ${c.dim("(team.yaml)")}`);
+  } else if (packTeams.length && withTeam) {
+    say(
+      c.dim(`  · el pack trae ${packTeams.length} equipo(s) listo(s): ${packTeams.join(", ")}. Ya tenés un equipo; los demás están en Equipos → Equipos de tus packs`),
+    );
+  }
+
+  // Los agentes del equipo (team-*.md) tienen las skills/rules adentro: se regeneran con el pack nuevo
+  const team = rebuild ? rebuildTeamIfPresent(targetDir, resolvePackRoot()) : null;
+  if (team?.error) {
+    say(c.yellow("  !") + ` equipo: ${team.error}`);
+  } else if (team) {
+    say(c.green("  ✓") + ` equipo actualizado  ${c.dim(`${team.written.length} agente(s)/skill(s) regenerados`)}`);
+    for (const p of team.conflicts) say(c.yellow("  !") + ` no se tocó ${p}`);
+  }
+
+  // Identidad que pide el pack (ej. java.group_id / java.base_package): se agrega a project.yaml para completar
+  const sections = addPackProjectSections(targetDir, packRoot);
+  if (sections.length) say(c.green("  ✓") + ` project.yaml: se agregó ${sections.join(", ")} ${c.dim("(completalo con los datos reales)")}`);
+  const identity = projectIdentityProblem(targetDir);
+  if (identity) say("\n" + c.yellow("  ! ") + identity.split("\n").join("\n  "));
+
+  say("");
+  say(c.bold(c.green("  Done.")) + ` ${c.cyan(name)} → ${targetDir}`);
+  say(c.dim(`  bindings → ${join(library, "training-bindings.json")}`));
 }
 
 function mergeTrainingBindings(targetDir, packRoot, packName, sourcePath) {

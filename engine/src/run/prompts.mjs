@@ -50,10 +50,13 @@ export function parseWait(text) {
 
 /** Pregunta a otro rol: línea `PARA: <rol>` + el texto de la pregunta (lo que no son marcas). */
 export function parseQuestion(text) {
-  const to = String(text).match(/^\s*PARA:\s*([a-z][a-z0-9-]*)\s*$/im)?.[1] ?? null;
+  // Las herramientas adornan la línea (`PARA: analista` entre comillas invertidas, **PARA: analista**, «- PARA: …»):
+  // se lee igual. En wa-banking-channel el Scrum Master (Copilot) escribió «`PARA: analista`» y, al no leerse, la
+  // devolución fue al Product Owner, que gastó un paso en decir que no era para él.
+  const to = String(text).match(/^[\s>*_`•-]*PARA:[\s*_`]*([a-z][a-z0-9-]*)[\s*_`.]*$/im)?.[1]?.toLowerCase() ?? null;
   const question = String(text)
     .split(/\r?\n/)
-    .filter((l) => !/^\s*(PARA|RESULTADO):/i.test(l))
+    .filter((l) => !/^[\s>*_`•-]*(PARA|RESULTADO):/i.test(l))
     .join("\n")
     .trim();
   return { to, question };
@@ -120,7 +123,7 @@ function closing(outcomes, askable = [], { waitable = false } = {}) {
       "darle permisos a una carpeta, iniciar sesión en una cuenta, una clave o credencial, o un dato o una decisión del negocio que no está escrito en ningún lado. " +
       "**Lo demás lo resuelve el equipo:** una decisión técnica la tomás vos (o la consultás con quien sepa)" +
       (waitable ? `, y lo que hace otra tarea se espera (\`${RESULT_WAIT}\`)` : "") +
-      ". Si te bloqueás, opensoma primero se lo pasa a quien coordina el equipo, y solo si de verdad hace falta se lo pide a la persona: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés)." +
+      ". **Que te quede trabajo por hacer no es un bloqueo**: si algo llegó incompleto o es mucho, seguí de a partes en este mismo paso hasta terminarlo. Si te bloqueás, opensoma primero se lo pasa a quien coordina el equipo, y solo si de verdad hace falta se lo pide a la persona: explicá **qué falta y qué tiene que hacer** (con el comando o la carpeta exactos si los sabés)." +
       (person ? " Si la persona lo puede resolver con una respuesta, preguntale a `persona` en vez de bloquearte." : ""),
   );
   return lines.join("\n");
@@ -260,8 +263,11 @@ function specSource(spec, role, run) {
     lines.push(
       `Ya está pasada a \`specs/\` en esta sesión: ${written.map((id) => `\`specs/${id}.md\``).join(", ")}. ` +
         "Trabajá con eso (`spec_read`, o el índice de abajo si tu tarea lo trae).",
-      `Volvé a ${where} (${spec.value}) solo si necesitás un dato puntual que no está ahí: abrí únicamente esa página, ` +
-        "sin las subpáginas, y una sola vez.",
+      // Las páginas que specs/ enlaza sí se abren: el backlog de un roadmap enlaza la ficha de cada ítem, y con «sin
+      // las subpáginas» el analista que lo refinaba le pedía permiso a la persona para leerlas (Aurora, 29 fichas).
+      `Volvé a ${where} (${spec.value}) solo si necesitás un dato que no está ahí. Abrí la página puntual que lo tiene ` +
+        "(esa, o una que `specs/` enlaza, como la ficha de un ítem): no hace falta pedir permiso. Nunca bajes el árbol " +
+        "entero de subpáginas, y cada página, una sola vez.",
       "",
     );
     return lines;
@@ -497,7 +503,7 @@ function projectFactsBlock(askable = []) {
 }
 
 /** Paso de planificación (analista, tech lead…): trabaja en el worktree de integración. */
-export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = [], producesTasks, feedback, outcomes, cwd, askable, previous = null, earlier = [], changed = [] }) {
+export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = [], producesTasks, feedback, outcomes, cwd, askable, previous = null, earlier = [], changed = [], returnTargets = [] }) {
   const lines = [
     `# Sesión ${run.id} — paso de ${role.id}`,
     "",
@@ -546,6 +552,16 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
       "- criterios de aceptación verificables",
       "- dependencias entre tareas si una necesita a otra",
       "- tareas chicas: cada una se hace, se controla y se revisa por separado",
+      // En Aurora la primera tarea («esqueleto del proyecto y el comando del catálogo») traía un criterio que recién se
+      // cumplía con la sexta (el catálogo): quien la hizo pidió esperarla, quien la probó la devolvió dos veces por eso, y
+      // las otras doce quedaron atrás
+      "- **cada tarea se termina y se comprueba sola**, con lo que ya existe y lo que dejan las tareas de las que depende. " +
+        "No le pongas un criterio de aceptación que recién se cumple cuando termine una tarea que viene después: ese criterio va en la otra",
+      // Y el diseño de las pantallas se lo dio a quien programa: el diseñador escribió documentos y nadie diseñó nada
+      "- **a cada agente, el trabajo que dice su descripción** (abajo), hecho como ahí dice y con las herramientas que nombra. " +
+        "Si lo que hace uno es la base de lo que hace otro (definir, diseñar, modelar antes de construir), creá primero la tarea " +
+        "del primero y hacé que la del segundo dependa de ella. No le des a un agente el trabajo que es de otro, ni saltees a uno " +
+        "porque otro «también podría hacerlo»",
       "",
     );
     if (!one) {
@@ -575,6 +591,15 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
         `Esto tiene prioridad sobre \`board-coverage.md\` durante esta corrida.`,
         "",
       );
+      const needed = chained.filter((d) => d.whenNeeded);
+      if (needed.length) {
+        lines.push(
+          `De esos, ${needed.map((d) => `\`${d.id}\``).join(", ")} **no ${needed.length > 1 ? "revisan" : "revisa"} todas las tareas**: solo las que lo necesitan por lo que tocan ` +
+            "(según lo que hace cada uno, arriba). En CADA tarea sumá una etiqueta `revisa:<agente>` por cada uno de ellos que la tenga que " +
+            "ver, o `revisa:nadie` si no hace falta ninguno. Ante la duda, sumalo: una tarea sin ninguna etiqueta `revisa:` la revisan todos.",
+          "",
+        );
+      }
     }
     if (doers.reduce((n, d) => n + (d.replicas ?? 1), 0) > 1) {
       lines.push(
@@ -586,6 +611,19 @@ export function runLevelPrompt({ run, role, taskRole, taskRoles, closeRoles = []
     lines.push(
       `Si después de revisar el tablero, las especificaciones y lo que ya está hecho **todo lo que pide la orden ya está ` +
         `hecho**, no inventes tareas: explicá qué verificaste y terminá con \`RESULTADO: ${RESULT_NOTHING}\`. La sesión termina sin trabajo pendiente.`,
+      "",
+    );
+  }
+  // A quién le puede devolver el trabajo (ver planReturnTargets en engine.mjs)
+  if (returnTargets.length) {
+    lines.push(
+      "## Si lo que hicieron antes tiene que corregirse",
+      "",
+      "No lo preguntes ni se lo pidas a la persona: quien responde una consulta no modifica archivos. Terminá con " +
+        "`RESULTADO: changes_requested`, listá los cambios numerados (archivo y qué cambiar) y poné una línea `PARA: <rol>` " +
+        `con quién los aplica: ${returnTargets.map((id) => `\`${id}\``).join(", ")}. Ese rol corrige y la planificación ` +
+        "vuelve a pasar por vos. Elegí a quien le corresponde ese cambio por lo que hace; si son cambios para más de uno, " +
+        "al que trabaja primero.",
       "",
     );
   }
@@ -630,7 +668,7 @@ function changedBlock(changed) {
 }
 
 /** Paso sobre una tarea (dev, tester, reviewer…): trabaja en el worktree de la tarea. */
-export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes, cwd, askable, verify = null, impact = [] }) {
+export function taskPrompt({ run, role, task, taskText, diff, diffSinceReturn = false, diffSinceApproval = false, feedback, outcomes, cwd, askable, verify = null, verified = false, impact = [] }) {
   const lines = [
     `# Sesión ${run.id} — ${task.id} — paso de ${role.id}`,
     "",
@@ -651,9 +689,30 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
     ...workdir(cwd, cwd === run.projectRoot ? "el proyecto, rama actual" : `copia de trabajo propia de ${task.id}; se integra al proyecto cuando se aprueba`),
     "Trabajá solo en lo que esta tarea necesita. No guardes versiones, no hagas commits ni uses git para agregar o sacar archivos (git add, git rm): creá, cambiá o borrá los archivos y el orquestador guarda todo, también lo borrado, al terminar el paso.",
     "",
+    // El agente no sabía que el paso tiene un tope: en Aurora el diseñador se pasó más de media hora sacando capturas
+    "**El paso tiene un tope de tiempo: usalo en el trabajo de la tarea.** Lo que va alrededor (evidencia, comprobaciones, " +
+      "capturas, informes) se hace por el camino más corto y una sola vez, al final: no armes un programa para producirlo si " +
+      "tu herramienta ya te lo da, no rehagas todo por un cambio chico y no te quedes esperando en un bucle a que algo termine.",
+    "",
+    // En Aurora las tareas del diseñador nombraban solo documentos: escribió 215 KB de texto y no abrió la herramienta de
+    // diseño que sus instrucciones le piden usar siempre; quien revisa lo aprobó porque «para el alcance de la tarea» alcanzaba
+    "**La tarea dice qué hay que hacer; tus instrucciones y tus skills dicen cómo se hace en tu oficio y qué se entrega** " +
+      "(con qué herramienta, en qué formato, con qué evidencia). Si la tarea nombra menos que eso —por ejemplo, solo un documento—, " +
+      "entregá igual lo que piden tus instrucciones: el texto de una tarea no te exime de ellas." +
+      (task.role && role.id !== task.role
+        ? " Si estás probando o revisando, mirá el trabajo contra los criterios de la tarea **y** contra lo que tus instrucciones piden de una entrega así: si falta, devolvela."
+        : ""),
+    "",
     // Algunas herramientas corren en un sandbox que no deja lanzar procesos (ej. Codex en Windows): la verificación
     // real la hace opensoma afuera, así que no tiene sentido dejar criterios pendientes por eso
-    ...(verify
+    ...(verify && verified
+      ? [
+          `Verificación del proyecto: \`${verify}\`. El orquestador **ya la corrió** sobre este mismo trabajo, fuera de tu entorno, y **pasó**. ` +
+            "No hace falta que la corras entera de nuevo, y no devuelvas la tarea porque en tu entorno no se pueda correr (permisos, sandbox): " +
+            "hacé lo tuyo (probar o revisar lo que esa verificación no cubre) con lo que puedas, y anotá en una nota lo que no pudiste.",
+          "",
+        ]
+      : verify
       ? [
           `Verificación del proyecto: \`${verify}\`. El orquestador la corre después de tu paso, fuera de tu entorno, y su resultado es el que vale. ` +
             "Si en tu entorno no se puede correr así (permisos, sandbox), probá de la forma que puedas y no dejes por eso un criterio pendiente ni la tarea bloqueada: anotalo en una nota.",
@@ -662,7 +721,36 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
       : []),
   ];
   if (diff?.trim()) {
-    lines.push("## Cambios hechos en esta tarea hasta ahora", "", "```diff", clip(diff, 40000), "```", "");
+    if (diffSinceReturn) {
+      lines.push(
+        "## Lo que cambió desde tu devolución",
+        "",
+        "Es solo lo que se tocó después de lo que pediste: mirá eso contra tu pedido. El resto de la tarea ya lo viste; no la revises de nuevo entera.",
+        "",
+        // Los que ya la habían aprobado no vuelven a mirar un arreglo chico o que toca solo lo pedido: este rol es
+        // quien ve el arreglo, así que también le toca avisar si rompió algo de alrededor
+        "**Sos quien mira este arreglo**: los que ya habían aprobado la tarea no la revisan de nuevo si el arreglo es chico o toca solo lo que pediste. " +
+          "Además de tu pedido, fijate que el arreglo no haya roto ni sacado algo que estaba bien (una prueba, un comportamiento, otra parte del mismo archivo): " +
+          "si lo hizo, devolvela diciendo qué.",
+        "",
+        "```diff",
+        clip(diff, 40000),
+        "```",
+        "",
+      );
+    } else if (diffSinceApproval) {
+      lines.push(
+        "## Lo que cambió desde que la aprobaste",
+        "",
+        "Ya habías dado por buena esta tarea. Después otro rol la devolvió y se corrigió: esto es **solo lo que cambió desde tu aprobación**. " +
+          "Mirá eso, y lo que eso pueda afectar de lo que ya habías visto. El resto ya lo aprobaste: no revises ni pruebes la tarea entera de nuevo.",
+        "",
+        "```diff",
+        clip(diff, 40000),
+        "```",
+        "",
+      );
+    } else lines.push("## Cambios hechos en esta tarea hasta ahora", "", "```diff", clip(diff, 40000), "```", "");
   }
   if (impact.length) {
     lines.push(
@@ -688,9 +776,56 @@ export function taskPrompt({ run, role, task, taskText, diff, feedback, outcomes
       "",
     );
   }
-  const others = otherTasksBlock(run, task);
-  lines.push(...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
+  const others = otherTasksBlock(run, task, role);
+  lines.push(...returnedBeforeBlock(run, task, role), ...others, ...feedbackBlock(feedback), closing(outcomes, askable, { waitable: others.length > 0 }));
   return lines.join("\n");
+}
+
+/** Lo que pide una devolución, sin el relato de cómo llegó a eso («Voy a leer las instrucciones…»). */
+export function returnGist(text, max = 900) {
+  const s = String(text ?? "").trim();
+  const head = s.search(/^#{1,4} /m);
+  // Con título, el pedido es lo que sigue; sin título, lo concreto suele estar al final
+  let body = head >= 0 && s.length - head >= 40 ? s.slice(head) : s.length > max ? `…${s.slice(-max)}` : s;
+  // Muchas devoluciones empiezan por lo que está bien y dejan el pedido para después: se saltean esas partes, así
+  // el tope no se gasta en elogios (si sacándolas no queda nada, va entera)
+  const parts = body.split(/\n(?=(?:#{1,4} |\*\*[^*\n]+\*\*:?\s*(?:\n|$)))/);
+  const asks = parts.filter((p) => !PRAISE.test(p.split("\n")[0]));
+  if (asks.length < parts.length && asks.join("").replace(/^#.*$/gm, "").trim().length >= 40) body = asks.join("\n");
+  // Si no entra, van las partes que traen una lista numerada (el pedido), no el relato de lo que miró, que suele ir
+  // primero y se llevaba todo el lugar
+  if (body.length > max) {
+    const listed = body.split(/\n(?=(?:#{1,4} |\*\*[^*\n]+\*\*:?\s*(?:\n|$)))/).filter((p) => !PRAISE.test(p.split("\n")[0]) && /^\s*\d+[.)]\s/m.test(p));
+    if (listed.length) body = listed.join("\n").replace(/^\s*(?:#{1,4} .*|\*\*[^*\n]+\*\*:?)\s*\n+/, "");
+  }
+  return body.length > max ? `${body.slice(0, max)}…` : body;
+}
+/** Títulos de las partes de una devolución que no piden nada (lo que está bien, lo que pasó, lo opcional). */
+const PRAISE = /est[aá]n?\s+bien|bien\s+resuelto|lo\s+que\s+pas[oó]|qu[eé]\s+pas[oó]|cumple|aprobad|sugerencias?|no\s+bloquea|what(?:'s| is)\s+(?:good|fine)|passed|suggestions?/i;
+
+/**
+ * Lo que a este rol **ya le devolvieron en las otras tareas de la sesión**, para que no repita el mismo defecto. En
+ * Aurora (26 tareas, 46 devoluciones) 11 de las 13 devoluciones del revisor de código fueron por lo mismo (valores
+ * a mano en vez de los tokens del diseño) y varias más porque el componente no reenviaba la referencia: el dev lo
+ * corregía en una tarea y lo volvía a hacer en la siguiente, porque cada tarea empieza sin saber nada de las otras.
+ * Van las últimas, con tope: es un recordatorio, no el historial.
+ */
+export function returnedBeforeBlock(run, task, role) {
+  const all = [];
+  for (const [id, t] of Object.entries(run.tasks ?? {})) {
+    if (id === task.id) continue;
+    for (const r of t.reviews ?? []) if (r.to === role.id && String(r.request ?? "").trim()) all.push({ id, from: r.from, request: r.request });
+  }
+  if (!all.length) return [];
+  const last = all.slice(-6).reverse();
+  return [
+    "## Lo que ya te devolvieron en otras tareas de esta sesión",
+    "",
+    `En esta sesión ya te devolvieron trabajo ${all.length === 1 ? "una vez" : `${all.length} veces`}. Abajo ${last.length === 1 ? "está el pedido" : `están los últimos ${last.length} pedidos`}. ` +
+      "**Antes de entregar, repasá tu trabajo contra esta lista** y corregí lo que se repita: lo que ya te marcaron en una tarea te lo van a devolver igual en esta.",
+    "",
+    ...last.flatMap((r) => [`### ${r.id}, devuelto por ${r.from}`, "", returnGist(r.request), ""]),
+  ];
 }
 
 const TASK_STATE = { done: "terminada", running: "en curso", pending: "sin empezar", blocked: "frenada" };
@@ -701,15 +836,38 @@ const TASK_STATE = { done: "terminada", running: "en curso", pending: "sin empez
  * reintentos y la DLQ que hacía TASK-3 al mismo tiempo, no lo sabía, y le preguntó a la persona si podía «integrar la
  * implementación aprobada».
  */
-function otherTasksBlock(run, task) {
+function otherTasksBlock(run, task, role = null) {
   const others = Object.entries(run.tasks ?? {}).filter(([id]) => id !== task.id);
   if (!others.length) return [];
+  // Las que esperan a esta (directo o a través de otras): van después, y lo que les toca no es de esta tarea
+  const needs = (id, target, seen = new Set()) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const t = run.tasks[id];
+    const deps = [...(t?.waitingFor ?? []), ...(t?.waitsOn ?? [])];
+    return deps.includes(target) || deps.some((d) => needs(d, target, seen));
+  };
+  const after = new Set(others.filter(([id, t]) => t.status !== "done" && needs(id, task.id)).map(([id]) => id));
+  const reviewing = Boolean(role && task.role && role.id !== task.role);
   return [
     "## Las otras tareas de esta sesión",
     "",
     "Las hace el equipo en paralelo o después de la tuya. Si lo que te falta lo hace una que no terminó, esperala (ver el cierre); si ya terminó, su trabajo ya está integrado en la rama de la sesión.",
+    ...(after.size
+      ? [
+          "",
+          "Las marcadas **va después de esta** dependen de esta tarea: no arrancan hasta que esta termine, así que **no se las puede esperar**. " +
+            "Lo que les toca a ellas no es de esta tarea: no lo hagas acá ni lo pidas acá. Esta tarea llega hasta donde se puede sin ellas" +
+            (reviewing
+              ? ". **Si estás probando o revisando:** que todavía no ande algo que hace una de esas tareas **no es motivo para devolver esta**. " +
+                "Comprobá lo que esta tarea puede dar hoy; lo que recién se va a poder comprobar cuando esa otra termine, dejalo anotado y seguí."
+              : "; si algo tuyo recién se va a poder comprobar entonces, dejalo anotado y entregá."),
+        ]
+      : []),
     "",
-    ...others.slice(0, 40).map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""})`),
+    ...others
+      .slice(0, 40)
+      .map(([id, t]) => `- ${id} — ${String(t.title ?? "").slice(0, 140)} (${TASK_STATE[t.status] ?? t.status}${t.role ? `, ${t.role}` : ""}${after.has(id) ? ", **va después de esta**" : ""})`),
     ...(others.length > 40 ? [`- … y ${others.length - 40} más`] : []),
     "",
   ];
@@ -843,9 +1001,9 @@ export function arbitrationPrompt({ run, arbiter, task, taskText, reviewer, owne
     ...history.flatMap((h) => [
       `### Ronda ${h.round}: ${h.from} pidió`,
       "",
-      clip(h.request, 3000),
+      said(h.request),
       "",
-      ...(h.reply ? [`**Respuesta de ${h.to}:**`, "", clip(h.reply, 3000), ""] : []),
+      ...(h.reply ? [`**Respuesta de ${h.to}:**`, "", said(h.reply), ""] : []),
     ]),
     ...(changes?.trim() ? ["## Cómo quedó el trabajo de la tarea (cambios)", "", "```diff", clip(changes, 20000), "```", ""] : []),
     "## Qué tenés que decidir",
@@ -934,7 +1092,7 @@ export function deliveryArbitrationPrompt({ run, arbiter, reviewer, fixer, histo
     "",
     "## Lo que pidió en cada vuelta",
     "",
-    ...history.flatMap((h) => [`### Vuelta ${h.round}: ${h.from} pidió`, "", clip(h.request, 3000), ""]),
+    ...history.flatMap((h) => [`### Vuelta ${h.round}: ${h.from} pidió`, "", said(h.request), ""]),
     "## Qué tenés que decidir",
     "",
     "- Revisá en la carpeta si lo que se pide ya está hecho (a veces el revisor repite un pedido ya resuelto).",
@@ -964,6 +1122,84 @@ export function testExcerpt(output, maxChars = 10000) {
   }
   const text = out.join("\n");
   return text.length <= maxChars ? text : `…\n${text.slice(-maxChars)}`;
+}
+
+/**
+ * **Lo que dijo un agente y otro necesita para trabajar** (un pedido de cambios, una respuesta): entero, y si es
+ * larguísimo se conservan el principio y el final (el pedido concreto suele ir al final, después del relato), con
+ * el corte a la vista. Nunca «las primeras N letras» ni «las últimas líneas»: en Aurora al product owner le llegaban
+ * las últimas 8 líneas de cada devolución (2 de 6 puntos, o ninguno) y el mismo pedido volvía una y otra vez.
+ */
+/**
+ * **En qué se le fue el tiempo a un paso**, para decírselo al agente cuando llega al tope y sigue. Sale de la actividad
+ * del paso (lo mismo que se ve en la sesión en vivo), así que sirve para cualquier herramienta y cualquier oficio: cada
+ * cosa dura hasta la siguiente, y lo mismo repetido se suma. Devuelve solo lo que pesa (dos minutos o más y al menos
+ * el 15 % del paso), o nada si el tiempo estuvo repartido.
+ * En Aurora el diseñador llegó dos veces al tope de 30 minutos: sus instrucciones pedían capturas guardadas y armó un
+ * programa con un navegador para sacar 21, que rehízo entero cuatro veces; más de la mitad de cada paso fue esperar eso,
+ * y nadie se lo dijo.
+ * @param {{ at: number, kind?: string, text: string }[]} activity
+ * @param {number} end cuándo se cortó el paso (ms)
+ * @returns {string[]} líneas de una lista, de lo que más tiempo llevó a lo que menos
+ */
+export function timeSpent(activity, end) {
+  const list = (activity ?? []).filter((a) => a && Number.isFinite(a.at));
+  if (list.length < 2) return [];
+  const total = end - list[0].at;
+  if (!(total > 0)) return [];
+  // Lo mismo con otros números es lo mismo (la tanda 3 y la 4); otro archivo ya es otra cosa
+  const key = (a) =>
+    String(a.text ?? "")
+      .replace(/\d+/g, "#")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 60);
+  const groups = new Map();
+  list.forEach((a, i) => {
+    // Lo que el agente dice (texto) es pensar o escribir: no es una espera
+    if (a.kind === "text") return;
+    const ms = (list[i + 1]?.at ?? end) - a.at;
+    const k = key(a);
+    if (!k) return;
+    const g = groups.get(k) ?? { ms: 0, times: 0, text: String(a.text ?? "").replace(/\s+/g, " ").trim() };
+    g.ms += ms;
+    g.times += 1;
+    groups.set(k, g);
+  });
+  return [...groups.values()]
+    .filter((g) => g.ms >= 2 * 60_000 && g.ms >= total * 0.15)
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 4)
+    .map((g) => `- ${Math.round(g.ms / 60_000)} min${g.times > 1 ? ` (${g.times} veces)` : ""}: \`${g.text.slice(0, 160).replace(/`/g, "'")}\``);
+}
+
+/** Lo que se le dice al agente que llegó al tope del paso mientras trabajaba, con en qué se le fue el tiempo. */
+export function timeCapNudge(minutes, activity = [], end = Date.now()) {
+  const spent = timeSpent(activity, end);
+  return (
+    "## Seguí donde quedaste\n\n" +
+    `El paso se cortó porque llegó a su tope de ${minutes} minutos mientras trabajabas. No se perdió nada: lo que ya ` +
+    "escribiste está en la carpeta. No vuelvas a leer lo que ya leíste ni a escribir lo que ya quedó bien: mirá qué " +
+    "falta, terminalo y cerrá el paso con el resultado que corresponda." +
+    (spent.length
+      ? "\n\n**En esto se te fue la mayor parte del tiempo** (cada cosa, hasta que empezaste la siguiente):\n\n" +
+        spent.join("\n") +
+        "\n\nAntes de seguir, fijate si eso es el trabajo de la tarea o algo alrededor (evidencia, una comprobación, esperar a " +
+        "que termine un programa). Si es algo alrededor, **no lo repitas igual**: buscá la forma corta (lo que ya te da tu " +
+        "herramienta, una muestra en vez de todo, solo lo que cambió), hacelo una sola vez al final, y si aun así no entra, " +
+        "entregá el trabajo y dejá anotado qué quedó sin esa evidencia. No rehagas una tanda entera por un cambio chico ni te " +
+        "quedes esperando en un bucle."
+      : "")
+  );
+}
+
+export const SAID_MAX = 12000;
+export function said(text, max = SAID_MAX) {
+  const s = String(text ?? "").trim();
+  if (s.length <= max) return s;
+  const head = Math.floor(max / 4);
+  const tail = max - head;
+  return `${s.slice(0, head)}\n\n… (se saltean ${s.length - max} caracteres del medio) …\n\n${s.slice(-tail)}`;
 }
 
 function clip(text, max) {
@@ -1162,7 +1398,7 @@ export function deliveryFixPrompt({ run, role, cwd, from, text, attempt, feedbac
     `El trabajo ya estaba terminado y entregado, pero **${from}** lo revisó y pidió cambios:`,
     "",
     "```",
-    String(text ?? "").trim().slice(0, 12000),
+    said(text),
     "```",
     "",
     "Aplicá los cambios que correspondan (los bloqueantes primero) sin romper lo que hizo el resto del equipo, y corré la " +

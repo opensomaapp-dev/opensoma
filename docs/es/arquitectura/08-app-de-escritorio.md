@@ -130,6 +130,18 @@ opensoma usa el mismo idioma que el panel (Configuración → Apariencia → Idi
   hijo (`agents.cjs`), si no la ventana se congela.
 - Las sesiones las lanza el panel con el esquema *lanzador → sitter*: ver [11](11-seguridad-y-secretos.md#procesos-en-windows).
 
+## Al cerrar: las sesiones que siguen trabajando
+
+Una sesión corre en un proceso aparte y **sigue aunque se cierre opensoma** (también la que quedó esperando una
+respuesta de la persona, que no termina nunca sola). Ese proceso trabaja adentro de la carpeta del proyecto, y en
+Windows una carpeta en uso no se puede borrar ni mover: pasó en Aurora, donde la carpeta quedó trabada hasta
+desinstalar opensoma (el desinstalador cierra esos procesos).
+
+Por eso, al salir (`before-quit` en `main.cjs`), `lib/live-runs.cjs` mira las sesiones de los proyectos recientes que
+están corriendo con su proceso vivo (`liveRuns`) y, si hay, pregunta una sola vez: **Dejarlas trabajando**,
+**Detenerlas y salir** (`stopRuns`: cierra el árbol entero de cada una; quedan cortadas y se pueden retomar) o
+**Cancelar**. Sin sesiones vivas no pregunta nada.
+
 ## Pruebas
 
 `cd desktop && npm test` (`desktop/test/*.test.cjs`: panel-build, project-panels, run-watch, mobile, mobile-floors, mobile-identity, e2e, links, quota, shell-path, terminals, agents, dictation, new-project, studio, i18n).

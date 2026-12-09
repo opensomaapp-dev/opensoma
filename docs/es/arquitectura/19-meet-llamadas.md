@@ -239,7 +239,7 @@ sequenceDiagram
   C->>P: POST /api/meet { ring } (cifrado)
   P->>M: por su WebSocket
   M->>S: studio:meet { de, celular, mensaje }
-  Note over S: si la oficina contesta sola, atiende el Vos en el momento
+  Note over S: suena como cualquier llamada; atiende quien esté o, a los 15 s, el Vos
   S->>M: studio:meet-enviar a «celular:ID» { accept }, { auto: saludo }
   M->>M: meetToPhone → queda en el buzón de ese celular
   loop cada 1,5 s, con la charla abierta
@@ -261,9 +261,11 @@ sequenceDiagram
   guarda hasta 60 mensajes y tres minutos; lo más viejo se pierde.
 - **De la PC al celular:** la pantalla de la PC le contesta a `celular:<id>`; `main.cjs` lo reconoce y, en vez de ir
   al puente, lo deja en el buzón (`mobile.meetToPhone`).
-- **Quién atiende:** el que llama desde el celular es la persona, que no está frente a la PC. Si esa oficina contesta
-  sola (viene así), el Vos atiende **en el momento**, sin hacerla esperar. Si lo apagaste, suena en la PC como
-  cualquier llamada, para quien esté ahí.
+- **Quién atiende:** la llamada del celular **suena en la PC igual que la de otra PC**: aparece el aviso para
+  atender o no atender, y en la Oficina se ve la llamada entrante. Si nadie atiende y esa oficina contesta sola
+  (viene así), a los 15 segundos atiende su Vos y se queda en la llamada hasta que alguien corta. (Antes el Vos
+  atendía en el momento: en la PC no llegaba a verse la llamada y, en el juego, el Vos subía a la sala, contestaba y
+  se iba.)
 - **Qué pasa con la charla** en el celular lo dice `meetApply` (función pura): `accept` → en la llamada; `busy` → no
   atendieron; `end` → cortaron; `say`, `auto` y `voice` → un globo más.
 - **Al salir** de la pantalla o tocar **Cortar**, el celular manda `end`.

@@ -7,7 +7,7 @@ import { loadRunTeam, loadTeam, runRoleOverrides, untrackSomaFiles } from "../te
 import { agentName } from "../team/render.mjs";
 import { assertCleanProject, chooseKind, createWorkspace } from "./workspace/index.mjs";
 import { listSpecs, setSpecStatus } from "../specs/store.mjs";
-import { runStep as defaultRunStep, usableTools } from "./runners.mjs";
+import { canResume, runStep as defaultRunStep, usableTools } from "./runners.mjs";
 import { tokensOfLog } from "./observability.mjs";
 import { LOGIN_HINT, clearAuthFailure, detectAuthFailure, detectConfigFailure, detectUsageLimit, exhaustedTools, limitKey, markAuthFailure, markExhausted } from "./limits.mjs";
 import { FAILOVER_ORDER, TOOLS, isLocalModel, toolChain } from "../team/spec.mjs";
@@ -55,6 +55,8 @@ import {
   runLevelPrompt,
   specInline,
   taskPrompt,
+  said, timeCapNudge,
+  returnGist,
 } from "./prompts.mjs";
 
 /**
@@ -78,13 +80,111 @@ import {
 
 /**
  * Tope de un paso (minutos) si el team.yaml no dice otro (limits.step_minutes): los que trabajan las tareas pueden
- * compilar y probar; planificar, cerrar y entregar no deberían tardar tanto. Pasado el tope, el paso sigue en otra
- * herramienta del rol (no se reintenta con la que se demoró).
+ * compilar y probar, y planificar también puede ser largo (un arquitecto que escribe la especificación y sus
+ * decisiones: en Aurora, Claude Code iba por el tercer documento de seis cuando lo cortaron los 15 minutos de antes).
+ * Pasado el tope, la herramienta que venía trabajando sigue una vez en su misma conversación (ver `step`); recién
+ * después el paso pasa a otra herramienta del rol.
  */
-const STEP_MINUTES = { task: 30, other: 15 };
+const STEP_MINUTES = { task: 30, other: 30 };
 const MAX_QUESTIONS_PER_STEP = 3;
 // Cuántas veces decide quien coordina por el mismo trabado (agente y tarea) antes de pasárselo a la persona
 const MAX_TRIAGES = 3;
+
+/**
+ * ¿El agente dice, de su propio trabajo, que lo dejó **incompleto**? («El trabajo quedó incompleto», «the work is
+ * incomplete», «no pude terminar»). Habla de lo suyo: «TASK-26 sigue incompleta», dicho por quien revisa o decide, no
+ * cuenta. Lo usa `step` para no pasarle a quien revisa algo que quien lo hizo ya sabe que no está.
+ */
+const INCOMPLETE_TEXT =
+  /\b(?:el\s+)?trabajo\s+(?:qued[oó]|est[aá]|sigue|queda)\s+[*_`]*incompleto|\bqued[oó]\s+[*_`]*incompleto[*_`]*\s*[.:;,]|\bno\s+(?:lo\s+)?(?:pude|logr[eé]|llegu[eé]\s+a)\s+(?:terminar|completar)|\b(?:the\s+)?work\s+(?:is|remains|was\s+left|is\s+still)\s+[*_`]*incomplete|\bleft\s+(?:it|the\s+work)\s+[*_`]*incomplete|\b(?:could\s*n[o']t|was\s+not\s+able\s+to|wasn't\s+able\s+to)\s+(?:finish|complete)\b/i;
+export function declaresIncomplete(text) {
+  return INCOMPLETE_TEXT.test(String(text ?? ""));
+}
+/** Cuántas veces se le pide a la misma herramienta que termine lo que ella misma dijo que dejó incompleto. */
+const MAX_FINISH_NUDGES = 2;
+
+/**
+ * Con qué herramienta **hizo** la tarea su dueño (el último paso suyo que terminó bien), para que quien la revisa use
+ * otra. null si quien pregunta es el dueño, o si todavía nadie la trabajó.
+ */
+export function authorTool(state, taskId, roleId) {
+  const owner = state.tasks?.[taskId]?.role;
+  if (!owner || owner === roleId) return null;
+  for (let i = (state.steps ?? []).length - 1; i >= 0; i--) {
+    const s = state.steps[i];
+    if (s.task === taskId && s.role === owner && s.ok && s.tool) return s.tool;
+  }
+  return null;
+}
+
+/**
+ * Hasta cuántas líneas cambiadas un arreglo es **chico**: quien ya había aprobado la tarea no la vuelve a revisar por
+ * eso (lo mira quien lo pidió). Más que esto ya es otro trabajo, y vuelve a pasar por todos.
+ */
+export const SMALL_FIX_LINES = 200;
+
+/**
+ * Hasta cuántas líneas quien ya aprobó no vuelve a mirar un arreglo que tocó **solo los archivos que nombró quien
+ * devolvió la tarea** (más que eso ya es rehacer el trabajo, lo haya pedido quien lo haya pedido).
+ */
+export const ASKED_FIX_LINES = 600;
+
+/**
+ * Archivos que escribe un programa y nadie revisa a mano (los de versiones exactas de las dependencias): no cuentan
+ * para saber si un arreglo es chico. Un arreglo de dos líneas que cambia una dependencia mueve cientos de líneas de
+ * estos archivos, y con eso la tarea volvía a pasar por todos.
+ */
+const WRITTEN_BY_A_PROGRAM = /(^|\/)[^/]*([-.]lock(\.[a-z0-9]+)?|\.lockb|\.sum)$/i;
+export const writtenByAProgram = (file) => WRITTEN_BY_A_PROGRAM.test(String(file ?? ""));
+
+/** Cuántas líneas cambió un diff en cada archivo (sirve el de git y el de las versiones propias). */
+export function changedByFile(diff) {
+  const out = new Map();
+  let file = "";
+  for (const l of String(diff ?? "").split("\n")) {
+    const head = l.match(/^diff --git a\/(.+?) b\/(.+)$/);
+    if (head) {
+      file = head[2];
+      if (!out.has(file)) out.set(file, 0);
+      continue;
+    }
+    if (l.startsWith("+++") || l.startsWith("---")) continue;
+    if (l[0] === "+" || l[0] === "-") out.set(file, (out.get(file) ?? 0) + 1);
+  }
+  return out;
+}
+
+/**
+ * Si un pedido (la devolución de quien revisa) nombra un archivo: por su ruta o por su nombre. Un nombre muy corto
+ * (`a.ts`) solo vale con la ruta, para que no coincida con cualquier cosa.
+ */
+export function namesFile(request, file) {
+  const text = String(request ?? "");
+  const path = String(file ?? "").replace(/\\/g, "/");
+  if (!path) return false;
+  if (text.includes(path)) return true;
+  const base = path.split("/").pop();
+  return base.length >= 6 && text.includes(base);
+}
+
+/** Cuántas líneas agrega o saca un diff (sin contar los encabezados `+++` / `---` de cada archivo). */
+export function changedLines(diff) {
+  let n = 0;
+  for (const l of String(diff ?? "").split("\n")) {
+    if ((l[0] === "+" || l[0] === "-") && !l.startsWith("+++") && !l.startsWith("---")) n++;
+  }
+  return n;
+}
+
+/**
+ * Qué revisores «solo cuando hace falta» marcó quien planificó para una tarea (etiquetas `revisa:<rol>`;
+ * `revisa:nadie` = ninguno). null si la tarea no tiene ninguna de esas etiquetas: entonces la revisan todos, como
+ * siempre (nadie se queda sin revisión porque quien planificó se olvidó de marcar).
+ */
+export function reviewMarks(labels) {
+  const marks = (labels ?? []).map((x) => /^revisa:(\S+)$/.exec(x)?.[1]).filter(Boolean);
+  return marks.length ? marks : null;
+}
 
 export function runsDir(projectRoot) {
   return join(projectRoot, ".opensoma", "runs");
@@ -331,11 +431,40 @@ function usedMcp(logFile, server) {
   }
 }
 
+/**
+ * A quiénes de la planificación les puede devolver el trabajo un rol que no tiene ese camino escrito: los roles de
+ * planificación que trabajaron antes que él. Un revisor (el Scrum Master) sin `-> x: { when: changes_requested }` solo
+ * podía preguntar; quien responde una consulta no modifica nada, así que nadie aplicaba los cambios y terminaba
+ * pidiéndoselo a la persona (pasó en Aurora: el camino se había perdido al guardar el equipo desde la app). Ahora el
+ * equipo se arregla solo aunque el team.yaml no lo diga.
+ */
+function implicitPlanBack(team, roleId) {
+  const plan = planTeam(team);
+  const i = plan.runLevel.indexOf(roleId);
+  if (i <= 0 || team.flow.some((e) => e.from === roleId && e.when)) return [];
+  return plan.runLevel.slice(0, i);
+}
+
+/**
+ * A quiénes de la planificación les puede devolver el trabajo un rol: los de su recorrido (`a -> b: { when: … }`,
+ * puede haber varios: el Scrum Master al analista o al Product Owner) o, si no tiene ninguno escrito, los que
+ * trabajaron antes. Con varios, elige con una línea `PARA: <rol>`.
+ */
+function planReturnTargets(team, roleId) {
+  const plan = planTeam(team);
+  const i = plan.runLevel.indexOf(roleId);
+  if (i <= 0) return [];
+  const written = team.flow.filter((e) => e.from === roleId && e.when && plan.runLevel.indexOf(e.to) >= 0 && plan.runLevel.indexOf(e.to) < i).map((e) => e.to);
+  return written.length ? [...new Set(written)] : implicitPlanBack(team, roleId);
+}
+
 function outcomesFor(team, roleId) {
   const out = new Set(team.flow.filter((e) => e.from === roleId && e.when).map((e) => e.when));
   const plan = planTeam(team);
   // Quien recibe el trabajo de otro en el recorrido siempre se lo puede devolver a quien hizo la tarea
   if (plan.chained.has(roleId)) out.add(RETURN_TO_OWNER);
+  // En la planificación, a quien trabajó antes (ver implicitPlanBack)
+  if (implicitPlanBack(team, roleId).length) out.add(RETURN_TO_OWNER);
   return [...out];
 }
 
@@ -879,6 +1008,9 @@ export function createEngine(projectRootIn, deps = {}) {
   }
 
   async function step(state, { role, cwd, prompt, label, taskId, access }) {
+    // La actividad del intento en curso, con su hora: para decirle en qué se le fue el tiempo si llega al tope.
+    // Va acá arriba porque `runOn` la usa y el modelo local lo llama antes que el resto
+    let stepActivity = [];
     const team = loadRunTeam(projectRoot, state);
     // Con la sesión andando, la persona puede cambiarle la herramienta a un rol que no está trabajando: el próximo
     // paso de ese rol ya va con la nueva (el rol que llega es de cuando arrancó la etapa)
@@ -927,6 +1059,19 @@ export function createEngine(projectRootIn, deps = {}) {
         budget: true,
       };
     }
+    // El tope de consumo que la persona le puso al equipo (Límites): vale también con una sola PC, sin tablero del
+    // proyecto. Va en tokens por lo mismo que el del frente; se detiene y se retoma subiéndolo
+    const maxTokens = team.limits.maxTokens;
+    if (maxTokens && (state.tokens ?? 0) >= maxTokens) {
+      const n = (v) => Math.round(v).toLocaleString("es-AR");
+      return {
+        ok: false,
+        text: "",
+        costUsd: 0,
+        error: `se alcanzó el tope de ${n(maxTokens)} tokens de esta sesión (limits.max_tokens; lleva ${n(state.tokens ?? 0)}): se frena para no gastar de más`,
+        budget: true,
+      };
+    }
     // Herramientas con login (OAuth): token vigente en el entorno del agente, renovado si hace falta.
     // Las del rol son obligatorias; las demás se intentan porque OpenCode/Cursor las cargan para todos.
     for (const m of team.mcp.filter((x) => x.auth === "oauth")) {
@@ -948,6 +1093,17 @@ export function createEngine(projectRootIn, deps = {}) {
     if (slow.length) chain = [...chain.filter((t) => !slow.includes(t)), ...chain.filter((t) => slow.includes(t))];
     if (!chain.length) {
       return { ok: false, text: "", costUsd: 0, error: `ninguna herramienta de ${role.id} está instalada (${toolChain(team, role).join(", ")})` };
+    }
+    // **Quien revisa no usa la herramienta de quien lo hizo** (si el equipo lo pide y el rol tiene otra): la del
+    // autor va al final de la cadena. En Aurora el dev y el tester corrían los dos con Codex, que en esa PC no podía
+    // arrancar las pruebas ni el navegador: el dev entregaba a ciegas y el tester revisaba a ciegas (22 de sus 26
+    // devoluciones lo decían). Si no hay otra instalada o con cupo, revisa con la misma: no se frena por esto.
+    if (team.limits.reviewOtherTool && taskId && chain.length > 1) {
+      const author = authorTool(state, taskId, role.id);
+      if (author && chain[0] === author) {
+        chain = [...chain.filter((t) => t !== author), author];
+        log(`⇄ ${role.id}: ${taskId} la hizo ${author} → revisa con ${chain[0]}`);
+      }
     }
     // Rescate: herramientas fuera de la cadena del rol que se suman si la cadena se queda sin opciones, con el modelo
     // con el que anduvieron (ver rescue)
@@ -974,6 +1130,16 @@ export function createEngine(projectRootIn, deps = {}) {
     const broken = new Set();
     // Herramientas que se dieron por bloqueadas en este paso: a la primera, lo intenta otra (ver más abajo)
     const blockedOn = new Set();
+    // Herramientas a las que ya se les pidió que sigan después de un «bloqueado» (una vez cada una), y lo que se les dice
+    const nudged = new Set();
+    let nudge = "";
+    // …y la conversación de la herramienta que cortó: si la puede retomar, sigue ahí (con todo lo que ya leyó) en vez
+    // de empezar de cero. En Aurora, Codex volvió a leer las 32 páginas de la fuente: casi un millón de tokens.
+    let nudgeSession = null;
+    // A las que se cortó por tiempo y se les pidió seguir en su conversación (una vez cada una)
+    const continued = new Set();
+    // Cuántas veces se le pidió a cada una que termine lo que entregó diciendo que estaba incompleto
+    const unfinished = new Map();
     // Fallas sin causa conocida por herramienta en este paso (se cayó, error interno): a la segunda se pasa a otra
     const failures = {};
     let rescued = false;
@@ -1034,7 +1200,17 @@ export function createEngine(projectRootIn, deps = {}) {
         await sleepMs(Math.max(1000, until - Date.now()));
         continue;
       }
-      const res = await runOn(tool);
+      const resumed = nudgeSession;
+      const asked = nudge;
+      const res = await runOn(tool, nudge, nudgeSession);
+      nudge = "";
+      nudgeSession = null;
+      // No pudo retomar su conversación (ya no existe, o la herramienta no la aceptó): el mismo pedido, de cero
+      if (resumed && !res.ok && !res.idle && !res.timedOut && !res.consoleStorm) {
+        nudge = asked;
+        log(`↺ ${tool} no pudo retomar su conversación → se le pide de nuevo, de cero`);
+        continue;
+      }
       // Terminó, pero el sandbox no le dejó usar Docker: lo que hizo no probó nada de verdad. Desde ahora ese rol va sin
       // sandbox (como los que trabajan con contenedores) y el paso se repite una vez.
       if (res.ok && res.result !== RESULT_BLOCKED && SANDBOXED_TOOLS.includes(tool) && !state.hostAccess?.[role.id] && role.access === "write" && DOCKER_SANDBOX_TEXT.test(res.text ?? "")) {
@@ -1074,6 +1250,48 @@ export function createEngine(projectRootIn, deps = {}) {
       // herramienta (su sandbox, un permiso, algo que no le dejaron bajar) y no el trabajo: antes de dejar la tarea
       // trabada, lo intenta otra herramienta del rol (o una que venga andando en la sesión). Si esa también se da por
       // bloqueada, ahí sí queda trabada: es algo que tiene que resolver la persona (ej. Docker apagado).
+      // **Entregó con «ok» diciendo que el trabajo quedó incompleto**: no se le pasa a quien revisa algo que quien lo
+      // hizo ya sabe que no está. Sigue ella, en su misma conversación, hasta dos veces. Pasó en Aurora (TASK-26): el dev
+      // (Codex) trabajaba dos o tres minutos, decía «el trabajo quedó incompleto» y entregaba; el tester lo devolvía
+      // por lo mismo, cuatro vueltas, hasta que la pregunta le llegó a la persona como si no se pusieran de acuerdo.
+      // Lo que esa herramienta no puede hacer (ej. no puede abrir un navegador) lo dice con «bloqueado», y sigue otra.
+      if (res.ok && res.result === RESULT_OK && taskId && role.access === "write" && declaresIncomplete(res.text) && (unfinished.get(tool) ?? 0) < MAX_FINISH_NUDGES) {
+        unfinished.set(tool, (unfinished.get(tool) ?? 0) + 1);
+        // (si ahora se da por bloqueada, es de verdad: no se le pide de nuevo que siga, pasa a otra)
+        nudged.add(tool);
+        nudge =
+          "## Terminá el trabajo: lo entregaste incompleto\n\n" +
+          `Cerraste con \`RESULTADO: ${RESULT_OK}\` pero vos mismo dijiste que el trabajo quedó incompleto. \`${RESULT_OK}\` es para ` +
+          "cuando tu parte está **terminada**: quien revisa no puede aprobar algo que le falta, y te lo va a devolver por lo mismo.\n\n" +
+          "Hacé ahora **todo** lo que falta, en este mismo paso, sin entregar avances parciales. Si algo de lo que falta " +
+          "no lo podés hacer con esta herramienta desde esta PC (por ejemplo, no te deja abrir un navegador o correr un " +
+          `programa), hacé todo lo demás, decí exactamente qué no pudiste y por qué, y terminá con \`RESULTADO: ${RESULT_BLOCKED}\`: ` +
+          "lo va a seguir otra herramienta desde donde lo dejaste.";
+        nudgeSession = canResume(tool) ? (res.sessionId ?? null) : null;
+        emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) entregó diciendo que quedó incompleto: se le pide que lo termine` });
+        log(`↺ ${tool} entregó incompleto → se le pide que termine`);
+        continue;
+      }
+      // **Antes de cambiar de herramienta, se le pide a la misma que siga, una vez.** Muchas veces «bloqueado» no es un
+      // bloqueo: la herramienta cortó con el trabajo a medias. Pasó en Aurora: Codex leyó 4 fichas de 30, terminó al
+      // minuto con «la lectura de las demás quedó pendiente… bloqueado», y el paso pasó a Cursor, que estuvo 35 minutos
+      // y se colgó. Cambiar de herramienta empieza todo de cero con otra que puede ser más lenta.
+      if (res.ok && res.result === RESULT_BLOCKED && !nudged.has(tool)) {
+        nudged.add(tool);
+        const said = (cleanText(res.text).split(/\r?\n/).filter((l) => l.trim()).slice(-3).join(" ") ?? "").trim().slice(0, 500);
+        nudge =
+          "## Seguí: eso no es un bloqueo\n\n" +
+          `En el intento anterior cortaste con \`RESULTADO: ${RESULT_BLOCKED}\` y dijiste: «${said}».\n\n` +
+          `\`${RESULT_BLOCKED}\` es solo para lo que ningún agente puede hacer desde esta PC (instalar un programa, un permiso, ` +
+          "iniciar sesión en un servicio). Que te quede trabajo por hacer no es un bloqueo: si faltaba leer, leelo ahora " +
+          "(de a partes, si es mucho); si faltaba escribir, escribilo. Hacé el trabajo **entero** en este paso y terminá con " +
+          "el resultado que corresponda. Solo si de verdad hace falta algo que ningún agente puede hacer, decí exactamente qué.";
+        // (una herramienta que no retoma por id recibe el encargo entero, con el pedido de seguir)
+        nudgeSession = canResume(tool) ? (res.sessionId ?? null) : null;
+        emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) cortó con «bloqueado» sin terminar: se le pide que siga` });
+        log(`↺ ${tool} se dio por bloqueado → se le pide que siga`);
+        continue;
+      }
       if (res.ok && res.result === RESULT_BLOCKED && blockedOn.size < 1) {
         blockedOn.add(tool);
         broken.add(tool);
@@ -1086,6 +1304,20 @@ export function createEngine(projectRootIn, deps = {}) {
           continue;
         }
         return res;
+      }
+      // **Se cortó por tiempo mientras trabajaba** (no estaba colgada): antes de pasar a otra herramienta, que empieza
+      // de cero y vuelve a leer todo, sigue ella una vez en su misma conversación, con otro tope entero. Pasó en Aurora:
+      // al arquitecto (Claude Code) le faltaba un minuto y medio para terminar seis documentos; el paso pasó a Codex,
+      // que volvió a leer las skills, los requerimientos y la fuente. Solo si la herramienta retoma por id.
+      if (res.timedOut && !res.idle && !res.consoleStorm && res.sessionId && canResume(tool) && !continued.has(tool)) {
+        continued.add(tool);
+        const minutes = Math.round(stepTimeoutMs(team, role) / 60000);
+        // …y se le dice en qué se le fue el tiempo (ver `timeSpent`): si fue en algo alrededor del trabajo, que no lo repita
+        nudge = timeCapNudge(minutes, stepActivity, Date.now());
+        nudgeSession = res.sessionId;
+        emit(state, { type: "run_status", status: "running", reason: `${role.id} (${tool}) llegó al tope de ${minutes} min mientras trabajaba: sigue en su misma conversación` });
+        log(`↺ ${tool} llegó al tope de ${minutes} min trabajando → sigue en su conversación`);
+        continue;
       }
       if (res.idle || res.timedOut) {
         // Para los pasos que siguen de este rol, esa herramienta va al final de su cadena
@@ -1168,7 +1400,7 @@ export function createEngine(projectRootIn, deps = {}) {
       log(`⚠ ${tool} sin uso hasta ${new Date(lim.until).toLocaleTimeString("es-AR", { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })}${next ? ` → sigue ${next}` : " → se espera"}`);
     }
 
-    async function runOn(tool) {
+    async function runOn(tool, note = "", resumeSession = null) {
       // De respaldo, cada herramienta con su modelo automático (el elegido es de la herramienta principal)
       const model = modelFor(tool);
       // Contador propio: con tareas en paralelo, steps.length no identifica el paso de forma única
@@ -1185,8 +1417,10 @@ export function createEngine(projectRootIn, deps = {}) {
           .split(`${cwd}/`).join("")
           .split(`${projectRoot}\\`).join("")
           .split(`${projectRoot}/`).join("");
+      stepActivity = [];
       const res = await runStep({
         onActivity: (a) => {
+          stepActivity.push({ at: Date.now(), kind: a.kind, text: String(a.text ?? "") });
           // Cómo lee el agente las instrucciones del paso es mecánica interna: no va al registro
           if (!isInternalActivity(a.text, join(stepDir, "prompt.md"))) emit(state, { type: "activity", step: n, role: role.id, task: taskId ?? null, kind: a.kind, text: shorten(a.text) });
         },
@@ -1195,7 +1429,13 @@ export function createEngine(projectRootIn, deps = {}) {
         roleId: role.id,
         // Las claves de las integraciones de los otros roles no le llegan a este agente
         dropEnv: secretsOutOfScope(team, role, tool),
-        prompt,
+        // Retomando su conversación ya tiene el encargo: alcanza con el pedido de seguir
+        prompt: !note
+          ? prompt
+          : resumeSession
+            ? `${note}\n\nSeguís en la misma conversación: el encargo de este paso es el que ya leíste y vale entero, con su cierre obligatorio (la línea \`RESULTADO:\`). No vuelvas a leer lo que ya leíste completo.`
+            : `${prompt}\n\n${note}`,
+        ...(resumeSession ? { resumeSession } : {}),
         promptFile: join(stepDir, "prompt.md"),
         cwd,
         boardRoot: projectRoot,
@@ -1539,11 +1779,13 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               id,
               description: plan.byId.get(id).description,
               replicas: plan.byId.get(id).replicas,
+              whenNeeded: plan.byId.get(id).whenNeeded === true,
               // (de quién recibe el trabajo en el recorrido, si recibe)
               after: plan.chained.has(id) ? team.flow.filter((e) => !e.when && e.to === id && plan.pipeline.has(e.from)).map((e) => e.from) : [],
             })),
             closeRoles: [...plan.close, ...plan.publish].map((id) => ({ id, description: plan.byId.get(id).description, stage: plan.close.includes(id) ? "close" : "publish" })),
             producesTasks: roleId === plan.taskProducer,
+            returnTargets: planReturnTargets(team, roleId),
             earlier: plan.runLevel
               .slice(0, state.runLevel.index)
               .filter((id) => state.planNotes?.[id])
@@ -1619,10 +1861,45 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         return stop(state, "done", `${roleId} revisó y no hay nada pendiente: todo lo que pide la orden ya está hecho.\n${tail(res.text)}`);
       }
       if (res.result === RESULT_BLOCKED) return stop(state, "blocked", `${roleId} quedó bloqueado:\n${tail(res.text)}`);
+      // Un backlog que no se puede leer no sigue de largo: lo arregla quien lo acaba de escribir (hasta dos veces),
+      // así a la persona nunca le llega una propuesta que después no se puede sumar
+      if (role.access === "write" && res.result === RESULT_OK) {
+        // (import al usarlo: board/plan.mjs → shared.mjs vuelve a pasar por el motor)
+        const { backlogProblems } = await import("../board/plan.mjs");
+        const broken = backlogProblems(state.integrationDir, state.createdAt);
+        const tries = state.backlogFixes?.[roleId] ?? 0;
+        if (broken.length && tries < 2) {
+          state.backlogFixes = { ...(state.backlogFixes ?? {}), [roleId]: tries + 1 };
+          const list = broken.map((x) => `- ${x}`).join("\n");
+          state.feedback[roleId] = [{ from: "opensoma", text: `El backlog que quedó en specs/scrum/backlog.json no se puede sumar así. Si te toca escribirlo, corregilo (y el .md, para que digan lo mismo); si no, devolvéselo a quien lo escribió con changes_requested:\n\n${list}` }];
+          save(state);
+          emit(state, { type: "run_status", status: "running", reason: `el backlog que dejó ${roleId} no cierra (${broken.length}): se le pide que lo corrija` });
+          log(`↺ ${roleId}: el backlog no cierra (${broken[0]}) → lo corrige`);
+          continue;
+        }
+      }
       if (role.access === "write") W(state).save(state.integrationDir, `${roleId}: ${firstLine(state.order)}`);
       delete state.feedback[roleId];
       // Para el rol siguiente (ver earlierBlock en prompts.mjs)
       state.planNotes = { ...(state.planNotes ?? {}), [roleId]: handoff(res.text) };
+      // **Quien devolvió el plan vuelve con su propio pedido y lo comprueba punto por punto**, como en las tareas. Antes
+      // volvía sin nada: en Aurora el analista pidió cinco cambios, al product owner no le llegaron, contestó «todo
+      // aplicado» sobre los de la vuelta anterior, y el analista le creyó y aprobó sin que se hubiera tocado ninguno.
+      for (const [asker, a] of Object.entries(state.planAsked ?? {})) {
+        if (a.to !== roleId) continue;
+        state.feedback[asker] = [
+          {
+            from: `tu devolución anterior (vuelta ${a.round}) y la respuesta de ${roleId}`,
+            text:
+              `En la vuelta ${a.round} pediste:\n\n${a.request}\n\n` +
+              `Respuesta de ${roleId}:\n\n${said(cleanText(res.text))}\n\n` +
+              `Comprobá **en los archivos**, punto por punto, que cada pedido esté resuelto: que ${roleId} diga que lo aplicó no alcanza. ` +
+              "Lo que siga sin resolver, devolvelo de nuevo nombrando cada punto. No agregues pedidos nuevos, salvo un error " +
+              "que impida seguir: las mejoras opcionales van como sugerencias y no bloquean.",
+          },
+        ];
+        delete state.planAsked[asker];
+      }
 
       // Le devuelve el trabajo a un rol anterior de la planificación (`scrum-master -> product-owner: { when:
       // changes_requested }`): ese rol lo corrige y la planificación sigue de ahí, pasando de nuevo por los que vienen
@@ -1630,25 +1907,72 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       // que alguien corrigiera, terminaba haciendo consultas: quien responde una consulta no puede modificar archivos,
       // así que preguntaba y preguntaba hasta bloquearse (pasó en wa-banking-channel con el equipo scrum).
       const backIndex = (e) => plan.runLevel.indexOf(e.to);
-      const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : null;
+      const backs = res.result && res.result !== RESULT_OK ? team.flow.filter((e) => e.from === roleId && e.when === res.result && backIndex(e) >= 0 && backIndex(e) < state.runLevel.index) : [];
+      // Con más de un camino de vuelta, el que nombra en `PARA:`; si no nombra ninguno, el primero
+      let back = backs.find((e) => e.to === parseQuestion(res.text).to) ?? backs[0] ?? null;
+      // Sin camino escrito: a quien nombre en `PARA:` entre los que trabajaron antes, o al anterior
+      if (!back && res.result === RETURN_TO_OWNER) {
+        const earlierIds = implicitPlanBack(team, roleId).filter((id) => plan.runLevel.indexOf(id) < state.runLevel.index);
+        const want = parseQuestion(res.text).to;
+        if (earlierIds.length) back = { from: roleId, to: earlierIds.includes(want) ? want : earlierIds.at(-1), when: RETURN_TO_OWNER };
+      }
       if (back) {
         const key = `${roleId}>${back.to}`;
         state.planReturns = { ...(state.planReturns ?? {}), [key]: (state.planReturns?.[key] ?? 0) + 1 };
         let decided = null;
-        if (state.planReturns[key] > MAX_PLAN_RETURNS) {
+        // Pasadas las vueltas no se le pregunta a la persona por correcciones que el equipo puede hacer: hay **una
+        // última vuelta** (quien lo hizo lo corrige una vez más, sabiendo que es la última) y después la planificación
+        // sigue, con lo pendiente anotado para el rol siguiente. Quien hizo algo es quien lo corrige: el que revisa no
+        // arregla el trabajo de otro. Pasó en Aurora: el analista le devolvió el backlog al Product Owner tres veces,
+        // cada vez con dependencias nuevas, y a la cuarta la sesión le pidió a la persona que decidiera.
+        if (state.planReturns[key] > MAX_PLAN_RETURNS && role.access === "write") {
+          if (!state.planLast?.[key]) {
+            state.planLast = { ...(state.planLast ?? {}), [key]: true };
+            state.planLastNow = true;
+            emit(state, { type: "run_status", status: "running", reason: `${roleId} y ${back.to} dieron ${MAX_PLAN_RETURNS} vueltas: ${back.to} tiene una última para corregir` });
+            log(`↺ ${roleId}: ${MAX_PLAN_RETURNS} devoluciones a ${back.to} → última vuelta`);
+          } else {
+            // Ya tuvo su última vuelta: la planificación sigue; lo pendiente le llega al rol siguiente (planNotes)
+            emit(state, { type: "run_status", status: "running", reason: `${roleId} sigue pidiendo cambios después de la última vuelta: la planificación sigue con lo pendiente anotado` });
+            log(`→ ${roleId}: sigue pidiendo cambios después de la última vuelta; se sigue adelante`);
+            back = null;
+          }
+        } else if (state.planReturns[key] > MAX_PLAN_RETURNS) {
           // No se ponen de acuerdo: decide la persona, y su decisión manda en la vuelta que sigue
           decided = await personUnblocks(state, team, {
             role,
             taskId: null,
             label: `${roleId}-devolucion`,
             why: `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no se ponen de acuerdo. Decidí vos cómo sigue:`,
-            detail: `Lo que pide ${roleId}:\n${tail(res.text)}`,
+            detail: `Lo que pide ${roleId}:\n${said(returnRequest(res.text), 6000)}`,
           });
           if (!decided) return stop(state, "blocked", `${roleId} le devolvió el trabajo a ${back.to} ${MAX_PLAN_RETURNS} veces y todavía no cierra:\n${tail(res.text)}`);
+          state.planDecided = decided;
           state.planReturns[key] = 0;
         }
+      }
+      if (back) {
+        const key = `${roleId}>${back.to}`;
+        const decided = state.planDecided ?? null;
+        delete state.planDecided;
+        const last = Boolean(state.planLastNow);
+        delete state.planLastNow;
+        state.planAsked = { ...(state.planAsked ?? {}), [roleId]: { to: back.to, round: state.planReturns[key], request: returnRequest(res.text) } };
         state.feedback[back.to] = [
-          { from: roleId, text: tail(res.text) },
+          // El pedido entero, no sus últimas líneas: en Aurora el product owner recibía solo el final de la devolución
+          // (los dos últimos puntos de seis, o ninguno), corregía eso y el mismo pedido volvía una y otra vez
+          { from: roleId, text: returnRequest(res.text) },
+          ...(last
+            ? [
+                {
+                  from: "opensoma",
+                  text:
+                    `Es la **última vuelta**: ${roleId} ya te devolvió esto ${MAX_PLAN_RETURNS} veces. Corregí todo lo que pide y ` +
+                    "revisá el resto con la misma pregunta (no solo los casos que nombra), porque después de esta no se " +
+                    "devuelve de nuevo y la planificación sigue con lo que haya quedado.",
+                },
+              ]
+            : []),
           ...(decided ? [{ from: "persona (decisión: manda sobre lo anterior)", text: decided.answer }] : []),
         ];
         emit(state, { type: "handoff", task: null, from: roleId, to: back.to, when: res.result, attempt: state.planReturns[key], text: tail(res.text) });
@@ -1955,7 +2279,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const back = res.result && res.result !== RESULT_OK ? team.flow.find((e) => e.from === roleId && e.when === res.result && e.to !== roleId) : null;
         if (back && plan.byId.has(back.to)) {
           state.deliveryReturns = (state.deliveryReturns ?? 0) + 1;
-          state.deliveryHistory = [...(state.deliveryHistory ?? []), { round: state.deliveryReturns, from: roleId, request: cleanText(res.text).slice(0, 4000) }];
+          state.deliveryHistory = [...(state.deliveryHistory ?? []), { round: state.deliveryReturns, from: roleId, request: said(cleanText(res.text)) }];
           const max = team.limits.maxAttemptsPerTask;
           if (state.deliveryReturns > max) {
             // Antes de trabar la entrega: una vuelta más con la herramienta más capaz del que corrige y, si igual
@@ -2000,7 +2324,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           if (fix.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo aplicar los cambios que pidió ${roleId}:\n${tail(fix.text)}`);
           W(state).save(state.integrationDir, `${fixer.id}: cambios pedidos por ${roleId}`);
           // Lo que respondió quien corrigió: al volver a entregar se contesta en cada hilo de la revisión
-          state.deliveryHistory.at(-1).reply = cleanText(fix.text).slice(0, 4000);
+          state.deliveryHistory.at(-1).reply = said(cleanText(fix.text));
           state.deliveryHistory.at(-1).by = fixer.id;
           delete state.feedback[roleId];
           if (state.verify) state.verify.final = false;
@@ -2062,6 +2386,40 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     } catch (err) {
       log(`! no se pudieron guardar los archivos que regeneró la verificación: ${err.message}`);
     }
+  }
+
+  /**
+   * **La verificación del proyecto corre apenas quien hizo la tarea la entrega**, antes de pasársela a quien prueba o
+   * revisa: se junta el trabajo con lo ya integrado, se verifica y se deshace (la integración de verdad es al final,
+   * con todo aprobado). Si falla, la tarea vuelve a quien la hizo con el error, sin que nadie más gaste un paso. Antes
+   * corría recién al final: en Aurora el dev y el tester usaban una herramienta que en esa PC no podía arrancar las
+   * pruebas, el dev entregaba sin haberlas corrido y el tester lo devolvía (22 de sus 26 devoluciones lo decían).
+   * Devuelve null si no se pudo probar (no se pudo juntar: eso se resuelve al integrar) o el resultado, con `clean` si
+   * la verificación no regeneró archivos.
+   */
+  async function trialVerify(state, team, task) {
+    return withIntegrationLock(async () => {
+      const sha = W(state).head(task.dir);
+      const base = W(state).head(state.integrationDir);
+      // Hecha directo en la carpeta del proyecto: ya está ahí, se verifica tal cual
+      if (task.dir === state.integrationDir) {
+        const { v } = await verifyWithRetry(state, team, task.id);
+        return { v, sha, base, clean: false };
+      }
+      const merged = W(state).merge(state.integrationDir, task.branch, `Prueba de ${task.id} ${task.title}`, { regenerable: state.regenerated ?? [] });
+      if (!merged.ok) return null;
+      const joined = W(state).head(state.integrationDir);
+      let v;
+      try {
+        ({ v } = await verifyWithRetry(state, team, task.id));
+      } finally {
+        const clean = W(state).head(state.integrationDir) === joined;
+        W(state).resetTo(state.integrationDir, base, { keepLocal: state.integrationDir === projectRoot });
+        prepareWorktree(state, state.integrationDir, state.branch, state.baseBranch);
+        if (v) v.clean = clean;
+      }
+      return { v, sha, base, clean: v.clean === true };
+    });
   }
 
   async function verifyOnce(state, team, taskId) {
@@ -2259,6 +2617,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           ...(!route && t.labels?.includes(DISPATCH_LABEL) ? { dispatch: true } : {}),
           // Tarea que integra una rama (etiqueta integrar:<rama>, ej. el equipo de release juntando PRs)
           ...(integrateRef(t.labels) ? { integrate: integrateRef(t.labels) } : {}),
+          // Qué revisores «solo cuando hace falta» la tienen que ver (ver reviewMarks)
+          ...(reviewMarks(t.labels) ? { reviewBy: reviewMarks(t.labels) } : {}),
         };
         emit(state, { type: "task", task: t.id, title: t.title, status: "pending", role: startAt ?? role });
       }
@@ -2465,6 +2825,52 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         if (inPath(task.resumeAt) || task.resumeAt === owner) current = task.resumeAt;
         delete task.resumeAt;
       }
+      // **Una devolución no repite todo el recorrido.** Por qué un rol no revisa (de nuevo) esta tarea, o null si le
+      // toca. (1) Ya la había aprobado y lo que cambió después es chico: lo mira quien lo pidió, no todos de cero. En
+      // Aurora el 59 % del consumo de una sesión fue después de una devolución: el revisor de código devolvía TASK-12,
+      // el dev la corregía y el tester —que ya la había aprobado— la probaba entera otra vez (9 millones de tokens) y
+      // abría otra vuelta. La verificación del proyecto corre igual al integrar. (2) Es un revisor «solo cuando hace
+      // falta» y quien planificó no marcó esta tarea para él (en Aurora, seguridad revisó las 26 tareas y devolvió 3).
+      const skips = (id) => {
+        if (!route && plan.byId.get(id)?.whenNeeded && task.reviewBy && !task.reviewBy.includes(id)) {
+          return `${id} no revisa esta tarea: quien planificó no la marcó para él`;
+        }
+        const sha = id !== owner ? task.approved?.[id] : null;
+        if (!sha) return null;
+        // Lo que cambió desde que la aprobó, sin los archivos que escribe un programa (los que regenera la
+        // verificación y los de versiones exactas de las dependencias): esos no los revisa nadie a mano
+        const regenerated = new Set(state.regenerated ?? []);
+        const touched = [...changedByFile(W(state).diffSince(task.dir, sha))].filter(([f]) => !regenerated.has(f) && !writtenByAProgram(f));
+        const n = touched.reduce((a, [, lines]) => a + lines, 0);
+        if (n <= SMALL_FIX_LINES) return `${id} ya la había aprobado y lo que cambió después es chico (${n} línea(s)): no la revisa de nuevo`;
+        // Más grande, pero **todo en los archivos que nombró quien la devolvió**: lo mira quien lo pidió, que es quien
+        // sabe qué pidió. Si el arreglo tocó algo que nadie pidió, ahí sí lo ven de nuevo los que ya habían aprobado.
+        const asked = (task.reviews ?? []).filter((h) => h.to === owner && h.from !== id).at(-1);
+        if (asked && n <= ASKED_FIX_LINES && touched.every(([f]) => f && namesFile(asked.request, f))) {
+          return `${id} ya la había aprobado y lo que cambió después (${n} línea(s)) está todo en los archivos que pidió corregir ${asked.from}: no la revisa de nuevo`;
+        }
+        // La vuelve a ver, pero **solo lo que cambió desde que la aprobó** (el resto ya lo dio por bueno)
+        task.recheck = { ...(task.recheck ?? {}), [id]: sha };
+        delete task.approved[id];
+        return null;
+      };
+      // El siguiente del recorrido (revisar, probar…), nunca de vuelta a quien la hizo, salteando a los que no les toca
+      const advance = (from) => {
+        const seen = new Set([from]);
+        let next = from;
+        for (;;) {
+          const at = next;
+          next = route ? (route[route.indexOf(at) + 1] ?? null) : (team.flow.find((e) => e.from === at && inPath(e.to) && !e.when && e.to !== owner)?.to ?? null);
+          if (!next || seen.has(next)) return null;
+          seen.add(next);
+          const why = skips(next);
+          if (!why) return next;
+          note(task.id, `${why}.`);
+          log(`↷ ${task.id}: ${why}`);
+        }
+      };
+      // La verificación falló apenas la entregó quien la hizo (ver trialVerify): vuelve a él sin integrar nada
+      let earlyFail = null;
       while (current) {
         visited.add(current);
         const role = escalatedRole(state, team, plan, task, current);
@@ -2476,13 +2882,23 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           feedback: task.feedback[current],
           buildPrompt: (feedback, askable) => {
             const changes = W(state).diffSince(task.dir, task.dir === projectRoot ? task.startSha : state.branch);
+            // Quien devolvió la tarea y la vuelve a ver recibe **solo lo que cambió desde su devolución** (también si
+            // escribe, como el tester): el resto ya lo vio
+            const returned = task.verifySince?.[current];
+            // …y quien ya la había aprobado y la vuelve a ver, solo lo que cambió desde su aprobación
+            const since = returned ?? task.recheck?.[current];
+            const fix = since ? W(state).diffSince(task.dir, since) : "";
             return taskPrompt({
               run: state,
               cwd: task.dir,
               role,
               task,
               taskText: safeView(task.id),
-              diff: role.access === "read-only" ? changes : "",
+              diff: fix.trim() ? fix : role.access === "read-only" ? changes : "",
+              diffSinceReturn: Boolean(fix.trim()) && Boolean(returned),
+              diffSinceApproval: Boolean(fix.trim()) && !returned,
+              // Quien prueba o revisa sabe que la verificación del proyecto ya pasó sobre este mismo trabajo
+              verified: current !== owner && task.trial?.ok === true && task.trial.sha === W(state).head(task.dir),
               // Qué toca lo que ya cambió la tarea (quién lo usa, qué pruebas): para no explorar el proyecto buscándolo
               impact: impactOf(task.dir, changes),
               feedback,
@@ -2498,6 +2914,8 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           return blockTask(state, task, `${current} falló: ${res.error}`);
         }
         delete task.feedback[current];
+        if (task.verifySince) delete task.verifySince[current];
+        if (task.recheck) delete task.recheck[current];
         // Conflicto al integrar que el dev resolvió juntando las dos versiones, sin tocar nada más: lo de cada lado ya
         // pasó por el tester y el revisor, así que no se repite el recorrido (la verificación del proyecto igual corre
         // al integrar). Sin verificación, solo con archivos de texto; con cualquier duda, recorrido completo.
@@ -2513,18 +2931,19 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         for (const [rev, pv] of Object.entries(task.pendingVerify ?? {})) {
           if (pv.to !== current) continue;
           const last = (task.reviews ?? []).filter((h) => h.from === rev && h.to === current).at(-1);
-          if (last) last.reply = cleanText(res.text).slice(0, 4000);
+          if (last) last.reply = said(cleanText(res.text));
           task.feedback[rev] = [
             {
               from: `tu devolución anterior (ronda ${pv.round}) y la respuesta de ${current}`,
               text:
                 `En la ronda ${pv.round} pediste:\n\n${last?.request ?? "(sin detalle)"}\n\n` +
                 `Respuesta de ${current}:\n\n${cleanText(res.text)}\n\n` +
-                (pv.decision ? `Decisión del líder técnico (manda sobre lo anterior):\n\n${pv.decision}\n\n` : "") +
+                (pv.decision ? `Decisión ${pv.decider ?? "del líder técnico"} (manda sobre lo anterior):\n\n${pv.decision}\n\n` : "") +
                 "Verificá que esos puntos estén resueltos, o que la explicación sea razonable. No agregues pedidos nuevos, " +
                 "salvo un bug grave o un criterio de aceptación sin cumplir: las mejoras opcionales van como sugerencias y no bloquean.",
             },
           ];
+          if (pv.sha) task.verifySince = { ...(task.verifySince ?? {}), [rev]: pv.sha };
           delete task.pendingVerify[rev];
         }
         note(task.id, `${current}: ${res.result}. ${summary(res.text)}`);
@@ -2537,16 +2956,42 @@ Respuesta: ${got.answer.slice(0, 600)}`);
         const loops = out.filter((e) => e.when && e.when === res.result);
         // Sin camino explícito, una devolución va al dev que hizo la tarea (ver outcomesFor)
         if (!loops.length && res.result === RETURN_TO_OWNER && current !== owner) loops.push({ from: current, to: owner, when: RETURN_TO_OWNER });
-        const loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
+        let loop = loops.find((e) => e.to === owner) ?? loops.find((e) => visited.has(e.to)) ?? loops[0];
+        // **A la persona se le pregunta una sola vez por lo mismo.** Si ya decidieron el líder técnico y la persona,
+        // hubo una vuelta con cada decisión y el que revisa sigue devolviendo, la tarea sigue su recorrido con lo
+        // pendiente anotado (ni la persona ni el que revisa arreglan el trabajo de otro). Pasó en Aurora: el revisor
+        // de código le devolvía la tarea al dev, se le preguntaba a la persona, contestaba, y a la vuelta siguiente
+        // se le preguntaba lo mismo, sin fin.
+        if (loop && task.personDecided?.[`${current}>${loop.to}`]) {
+          const pending = said(cleanText(res.text));
+          task.reviews = task.reviews ?? [];
+          task.reviews.push({ round: (task.returns?.[`${current}>${loop.to}`] ?? 0) + 1, from: current, to: loop.to, request: pending, pending: true });
+          note(task.id, `${current} sigue sin aprobar después de la decisión del líder técnico y de la persona: la tarea sigue, con esto pendiente.
+
+${pending}`);
+          emit(state, { type: "run_status", status: "running", reason: `${task.id}: ${current} y ${loop.to} siguen sin acuerdo después de tu decisión: la tarea sigue con lo pendiente anotado` });
+          log(`↷ ${task.id}: ${current} → ${loop.to} sin acuerdo después de la decisión de la persona → sigue, con lo pendiente anotado`);
+          delete task.pendingVerify?.[current];
+          save(state);
+          res.result = RESULT_OK;
+          loop = null;
+        }
         if (loop) {
           const max = team.limits.maxAttemptsPerTask;
+          // Las vueltas se cuentan **por cada par** (quién devuelve → a quién): en una cadena tester → revisor →
+          // seguridad, cada uno tiene las suyas. Antes se contaban todas juntas contra quien hizo la tarea: en
+          // Aurora el tester devolvió tres veces, decidió el líder técnico, y la **primera** devolución del revisor
+          // de código ya fue a la persona («le devolvió la tarea 3 veces y no se ponen de acuerdo»).
+          const pair = `${current}>${loop.to}`;
+          task.returns = { ...(task.returns ?? {}), [pair]: (task.returns?.[pair] ?? 0) + 1 };
           task.attempts[loop.to] = (task.attempts[loop.to] ?? 0) + 1;
           task.reviews = task.reviews ?? [];
-          task.reviews.push({ round: task.attempts[loop.to], from: current, to: loop.to, request: cleanText(res.text).slice(0, 4000) });
+          task.reviews.push({ round: task.returns[pair], from: current, to: loop.to, request: said(cleanText(res.text)) });
           let decision = null;
-          if (task.attempts[loop.to] >= max) {
+          let decider = "del líder técnico";
+          if (task.returns[pair] >= max) {
             // Sin acuerdo después de todas las vueltas: decide el líder técnico, y queda una última vuelta con esa decisión
-            decision = task.arbitrated ? null : await arbitrate(state, team, plan, task, current, loop.to);
+            decision = task.arbitratedBy?.[pair] ? null : await arbitrate(state, team, plan, task, current, loop.to);
             // Sin líder técnico (o ya decidió una vez): decide la persona, en vez de trabar la tarea
             if (!decision) {
               const got = await personUnblocks(state, team, {
@@ -2554,15 +2999,18 @@ Respuesta: ${got.answer.slice(0, 600)}`);
                 taskId: task.id,
                 label: `${task.id.toLowerCase()}-${current}-vueltas`,
                 why: `${task.id}: ${current} le devolvió la tarea a ${loop.to} ${max} veces y no se ponen de acuerdo. Decidí vos cómo sigue:`,
-                detail: `Lo que pide ${current}:\n${cleanText(res.text).slice(0, 3000)}`,
+                detail: `Lo que pide ${current}:\n${said(cleanText(res.text), 6000)}`,
               });
               if (!got) return blockTask(state, task, `se alcanzó el máximo de ${max} vueltas ${current} → ${loop.to}`);
               decision = got.answer;
+              decider = "de la persona";
+              task.personDecided = { ...(task.personDecided ?? {}), [pair]: true };
             }
             task.arbitrated = true;
-            task.attempts[loop.to] = max - 1;
+            task.arbitratedBy = { ...(task.arbitratedBy ?? {}), [pair]: true };
+            task.returns[pair] = max - 1;
           }
-          const round = task.attempts[loop.to];
+          const round = task.returns[pair];
           if (round >= max - 1) escalate(state, team, plan, task, loop.to, `${current} le devolvió la tarea ${round} veces`);
           const earlier = task.reviews.filter((h) => h.from === current && h.to === loop.to).slice(0, -1);
           task.feedback[loop.to] = [
@@ -2570,17 +3018,19 @@ Respuesta: ${got.answer.slice(0, 600)}`);
               from: current,
               text:
                 (decision
-                  ? `Decisión del líder técnico después de ${max} vueltas (manda sobre lo que pida ${current}):\n\n${decision}\n\n---\n\n`
+                  ? `Decisión ${decider} después de ${max} vueltas (manda sobre lo que pida ${current}):\n\n${decision}\n\n---\n\n`
                   : `Devolución ${round} de ${max - 1}${round >= max - 1 ? " — es la última: si quedan diferencias, decide el líder técnico" : ""}.\n\n`) +
                 (earlier.length
-                  ? `Lo que ya te había pedido antes:\n${earlier.map((h) => `- Ronda ${h.round}: ${firstLine(h.request)}`).join("\n")}\n\n`
+                  ? `Lo que ya te había pedido antes:\n${earlier.map((h) => `- Ronda ${h.round}: ${returnGist(h.request, 600).replace(/\n+/g, " ")}`).join("\n")}\n\n`
                   : "") +
                 `Pedido de ahora:\n\n${cleanText(res.text)}\n\n` +
                 "Resolvé cada punto. Si no estás de acuerdo con alguno, explicá por qué al final, en una sección " +
                 "\"Puntos que no cambié y por qué\": el revisor la va a ver.",
             },
           ];
-          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision } };
+          // (sha: cómo estaba la tarea cuando la devolvió, para mostrarle después solo lo que cambió)
+          task.pendingVerify = { ...(task.pendingVerify ?? {}), [current]: { round, to: loop.to, decision, decider, sha: W(state).head(task.dir) } };
+          if (task.approved) delete task.approved[current];
           save(state);
           emit(state, {
             type: "handoff",
@@ -2619,13 +3069,27 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           save(state);
           break;
         }
-        if (!route) {
-          // El siguiente del recorrido (revisar, probar…), nunca de vuelta a quien la hizo. Después de una devolución
-          // vuelve a pasar por los mismos: el que pidió el cambio lo mira de nuevo
-          current = out.find((e) => !e.when && e.to !== owner)?.to ?? null;
-          continue;
+        // Quien hizo la tarea la entregó: la verificación del proyecto corre ahora, antes de que la vea nadie más
+        if (current === owner && team.verify && role.access === "write" && task.trial?.sha !== W(state).head(task.dir)) {
+          const trial = await trialVerify(state, team, task);
+          if (state.status !== "running") return;
+          if (trial) {
+            task.trial = { sha: trial.sha, base: trial.base, ok: trial.v.ok, clean: trial.clean };
+            save(state);
+            if (!trial.v.ok) {
+              earlyFail = trial.v;
+              break;
+            }
+            note(task.id, `La verificación del proyecto pasó sobre lo que entregó ${current}: sigue el recorrido.`);
+          }
         }
-        current = route[route.indexOf(current) + 1] ?? null;
+        // Quien recibió el trabajo de otro y lo dio por bueno: queda anotado cómo estaba la tarea cuando la aprobó
+        if (current !== owner) {
+          task.approved = { ...(task.approved ?? {}), [current]: W(state).head(task.dir) };
+          save(state);
+        }
+        current = advance(current);
+        if (!route) continue;
         // Ruta decidida por la IA: con el trabajo hecho, se comprueba (una vez) si hace falta sumar a alguien
         if (!current && task.routeCheck) {
           task.routeCheck = false;
@@ -2640,7 +3104,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       }
 
       // Integración + verificación (de a una tarea por vez)
-      const integ = await withIntegrationLock(async () => {
+      const integ = earlyFail ? { verifyFailed: earlyFail } : await withIntegrationLock(async () => {
         const before = W(state).head(state.integrationDir);
         // Si la tarea se hizo directo en el proyecto no hay nada que mergear
         if (task.dir !== state.integrationDir) {
@@ -2668,6 +3132,12 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           if (!merged.ok) return { conflict: merged.detail };
         }
         if (!team.verify) return { ok: true };
+        // Ya se verificó este mismo trabajo sobre esto mismo (nadie tocó la tarea ni integró nada desde entonces): no
+        // se corre dos veces
+        if (task.trial?.ok && task.trial.sha === W(state).head(task.dir) && (task.dir === state.integrationDir || (task.trial.clean && task.trial.base === before))) {
+          log(`✓ ${task.id}: la verificación ya había pasado sobre este mismo trabajo`);
+          return { ok: true, verified: true };
+        }
         const { v } = await verifyWithRetry(state, team, task.id);
         if (v.ok) return { ok: true, verified: true };
         // Si vino de una copia aparte se deshace la integración; si se hizo en el proyecto, el dev lo corrige ahí
@@ -2851,6 +3321,27 @@ Respuesta: ${got.answer.slice(0, 600)}`);
     if (!task) return { wait: [], note: "Este paso no es de una tarea: no hay a quién esperar. Resolvelo con el equipo o decidilo vos." };
     const waited = new Set(task.waitedOn ?? []);
     const known = ids.filter((id) => id !== taskId && state.tasks[id]);
+    // **No se puede esperar a una tarea que espera a esta** (directo o a través de otras): ninguna de las dos
+    // arrancaría nunca. En Aurora la tarea del esqueleto del proyecto terminó lo suyo y pidió esperar a la del
+    // catálogo, que dependía de ella: quedó en pausa con todas las demás atrás, hasta que no quedó nada corriendo.
+    const needsMe = (id, seen = new Set()) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      const t = state.tasks[id];
+      const deps = [...(t?.waitingFor ?? []), ...(t?.waitsOn ?? [])];
+      return deps.includes(taskId) || deps.some((d) => needsMe(d, seen));
+    };
+    const circular = known.filter((id) => state.tasks[id].status !== "done" && needsMe(id));
+    if (circular.length) {
+      return {
+        wait: [],
+        note:
+          `No podés esperar a ${circular.join(", ")}: ${circular.length > 1 ? "esas tareas esperan" : "esa tarea espera"} a que termine la tuya (${taskId}), ` +
+          "así que ninguna arrancaría. Tu tarea va primero: terminá lo que le toca con lo que hay y entregala. Lo que le toca " +
+          `a ${circular.join(", ")} lo hace ${circular.length > 1 ? "cada una" : "esa tarea"} después, sobre tu trabajo: no lo hagas vos ni lo esperes; ` +
+          "si algo de lo tuyo recién se va a poder comprobar entonces, dejalo anotado.",
+      };
+    }
     const wait = known.filter((id) => state.tasks[id].status !== "done" && !waited.has(id));
     if (wait.length) return { wait, note: "" };
     if (!known.length) {
@@ -3363,6 +3854,20 @@ function tail(text) {
   return String(text ?? "").trim().split(/\r?\n/).slice(-8).join("\n");
 }
 
+/**
+ * Lo que pide quien devuelve un trabajo, para pasárselo entero a quien lo corrige (sin RESULTADO/PARA). Si es
+ * larguísimo, ver `said` en prompts.mjs.
+ */
+export function returnRequest(text) {
+  const out = String(text ?? "")
+    .trim()
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*\**(RESULTADO|PARA):/i.test(l))
+    .join("\n")
+    .trim();
+  return said(out);
+}
+
 /** La respuesta final de un rol, para pasársela al siguiente (sin RESULTADO/PARA, con tope). */
 function handoff(text) {
   const lines = String(text ?? "")
@@ -3370,7 +3875,7 @@ function handoff(text) {
     .split(/\r?\n/)
     .filter((l) => !/^\s*(RESULTADO|PARA):/i.test(l));
   const out = lines.join("\n").trim();
-  return out.length <= 2000 ? out : `…${out.slice(-2000)}`;
+  return said(out, 6000);
 }
 
 /** Archivos creados o cambiados desde que arrancó la sesión, sin lo de opensoma. */

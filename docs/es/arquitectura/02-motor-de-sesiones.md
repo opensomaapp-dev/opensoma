@@ -65,6 +65,10 @@ tareas»: alcanza con la etapa.
 
 ## El ciclo
 
+![Cómo corre una sesión](diagramas/sesion.png)
+
+*(Editable: [`diagramas/sesion.drawio`](diagramas/sesion.drawio), se abre con draw.io.)*
+
 ```
 newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  por tarea (en paralelo hasta limits.max_parallel):
                                                                   dev ─▶ tester ─▶ revisor ─▶ (changes_requested ↺ dev)
@@ -72,6 +76,39 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
         ─▶  close  ─▶  verificación final (verify) + reporte  ─▶  publish
 ```
 
+- **La verificación del proyecto corre apenas quien hizo la tarea la entrega** (`trialVerify`), antes de pasársela a
+  quien prueba o revisa: con el candado de integración, junta la rama de la tarea con lo ya integrado, corre `verify:`
+  y deshace la unión (la integración de verdad sigue siendo al final, con todo aprobado). Si falla, la tarea vuelve a
+  quien la hizo con el error (el mismo camino que una verificación que falla al integrar: `verify:<rol>` en
+  `task.attempts`), sin que nadie más gaste un paso. Si pasa, queda en `task.trial` (`sha`, `base`, `ok`, `clean`):
+  quien prueba o revisa lee en su encargo que la verificación **ya corrió y pasó** sobre ese mismo trabajo (no la
+  devuelve porque en su entorno no se pueda correr), y al integrar no se repite si nadie tocó la tarea ni se integró
+  nada desde entonces (y la verificación no regeneró archivos). Si la rama no se puede juntar, no se prueba: el
+  conflicto se resuelve al integrar, como siempre. Antes la verificación corría recién al final: en Aurora el dev y
+  el tester usaban una herramienta que en esa PC no podía arrancar las pruebas, el dev entregaba sin haberlas corrido
+  y el tester lo devolvía (22 de sus 26 devoluciones lo decían).
+- **Una devolución no repite todo el recorrido** (`skips` y `advance` en `taskPipeline`). Cuando alguien del recorrido
+  da por buena una tarea, queda anotado cómo estaba (`task.approved[rol]`, un commit). Si después otro la devuelve y
+  quien la hizo la corrige, los que ya la habían aprobado **no la revisan de nuevo** mientras lo que cambió desde su
+  aprobación sea chico (`SMALL_FIX_LINES`, 200 líneas entre agregadas y sacadas, contadas por archivo con
+  `changedByFile`): la mira quien la devolvió, y sigue con los que todavía no la vieron. En esa cuenta **no entran los
+  archivos que escribe un programa**: los que regenera la verificación (`state.regenerated`) y los de versiones
+  exactas de las dependencias (`writtenByAProgram`: `*-lock.*`, `*.lock`, `*.sum`), que con un arreglo de dos líneas
+  mueven cientos. Tampoco la revisan de nuevo si el arreglo es más grande (hasta `ASKED_FIX_LINES`, 600) pero **todo
+  lo que tocó está en los archivos que nombró quien la devolvió** (`namesFile` sobre su pedido). Si el arreglo tocó
+  algo que nadie pidió, o rehízo el archivo, sí la vuelven a ver, pero reciben **solo lo que cambió desde su
+  aprobación** («Lo que cambió desde que la aprobaste», `task.recheck`), no la tarea entera. Y a quien devolvió se le
+  dice que es quien mira el arreglo: además de su pedido, le toca avisar si rompió algo que estaba bien. Quien devolvió recibe **solo lo que cambió desde su devolución** («Lo que cambió desde tu
+  devolución», `task.verifySince`), también si escribe (el tester), en vez del cambio entero de la tarea. La
+  verificación del proyecto corre igual al integrar. En Aurora el 59 % del consumo de una sesión fue después de una
+  devolución: el revisor de código devolvía una tarea, el dev la corregía y el tester, que ya la había aprobado, la
+  probaba entera otra vez y abría otra vuelta.
+- **Revisores solo cuando hace falta** (`when_needed: true` en el rol). A quien reparte las tareas se le pide que en
+  cada una marque cuáles de esos revisores la tienen que ver, con etiquetas `revisa:<rol>` (o `revisa:nadie`); la
+  tarea guarda las marcas (`reviewMarks` → `task.reviewBy`) y el recorrido saltea al revisor que no está marcado. Una
+  tarea **sin ninguna** etiqueta `revisa:` la revisan todos, como siempre: nadie se queda sin revisión porque quien
+  planificó se olvidó. No vale para los pedidos con ruta propia (ahí la ruta ya dice quién interviene). En Aurora,
+  seguridad revisó las 26 tareas de una sesión (46 millones de tokens) y devolvió 3.
 - **Quien no tiene tareas, las pide.** Al terminar quien reparte (`taskProducer`), el motor mira el tablero: si algún
   agente de `assignable` que no es `chained` no tiene ninguna tarea suya, se las pide a quien reparte una vez
   (`missingTasksText`, evento `tasks_requested`), y quien reparte las crea o explica por qué a ese no le toca nada.
@@ -86,16 +123,30 @@ newRun  ─▶  runLevel (planificación)  ─▶  tablero con tareas  ─▶  p
   roles de cierre, al terminar las tareas y antes del cierre (`tasks:<rol>`); sin cierre, con todo terminado y antes de
   la entrega (`final`). El mensaje dice qué rol la pidió y, si hay roles de entrega (publicar, enviar), que lo que
   falta es la entrega: la persona aprueba para que salga.
-- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
-  `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
+- Las vueltas de una tarea se cuentan **por cada par** (quién devuelve → a quién, `task.returns`), y el líder técnico
+  decide una vez por par (`task.arbitratedBy`): en una cadena tester → revisor → seguridad, cada uno tiene las suyas.
+  Antes se contaban todas juntas contra quien hizo la tarea: en Aurora el tester devolvió tres veces, decidió el
+  líder técnico, y la primera devolución del revisor de código ya fue a la persona.
+- **Sin acuerdo, en orden y una vez cada uno**: después de las vueltas decide el líder técnico y hay una vuelta con su
+  decisión; si sigue sin acuerdo decide la persona (`task.personDecided`) y hay otra con la suya; si el que revisa
+  vuelve a devolver, **no se pregunta de nuevo**: la tarea sigue su recorrido con lo pendiente anotado en la tarea.
+  Antes, después de la respuesta de la persona, cada devolución nueva le volvía a preguntar lo mismo sin fin (pasó
+  en Aurora con el revisor de código).
+- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `max_tokens` (sin tope), `review_other_tool`
+  (false), `idle_minutes` (10), `step_minutes`, `ask_person` (true). `max_cost_usd` se sigue aceptando pero no se usa: con los planes, el costo que informan las
   herramientas no se paga.
 
 ## Un paso: `step(state, {role, cwd, prompt, …})`
 
 1. Revisa los topes: el de gasto o de tokens que una persona le puso al frente del proyecto que trabaja la sesión
-   (`state.projectTask.budgetUsd` / `budgetTokens`, si lo hay) y el tope de pasos (`limits.max_steps`).
+   (`state.projectTask.budgetUsd` / `budgetTokens`, si lo hay) el tope de pasos (`limits.max_steps`) y el tope de consumo del equipo (`limits.max_tokens`, en tokens: vale también
+   con una sola PC). Cualquiera de los tres detiene la sesión, que se retoma subiéndolo.
 2. Elige la herramienta: `toolChain(team, role)` = la del rol + las de respaldo (`fallback:` o `FAILOVER_ORDER`),
-   filtradas por instaladas y sin límite de uso vigente (`exhaustedTools()`).
+   filtradas por instaladas y sin límite de uso vigente (`exhaustedTools()`). Con `limits.review_other_tool`, quien
+   revisa una tarea no usa la herramienta de quien la hizo: la del autor (`authorTool`: el último paso bueno del
+   dueño de la tarea) va al final de la cadena. Si no hay otra instalada o con uso, revisa con la misma. En Aurora
+   el dev y el tester corrían con Codex, que en esa PC no podía arrancar las pruebas: 22 de las 26 devoluciones del
+   tester lo decían.
 3. Arma la carpeta `.opensoma/runs/<id>/steps/NNN-<etiqueta>/` (la etiqueta es el rol en la planificación;
    `<tarea>-<rol>`, `cierre-<rol>`, `entrega-<rol>`… en el resto) con `prompt.md` (de [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
 4. Llama a `runStep(step)` del adaptador (ver [04](04-adaptadores-de-herramientas.md)) con `onActivity` para la vista
@@ -137,10 +188,20 @@ Además, sin que nadie lo tenga que configurar en el equipo:
 - **Devolver en la planificación**: un rol de planificación con un camino de vuelta a uno anterior (en el equipo
   Scrum, `scrum-master -> product-owner: { when: changes_requested }`) le devuelve el trabajo: ese rol lo corrige con
   la devolución como `feedback`, y la planificación sigue de ahí, pasando de nuevo por los que vienen después
-  (`state.planReturns`). Hasta 3 vueltas por par de roles; a la cuarta la sesión se frena para que la mire una persona
-  (`MAX_PLAN_RETURNS`). Antes la condición se ofrecía pero no se seguía: el revisor, para que alguien corrigiera,
+  (`state.planReturns`). A quien corrige le llega el pedido **entero** (`returnRequest`), no sus últimas líneas. Y quien devolvió vuelve con su propio pedido y la respuesta de quien corrigió (`state.planAsked`), para comprobarlo punto por punto en los archivos, igual que en las tareas: antes volvía sin nada y le alcanzaba con que el otro dijera «aplicado». Es la regla para todo lo que un agente dice y otro necesita (un pedido de cambios, la respuesta de quien corrigió, lo que ve quien decide cuando no hay acuerdo, lo que un rol de la planificación le deja al siguiente): pasa por `said` (`prompts.mjs`), que lo deja entero hasta 12.000 caracteres y, si es más largo, conserva el principio y el final y avisa cuánto salteó del medio. Las pruebas lo comprueban con devoluciones largas, como las escriben los agentes de verdad (`realReturn` en `run-reviews.test.mjs`). Hasta 3 vueltas por par de roles (`MAX_PLAN_RETURNS`). A la cuarta, si quien revisa puede escribir
+  (`access: write`), hay **una última vuelta**: quien lo hizo lo corrige una vez más, avisado de que es la última
+  (`state.planLast`); si después de esa vuelven a pedirle cambios, la planificación sigue y lo pendiente le llega al
+  rol siguiente. El que revisa no arregla el trabajo de otro. Solo si quien revisa no puede escribir decide la
+  persona. Pasó en Aurora: el analista le devolvió el backlog al Product Owner tres veces, cada vez con dependencias
+  nuevas, y la sesión terminó preguntándole a la
+  persona algo que un agente podía corregir. Antes la condición se ofrecía pero no se seguía: el revisor, para que alguien corrigiera,
   hacía consultas, y quien responde una consulta no modifica archivos, así que preguntaba hasta bloquearse. Por eso
   a un rol con un camino de vuelta, al lado de las consultas, se le dice que una consulta es solo para preguntar.
+  **Sin el camino escrito también funciona** (`implicitPlanBack`): un rol de planificación que no tiene ninguna
+  devolución en su recorrido puede devolverle el trabajo a cualquiera de los que planificaron antes que él, con
+  `RESULTADO: changes_requested` y una línea `PARA: <rol>` (sin `PARA`, va al anterior). Así un equipo cuyo
+  `team.yaml` perdió ese camino (pasó en Aurora con el equipo scrum, al guardarlo desde la app) no termina pidiéndole
+  a la persona que aplique los cambios.
 - **Cierre** (`changedBlock` en `closePrompt`): la lista de archivos creados o cambiados en la sesión, para trabajar
   sobre eso y no recorrer el proyecto entero (el documentador de wa-banking-channel gastaba ~4,5 M de tokens por paso).
   Sin git (equipos en una carpeta) la lista no está y el paso sigue como antes.
@@ -174,9 +235,15 @@ Antes de bloquear una tarea o la entrega, el motor intenta lo que haría un equi
 - **Git sin límites tontos**: `git()` lee salidas de hasta 512 MB (antes, un `status` con miles de archivos
   reventaba con `ENOBUFS`), y `ensureRunExcludes` anota en `.git/info/exclude` los compilados y las cachés de
   dependencias (`.m2-local`, `node_modules`, `target`…) para que nunca entren en los commits de una sesión.
-- **Herramientas lentas**: un paso tiene tope de tiempo (`limits.step_minutes`; si no, 30 min para los que trabajan
-  las tareas y 15 para planificar, cerrar y entregar) y se considera colgado tras `limits.idle_minutes` (10) sin
-  ninguna salida. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
+- **Herramientas lentas**: un paso tiene tope de tiempo (`limits.step_minutes`; si no, 30 min) y se considera
+  colgado tras `limits.idle_minutes` (10) sin ninguna salida. Una herramienta que llega al tope **mientras
+  trabajaba** (no colgada) sigue **una vez en su misma conversación**, con otro tope entero y solo el pedido de
+  seguir donde quedó (no vuelve a leer nada) **y en qué se le fue el tiempo**: lo que más esperó, sacado de la
+  actividad del paso (`timeSpent` en `prompts.mjs`: cada cosa dura hasta la siguiente, lo repetido se suma, y solo
+  figura lo que llevó dos minutos o más y al menos el 15 % del paso), con el pedido de no repetirlo igual si no es el
+  trabajo de la tarea. Además el encargo de cada tarea avisa que el paso tiene un tope y que lo de alrededor
+  (evidencia, comprobaciones) va por el camino corto y una sola vez; si la herramienta no retoma conversaciones, o vuelve a llegar al tope,
+  vale lo que sigue. En los dos casos el paso sigue **enseguida** con la siguiente herramienta del rol, sin reintentar
   con la lenta, y esa herramienta queda al final de la cadena del rol el resto de la sesión (`state.slowTools`).
   Eventos `tool_slow` y `tool_idle`. `OPENSOMA_STEP_MS` y `OPENSOMA_IDLE_MS` pisan esos topes (en milisegundos).
 - **Guardián de consolas** (Windows, [`console-guard.mjs`](../../../engine/src/run/console-guard.mjs)): si un paso empieza a

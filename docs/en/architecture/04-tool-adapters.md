@@ -171,6 +171,9 @@ Important rules:
   command line through `cmd.exe` is cut at 8191 characters.
 - **One JSON line per event.** The live view, the session id (`sessionFrom`) and hang detection (`idleMs`) depend on
   the tool writing while it works. If it only has output at the end, the watchdog will cut it as "hung".
+- **The final event.** If the tool signals with an event that it has delivered its answer (`result` in Claude Code
+  and Cursor, `turn.completed` in Codex), add it to `FINAL_EVENT` in `runners.mjs`: after that event the step counts
+  even if the program does not exit (opensoma waits 30 s and closes it), and it is not cut as hung.
 - **No interaction.** No flag can leave the tool waiting for an approval: there is nobody to give it.
 - **Never through a shell.** `exec` uses `spawn` with `windowsHide`; npm's `.cmd` files are launched with
   `spawn-safe.mjs`, which escapes each argument. Do not build commands by concatenating text.

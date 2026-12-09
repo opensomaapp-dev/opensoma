@@ -1021,7 +1021,7 @@ export async function applyProposalAsPack(projectRoot, id, { installPack, packsR
   let name = base;
   for (let n = 2; taken.has(name) || existsSync(join(packsRoot, name)); n++) name = `${base}-${n}`;
 
-  const hadTeam = existsSync(join(projectRoot, TEAM_FILE));
+  const teamsBefore = new Set(listTeams(projectRoot).map((x) => x.name));
   const pack = await exportProposalAsPack(projectRoot, dir, files, { name, version: "1.0", description: state.input?.process?.split("\n")[0]?.slice(0, 200), packsRoot });
   await installPack(pack.zip);
 
@@ -1043,7 +1043,8 @@ export async function applyProposalAsPack(projectRoot, id, { installPack, packsR
       writeFileSync(isDefault ? join(projectRoot, TEAM_FILE) : join(projectRoot, TEAMS_DIR, `${prev}.yaml`), t.text.replace(/^name:\s*.*$/m, `name: ${prev}`));
       return { name: prev, isDefault };
     }
-    if (i === 0 && !hadTeam && defaultTeamName(projectRoot) === t.name) return { name: t.name, isDefault: true };
+    // (importar el pack ya lo instaló: el proyecto no tenía equipo, o tenía solo el que trae opensoma)
+    if (i === 0 && !teamsBefore.has(t.name) && defaultTeamName(projectRoot) === t.name) return { name: t.name, isDefault: true };
     return installTeam(projectRoot, t.text, { asDefault: asDefault && i === 0 });
   });
   ensureGitignore(projectRoot);

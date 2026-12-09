@@ -33,6 +33,11 @@ export function rememberFloorTeams(rows: { name: string | null | undefined; team
   }
 }
 
+/** El equipo por defecto de cada PC que se conoce, tal como se llama: `[PC, equipo]`. */
+export function floorTeamNames(): [string, string][] {
+  return [...teams];
+}
+
 /** El equipo por defecto de una PC, para leer; null si no se sabe. */
 export function floorTeam(name: string | null | undefined): string | null {
   const team = name ? teams.get(name) : undefined;

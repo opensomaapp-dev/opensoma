@@ -1,0 +1,44 @@
+{
+  "name": "scrum",
+  "version": "1.7",
+  "profile": "training-scrum",
+  "owner": "opensoma",
+  "kind": "training-pack",
+  "area": "scrum",
+  "requires": [],
+  "contains": [
+    "skills",
+    "rules",
+    "teams",
+    "agents"
+  ],
+  "notContains": [],
+  "skills": [
+    "scrum-fuente",
+    "scrum-vision",
+    "scrum-backlog",
+    "scrum-dependencias",
+    "scrum-refinamiento",
+    "scrum-revision",
+    "scrum-retro"
+  ],
+  "rules": [
+    "scrum-core.md",
+    "scrum-trabajo.md",
+    "scrum-retro.md"
+  ],
+  "agents": [
+    "scrum-po",
+    "scrum-analista",
+    "scrum-master"
+  ],
+  "targets": [
+    "scrum-po",
+    "scrum-analista",
+    "scrum-master"
+  ],
+  "teams": [
+    "scrum"
+  ],
+  "note": "v1.0: el equipo Scrum viene con opensoma: se instala solo en cada proyecto y se pone al día solo. Lee la fuente completa (con cada página que enlaza), arma el backlog con sus dependencias reales (qué usa cada ítem y quién lo deja), deja cada ítem listo para empezar y lo revisa. Se arregla solo: lo que no cierra se le devuelve a quien le toca (changes_requested + PARA), nunca con una consulta ni a la persona. Hace también la retro de cada sprint. No hace el trabajo, no asigna oficinas, no aplica nada y no trae datos de ningún proyecto: sirve para cualquier área (software, operaciones, finanzas, marketing, legales)."
+}

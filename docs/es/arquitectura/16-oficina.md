@@ -413,3 +413,5 @@ cd panel && npm test
 
 Corre `src/lib/office/test/*.test.mjs`, y también las de `src/i18n/test/` y `src/lib/test/`, con Node 22.6 o más nuevo
 (carga el `.ts` sin compilar).
+
+**Las consultas que esperan respuesta salen del servidor, no de los eventos.** La barra «Un agente tiene una consulta para vos» y la mano levantada de cada agente se corrigen con `pendingQuestions`, que `readRun` calcula de las consultas guardadas y `syncRun` aplica después de animar los eventos. Una consulta contestada con la sesión detenida no deja su evento de respuesta hasta que el agente la usa: antes la barra quedaba prendida con la consulta ya contestada, y «Cómo seguir» abría vacía. Con la sesión trabajando y sin nada pendiente, esa ventana lo dice.

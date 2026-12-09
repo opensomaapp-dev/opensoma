@@ -79,6 +79,15 @@ export function diagnoseRun(projectRoot, id) {
       actions: ["budget", "resume"],
     };
   }
+  if (/tope de [\d.,]+ tokens de esta sesión/i.test(reason)) {
+    return {
+      ...base,
+      kind: "presupuesto",
+      title: "Se alcanzó el tope de consumo de la sesión",
+      explanation: "Es el tope que le pusiste al equipo para no gastar de más. Subí «máximo de tokens» en el editor del equipo (Límites) y retomá, o dala por terminada.",
+      actions: ["budget", "resume"],
+    };
+  }
   if (state.status === "stopped" && /^(La detuviste|Se vuelve a correr desde)/.test(reason)) {
     return {
       ...base,

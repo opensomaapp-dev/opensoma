@@ -59,7 +59,8 @@ export function RunsPage() {
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4 sm:p-6">
-        {team.data && !team.data.exists ? <NoTeam /> : null}
+        {/* Con solo el equipo que trae opensoma (scrum) todavía falta armar el equipo que hace el trabajo */}
+        {(team.data && !team.data.exists) || (teams.data?.items.length && teams.data.items.every((t) => t.core)) ? <NoTeam /> : null}
         <PlanUsage />
 
         <NewRunForm onStarted={(id) => router.push(`/sessions/${id}`)} projectTask={projectTask} onClearProjectTask={() => router.replace("/sessions")} />

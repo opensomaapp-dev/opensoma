@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
+import { delimiter, extname, join } from "node:path";
 
 /**
  * Ejecutar comandos sin inyección por shell.
@@ -28,14 +30,53 @@ export function escapeCmdArgument(arg, shim = true) {
   return s;
 }
 
-/** true si en Windows hay que pasar por cmd.exe (todo lo que no sea un .exe explícito). */
+const isFile = (p) => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
+const resolved = new Map();
+
+/**
+ * En Windows, el archivo que corre un comando escrito sin extensión (`docker`, `npx`): lo busca como cmd.exe, en la
+ * carpeta actual y en el PATH con las extensiones de PATHEXT. null si no está. Hace falta para saber si es un .exe o
+ * un .cmd: un `docker` (docker.exe) que se lanzaba como si fuera un .cmd recibía los argumentos escapados dos veces
+ * («docker: unknown command: docker ^run^») y la integración de SonarQube no conectaba.
+ */
+export function resolveWinCommand(command, env = process.env) {
+  const path = env.PATH ?? env.Path ?? "";
+  const key = `${command}|${path}`;
+  if (resolved.has(key)) return resolved.get(key);
+  const exts = (env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean);
+  const candidates = extname(command) ? [command] : exts.map((e) => command + e.toLowerCase());
+  const dirs = /[\\/]/.test(command) ? [""] : [process.cwd(), ...path.split(delimiter).filter(Boolean)];
+  let found = null;
+  for (const dir of dirs) {
+    found = candidates.map((c) => (dir ? join(dir, c) : c)).find(isFile) ?? null;
+    if (found) break;
+  }
+  resolved.set(key, found);
+  return found;
+}
+
+/** true si el comando es un .exe (escrito así, o sin extensión y lo que hay en el PATH es un .exe). */
+function isExe(command) {
+  if (/\.exe$/i.test(command)) return true;
+  if (!isWin || extname(command)) return false;
+  return /\.exe$/i.test(resolveWinCommand(command) ?? "");
+}
+
+/** true si en Windows hay que pasar por cmd.exe (los .cmd y .bat de npm, y lo que no se encuentra). */
 function needsCmd(command) {
-  return isWin && !/\.exe$/i.test(command);
+  return isWin && !isExe(command);
 }
 
 /** Línea para cmd.exe con cada argumento escapado (sirve también como línea de un .cmd). Un .exe se lee una sola vez. */
 export function cmdLine(command, args) {
-  return [escapeCmdCommand(command), ...args.map((a) => escapeCmdArgument(a, !/\.exe$/i.test(command)))].join(" ");
+  const exe = isExe(command);
+  return [escapeCmdCommand(command), ...args.map((a) => escapeCmdArgument(a, !exe))].join(" ");
 }
 
 /** Cómo lanzar en Windows un comando que pasa por cmd.exe: archivo + línea literal (sin re-escapar). */

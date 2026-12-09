@@ -30,6 +30,7 @@ roles:                         # a map: role id → configuration
     stage: task                # does the tasks whoever plans assigns to it (no flag needed)
     access: write
     replicas: 2                # up to 2 tasks in parallel with this role (from 1 to 8)
+    # when_needed: true        # (on a reviewer) reviews only the tasks whoever plans marked for it, not all of them
     skills: [spring-boot]
     rules: [java-style]
     templates: [adr]
@@ -53,8 +54,10 @@ limits:
   max_attempts_per_task: 3
   max_parallel: 3
   max_steps: 150
+  max_tokens: 30000000       # the session's usage cap, in tokens; on reaching it the session stops (without it: no cap)
+  review_other_tool: true    # whoever reviews a task uses a different tool than whoever did it, if it has another
   idle_minutes: 10
-  step_minutes: 30           # a step's cap (otherwise: 30 for tasks, 15 the rest); past it, another tool continues
+  step_minutes: 30           # a step's cap (otherwise: 30); past it, the same tool continues once and then another one
   ask_person: true
 
 mcp:
@@ -84,6 +87,7 @@ Rules `normalizeTeam` validates (the errors come out together in a `TeamSpecErro
   signs in on its own, e.g. Figma); only for servers with `url`. It also accepts `headers`.
 - Role: on screen there is no base agent and no inheritance: each agent has its instructions (`prompt`) and its skills, rules and templates. When opening a role with `base:` the panel copies that pack agent's instructions and what the pack assigns, and on save it writes everything into the role, without `base:` and with `inherit: false` (`draftFromEditor`, `fromPack` and `packAssigned` in `panel/src/lib/team-draft.ts`). The engine still understands `base:` and `inherit` (the packs' teams and older ones): `base:` adds that agent's instructions and, without `inherit: false`, what the pack assigns. If the role's instructions start with a heading (`# …`), they go as is into the generated agent. `description` is optional; without
   `access`, it is `write` if it produces `code` and `read-only` otherwise.
+- When saving from the app, the way back of a role that reviews another (`{ "a -> b": { when: changes_requested } }`) is also kept between planning and closing roles (in `draftToYaml`), like the one from the Scrum Master to the Product Owner in the scrum team. It used to be lost, and the reviewer could only ask (a consultation changes nothing): it ended up asking the person to apply the changes.
 - `verify` and `ollama` also accept a plain text (`verify: "mvn -q test"`, `ollama: "http://localhost:11434"`).
 
 ## Several teams in a project ([`src/team/build.mjs`](../../../engine/src/team/build.mjs))

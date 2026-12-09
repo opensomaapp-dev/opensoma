@@ -94,6 +94,8 @@ export type RunState = {
   roleOverrides?: Record<string, { tool: string; model: string | null }>;
   /** El tech-lead revisó y no había nada pendiente. */
   nothingPending?: boolean;
+  /** Consultas a la persona que siguen sin respuesta (lo calcula el servidor al leer la sesión) */
+  pendingQuestions?: number;
   spec?: RunSpec | null;
   /** Título real de la página de Notion (lo completa el panel al leer la sesión) */
   specTitle?: string | null;

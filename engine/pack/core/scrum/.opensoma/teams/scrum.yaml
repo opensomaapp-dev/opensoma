@@ -1,0 +1,59 @@
+# Equipo «scrum» — viene con opensoma (v1.0).
+# El equipo Scrum del proyecto. Hace dos cosas, según el pedido:
+#  - armar el backlog (diga lo que diga el pedido: «implementar», «construir»…): el Product Owner lee la fuente
+#    completa, entiende el proyecto y arma el backlog (los ítems en orden de valor, sus dependencias y el objetivo de
+#    cada sprint), el analista deja cada ítem listo para empezar y el Scrum Master revisa que se pueda hacer;
+#  - la retro de un sprint («Retro del sprint N»): los tres leen los hechos que dejó opensoma al cerrarlo y proponen
+#    qué cambiar antes del que sigue.
+# Se arreglan entre ellos: lo que no cierra se le devuelve a quien le toca (el analista al Product Owner; el Scrum
+# Master al analista o al Product Owner) y a la persona le llega una propuesta cerrada para aprobar en Pisos. No hace
+# el trabajo, no crea tareas de sesión y no aplica nada.
+# Este archivo lo mantiene opensoma: de lo que cambies acá se conserva la herramienta, el modelo y el respaldo de cada
+# rol, sus integraciones y los límites. Las fuentes del proyecto (Notion, Jira, Drive…) les llegan solas a los tres.
+version: 1
+name: scrum
+
+roles:
+  product-owner:
+    tool: claude-code
+    fallback: [codex, cursor, copilot]
+    stage: plan
+    base: scrum-po
+    area: scrum
+    description: Lee la fuente, entiende el proyecto y arma el backlog — los ítems en orden de valor, sus dependencias y el objetivo de cada sprint
+    access: write
+    produces: [backlog]
+  analista:
+    tool: codex
+    fallback: [claude-code, cursor, copilot]
+    stage: plan
+    base: scrum-analista
+    area: scrum
+    description: Deja cada ítem listo para empezar — alcance, criterios de aceptación comprobables, datos de entrada y entrega verificable
+    access: write
+    produces: [refinamiento]
+    consumes: [backlog]
+  scrum-master:
+    tool: codex
+    fallback: [claude-code, cursor, copilot]
+    stage: plan
+    base: scrum-master
+    area: scrum
+    description: Revisa que el backlog se pueda hacer y devuelve lo que no cierra; en la retro cierra qué cambiar antes del sprint que sigue
+    # (write: en la retro deja escrita la propuesta; los archivos del backlog no los modifica)
+    access: write
+    produces: [revision]
+    consumes: [backlog, refinamiento]
+
+flow:
+  - product-owner -> analista
+  - analista -> scrum-master
+  # Lo que no cierra vuelve a quien le toca (lo elige quien devuelve, con una línea PARA: <rol>)
+  - analista -> product-owner: { when: changes_requested }
+  - scrum-master -> product-owner: { when: changes_requested }
+  - scrum-master -> analista: { when: changes_requested }
+limits:
+  max_steps: 30
+  # Leer una fuente grande (un roadmap con decenas de fichas) y escribir el backlog no entra en los 15 minutos de un
+  # paso de planificación: el Product Owner se cortaba por tiempo y empezaba de nuevo con otra herramienta
+  step_minutes: 45

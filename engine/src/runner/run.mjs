@@ -20,6 +20,7 @@ import { usageWarnings } from "../run/usage.mjs";
 import { isLocalModel, localModelName, toolChain } from "../team/spec.mjs";
 import { getAccessToken } from "../lib/mcp-oauth.mjs";
 import { applySecrets } from "../lib/secrets.mjs";
+import { ensureCorePacks } from "../lib/core-packs.mjs";
 
 /**
  * Las sesiones, en un proceso aparte que lanza el panel (sigue aunque se cierre opensoma). Lo que escribe va
@@ -222,6 +223,12 @@ function specFromEnv() {
 
 
 async function preflight(projectRoot, teamName = null, roleOverrides = null) {
+  // Los equipos que trae opensoma (scrum), al día antes de trabajar: no depende de cómo quedó guardado en esta PC
+  try {
+    for (const ch of ensureCorePacks(projectRoot)) console.log(c.dim(`  · equipo ${ch.team} de opensoma ${ch.action === "installed" ? "instalado" : "actualizado"} (v${ch.version})`));
+  } catch (err) {
+    console.log(c.yellow("  !") + ` no se pudieron poner al día los equipos de opensoma: ${err.message}`);
+  }
   const team = applyRoleOverrides(loadTeam(projectRoot, teamName), roleOverrides);
   // Datos del proyecto que exigen los packs del equipo: sin eso los agentes se frenan a mitad de camino
   const identity = projectIdentityProblem(projectRoot, { packs: team.packs });

@@ -24,6 +24,8 @@ export type SharedTask = {
   dependsOn?: string[];
   assignedTo?: string | null;
   deliverables?: string | null;
+  /** Qué oficio pide (el tipo de trabajo, en palabras): con eso se sugiere qué equipo lo puede hacer (`lib/craft.ts`) */
+  craft?: string | null;
   /** El programa (lo calcula el motor al leer): a cuáles espera, a cuáles bloquea y su lugar en el orden de integración */
   waitingFor?: string[];
   blocks?: string[];
@@ -465,16 +467,16 @@ export type SharedOp = keyof typeof OPS;
 /** Un cambio en el tablero del proyecto (lo sube al remoto). El autor sale del pedido, no lo elige la pantalla. */
 export async function sharedBoardOp(
   op: SharedOp,
-  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; budgetUsd?: number | null; budgetTokens?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string; date?: string | null },
+  input: { op?: string; id?: string; title?: string; description?: string | null; dependsOn?: string[]; assignedTo?: string | null; deliverables?: string | null; craft?: string | null; budgetUsd?: number | null; budgetTokens?: number | null; note?: string | null; force?: boolean; run?: string | null; to?: string; floor?: string; date?: string | null },
   who: Who,
 ) {
   const by = { account: who.account, floor: floorOf(who) };
   const root = getProjectRoot();
   const args: unknown[] =
     op === "create"
-      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, budgetUsd: input.budgetUsd ?? null, budgetTokens: input.budgetTokens ?? null, by }]
+      ? [root, { title: input.title, description: input.description ?? null, dependsOn: input.dependsOn ?? [], assignedTo: input.assignedTo ?? null, deliverables: input.deliverables ?? null, craft: input.craft ?? null, budgetUsd: input.budgetUsd ?? null, budgetTokens: input.budgetTokens ?? null, by }]
       : op === "edit"
-        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables", "budgetUsd", "budgetTokens"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
+        ? [root, input.id, Object.fromEntries((["title", "description", "dependsOn", "assignedTo", "deliverables", "craft", "budgetUsd", "budgetTokens"] as const).filter((k) => input[k] !== undefined).map((k) => [k, input[k]]))]
         : op === "move"
           ? [root, input.id, { to: input.to, by }]
           : op === "office"
@@ -513,7 +515,7 @@ export function launchBudget(id: string, who: Who): Promise<{ budgetUsd: number 
 export type PlanProposal = {
   summary: string | null;
   /** `sprint`: en cuál cae cada ítem, contando desde 1 (sale de las dependencias) */
-  fronts: { key: string; title: string; description: string | null; deliverables: string | null; dependsOn: string[]; assignedTo: string | null; sprint?: number }[];
+  fronts: { key: string; title: string; description: string | null; deliverables: string | null; craft?: string | null; dependsOn: string[]; assignedTo: string | null; sprint?: number }[];
   /** El objetivo de cada sprint, en orden (el primero es el del sprint en curso) */
   goals?: string[];
   /** De qué archivo del proyecto salió */

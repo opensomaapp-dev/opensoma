@@ -28,6 +28,8 @@ export type RunRead = {
     /** Las tareas del cierre (documentación, publicar…): van en el mismo pizarrón, como en la sesión. */
     closeTaskInfo?: OfficeRunInput["tasks"];
     gate?: OfficeRunInput["gate"];
+    /** Consultas a la persona sin respuesta, según el servidor */
+    pendingQuestions?: number;
     teamSnapshot?: { roles?: { id: string; tool?: string | null; model?: string | null }[]; runLevel?: string[]; close?: string[]; publish?: string[] };
     roleOverrides?: Record<string, { tool: string; model: string | null }>;
   } | null;
@@ -79,7 +81,7 @@ function toInput(read: RunRead, fresh: boolean): OfficeRunInput | null {
   const status = read.stale && s.status === "running" ? "stopped" : s.status;
   // El pizarrón tiene todas las tareas de la sesión: las del equipo y las del cierre (como el tablero de Sesiones)
   const tasks = s.tasks || s.closeTaskInfo ? { ...(s.tasks ?? {}), ...(s.closeTaskInfo ?? {}) } : undefined;
-  return { id: s.id, order: s.order, status, roles, tasks, gate: s.gate ?? null, stages };
+  return { id: s.id, order: s.order, status, roles, tasks, gate: s.gate ?? null, stages, pendingQuestions: s.pendingQuestions };
 }
 
 /**
@@ -161,7 +163,8 @@ export function startOffice(source: OfficeSource, read: RunReader, onUpdate: (u:
     const fresh = toInput(r, false);
     // El pizarrón, del estado (después de animar los eventos del lote); la sesión (terminó, se frenó) la cuentan sus
     // eventos
-    const sync = fresh ? { id: fresh.id, tasks: fresh.tasks, stages: fresh.stages } : undefined;
+    // …y cuántas consultas esperan respuesta, también del estado: los eventos no alcanzan (ver `readRun`)
+    const sync = fresh ? { id: fresh.id, tasks: fresh.tasks, stages: fresh.stages, pendingQuestions: fresh.pendingQuestions } : undefined;
     // (También si todavía quedan eventos de antes por animar: el estado nuevo va detrás de ellos)
     const tail = queue[queue.length - 1];
     // Sin eventos nuevos y con la cola terminando en un estado: ese estado se cambia por el más nuevo (no se suma otro:

@@ -100,7 +100,9 @@ function Contenido({ runId, onActed }: { runId: string; onActed?: () => void }) 
             {tr("La sesión se cortó: figura trabajando, pero el proceso ya no existe. Lo hecho está guardado: Retomar sigue desde el último paso terminado.")}
           </p>
         ) : null}
-        {!stopped && state.status !== "waiting_approval" && !events.some((e) => e.type === "person_question") ? (
+        {/* (por las consultas que esperan respuesta de verdad, no por las que alguna vez se hicieron: con una ya
+            contestada la ventana abría vacía) */}
+        {!stopped && state.status !== "waiting_approval" && !state.pendingQuestions ? (
           <p className="text-ui" style={{ color: HOLO.muted }}>
             {tr("La sesión está trabajando: no hay nada para resolver ahora.")}
           </p>

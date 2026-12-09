@@ -325,5 +325,11 @@
   "{pc} le pide algo a esta oficina": "{pc} is asking this office for something",
   "Tu pedido {id} espera a {front}": "Your request {id} is waiting for {front}",
   "{pc} respondió tu pedido {id}": "{pc} answered your request {id}",
-  "Esta oficina ayuda a {pc}": "This office is helping {pc}"
+  "Esta oficina ayuda a {pc}": "This office is helping {pc}",
+  "{n, plural, one {# sesión} other {# sesiones}}": "{n, plural, one {# session} other {# sessions}}",
+  "Dejarlas trabajando": "Leave them working",
+  "Detenerlas y salir": "Stop them and quit",
+  "Cancelar": "Cancel",
+  "Hay sesiones trabajando en segundo plano": "There are sessions working in the background",
+  "Si las dejás, siguen aunque cierres opensoma (también las que esperan una respuesta tuya), y la carpeta del proyecto queda en uso: no se puede borrar ni mover hasta que terminen o las detengas. Las que detengas se pueden retomar después.": "If you leave them, they keep going even with opensoma closed (including the ones waiting for an answer from you), and the project folder stays in use: it cannot be deleted or moved until they finish or you stop them. The ones you stop can be resumed later."
 }

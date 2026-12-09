@@ -23,6 +23,8 @@ export type RoleDraft = {
   access: "read-only" | "write";
   mcp: string[];
   gate: boolean;
+  /** Revisa solo las tareas que lo necesitan (las marca quien planifica), no todas */
+  whenNeeded: boolean;
   returnsTo: string | null;
   /** Área o responsabilidad: el tech lead la usa para asignar tareas (ej. "servicio users en services/users"). */
   description: string;
@@ -64,6 +66,10 @@ export type TeamDraft = {
   maxParallel: string;
   /** Tope de pasos de agentes por corrida: el freno de la sesión (ya no hay tope en dólares). */
   maxSteps: string;
+  /** Tope de consumo de la sesión, en **millones** de tokens (vacío: sin tope) */
+  maxTokensM: string;
+  /** Quien revisa una tarea usa una herramienta distinta a la de quien la hizo */
+  reviewOtherTool: boolean;
   idleMinutes: string;
   /** Tope de minutos por paso (vacío: 30 para tareas, 15 para el resto) */
   stepMinutes: string;
@@ -189,6 +195,7 @@ export function roleFromPreset(
     access: p.access,
     mcp: (p.mcp ?? []).filter((m) => mcpNames.includes(m)),
     gate: Boolean(p.gate),
+    whenNeeded: false,
     returnsTo: p.returnsTo ?? null,
     description: p.description ?? "",
     area: p.area ?? "",
@@ -260,6 +267,7 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
         access: r.access ?? "read-only",
         mcp: r.mcp ?? [],
         gate: gates.has(id),
+        whenNeeded: r.when_needed === true,
         returnsTo: loops.get(id) ?? null,
         description: r.description ?? "",
         area: r.area ?? "",
@@ -276,6 +284,8 @@ export function draftFromEditor(data: TeamEditorData, fallbackName: string): Tea
     maxAttempts: String(t.limits?.max_attempts_per_task ?? 3),
     maxParallel: String(t.limits?.max_parallel ?? 2),
     maxSteps: String(t.limits?.max_steps ?? 150),
+    maxTokensM: t.limits?.max_tokens ? String(Math.round(t.limits.max_tokens / 10_000) / 100) : "",
+    reviewOtherTool: t.limits?.review_other_tool === true,
     idleMinutes: String(t.limits?.idle_minutes ?? 10),
     stepMinutes: t.limits?.step_minutes ? String(t.limits.step_minutes) : "",
     failover: t.failover === "off" ? "off" : "auto",
@@ -310,6 +320,7 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
     if (r.description.trim()) y.description = r.description.trim();
     if (r.area.trim()) y.area = r.area.trim().toLowerCase();
     if (r.stage === "task" && r.replicas > 1) y.replicas = r.replicas;
+    if (r.stage === "task" && r.whenNeeded) y.when_needed = true;
     y.access = r.access;
     if (produces.length) y.produces = produces;
     if (consumes.length) y.consumes = consumes;
@@ -342,6 +353,15 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
   }
   flow.push(...chain(close));
   flow.push(...chain(publish));
+  // Un rol de planificación o de cierre que revisa a otro (ej. el Scrum Master, al Product Owner) le devuelve el
+  // trabajo a ese rol. Antes ese camino no se escribía: al guardar el equipo desde la app se perdía, y el revisor solo
+  // podía preguntar (una consulta no modifica nada) y terminaba pidiéndole a la persona que aplicara los cambios.
+  const known = new Set(d.roles.map((x) => x.id));
+  for (const r of [...plan, ...close]) {
+    if (r.returnsTo && r.returnsTo !== RETURN_TO_DEV && r.returnsTo !== r.id && known.has(r.returnsTo)) {
+      flow.push({ [`${r.id} -> ${r.returnsTo}`]: { when: "changes_requested" } });
+    }
+  }
   // Un rol de entrega (ej. revisión del PR) puede devolver el trabajo: al desarrollador o a otro rol
   for (const r of publish) {
     const targets = r.returnsTo === RETURN_TO_DEV ? starts.map((x) => x.id) : r.returnsTo && r.returnsTo !== r.id ? [r.returnsTo] : [];
@@ -356,6 +376,9 @@ export function draftToYaml(d: TeamDraft): TeamYaml {
   if (num(d.maxAttempts) !== undefined) limits.max_attempts_per_task = num(d.maxAttempts);
   if (num(d.maxParallel) !== undefined) limits.max_parallel = num(d.maxParallel);
   if (num(d.maxSteps) !== undefined) limits.max_steps = num(d.maxSteps);
+  const millions = num(d.maxTokensM ?? "");
+  if (millions !== undefined && millions > 0) limits.max_tokens = Math.max(1000, Math.round(millions * 1_000_000));
+  if (d.reviewOtherTool) limits.review_other_tool = true;
   if (num(d.idleMinutes) !== undefined && num(d.idleMinutes) !== 10) limits.idle_minutes = num(d.idleMinutes);
   if (num(d.stepMinutes) !== undefined) limits.step_minutes = num(d.stepMinutes);
 

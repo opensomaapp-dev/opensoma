@@ -44,3 +44,25 @@ test("los metacaracteres de shell llegan literales y no ejecutan nada", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("un .exe escrito sin extensión (como `docker`) recibe los argumentos tal cual, sin los ^ del escape de los .cmd", { skip: !isWin }, async () => {
+  const { copyFileSync } = await import("node:fs");
+  const { cmdLine } = await import("../src/lib/spawn-safe.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "opensoma-exe-"));
+  const path = process.env.PATH;
+  try {
+    // Un .exe de verdad en el PATH, llamado sin extensión: una copia de node que imprime sus argumentos
+    copyFileSync(process.execPath, join(dir, "printer.exe"));
+    const printer = join(dir, "print-args.cjs");
+    writeFileSync(printer, "process.stdout.write(JSON.stringify(process.argv.slice(2)))");
+    process.env.PATH = `${dir};${path}`;
+    const args = ["run", "-i", "--rm", "-e", "SONARQUBE_TOKEN", "mi servicio", "a&b", "100%"];
+    const r = spawnSafeSync("printer", [printer, ...args], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), args);
+    assert.doesNotMatch(cmdLine("printer", ["run"]), /\^\^/, "un .exe se escapa una sola vez");
+  } finally {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

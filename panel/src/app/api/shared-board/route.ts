@@ -31,7 +31,7 @@ const request = z.string().regex(/^R-\d{1,6}$/, tr("Pedido inválido"));
 const money = z.number().positive().max(1_000_000).nullable().optional();
 // El tope en tokens: un entero (el que vale para todas las herramientas)
 const tokens = z.number().int().positive().max(1_000_000_000_000).nullable().optional();
-const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional(), budgetUsd: money, budgetTokens: tokens };
+const front = { dependsOn: z.array(id).max(20).optional(), assignedTo: z.string().trim().max(80).nullable().optional(), deliverables: z.string().max(2000).nullable().optional(), craft: z.string().trim().max(60).nullable().optional(), budgetUsd: money, budgetTokens: tokens };
 const schema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("create"), title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200), description: z.string().max(8000).nullable().optional(), ...front }),
   z.object({ op: z.literal("edit"), id, title: z.string().trim().min(3, tr("Escribí un título para la tarea")).max(200).optional(), description: z.string().max(8000).nullable().optional(), ...front }),

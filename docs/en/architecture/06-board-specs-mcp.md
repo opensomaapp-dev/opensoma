@@ -64,8 +64,9 @@ más»** (How to work without overspending): start with the changes and the impa
 
 **The source is read once** (`prompts.mjs` → `specBlock(spec, role, run)` + `specsWrittenInRun`): if the session comes
 from Notion or a URL and there are already files in `specs/<area>/` (not in `specs/fuentes/`, where the raw sources
-go) written since it started (`run.createdAt`), the specification block names those files and asks to go back to the source only for a specific
-piece of data, without subpages. Before, each role received "read it whole (including the subpages)": in H5 of
+go) written since it started (`run.createdAt`), the specification block names those files and asks to go back to the source only for a missing
+piece of data: to the specific page that has it (the source's, or one that `specs/` links, like an item's card in the
+backlog, without asking for permission), never to the whole tree of subpages. Before, each role received "read it whole (including the subpages)": in H5 of
 wa-banking-channel the tech lead and the devs' questions downloaded it whole again.
 
 **Specification index** (`prompts.mjs` → `specIndexBlock`): if the task names `specs/…/*.md` files, the instruction
@@ -122,6 +123,12 @@ command) and queried with `memoria`.
   of the project's other PCs in `refs/opensoma/memoria` (`syncMemory`, `mergeMemory`). What is removed by hand from the
   panel is noted in `forgotten` of `memoria.json` (`forget`, the last 300) so it does not come back from another PC; if
   someone notes it again, it comes back. Detail in [18](18-multi-office-proposal.md).
+- **What was already returned to you in other tasks of this session** (`returnedBeforeBlock` in `prompts.mjs`): a
+  task step receives the last six change requests made **to that role** in the other tasks of the session (from each
+  task's `reviews`), with the request to check its work against that list before delivering. From each return goes
+  what was asked (up to 900 characters), without the opening narration or the "what is fine" parts or the
+  suggestions. In Aurora (26 tasks, 46 returns) 11 of the code reviewer's 13 were for the same thing (hand-written
+  values instead of the design tokens): the dev fixed it in one task and repeated it in the next.
 - **What is already known about the project** (`knownBlock` in `prompts.mjs`): the planning, task and closing steps
   receive `project.yaml` (if it is not huge) and the **chosen** memory (`pickMemory` in `memory/store.mjs`, up to
   ~6,000 characters), so they do not go out looking for them. In Meridian, `project.yaml` had been read 187 times in

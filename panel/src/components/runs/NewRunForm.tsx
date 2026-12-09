@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { type PublishedRun, type SpecInput, bringRun, listPublishedRuns, listRuns, startRun } from "@/lib/api/runs";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { projectTaskOrder } from "@/lib/project-task-order";
+import { teamForCraft } from "@/lib/craft";
 import { getTeam } from "@/lib/api/team";
 import { specKey, specLabel } from "@/lib/spec";
 import type { SharedBoard } from "@/lib/fs/shared-board-fs";
@@ -50,7 +51,7 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
   const runs = useQuery({ queryKey: ["runs"], queryFn: listRuns, refetchInterval: cada(5000) });
   const team = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: 30_000 });
   const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, refetchInterval: cada(10_000) });
-  const [teamChoice, setTeamChoice] = useState(""); // "" = el por defecto
+  const [pickedTeam, setTeamChoice] = useState<string | null>(null); // null = no eligió · "" = el por defecto
   // La tarea del proyecto desde la que se lanza (misma consulta que la pantalla Pisos)
   const board = useQuery({
     queryKey: ["pisos", "tablero"],
@@ -63,6 +64,9 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
     staleTime: 10_000,
   });
   const task = projectTask ? (board.data?.tasks.find((t) => t.id === projectTask) ?? null) : null;
+  // El ítem dice qué oficio pide: arranca elegido el equipo instalado que coincide (la persona lo puede cambiar)
+  const craftTeam = task?.craft ? teamForCraft(task.craft, teams.data?.items ?? []) : null;
+  const teamChoice = pickedTeam ?? (craftTeam && !teams.data?.items.find((t) => t.name === craftTeam)?.isDefault ? craftTeam : "");
   const taskFromOther = Boolean(task?.status === "doing" && task.claim?.floor && task.claim.floor !== board.data?.floor);
   const taskProblem = !projectTask
     ? null
@@ -186,6 +190,13 @@ export function NewRunForm({ onStarted, className, projectTask = null, onClearPr
                 </Button>
               ) : null}
             </div>
+          ) : null}
+          {task?.craft && teams.data ? (
+            <p className="mt-3 text-meta text-ink-muted">
+              {craftTeam
+                ? tr("Este ítem pide el oficio «{craft}»: se eligió el equipo {team}. Podés cambiarlo.", { craft: task.craft, team: craftTeam })
+                : tr("Este ítem pide el oficio «{craft}» y ningún equipo de esta PC parece de ese oficio: elegí con cuál lanzarlo.", { craft: task.craft })}
+            </p>
           ) : null}
           {(teams.data?.items.length ?? 0) > 1 ? (
             <div className="mt-4 flex flex-col gap-1.5">

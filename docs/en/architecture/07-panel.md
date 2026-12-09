@@ -349,6 +349,14 @@ session's screen (`useRunStream`) and the Office read as before. When adding a s
 files, add its `queryKey` to the topic in `CONSULTAS` and use `cada(ms)`; if it is slow, `porTemas` or
 `cachedEngineCall` with `persist`.
 
+**Editors are not overwritten by the notices.** While a session is working, the team is re-read on its own every few
+seconds (`team.lock.json`, `library/`). An editor that was rebuilt on every re-read (`key={dataUpdatedAt}`) erased
+what the person was typing and turned off «Guardar» (Save): it happened in Integrations when changing the SonarQube
+parameters. Integrations and Edit team use `useEditorSnapshot` (`lib/editor-snapshot.ts`). The editor is rebuilt only
+if the content changed (React Query keeps the same reference when the data is equal) and there are no unsaved
+changes. On save, it re-reads and the editor starts from what was saved. A new editor that reads a live query must use
+the same.
+
 ## Visual style
 
 - Tailwind tokens defined in `app/globals.css`: `bg-panel`, `bg-surface`, `bg-surface-sunk`, `bg-popover`, `text-ink`,

@@ -44,6 +44,7 @@ Sin ícono, el panel y la app muestran uno genérico.
 | Playwright (`playwright`) | `playwright.svg` (a color, sin cambios) | https://playwright.dev/img/playwright-logo.svg | #1F2328 |
 | Figma (`figma`) | `figma.svg` (a color: las cinco formas del logo con sus colores oficiales) | dibujado a partir del logo oficial (figma.com/using-the-figma-brand) | #1E1E1E |
 | Penpot (`penpot`) | `penpot.svg` | sin anotar | #000000 |
+| GRYDEX (`grydex`) | `grydex.svg` | El logo de GRYDEX (su panel), sin el fondo | #0A6F93 (su color de acento) |
 | Context7 (`context7`) | `context7.png` (ya es el mosaico) | https://context7.com/favicon.ico (es un PNG de 74 px) | — |
 
 Simple Icons: https://simpleicons.org (archivos de `https://unpkg.com/simple-icons@16.35.0/icons/<nombre>.svg`; los

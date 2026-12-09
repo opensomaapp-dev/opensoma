@@ -39,8 +39,12 @@ inside inherit it):
 
 ## 3. Connect in opensoma
 
-1. opensoma → **Configuración → Integraciones** (Settings → Integrations) → **Desarrollo y documentación** (Development
-   and documentation) → **Notion (integración con token)** → **Agregar** (Add).
+1. This integration **is not in the list to add**: only **Notion** (the login one) is there, so the token one is not
+   picked by mistake. It is added by hand, as a [custom integration](custom-integration.md): opensoma →
+   **Configuración → Integraciones** (Settings → Integrations) → **Otra integración (MCP)** → **Personalizada**, with
+   name `notion-integracion`, type **Local (comando)**, command `npx`, arguments `-y @notionhq/notion-mcp-server` and
+   the variable `NOTION_TOKEN` with the value `${NOTION_TOKEN}`. With that name opensoma recognises it (title, icon,
+   key help and test). A project that already had it still sees it the same.
 2. **¿Qué agentes la usan?** (Which agents use it?): check the ticked roles → **Guardar** (Save; at the top).
 3. In **Credenciales** (Credentials), `NOTION_TOKEN`: paste the secret → **Guardar**. It stays encrypted in Keys: it does
    not go to git or to the agents' configuration.

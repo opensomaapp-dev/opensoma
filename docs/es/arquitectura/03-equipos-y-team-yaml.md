@@ -30,6 +30,7 @@ roles:                         # un mapa: id del rol → configuración
     area: backend              # solo le llegan skills de packs de esa especialidad
     access: write
     replicas: 2                # hasta 2 tareas en paralelo con este rol (de 1 a 8)
+    # when_needed: true        # (en un revisor) revisa solo las tareas que quien planifica marcó para él, no todas
     skills: [spring-boot]
     rules: [java-style]
     templates: [adr]
@@ -53,8 +54,10 @@ limits:
   max_attempts_per_task: 3
   max_parallel: 3
   max_steps: 150
+  max_tokens: 30000000       # tope de consumo de la sesión, en tokens; al llegar se detiene (sin esto: sin tope)
+  review_other_tool: true    # quien revisa una tarea usa otra herramienta que quien la hizo, si tiene otra
   idle_minutes: 10
-  step_minutes: 30           # tope de un paso (si no: 30 en tareas, 15 el resto); pasado, sigue otra herramienta
+  step_minutes: 30           # tope de un paso (si no: 30); pasado, sigue una vez la misma y después otra herramienta
   ask_person: true
 
 mcp:
@@ -84,6 +87,7 @@ Reglas que valida `normalizeTeam` (los errores salen juntos en un `TeamSpecError
   su cuenta, ej. Figma); solo para servidores con `url`. También acepta `headers`.
 - Rol: en la pantalla no hay agente base ni herencias: cada agente tiene sus instrucciones (`prompt`) y sus skills, rules y plantillas. Al abrir un rol con `base:` el panel le copia las instrucciones de ese agente del pack y lo que el pack le asigna, y al guardar escribe todo en el rol, sin `base:` y con `inherit: false` (`draftFromEditor`, `fromPack` y `packAssigned` en `panel/src/lib/team-draft.ts`). El motor sigue entendiendo `base:` e `inherit` (los equipos de los packs y los de antes): `base:` suma las instrucciones de ese agente y, sin `inherit: false`, lo que el pack le asigna. Si las instrucciones del rol empiezan con un título (`# …`), van tal cual en el agente generado. `description` es opcional; sin
   `access`, es `write` si produce `code` y `read-only` si no.
+- Al guardar desde la app, el camino de vuelta de un rol que revisa a otro (`{ "a -> b": { when: changes_requested } }`) se conserva también entre roles de planificación y de cierre (en `draftToYaml`), como el del Scrum Master al Product Owner en el equipo scrum. Antes se perdía, y el revisor solo podía preguntar (una consulta no modifica nada): terminaba pidiéndole a la persona que aplicara los cambios.
 - `verify` y `ollama` aceptan también un texto solo (`verify: "mvn -q test"`, `ollama: "http://localhost:11434"`).
 
 ## Varios equipos en un proyecto ([`src/team/build.mjs`](../../../engine/src/team/build.mjs))

@@ -21,6 +21,6 @@ export const INTEGRATION_ICON_IDS = new Set<string>([
   "playwright",
   "figma",
   "penpot",
-  "penpot",
+  "grydex",
   "context7",
 ]);

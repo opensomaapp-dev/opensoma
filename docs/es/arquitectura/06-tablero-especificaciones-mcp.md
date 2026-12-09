@@ -63,7 +63,8 @@ cambios y el impacto, abrir archivos por rango de líneas y usar `buscar`/`simbo
 **La fuente se lee una vez** (`prompts.mjs` → `specBlock(spec, role, run)` + `specsWrittenInRun`): si la sesión
 viene de Notion o de una URL y ya hay archivos en `specs/<área>/` (no en `specs/fuentes/`, donde van las fuentes
 crudas) escritos desde que arrancó (`run.createdAt`), el bloque de la especificación nombra esos archivos y pide volver a la fuente solo por un dato
-puntual, sin subpáginas. Antes cada rol recibía "leela completa (incluidas las subpáginas)": en H5 de
+que falte: a la página puntual que lo tiene (la de la fuente, o una que `specs/` enlaza, como la ficha de un ítem del
+backlog, sin pedir permiso), nunca al árbol entero de subpáginas. Antes cada rol recibía "leela completa (incluidas las subpáginas)": en H5 de
 wa-banking-channel el tech lead y las consultas de los devs la volvían a bajar entera.
 
 **Índice de la especificación** (`prompts.mjs` → `specIndexBlock`): si la tarea nombra archivos `specs/…/*.md`, la
@@ -118,6 +119,12 @@ decisión): se anota con `recordar` (tipo `dato`, `decision`, `trampa` o `comand
   otras PCs del proyecto en `refs/opensoma/memoria` (`syncMemory`, `mergeMemory`). Lo que se saca a mano desde el panel
   queda anotado en `forgotten` de `memoria.json` (`forget`, las últimas 300) para que no vuelva desde otra PC; si
   alguien lo anota de nuevo, vuelve. Detalle en [18](18-propuesta-varias-oficinas.md).
+- **Lo que ya te devolvieron en otras tareas de esta sesión** (`returnedBeforeBlock` en `prompts.mjs`): el paso de
+  una tarea recibe los últimos seis pedidos de cambios que **a ese rol** le hicieron en las otras tareas de la sesión
+  (sale de `reviews` de cada tarea), con el pedido de repasar su trabajo contra esa lista antes de entregar. De cada
+  devolución va lo pedido (hasta 900 caracteres), sin el relato del principio ni las partes de «lo que está bien» o
+  las sugerencias. En Aurora (26 tareas, 46 devoluciones) 11 de las 13 del revisor de código fueron por lo mismo
+  (valores a mano en vez de los tokens del diseño): el dev lo corregía en una tarea y lo repetía en la siguiente.
 - **Lo que ya se sabe del proyecto** (`knownBlock` en `prompts.mjs`): los pasos de planificación, de tarea y de cierre
   reciben `project.yaml` (si no es enorme) y la memoria **elegida** (`pickMemory` en `memory/store.mjs`, hasta ~6.000
   caracteres), para no salir a buscarlos. En Meridian, `project.yaml` se había leído 187 veces en 16 sesiones.

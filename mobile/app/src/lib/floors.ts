@@ -25,6 +25,8 @@ export type BoardTask = {
   title: string;
   status: 'todo' | 'doing' | 'done';
   assignedTo?: string | null;
+  /** Qué oficio pide (el tipo de trabajo): con eso se sabe qué equipo lo hace (un opensoma anterior no lo manda) */
+  craft?: string | null;
   waitingFor?: string[];
   /** De las que depende, las que terminaron pero falta cerrar su sprint (un opensoma anterior no lo manda) */
   waitingClose?: string[];

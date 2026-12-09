@@ -185,6 +185,16 @@ export function readRun(id: string, since = 0): {
   // Los cambios de herramienta de la sesión viven en su roles.json (se pueden hacer con la sesión andando)
   if (state) state.roleOverrides = runRoleOverrides(getProjectRoot(), state) ?? undefined;
   if (state) state.specTitle = specTitleOf(id, state.spec);
+  // Cuántas consultas a la persona siguen sin respuesta. Sale de las consultas guardadas, no de los eventos: una que se
+  // contesta con la sesión detenida no deja su evento de respuesta hasta que el agente la usa, y la Oficina seguía
+  // mostrando «Un agente tiene una consulta para vos» con la consulta ya contestada.
+  if (state) {
+    try {
+      state.pendingQuestions = listQuestions(getProjectRoot(), id).filter((q: { answer: string | null }) => q.answer === null).length;
+    } catch {
+      /* sin consultas legibles: la pantalla sigue con lo que cuentan los eventos */
+    }
+  }
   return {
     state,
     events,

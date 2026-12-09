@@ -73,6 +73,7 @@ function sendPanelTokens(ses) {
   });
 }
 const { createTerminals } = require("./lib/terminals.cjs");
+const { liveRuns, byProject, stopRuns } = require("./lib/live-runs.cjs");
 const { createRunWatch } = require("./lib/run-watch.cjs");
 const { createBoardWatch } = require("./lib/board-watch.cjs");
 const { createMobileLink } = require("./lib/mobile.cjs");
@@ -309,6 +310,7 @@ async function openProject(dir, route = null) {
     panel = { ...p, projectRoot };
     watchRuns(projectRoot);
     watchBoard(projectRoot);
+    refreshCoreTeams(projectRoot);
     mobile.projectChanged();
     win.setTitle(`${path.basename(projectRoot)} — opensoma`);
     // Inicio: el tablero del proyecto (la primera vez muestra cómo prepararlo)
@@ -503,6 +505,25 @@ function stopPanel() {
   terminals.closeAll();
   if (panel) panel.stop();
   panel = null;
+}
+
+/**
+ * Deja al día los equipos que trae opensoma (scrum) en un proyecto ya preparado: en otro proceso y sin esperarlo
+ * (si no hay nada que cambiar, no escribe nada). Un proyecto sin preparar los recibe con `init`.
+ */
+function refreshCoreTeams(dir) {
+  if (!fs.existsSync(path.join(dir, ".opensoma", "library"))) return;
+  try {
+    const child = spawn(process.execPath, [CLI, "core"], {
+      cwd: dir,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NO_COLOR: "1" },
+      windowsHide: true,
+      stdio: "ignore",
+    });
+    child.on("error", () => {});
+  } catch {
+    /* sin el motor a mano: se ponen al día antes de la próxima sesión */
+  }
 }
 
 /** Prepara el proyecto con el ejecutor interno del motor (`init`). */
@@ -958,7 +979,37 @@ if (!app.requestSingleInstanceLock()) {
     const arg = process.argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && fs.existsSync(a) && fs.statSync(a).isDirectory());
     if (arg && projectInfo(arg).initialized) win.webContents.once("did-finish-load", () => openProject(arg));
   });
-  app.on("before-quit", () => (mobile.stop(), projectPanels.stopAll(), stopPanel()));
+  // Las sesiones siguen trabajando aunque se cierre opensoma, y mientras tanto la carpeta del proyecto queda en uso:
+  // se avisa cuáles son y se ofrece detenerlas (`lib/live-runs.cjs`). Se pregunta una sola vez por cierre.
+  let quitAsked = false;
+  app.on("before-quit", (e) => {
+    if (!quitAsked) {
+      const live = liveRuns(recentProjects().map((r) => r.path));
+      if (live.length) {
+        const open = win && !win.isDestroyed();
+        const list = byProject(live)
+          .map((p) => `• ${p.name}: ${tr("{n, plural, one {# sesión} other {# sesiones}}", { n: p.n })}`)
+          .join("\n");
+        const buttons = [tr("Dejarlas trabajando"), tr("Detenerlas y salir"), ...(open ? [tr("Cancelar")] : [])];
+        const options = {
+          type: "question",
+          buttons,
+          defaultId: 0,
+          cancelId: open ? 2 : 0,
+          noLink: true,
+          message: tr("Hay sesiones trabajando en segundo plano"),
+          detail: `${list}\n\n${tr("Si las dejás, siguen aunque cierres opensoma (también las que esperan una respuesta tuya), y la carpeta del proyecto queda en uso: no se puede borrar ni mover hasta que terminen o las detengas. Las que detengas se pueden retomar después.")}`,
+        };
+        const choice = open ? dialog.showMessageBoxSync(win, options) : dialog.showMessageBoxSync(options);
+        if (open && choice === 2) return e.preventDefault();
+        if (choice === 1) stopRuns(live);
+      }
+      quitAsked = true;
+    }
+    mobile.stop();
+    projectPanels.stopAll();
+    stopPanel();
+  });
   app.on("window-all-closed", () => {
     stopPanel();
     app.quit();

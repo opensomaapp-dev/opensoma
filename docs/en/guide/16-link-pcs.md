@@ -187,13 +187,24 @@ P-1) and cannot be taken; **as soon as that other one is delivered, it can be ta
 "Parte de lo que entregó P-1", Starts from what P-1 delivered). There is no need to close the sprint to keep going.
 One assigned to another PC shows "Le toca a …" and only that PC takes it.
 
-**Have a team build the backlog.** For a big request, install the **scrum** pack and launch a session with the
-**scrum** team and your request. It does not do the work: the **Product Owner** understands the project and builds the
+**Have a team build the backlog.** For a big request, launch a session with the **scrum** team and your request.
+The scrum team ships with opensoma: it is already under **Equipos** (Teams) in every project, there is nothing to
+install, it keeps itself up to date and it reads the sources you have connected under Integrations (Notion, Jira,
+Drive…). It sorts itself out: what does not add up is handed back among them, and you get the closed proposal (or
+a question only you can answer). It does not do the work: the **Product Owner** understands the project and builds the
 backlog (the items in order of value and each sprint's goal), the **analyst** leaves each item ready to start and the
 **Scrum Master** checks it can be done. When it finishes, **Pisos → El backlog del proyecto** shows "El equipo propone
 N ítems" (The team proposes N items), grouped by sprint: look at them and press **Sumar al backlog** (Add to the
 backlog; they all enter together and the other PCs see them) or **Descartar** (Discard). Then assign each to a PC if
 you want, and each PC launches its session from its own.
+
+**Which team does each item.** Each item says which **craft** it needs ("Oficio: interfaz web", "Oficio:
+pruebas"): the kind of work. The Scrum team writes it by itself; on an item you create, you set it in **Qué oficio
+pide** (What craft it needs; optional). Open the item and you will see **which team can do it**: the ones on this
+PC that are of that craft and the other PCs that have such a team. When you press **Lanzar sesión**, that team is
+already selected (you can change it). If no team seems to be of that craft, it tells you and you choose, or you add
+one in **Equipos**. Backlogs built before this version carry no craft: set it with the pencil, or choose the team by
+hand.
 
 **Launch a session from an item.** On the item, press **Lanzar sesión** (Launch session): Sesiones opens with the item
 already chosen. If you don't write an order, the order is the item. The session starts on its own from what is

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { BatteryWarning, Check, CloudUpload, Flag, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff } from "lucide-react";
+import { BatteryWarning, Check, CloudUpload, Flag, Hand, Hourglass, ListTodo, MonitorSmartphone, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Undo2, WifiOff, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,7 +17,9 @@ import { Loading } from "@/components/feedback/Loading";
 import type { PlanProposal, SharedBoard as Board, SharedOp, SharedTask } from "@/lib/fs/shared-board-fs";
 import { cn } from "@/lib/utils";
 import { announceFloorNews, useFloorNews } from "@/lib/floor-news";
-import { floorLabel } from "@/lib/floor-names";
+import { floorLabel, floorTeamNames, teamTitle } from "@/lib/floor-names";
+import { teamsForCraft } from "@/lib/craft";
+import { listInstalledTeams } from "@/lib/api/teams";
 import { dateLocale, intlLocale, tr } from "@/i18n/text";
 import { isOut, stalledTools, type FloorQuota } from "@/lib/floors-quota";
 
@@ -58,8 +60,8 @@ export const capFromText = (v: string): number | null => {
 };
 export const capToText = (tokens: number | null | undefined) => (tokens ? String(Math.round(tokens / 1e4) / 100).replace(".", ",") : "");
 
-type Draft = { id: string | null; title: string; description: string; deliverables: string; assignedTo: string; dependsOn: string[]; budget: string };
-const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", assignedTo: "", dependsOn: [], budget: "" };
+type Draft = { id: string | null; title: string; description: string; deliverables: string; craft: string; assignedTo: string; dependsOn: string[]; budget: string };
+const emptyDraft: Draft = { id: null, title: "", description: "", deliverables: "", craft: "", assignedTo: "", dependsOn: [], budget: "" };
 
 /** @param floors  los nombres de las otras PCs de la cuenta (para asignarles un frente) */
 export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /** el cupo de cada oficina: al pasar un frente frenado se ve cuál tiene */ quota?: FloorQuota[] }) {
@@ -117,14 +119,14 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
 
   // Las PCs a las que se puede asignar: esta, las otras de la cuenta y las que ya figuran en el tablero
   const pcs = [...new Set([data.floor, ...floors, ...tasks.flatMap((t) => [t.assignedTo, t.claim?.floor ?? null])].filter((x): x is string => Boolean(x)))];
-  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [], budget: capToText(t.budgetTokens) });
+  const edit = (t: SharedTask) => setDraft({ id: t.id, title: t.title, description: t.description ?? "", deliverables: t.deliverables ?? "", craft: t.craft ?? "", assignedTo: t.assignedTo ?? "", dependsOn: t.dependsOn ?? [], budget: capToText(t.budgetTokens) });
   // Sin conexión se sigue: los cambios quedan en la cola de esta PC
   const off = busy !== null;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!draft) return;
-    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn, budgetTokens: capFromText(draft.budget) };
+    const input = { title: draft.title, description: draft.description.trim() || null, deliverables: draft.deliverables.trim() || null, craft: draft.craft.trim() || null, assignedTo: draft.assignedTo || null, dependsOn: draft.dependsOn, budgetTokens: capFromText(draft.budget) };
     const ok = draft.id ? await run("edit", { id: draft.id, ...input }, tr("{id} guardada", { id: draft.id })) : await run("create", input, tr("Ítem creado: ya lo ven las otras PCs"));
     if (ok) setDraft(null);
   }
@@ -203,6 +205,11 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
                 ))}
               </select>
             </div>
+          </div>
+          <div className="flex flex-col gap-1.5 lg:max-w-md">
+            <Label htmlFor="frente-oficio">{tr("Qué oficio pide, opcional")}</Label>
+            <Input id="frente-oficio" value={draft.craft} onChange={(e) => setDraft({ ...draft, craft: e.target.value })} placeholder={tr("Ej.: interfaz web, pruebas, redacción")} maxLength={60} />
+            <p className="text-meta text-ink-faint">{tr("El tipo de trabajo, en pocas palabras. Con eso cada PC ve qué equipo suyo lo puede hacer.")}</p>
           </div>
           <div className="flex flex-col gap-1.5 lg:max-w-xs">
             <Label htmlFor="frente-tope">{tr("Tope de consumo (millones de tokens), opcional")}</Label>
@@ -423,6 +430,7 @@ function Proposal({ offline }: { offline: boolean }) {
               <span className="block text-ink-faint">
                 {[
                   f.dependsOn.length ? tr("depende de {list}", { list: f.dependsOn.map((d) => p.fronts.find((x) => x.key === d)?.title ?? d).join(", ") }) : tr("no depende de nada: puede empezar ya"),
+                  f.craft ? tr("oficio: {craft}", { craft: f.craft }) : null,
                   f.assignedTo ? tr("para {pc}", { pc: f.assignedTo }) : null,
                 ]
                   .filter(Boolean)
@@ -460,6 +468,14 @@ function TaskChips({ task, mine }: { task: SharedTask; mine: string }) {
       <span className="flex flex-wrap gap-1.5 text-[11px]">
         <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5", task.closed ? "border-ok text-ok" : "border-line text-ink-muted")}>
           <Flag size={11} aria-hidden /> {task.closed ? tr("Cerrado en el sprint {n}", { n: task.sprint }) : task.status === "done" ? tr("Terminado: entra al cerrar el sprint {n}", { n: task.sprint }) : tr("Sprint {n}", { n: task.sprint })}
+        </span>
+      </span>
+    ) : null}
+    {/* Qué oficio pide: para saber qué equipo lo hace */}
+    {task.craft && task.status !== "done" ? (
+      <span className="flex flex-wrap gap-1.5 text-[11px]">
+        <span className="inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-ink-muted" title={tr("El tipo de trabajo que pide este ítem. Abrilo para ver qué equipo lo puede hacer.")}>
+          <Wrench size={11} aria-hidden /> {tr("Oficio: {craft}", { craft: task.craft })}
         </span>
       </span>
     ) : null}
@@ -582,6 +598,7 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
               <p className="break-words text-ui text-ink-muted">{task.deliverables}</p>
             </section>
           ) : null}
+          {task.craft && task.status !== "done" ? <CraftTeams craft={task.craft} mine={mine} /> : null}
           {/* Los contratos de los frentes de los que depende: lo que tiene que respetar */}
           {expects ? (
             <section className="flex flex-col gap-1">
@@ -603,6 +620,40 @@ function TaskRow({ task, mine, detail, tone, muted, children }: { task: SharedTa
         </DialogContent>
       </Dialog>
     </li>
+  );
+}
+
+/**
+ * Qué equipo puede hacer un ítem, según el oficio que pide: los instalados en esta PC que coinciden y, de las otras
+ * PCs, las que tienen por defecto un equipo de ese oficio. Es una sugerencia (compara palabras, `lib/craft.ts`): si
+ * nada coincide lo dice, y la persona elige.
+ */
+function CraftTeams({ craft, mine }: { craft: string; mine: string }) {
+  const teams = useQuery({ queryKey: ["installed-teams"], queryFn: listInstalledTeams, staleTime: 30_000 });
+  const here = teamsForCraft(craft, teams.data?.items ?? []);
+  const others = floorTeamNames().filter(([pc, team]) => pc !== mine && teamsForCraft(craft, [{ name: team }]).length);
+  return (
+    <section className="flex flex-col gap-1">
+      <h4 className="text-meta font-medium text-ink">{tr("Oficio que pide: {craft}", { craft })}</h4>
+      {here.length || others.length ? (
+        <ul className="flex flex-col gap-0.5 text-ui text-ink-muted">
+          {here.map((t) => (
+            <li key={t}>{tr("Lo puede hacer el equipo {team}, en esta PC", { team: teamTitle(t) })}</li>
+          ))}
+          {others.map(([pc, team]) => (
+            <li key={pc}>{tr("Lo puede hacer el equipo {team}, en {pc}", { team: teamTitle(team), pc })}</li>
+          ))}
+        </ul>
+      ) : teams.isLoading ? null : (
+        <p className="text-ui text-ink-muted">
+          {tr("Ningún equipo de los que se conocen parece de ese oficio: elegí vos con cuál lanzarlo, o sumá uno en")}{" "}
+          <Link href="/teams" className="text-accent-text hover:underline">
+            {tr("Equipos")}
+          </Link>
+          .
+        </p>
+      )}
+    </section>
   );
 }
 

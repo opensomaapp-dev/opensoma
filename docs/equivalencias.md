@@ -31,6 +31,15 @@ change the other.
 | [`arquitectura/20-backlog-sprints-retro.md`](es/arquitectura/20-backlog-sprints-retro.md) | [`architecture/20-backlog-sprints-retro.md`](en/architecture/20-backlog-sprints-retro.md) |
 | [`arquitectura/21-ayuda-entre-oficinas.md`](es/arquitectura/21-ayuda-entre-oficinas.md) | [`architecture/21-help-between-offices.md`](en/architecture/21-help-between-offices.md) |
 | [`arquitectura/README.md`](es/arquitectura/README.md) | [`architecture/README.md`](en/architecture/README.md) |
+| [`arquitectura/diagramas/vision-general.drawio`](es/arquitectura/diagramas/vision-general.drawio) (y su `.png`) | [`architecture/diagrams/overview.drawio`](en/architecture/diagrams/overview.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/sesion.drawio`](es/arquitectura/diagramas/sesion.drawio) (y su `.png`) | [`architecture/diagrams/session.drawio`](en/architecture/diagrams/session.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/varias-pcs.drawio`](es/arquitectura/diagramas/varias-pcs.drawio) (y su `.png`) | [`architecture/diagrams/several-pcs.drawio`](en/architecture/diagrams/several-pcs.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/equipo-scrum.drawio`](es/arquitectura/diagramas/equipo-scrum.drawio) (y su `.png`) | [`architecture/diagrams/scrum-team.drawio`](en/architecture/diagrams/scrum-team.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/opensoma-en-una-imagen.drawio`](es/arquitectura/diagramas/opensoma-en-una-imagen.drawio) (y su `.png`) | [`architecture/diagrams/opensoma-in-one-picture.drawio`](en/architecture/diagrams/opensoma-in-one-picture.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/armar-equipo.drawio`](es/arquitectura/diagramas/armar-equipo.drawio) (y su `.png`) | [`architecture/diagrams/build-a-team.drawio`](en/architecture/diagrams/build-a-team.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/autonomia.drawio`](es/arquitectura/diagramas/autonomia.drawio) (y su `.png`) | [`architecture/diagrams/autonomy.drawio`](en/architecture/diagrams/autonomy.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/celular.drawio`](es/arquitectura/diagramas/celular.drawio) (y su `.png`) | [`architecture/diagrams/phone.drawio`](en/architecture/diagrams/phone.drawio) (and its `.png`) |
+| [`arquitectura/diagramas/integraciones.drawio`](es/arquitectura/diagramas/integraciones.drawio) (y su `.png`) | [`architecture/diagrams/integrations.drawio`](en/architecture/diagrams/integrations.drawio) (and its `.png`) |
 | [`arquitectura/oficina/MAPA-GRANDE.md`](es/arquitectura/oficina/MAPA-GRANDE.md) | [`architecture/office/BIG-MAP.md`](en/architecture/office/BIG-MAP.md) |
 | [`arquitectura/oficina/PEDIDOS-DE-ARTE.md`](es/arquitectura/oficina/PEDIDOS-DE-ARTE.md) | [`architecture/office/ART-REQUESTS.md`](en/architecture/office/ART-REQUESTS.md) |
 | [`arquitectura/oficina/FLUJOS.md`](es/arquitectura/oficina/FLUJOS.md) | [`architecture/office/FLOWS.md`](en/architecture/office/FLOWS.md) |
@@ -78,6 +87,9 @@ change the other.
 | [`integraciones/n8n.md`](es/integraciones/n8n.md) | [`integrations/n8n.md`](en/integrations/n8n.md) |
 | [`integraciones/notion-integracion.md`](es/integraciones/notion-integracion.md) | [`integrations/notion-integracion.md`](en/integrations/notion-integracion.md) |
 | [`integraciones/notion.md`](es/integraciones/notion.md) | [`integrations/notion.md`](en/integrations/notion.md) |
+| [`integraciones/grydex.md`](es/integraciones/grydex.md) | [`integrations/grydex.md`](en/integrations/grydex.md) |
+| [`integraciones/sonarqube.md`](es/integraciones/sonarqube.md) | [`integrations/sonarqube.md`](en/integrations/sonarqube.md) |
+| [`integraciones/integracion-personalizada.md`](es/integraciones/integracion-personalizada.md) | [`integrations/custom-integration.md`](en/integrations/custom-integration.md) |
 | [`integraciones/penpot.md`](es/integraciones/penpot.md) | [`integrations/penpot.md`](en/integrations/penpot.md) |
 | [`integraciones/playwright.md`](es/integraciones/playwright.md) | [`integrations/playwright.md`](en/integrations/playwright.md) |
 | [`integraciones/sentry.md`](es/integraciones/sentry.md) | [`integrations/sentry.md`](en/integrations/sentry.md) |

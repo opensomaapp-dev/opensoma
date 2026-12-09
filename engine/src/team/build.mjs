@@ -13,7 +13,7 @@ import { bindingFor } from "../lib/pack-merge.mjs";
 import { libraryDir, libraryRel, migrateLegacyLibrary } from "../lib/library.mjs";
 import { listTemplatesIn } from "../lib/templates.mjs";
 import { frameworkFilesOf, installedPacks, migratePackLibraries, packLibraryDir, packLibraryRel } from "../lib/pack-library.mjs";
-import { legacyPanelPacks, migratePanelPacks, packContentDir, panelPacksDir } from "../lib/pack.mjs";
+import { legacyPanelPacks, migratePanelPacks, packContentDir, panelPacksDir, resolvePackRoot } from "../lib/pack.mjs";
 
 export const TEAM_FILE = "team.yaml";
 /** Archivos de una skill que se copian a Claude Code (texto: guías, plantillas, scripts). */
@@ -120,7 +120,8 @@ export function loadRunTeam(projectRoot, state) {
 
 /**
  * Equipos instalados en el proyecto: el por defecto primero.
- * @returns {{ name: string, isDefault: boolean, roles: number, description: string, error?: string }[]}
+ * @returns {{ name: string, isDefault: boolean, roles: number, description: string, error?: string, core?: boolean }[]}
+ *   `core`: viene con opensoma (scrum)
  */
 export function listTeams(projectRoot) {
   const out = [];
@@ -129,7 +130,9 @@ export function listTeams(projectRoot) {
     const text = readFileSync(path, "utf8");
     try {
       const t = parseTeamYaml(text);
-      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), manual: Boolean(manualPath(projectRoot, t)) });
+      // `about`: de qué trabaja (sus roles y lo que hace cada uno), para sugerirlo según el oficio que pide un ítem
+      const about = t.roles.map((r) => `${r.id} ${r.description ?? ""}`).join(" ").replace(/\s+/g, " ").slice(0, 2000);
+      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), about, manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name) });
     } catch (err) {
       out.push({ name: fallbackName, isDefault, roles: 0, description: "", error: err.message });
     }
@@ -178,7 +181,11 @@ export function installTeam(projectRoot, yamlText, { asDefault = false } = {}) {
     writeFileSync(join(projectRoot, TEAM_FILE), yamlText);
     return { name: team.name, isDefault: true };
   }
-  const taken = new Set(listTeams(projectRoot).map((t) => t.name));
+  const installed = listTeams(projectRoot);
+  // Con solo el equipo que trae opensoma (scrum) el proyecto todavía no tiene «su» equipo: el primero que se suma
+  // (importado, armado a mano o con IA) queda por defecto, como si no hubiera ninguno; scrum sigue como uno más
+  if (!asDefault && installed.length === 1 && isCoreTeam(defaultTeamName(projectRoot)) && !isCoreTeam(team.name)) asDefault = true;
+  const taken = new Set(installed.map((t) => t.name));
   let name = team.name;
   for (let n = 2; taken.has(name); n++) name = `${team.name}-${n}`;
   const text = name === team.name ? yamlText : yamlText.replace(/^name:\s*.*$/m, `name: ${name}`);
@@ -898,12 +905,32 @@ export function installPackTeam(projectRoot, id) {
  * @param {string|null} [pack]  el pack que los trae (el equipo queda atado a él: `packs: [pack]`)
  */
 export function installPackTeamIfMissing(projectRoot, teamIds, pack = null) {
-  if (!teamIds.length || existsSync(join(projectRoot, TEAM_FILE))) return null;
+  if (!teamIds.length) return null;
+  const hasDefault = existsSync(join(projectRoot, TEAM_FILE));
+  // Con solo el equipo que trae opensoma (scrum) el proyecto todavía no tiene «su» equipo: el del primer pack que se
+  // importa queda por defecto, como siempre, y el de opensoma sigue instalado como uno más
+  const onlyCore = hasDefault && isCoreTeam(defaultTeamName(projectRoot)) && listTeams(projectRoot).length === 1;
+  if (hasDefault && !onlyCore) return null;
   const team = listPackTeams(projectRoot).find((t) => t.id === teamIds[0] && !t.error && (!pack || t.pack === pack));
   if (!team) return null;
-  writeFileSync(join(projectRoot, TEAM_FILE), team.text);
+  if (onlyCore) {
+    if (isCoreTeam(team.name)) return null;
+    installTeam(projectRoot, team.text);
+  } else writeFileSync(join(projectRoot, TEAM_FILE), team.text);
   ensureGitignore(projectRoot);
   return team.name;
+}
+
+/** Nombres de los equipos que trae opensoma (los de `engine/pack/core/<pack>/.opensoma/teams/`). */
+export function coreTeamNames() {
+  const dir = join(resolvePackRoot(), "core");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((pack) => packTeamIds(join(dir, pack, ".opensoma")));
+}
+
+/** ¿Es un equipo de los que trae opensoma? */
+export function isCoreTeam(name) {
+  return Boolean(name) && coreTeamNames().includes(name);
 }
 
 /**

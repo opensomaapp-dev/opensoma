@@ -66,6 +66,10 @@ the stage is enough.
 
 ## The cycle
 
+![How a session runs](diagrams/session.png)
+
+*(Editable: [`diagrams/session.drawio`](diagrams/session.drawio), opens with draw.io.)*
+
 ```
 newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task (in parallel up to limits.max_parallel):
                                                           dev ─▶ tester ─▶ reviewer ─▶ (changes_requested ↺ dev)
@@ -73,6 +77,41 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
         ─▶  close  ─▶  final verification (verify) + report  ─▶  publish
 ```
 
+- **The project's verification runs as soon as whoever did the task hands it in** (`trialVerify`), before passing it
+  to whoever tests or reviews: holding the integration lock, it joins the task's branch with what is already
+  integrated, runs `verify:` and undoes the join (the real integration is still at the end, with everything
+  approved). If it fails, the task goes back to whoever did it with the error (the same path as a verification that
+  fails on integration: `verify:<role>` in `task.attempts`), without anyone else spending a step. If it passes, it is
+  kept in `task.trial` (`sha`, `base`, `ok`, `clean`): whoever tests or reviews reads in their assignment that the
+  verification **already ran and passed** on that same work (they do not return it because it cannot be run in their
+  environment), and on integration it is not repeated if nobody touched the task and nothing was integrated since
+  (and the verification regenerated no files). If the branch cannot be joined, it is not tried: the conflict is
+  solved on integration, as always. Before, the verification only ran at the end: in Aurora the dev and the tester
+  used a tool that on that PC could not start the tests, the dev handed in without having run them and the tester
+  returned it (22 of its 26 returns said so).
+- **A return does not repeat the whole path** (`skips` and `advance` in `taskPipeline`). When someone on the path
+  approves a task, how it was at that point is recorded (`task.approved[role]`, a commit). If someone else returns it
+  later and whoever did it fixes it, those who had already approved it **do not review it again** as long as what
+  changed since their approval is small (`SMALL_FIX_LINES`, 200 lines added plus removed, counted per file with
+  `changedByFile`): whoever returned it looks at it, and it goes on to those who have not seen it yet. That count
+  **leaves out the files a program writes**: the ones verification regenerates (`state.regenerated`) and the ones
+  with the exact versions of the dependencies (`writtenByAProgram`: `*-lock.*`, `*.lock`, `*.sum`), where a two-line
+  fix moves hundreds of lines. They do not review it again either if the fix is bigger (up to `ASKED_FIX_LINES`, 600)
+  but **everything it touched is in the files named by whoever returned it** (`namesFile` on their request). If the
+  fix touched something nobody asked for, or rewrote the file, they do see it again, but they get **only what changed
+  since their approval** («Lo que cambió desde que la aprobaste», `task.recheck`), not the whole task. And whoever
+  returned it is told they are the one looking at the fix: besides their request, they have to say if it broke
+  something that was fine. Whoever returned it gets **only what changed since their return** («Lo que
+  cambió desde tu devolución», `task.verifySince`), also if it writes (the tester), instead of the task's whole
+  change. The project's verification still runs on integration. In Aurora 59% of a session's usage came after a
+  return: the code reviewer returned a task, the dev fixed it and the tester, who had already approved it, tested it
+  all over again and opened another round.
+- **Reviewers only when needed** (`when_needed: true` on the role). Whoever hands out the tasks is asked to mark, on
+  each one, which of those reviewers have to look at it, with `revisa:<role>` labels (or `revisa:nadie`); the task
+  keeps the marks (`reviewMarks` → `task.reviewBy`) and the path skips a reviewer that is not marked. A task with
+  **no** `revisa:` label is reviewed by everyone, as always: nobody goes unreviewed because whoever planned forgot.
+  It does not apply to requests with their own route (there the route already says who takes part). In Aurora,
+  security reviewed all 26 tasks of a session (46 million tokens) and returned 3.
 - **Whoever has no tasks asks for them.** When whoever hands out the work (`taskProducer`) finishes, the engine looks at
   the board: if an `assignable` agent that is not `chained` has no task of its own, it asks whoever hands out the work
   once (`missingTasksText`, `tasks_requested` event), who creates them or explains why that one has nothing to do. If it
@@ -86,16 +125,30 @@ newRun  ─▶  runLevel (planning)  ─▶  board with tasks  ─▶  per task 
   roles, when the tasks end and before the closing (`tasks:<role>`); without closing, with everything finished and
   before the delivery (`final`). The message says which role asked for it and, if there are delivery roles (publish,
   send), that what is missing is the delivery: the person approves so it goes out.
-- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `idle_minutes` (10), `step_minutes`,
-  `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
+- A task's rounds are counted **per pair** (who returns → to whom, `task.returns`), and the tech lead decides once
+  per pair (`task.arbitratedBy`): in a chain tester → reviewer → security, each has its own. Before, they were all
+  counted together against whoever did the task: in Aurora the tester returned three times, the tech lead decided,
+  and the code reviewer's first return already went to the person.
+- **No agreement, in order and once each**: after the rounds the tech lead decides and there is a round with that
+  decision; if there is still no agreement the person decides (`task.personDecided`) and there is another round with
+  theirs; if the reviewer returns again, **nobody is asked again**: the task goes on along its path with what is
+  pending written on the task. Before, after the person's answer, every new return asked the same thing again
+  without end (it happened in Aurora with the code reviewer).
+- `limits`: `max_attempts_per_task` (3), `max_parallel` (3), `max_steps` (150), `max_tokens` (no cap), `review_other_tool`
+  (false), `idle_minutes` (10), `step_minutes`, `ask_person` (true). `max_cost_usd` is still accepted but not used: with the plans, the cost the tools report is not
   paid.
 
 ## A step: `step(state, {role, cwd, prompt, …})`
 
 1. Checks the caps: the spending or token one a person put on the project front the session works on
-   (`state.projectTask.budgetUsd` / `budgetTokens`, if there is one) and the step cap (`limits.max_steps`).
+   (`state.projectTask.budgetUsd` / `budgetTokens`, if there is one) the step cap (`limits.max_steps`) and the team's usage cap (`limits.max_tokens`, in tokens: it also applies with a
+   single PC). Any of the three stops the session, which is resumed by raising it.
 2. Chooses the tool: `toolChain(team, role)` = the role's + the fallback ones (`fallback:` or `FAILOVER_ORDER`),
-   filtered by installed and without a current usage limit (`exhaustedTools()`).
+   filtered by installed and without a current usage limit (`exhaustedTools()`). With `limits.review_other_tool`,
+   whoever reviews a task does not use the tool of whoever did it: the author's (`authorTool`: the last good step of
+   the task's owner) goes to the end of the chain. If no other one is installed or has usage left, it reviews with
+   the same one. In Aurora the dev and the tester both ran on Codex, which on that PC could not start the tests: 22
+   of the tester's 26 returns said so.
 3. Builds the folder `.opensoma/runs/<id>/steps/NNN-<label>/` (the label is the role in planning; `<task>-<role>`,
    `cierre-<role>`, `entrega-<role>`… in the rest) with `prompt.md` (from
    [`prompts.mjs`](../../../engine/src/run/prompts.mjs)).
@@ -140,10 +193,19 @@ Also, without anyone having to configure it in the team:
 - **Returning in planning**: a planning role with a way back to an earlier one (in the Scrum team,
   `scrum-master -> product-owner: { when: changes_requested }`) returns the work to it: that role fixes it with the
   return as `feedback`, and planning goes on from there, going again through the ones that follow
-  (`state.planReturns`). Up to 3 rounds per pair of roles; on the fourth the session stops for a person to look at it
-  (`MAX_PLAN_RETURNS`). Before, the condition was offered but not followed: the reviewer, to get someone to fix things,
+  (`state.planReturns`). Whoever fixes it gets the **whole** request (`returnRequest`), not its last lines. And whoever returned it comes back with their own request and the reply of whoever fixed it (`state.planAsked`), to check it point by point in the files, as with tasks: before, they came back with nothing and it was enough for the other to say "applied". This is the rule for everything one agent says and another needs (a change request, the reply of whoever fixed it, what the decider sees when there is no agreement, what a planning role leaves to the next one): it goes through `said` (`prompts.mjs`), which keeps it whole up to 12,000 characters and, if longer, keeps the beginning and the end and says how much of the middle it skipped. The tests check it with long returns, as real agents write them (`realReturn` in `run-reviews.test.mjs`). Up to 3 rounds per pair of roles (`MAX_PLAN_RETURNS`). On the fourth, if the reviewer can write
+  (`access: write`), there is **one last round**: whoever did it fixes it once more, told that it is the last
+  (`state.planLast`); if changes are asked again after that, planning goes on and what is pending reaches the next
+  role. The reviewer does not fix someone else's work. Only if the reviewer cannot write does the person decide. It
+  happened in Aurora: the analyst returned the backlog to the Product Owner three times, each with new
+  dependencies, and the session ended up asking the person something
+  an agent could fix. Before, the condition was offered but not followed: the reviewer, to get someone to fix things,
   asked questions, and whoever answers a question does not modify files, so it kept asking until it was blocked. That
   is why a role with a way back is told, next to the questions, that a question is only for asking.
+  **It also works without the written way back** (`implicitPlanBack`): a planning role with no return in its flow can
+  hand the work back to any of those who planned before it, with `RESULTADO: changes_requested` and a `PARA: <role>`
+  line (without `PARA`, it goes to the previous one). So a team whose `team.yaml` lost that path (it happened in
+  Aurora with the scrum team, when saving it from the app) does not end up asking the person to apply the changes.
 - **Closing** (`changedBlock` in `closePrompt`): the list of files created or changed in the session, to work on that
   and not go through the whole project (wa-banking-channel's documenter spent ~4.5 M tokens per step). Without git
   (teams in a folder) the list is not there and the step continues as before.
@@ -179,8 +241,15 @@ Before blocking a task or the delivery, the engine tries what an experienced tea
 - **Git without silly limits**: `git()` reads outputs up to 512 MB (before, a `status` with thousands of files blew up
   with `ENOBUFS`), and `ensureRunExcludes` writes in `.git/info/exclude` the build outputs and the dependency caches
   (`.m2-local`, `node_modules`, `target`…) so they never get into a session's commits.
-- **Slow tools**: a step has a time cap (`limits.step_minutes`; otherwise, 30 min for the ones that work the tasks and
-  15 to plan, close and deliver) and is considered hung after `limits.idle_minutes` (10) without any output. In both
+- **Slow tools**: a step has a time cap (`limits.step_minutes`; otherwise, 30 min) and is considered hung after
+  `limits.idle_minutes` (10) without any output. A tool that reaches the cap **while it was working** (not hung)
+  continues **once in its same conversation**, with a whole new cap and only the request to go on where it stopped
+  (it reads nothing again) **and where its time went**: what it waited on the most, taken from the step's activity
+  (`timeSpent` in `prompts.mjs`: each thing lasts until the next one, repeats are added up, and only what took two
+  minutes or more and at least 15 % of the step is listed), with the request not to repeat it the same way if it is
+  not the task's work. The assignment of every task also says the step has a cap and that what goes around the work
+  (evidence, checks) takes the short path, once; if the tool cannot resume conversations, or reaches the cap again, what follows
+  applies. In both
   cases the step continues **right away** with the role's next tool, without retrying the slow one, and that tool stays
   at the end of the role's chain for the rest of the session (`state.slowTools`). Events `tool_slow` and `tool_idle`.
   `OPENSOMA_STEP_MS` and `OPENSOMA_IDLE_MS` override those caps (in milliseconds).

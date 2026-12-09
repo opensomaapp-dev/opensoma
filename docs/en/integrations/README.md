@@ -29,6 +29,7 @@ There is one document per integration:
 | Development and documentation | Notion | Login | [notion.md](notion.md) |
 | | Figma (design) | Login from each tool (Claude Code, Cursor or Codex) | [figma.md](figma.md) |
 | | Penpot (design, free) | Key (`PENPOT_MCP_KEY`) | [penpot.md](penpot.md) |
+| | GRYDEX (design) | Login | [grydex.md](grydex.md) |
 | | Notion (integration with a token) | Token | [notion-integracion.md](notion-integracion.md) |
 | | Linear | Login | [linear.md](linear.md) |
 | | Jira and Confluence (Atlassian) | Login | [jira-confluence.md](jira-confluence.md) |
@@ -36,6 +37,8 @@ There is one document per integration:
 | | GitHub | Token | [github.md](github.md) |
 | | Playwright (browser) | Nothing (it runs on your PC; it needs Chrome) | [playwright.md](playwright.md) |
 | | Context7 (documentation) | Nothing (it runs on your PC) | [context7.md](context7.md) |
+| | SonarQube (code quality, on your PC) | Token (`SONAR_TOKEN`), with SonarQube in Docker | [sonarqube.md](sonarqube.md) |
+| Any other | One that is not in the list (SonarQube, an internal tool…) | By hand: command or address, and its keys | [custom-integration.md](custom-integration.md) |
 
 To add the icon of a new integration (or a new integration to the catalog): [add-an-icon.md](add-an-icon.md).
 
@@ -59,7 +62,7 @@ To add the icon of a new integration (or a new integration to the catalog): [add
 
 | Way | Integrations | What you do |
 |---|---|---|
-| **Login** | Notion, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** (Connect with …) → the service's login opens in your browser → **Allow** → you go back to opensoma and **Conectado** (Connected) appears on its own. |
+| **Login** | Notion, GRYDEX, Linear, Jira/Confluence, Sentry, Buffer, Typefully, Zapier | **Conectar con …** (Connect with …) → the service's login opens in your browser → **Allow** → you go back to opensoma and **Conectado** (Connected) appears on its own. |
 | **Login with your client** | Gmail, Drive, Calendar, Docs, Sheets, Slides | Only once you create your Google client ([google-oauth-client.md](google-oauth-client.md)), you load it, and afterwards it is like a login. |
 | **Login in each tool** | Figma | In **Cuenta** (Account) a row per tool appears (Claude Code, Cursor, Codex): **Conectar** (Connect) on each one → its login opens in a console and the browser. |
 | **Token** | GitHub, Notion (integration), Penpot | You create a token in the service and paste it on the card → **Guardar**. |

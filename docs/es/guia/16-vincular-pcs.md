@@ -179,12 +179,22 @@ sprint. Uno que espera a otro muestra «Espera a P-1» y no se puede tomar; **ap
 tomar**, en el mismo sprint (muestra «Parte de lo que entregó P-1»). No hace falta cerrar el sprint para seguir. Uno
 asignado a otra PC muestra «Le toca a …» y solo esa PC lo toma.
 
-**Que un equipo te arme el backlog.** Para un pedido grande, instalá el pack **scrum** y lanzá una sesión con el
-equipo **scrum** y tu pedido. No hace el trabajo: el **Product Owner** entiende el proyecto y arma el backlog (los
+**Que un equipo te arme el backlog.** Para un pedido grande, lanzá una sesión con el equipo **scrum** y tu pedido.
+El equipo scrum viene con opensoma: ya está en **Equipos** en cada proyecto, no hay que instalar nada, se pone al
+día solo y lee las fuentes que tengas conectadas en Integraciones (Notion, Jira, Drive…). Se arregla solo: lo que
+no cierra se lo devuelven entre ellos, y a vos te llega la propuesta cerrada (o una pregunta que solo vos podés
+contestar). No hace el trabajo: el **Product Owner** entiende el proyecto y arma el backlog (los
 ítems en orden de valor y el objetivo de cada sprint), el **analista** deja cada ítem listo para empezar y el **Scrum
 Master** revisa que se pueda hacer. Cuando termina, en **Pisos → El backlog del proyecto** aparece «El equipo propone
 N ítems», agrupados por sprint: miralos y apretá **Sumar al backlog** (entran todos juntos y los ven las otras PCs) o
 **Descartar**. Después asignás cada uno a una PC si querés, y cada PC lanza su sesión desde el suyo.
+
+**Con qué equipo se hace cada ítem.** Cada ítem dice qué **oficio** pide («Oficio: interfaz web», «Oficio:
+pruebas»): el tipo de trabajo. El equipo Scrum lo escribe solo; en un ítem que creás vos lo ponés en **Qué oficio
+pide** (es opcional). Abrí el ítem y vas a ver **qué equipo lo puede hacer**: los de esta PC que son de ese oficio
+y las otras PCs que tienen un equipo así. Al apretar **Lanzar sesión**, ese equipo ya viene elegido (lo podés
+cambiar). Si ningún equipo parece de ese oficio, te lo dice y elegís vos, o sumás uno en **Equipos**. Los backlogs
+armados antes de esta versión no traen el oficio: se lo ponés con el lápiz, o elegís el equipo a mano.
 
 **Lanzar una sesión desde un ítem.** En el ítem, apretá **Lanzar sesión**: se abre Sesiones con el ítem ya elegido.
 Si no escribís una orden, la orden es el ítem. La sesión arranca sola de lo que ya está hecho: de la rama del último

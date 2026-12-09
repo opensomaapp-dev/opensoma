@@ -6,8 +6,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { PLAN_FILE, applyPlan, discardPlan, readPlan } from "../src/board/plan.mjs";
-import { sharedBoard } from "../src/board/shared.mjs";
+import { BACKLOG_FILE, PLAN_FILE, applyPlan, backlogProblems, discardPlan, readPlan } from "../src/board/plan.mjs";
+import { editSharedTask, sharedBoard } from "../src/board/shared.mjs";
 
 const temp = () => mkdtempSync(join(tmpdir(), "opensoma-plan-"));
 const clean = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -19,7 +19,7 @@ const write = (root, doc) => {
 const PLAN = {
   resumen: "Turnos en tres frentes",
   frentes: [
-    { clave: "back", titulo: "Backend de turnos", detalle: "API con las tres reglas", entrega: "API y contrato en specs/turnos-api.md" },
+    { clave: "back", titulo: "Backend de turnos", detalle: "API con las tres reglas", entrega: "API y contrato en specs/turnos-api.md", oficio: "  backend  " },
     { clave: "front", titulo: "Frontend de turnos", depende_de: ["back", "back", "front"], pc: "PC-OFICINA-B" },
     { clave: "e2e", titulo: "Pruebas de punta a punta", depende_de: ["back", "front"] },
   ],
@@ -33,9 +33,9 @@ test("la propuesta se lee con los nombres en castellano o en inglés, saneada", 
     const p = readPlan(root);
     assert.deepEqual(p.problems, []);
     assert.equal(p.summary, "Turnos en tres frentes");
-    assert.deepEqual(p.fronts[1], { key: "front", title: "Frontend de turnos", description: null, deliverables: null, dependsOn: ["back"], assignedTo: "PC-OFICINA-B", sprint: 2 }, "sin repetir ni depender de sí mismo");
+    assert.deepEqual(p.fronts[1], { key: "front", title: "Frontend de turnos", description: null, deliverables: null, craft: null, dependsOn: ["back"], assignedTo: "PC-OFICINA-B", sprint: 2 }, "sin repetir ni depender de sí mismo");
     write(root, "﻿" + JSON.stringify({ fronts: [{ title: "Solo uno", description: "x", deliverables: "y", dependsOn: [] }] }));
-    assert.deepEqual(readPlan(root).fronts, [{ key: "F1", title: "Solo uno", description: "x", deliverables: "y", dependsOn: [], assignedTo: null, sprint: 1 }], "sin clave, se numera");
+    assert.deepEqual(readPlan(root).fronts, [{ key: "F1", title: "Solo uno", description: "x", deliverables: "y", craft: null, dependsOn: [], assignedTo: null, sprint: 1 }], "sin clave, se numera");
   } finally {
     clean(root);
   }
@@ -88,9 +88,37 @@ test("con git de verdad: una persona suma la propuesta y entran todos los frente
     assert.equal(tasks[0].deliverables, "API y contrato en specs/turnos-api.md");
     assert.equal(tasks[0].createdBy.floor, "PC-OFICINA-A");
     assert.equal(git(remote, "log", "--format=%s", "refs/opensoma/tablero").split("\n").length, 1, "un solo cambio en el tablero");
+    // El oficio que pide cada ítem entra al backlog (lo ven todas las PCs) y se puede cambiar o sacar
+    assert.deepEqual(tasks.map((t) => t.craft), ["backend", null, null]);
+    editSharedTask(a, "P-2", { craft: "interfaz web" });
+    editSharedTask(a, "P-1", { craft: "" });
+    assert.deepEqual(sharedBoard(a).tasks.map((t) => t.craft), [null, "interfaz web", null]);
     assert.equal(readPlan(a), null, "ya sumada: no se vuelve a ofrecer");
     assert.throws(() => applyPlan(a, {}), /No hay una propuesta/);
   } finally {
     clean(base);
+  }
+});
+
+test("el backlog del equipo Scrum: cada ítem dice qué oficio pide, y lo que falta se informa en un solo renglón", () => {
+  const root = temp();
+  try {
+    const item = (clave, extra = {}) => ({ clave, titulo: `El ítem ${clave} queda hecho`, detalle: "d", entrega: `specs/${clave}.md`, ...extra });
+    const save = (items) => {
+      const file = join(root, BACKLOG_FILE);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify({ resumen: "x", sprints: [{ numero: 1, objetivo: "uno" }], items }));
+    };
+    save([item("a", { oficio: "interfaz web" }), item("b", { craft: "pruebas" })]);
+    assert.deepEqual(backlogProblems(root), []);
+    assert.deepEqual(readPlan(root).fronts.map((f) => f.craft), ["interfaz web", "pruebas"]);
+    save([item("a", { oficio: "interfaz web" }), item("b"), item("c", { oficio: "  " })]);
+    const problems = backlogProblems(root);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /^2 ítems no dicen qué oficio pide .*: «b», «c»$/);
+    // Un backlog viejo, sin oficios, se puede sumar igual: el oficio ayuda a elegir equipo, no frena
+    assert.deepEqual(readPlan(root).problems, []);
+  } finally {
+    clean(root);
   }
 });

@@ -7,6 +7,7 @@ import { initWorkflowTools } from "../lib/workflow-tools.mjs";
 import { resolveProjectTarget } from "../lib/resolve-target.mjs";
 import { ensureGitignore, trackedSomaFiles } from "../team/build.mjs";
 import { LIBRARY, migrateLegacyLibrary } from "../lib/library.mjs";
+import { ensureCorePacks } from "../lib/core-packs.mjs";
 
 
 /**
@@ -74,6 +75,9 @@ export async function runInit(opts = {}) {
     console.log(c.green("  ✓") + ` .gitignore  ${c.dim("(se sacó el bloque viejo: agentes y config de soma van en .git/info/exclude, que no se sube)")}`);
   }
   warnTrackedSomaFiles(targetDir);
+
+  // Los equipos que trae opensoma (scrum): instalados y al día en cada proyecto
+  for (const ch of ensureCorePacks(targetDir)) console.log(c.green("  ✓") + ` equipo ${ch.team}  ${c.dim(`(viene con opensoma, v${ch.version})`)}`);
 
   console.log("");
   console.log(c.bold(c.green("  Listo.")) + c.dim(`  todo en ${targetDir}`));

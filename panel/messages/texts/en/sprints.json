@@ -136,5 +136,17 @@
   "Pull request": "Pull request",
   "rama {branch}": "branch {branch}",
   "Lo que esperaba ya se entregó: su sesión parte de esas ramas, sin esperar al cierre del sprint": "What it was waiting for was already delivered: its session starts from those branches, without waiting for the sprint to close",
-  "Parte de lo que entregó {ids}": "Starts from what {ids} delivered"
+  "Parte de lo que entregó {ids}": "Starts from what {ids} delivered",
+  "Qué oficio pide, opcional": "What craft it needs, optional",
+  "Ej.: interfaz web, pruebas, redacción": "E.g.: web interface, testing, writing",
+  "El tipo de trabajo, en pocas palabras. Con eso cada PC ve qué equipo suyo lo puede hacer.": "The kind of work, in a few words. With it each PC sees which of its teams can do it.",
+  "oficio: {craft}": "craft: {craft}",
+  "Oficio: {craft}": "Craft: {craft}",
+  "El tipo de trabajo que pide este ítem. Abrilo para ver qué equipo lo puede hacer.": "The kind of work this item needs. Open it to see which team can do it.",
+  "Oficio que pide: {craft}": "Craft it needs: {craft}",
+  "Lo puede hacer el equipo {team}, en esta PC": "The {team} team can do it, on this PC",
+  "Lo puede hacer el equipo {team}, en {pc}": "The {team} team can do it, on {pc}",
+  "Ningún equipo de los que se conocen parece de ese oficio: elegí vos con cuál lanzarlo, o sumá uno en": "None of the known teams seems to be of that craft: choose which one to launch it with, or add one in",
+  "Este ítem pide el oficio «{craft}»: se eligió el equipo {team}. Podés cambiarlo.": "This item needs the “{craft}” craft: the {team} team was selected. You can change it.",
+  "Este ítem pide el oficio «{craft}» y ningún equipo de esta PC parece de ese oficio: elegí con cuál lanzarlo.": "This item needs the “{craft}” craft and no team on this PC seems to be of that craft: choose which one to launch it with."
 }

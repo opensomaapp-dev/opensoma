@@ -90,6 +90,16 @@ test("cambios sin guardar al lanzar la orden: quedan como punto de partida de la
   }
 });
 
+test("PARA: se lee aunque la herramienta lo adorne (comillas invertidas, negrita, viñeta)", () => {
+  for (const line of ["`PARA: analista`", "**PARA: analista**", "- PARA: analista", "PARA: `analista`", "> PARA: analista.", "  PARA:   analista  "]) {
+    const q = parseQuestion(`1. [HIGH] \`h1\` — reescribir el criterio 4.\n\n${line}\n\n**RESULTADO: changes_requested**`);
+    assert.equal(q.to, "analista", line);
+    assert.doesNotMatch(q.question, /PARA:|RESULTADO:/, line);
+  }
+  // Dentro de una oración no es un destinatario
+  assert.equal(parseQuestion("Lo que es PARA: analista va aparte, dijo.\nRESULTADO: ok").to, null);
+});
+
 test("parseQuestion separa destinatario y pregunta", () => {
   const q = parseQuestion("¿El email distingue mayúsculas?\nPARA: analista\nRESULTADO: pregunta");
   assert.deepEqual(q, { to: "analista", question: "¿El email distingue mayúsculas?" });

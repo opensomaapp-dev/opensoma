@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -51,6 +51,7 @@ import {
   roleFromPreset,
 } from "@/lib/team-draft";
 import { cn } from "@/lib/utils";
+import { useEditorSnapshot } from "@/lib/editor-snapshot";
 import type { Stage, TeamEditorData, ToolId } from "@/types/team";
 import { IntegrationIcon } from "./IntegrationIcon";
 import { CATALOG_ROLE_TOOLS, EXPERIMENTAL_TOOLS, TOOL_CATALOG, TOOL_NAMES as CATALOG_NAMES } from "@/lib/tools";
@@ -116,13 +117,15 @@ const STAGES: Stage[] = ["plan", "task", "close", "publish"];
 export function TeamEditor() {
   // El equipo puede cambiar fuera de esta pantalla (un pack, Armar con IA, la terminal): se relee al abrirla
   const q = useQuery({ queryKey: ["team"], queryFn: getTeam, staleTime: Infinity, refetchOnMount: "always" });
+  // Con una sesión trabajando el equipo se relee solo: lo que se está editando no se pisa (ver editor-snapshot).
+  // Al guardar se relee y el editor arranca de lo guardado.
+  const snap = useEditorSnapshot(q.data, () => q.refetch());
   if (q.isError) return <p className="p-6 text-ui text-danger">{q.error instanceof Error ? q.error.message : tr("No se pudo leer el equipo")}</p>;
-  if (!q.data) return <Loading className="p-6" label={tr("Cargando equipo…")} />;
-  // key: al guardar se relee el equipo y el editor arranca de lo guardado
-  return <Editor key={q.dataUpdatedAt} data={q.data} reload={async () => void (await q.refetch())} />;
+  if (!snap.data) return <Loading className="p-6" label={tr("Cargando equipo…")} />;
+  return <Editor key={snap.key} data={snap.data} dirtyRef={snap.dirty} reload={snap.reload} />;
 }
 
-function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () => Promise<void> }) {
+function Editor({ data: initial, dirtyRef, reload }: { data: TeamEditorData; dirtyRef: { current: boolean }; reload: () => Promise<void> }) {
   const [data, setData] = useState(initial);
   const [draft, setDraft] = useState<TeamDraft | null>(() => draftFromEditor(initial, initial.projectName));
   // (desde Equipos, «Editar» en la tarjeta de un agente abre directo su ficha: ?role=<id>)
@@ -134,6 +137,9 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
   const [problems, setProblems] = useState<string[]>(initial.problems);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty, dirtyRef]);
 
   const markSecretSet = async (name: string) =>
     setData((d) => ({
@@ -214,7 +220,7 @@ function Editor({ data: initial, reload }: { data: TeamEditorData; reload: () =>
               <button
                 type="button"
                 onClick={() => {
-                  setDraft({ name: data.projectName, verify: data.suggestedVerify, maxCost: "30", maxAttempts: "3", maxParallel: "2", maxSteps: "150", idleMinutes: "10", stepMinutes: "", failover: "auto", ollamaUrl: "", ollamaModel: "", mcp: [], roles: [] });
+                  setDraft({ name: data.projectName, verify: data.suggestedVerify, maxCost: "30", maxAttempts: "3", maxParallel: "2", maxSteps: "150", maxTokensM: "", reviewOtherTool: false, idleMinutes: "10", stepMinutes: "", failover: "auto", ollamaUrl: "", ollamaModel: "", mcp: [], roles: [] });
                   setDirty(true);
                 }}
                 className="rounded border border-dashed border-line-strong p-3 text-left hover:border-accent"
@@ -1049,6 +1055,18 @@ export function RoleFields({
         </span>
       </label>
 
+      {role.stage === "task" && !dev ? (
+        <label className="flex items-start gap-2 text-ui text-ink">
+          <input type="checkbox" className="mt-1" checked={role.whenNeeded} onChange={(e) => onChange({ whenNeeded: e.target.checked })} />
+          <span>
+            {tr("Revisa solo las tareas que lo necesitan")}
+            <span className="block text-meta text-ink-faint">
+              {tr("Quien planifica marca en cada tarea si este agente la tiene que ver, según lo que toca (por ejemplo, seguridad en lo que maneja datos o permisos). Sin marcar, revisa todas.")}
+            </span>
+          </span>
+        </label>
+      ) : null}
+
       {(role.stage === "task" && !dev) || role.stage === "publish" ? (
         <Field label={tr("Si encuentra problemas, devuelve el trabajo a…")} hint={tr("Ej.: quien revisa le devuelve el trabajo a quien lo hizo, con la lista de correcciones.")}>
           <select
@@ -1442,6 +1460,21 @@ function LimitsPanel({
         >
           <Input value={draft.maxSteps} onChange={(e) => update((d) => ({ ...d, maxSteps: e.target.value }))} inputMode="numeric" className="w-28" />
         </Field>
+        <Field
+          label={tr("Máx. tokens por sesión (en millones)")}
+          hint={tr("El tope de consumo: si la sesión lo alcanza, se detiene para no gastar de más (después se puede retomar subiéndolo). Vacío: sin tope. Una sesión mediana usa entre 10 y 30 millones.")}
+        >
+          <Input value={draft.maxTokensM} onChange={(e) => update((d) => ({ ...d, maxTokensM: e.target.value }))} inputMode="decimal" placeholder={tr("sin tope")} className="w-28" />
+        </Field>
+        <label className="flex items-start gap-2 text-ui text-ink">
+          <input type="checkbox" className="mt-1" checked={draft.reviewOtherTool} onChange={(e) => update((d) => ({ ...d, reviewOtherTool: e.target.checked }))} />
+          <span>
+            {tr("Quien revisa usa otra herramienta que quien lo hizo")}
+            <span className="block text-meta text-ink-faint">
+              {tr("El que prueba o revisa una tarea trabaja con una herramienta distinta a la del agente que la hizo, si hay otra instalada y con uso: ve lo que la primera no vio. Si no hay otra, revisa con la suya.")}
+            </span>
+          </span>
+        </label>
         <Field
           label={tr("Minutos sin actividad")}
           hint={tr("Si un agente pasa este tiempo sin hacer nada (se colgó), se corta y el paso sigue con la herramienta de respaldo del rol. Dejá margen para los comandos largos, como los tests del proyecto.")}
