@@ -398,6 +398,85 @@ En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 
 ---
 
+### Como empresa que compra opensoma: cómo resguardo lo que comparto
+
+Lo pediste así: nada para después, sin huecos. Me puse del lado de la empresa que lo compra y anoté qué preguntaría
+su responsable de seguridad, qué contesta opensoma hoy y qué falta. Lo que falta queda como trabajo con número (S1 a
+S11), no como «más adelante».
+
+**Qué información sale de cada PC, y por dónde**
+
+| Qué | Por dónde va | Quién la puede leer |
+|-----|--------------|---------------------|
+| El backlog, los sprints, las decisiones, la memoria y el informe de las sesiones publicadas | El **repositorio de opensoma** de la empresa (su servidor o su cuenta) | Quien tenga permiso en ese repositorio. Ahí queda **sin cifrar** |
+| El trabajo (código, documentos) | El repositorio o la carpeta del trabajo, de la empresa | Lo que la empresa ya tenga definido |
+| Lo que ven el celular y las otras PCs (estado, pedidos, llamadas) | El **puente**, cifrado de punta a punta | Solo los dispositivos vinculados; el puente no lo puede leer |
+| Lo que cada herramienta de IA manda a su proveedor | Directo de la PC al proveedor, con la cuenta de la empresa | opensoma no llama a modelos ni pasa por un servidor nuestro |
+| Las claves y cuentas | No salen de la PC | Cifradas con el almacén del sistema de esa PC |
+
+Revisé el código de la app por arriba y no encontré que mande nada a un servidor nuestro (ni estadísticas ni
+actualizaciones automáticas). **Falta una revisión completa para poder afirmarlo por escrito (S11).**
+
+**Lo que preguntaría la empresa**
+
+| # | Pregunta | Hoy | Qué falta |
+|---|----------|-----|-----------|
+| S1 | ¿Quién decide a qué repositorios entra opensoma? | Con la cuenta de git de la PC o con una clave de acceso, opensoma puede todo lo que pueda esa cuenta | **Iniciar sesión con una aplicación que el administrador instala solo en los repositorios que elige** (ver abajo). Es lo que cierra este punto |
+| S2 | ¿opensoma (ustedes) ve nuestras claves o accesos? | No: se guardan en la PC. No hay servidor nuestro en el medio | Que el inicio de sesión nuevo tampoco lo tenga: el acceso va del proveedor a la PC, sin clave secreta de la aplicación |
+| S3 | Se va un empleado: ¿cómo le corto el acceso? | Se lo sacan en el servidor (como a cualquiera). Una clave de acceso cargada sigue valiendo hasta que la revoquen | Accesos que **vencen solos** (horas) y se renuevan; un botón **Cerrar sesión** en la app; y que opensoma avise «tu acceso fue revocado» en vez de fallar raro |
+| S4 | ¿Y lo que quedó copiado en su PC? | Queda: la copia del backlog y lo que tenía sin subir | Al quitar el repositorio ya se borra la copia. Falta decirlo claro y que el administrador sepa que es como cualquier repositorio clonado: lo protege el cifrado del disco de la PC |
+| S5 | ¿Puede alguien borrar o pisar el backlog? | opensoma nunca fuerza una subida. Pero quien tiene permiso de escritura puede borrar la rama por fuera de opensoma | Que la prueba de conexión **compruebe y explique** la protección de ramas (`opensoma/*` sin forzar ni borrar), y poder **recuperar** el backlog desde la copia de cualquier PC |
+| S6 | ¿Es privado de verdad? | Se comprueba leyendo sin cuenta. No distingue «interno» (lo ve toda la organización) | Con la sesión iniciada, **preguntarle al proveedor** (era F6) y avisar si es interno |
+| S7 | ¿Queda registro de quién hizo qué? | Sí: cada cambio del backlog es un commit con el nombre de la persona, y hay auditoría en la app | Que el nombre salga de la **cuenta con la que inició sesión**, no de lo que diga el git de la PC (hoy se puede poner cualquiera) |
+| S8 | ¿Todos pueden todo en el backlog? | Sí: el que escribe en el repositorio puede cambiar cualquier ítem. Los permisos de la organización valen para pedidos entre PCs, no para el repositorio | Decidirlo: o se acepta (es un equipo), o los cambios sensibles (cerrar el sprint, cambiar el tope de gasto) piden un rol. ❓ pregunta E |
+| S9 | ¿Por dónde pasan el celular y las llamadas? | Por el puente que se configure, cifrado de punta a punta | Documentar para la empresa cómo poner **su propio puente** y qué ve el puente (nada del contenido) |
+| S10 | ¿Dónde quedan las claves si la PC no tiene almacén (un Linux sin escritorio)? | En un archivo con permisos de solo el usuario, y la app lo avisa | Que en ese caso **no se pueda** cargar una cuenta de repositorio sin que la persona lo acepte a sabiendas |
+| S11 | ¿El instalador es de ustedes y no manda datos? | No vi nada que mande datos. No vi firma del instalador | Revisión completa de lo que sale a la red, y firmar los instaladores |
+
+**Cómo queda «entrar desde la app», completo**
+
+Cambia lo que te propuse: para una empresa, en GitHub no alcanza con una «OAuth App» (le da a opensoma todos los
+repositorios de la persona). Va una **GitHub App**: el administrador de la empresa la instala **solo en el repositorio
+de opensoma** (y en los del trabajo que quiera), y cada persona inicia sesión con un código en el navegador. El
+acceso de esa persona vale solo donde la app está instalada **y** ella tiene permiso, vence a las 8 horas y se renueva
+solo. Lo verifiqué en la documentación de GitHub.
+
+| Dónde está el repositorio | Cómo se entra | Quién registra la aplicación |
+|---------------------------|---------------|------------------------------|
+| github.com | GitHub App + código en el navegador. Acceso solo a los repositorios elegidos, vence y se renueva | Vos, una vez. Cada empresa solo la **instala** en su organización |
+| GitHub Enterprise (servidor propio) | Lo mismo | La empresa, en su servidor, y carga el identificador en opensoma |
+| gitlab.com | Código en el navegador (GitLab 17.9 o más nuevo). El acceso vale para **todos** los proyectos de la persona: GitLab no deja limitarlo a uno | Vos, una vez |
+| GitLab propio | Lo mismo, o un **token de proyecto** (limitado a ese proyecto) con lo de C10 | La empresa |
+| Azure DevOps | Con la cuenta de Microsoft de la empresa | Vos, una vez; el administrador de la empresa lo aprueba |
+| Bitbucket | **Sin verificar todavía** | — |
+| Cualquier otro servidor de git | Usuario y clave de acceso (C10, hecho), o llave SSH | Nadie |
+| Una carpeta o un disco de red | El acceso que ya tiene la PC | Nadie |
+
+Y lo que va con eso, en el mismo desarrollo y no después:
+
+- **Una empresa puede usar su propio registro** en vez del tuyo (hace falta sí o sí para los servidores propios, así
+  que se hace una vez y sirve para las dos cosas).
+- **La invitación**: el administrador conecta el repositorio una vez y opensoma le arma un archivo o un código para
+  pasarle a las demás PCs, con la dirección y el identificador de la aplicación (**sin ninguna clave**). La PC nueva
+  lo abre, inicia sesión y queda conectada. Es también lo de «sumar una oficina en un paso» (F4).
+- **Cerrar sesión**, ver con qué cuenta se entró y cuándo vence, y el aviso cuando el acceso fue revocado.
+- Con la sesión iniciada: preguntarle al proveedor si es privado (S6), mirar la protección de ramas (S5) y usar el
+  nombre de la cuenta en los cambios (S7).
+
+**El orden en que lo haría**, cada paso entero con sus pruebas antes de pasar al siguiente:
+
+1. GitHub (github.com y Enterprise): GitHub App, iniciar y cerrar sesión, renovar, revocado, registro propio.
+2. Lo que la sesión permite comprobar: privado de verdad, protección de ramas, el nombre de la cuenta (S5, S6, S7).
+3. La invitación para las demás PCs (y con eso F4).
+4. GitLab (gitlab.com y propio).
+5. Azure DevOps y Bitbucket, verificando antes su documentación.
+6. Llave SSH generada por opensoma, para los servidores que no tengan nada de lo anterior.
+7. S3, S4, S9, S10, S11: lo que es avisos, documentación para la empresa y la revisión de red.
+
+> NOTA:
+
+---
+
 ### Mis preguntas
 
 **Nuevas, de esta tanda:**
@@ -405,10 +484,14 @@ En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 - **A. ~~¿Hago ahora «entrar desde la app» (F1)?~~ Contestada: sí. La primera parte es C10.** ~~Pregunta original:~~ Recomiendo que sí: sin eso una PC que nunca
   usó git no puede conectar un repositorio privado.
   > NOTA:
-- **D. Iniciar sesión con el navegador (GitHub, GitLab, Bitbucket, Azure DevOps).** Para eso opensoma tiene que
-  estar **registrado como aplicación** en cada proveedor, con una cuenta tuya o de la empresa (es un trámite que hacés
-  vos en cada uno y me pasás el identificador público, que no es una clave). ¿Lo querés? ¿Con cuál empezamos? Mientras
-  tanto, con usuario y clave de acceso (C10) ya se entra a cualquiera de ellos.
+- **D. Registrar opensoma en GitHub como «GitHub App»** (no como «OAuth App»: ver la tabla de arriba). Es el
+  trámite que te toca a vos para arrancar el paso 1: nombre «opensoma», permiso **Contents: lectura y escritura** y
+  **Metadata: lectura**, marcar **Enable Device Flow** y que los accesos de usuario **venzan**. Me pasás el
+  **Client ID** (es público). El *client secret* y la clave privada no hacen falta: no los generes para esto ni me
+  los pases.
+  > NOTA:
+- **E. ¿Todos los que escriben en el repositorio pueden todo en el backlog (S8)?** Es así hoy. Si una empresa
+  necesita que cerrar el sprint o cambiar el tope de gasto lo haga solo cierto rol, hay que diseñarlo.
   > NOTA:
 - **B. ¿Un solo tema para toda la app?** Hoy el inicio tiene el suyo y el panel de cada proyecto el suyo. Puedo
   hacer que el del inicio mande en los dos.
