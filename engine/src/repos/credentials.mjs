@@ -10,9 +10,15 @@
  *   entorno (`GIT_CONFIG_COUNT`…), que para esa dirección y solo para esa use un ayudante que contesta con el usuario
  *   y la clave que están en otras dos variables. El administrador de credenciales de la PC no se entera ni la guarda.
  * - **Solo por https.** Por ssh se entra con una llave, no con una clave.
+ * - **Una sesión iniciada con el navegador** (`repos/sign-in.mjs`) se guarda acá mismo: el acceso que dio el
+ *   proveedor es la clave, y además van con qué renovarlo y cuándo vence. Si está por vencer se renueva antes de
+ *   dárselo a git (en un proceso aparte: renovar es ir a la red y esto no puede esperar de otra forma).
  *
- * No corre programas, salvo descifrar (en Windows, una vez por proceso).
+ * No corre programas, salvo descifrar (en Windows, una vez por proceso) y renovar una sesión por vencer.
  */
+import { spawnSync } from "node:child_process";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,11 +71,58 @@ export function checkAccount(url, user, secret) {
   return { scope, user: u, secret: s };
 }
 
-/** Guarda la cuenta de un repositorio (la clave, cifrada). */
-export function saveAccount(id, url, user, secret) {
+/**
+ * Guarda la cuenta de un repositorio (la clave, cifrada).
+ * @param {{ refresh?: string|null, expiresAt?: string|null, oauth?: { provider: string, base: string, clientId: string, gitUser: string }|null }} [session]
+ *   de una sesión iniciada con el navegador: con qué se renueva (cifrado), cuándo vence el acceso y de qué aplicación es
+ */
+export function saveAccount(id, url, user, secret, session = {}) {
   if (!ID.test(String(id))) throw new Error("Repositorio inválido");
   const a = checkAccount(url, user, secret);
-  write({ ...read(), [id]: { scope: a.scope, user: a.user, sealed: sealItems({ secret: a.secret }), at: new Date().toISOString() } });
+  const refresh = clean(session.refresh, 4000);
+  write({
+    ...read(),
+    [id]: {
+      scope: a.scope,
+      user: a.user,
+      sealed: sealItems({ secret: a.secret, ...(refresh ? { refresh } : {}) }),
+      at: new Date().toISOString(),
+      ...(session.oauth ? { oauth: session.oauth, expiresAt: session.expiresAt ?? null } : {}),
+    },
+  });
+}
+
+/** La cuenta de un repositorio con su clave ya descifrada, o null. Solo para renovarla: no sale del motor. */
+export function readAccount(id) {
+  const a = read()[id];
+  if (!a) return null;
+  try {
+    const open = unsealItems(a.sealed);
+    return { scope: a.scope, user: a.user, secret: open.secret ?? null, refresh: open.refresh ?? null, expiresAt: a.expiresAt ?? null, oauth: a.oauth ?? null, invalid: a.invalid ?? null };
+  } catch {
+    return null;
+  }
+}
+
+/** La sesión ya no vale (el proveedor no la renovó: venció o la revocaron). Queda anotado para pedir que se inicie de nuevo. */
+export function markInvalid(id, why) {
+  const accounts = read();
+  if (!accounts[id]) return;
+  accounts[id] = { ...accounts[id], invalid: String(why ?? "vencida").slice(0, 200) };
+  write(accounts);
+}
+
+/**
+ * Cómo entra cada repositorio (sin las claves), para mostrar.
+ * @returns {Record<string, { user: string, provider: string|null, expiresAt: string|null, invalid: boolean }>}
+ *   `provider`: con qué se inició sesión (null: usuario y clave de acceso) · `invalid`: hay que iniciar sesión de nuevo
+ */
+export function accountsInfo() {
+  return Object.fromEntries(
+    Object.entries(read())
+      .filter(([id, a]) => ID.test(id) && typeof a?.user === "string")
+      .map(([id, a]) => [id, { user: a.user, provider: a.oauth?.provider ?? null, expiresAt: a.expiresAt ?? null, invalid: Boolean(a.invalid) }]),
+  );
 }
 
 /** Saca la cuenta guardada de un repositorio (vuelve a entrar con la cuenta de git de la PC). */
@@ -93,21 +146,44 @@ let trying = null;
 /** Las cuentas descifradas, recordadas mientras el archivo no cambie (descifrar en Windows arranca PowerShell). */
 let cache = null;
 
-function stored() {
+/** Cuánto antes de vencer se renueva una sesión: que no venza en el medio de una subida. */
+const RENEW_BEFORE_MS = 5 * 60_000;
+const dueSoon = (a, now) => Boolean(a.oauth && a.expiresAt && Date.parse(a.expiresAt) - now < RENEW_BEFORE_MS);
+
+/**
+ * Renueva una sesión por vencer, en otro proceso (ir a la red no puede hacerse acá, que no espera). Lo hace
+ * `repos/refresh-cli.mjs`, que deja la cuenta renovada en el archivo, o anotada como vencida si el proveedor dijo que no.
+ */
+function renew(id) {
+  try {
+    spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "refresh-cli.mjs"), id], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, windowsHide: true, timeout: 45_000, stdio: "ignore" });
+  } catch {
+    /* no se pudo lanzar: se sigue con el acceso que hay; si venció, git lo va a decir */
+  }
+}
+
+function stored(now = Date.now()) {
   const f = file();
   if (!existsSync(f)) return [];
-  const stamp = statSync(f).mtimeMs;
-  if (cache?.stamp === stamp) return cache.list;
+  // Lo recordado vale mientras el archivo no cambie y ninguna sesión esté por vencer
+  if (cache?.stamp === statSync(f).mtimeMs && now < cache.until) return cache.list;
+  for (const [id, a] of Object.entries(read())) if (!a.invalid && dueSoon(a, now)) renew(id);
   const list = [];
+  let until = Infinity;
   for (const a of Object.values(read())) {
+    // Una sesión que el proveedor ya no renueva no se le pasa a git: falla diciendo que falta entrar, no con un acceso viejo
+    if (a.invalid) continue;
     try {
       const secret = unsealItems(a.sealed).secret;
-      if (typeof a.scope === "string" && scopeOf(a.scope) === a.scope && typeof a.user === "string" && secret) list.push({ scope: a.scope, user: a.user, secret });
+      if (typeof a.scope !== "string" || scopeOf(a.scope) !== a.scope || typeof a.user !== "string" || !secret) continue;
+      // A git se le da el usuario que pide ese proveedor para un acceso de sesión (no el nombre de la persona)
+      list.push({ scope: a.scope, user: a.oauth?.gitUser ?? a.user, secret });
+      if (a.oauth && a.expiresAt) until = Math.min(until, Math.max(now + 30_000, Date.parse(a.expiresAt) - RENEW_BEFORE_MS));
     } catch {
       /* no se pudo descifrar (otra PC, otro usuario): se entra con la cuenta de git de la PC, como sin cuenta */
     }
   }
-  cache = { stamp, list };
+  cache = { stamp: statSync(f).mtimeMs, until, list };
   return list;
 }
 

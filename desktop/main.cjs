@@ -728,12 +728,22 @@ ipcMain.handle("studio:planes", () => queryAgents(OPENSOMA_ROOT, ["planes"]));
 ipcMain.handle("studio:proyectos-resumen", () => queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]));
 // Los repositorios de opensoma de esta PC (el inicio: conectar uno antes de abrir un proyecto). Solo estas acciones,
 // y una dirección con la clave escrita no llega ni a la línea de comandos del proceso aparte
-const REPO_ACTIONS = new Set(["lista", "conectar", "quitar", "proyectos"]);
-ipcMain.handle("studio:repositorios", (_e, { accion, datos } = {}) => {
+const REPO_ACTIONS = new Set(["lista", "conectar", "quitar", "proyectos", "sesion-estado", "sesion-iniciar", "sesion-esperar", "sesion-cancelar", "sesion-cerrar", "app"]);
+ipcMain.handle("studio:repositorios", async (_e, { accion, datos } = {}) => {
   if (!REPO_ACTIONS.has(accion)) throw new Error("Acción desconocida");
   const url = typeof datos?.url === "string" ? datos.url.trim().slice(0, 2000) : null;
   if (url && /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url)) throw new Error(tr("La dirección trae una clave escrita: sacala. La clave se carga aparte, en su casilla."));
   const limpio = { url, nombre: typeof datos?.nombre === "string" ? datos.nombre.trim().slice(0, 80) : null, id: typeof datos?.id === "string" ? datos.id.slice(0, 12) : null };
+  // Iniciar sesión con el navegador: el registro propio de un servidor (tipo e identificador público, no es una clave)
+  if (accion === "app") Object.assign(limpio, { tipo: typeof datos?.tipo === "string" ? datos.tipo.slice(0, 20) : null, cliente: typeof datos?.cliente === "string" ? datos.cliente.trim().slice(0, 200) : null });
+  if (accion === "sesion-iniciar") {
+    const r = await queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 60_000 });
+    // La página donde la persona confirma: el motor ya comprobó que es del mismo servidor que el repositorio
+    if (typeof r?.verificationUri === "string" && /^https?:\/\//i.test(r.verificationUri)) shell.openExternal(r.verificationUri);
+    return r;
+  }
+  // Esperar a que confirme en el navegador dura lo que dura el código (unos minutos)
+  if (accion === "sesion-esperar") return queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 20 * 60_000 });
   // La cuenta para entrar (usuario y clave de acceso), solo al conectar. La clave no va en la línea de comandos del
   // proceso aparte: le llega por su entrada. Tampoco se registra ni vuelve a la pantalla
   const usuario = accion === "conectar" && typeof datos?.usuario === "string" ? datos.usuario.trim().slice(0, 200) : "";

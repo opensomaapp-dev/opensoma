@@ -22,7 +22,7 @@ import { basename, join, resolve } from "node:path";
 import { NO_CREDENTIALS, OfflineError, hostOf, refStore } from "../board/ref-store.mjs";
 import { normalizeRemote, workRepo } from "../lib/shared-project.mjs";
 import { gitRemote as g, NETWORK_MS } from "../run/relay.mjs";
-import { accountUsers, checkAccount, removeAccount, saveAccount, withAccount } from "./credentials.mjs";
+import { accountsInfo, checkAccount, removeAccount, saveAccount, withAccount } from "./credentials.mjs";
 import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, parseMoved, projectLink, removeLink, writeLink } from "./link.mjs";
 
 // En los tests (node --test) nunca se toca la carpeta real de la persona
@@ -94,6 +94,8 @@ function whereOf(url) {
   return normalizeRemote(url) ?? resolve(url.replace(/^file:\/\//i, "")).replace(/\\/g, "/").toLowerCase();
 }
 const idOf = (url) => createHash("sha256").update(`opensoma-repositorio:${whereOf(url)}`).digest("hex").slice(0, 12);
+/** El id que tiene (o va a tener) en esta PC el repositorio de esa dirección: con él se guarda su cuenta. */
+export const repoIdOf = (url) => idOf(cleanUrl(url));
 
 /** Una dirección que trae una clave (`https://usuario:clave@…`): no se guarda, las claves no van en archivos. */
 const carriesSecret = (url) => /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url);
@@ -108,11 +110,13 @@ function cleanUrl(raw) {
 /**
  * Los repositorios de opensoma conectados en esta PC.
  * @returns {{ id: string, name: string, url: string, where: string, visibility: "private"|"public"|"local", addedAt: string, checkedAt: string|null, account: string|null }[]}
- *   `account`: el usuario con el que entra, si la persona cargó una cuenta en opensoma (null: la cuenta de git de la PC)
+ *   `account`: el usuario con el que entra, si la persona cargó una cuenta o inició sesión en opensoma (null: la
+ *   cuenta de git de la PC) · `signIn`: con qué inició sesión («github», «gitlab»; null: usuario y clave) ·
+ *   `signInAgain`: la sesión venció o la revocaron
  */
 export function listRepos() {
-  const users = accountUsers();
-  return readRegistry().map((r) => ({ id: r.id, name: r.name ?? r.where ?? r.id, url: r.url, where: r.where ?? whereOf(r.url), visibility: r.visibility ?? "private", addedAt: r.addedAt ?? null, checkedAt: r.checkedAt ?? null, account: users[r.id] ?? null }));
+  const accounts = accountsInfo();
+  return readRegistry().map((r) => ({ id: r.id, name: r.name ?? r.where ?? r.id, url: r.url, where: r.where ?? whereOf(r.url), visibility: r.visibility ?? "private", addedAt: r.addedAt ?? null, checkedAt: r.checkedAt ?? null, account: accounts[r.id]?.user ?? null, signIn: accounts[r.id]?.provider ?? null, signInAgain: Boolean(accounts[r.id]?.invalid) }));
 }
 
 function repoOf(id) {

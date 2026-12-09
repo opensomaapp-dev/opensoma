@@ -85,6 +85,12 @@ la clave cifrada con el almacén del sistema. A git le llegan solo por el entorn
 nada más, sin tocar la configuración de git de la PC; de la pantalla al motor viajan por la entrada del proceso
 aparte, nunca por la línea de comandos. El detalle está en [22](22-repositorios-de-opensoma.md).
 
+Lo mismo vale para una **sesión iniciada con el navegador** en GitHub o GitLab (`src/repos/sign-in.mjs`): el acceso
+y lo que sirve para renovarlo se guardan cifrados en ese archivo, vencen en horas y se renuevan solos. opensoma no
+tiene clave secreta de aplicación ni servidor en el medio: el identificador de la aplicación es público, y el código
+con el que espera la confirmación también se guarda cifrado mientras dura. Solo se abre en el navegador una página
+del mismo servidor que el repositorio.
+
 ## Ejecución sin inyección ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
 
 - POSIX: `spawn` directo, sin shell.

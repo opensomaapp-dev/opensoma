@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { tr } from "@/i18n/text";
 import { listText } from "./format";
 import { VISIBILITY } from "./Header";
+import { SignIn } from "./SignIn";
 import { Alert, Faint, Pill, useAsk, type AlertKind } from "./ui";
 import { reason, studio, type ProbeStep, type Repo } from "./studio";
 
@@ -205,7 +206,11 @@ function Body({ onClose, repos, onRepos }: Props) {
                   </Button>
                 </div>
                 <Faint className="break-all">{r.where}</Faint>
-                <Faint>{r.account ? tr("Entra como {user} (cuenta cargada en opensoma)", { user: r.account }) : r.visibility === "local" ? null : tr("Entra con la cuenta de git de esta PC")}</Faint>
+                {r.signInAgain ? (
+                  <p className="text-meta text-warn">{tr("La sesión de {user} venció o fue revocada. Escribí abajo la dirección de este repositorio e iniciá sesión de nuevo.", { user: r.account ?? "" })}</p>
+                ) : (
+                  <Faint>{r.account ? (r.signIn ? tr("Entra como {user} (sesión iniciada en opensoma)", { user: r.account }) : tr("Entra como {user} (cuenta cargada en opensoma)", { user: r.account })) : r.visibility === "local" ? null : tr("Entra con la cuenta de git de esta PC")}</Faint>
+                )}
                 <RepoProjects repo={r} />
               </li>
             ))
@@ -229,11 +234,13 @@ function Body({ onClose, repos, onRepos }: Props) {
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={tr("Nombre (por ejemplo, el del área)")} aria-label={tr("Nombre")} onKeyDown={(e) => e.key === "Enter" && connect()} />
         <Faint>{tr("Antes de conectarlo opensoma lo prueba y borra lo que usó para probar.")}</Faint>
         <h4 className="mt-1 text-ui font-semibold text-ink">{tr("Cuenta para entrar (opcional)")}</h4>
+        <SignIn url={url.trim()} disabled={busy} onRepos={onRepos} />
+        <Faint>{tr("O con un usuario y una clave de acceso:")}</Faint>
         <div className="grid gap-2 sm:grid-cols-2">
           <Input value={user} onChange={(e) => setUser(e.target.value)} maxLength={200} spellCheck={false} autoComplete="off" placeholder={tr("Usuario")} aria-label={tr("Usuario")} onKeyDown={(e) => e.key === "Enter" && connect()} />
           <Input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" maxLength={4000} spellCheck={false} autoComplete="new-password" placeholder={tr("Clave de acceso (token)")} aria-label={tr("Clave de acceso (token)")} onKeyDown={(e) => e.key === "Enter" && connect()} />
         </div>
-        <Faint>{tr("Si esta PC ya entra a ese servidor con git, dejalo vacío. Si no, poné tu usuario y una clave de acceso que hayas creado en el servidor, con permiso para leer y escribir en ese repositorio. Se guarda cifrada en esta PC y se usa solo para ese repositorio. Sirve para direcciones https.")}</Faint>
+        <Faint>{tr("Si esta PC ya entra a ese servidor con git, no hace falta ninguna de las dos cosas. La clave de acceso se crea en el servidor, con permiso para leer y escribir en ese repositorio. Todo se guarda cifrado en esta PC y se usa solo para ese repositorio. Sirve para direcciones https.")}</Faint>
       </div>
 
       {result ? (

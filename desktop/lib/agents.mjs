@@ -55,6 +55,24 @@ if (cmd === "estado") {
   else if (accion === "conectar") out = { ...repos.addRepo({ url: datos.url, name: datos.nombre ?? null, user: datos.usuario ?? null, secret: datos.clave ?? null }), repos: repos.listRepos() };
   else if (accion === "quitar") out = { repos: repos.removeRepo(String(datos.id)) };
   else if (accion === "proyectos") out = { proyectos: repos.repoProjects(String(datos.id)) };
+  else if (accion.startsWith("sesion-") || accion === "app") {
+    // Iniciar sesión con el navegador (GitHub o GitLab) para entrar a un repositorio
+    const signIn = await engine("repos/sign-in.mjs");
+    if (accion === "app") signIn.saveApp(datos.url, datos.tipo, datos.cliente);
+    if (accion === "sesion-estado" || accion === "app") out = signIn.signInStatus(datos.url);
+    else if (accion === "sesion-iniciar") {
+      try {
+        out = await signIn.startSignIn(datos.url);
+      } catch (err) {
+        // Falta registrar opensoma en ese servidor: no es una falla, la pantalla pide el identificador
+        if (!(err instanceof signIn.NeedsAppError)) throw err;
+        out = { needsApp: true, ...signIn.signInStatus(datos.url) };
+      }
+    } else if (accion === "sesion-esperar") out = { ...(await signIn.waitSignIn(datos.url)), estado: signIn.signInStatus(datos.url), repos: repos.listRepos() };
+    else if (accion === "sesion-cancelar") out = { ok: signIn.cancelSignIn() };
+    else if (accion === "sesion-cerrar") out = { ok: signIn.signOut(datos.url), estado: signIn.signInStatus(datos.url), repos: repos.listRepos() };
+    else throw new Error(`Consulta desconocida: repositorios ${accion}`);
+  }
   else throw new Error(`Consulta desconocida: repositorios ${accion}`);
 } else {
   throw new Error(`Consulta desconocida: ${cmd}`);

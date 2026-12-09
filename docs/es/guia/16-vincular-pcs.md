@@ -149,6 +149,10 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
    y, si querés, ponele un nombre. Si la PC ya entra a ese servidor con git, no hace falta nada más. Si no, en
    **Cuenta para entrar** poné tu usuario y una **clave de acceso** (token) creada en el servidor, con permiso para
    leer y escribir en ese repositorio: opensoma la guarda cifrada en esa PC y la usa solo para ese repositorio.
+   Si el repositorio está en **GitHub** o en **GitLab**, en vez de la clave podés tocar **Iniciar sesión con…**: se
+   abre el navegador, escribís el código que te muestra opensoma y aceptás con tu cuenta. La sesión se renueva sola.
+   La primera vez en un servidor propio de la empresa, opensoma pide el identificador con el que el administrador lo
+   registró ahí (no es una clave).
 3. Tocá **Probar y conectar**. opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se
    pueden pisar, y borra lo que usó para probar. Si es público, no lo conecta.
 4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, elegí el repositorio. En la primera

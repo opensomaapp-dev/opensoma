@@ -157,7 +157,10 @@ repository, or when the project's work is not in git (a folder of documents, for
    you like, give it a name. If the PC already signs in to that server with git, nothing else is needed. Otherwise,
    under **Cuenta para entrar** (Account to sign in) enter your user and an **access token** created on the server,
    with permission to read and write in that repository: opensoma stores it encrypted on that PC and uses it only for
-   that repository.
+   that repository. If the repository is on **GitHub** or **GitLab**, instead of the token you can click **Sign in
+   with…**: the browser opens, you type the code opensoma shows and accept with your account. The session renews
+   itself. The first time on a company's own server, opensoma asks for the identifier the administrator registered
+   it with there (it is not a secret).
 3. Click **Test and connect**. opensoma checks that it can reach it, that it is private, that it can write and that
    two PCs cannot overwrite each other, and deletes what it used for the test. If it is public, it is not connected.
 4. Open the project, go to **Settings** and, under **opensoma repository**, pick the repository. On the first PC

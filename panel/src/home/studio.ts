@@ -145,8 +145,23 @@ export type Repo = {
   name: string;
   where: string;
   visibility: Visibility;
-  /** El usuario con el que entra, si se cargó una cuenta en opensoma (si no, la cuenta de git de la PC) */
+  /** El usuario con el que entra, si se cargó una cuenta o se inició sesión en opensoma (si no, la cuenta de git de la PC) */
   account?: string | null;
+  /** Con qué se inició sesión («github», «gitlab»); null: usuario y clave de acceso */
+  signIn?: string | null;
+  /** La sesión venció o fue revocada: hay que iniciarla de nuevo */
+  signInAgain?: boolean;
+};
+/** Cómo se puede entrar a una dirección con el navegador, y cómo se está entrando. */
+export type SignInState = {
+  https: boolean;
+  host: string | null;
+  provider: string | null;
+  providerName: string | null;
+  /** Falta registrar opensoma en ese servidor (o cargar su identificador) */
+  needsApp: boolean;
+  ownApp: boolean;
+  account: { user: string; provider: string | null; expiresAt: string | null; invalid: boolean } | null;
 };
 export type ProbeStep = { id: string; ok: boolean; detail?: string };
 export type ConnectResult = {
@@ -193,6 +208,14 @@ export type Studio = {
     conectar: (url: string, nombre: string | null, cuenta?: { usuario: string; clave: string }) => Promise<ConnectResult>;
     quitar: (id: string) => Promise<{ repos: Repo[] }>;
     proyectos: (id: string) => Promise<{ proyectos: { name: string }[] }>;
+    sesion?: {
+      estado: (url: string) => Promise<SignInState>;
+      iniciar: (url: string) => Promise<{ needsApp?: boolean; userCode?: string; verificationUri?: string; providerName?: string }>;
+      esperar: (url: string) => Promise<{ ok: boolean; user?: string; reason?: string; estado?: SignInState; repos?: Repo[] }>;
+      cancelar: (url: string) => Promise<unknown>;
+      cerrar: (url: string) => Promise<{ estado: SignInState; repos: Repo[] }>;
+      app: (url: string, tipo: string, cliente: string) => Promise<SignInState>;
+    };
   };
   movil?: {
     estado: () => Promise<PhoneState>;

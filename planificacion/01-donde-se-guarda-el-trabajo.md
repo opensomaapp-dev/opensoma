@@ -59,6 +59,7 @@ repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya 
 | C8 | Avisar a la PC que todavía no conectó el repositorio (era F2) | Hecho | Sin probar |
 | C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma (era F3) | Hecho | Sin probar |
 | C10 | Entrar con usuario y clave de acceso cargados en la app (primera parte de F1) | Hecho | Sin probar |
+| C11 | Iniciar sesión con el navegador en GitHub y en GitLab (segunda parte de F1) | Hecho | Sin probar: falta registrar opensoma (pregunta D) |
 | — | Entrar desde la app (usuario, token, llave) | **Pendiente** | — |
 | — | Lo demás de las etapas 1 a 6 | **Pendiente** | — |
 
@@ -375,13 +376,53 @@ conectado (hoy: quitarlo y conectarlo de nuevo, o conectar otra vez la misma dir
 
 ---
 
+### C11 — Iniciar sesión con el navegador en GitHub y en GitLab
+
+**Qué hace.** En el diálogo del repositorio, al escribir una dirección `https://` aparece **Iniciar sesión con
+GitHub** (o GitLab). opensoma abre la página del servidor y muestra un código; lo escribís ahí, aceptás con tu cuenta
+y la PC queda con la sesión iniciada. Es igual en Windows, macOS y Linux.
+
+- **El acceso vence solo** (8 horas en GitHub, 2 en GitLab) y opensoma lo renueva sin que hagas nada.
+- **Si te sacan el acceso** en el servidor, la PC se entera al renovar: avisa que hay que iniciar sesión de nuevo y
+  lo que hagas mientras tanto queda guardado en ella.
+- **Cerrar sesión** borra el acceso de esa PC.
+- **Un servidor propio** (GitHub Enterprise, GitLab de la empresa): la primera vez opensoma pide el tipo de servidor
+  y el identificador con el que el administrador lo registró. Ese identificador no es una clave.
+- **No hay nada de opensoma en el medio**: la PC habla directo con el servidor, y opensoma no tiene clave secreta.
+- En GitHub el acceso llega **solo a los repositorios donde el administrador instaló opensoma**. En GitLab llega a
+  todos los proyectos de la persona: GitLab no deja acotarlo. Para acotarlo en GitLab sigue estando C10 con una
+  clave de acceso del proyecto.
+
+**Qué falta para probarlo de verdad.** Registrar opensoma en GitHub y en GitLab (pregunta D). Mientras tanto se
+puede probar cargando un identificador propio: es el mismo camino que usa un servidor de empresa. Lo probé contra un
+servidor simulado (7 pruebas), no contra GitHub ni GitLab reales.
+
+**Tus pruebas**
+
+| # | Qué hacer | Qué tiene que pasar | ¿Anduvo? | Nota |
+|---|---|---|---|---|
+| C11.1 | Escribir una dirección `https://github.com/…` y tocar **Iniciar sesión con…** sin haber cargado el identificador | Pide el tipo de servidor y el identificador | | |
+| C11.2 | Cargar el identificador de la GitHub App y tocar **Iniciar sesión con GitHub** | Se abre el navegador y opensoma muestra el código | | |
+| C11.3 | Escribir el código y aceptar | «Sesión iniciada como …»; **Probar y conectar** da los cinco pasos bien | | |
+| C11.4 | En el navegador, cancelar en vez de aceptar | «No se inició sesión» | | |
+| C11.5 | Tocar **Cancelar** en opensoma mientras espera | Deja de esperar, sin sesión | | |
+| C11.6 | Lo mismo que C11.2 y C11.3 con un repositorio de GitLab | Igual, con GitLab | | |
+| C11.7 | Dejar opensoma abierto más de 8 horas (GitHub) o 2 (GitLab) y crear un ítem | Se sube sin pedir nada | | |
+| C11.8 | Revocar opensoma en tu cuenta del servidor y, cuando venza el acceso, crear un ítem | El backlog avisa que hay que iniciar sesión de nuevo; el ítem queda en la PC y se sube al volver a entrar | | |
+| C11.9 | **Cerrar sesión** | La lista vuelve a decir «Entra con la cuenta de git de esta PC» | | |
+| C11.10 | Con un repositorio de GitHub donde la aplicación **no** está instalada | La prueba de conexión falla: no llega o no puede escribir | | |
+
+> NOTA:
+
+---
+
 ### Lo que falta desarrollar
 
 En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 
 | # | Qué | Punto del plan | Por qué todavía no |
 |---|-----|----------------|--------------------|
-| F1 | **Entrar desde la app**, lo que falta: iniciar sesión con el navegador (GitHub, GitLab y demás), llave SSH generada por opensoma, cambiar la cuenta de un repositorio ya conectado, y las cuentas del lugar del trabajo | 5.3 | Usuario y clave de acceso ya está: es **C10**. Lo del navegador espera tu respuesta ❓ (pregunta D) |
+| F1 | **Entrar desde la app**, lo que falta: iniciar sesión con el navegador en Azure DevOps y Bitbucket, llave SSH generada por opensoma, y las cuentas del lugar del trabajo | 5.3 | Usuario y clave ya está (**C10**) y el navegador con GitHub y GitLab también (**C11**) |
 | F2 | ~~Avisar a la PC que no conectó el repositorio~~ | 5.5 | **Hecho: es C8** |
 | F3 | ~~Las sesiones publicadas~~ | 2 | **Hecho: es C9** |
 | F4 | **Sumar una oficina en un paso**: que el equipo viaje por el repositorio de opensoma | 5.6 | Antes tengo que comprobar cómo llegan hoy los equipos a una segunda PC |
@@ -484,11 +525,14 @@ Y lo que va con eso, en el mismo desarrollo y no después:
 - **A. ~~¿Hago ahora «entrar desde la app» (F1)?~~ Contestada: sí. La primera parte es C10.** ~~Pregunta original:~~ Recomiendo que sí: sin eso una PC que nunca
   usó git no puede conectar un repositorio privado.
   > NOTA:
-- **D. Registrar opensoma en GitHub como «GitHub App»** (no como «OAuth App»: ver la tabla de arriba). Es el
-  trámite que te toca a vos para arrancar el paso 1: nombre «opensoma», permiso **Contents: lectura y escritura** y
-  **Metadata: lectura**, marcar **Enable Device Flow** y que los accesos de usuario **venzan**. Me pasás el
-  **Client ID** (es público). El *client secret* y la clave privada no hacen falta: no los generes para esto ni me
-  los pases.
+- **D. Registrar opensoma en GitHub y en GitLab.** El código ya está (C11); falta este trámite, que te toca a vos:
+  - **GitHub**, como «GitHub App» (no «OAuth App»): nombre «opensoma», permiso **Contents: lectura y escritura** y
+    **Metadata: lectura**, marcar **Enable Device Flow** y que los accesos de usuario **venzan**.
+  - **GitLab**, como aplicación de usuario o de grupo: **sin** marcar «Confidential», con los permisos `read_user`
+    y `write_repository`. Pide una dirección de retorno aunque no se use: sirve cualquiera https tuya.
+  - Me pasás los dos **identificadores** (Client ID / Application ID): son públicos y van en `BUILT_IN` de
+    `engine/src/repos/sign-in.mjs`. El *client secret* y la clave privada no hacen falta: no me los pases.
+  - Mientras tanto podés probar cargando el identificador en la pantalla (C11.1).
   > NOTA:
 - **E. ¿Todos los que escriben en el repositorio pueden todo en el backlog (S8)?** Es así hoy. Si una empresa
   necesita que cerrar el sprint o cambiar el tope de gasto lo haga solo cierto rol, hay que diseñarlo.

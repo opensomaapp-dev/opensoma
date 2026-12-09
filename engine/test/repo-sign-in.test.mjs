@@ -1,0 +1,250 @@
+// Iniciar sesión con el navegador para entrar a un repositorio de opensoma (`repos/sign-in.mjs`), contra un servidor
+// de mentira que contesta como GitHub y como GitLab: pedir el código, esperar la confirmación, guardar la sesión,
+// renovarla y darla por vencida cuando el servidor ya no la renueva.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { accountsInfo, gitAuthEnv, readAccount, saveAccount } from "../src/repos/credentials.mjs";
+import { NeedsAppError, appFor, cancelSignIn, hasPendingSignIn, refreshAccount, saveApp, signInStatus, signOut, startSignIn, waitSignIn } from "../src/repos/sign-in.mjs";
+import { repoIdOf } from "../src/repos/opensoma-repos.mjs";
+
+const HOME = process.env.OPENSOMA_HOME || join(tmpdir(), `opensoma-test-${process.pid}`);
+const clean = () => rmSync(HOME, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+const noWait = async () => {};
+
+/**
+ * Un servidor que contesta como GitHub (`/login/…`, `/api/v3/user`) y como GitLab (`/oauth/…`, `/api/v4/user`).
+ * `answers`: lo que va contestando a cada pregunta por el acceso, en orden.
+ */
+async function fakeServer(answers) {
+  const seen = [];
+  let n = 0;
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      const params = Object.fromEntries(new URLSearchParams(body));
+      seen.push({ path: req.url, params, auth: req.headers.authorization ?? null });
+      const json = (data, status = 200) => (res.writeHead(status, { "Content-Type": "application/json" }), res.end(JSON.stringify(data)));
+      const origin = `http://${req.headers.host}`;
+      if (req.url === "/login/device/code") return json({ device_code: "dispositivo-github", user_code: "WDJB-MJHT", verification_uri: `${origin}/login/device`, expires_in: 900, interval: 5 });
+      if (req.url === "/oauth/authorize_device") return json({ device_code: "dispositivo-gitlab", user_code: "0A44L90H", verification_uri: `${origin}/oauth/device`, verification_uri_complete: `${origin}/oauth/device?user_code=0A44L90H`, expires_in: 300, interval: 5 });
+      if (req.url === "/login/oauth/access_token" || req.url === "/oauth/token") return json(answers[Math.min(n++, answers.length - 1)]);
+      if (req.url === "/api/v3/user") return json({ login: "ana-github" });
+      if (req.url === "/api/v4/user") return json({ username: "ana-gitlab" });
+      json({ error: "no existe" }, 404);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { base, url: `${base}/empresa/opensoma.git`, seen, close: () => new Promise((r) => server.close(r)) };
+}
+
+test("sin la aplicación registrada en ese servidor no se puede empezar: se pide su identificador", async () => {
+  try {
+    assert.equal(appFor("https://git.empresa.test/equipo/opensoma.git"), null);
+    await assert.rejects(startSignIn("https://git.empresa.test/equipo/opensoma.git"), NeedsAppError);
+    assert.equal(signInStatus("https://git.empresa.test/equipo/opensoma.git").needsApp, true);
+    assert.equal(signInStatus("git@git.empresa.test:equipo/opensoma.git").https, false);
+    await assert.rejects(startSignIn("git@git.empresa.test:equipo/opensoma.git"), /solo a direcciones https/);
+    assert.throws(() => saveApp("https://git.empresa.test/x.git", "bitbucket", "Iv23liABCDEFGH"), /GitHub o GitLab/);
+    assert.throws(() => saveApp("https://git.empresa.test/x.git", "github", "con espacios"), /no parece válido/);
+    // Cargado el registro propio, ya se puede
+    saveApp("https://git.empresa.test/equipo/opensoma.git", "gitlab", "0123456789abcdef0123");
+    assert.deepEqual([signInStatus("https://git.empresa.test/otro/repo.git").needsApp, signInStatus("https://git.empresa.test/otro/repo.git").providerName], [false, "GitLab"]);
+  } finally {
+    clean();
+  }
+});
+
+test("GitHub: pide el código, espera a que la persona confirme y guarda la sesión cifrada, lista para git", async () => {
+  const s = await fakeServer([
+    { error: "authorization_pending" },
+    { error: "slow_down", interval: 10 },
+    { access_token: "ghu_acceso-uno", expires_in: 28800, refresh_token: "ghr_renovar-uno", refresh_token_expires_in: 15897600, token_type: "bearer", scope: "" },
+  ]);
+  try {
+    saveApp(s.url, "github", "Iv23liClienteDePrueba");
+    const started = await startSignIn(s.url);
+    assert.deepEqual([started.providerName, started.userCode, started.verificationUri], ["GitHub", "WDJB-MJHT", `${s.base}/login/device`]);
+    assert.equal(s.seen[0].params.client_id, "Iv23liClienteDePrueba");
+    assert.ok(!readFileSync(join(HOME, "repositorios-sesion.json"), "utf8").includes("dispositivo-github"), "el código de espera no queda a la vista");
+
+    const waits = [];
+    const done = await waitSignIn(s.url, { sleep: async (ms) => void waits.push(ms) });
+    assert.deepEqual(done, { ok: true, user: "ana-github" });
+    assert.deepEqual(waits, [5000, 5000, 10000], "respeta el ritmo que pide el servidor");
+    const poll = s.seen.find((r) => r.path === "/login/oauth/access_token");
+    assert.deepEqual(poll.params, { client_id: "Iv23liClienteDePrueba", device_code: "dispositivo-github", grant_type: "urn:ietf:params:oauth:grant-type:device_code" });
+    assert.equal(s.seen.find((r) => r.path === "/api/v3/user").auth, "Bearer ghu_acceso-uno");
+    assert.equal(hasPendingSignIn(), false);
+
+    // Quedó como la cuenta de ese repositorio: nada a la vista, y a git le llega con el usuario que pide GitHub
+    const id = repoIdOf(s.url);
+    const file = readFileSync(join(HOME, "repositorios-claves.json"), "utf8");
+    assert.ok(!file.includes("ghu_") && !file.includes("ghr_"));
+    assert.deepEqual([accountsInfo()[id].user, accountsInfo()[id].provider, accountsInfo()[id].invalid], ["ana-github", "github", false]);
+    const env = gitAuthEnv({});
+    assert.deepEqual([env.OPENSOMA_GIT_U0, env.OPENSOMA_GIT_P0], ["x-access-token", "ghu_acceso-uno"]);
+    assert.equal(signInStatus(s.url).account.user, "ana-github");
+
+    // Cerrar sesión borra el acceso de esta PC
+    assert.equal(signOut(s.url), true);
+    assert.deepEqual(gitAuthEnv({}), {});
+  } finally {
+    await s.close();
+    clean();
+  }
+});
+
+test("GitLab: lo mismo con sus direcciones, sus permisos y su usuario para git", async () => {
+  const s = await fakeServer([{ access_token: "acceso-gitlab", token_type: "Bearer", expires_in: 7200, refresh_token: "renovar-gitlab", scope: "read_user write_repository", created_at: 1 }]);
+  try {
+    saveApp(s.url, "gitlab", "0123456789abcdef0123456789abcdef");
+    const started = await startSignIn(s.url);
+    assert.deepEqual([started.providerName, started.verificationUri], ["GitLab", `${s.base}/oauth/device?user_code=0A44L90H`]);
+    assert.equal(s.seen[0].params.scope, "read_user write_repository");
+    assert.deepEqual(await waitSignIn(s.url, { sleep: noWait }), { ok: true, user: "ana-gitlab" });
+    const env = gitAuthEnv({});
+    assert.deepEqual([env.OPENSOMA_GIT_U0, env.OPENSOMA_GIT_P0], ["oauth2", "acceso-gitlab"]);
+  } finally {
+    await s.close();
+    clean();
+  }
+});
+
+test("si la persona lo rechaza, se vence el código o cancela, no queda ninguna sesión", async () => {
+  for (const [answer, reason] of [[{ error: "access_denied" }, "rechazado"], [{ error: "expired_token" }, "vencio"]]) {
+    const s = await fakeServer([answer]);
+    try {
+      saveApp(s.url, "github", "Iv23liClienteDePrueba");
+      await startSignIn(s.url);
+      assert.deepEqual(await waitSignIn(s.url, { sleep: noWait }), { ok: false, reason });
+      assert.deepEqual(accountsInfo(), {});
+      assert.equal(hasPendingSignIn(), false);
+    } finally {
+      await s.close();
+      clean();
+    }
+  }
+  const s = await fakeServer([{ error: "authorization_pending" }]);
+  try {
+    saveApp(s.url, "github", "Iv23liClienteDePrueba");
+    await startSignIn(s.url);
+    // Cancela mientras se espera
+    assert.deepEqual(await waitSignIn(s.url, { sleep: async () => void cancelSignIn() }), { ok: false, reason: "cancelado" });
+    // Y un problema de la aplicación se explica
+    await startSignIn(s.url);
+  } finally {
+    await s.close();
+    clean();
+  }
+  const bad = await fakeServer([{ error: "device_flow_disabled" }]);
+  try {
+    saveApp(bad.url, "github", "Iv23liClienteDePrueba");
+    await startSignIn(bad.url);
+    await assert.rejects(waitSignIn(bad.url, { sleep: noWait }), /Enable Device Flow/);
+  } finally {
+    await bad.close();
+    clean();
+  }
+});
+
+test("la sesión se renueva cuando está por vencer (también lo que sirve para renovar), y si el servidor ya no la renueva queda vencida", async () => {
+  const s = await fakeServer([
+    { access_token: "ghu_acceso-uno", expires_in: 28800, refresh_token: "ghr_renovar-uno" },
+    { access_token: "ghu_acceso-dos", expires_in: 28800, refresh_token: "ghr_renovar-dos" },
+    { error: "bad_refresh_token", error_description: "The refresh token passed is incorrect or expired." },
+  ]);
+  try {
+    saveApp(s.url, "github", "Iv23liClienteDePrueba");
+    await startSignIn(s.url);
+    await waitSignIn(s.url, { sleep: noWait });
+    const id = repoIdOf(s.url);
+    const hours = (h) => Date.now() + h * 3600_000;
+
+    assert.equal(await refreshAccount(id), "vigente", "con horas por delante no se toca");
+    assert.equal(await refreshAccount(id, { now: hours(7.99) }), "renovada");
+    const sent = s.seen.at(-1).params;
+    assert.deepEqual(sent, { client_id: "Iv23liClienteDePrueba", grant_type: "refresh_token", refresh_token: "ghr_renovar-uno" });
+    assert.deepEqual([readAccount(id).secret, readAccount(id).refresh, readAccount(id).user], ["ghu_acceso-dos", "ghr_renovar-dos", "ana-github"]);
+
+    // La revocaron (o pasaron los meses): el servidor dice que no
+    assert.equal(await refreshAccount(id, { now: hours(16) }), "vencida");
+    assert.equal(s.seen.at(-1).params.refresh_token, "ghr_renovar-dos");
+    assert.equal(accountsInfo()[id].invalid, true);
+    assert.deepEqual(gitAuthEnv({}), {}, "un acceso vencido no se le pasa a git");
+    assert.equal(signInStatus(s.url).account.invalid, true);
+    assert.equal(await refreshAccount(id, { now: hours(17) }), "vencida", "no vuelve a preguntar");
+
+    // Al iniciar sesión de nuevo vuelve a valer
+    await s.close();
+    const again = await fakeServer([{ access_token: "ghu_acceso-tres", expires_in: 28800, refresh_token: "ghr_renovar-tres" }]);
+    try {
+      saveApp(again.url, "github", "Iv23liClienteDePrueba");
+      await startSignIn(again.url);
+      await waitSignIn(again.url, { sleep: noWait });
+      assert.equal(accountsInfo()[repoIdOf(again.url)].invalid, false);
+    } finally {
+      await again.close();
+    }
+  } finally {
+    await s.close().catch(() => {});
+    clean();
+  }
+});
+
+test("sin red al renovar, la sesión no se da por perdida", async () => {
+  const s = await fakeServer([{ access_token: "ghu_acceso-uno", expires_in: 28800, refresh_token: "ghr_renovar-uno" }]);
+  let id;
+  try {
+    saveApp(s.url, "github", "Iv23liClienteDePrueba");
+    await startSignIn(s.url);
+    await waitSignIn(s.url, { sleep: noWait });
+    id = repoIdOf(s.url);
+  } finally {
+    await s.close();
+  }
+  try {
+    // El servidor ya no está
+    assert.equal(await refreshAccount(id, { now: Date.now() + 8 * 3600_000 }), "sin-red");
+    assert.equal(accountsInfo()[id].invalid, false);
+    assert.equal(existsSync(join(HOME, "repositorios-claves.lock")), false, "el candado no queda puesto");
+  } finally {
+    clean();
+  }
+});
+
+test("al usarla git, una sesión por vencer se renueva sola antes de dársela", async () => {
+  // El servidor va en otro proceso: armar el entorno de git no espera a nadie de este
+  const code = `
+    const { createServer } = require("node:http");
+    const server = createServer((req, res) => {
+      req.resume().on("end", () => (res.writeHead(200, { "Content-Type": "application/json" }), res.end(JSON.stringify({ access_token: "ghu_acceso-nuevo", expires_in: 28800, refresh_token: "ghr_renovar-nuevo" }))));
+    });
+    server.listen(0, "127.0.0.1", () => console.log(server.address().port));
+  `;
+  const server = spawn(process.execPath, ["-e", code], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
+  const before = process.env.OPENSOMA_HOME;
+  // El proceso que renueva tiene que mirar la misma carpeta de pruebas que este
+  process.env.OPENSOMA_HOME = HOME;
+  try {
+    const port = await new Promise((done) => server.stdout.once("data", (d) => done(String(d).trim())));
+    const url = `http://127.0.0.1:${port}/empresa/opensoma.git`;
+    const id = repoIdOf(url);
+    const oauth = { provider: "github", base: `http://127.0.0.1:${port}`, clientId: "Iv23liClienteDePrueba", gitUser: "x-access-token" };
+    // Le quedan dos minutos
+    saveAccount(id, url, "ana-github", "ghu_acceso-viejo", { refresh: "ghr_renovar-viejo", expiresAt: new Date(Date.now() + 120_000).toISOString(), oauth });
+    assert.equal(gitAuthEnv({}).OPENSOMA_GIT_P0, "ghu_acceso-nuevo");
+    assert.deepEqual([readAccount(id).refresh, readAccount(id).user], ["ghr_renovar-nuevo", "ana-github"]);
+  } finally {
+    server.kill();
+    if (before === undefined) delete process.env.OPENSOMA_HOME;
+    else process.env.OPENSOMA_HOME = before;
+    clean();
+  }
+});

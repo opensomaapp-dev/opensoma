@@ -88,6 +88,12 @@ encrypted with the system keystore. They reach git only through its process envi
 nothing else, without touching the PC's git configuration; from the screen to the engine they travel through the
 separate process's input, never the command line. The detail is in [22](22-opensoma-repositories.md).
 
+The same holds for a **session started with the browser** on GitHub or GitLab (`src/repos/sign-in.mjs`): the token
+and what renews it are stored encrypted in that file, expire in hours and renew themselves. opensoma has no
+application secret and no server in between: the application identifier is public, and the code it waits for the
+confirmation with is also stored encrypted while it lasts. Only a page on the same server as the repository is opened
+in the browser.
+
 ## Execution without injection ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
 
 - POSIX: direct `spawn`, without a shell.

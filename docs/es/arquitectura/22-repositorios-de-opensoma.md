@@ -64,6 +64,35 @@ clave de acceso** del servidor (`repos/credentials.mjs`):
   argumentos, y no vuelve a la pantalla.
 - Vale para direcciones `https://`. Por ssh se entra con la llave de la PC.
 
+### Iniciar sesión con el navegador (GitHub y GitLab)
+
+La otra forma de entrar, igual en Windows, macOS y Linux (`repos/sign-in.mjs`). Es el «flujo de dispositivo» de OAuth
+(RFC 8628): opensoma le pide un código al servidor, abre su página, la persona escribe ahí el código y acepta con su
+cuenta, y el servidor le da un acceso a **esa PC**. No hay ningún servidor de opensoma en el medio ni clave secreta de
+la aplicación: solo su identificador, que es público.
+
+| | GitHub | GitLab |
+|---|---|---|
+| Cómo se registra opensoma | Como **GitHub App**, con «Enable Device Flow», permiso de **Contents** (leer y escribir) y **Metadata** (leer), y accesos de usuario que vencen | Como aplicación **no confidencial**, con los permisos `read_user` y `write_repository` (GitLab 17.9 o posterior) |
+| A qué llega el acceso | Solo a los repositorios donde el administrador **instaló** la aplicación y a los que la persona ya entra | A los proyectos a los que entra la persona (GitLab no deja acotarlo a uno) |
+| Cuánto dura | 8 horas, y se renueva solo durante 6 meses | 2 horas, y se renueva solo |
+| Usuario que recibe git | `x-access-token` | `oauth2` |
+
+- **El registro** (`appFor`): el de github.com y gitlab.com viene con opensoma (`BUILT_IN`; mientras esté vacío se
+  pide cargar uno). Para un servidor propio —GitHub Enterprise, GitLab instalado en la empresa— o si la empresa
+  prefiere el suyo, quien administra carga en la app el tipo de servidor y el identificador («Client ID»), que queda
+  en `~/.opensoma/repositorios-apps.json`. No es una clave.
+- **La página que se abre** tiene que ser del mismo servidor que el repositorio; si no, no se abre.
+- **El acceso se guarda como la cuenta del repositorio** (`saveAccount` con su sesión): cifrado, junto con lo que
+  sirve para renovarlo y cuándo vence. A git le llega igual que una clave de acceso.
+- **Se renueva solo** (`refreshAccount`): al armar el entorno de git, una sesión a la que le quedan menos de cinco
+  minutos se renueva antes, en un proceso aparte (`refresh-cli.mjs`). El proveedor cambia también lo que sirve para
+  renovar, así que hay un candado entre procesos (`~/.opensoma/repositorios-claves.lock`). Sin red no se da por perdida.
+- **Si el proveedor ya no la renueva** (la revocaron, o pasaron los meses) queda anotada como vencida: no se le pasa
+  a git, el backlog avisa que hay que iniciar sesión de nuevo y lo que se hace mientras tanto queda en la cola de la
+  PC, como sin conexión.
+- **Cerrar sesión** borra el acceso de esa PC. Sacarle el permiso a opensoma del todo se hace en la cuenta del servidor.
+
 ## Siempre privado
 
 - **Cómo se sabe:** se intenta leer **sin ninguna cuenta** (`anonymousRead`): sin la configuración de git de la
@@ -119,6 +148,8 @@ El aviso no se borra al desconectar una PC: las otras siguen en el repositorio d
 | `engine/src/board/ref-store.mjs` | Un archivo en una referencia de un remoto: bajar, cambiar y subir sin forzar |
 | `engine/src/board/shared-ref.mjs` | Decide a qué repositorio va lo compartido de cada proyecto (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | La lista de la PC, la prueba de conexión, si es privado, los proyectos, conectar una carpeta |
+| `engine/src/repos/sign-in.mjs` y `refresh-cli.mjs` | Iniciar sesión con el navegador en GitHub y GitLab: el registro de la aplicación por servidor, pedir el código, esperar la confirmación, renovar y cerrar la sesión |
+| `panel/src/home/SignIn.tsx` | La parte de la pantalla: el botón, el código a escribir y el registro propio de un servidor |
 | `engine/src/repos/credentials.mjs` | La cuenta cargada en opensoma para cada repositorio: guardarla cifrada y pasársela a git por el entorno |
 | `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) y el formato del aviso de mudanza |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (la identidad) y `workRepo` (el repositorio del trabajo) |

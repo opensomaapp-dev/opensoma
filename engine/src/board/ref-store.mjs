@@ -73,6 +73,9 @@ export function refStore(where) {
   function fetch() {
     // El aviso de mudanza se pregunta en el mismo viaje a la red
     const listed = g(cwd, ["ls-remote", remote, ref, ...(moved ? [moved.ref] : [])], { allowFail: true, timeoutMs: NETWORK_MS });
+    // Sin cuenta que valga (la sesión venció o la revocaron, o cambiaron la clave): se dice así, en un renglón, y
+    // lo que se quiso hacer queda en la cola como sin conexión: se sube cuando la persona vuelva a entrar
+    if (!listed.ok && NO_CREDENTIALS.test(listed.err)) throw new OfflineError(`No se pudo entrar a ${hostOf(remoteUrl())}: la cuenta de esta PC no vale ahí o la sesión venció. Iniciá sesión de nuevo desde el inicio de opensoma (Repositorio); lo que hagas mientras tanto queda guardado en esta PC.\n${listed.err}`);
     if (!listed.ok) throw new OfflineError(`No se pudo llegar al repositorio remoto:\n${listed.err || listed.out}`);
     const tips = new Map(listed.out.split(/\r?\n/).filter(Boolean).map((l) => l.split(/\s+/).reverse()));
     if (moved && tips.has(moved.ref)) {
