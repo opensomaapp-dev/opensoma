@@ -28,6 +28,7 @@ cómo está armado y qué falta.
 | La lista de proyectos del repositorio | rama `opensoma/proyectos`, archivo `proyectos.json` |
 | El backlog de un proyecto | rama `opensoma/<proyecto>/tablero` |
 | La memoria compartida de un proyecto | rama `opensoma/<proyecto>/memoria` |
+| El relevo de cada sesión publicada (su informe y su resumen; la rama con el trabajo va al repositorio del trabajo) | rama `opensoma/<proyecto>/sesiones/<id>` |
 
 Son **ramas comunes**, no referencias propias: andan en cualquier servidor de git. En un repositorio caben muchos
 proyectos; cada uno tiene su identidad (16 caracteres), la misma en todas las PCs.
@@ -76,6 +77,13 @@ Desde ese momento `board/shared-ref.mjs` manda el backlog y la memoria de ese pr
 `sharedProject` devuelve la identidad anotada ahí. Por eso un proyecto **sin remoto** (su trabajo no está en git)
 también tiene backlog compartido.
 
+### Las sesiones publicadas
+
+Publicar una sesión (`run/relay.mjs`) sube dos cosas. La **rama** es trabajo: va siempre al remoto del proyecto. El
+**relevo** (el informe y el resumen con el que otra PC la trae) es de opensoma: con el proyecto conectado va al
+repositorio de opensoma, y antes de subirlo se comprueba que siga privado. Las que se publicaron antes de conectar
+quedaron en el remoto del trabajo (`refs/opensoma/sesiones/…`): se siguen listando y se pueden traer.
+
 ### La PC que todavía no lo conectó
 
 Una PC sin conectar sigue yendo al remoto del trabajo. Antes de leer o de subir, `ref-store.mjs` pregunta en el mismo
@@ -107,8 +115,6 @@ Pruebas: `engine/test/opensoma-repos.test.mjs`.
 
 - **Entrar desde la app.** Hoy se usa la cuenta de git que ya tiene la PC. Falta el inicio de sesión desde opensoma
   y las claves guardadas cifradas.
-- **Las sesiones publicadas** (`relay.mjs`) siguen dejando su resumen en el repositorio del trabajo
-  (`refs/opensoma/sesiones/…`).
 - **Un proyecto cuyo repositorio es público y no conectó uno de opensoma** sigue compartiendo por ahí. Falta
   decidir si se le pide uno privado.
 - **Todas las PCs de un proyecto tienen que conectarlo.** Una que no lo hizo sigue escribiendo en el backlog viejo,

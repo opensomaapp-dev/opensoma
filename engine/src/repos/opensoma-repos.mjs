@@ -118,6 +118,11 @@ function repoOf(id) {
   return repo;
 }
 
+/** La dirección de un repositorio de opensoma de esta PC (tira si no está conectado). */
+export function repoUrl(id) {
+  return repoOf(id).url;
+}
+
 /**
  * La copia local del repositorio (sin archivos de trabajo), donde se arman los commits. La crea si no está.
  * @returns {string}  la carpeta

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { OfflineError, createSharedTask, sharedBoard } from "../src/board/shared.mjs";
 import { sharedProject, workRepo } from "../src/lib/shared-project.mjs";
 import { syncMemory } from "../src/memory/shared.mjs";
+import { bringRun, listPublished, publishRun } from "../src/run/relay.mjs";
 import { projectLink } from "../src/repos/link.mjs";
 import { addRepo, assertPrivate, linkProject, listRepos, probeRepo, projectRepoStatus, removeRepo, repoProjects, unlinkProject, visibility, PRIVACY_CHECK_MS } from "../src/repos/opensoma-repos.mjs";
 
@@ -218,6 +219,50 @@ test("un proyecto que nunca compartió por su remoto no deja ningún aviso ahí"
     linkProject(a, repo.id, { name: "App" });
     createSharedTask(a, { title: "Uno", by: A });
     assert.deepEqual(refs(work).filter((r) => r.includes("opensoma")), []);
+  } finally {
+    clean(base);
+  }
+});
+
+test("publicar una sesión con el proyecto conectado: la rama va al trabajo y el relevo al repositorio de opensoma", () => {
+  const { base, work, soma, a, b } = company();
+  const run = (root, id) => {
+    git(root, "checkout", "-q", "-b", `feature/${id}`);
+    writeFileSync(join(root, `${id}.txt`), "trabajo\n");
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", `dev: ${id}`);
+    git(root, "checkout", "-q", "main");
+    const dir = join(root, ".opensoma", "runs", id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "state.json"), JSON.stringify({ id, order: "Hacer algo", projectRoot: root, versioning: "git", team: "scrum", branch: `feature/${id}`, status: "done", tasks: {}, createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-01T11:00:00.000Z" }));
+    writeFileSync(join(dir, "ENTREGA.md"), "# Entrega\n\nQuedó hecho.\n");
+  };
+  try {
+    for (const dir of [a, b]) writeFileSync(join(dir, ".git", "info", "exclude"), ".opensoma/\n");
+    // Una que se publicó antes de conectar: quedó en el remoto del trabajo
+    run(a, "20261201-vieja");
+    publishRun(a, "20261201-vieja", { by: A });
+    const { repo } = addRepo({ url: soma });
+    const first = linkProject(a, repo.id, { name: "App" });
+    linkProject(b, repo.id, { project: first.link.project });
+
+    run(a, "20261202-nueva");
+    publishRun(a, "20261202-nueva", { by: A });
+    assert.ok(refs(work).includes("refs/heads/feature/20261202-nueva"), "la rama es trabajo: va a su repositorio");
+    assert.ok(!refs(work).some((r) => r.includes("sesiones/20261202-nueva")), "el relevo no queda en el del trabajo");
+    assert.ok(refs(soma).includes(`refs/heads/opensoma/${first.link.project}/sesiones/20261202-nueva`));
+
+    // La otra oficina ve las dos (la nueva y la de antes de conectar) y las puede traer
+    assert.deepEqual(listPublished(b).map((p) => p.id).sort(), ["20261201-vieja", "20261202-nueva"]);
+    assert.equal(bringRun(b, "20261202-nueva").branch, "feature/20261202-nueva");
+    assert.match(readFileSync(join(b, ".opensoma", "runs", "20261202-nueva", "ENTREGA.md"), "utf8"), /Quedó hecho/);
+    assert.equal(bringRun(b, "20261201-vieja").already, false);
+
+    // Si el repositorio de opensoma quedó público, el relevo no se sube
+    setRegistry({ visibility: "public", checkedAt: new Date().toISOString() });
+    run(a, "20261203-publico");
+    assert.throws(() => publishRun(a, "20261203-publico", { by: A }), /quedó público/);
+    assert.ok(!refs(soma).some((r) => r.endsWith("20261203-publico")));
   } finally {
     clean(base);
   }

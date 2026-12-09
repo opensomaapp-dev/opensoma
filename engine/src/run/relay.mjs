@@ -2,12 +2,14 @@
  * **Relevo entre PCs**: que una sesión en una PC pueda partir de una que terminó en otra (etapa 2 de «un proyecto,
  * varias oficinas», docs/es/arquitectura/18-propuesta-varias-oficinas.md).
  *
- * El punto de encuentro es el repositorio remoto del proyecto:
+ * El punto de encuentro es el repositorio remoto del proyecto, y para lo que es de opensoma, su repositorio de
+ * opensoma si tiene uno:
  *
- * - **Publicar** (`publishRun`): sube la rama de la sesión y, en una referencia propia de git
- *   (`refs/opensoma/sesiones/<id>`), lo mínimo para retomarla en otro lado: su informe (`ENTREGA.md`) y un resumen
- *   (`relevo.json`). Esa referencia no es una rama: no aparece en la lista de ramas ni en la historia del proyecto
- *   (en el repositorio no queda nada de opensoma a la vista).
+ * - **Publicar** (`publishRun`): sube la rama de la sesión (es trabajo: va al remoto del proyecto) y **el relevo**, lo
+ *   mínimo para retomarla en otro lado: su informe (`ENTREGA.md`) y un resumen (`relevo.json`). El relevo es de
+ *   opensoma: si el proyecto está conectado a un repositorio de opensoma va ahí
+ *   (`opensoma/<proyecto>/sesiones/<id>`) y en el del trabajo no queda nada; si no, va al remoto del proyecto en una
+ *   referencia propia (`refs/opensoma/sesiones/<id>`), que no es una rama ni aparece en la historia.
  * - **Listar** (`listPublished`): las sesiones publicadas del proyecto.
  * - **Traer** (`bringRun`): baja la rama y deja en esta PC una sesión «traída» (su estado mínimo y su informe). Desde
  *   ahí, «partir de» esa sesión funciona como con cualquier otra de esta PC: el motor no cambia.
@@ -21,6 +23,8 @@ import { join } from "node:path";
 import { loadRun, runsDir, RUN_BRANCH_PREFIX } from "./engine.mjs";
 import { identityArgs } from "./git.mjs";
 import { sharedProject } from "../lib/shared-project.mjs";
+import { projectLink } from "../repos/link.mjs";
+import { assertPrivate, repoUrl } from "../repos/opensoma-repos.mjs";
 
 export const RELAY_REFS = "refs/opensoma/sesiones/";
 const RUN_ID = /^[\w-]{4,64}$/;
@@ -66,6 +70,24 @@ export function remoteOf(projectRoot) {
 }
 
 const refOf = (id) => `${RELAY_REFS}${id}`;
+
+/**
+ * Dónde están los relevos de este proyecto, el primero es donde se publica: su repositorio de opensoma si está
+ * conectado (y después su remoto, por los que se publicaron antes de conectarlo), o su remoto.
+ * @returns {{ target: string, prefix: string, guard: (() => void)|null }[]}  `target`: el remoto o la dirección ·
+ *   `prefix`: cómo se llaman ahí las referencias · `guard`: lo que se comprueba antes de subir
+ */
+function relayPlaces(projectRoot) {
+  const link = projectLink(projectRoot);
+  if (!link) return [{ target: remoteOf(projectRoot), prefix: RELAY_REFS, guard: null }];
+  const places = [{ target: repoUrl(link.repo), prefix: `refs/heads/opensoma/${link.project}/sesiones/`, guard: () => assertPrivate(link.repo) }];
+  try {
+    places.push({ target: remoteOf(projectRoot), prefix: RELAY_REFS, guard: null });
+  } catch {
+    /* sin remoto: no hay relevos viejos */
+  }
+  return places;
+}
 const stateFile = (projectRoot, id) => join(runsDir(projectRoot), id, "state.json");
 
 /**
@@ -137,6 +159,7 @@ export function publishRun(projectRoot, id, { by = {} } = {}) {
     throw new Error(`Esta sesión trabajó directo sobre «${branch || "la rama del proyecto"}», sin rama propia: no se publica por acá (subí esa rama como siempre)`);
   }
   const remote = remoteOf(projectRoot);
+  const [place] = relayPlaces(projectRoot);
   const shared = sharedProject(projectRoot);
   const head = g(projectRoot, ["rev-parse", "--verify", `refs/heads/${branch}`]).out;
   const tasks = Object.values(state.tasks ?? {});
@@ -171,7 +194,9 @@ export function publishRun(projectRoot, id, { by = {} } = {}) {
   // Primero la rama (si el remoto la rechaza, no queda un relevo apuntando a algo que no está)
   const pushed = g(projectRoot, ["push", remote, `refs/heads/${branch}:refs/heads/${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
   if (!pushed.ok) throw new Error(`No se pudo subir la rama ${branch}:\n${pushed.err || pushed.out}`);
-  const ref = g(projectRoot, ["push", remote, `+${refOf(id)}:${refOf(id)}`], { allowFail: true, timeoutMs: NETWORK_MS });
+  // Lo de opensoma no se sube a un repositorio que quedó público
+  place.guard?.();
+  const ref = g(projectRoot, ["push", place.target, `+${refOf(id)}:${place.prefix}${id}`], { allowFail: true, timeoutMs: NETWORK_MS });
   if (!ref.ok) throw new Error(`La rama se subió, pero el repositorio remoto no aceptó el relevo de la sesión:\n${ref.err || ref.out}`);
   return { id, branch, head, repo: shared?.repo ?? remote };
 }
@@ -193,16 +218,23 @@ function readRelay(projectRoot, id) {
  *   `here`: ya está en esta PC · `own`: es de esta PC (no una traída)
  */
 export function listPublished(projectRoot) {
-  const remote = remoteOf(projectRoot);
-  const listed = g(projectRoot, ["ls-remote", remote, `${RELAY_REFS}*`], { timeoutMs: NETWORK_MS }).out;
-  const ids = listed
-    .split(/\r?\n/)
-    .map((l) => l.split(/\s+/)[1] ?? "")
-    .filter((r) => r.startsWith(RELAY_REFS))
-    .map((r) => r.slice(RELAY_REFS.length))
-    .filter((id) => RUN_ID.test(id));
+  const ids = [];
+  // Del último lugar al primero: si una sesión está en los dos, queda la del repositorio de opensoma
+  for (const [n, place] of [...relayPlaces(projectRoot).entries()].reverse()) {
+    // Lo viejo del remoto del trabajo es un extra: si no se llega, la lista sale igual con lo del lugar principal
+    const listed = g(projectRoot, ["ls-remote", place.target, `${place.prefix}*`], { timeoutMs: NETWORK_MS, allowFail: n > 0 });
+    if (!listed.ok) continue;
+    const found = listed.out
+      .split(/\r?\n/)
+      .map((l) => l.split(/\s+/)[1] ?? "")
+      .filter((r) => r.startsWith(place.prefix))
+      .map((r) => r.slice(place.prefix.length))
+      .filter((id) => RUN_ID.test(id));
+    if (!found.length) continue;
+    g(projectRoot, ["fetch", "--no-tags", place.target, `+${place.prefix}*:${RELAY_REFS}*`], { timeoutMs: NETWORK_MS, allowFail: n > 0 });
+    for (const id of found) if (!ids.includes(id)) ids.push(id);
+  }
   if (!ids.length) return [];
-  g(projectRoot, ["fetch", "--no-tags", remote, `+${RELAY_REFS}*:${RELAY_REFS}*`], { timeoutMs: NETWORK_MS });
   const out = [];
   for (const id of ids) {
     const relay = readRelay(projectRoot, id);
@@ -231,7 +263,11 @@ export function bringRun(projectRoot, id) {
     const own = loadRun(projectRoot, id);
     return { id, branch: own.branch, order: own.order, already: true };
   }
-  const fetched = g(projectRoot, ["fetch", "--no-tags", remote, `+${refOf(id)}:${refOf(id)}`], { allowFail: true, timeoutMs: NETWORK_MS });
+  let fetched = null;
+  for (const place of relayPlaces(projectRoot)) {
+    fetched = g(projectRoot, ["fetch", "--no-tags", place.target, `+${place.prefix}${id}:${refOf(id)}`], { allowFail: true, timeoutMs: NETWORK_MS });
+    if (fetched.ok) break;
+  }
   if (!fetched.ok) throw new Error(`Esa sesión no está publicada en el repositorio remoto:\n${fetched.err || fetched.out}`);
   const relay = readRelay(projectRoot, id);
   if (!relay) throw new Error(`El relevo de la sesión ${id} no se puede leer`);

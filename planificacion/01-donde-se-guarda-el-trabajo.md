@@ -57,6 +57,7 @@ repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya 
 | C6 | Elegir el tema del inicio | Hecho | Sin probar |
 | C7 | El inicio, hecho con lo mismo que el resto de la interfaz | Hecho | Sin probar |
 | C8 | Avisar a la PC que todavía no conectó el repositorio (era F2) | Hecho | Sin probar |
+| C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma (era F3) | Hecho | Sin probar |
 | — | Entrar desde la app (usuario, token, llave) | **Pendiente** | — |
 | — | Lo demás de las etapas 1 a 6 | **Pendiente** | — |
 
@@ -311,6 +312,32 @@ aviso sigue ahí: decime si ese caso te importa.
 
 ---
 
+### C9 — Las sesiones publicadas dejan su resumen en el repositorio de opensoma
+
+**Qué se desarrolló** (era F3):
+
+- Al publicar una sesión, la **rama** con el trabajo sigue yendo al repositorio del trabajo. El **resumen y el
+  informe** con los que otra PC la trae ahora van al repositorio de opensoma, si el proyecto está conectado.
+- Las que publicaste antes de conectar siguen apareciendo y se pueden traer.
+- Si el repositorio de opensoma quedó público, no se sube el resumen y lo dice.
+- Con esto, en un proyecto conectado **ya no queda nada de opensoma en el repositorio del trabajo**, salvo lo que
+  estaba de antes y el aviso de mudanza de C8.
+
+**Cómo lo probé yo:** prueba automática con git de verdad y dos oficinas (publicar, listar, traer, lo de antes de
+conectar, repositorio público). **No lo vi en pantalla.**
+
+**Tus pruebas** (dos PCs con el proyecto conectado):
+
+| # | Qué probar | Qué tiene que pasar | Resultado | Notas |
+|---|-----------|---------------------|-----------|-------|
+| C9.1 | En la PC 1, publicar una sesión terminada | Publica. En el servidor: la rama `feature/…` está en el repositorio del trabajo y hay una rama `opensoma/…/sesiones/…` en el de opensoma | | |
+| C9.2 | En la PC 2, ver las sesiones publicadas y traerla | Aparece y se trae con su informe | | |
+| C9.3 | En la PC 2, traer una publicada antes de conectar | También aparece y se trae | | |
+
+> NOTA:
+
+---
+
 ### Lo que falta desarrollar
 
 En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
@@ -319,7 +346,7 @@ En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 |---|-----|----------------|--------------------|
 | F1 | **Entrar desde la app**: usuario y token, inicio de sesión en GitHub, GitLab y demás, llave SSH, todo cifrado | 5.3 | Es grande y toca seguridad. Hoy se usa la cuenta de git de la PC. Es lo que más falta hace para una segunda PC ❓ (pregunta A) |
 | F2 | ~~Avisar a la PC que no conectó el repositorio~~ | 5.5 | **Hecho: es C8** |
-| F3 | **Las sesiones publicadas** siguen dejando su resumen en el repositorio del trabajo | 2 | Es otra pieza del motor; la separo en la próxima tanda |
+| F3 | ~~Las sesiones publicadas~~ | 2 | **Hecho: es C9** |
 | F4 | **Sumar una oficina en un paso**: que el equipo viaje por el repositorio de opensoma | 5.6 | Antes tengo que comprobar cómo llegan hoy los equipos a una segunda PC |
 | F5 | **Probar en servidores gratis** (GitLab, Bitbucket, Azure DevOps) | Etapa 0 | Necesita tus cuentas de prueba |
 | F6 | **Preguntarle al proveedor si es privado** | 4.1 | Hoy se comprueba leyendo sin cuenta. No distingue «interno de la organización» ni detecta lectura anónima por `git://` |

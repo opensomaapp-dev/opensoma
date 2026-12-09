@@ -28,6 +28,7 @@ is put together and what is missing.
 | The repository's list of projects | branch `opensoma/proyectos`, file `proyectos.json` |
 | A project's backlog | branch `opensoma/<project>/tablero` |
 | A project's shared memory | branch `opensoma/<project>/memoria` |
+| The hand-off of each published session (its report and its summary; the branch with the work goes to the work repository) | branch `opensoma/<project>/sesiones/<id>` |
 
 They are **ordinary branches**, not custom references: they work on any git server. One repository holds many
 projects; each has its identity (16 characters), the same on every PC.
@@ -76,6 +77,14 @@ From then on `board/shared-ref.mjs` sends that project's backlog and memory to t
 `sharedProject` returns the identity listed there. That is why a project **without a remote** (its work is not in
 git) also gets a shared backlog.
 
+### Published sessions
+
+Publishing a session (`run/relay.mjs`) pushes two things. The **branch** is work: it always goes to the project's
+remote. The **hand-off** (the report and the summary another PC brings it with) belongs to opensoma: with the project
+connected it goes to the opensoma repository, and before pushing it is checked that it is still private. The ones
+published before connecting stayed in the work remote (`refs/opensoma/sesiones/…`): they are still listed and can be
+brought.
+
 ### The PC that has not connected it yet
 
 A PC that has not connected keeps going to the work remote. Before reading or pushing, `ref-store.mjs` asks in the
@@ -108,8 +117,6 @@ Tests: `engine/test/opensoma-repos.test.mjs`.
 
 - **Signing in from the app.** Today it uses the git account the PC already has. Signing in from opensoma and
   secrets stored encrypted are missing.
-- **Published sessions** (`relay.mjs`) still leave their summary in the work repository
-  (`refs/opensoma/sesiones/…`).
 - **A project whose repository is public and has not connected an opensoma one** keeps sharing there. Whether to
   ask it for a private one is still to be decided.
 - **Every PC of a project has to connect it.** One that did not keeps writing to the old backlog, with no warning.
