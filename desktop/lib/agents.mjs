@@ -55,6 +55,12 @@ if (cmd === "estado") {
   else if (accion === "conectar") out = { ...repos.addRepo({ url: datos.url, name: datos.nombre ?? null, user: datos.usuario ?? null, secret: datos.clave ?? null }), repos: repos.listRepos() };
   else if (accion === "quitar") out = { repos: repos.removeRepo(String(datos.id)) };
   else if (accion === "proyectos") out = { proyectos: repos.repoProjects(String(datos.id)) };
+  else if (accion === "invitacion") out = { codigo: (await engine("repos/invite.mjs")).makeInvite(String(datos.id)) };
+  else if (accion === "invitacion-abrir") {
+    // La invitación que mandó otra PC: deja cargado el registro del servidor y devuelve lo que va en el formulario
+    const opened = (await engine("repos/invite.mjs")).openInvite(datos.codigo);
+    out = { url: opened.url, nombre: opened.name };
+  }
   else if (accion.startsWith("sesion-") || accion === "app") {
     // Iniciar sesión con el navegador (GitHub o GitLab) para entrar a un repositorio
     const signIn = await engine("repos/sign-in.mjs");

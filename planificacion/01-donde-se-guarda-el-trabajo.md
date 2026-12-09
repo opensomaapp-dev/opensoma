@@ -49,7 +49,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 ### Resumen
 
 **Desarrollado:** 11 cambios, todos con sus pruebas automáticas en verde (motor 683, escritorio 73, panel 187).
-**Tus pruebas:** 71 en total, **faltan 63**.
+**Tus pruebas:** 73 en total, **faltan 65**.
 
 | Cambio | Qué es | Estado | Pruebas | Faltan | Qué hace falta para probarlo |
 |--------|--------|--------|---------|--------|------------------------------|
@@ -63,7 +63,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 | C8 | Avisar a la PC que todavía no conectó el repositorio | Hecho | 5 | **5** | Dos PCs con el mismo proyecto |
 | C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma | Hecho | 3 | **3** | Dos PCs con el proyecto conectado |
 | C10 | Entrar con usuario y clave de acceso cargados en la app | Hecho | 8 | **8** | Una clave de acceso del servidor |
-| C11 | Iniciar sesión con el navegador en GitHub y en GitLab | Hecho | 10 | **10** | El GitLab local, o el identificador de la GitHub App |
+| C11 | Iniciar sesión con el navegador en GitHub y en GitLab, y la invitación | Hecho | 12 | **12** | El GitLab local, o el identificador de la GitHub App |
 
 **En qué orden probar** (cada tanda usa lo que dejó la anterior):
 
@@ -432,6 +432,8 @@ y la PC queda con la sesión iniciada. Es igual en Windows, macOS y Linux.
 - **Cerrar sesión** borra el acceso de esa PC.
 - **Un servidor propio** (GitHub Enterprise, GitLab de la empresa): la primera vez opensoma pide el tipo de servidor
   y el identificador con el que el administrador lo registró. Ese identificador no es una clave.
+- **La invitación**: el identificador se carga en **una sola PC**. Esa PC toca **Invitar otra PC** y le pasa el
+  código a las demás, que lo pegan en el lugar de la dirección. No lleva ninguna clave: cada PC entra con su cuenta.
 - **No hay nada de opensoma en el medio**: la PC habla directo con el servidor, y opensoma no tiene clave secreta.
 - En GitHub el acceso llega **solo a los repositorios donde el administrador instaló opensoma**. En GitLab llega a
   todos los proyectos de la persona: GitLab no deja acotarlo. Para acotarlo en GitLab sigue estando C10 con una
@@ -456,6 +458,8 @@ servidor simulado (7 pruebas), no contra GitHub ni GitLab reales.
 | C11.8 | Revocar opensoma en tu cuenta del servidor y, cuando venza el acceso, crear un ítem | El backlog avisa que hay que iniciar sesión de nuevo; el ítem queda en la PC y se sube al volver a entrar | | |
 | C11.9 | **Cerrar sesión** | La lista vuelve a decir «Entra con la cuenta de git de esta PC» | | |
 | C11.10 | Con un repositorio de GitHub donde la aplicación **no** está instalada | La prueba de conexión falla: no llega o no puede escribir | | |
+| C11.11 | En un repositorio conectado, tocar **Invitar otra PC** | Dice «Invitación copiada» y muestra el código | | |
+| C11.12 | En otra PC (o en la misma, como PC nueva: ver [PRUEBAS.md](gitlab-prueba/PRUEBAS.md)), pegar la invitación en el lugar de la dirección | Se completan la dirección y el nombre, y se puede iniciar sesión **sin cargar el identificador** | | |
 
 > RESULTADO DE C11 (todo bien / con fallas / sin probar):
 
@@ -555,7 +559,7 @@ Y lo que va con eso, en el mismo desarrollo y no después:
 
 1. ~~GitHub (github.com y Enterprise): GitHub App, iniciar y cerrar sesión, renovar, revocado, registro propio.~~ **Hecho: C11.** Falta registrar la aplicación (pregunta D).
 2. Lo que la sesión permite comprobar: privado de verdad, protección de ramas, el nombre de la cuenta (S5, S6, S7).
-3. La invitación para las demás PCs (y con eso F4).
+3. ~~La invitación para las demás PCs.~~ **Hecho: C11** (lleva la dirección y el registro del servidor). Que además traiga el equipo es F4.
 4. ~~GitLab (gitlab.com y propio).~~ **Hecho: C11**, junto con el paso 1.
 5. Azure DevOps y Bitbucket, verificando antes su documentación.
 6. Llave SSH generada por opensoma, para los servidores que no tengan nada de lo anterior.

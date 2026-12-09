@@ -93,6 +93,17 @@ la aplicación: solo su identificador, que es público.
   PC, como sin conexión.
 - **Cerrar sesión** borra el acceso de esa PC. Sacarle el permiso a opensoma del todo se hace en la cuenta del servidor.
 
+### La invitación para las demás PCs
+
+Para que el identificador de un servidor propio no haya que cargarlo en cada PC (`repos/invite.mjs`): la PC que ya
+conectó el repositorio arma un código (**Invitar otra PC**) y la otra lo pega en el lugar de la dirección.
+
+- Lleva la dirección, el nombre y, si el registro del servidor es propio, el tipo de servidor y su identificador.
+- **No lleva ninguna clave, ninguna sesión ni el usuario**: la PC que lo recibe entra con su propia cuenta, y el
+  repositorio se prueba igual antes de conectarlo. Por eso se puede mandar por cualquier lado.
+- Al abrirlo (`openInvite`) se guarda el registro del servidor y se completa el formulario. Una dirección con una
+  clave adentro o un tipo de servidor desconocido se rechazan.
+
 ## Siempre privado
 
 - **Cómo se sabe:** se intenta leer **sin ninguna cuenta** (`anonymousRead`): sin la configuración de git de la
@@ -149,6 +160,7 @@ El aviso no se borra al desconectar una PC: las otras siguen en el repositorio d
 | `engine/src/board/shared-ref.mjs` | Decide a qué repositorio va lo compartido de cada proyecto (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | La lista de la PC, la prueba de conexión, si es privado, los proyectos, conectar una carpeta |
 | `engine/src/repos/sign-in.mjs` y `refresh-cli.mjs` | Iniciar sesión con el navegador en GitHub y GitLab: el registro de la aplicación por servidor, pedir el código, esperar la confirmación, renovar y cerrar la sesión |
+| `engine/src/repos/invite.mjs` | La invitación: el código sin claves que una PC le pasa a otra (`makeInvite`, `openInvite`) |
 | `panel/src/home/SignIn.tsx` | La parte de la pantalla: el botón, el código a escribir y el registro propio de un servidor |
 | `engine/src/repos/credentials.mjs` | La cuenta cargada en opensoma para cada repositorio: guardarla cifrada y pasársela a git por el entorno |
 | `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) y el formato del aviso de mudanza |

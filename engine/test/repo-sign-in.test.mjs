@@ -11,6 +11,8 @@ import { spawn } from "node:child_process";
 import { accountsInfo, gitAuthEnv, readAccount, saveAccount } from "../src/repos/credentials.mjs";
 import { NeedsAppError, appFor, cancelSignIn, hasPendingSignIn, refreshAccount, saveApp, signInStatus, signOut, startSignIn, waitSignIn } from "../src/repos/sign-in.mjs";
 import { repoIdOf } from "../src/repos/opensoma-repos.mjs";
+import { isInvite, makeInvite, openInvite } from "../src/repos/invite.mjs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const HOME = process.env.OPENSOMA_HOME || join(tmpdir(), `opensoma-test-${process.pid}`);
 const clean = () => rmSync(HOME, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -245,6 +247,37 @@ test("al usarla git, una sesión por vencer se renueva sola antes de dársela", 
     server.kill();
     if (before === undefined) delete process.env.OPENSOMA_HOME;
     else process.env.OPENSOMA_HOME = before;
+    clean();
+  }
+});
+
+test("la invitación lleva la dirección, el nombre y el registro del servidor, sin ninguna clave; la otra PC la abre y queda lista", async () => {
+  const url = "https://git.empresa.test/equipo/opensoma.git";
+  try {
+    // La PC que invita: tiene el repositorio conectado, el registro de su servidor y una sesión iniciada
+    saveApp(url, "gitlab", "0123456789abcdef0123");
+    const id = repoIdOf(url);
+    mkdirSync(HOME, { recursive: true });
+    writeFileSync(join(HOME, "repositorios.json"), JSON.stringify({ repos: [{ id, name: "Área de pagos", url, where: "git.empresa.test/equipo/opensoma", visibility: "private" }] }));
+    saveAccount(id, url, "ana", "acceso-secreto", { refresh: "renovar-secreto", expiresAt: new Date(Date.now() + 3600_000).toISOString(), oauth: { provider: "gitlab", base: "https://git.empresa.test", clientId: "0123456789abcdef0123", gitUser: "oauth2" } });
+    const code = makeInvite(id);
+    assert.ok(isInvite(code) && !isInvite(url));
+    const inside = Buffer.from(code.slice("opensoma:".length), "base64url").toString("utf8");
+    assert.deepEqual(JSON.parse(inside), { v: 1, url, name: "Área de pagos", provider: "gitlab", clientId: "0123456789abcdef0123" });
+    assert.ok(!inside.includes("secreto") && !inside.includes("ana"), "ni la sesión ni el usuario viajan");
+    assert.throws(() => makeInvite("000000000000"), /no está conectado/);
+
+    // La PC que la recibe: no tiene nada
+    clean();
+    assert.equal(signInStatus(url).needsApp, true);
+    assert.deepEqual(openInvite(`  ${code}\n`), { url, name: "Área de pagos" });
+    assert.deepEqual([signInStatus(url).needsApp, signInStatus(url).providerName, signInStatus(url).account], [false, "GitLab", null]);
+
+    // Lo que no es una invitación entera, o trae algo que no va, se rechaza
+    assert.throws(() => openInvite(code.slice(0, 30)), /no se pudo leer/);
+    assert.throws(() => openInvite("opensoma:" + Buffer.from(JSON.stringify({ v: 1, url: "https://ana:clave@git.empresa.test/x.git" })).toString("base64url")), /trae una clave/);
+    assert.throws(() => openInvite("opensoma:" + Buffer.from(JSON.stringify({ v: 1, url, provider: "otro", clientId: "0123456789abcdef" })).toString("base64url")), /GitHub o GitLab/);
+  } finally {
     clean();
   }
 });

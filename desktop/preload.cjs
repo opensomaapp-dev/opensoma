@@ -45,6 +45,10 @@ contextBridge.exposeInMainWorld("studio", {
     // Iniciar sesión con el navegador (GitHub o GitLab) para entrar a un repositorio: cómo se puede entrar, empezar
     // (abre el navegador y devuelve el código a escribir), esperar a que se confirme, cancelar, cerrar la sesión, y
     // cargar el registro propio de un servidor (su tipo y el identificador público de la aplicación)
+    // La invitación: el código que esta PC le pasa a otra para que conecte el mismo repositorio sin cargar nada a
+    // mano (no lleva claves), y abrir el que mandó otra
+    invitacion: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "invitacion", datos: { id } }),
+    abrirInvitacion: (codigo) => ipcRenderer.invoke("studio:repositorios", { accion: "invitacion-abrir", datos: { codigo } }),
     sesion: {
       estado: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-estado", datos: { url } }),
       iniciar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-iniciar", datos: { url } }),

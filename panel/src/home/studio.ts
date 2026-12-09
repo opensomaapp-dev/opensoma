@@ -208,6 +208,8 @@ export type Studio = {
     conectar: (url: string, nombre: string | null, cuenta?: { usuario: string; clave: string }) => Promise<ConnectResult>;
     quitar: (id: string) => Promise<{ repos: Repo[] }>;
     proyectos: (id: string) => Promise<{ proyectos: { name: string }[] }>;
+    invitacion?: (id: string) => Promise<{ codigo: string }>;
+    abrirInvitacion?: (codigo: string) => Promise<{ url: string; nombre: string | null }>;
     sesion?: {
       estado: (url: string) => Promise<SignInState>;
       iniciar: (url: string) => Promise<{ needsApp?: boolean; userCode?: string; verificationUri?: string; providerName?: string }>;

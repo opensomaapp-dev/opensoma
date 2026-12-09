@@ -52,6 +52,9 @@ En el inicio de opensoma, **Repositorio de opensoma…**.
 | 5 | Otra vez **Iniciar sesión con GitLab**: escribí el código en el navegador y **aceptá** | «Sesión iniciada como root» | C11.3 y C11.6 |
 | 6 | Tocá **Probar y conectar** | Los cinco pasos dan bien y el repositorio aparece en la lista con «Entra como root (sesión iniciada en opensoma)» | C11.3 |
 
+| 7 | En la lista, tocá **Invitar otra PC** | Dice «Invitación copiada» y muestra el código | C11.11 |
+| 8 | **Quitá** el repositorio. Cerrá opensoma, borrá el archivo `repositorios-apps.json` de la carpeta `.opensoma` de tu usuario y abrilo de nuevo (así queda como una PC nueva). Pegá la invitación en el lugar de la dirección | Se completan la dirección y el nombre, y aparece **Iniciar sesión con GitLab** sin pedir el identificador | C11.12 |
+
 C11.2 y C11.3 dicen «GitHub» en el plan: con GitLab se anotan en **C11.6**. Dejá C11.2, C11.3 y C11.10 sin
 resultado y poné en Notas «falta registrar la GitHub App».
 

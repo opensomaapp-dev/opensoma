@@ -93,6 +93,38 @@ function Body({ onClose, repos, onRepos }: Props) {
   const [result, setResult] = useState<Result>(null);
   const [done, setDone] = useState(false);
   const [listError, setListError] = useState("");
+  // La invitación que se está mostrando: de qué repositorio y su código
+  const [invite, setInvite] = useState<{ id: string; code: string; copied: boolean } | null>(null);
+
+  // Armar la invitación de un repositorio y dejarla copiada
+  async function share(r: Repo) {
+    try {
+      const { codigo } = await studio!.repositorios!.invitacion!(r.id);
+      const copied = await navigator.clipboard.writeText(codigo).then(
+        () => true,
+        () => false,
+      );
+      setInvite({ id: r.id, code: codigo, copied });
+    } catch (err) {
+      ask({ kind: "error", title: tr("No se pudo armar la invitación"), text: reason(err), accept: tr("Entendido"), cancel: false });
+    }
+  }
+
+  // Lo que se escribe o se pega en la dirección: si es una invitación de otra PC, se abre y completa el formulario
+  async function typed(value: string) {
+    if (!value.trim().startsWith("opensoma:") || !studio?.repositorios?.abrirInvitacion) return setUrl(value);
+    setUrl("");
+    try {
+      const r = await studio.repositorios.abrirInvitacion(value.trim());
+      setUrl(r.url);
+      if (r.nombre) setName(r.nombre);
+      setSteps([]);
+      setResult({ kind: "ok", title: tr("Invitación leída"), text: tr("Ya está todo cargado. Si esta PC todavía no entra a ese servidor, iniciá sesión; después tocá Probar y conectar.") });
+    } catch (err) {
+      setSteps([]);
+      setResult({ kind: "error", title: tr("No se pudo leer la invitación"), text: reason(err) });
+    }
+  }
 
   useEffect(() => {
     studio?.repositorios
@@ -201,6 +233,11 @@ function Body({ onClose, repos, onRepos }: Props) {
                 <div className="flex items-center gap-2">
                   <b className="min-w-0 flex-1 truncate text-ui text-ink">{r.name}</b>
                   <Pill tone={r.visibility === "public" ? "mal" : "ok"}>{r.visibility === "public" ? tr("Público: no se sube nada") : (VISIBILITY[r.visibility]?.() ?? r.visibility)}</Pill>
+                  {r.visibility !== "local" && studio?.repositorios?.invitacion ? (
+                    <Button variant="secondary" size="sm" onClick={() => share(r)}>
+                      {tr("Invitar otra PC")}
+                    </Button>
+                  ) : null}
                   <Button variant="secondary" size="sm" onClick={() => remove(r)}>
                     {tr("Quitar")}
                   </Button>
@@ -212,6 +249,14 @@ function Body({ onClose, repos, onRepos }: Props) {
                   <Faint>{r.account ? (r.signIn ? tr("Entra como {user} (sesión iniciada en opensoma)", { user: r.account }) : tr("Entra como {user} (cuenta cargada en opensoma)", { user: r.account })) : r.visibility === "local" ? null : tr("Entra con la cuenta de git de esta PC")}</Faint>
                 )}
                 <RepoProjects repo={r} />
+                {invite?.id === r.id ? (
+                  <div className="mt-2 grid gap-1 rounded-lg border border-line p-2">
+                    <p className="text-meta text-ink">
+                      <b>{invite.copied ? tr("Invitación copiada.") : tr("Copiá esta invitación.")}</b> {tr("Pasásela a la otra PC: ahí se pega en «Conectar uno», en lugar de la dirección. No lleva ninguna clave: cada PC entra con su propia cuenta.")}
+                    </p>
+                    <code className="max-h-16 overflow-y-auto font-mono text-meta break-all text-ink-muted select-all">{invite.code}</code>
+                  </div>
+                ) : null}
               </li>
             ))
           ) : (
@@ -224,10 +269,10 @@ function Body({ onClose, repos, onRepos }: Props) {
         <h3 className="text-ui font-semibold text-ink">{tr("Conectar uno")}</h3>
         <Input
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => void typed(e.target.value)}
           spellCheck={false}
           autoComplete="off"
-          placeholder="https://servidor/organizacion/repositorio.git"
+          placeholder={tr("https://servidor/organizacion/repositorio.git, o la invitación de otra PC")}
           aria-label={tr("Dirección del repositorio")}
           onKeyDown={(e) => e.key === "Enter" && connect()}
         />

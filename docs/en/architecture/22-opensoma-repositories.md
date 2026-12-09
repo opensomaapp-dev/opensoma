@@ -93,6 +93,18 @@ application secret: only its identifier, which is public.
 - **Signing out** deletes the token from that PC. Removing opensoma's permission completely is done in the account on
   the server.
 
+### The invitation for the other PCs
+
+So that an own server's identifier does not have to be entered on every PC (`repos/invite.mjs`): the PC that already
+connected the repository builds a code (**Invite another PC**) and the other one pastes it in place of the address.
+
+- It carries the address, the name and, if the server's registration is the company's own, the server type and its
+  identifier.
+- **It carries no secret, no session and no user**: the PC that receives it signs in with its own account, and the
+  repository is tested all the same before connecting. That is why it can be sent through any channel.
+- Opening it (`openInvite`) stores the server's registration and fills in the form. An address with a secret inside
+  or an unknown server type are rejected.
+
 ## Always private
 
 - **How it is known:** it tries to read **with no account at all** (`anonymousRead`): without the person's or the
@@ -151,6 +163,7 @@ The notice is not removed when a PC disconnects: the others are still on the ope
 | `engine/src/board/shared-ref.mjs` | Decides which repository each project's shared data goes to (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | The PC's list, the connection test, whether it is private, the projects, connecting a folder |
 | `engine/src/repos/sign-in.mjs` and `refresh-cli.mjs` | Signing in with the browser on GitHub and GitLab: the app registration per server, asking for the code, waiting for the confirmation, renewing and signing out |
+| `engine/src/repos/invite.mjs` | The invitation: the code without secrets one PC passes to another (`makeInvite`, `openInvite`) |
 | `panel/src/home/SignIn.tsx` | The screen part: the button, the code to type and a server's own registration |
 | `engine/src/repos/credentials.mjs` | The account entered in opensoma for each repository: storing it encrypted and handing it to git through the environment |
 | `engine/src/repos/link.mjs` | The `.opensoma/repositorio.json` file (without running programs) and the format of the moved notice |
