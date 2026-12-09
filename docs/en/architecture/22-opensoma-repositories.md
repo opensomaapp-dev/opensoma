@@ -47,9 +47,10 @@ fails, the following ones are skipped and the repository is **not connected**:
 | `arbitra` | A push that does not continue what is there is **rejected** (what keeps two PCs from overwriting each other) |
 | `borra` | The test branch can be deleted |
 
-If the repository is **empty** (just created), before testing opensoma leaves a `main` branch in it with a
-`README.md` saying what it is for. Otherwise the test branch would be the first one, the server would take it as the
-default branch, and GitLab and GitHub do not allow deleting the default branch (seen with GitLab 19.6).
+Connecting leaves **nothing** in the repository. In an **empty** one (just created) the test goes in a ref that is
+not a branch (`refs/opensoma/prueba-…`): the first branch a repository receives becomes the default one, and GitLab
+and GitHub do not allow deleting the default branch (seen with GitLab 19.6). If the server does not accept that ref,
+the test uses a branch as in the other cases.
 
 ## Which account it signs in with
 

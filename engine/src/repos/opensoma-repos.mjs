@@ -203,9 +203,7 @@ export function assertPrivate(id, { now = Date.now(), anonymous } = {}) {
   }
 }
 
-const EMPTY_REPO_NOTE = "# Repositorio de opensoma\n\nAcá opensoma guarda lo que comparte entre las PCs (el backlog, los sprints, las decisiones y la memoria), en ramas que empiezan con `opensoma/`. No hace falta tocar nada a mano.\n";
-
-// ─── La prueba de conexión──────────────────────────────────────────────────────────────────────────────────────
+// ─── La prueba de conexión ──────────────────────────────────────────────────────────────────────────────────────
 
 /**
  * Prueba un repositorio antes de usarlo para lo de opensoma, con datos de prueba que después borra.
@@ -223,27 +221,27 @@ function probeSteps(rawUrl, { anonymous, account }) {
   const step = (id, ok, detail = null) => (steps.push({ id, ok, detail: ok ? null : text(detail, 600) }), ok);
   const done = (v = "unknown") => ({ ok: steps.every((s) => s.ok) && steps.length === 5, visibility: v, steps });
   const tmp = mkdtempSync(join(tmpdir(), "opensoma-prueba-"));
-  const branch = `refs/heads/opensoma/prueba-${randomBytes(4).toString("hex")}`;
   try {
     g(tmp, ["init", "-q", "--bare"]);
     const reach = g(tmp, ["ls-remote", url], { allowFail: true, timeoutMs: NETWORK_MS });
+    let branch = `${reach.out.trim() ? "refs/heads" : "refs"}/opensoma/prueba-${randomBytes(4).toString("hex")}`;
     if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? (account ? `${hostOf(url)} no aceptó ese usuario y esa clave de acceso` : `esta PC no tiene una cuenta que pueda entrar a ${hostOf(url)}: iniciá sesión arriba, o cargá un usuario y una clave de acceso`) : reach.err || reach.out)) return done();
     const v = visibility(url, { anonymous });
     if (!step("privado", v !== "public", "cualquiera puede leerlo sin cuenta")) return done(v);
-    const commit = (content, parent, file = "prueba.txt", message = "Prueba de conexión de opensoma") => {
+    const commit = (content, parent) => {
       const blob = g(tmp, ["hash-object", "-w", "--stdin"], { input: content }).out;
-      const tree = g(tmp, ["mktree"], { input: `100644 blob ${blob}\t${file}\n` }).out;
-      return g(tmp, ["-c", "user.name=opensoma", "-c", "user.email=prueba@localhost", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", message]).out;
+      const tree = g(tmp, ["mktree"], { input: `100644 blob ${blob}\tprueba.txt\n` }).out;
+      return g(tmp, ["-c", "user.name=opensoma", "-c", "user.email=prueba@localhost", "commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", "Prueba de conexión de opensoma"]).out;
     };
     // Un repositorio recién creado, vacío: la primera rama que recibe queda como la principal, y GitLab y GitHub no
-    // dejan borrar la principal. Si esa fuera la de la prueba, no se podría borrar: antes se deja una rama principal
-    // de verdad, con una nota de para qué es el repositorio
-    if (!reach.out.trim()) {
-      const base = g(tmp, ["push", url, `${commit(EMPTY_REPO_NOTE, null, "README.md", "Repositorio de opensoma")}:refs/heads/main`], { allowFail: true, timeoutMs: NETWORK_MS });
-      if (!base.ok) return step("escribe", false, NO_CREDENTIALS.test(base.err) ? `${account ? "esa cuenta" : "la cuenta de git de esta PC"} puede leer en ${hostOf(url)} pero no tiene permiso para escribir` : base.err || base.out), done(v);
-    }
+    // dejan borrar la principal: la de la prueba quedaría ahí para siempre. Por eso en uno vacío la prueba va en una
+    // referencia que no es una rama (no puede quedar de principal y se borra igual). Conectar no deja nada adentro
+    const empty = !reach.out.trim();
     const first = commit("uno\n");
-    const wrote = g(tmp, ["push", url, `${first}:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
+    const push = (ref) => g(tmp, ["push", url, `${first}:${ref}`], { allowFail: true, timeoutMs: NETWORK_MS });
+    let wrote = push(branch);
+    // Un servidor que no acepte referencias que no son ramas: se prueba con una rama, como en cualquier otro
+    if (!wrote.ok && empty && !NO_CREDENTIALS.test(wrote.err)) wrote = push((branch = `refs/heads/${branch.slice("refs/".length)}`));
     if (!step("escribe", wrote.ok, NO_CREDENTIALS.test(wrote.err) ? `${account ? "esa cuenta" : "la cuenta de git de esta PC"} puede leer en ${hostOf(url)} pero no tiene permiso para escribir` : wrote.err || wrote.out)) return done(v);
     // Otra PC que no vio lo anterior: su subida no continúa lo que hay, y git la tiene que rechazar
     const stale = g(tmp, ["push", url, `${commit("otro\n")}:${branch}`], { allowFail: true, timeoutMs: NETWORK_MS });
