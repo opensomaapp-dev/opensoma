@@ -59,7 +59,13 @@ test("la prueba de conexión: llega, es privado, escribe, rechaza la subida que 
     const ok = probeRepo(soma);
     assert.deepEqual(ok.steps.map((s) => [s.id, s.ok]), [["llega", true], ["privado", true], ["escribe", true], ["arbitra", true], ["borra", true]]);
     assert.equal(ok.ok, true);
-    assert.deepEqual(refs(soma), [], "no deja nada de la prueba");
+    // El repositorio estaba vacío: queda solo una rama principal de verdad (si la de la prueba fuera la primera, el
+    // servidor la tomaría como principal y no dejaría borrarla), y nada de la prueba
+    assert.deepEqual(refs(soma), ["refs/heads/main"], "no deja nada de la prueba");
+    assert.match(git(soma, "show", "main:README.md"), /Repositorio de opensoma/);
+    // Con algo adentro ya no suma nada
+    assert.equal(probeRepo(soma).ok, true);
+    assert.deepEqual(refs(soma), ["refs/heads/main"]);
 
     const missing = probeRepo(join(base, "no-existe.git"));
     assert.deepEqual([missing.ok, missing.steps.map((s) => [s.id, s.ok])], [false, [["llega", false]]], "si no llega, no sigue");
@@ -116,7 +122,7 @@ test("lo de opensoma va a su repositorio y en el del trabajo no queda nada; las 
     assert.equal(sharedBoard(b).shared, true);
 
     const pid = first.link.project;
-    assert.deepEqual(refs(soma).sort(), [`refs/heads/opensoma/${pid}/tablero`, "refs/heads/opensoma/proyectos"].sort());
+    assert.deepEqual(refs(soma).sort(), ["refs/heads/main", `refs/heads/opensoma/${pid}/tablero`, "refs/heads/opensoma/proyectos"].sort());
     assert.deepEqual(refs(work), ["refs/heads/main"], "en el repositorio del trabajo no queda nada de opensoma");
 
     // La memoria compartida va por el mismo camino

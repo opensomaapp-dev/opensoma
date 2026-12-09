@@ -47,6 +47,10 @@ uno falla, los siguientes no se hacen y el repositorio **no se conecta**:
 | `arbitra` | Una subida que no continúa lo que hay se **rechaza** (lo que evita que dos PCs se pisen) |
 | `borra` | Se puede borrar la rama de prueba |
 
+Si el repositorio está **vacío** (recién creado), antes de probar opensoma le deja una rama `main` con un `README.md`
+que dice para qué es. Sin eso la rama de la prueba sería la primera, el servidor la tomaría como la principal y GitLab
+y GitHub no dejan borrar la principal (visto con GitLab 19.6).
+
 ## Con qué cuenta se entra
 
 Por defecto, con la cuenta de git que ya tiene la PC. Si la PC no tiene una, al conectar se cargan **un usuario y una
