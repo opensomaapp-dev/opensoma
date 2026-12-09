@@ -225,7 +225,7 @@ function probeSteps(rawUrl, { anonymous, account }) {
   try {
     g(tmp, ["init", "-q", "--bare"]);
     const reach = g(tmp, ["ls-remote", url], { allowFail: true, timeoutMs: NETWORK_MS });
-    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? (account ? `${hostOf(url)} no aceptó ese usuario y esa clave de acceso` : `esta PC no tiene una cuenta que pueda entrar a ${hostOf(url)}: cargá un usuario y una clave de acceso`) : reach.err || reach.out)) return done();
+    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? (account ? `${hostOf(url)} no aceptó ese usuario y esa clave de acceso` : `esta PC no tiene una cuenta que pueda entrar a ${hostOf(url)}: iniciá sesión arriba, o cargá un usuario y una clave de acceso`) : reach.err || reach.out)) return done();
     const v = visibility(url, { anonymous });
     if (!step("privado", v !== "public", "cualquiera puede leerlo sin cuenta")) return done(v);
     const commit = (content, parent) => {
