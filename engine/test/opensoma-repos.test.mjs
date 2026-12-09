@@ -176,6 +176,53 @@ test("al conectar un proyecto que ya compartía su backlog por su remoto, el bac
   }
 });
 
+test("la PC que todavía no conectó el repositorio se entera de que el backlog se mudó: no escribe en el viejo y lo que hizo se sube al conectarlo", () => {
+  const { base, work, soma, a, b } = company();
+  try {
+    createSharedTask(a, { title: "Lo que ya estaba", by: A });
+    assert.equal(sharedBoard(b).tasks.length, 1, "las dos compartían por el remoto del trabajo");
+    const oldTip = git(work, "rev-parse", "refs/opensoma/tablero");
+    const { repo } = addRepo({ url: soma });
+    const first = linkProject(a, repo.id, { name: "App", by: "ana@empresa.test" });
+    assert.ok(refs(work).includes("refs/opensoma/mudado"), "queda el aviso en el remoto del trabajo");
+    createSharedTask(a, { title: "Lo nuevo de A", by: A });
+
+    // B no conectó nada: ve lo último que tenía, con el aviso, y no como una falla
+    const seen = sharedBoard(b);
+    assert.equal(seen.offline, true);
+    assert.match(seen.error, /ahora está en el repositorio de opensoma «.*opensoma\.git».*lo conectó ana@empresa\.test.*Conectá ese repositorio/);
+    assert.deepEqual(seen.tasks.map((t) => t.title), ["Lo que ya estaba"]);
+    assert.deepEqual(projectRepoStatus(b).movedTo?.by, "ana@empresa.test", "la Configuración lo puede mostrar sin ir a la red");
+    // Lo que B hace mientras tanto queda en su cola: el backlog viejo no se toca
+    createSharedTask(b, { title: "Lo de B sin conectar", by: B });
+    assert.equal(git(work, "rev-parse", "refs/opensoma/tablero"), oldTip, "nadie escribió en el backlog viejo");
+    assert.ok(sharedBoard(b).tasks.some((t) => t.title === "Lo de B sin conectar"), "B lo sigue viendo en su PC");
+
+    // B conecta: su cola se sube al lugar nuevo y las dos ven lo mismo
+    linkProject(b, repo.id, { project: first.link.project });
+    assert.equal(projectRepoStatus(b).movedTo, null);
+    const after = sharedBoard(b);
+    assert.equal(after.offline, false);
+    assert.deepEqual(after.tasks.map((t) => t.title).sort(), ["Lo de B sin conectar", "Lo nuevo de A", "Lo que ya estaba"]);
+    assert.deepEqual(sharedBoard(a).tasks.map((t) => t.title).sort(), ["Lo de B sin conectar", "Lo nuevo de A", "Lo que ya estaba"]);
+    assert.equal(git(work, "rev-list", "--count", "refs/opensoma/mudado"), "1", "el aviso se deja una sola vez");
+  } finally {
+    clean(base);
+  }
+});
+
+test("un proyecto que nunca compartió por su remoto no deja ningún aviso ahí", () => {
+  const { base, work, soma, a } = company();
+  try {
+    const { repo } = addRepo({ url: soma });
+    linkProject(a, repo.id, { name: "App" });
+    createSharedTask(a, { title: "Uno", by: A });
+    assert.deepEqual(refs(work).filter((r) => r.includes("opensoma")), []);
+  } finally {
+    clean(base);
+  }
+});
+
 test("si el repositorio de opensoma quedó público no se sube nada más: queda en la cola y la sesión sigue", () => {
   const { base, soma, a } = company();
   try {

@@ -14,6 +14,26 @@ export const REPO_ID = /^[a-f0-9]{12}$/;
 export const PROJECT_ID = /^[a-f0-9]{16}$/;
 
 /**
+ * **El aviso de mudanza**: cuando un proyecto que compartía su backlog por su propio remoto se conecta a un
+ * repositorio de opensoma, en ese remoto queda anotado adónde se fue. Así una PC que todavía no lo conectó se entera,
+ * en vez de seguir escribiendo en el backlog viejo. No dice la dirección entera: solo servidor y ruta, para mostrar.
+ */
+export const MOVED_REF = "refs/opensoma/mudado";
+export const MOVED_COPY = "refs/opensoma/remoto/mudado";
+export const MOVED_FILE = "mudado.json";
+
+/** @returns {{ where: string|null, name: string|null, by: string|null, at: string|null } | null} */
+export function parseMoved(raw) {
+  try {
+    const d = JSON.parse(raw);
+    const text = (v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 300) : null);
+    return d && typeof d === "object" ? { where: text(d.where), name: text(d.name), by: text(d.by), at: text(d.at) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * @param {string} projectRoot
  * @returns {{ repo: string, project: string, name: string|null, where: string|null } | null}  `repo`: el id del
  *   repositorio de opensoma en esta PC · `project`: el id del proyecto adentro · `where`: servidor y ruta, para mostrar

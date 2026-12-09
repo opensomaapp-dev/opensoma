@@ -22,7 +22,7 @@ import { basename, join, resolve } from "node:path";
 import { NO_CREDENTIALS, OfflineError, hostOf, refStore } from "../board/ref-store.mjs";
 import { normalizeRemote, workRepo } from "../lib/shared-project.mjs";
 import { gitRemote as g, NETWORK_MS } from "../run/relay.mjs";
-import { PROJECT_ID, REPO_ID, projectLink, removeLink, writeLink } from "./link.mjs";
+import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, parseMoved, projectLink, removeLink, writeLink } from "./link.mjs";
 
 // En los tests (node --test) nunca se toca la carpeta real de la persona
 const home = () => process.env.OPENSOMA_HOME || (process.env.NODE_TEST_CONTEXT ? join(tmpdir(), `opensoma-test-${process.pid}`) : join(homedir(), ".opensoma"));
@@ -325,7 +325,37 @@ export function linkProject(projectRoot, repoId, { project = null, name = null, 
   }
   const link = { repo: repo.id, project: entry.id, name: entry.name, where: repo.where ?? whereOf(repo.url) };
   writeLink(projectRoot, link);
+  try {
+    markMoved(projectRoot, { where: link.where, name: link.name, by: text(by, 200) });
+  } catch {
+    /* no se pudo dejar el aviso: el proyecto queda conectado igual */
+  }
   return { link, created, moved };
+}
+
+/**
+ * Deja en el remoto del trabajo **el aviso de mudanza**, para las PCs que todavía no conectaron el repositorio de
+ * opensoma. Solo si el proyecto ya compartía algo por ese remoto (si no, ahí no hay nada de opensoma y no se suma
+ * nada) y si el aviso todavía no está.
+ * @returns {boolean}  si lo dejó
+ */
+function markMoved(projectRoot, to) {
+  const names = g(projectRoot, ["remote"], { allowFail: true });
+  const remotes = names.ok ? names.out.split(/\r?\n/).filter(Boolean) : [];
+  if (!remotes.length) return false;
+  const remote = remotes.includes("origin") ? "origin" : remotes.sort()[0];
+  const listed = g(projectRoot, ["ls-remote", remote, MOVED_REF, ...OWN_REFS.map(([own]) => own)], { allowFail: true, timeoutMs: NETWORK_MS });
+  if (!listed.ok || !listed.out) return false;
+  if (listed.out.split(/\r?\n/).some((l) => l.split(/\s+/)[1] === MOVED_REF)) return false;
+  const note = { where: to.where ?? null, name: to.name ?? null, by: to.by ?? null, at: new Date().toISOString() };
+  refStore({ cwd: projectRoot, remote, ref: MOVED_REF, localCopy: MOVED_COPY, file: MOVED_FILE, what: "el aviso de mudanza" }).apply("El backlog se mudó a un repositorio de opensoma", () => ({ text: `${JSON.stringify(note, null, 2)}\n`, result: true }));
+  return true;
+}
+
+/** El aviso de mudanza que esta PC ya vio (sin ir a la red), o null. */
+function seenMoved(projectRoot) {
+  const raw = g(projectRoot, ["show", `${MOVED_COPY}:${MOVED_FILE}`], { allowFail: true });
+  return raw.ok ? parseMoved(raw.out) : null;
 }
 
 /** Lleva lo que el proyecto compartía por su remoto al repositorio de opensoma, si ahí todavía no hay nada. */
@@ -350,11 +380,12 @@ export function unlinkProject(projectRoot) {
 
 /**
  * Cómo está conectado un proyecto, para su pantalla de configuración.
- * @returns {{ link: object|null, connected: boolean, repos: object[], work: string|null }}  `connected`: el
- *   repositorio de su conexión sigue en la lista de esta PC · `work`: su repositorio de trabajo (servidor y ruta)
+ * @returns {{ link: object|null, connected: boolean, repos: object[], work: string|null, movedTo: object|null }}
+ *   `connected`: el repositorio de su conexión sigue en la lista de esta PC · `work`: su repositorio de trabajo
+ *   (servidor y ruta) · `movedTo`: sin conectar, adónde llevó otra PC el backlog de este proyecto (si esta PC ya se enteró)
  */
 export function projectRepoStatus(projectRoot) {
   const link = projectLink(projectRoot);
   const repos = listRepos();
-  return { link, connected: Boolean(link && repos.some((r) => r.id === link.repo)), repos, work: workRepo(projectRoot)?.repo ?? null };
+  return { link, connected: Boolean(link && repos.some((r) => r.id === link.repo)), repos, work: workRepo(projectRoot)?.repo ?? null, movedTo: link ? null : seenMoved(projectRoot) };
 }

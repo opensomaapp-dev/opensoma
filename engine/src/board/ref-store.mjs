@@ -15,6 +15,20 @@ import { identityArgs } from "../run/git.mjs";
 /** No se llegó al repositorio remoto (sin conexión, o no deja entrar): lo que se quiso cambiar se puede guardar para después. */
 export class OfflineError extends Error {}
 
+/**
+ * Lo que se guardaba acá **se mudó** a un repositorio de opensoma y esta PC todavía no lo conectó. Es un
+ * `OfflineError`: lo que se quiso cambiar queda en la cola de la PC y se sube al lugar nuevo cuando se conecte, y la
+ * sesión sigue. `to`: adónde se fue (servidor y ruta, nombre del proyecto, quién lo conectó).
+ */
+export class MovedError extends OfflineError {
+  constructor(to) {
+    const where = to?.where ? ` «${to.where}»` : "";
+    const by = to?.by ? ` (lo conectó ${to.by})` : "";
+    super(`Lo que este proyecto comparte ahora está en el repositorio de opensoma${where}${by}. Conectá ese repositorio en esta PC desde el inicio de opensoma y elegilo en la Configuración del proyecto. Lo que hagas mientras tanto queda guardado en esta PC y se sube cuando lo conectes.`);
+    this.to = to ?? null;
+  }
+}
+
 const REJECTED = /non-fast-forward|fetch first|rejected|stale info|already exists|cannot lock ref|failed to update ref/i;
 const TRIES = 6;
 // git no tiene usuario o clave para subir (https sin credenciales guardadas, o ssh sin una clave aceptada)
@@ -27,14 +41,15 @@ export function hostOf(url) {
 }
 
 /**
- * @param {{ cwd: string, remote: string, ref: string, localCopy: string, file: string, what: string, timeoutMs?: number, identityDir?: string, guard?: () => void }} where
+ * @param {{ cwd: string, remote: string, ref: string, localCopy: string, file: string, what: string, timeoutMs?: number, identityDir?: string, guard?: () => void, moved?: { ref: string, localCopy: string, file: string, parse: (raw: string) => object|null } }} where
  *   `cwd`: la carpeta (un repositorio de git) donde se arman los commits · `remote`: el nombre del remoto ·
  *   `ref`: la referencia en el remoto · `localCopy`: dónde queda la última copia que se bajó (para leer sin conexión) ·
  *   `file`: el archivo que guarda · `what`: cómo se llama en los mensajes · `identityDir`: de qué carpeta sale el
- *   nombre de quien firma (la del proyecto) · `guard`: algo que se comprueba antes de subir; si tira, no se sube
+ *   nombre de quien firma (la del proyecto) · `guard`: algo que se comprueba antes de subir; si tira, no se sube ·
+ *   `moved`: la referencia del mismo remoto que avisa que esto se mudó; si está, no se lee ni se sube acá (`MovedError`)
  */
 export function refStore(where) {
-  const { cwd, remote, ref, localCopy, file, what, guard } = where;
+  const { cwd, remote, ref, localCopy, file, what, guard, moved } = where;
   const NETWORK_MS = where.timeoutMs ?? DEFAULT_NETWORK_MS;
   const identityDir = where.identityDir ?? cwd;
 
@@ -56,9 +71,17 @@ export function refStore(where) {
    * @returns {{ remote: string, tip: string|null }}
    */
   function fetch() {
-    const listed = g(cwd, ["ls-remote", remote, ref], { allowFail: true, timeoutMs: NETWORK_MS });
+    // El aviso de mudanza se pregunta en el mismo viaje a la red
+    const listed = g(cwd, ["ls-remote", remote, ref, ...(moved ? [moved.ref] : [])], { allowFail: true, timeoutMs: NETWORK_MS });
     if (!listed.ok) throw new OfflineError(`No se pudo llegar al repositorio remoto:\n${listed.err || listed.out}`);
-    const tip = listed.out.split(/\s+/)[0] || null;
+    const tips = new Map(listed.out.split(/\r?\n/).filter(Boolean).map((l) => l.split(/\s+/).reverse()));
+    if (moved && tips.has(moved.ref)) {
+      // Se baja para poder decir adónde se fue (y para que la Configuración lo muestre sin ir a la red)
+      const got = g(cwd, ["fetch", "--no-tags", remote, `+${moved.ref}:${moved.localCopy}`], { allowFail: true, timeoutMs: NETWORK_MS });
+      const raw = got.ok ? g(cwd, ["show", `${moved.localCopy}:${moved.file}`], { allowFail: true }) : null;
+      throw new MovedError(raw?.ok ? moved.parse(raw.out) : null);
+    }
+    const tip = tips.get(ref) ?? null;
     if (!tip) return { remote, tip: null };
     if (copyTip() === tip) return { remote, tip };
     const got = g(cwd, ["fetch", "--no-tags", remote, `+${ref}:${localCopy}`], { allowFail: true, timeoutMs: NETWORK_MS });

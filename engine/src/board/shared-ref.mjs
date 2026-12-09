@@ -8,18 +8,23 @@
  *   (`opensoma/<proyecto>/<qué>`). En el repositorio del trabajo no queda nada de opensoma, y el trabajo puede no
  *   estar en git.
  * - Si no, va como siempre: en el repositorio remoto del proyecto, en una referencia propia (`refs/opensoma/…`) que
- *   no es una rama ni aparece en la historia.
+ *   no es una rama ni aparece en la historia. Salvo que otra PC ya lo haya llevado a un repositorio de opensoma (dejó
+ *   el aviso `refs/opensoma/mudado`): ahí no se toca lo viejo, se tira `MovedError` y lo que se quiso hacer queda en
+ *   la cola de la PC hasta que conecte el repositorio.
  *
  * **Sin servidor que arbitre**: cómo se sube sin pisar a otra PC está en `board/ref-store.mjs`.
  *
  * Corre `git` contra la red: llamarlo desde un proceso aparte (`engineCall` en el panel).
  */
 import { remoteOf } from "../run/relay.mjs";
-import { projectLink } from "../repos/link.mjs";
+import { MOVED_COPY, MOVED_FILE, MOVED_REF, parseMoved, projectLink } from "../repos/link.mjs";
 import { assertPrivate, mirrorOf } from "../repos/opensoma-repos.mjs";
-import { OfflineError, hostOf, refStore } from "./ref-store.mjs";
+import { MovedError, OfflineError, hostOf, refStore } from "./ref-store.mjs";
 
-export { OfflineError, hostOf };
+export { MovedError, OfflineError, hostOf };
+
+// Un proyecto sin conectar mira si otra PC ya lo llevó a un repositorio de opensoma: si es así no escribe en lo viejo
+const MOVED = { ref: MOVED_REF, localCopy: MOVED_COPY, file: MOVED_FILE, parse: parseMoved };
 
 /**
  * @param {{ ref: string, localCopy: string, kind: string, file: string, what: string, timeoutMs?: number }} where
@@ -33,7 +38,7 @@ export function sharedRef(where) {
   /** El almacén de este proyecto: en su repositorio de opensoma si tiene uno, o en su propio remoto. */
   function of(projectRoot) {
     const link = projectLink(projectRoot);
-    if (!link) return refStore({ cwd: projectRoot, remote: remoteOf(projectRoot), ref, localCopy, file, what, timeoutMs });
+    if (!link) return refStore({ cwd: projectRoot, remote: remoteOf(projectRoot), ref, localCopy, file, what, timeoutMs, moved: MOVED });
     return refStore({
       cwd: mirrorOf(link.repo),
       remote: "origin",

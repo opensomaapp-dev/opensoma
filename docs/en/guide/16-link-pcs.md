@@ -160,7 +160,9 @@ repository, or when the project's work is not in git (a folder of documents, for
 4. Open the project, go to **Settings** and, under **opensoma repository**, pick the repository. On the first PC
    leave **A new one** and give it a name; on the other PCs pick **that same project** from the list.
 
-Do it on **every** PC of the project: one that did not connect it keeps seeing the old backlog. If the project
+Do it on **every** PC of the project. One that has not connected it yet sees the backlog as it was, with a notice
+that it is now in the opensoma repository (also in its Settings); what you do there meanwhile stays saved on that PC
+and is uploaded on its own when you connect it. If the project
 already shared its backlog, connecting it moves the backlog to the new repository on its own.
 
 If someone makes that repository public, opensoma stops uploading there and says so in Settings; what you do stays on

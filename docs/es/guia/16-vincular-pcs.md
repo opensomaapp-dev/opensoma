@@ -152,7 +152,9 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
 4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, elegí el repositorio. En la primera
    PC dejá **Uno nuevo** y ponele un nombre; en las demás PCs elegí **ese mismo proyecto** de la lista.
 
-Hacelo en **todas** las PCs del proyecto: una que no lo conectó sigue viendo el backlog de antes. Si el proyecto ya
+Hacelo en **todas** las PCs del proyecto. Una que todavía no lo conectó ve el backlog como estaba, con un aviso de
+que ahora está en el repositorio de opensoma (también en su Configuración); lo que hagas ahí mientras tanto queda
+guardado en esa PC y se sube solo cuando la conectes. Si el proyecto ya
 compartía su backlog, al conectarlo se lleva solo al repositorio nuevo.
 
 Si alguien vuelve público ese repositorio, opensoma deja de subir ahí y lo avisa en Configuración; lo que hagas queda

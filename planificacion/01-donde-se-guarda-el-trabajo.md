@@ -56,6 +56,7 @@ repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya 
 | C5 | El inicio muestra el estado en los botones (repositorio y celular) | Hecho | Vista en tus capturas |
 | C6 | Elegir el tema del inicio | Hecho | Sin probar |
 | C7 | El inicio, hecho con lo mismo que el resto de la interfaz | Hecho | Sin probar |
+| C8 | Avisar a la PC que todavía no conectó el repositorio (era F2) | Hecho | Sin probar |
 | — | Entrar desde la app (usuario, token, llave) | **Pendiente** | — |
 | — | Lo demás de las etapas 1 a 6 | **Pendiente** | — |
 
@@ -278,6 +279,38 @@ carpeta) y un aviso de error. **No la vi dentro de opensoma ni con tus datos**, 
 
 ---
 
+### C8 — Avisar a la PC que todavía no conectó el repositorio
+
+**Qué se desarrolló** (era F2):
+
+- Cuando una PC conecta un proyecto que ya compartía su backlog, deja un aviso para las demás: «esto se mudó».
+- La PC que todavía no lo conectó **ya no escribe en el backlog viejo**. Ve el backlog como estaba, con el aviso de
+  adónde se fue y quién lo conectó, en el backlog y en la Configuración del proyecto.
+- Lo que esa PC hace mientras tanto (ítems nuevos, lo que anota una sesión) queda guardado en ella y **se sube solo
+  al repositorio de opensoma cuando lo conecta**. La sesión no se frena.
+- En un proyecto que nunca compartió por su repositorio de trabajo no se deja nada ahí.
+
+**Cómo lo probé yo:** prueba automática con git de verdad y dos oficinas: A conecta, B se entera, B crea un ítem sin
+conectar, el backlog viejo no cambia, B conecta y las dos ven los tres ítems. **No lo vi en pantalla.**
+
+**Lo que no resuelve:** el aviso dice el servidor y la ruta del repositorio de opensoma (no su contenido); si el
+repositorio del trabajo es público, ese nombre se ve. Y si todas las PCs se desconectan para volver a lo de antes, el
+aviso sigue ahí: decime si ese caso te importa.
+
+**Tus pruebas** (necesitan dos PCs con el mismo proyecto, que ya compartan el backlog):
+
+| # | Qué probar | Qué tiene que pasar | Resultado | Notas |
+|---|-----------|---------------------|-----------|-------|
+| C8.1 | En la PC 1, conectar el proyecto al repositorio de opensoma | Conecta y dice que llevó el backlog | | |
+| C8.2 | En la PC 2 (sin conectar), abrir el backlog | Se ve el backlog de antes con el aviso de que ahora está en el repositorio de opensoma | | |
+| C8.3 | En la PC 2, Configuración del proyecto | Aviso amarillo arriba de «Repositorio de opensoma», con dónde está | | |
+| C8.4 | En la PC 2, crear un ítem sin conectar | Se crea y se ve en la PC 2; en la PC 1 todavía no | | |
+| C8.5 | En la PC 2, conectar el repositorio (inicio) y elegir el mismo proyecto (Configuración) | El aviso se va; el ítem de C8.4 aparece en las dos PCs junto con lo nuevo de la PC 1 | | |
+
+> NOTA:
+
+---
+
 ### Lo que falta desarrollar
 
 En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
@@ -285,7 +318,7 @@ En el orden en que lo haría. Lo marcado con ❓ espera una respuesta tuya.
 | # | Qué | Punto del plan | Por qué todavía no |
 |---|-----|----------------|--------------------|
 | F1 | **Entrar desde la app**: usuario y token, inicio de sesión en GitHub, GitLab y demás, llave SSH, todo cifrado | 5.3 | Es grande y toca seguridad. Hoy se usa la cuenta de git de la PC. Es lo que más falta hace para una segunda PC ❓ (pregunta A) |
-| F2 | **Avisar a la PC que no conectó el repositorio**: hoy sigue escribiendo en el backlog viejo, sin aviso | 5.5 | Lo encontré al desarrollar. Por ahora hay que conectarlo en todas las PCs |
+| F2 | ~~Avisar a la PC que no conectó el repositorio~~ | 5.5 | **Hecho: es C8** |
 | F3 | **Las sesiones publicadas** siguen dejando su resumen en el repositorio del trabajo | 2 | Es otra pieza del motor; la separo en la próxima tanda |
 | F4 | **Sumar una oficina en un paso**: que el equipo viaje por el repositorio de opensoma | 5.6 | Antes tengo que comprobar cómo llegan hoy los equipos a una segunda PC |
 | F5 | **Probar en servidores gratis** (GitLab, Bitbucket, Azure DevOps) | Etapa 0 | Necesita tus cuentas de prueba |

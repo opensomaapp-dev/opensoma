@@ -62,6 +62,12 @@ export function OpensomaRepo() {
       <div className="h-px bg-line" />
       <p className="text-ui text-ink-muted">{tr("Dónde va lo que opensoma comparte entre las PCs de este proyecto: el backlog, los sprints, las decisiones y la memoria. Es un repositorio de git privado, aparte de donde está el trabajo.")}</p>
       {status.isError ? <p className="text-ui text-danger">{status.error instanceof Error ? status.error.message : String(status.error)}</p> : null}
+      {data?.movedTo ? (
+        <p role="alert" className="rounded border border-warn bg-warn-tint px-3 py-2 text-ui text-ink">
+          <b>{tr("Otra PC ya llevó el backlog de este proyecto a un repositorio de opensoma.")}</b>{" "}
+          {data.movedTo.where ? tr("Está en «{where}».", { where: data.movedTo.where }) : null} {tr("Conectá ese repositorio en esta PC desde el inicio de opensoma y elegí acá el mismo proyecto. Hasta entonces esta PC no ve lo nuevo del backlog, y lo que hagas queda guardado acá y se sube cuando lo conectes.")}
+        </p>
+      ) : null}
       {!data ? null : data.link ? (
         <div className="space-y-2">
           <p className="text-ui text-ink">

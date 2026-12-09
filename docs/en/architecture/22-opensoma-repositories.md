@@ -68,10 +68,24 @@ fails, the following ones are skipped and the repository is **not connected**:
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) and the opensoma repository has nothing yet, it pushes them
    there with their whole history.
 3. It writes `.opensoma/repositorio.json`.
+4. **It leaves the moved notice** in the work remote (`refs/opensoma/mudado`, with the opensoma repository's server
+   and path, the project's name and who connected it), only if the project already shared something through that
+   remote and the notice is not there yet. In a project that never shared there nothing is added.
 
 From then on `board/shared-ref.mjs` sends that project's backlog and memory to the opensoma repository, and
 `sharedProject` returns the identity listed there. That is why a project **without a remote** (its work is not in
 git) also gets a shared backlog.
+
+### The PC that has not connected it yet
+
+A PC that has not connected keeps going to the work remote. Before reading or pushing, `ref-store.mjs` asks in the
+same network trip whether the moved notice is there. If it is, it **does not touch the old backlog** and throws
+`MovedError`, which is an `OfflineError`: the screens show the last copy with the notice of where it went, what the
+person or a session does stays in the PC's queue, and when the project is connected the queue is pushed to the
+opensoma repository. The project's Settings show it with `movedTo` from `projectRepoStatus` (it reads the copy of the
+notice, without going to the network).
+
+The notice is not removed when a PC disconnects: the others are still on the opensoma repository.
 
 ## The pieces
 
@@ -80,7 +94,7 @@ git) also gets a shared backlog.
 | `engine/src/board/ref-store.mjs` | A file in a reference of a remote: fetch, change and push without forcing |
 | `engine/src/board/shared-ref.mjs` | Decides which repository each project's shared data goes to (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | The PC's list, the connection test, whether it is private, the projects, connecting a folder |
-| `engine/src/repos/link.mjs` | The `.opensoma/repositorio.json` file (without running programs) |
+| `engine/src/repos/link.mjs` | The `.opensoma/repositorio.json` file (without running programs) and the format of the moved notice |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (the identity) and `workRepo` (the work repository) |
 | `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | The request from the home screen, in a separate process |
 | `panel/src/home/ReposDialog.tsx` | The **opensoma repository…** dialog (the home is made with the panel's things) |

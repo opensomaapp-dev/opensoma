@@ -68,10 +68,23 @@ uno falla, los siguientes no se hacen y el repositorio **no se conecta**:
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) y en el repositorio de opensoma todavía no hay nada, los sube
    ahí con toda su historia.
 3. Escribe `.opensoma/repositorio.json`.
+4. **Deja el aviso de mudanza** en el remoto del trabajo (`refs/opensoma/mudado`, con el servidor y la ruta del
+   repositorio de opensoma, el nombre del proyecto y quién lo conectó), solo si el proyecto ya compartía algo por ese
+   remoto y el aviso todavía no está. En un proyecto que nunca compartió por ahí no se suma nada.
 
 Desde ese momento `board/shared-ref.mjs` manda el backlog y la memoria de ese proyecto al repositorio de opensoma, y
 `sharedProject` devuelve la identidad anotada ahí. Por eso un proyecto **sin remoto** (su trabajo no está en git)
 también tiene backlog compartido.
+
+### La PC que todavía no lo conectó
+
+Una PC sin conectar sigue yendo al remoto del trabajo. Antes de leer o de subir, `ref-store.mjs` pregunta en el mismo
+viaje a la red si está el aviso de mudanza. Si está, **no toca el backlog viejo** y tira `MovedError`, que es un
+`OfflineError`: las pantallas muestran la última copia con el aviso de adónde se fue, lo que la persona o una sesión
+hacen queda en la cola de la PC, y al conectar el proyecto la cola se sube al repositorio de opensoma. La
+Configuración del proyecto lo muestra con `movedTo` de `projectRepoStatus` (lee la copia del aviso, sin ir a la red).
+
+El aviso no se borra al desconectar una PC: las otras siguen en el repositorio de opensoma.
 
 ## Las piezas
 
@@ -80,7 +93,7 @@ también tiene backlog compartido.
 | `engine/src/board/ref-store.mjs` | Un archivo en una referencia de un remoto: bajar, cambiar y subir sin forzar |
 | `engine/src/board/shared-ref.mjs` | Decide a qué repositorio va lo compartido de cada proyecto (`sharedRef`, `canShare`) |
 | `engine/src/repos/opensoma-repos.mjs` | La lista de la PC, la prueba de conexión, si es privado, los proyectos, conectar una carpeta |
-| `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) |
+| `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) y el formato del aviso de mudanza |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (la identidad) y `workRepo` (el repositorio del trabajo) |
 | `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | El pedido desde el inicio, en un proceso aparte |
 | `panel/src/home/ReposDialog.tsx` | El diálogo **Repositorio de opensoma…** (el inicio está hecho con lo del panel) |

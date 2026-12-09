@@ -13,7 +13,9 @@ import type { Who } from "@/lib/who";
 export type OpensomaRepo = { id: string; name: string; url: string; where: string; visibility: "private" | "public" | "local"; addedAt: string | null; checkedAt: string | null };
 export type RepoLink = { repo: string; project: string; name: string | null; where: string | null };
 export type RepoProject = { id: string; name: string; work: string | null; at: string | null; by: string | null };
-export type RepoStatus = { link: RepoLink | null; connected: boolean; repos: OpensomaRepo[]; work: string | null };
+/** Sin conectar: adónde llevó otra PC el backlog de este proyecto (para avisar que falta conectarlo acá). */
+export type RepoMoved = { where: string | null; name: string | null; by: string | null; at: string | null };
+export type RepoStatus = { link: RepoLink | null; connected: boolean; repos: OpensomaRepo[]; work: string | null; movedTo?: RepoMoved | null };
 
 const MODULE = "repos/opensoma-repos.mjs";
 const NETWORK_MS = 5 * 60_000;
