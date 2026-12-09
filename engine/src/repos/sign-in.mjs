@@ -162,7 +162,38 @@ const APP_PROBLEMS = {
 };
 const problem = (data) => new Error(APP_PROBLEMS[data.error] ?? `El servidor no dejó iniciar sesión: ${data.error_description ?? data.error}`);
 
-// ─── La sesión a medio iniciar ──────────────────────────────────────────────────────────────────────────────────
+/**
+ * Registra opensoma en un servidor propio **sin preguntar qué tipo de servidor es**: prueba pedirle un código como
+ * GitHub y como GitLab, y se queda con el que lo da. De paso comprueba que el identificador sirve antes de guardarlo.
+ * (El código que se pidió para probar no se usa: vence solo.)
+ * @returns {Promise<ReturnType<typeof appFor>>}
+ */
+export async function registerApp(url, clientId) {
+  const server = serverOf(url);
+  if (!server) throw new Error("Con el navegador se entra solo a direcciones https://");
+  const id = String(clientId ?? "").trim();
+  if (!CLIENT_ID.test(id)) throw new Error("Ese identificador de la aplicación no parece válido: es el «Client ID» (en GitLab, «Application ID») que da el servidor al registrarla");
+  let refused = null;
+  let reached = false;
+  for (const [provider, p] of Object.entries(PROVIDERS)) {
+    let data;
+    try {
+      data = await post(p.device(server.base), { client_id: id, scope: p.scope });
+      reached = true;
+    } catch (err) {
+      // No contestó como ese tipo de servidor (o no se llegó): se prueba con el otro
+      if (/no contestó como se esperaba/.test(err?.message ?? "")) reached = true;
+      continue;
+    }
+    if (data.device_code && data.user_code) return saveApp(url, provider, id);
+    // Contestó como ese tipo de servidor, pero no aceptó la aplicación: es lo que hay que contarle a la persona
+    if (APP_PROBLEMS[data.error]) refused ??= problem(data);
+  }
+  if (refused) throw refused;
+  throw new Error(reached ? `${server.host} no contestó como un GitHub ni como un GitLab que deje iniciar sesión con un código: revisá la dirección y el identificador, o cargá un usuario y una clave de acceso` : `No se pudo llegar a ${server.host}: revisá la dirección y la conexión`);
+}
+
+// ─── La sesión a medio iniciar──────────────────────────────────────────────────────────────────────────────────
 
 // El código con el que se pregunta si la persona ya confirmó vale como una llave mientras dura (minutos): cifrado
 function writePending(p) {

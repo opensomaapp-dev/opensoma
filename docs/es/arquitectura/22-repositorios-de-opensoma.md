@@ -80,7 +80,7 @@ la aplicación: solo su identificador, que es público.
 
 - **El registro** (`appFor`): el de github.com y gitlab.com viene con opensoma (`BUILT_IN`; mientras esté vacío se
   pide cargar uno). Para un servidor propio —GitHub Enterprise, GitLab instalado en la empresa— o si la empresa
-  prefiere el suyo, quien administra carga en la app el tipo de servidor y el identificador («Client ID»), que queda
+  prefiere el suyo, quien administra carga en la app solo el identificador («Client ID») —si el servidor es GitHub o GitLab lo averigua opensoma pidiéndole un código de las dos maneras (`registerApp`)—, que queda
   en `~/.opensoma/repositorios-apps.json`. No es una clave.
 - **La página que se abre** tiene que ser del mismo servidor que el repositorio; si no, no se abre.
 - **El acceso se guarda como la cuenta del repositorio** (`saveAccount` con su sesión): cifrado, junto con lo que

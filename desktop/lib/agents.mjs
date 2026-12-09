@@ -64,7 +64,8 @@ if (cmd === "estado") {
   else if (accion.startsWith("sesion-") || accion === "app") {
     // Iniciar sesión con el navegador (GitHub o GitLab) para entrar a un repositorio
     const signIn = await engine("repos/sign-in.mjs");
-    if (accion === "app") signIn.saveApp(datos.url, datos.tipo, datos.cliente);
+    // El registro propio de un servidor: qué tipo de servidor es lo averigua el motor (le pregunta al servidor)
+    if (accion === "app") await signIn.registerApp(datos.url, datos.cliente);
     if (accion === "sesion-estado" || accion === "app") out = signIn.signInStatus(datos.url);
     else if (accion === "sesion-iniciar") {
       try {

@@ -44,7 +44,7 @@ contextBridge.exposeInMainWorld("studio", {
     proyectos: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "proyectos", datos: { id } }),
     // Iniciar sesión con el navegador (GitHub o GitLab) para entrar a un repositorio: cómo se puede entrar, empezar
     // (abre el navegador y devuelve el código a escribir), esperar a que se confirme, cancelar, cerrar la sesión, y
-    // cargar el registro propio de un servidor (su tipo y el identificador público de la aplicación)
+    // cargar el registro propio de un servidor (el identificador público de la aplicación; el tipo de servidor lo averigua el motor)
     // La invitación: el código que esta PC le pasa a otra para que conecte el mismo repositorio sin cargar nada a
     // mano (no lleva claves), y abrir el que mandó otra
     invitacion: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "invitacion", datos: { id } }),
@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld("studio", {
       esperar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-esperar", datos: { url } }),
       cancelar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-cancelar", datos: { url } }),
       cerrar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-cerrar", datos: { url } }),
-      app: (url, tipo, cliente) => ipcRenderer.invoke("studio:repositorios", { accion: "app", datos: { url, tipo, cliente } }),
+      app: (url, cliente) => ipcRenderer.invoke("studio:repositorios", { accion: "app", datos: { url, cliente } }),
     },
   },
   // Abre el dictado del sistema (Windows: Win+H; macOS: Iniciar dictado): escribe lo que decís en la caja con el foco

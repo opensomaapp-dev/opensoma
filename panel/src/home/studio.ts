@@ -216,7 +216,7 @@ export type Studio = {
       esperar: (url: string) => Promise<{ ok: boolean; user?: string; reason?: string; estado?: SignInState; repos?: Repo[] }>;
       cancelar: (url: string) => Promise<unknown>;
       cerrar: (url: string) => Promise<{ estado: SignInState; repos: Repo[] }>;
-      app: (url: string, tipo: string, cliente: string) => Promise<SignInState>;
+      app: (url: string, cliente: string) => Promise<SignInState>;
     };
   };
   movil?: {

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { accountsInfo, gitAuthEnv, readAccount, saveAccount } from "../src/repos/credentials.mjs";
-import { NeedsAppError, appFor, cancelSignIn, hasPendingSignIn, refreshAccount, saveApp, signInStatus, signOut, startSignIn, waitSignIn } from "../src/repos/sign-in.mjs";
+import { NeedsAppError, appFor, cancelSignIn, hasPendingSignIn, refreshAccount, registerApp, saveApp, signInStatus, signOut, startSignIn, waitSignIn } from "../src/repos/sign-in.mjs";
 import { repoIdOf } from "../src/repos/opensoma-repos.mjs";
 import { isInvite, makeInvite, openInvite } from "../src/repos/invite.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -59,6 +59,43 @@ test("sin la aplicación registrada en ese servidor no se puede empezar: se pide
     saveApp("https://git.empresa.test/equipo/opensoma.git", "gitlab", "0123456789abcdef0123");
     assert.deepEqual([signInStatus("https://git.empresa.test/otro/repo.git").needsApp, signInStatus("https://git.empresa.test/otro/repo.git").providerName], [false, "GitLab"]);
   } finally {
+    clean();
+  }
+});
+
+/** Un servidor que contesta solo como uno de los dos (el otro camino no existe, como en uno de verdad). */
+async function onlyServer(path, answer) {
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      if (req.url !== path) return res.writeHead(404, { "Content-Type": "text/html" }), res.end("<html>Not Found</html>");
+      res.writeHead(answer.error ? 401 : 200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(answer));
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { url: `${base}/empresa/opensoma.git`, close: () => new Promise((r) => server.close(r)) };
+}
+
+test("el registro de un servidor propio: opensoma averigua solo si es GitHub o GitLab, y comprueba el identificador", async () => {
+  const code = { device_code: "d", user_code: "ABCD-1234", verification_uri: "http://x/", expires_in: 300, interval: 5 };
+  const gitlab = await onlyServer("/oauth/authorize_device", code);
+  const github = await onlyServer("/login/device/code", code);
+  const refuses = await onlyServer("/oauth/authorize_device", { error: "invalid_client", error_description: "Client authentication failed" });
+  const other = await onlyServer("/nada", code);
+  try {
+    assert.equal((await registerApp(gitlab.url, "0123456789abcdef0123456789abcdef")).provider, "gitlab");
+    assert.equal((await registerApp(github.url, "Iv23liClienteDePrueba")).provider, "github");
+    assert.equal(signInStatus(gitlab.url).providerName, "GitLab");
+    // El servidor es GitLab pero no reconoce el identificador: se dice eso, y no queda guardado
+    await assert.rejects(registerApp(refuses.url, "0123456789abcdef0123456789abcdef"), /no reconoce ese identificador/);
+    assert.equal(appFor(refuses.url), null);
+    await assert.rejects(registerApp(other.url, "0123456789abcdef0123456789abcdef"), /no contestó como un GitHub ni como un GitLab/);
+    await assert.rejects(registerApp("http://127.0.0.1:1/empresa/opensoma.git", "0123456789abcdef0123456789abcdef"), /No se pudo llegar/);
+    await assert.rejects(registerApp(gitlab.url, "con espacios"), /no parece válido/);
+  } finally {
+    await Promise.all([gitlab, github, refuses, other].map((s) => s.close()));
     clean();
   }
 });

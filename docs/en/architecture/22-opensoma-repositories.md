@@ -80,7 +80,7 @@ application secret: only its identifier, which is public.
 
 - **The registration** (`appFor`): the one for github.com and gitlab.com ships with opensoma (`BUILT_IN`; while it is
   empty the app asks for one). For an own server —GitHub Enterprise, self-hosted GitLab— or if the company prefers
-  its own, the administrator enters the server type and the identifier ("Client ID") in the app; it is kept in
+  its own, the administrator enters only the identifier ("Client ID") in the app (opensoma works out whether the server is GitHub or GitLab by asking it for a code both ways, `registerApp`); it is kept in
   `~/.opensoma/repositorios-apps.json`. It is not a secret.
 - **The page that is opened** must belong to the same server as the repository; otherwise it is not opened.
 - **The token is stored as the repository's account** (`saveAccount` with its session): encrypted, together with

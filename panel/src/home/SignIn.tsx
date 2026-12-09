@@ -21,7 +21,6 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: "ok" | "aviso" | "error"; title: string; text?: string } | null>(null);
   const [askApp, setAskApp] = useState(false);
-  const [kind, setKind] = useState("github");
   const [client, setClient] = useState("");
   // La dirección para la que se está esperando: si la persona la cambia en el medio, lo que llegue ya no es de esta
   const current = useRef(url);
@@ -38,7 +37,6 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
         .then((s) => {
           if (!alive) return;
           setState(s);
-          setKind(/gitlab/i.test(s.host ?? "") ? "gitlab" : "github");
           setAskApp(false);
           setNote(null);
         })
@@ -86,7 +84,7 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
     setBusy(true);
     setNote(null);
     try {
-      setState(await api!.app(url, kind, client.trim()));
+      setState(await api!.app(url, client.trim()));
       setAskApp(false);
       setClient("");
     } catch (err) {
@@ -133,13 +131,9 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
       ) : askApp ? (
         <div className="grid gap-2 rounded-lg border border-line p-3">
           <p className="text-ui text-ink">
-            <b>{tr("opensoma todavía no está registrado en {host}.", { host: state.host ?? "" })}</b> {tr("Quien administra ese servidor lo registra una vez como aplicación y el servidor le da un identificador. No es una clave: se puede compartir con las demás PCs.")}
+            <b>{tr("opensoma todavía no está registrado en {host}.", { host: state.host ?? "" })}</b> {tr("Quien administra ese servidor lo registra una vez como aplicación y el servidor le da un identificador. No es una clave: se puede compartir con las demás PCs. Si el servidor es GitHub o GitLab lo averigua opensoma.")}
           </p>
-          <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
-            <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={tr("Tipo de servidor")} className="h-control rounded border border-line-strong bg-surface px-2 text-ui text-ink">
-              <option value="github">GitHub</option>
-              <option value="gitlab">GitLab</option>
-            </select>
+          <div className="grid gap-2">
             <Input value={client} onChange={(e) => setClient(e.target.value)} maxLength={200} spellCheck={false} autoComplete="off" placeholder={tr("Identificador de la aplicación (Client ID)")} aria-label={tr("Identificador de la aplicación (Client ID)")} />
           </div>
           <div className="flex gap-2">

@@ -734,8 +734,8 @@ ipcMain.handle("studio:repositorios", async (_e, { accion, datos } = {}) => {
   const url = typeof datos?.url === "string" ? datos.url.trim().slice(0, 2000) : null;
   if (url && /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url)) throw new Error(tr("La dirección trae una clave escrita: sacala. La clave se carga aparte, en su casilla."));
   const limpio = { url, nombre: typeof datos?.nombre === "string" ? datos.nombre.trim().slice(0, 80) : null, id: typeof datos?.id === "string" ? datos.id.slice(0, 12) : null };
-  // Iniciar sesión con el navegador: el registro propio de un servidor (tipo e identificador público, no es una clave)
-  if (accion === "app") Object.assign(limpio, { tipo: typeof datos?.tipo === "string" ? datos.tipo.slice(0, 20) : null, cliente: typeof datos?.cliente === "string" ? datos.cliente.trim().slice(0, 200) : null });
+  // Iniciar sesión con el navegador: el registro propio de un servidor (el identificador público, no es una clave)
+  if (accion === "app") Object.assign(limpio, { cliente: typeof datos?.cliente === "string" ? datos.cliente.trim().slice(0, 200) : null });
   // La invitación de otra PC: un código sin claves (dirección, nombre y el registro del servidor)
   if (accion === "invitacion-abrir") Object.assign(limpio, { codigo: typeof datos?.codigo === "string" ? datos.codigo.trim().slice(0, 6000) : null });
   if (accion === "sesion-iniciar") {

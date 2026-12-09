@@ -50,7 +50,7 @@ http://localhost:8929/root/opensoma-prueba.git
 ## 5. Probar en opensoma
 
 1. En el inicio tocá **Repositorio de opensoma…** y pegá esa dirección.
-2. Tocá **Iniciar sesión con…**. Te pide el tipo de servidor (**GitLab**) y el identificador: pegá el Application ID.
+2. Tocá **Iniciar sesión con…**. Te pide el identificador: pegá el Application ID (que es GitLab lo averigua opensoma).
 3. Tocá **Iniciar sesión con GitLab**. Se abre el navegador: escribí el código que muestra opensoma y aceptá.
 4. Tocá **Probar y conectar**. Tienen que dar bien los cinco pasos.
 

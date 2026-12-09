@@ -430,8 +430,8 @@ y la PC queda con la sesión iniciada. Es igual en Windows, macOS y Linux.
 - **Si te sacan el acceso** en el servidor, la PC se entera al renovar: avisa que hay que iniciar sesión de nuevo y
   lo que hagas mientras tanto queda guardado en ella.
 - **Cerrar sesión** borra el acceso de esa PC.
-- **Un servidor propio** (GitHub Enterprise, GitLab de la empresa): la primera vez opensoma pide el tipo de servidor
-  y el identificador con el que el administrador lo registró. Ese identificador no es una clave.
+- **Un servidor propio** (GitHub Enterprise, GitLab de la empresa): la primera vez opensoma pide el
+  identificador con el que el administrador lo registró (si es GitHub o GitLab lo averigua solo). Ese identificador no es una clave.
 - **La invitación**: el identificador se carga en **una sola PC**. Esa PC toca **Invitar otra PC** y le pasa el
   código a las demás, que lo pegan en el lugar de la dirección. No lleva ninguna clave: cada PC entra con su cuenta.
 - **No hay nada de opensoma en el medio**: la PC habla directo con el servidor, y opensoma no tiene clave secreta.
@@ -448,7 +448,7 @@ servidor simulado (7 pruebas), no contra GitHub ni GitLab reales.
 
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|---|---|---|---|
-| C11.1 | Escribir una dirección `https://github.com/…` y tocar **Iniciar sesión con…** sin haber cargado el identificador | Pide el tipo de servidor y el identificador | | |
+| C11.1 | Escribir una dirección `https://github.com/…` y tocar **Iniciar sesión con…** sin haber cargado el identificador | Pide solo el identificador (si es GitHub o GitLab lo averigua opensoma) | | |
 | C11.2 | Cargar el identificador de la GitHub App y tocar **Iniciar sesión con GitHub** | Se abre el navegador y opensoma muestra el código | | |
 | C11.3 | Escribir el código y aceptar | «Sesión iniciada como …»; **Probar y conectar** da los cinco pasos bien | | |
 | C11.4 | En el navegador, cancelar en vez de aceptar | «No se inició sesión» | | |

@@ -45,7 +45,7 @@ En el inicio de opensoma, **Repositorio de opensoma…**.
 
 | Paso | Qué hacer | Qué tiene que pasar | Va en |
 |------|-----------|---------------------|-------|
-| 1 | Pegá la dirección de `opensoma-prueba` y tocá **Iniciar sesión con…** | Pide el tipo de servidor y el identificador | C11.1 |
+| 1 | Pegá la dirección de `opensoma-prueba` y tocá **Iniciar sesión con…** | Pide solo el identificador (si es GitHub o GitLab lo averigua opensoma) | C11.1 |
 | 2 | Elegí **GitLab**, pegá el Application ID, **Guardar**. Tocá **Iniciar sesión con GitLab** | Se abre el navegador en la página de GitLab y opensoma muestra un código | C11.2 y C11.6 |
 | 3 | En el navegador, **cancelá** (o denegá) en vez de aceptar | opensoma dice «No se inició sesión» | C11.4 |
 | 4 | Tocá de nuevo **Iniciar sesión con GitLab** y, mientras espera, **Cancelar** en opensoma | Deja de esperar y vuelve el botón, sin sesión | C11.5 |
