@@ -83,7 +83,7 @@ git) also gets a shared backlog.
 | `engine/src/repos/link.mjs` | The `.opensoma/repositorio.json` file (without running programs) |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (the identity) and `workRepo` (the work repository) |
 | `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | The request from the home screen, in a separate process |
-| `desktop/ui/home.html` | The **opensoma repository…** dialog |
+| `panel/src/home/ReposDialog.tsx` | The **opensoma repository…** dialog (the home is made with the panel's things) |
 | `panel/src/components/project/OpensomaRepo.tsx`, `panel/src/lib/fs/opensoma-repo-fs.ts`, `/api/project/repo` | The section in the project's Settings |
 
 `/api/project/repo` is **not** in the list of what the phone or another PC may request.

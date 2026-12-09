@@ -55,6 +55,7 @@ repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya 
 | C4 | Siempre privado | Hecho | Sin probar |
 | C5 | El inicio muestra el estado en los botones (repositorio y celular) | Hecho | Vista en tus capturas |
 | C6 | Elegir el tema del inicio | Hecho | Sin probar |
+| C7 | El inicio, hecho con lo mismo que el resto de la interfaz | Hecho | Sin probar |
 | — | Entrar desde la app (usuario, token, llave) | **Pendiente** | — |
 | — | Lo demás de las etapas 1 a 6 | **Pendiente** | — |
 
@@ -236,6 +237,42 @@ el tuyo da privado.
 | C6.2 | Pasar a **Oscuro** y a **El de la PC** | Cambia al momento | | |
 | C6.3 | Cerrar opensoma y abrirlo de nuevo | Abre con el tema que elegiste | | |
 | C6.4 | Abrir un proyecto | El panel mantiene su propio tema | | |
+
+> NOTA:
+
+---
+
+### C7 — El inicio, hecho con lo mismo que el resto de la interfaz
+
+**Qué se desarrolló** (lo pediste: «no como html, usá las mismas tecnologías que lo demás de la UI»):
+
+- El inicio se reescribió entero con lo del panel: React, TypeScript, Tailwind, y sus mismos componentes (botones,
+  diálogos, paginador) y colores. Tiene lo mismo que antes: abrir y crear proyectos, el celular, el repositorio de
+  opensoma, tema e idioma, los filtros, los indicadores, lo que necesita tu atención, pisos, planes, herramientas,
+  gráficos, proyectos y agentes.
+- Sigue siendo una pantalla aparte del panel (abre sin levantar ningún servidor). Se arma sola al abrir opensoma desde
+  el código y al armar el instalador.
+- **Cambia cómo se ve**: ahora tiene los colores del panel (acento azul en vez de violeta) y sus mismos botones y
+  ventanitas.
+- **Antes de probar**: `npm run install:all` (hay una dependencia nueva para armarlo).
+
+**Cómo lo probé yo:** pruebas automáticas (panel 187, opensoma 72), tipos y lint. La vi en un navegador con datos
+inventados: en oscuro y en claro, en castellano y en inglés, los tres diálogos (celular, repositorio, preparar
+carpeta) y un aviso de error. **No la vi dentro de opensoma ni con tus datos**, y no armé el instalador.
+
+**Tus pruebas:**
+
+| # | Qué probar | Qué tiene que pasar | Resultado | Notas |
+|---|-----------|---------------------|-----------|-------|
+| C7.1 | `npm run install:all` y `npm run desktop` | Dice «Inicio de opensoma armado» y abre el inicio con tus proyectos | | |
+| C7.2 | Recorrer el inicio entero | Están todos los números, gráficos, proyectos y agentes de antes, sin huecos ni textos cortados | | |
+| C7.3 | Cambiar período, proyectos y herramientas en los filtros; cerrar y abrir | Todo se recalcula y los filtros se recuerdan | | |
+| C7.4 | Abrir un proyecto, quitar uno de la lista, **Nuevo proyecto…** | Igual que antes | | |
+| C7.5 | **Celular** y **Repositorio** | Los dos diálogos andan como en C1 y C5 (repetir C1.7 a C1.10 acá) | | |
+| C7.6 | Tema claro, oscuro, y pasar a inglés | Cambia al momento y todo se lee bien | | |
+| C7.7 | Elegir el agente por defecto y su modelo; instalar o iniciar sesión en una herramienta | Igual que antes | | |
+| C7.8 | Achicar la ventana | Se acomoda sin barra horizontal | | |
+| C7.9 | Armar el instalador e instalarlo | El inicio abre igual en la app instalada | | |
 
 > NOTA:
 

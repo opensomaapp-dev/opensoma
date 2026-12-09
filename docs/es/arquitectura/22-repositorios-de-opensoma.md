@@ -83,7 +83,7 @@ también tiene backlog compartido.
 | `engine/src/repos/link.mjs` | El archivo `.opensoma/repositorio.json` (sin correr programas) |
 | `engine/src/lib/shared-project.mjs` | `sharedProject` (la identidad) y `workRepo` (el repositorio del trabajo) |
 | `desktop/lib/agents.mjs` (`repositorios`), `desktop/main.cjs` (`studio:repositorios`), `desktop/preload.cjs` | El pedido desde el inicio, en un proceso aparte |
-| `desktop/ui/home.html` | El diálogo **Repositorio de opensoma…** |
+| `panel/src/home/ReposDialog.tsx` | El diálogo **Repositorio de opensoma…** (el inicio está hecho con lo del panel) |
 | `panel/src/components/project/OpensomaRepo.tsx`, `panel/src/lib/fs/opensoma-repo-fs.ts`, `/api/project/repo` | La sección en Configuración del proyecto |
 
 `/api/project/repo` **no está** en la lista de lo que puede pedir el celular ni otra PC.

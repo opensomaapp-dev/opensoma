@@ -110,7 +110,8 @@ cd D:\Workspaces\opensoma
 npm run desktop
 ```
 
-**Inicio** (Home) opens. **Abrir carpeta…** (Open folder…) opens a project: opensoma prepares it the first time, starts
+**Inicio** (Home) opens (before opening, opensoma builds it on its own if something in `panel/src/home/` changed; it
+takes a couple of seconds). **Abrir carpeta…** (Open folder…) opens a project: opensoma prepares it the first time, starts
 its panel on a free port and shows it.
 
 For opensoma to use your own bridge or a local one (section 4.1) instead of opensoma's, on the same line:

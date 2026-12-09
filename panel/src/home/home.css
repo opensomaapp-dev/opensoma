@@ -1,0 +1,11 @@
+/* Los estilos del inicio de opensoma: los mismos tokens y utilidades que el panel (ver scripts/build-home.mjs) */
+@import "../app/globals.css";
+
+/* El inicio no carga las fuentes por la red (no tiene servidor): usa IBM Plex si está en la PC, o la del sistema */
+html {
+  height: 100%;
+}
+body {
+  min-height: 100%;
+  overflow-y: auto;
+}
