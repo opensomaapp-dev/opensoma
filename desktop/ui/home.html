@@ -69,6 +69,9 @@
     </div>
   </dialog>
 
+  <!-- A qué repositorio de opensoma está conectada esta PC: a la vista, sin abrir el diálogo -->
+  <button type="button" id="repos-estado" class="repos-estado" hidden></button>
+
   <div id="aviso" class="aviso" hidden></div>
 
   <!-- Filtros del tablero: período, proyectos y herramientas (se combinan; vacío = todos) -->
@@ -395,7 +398,23 @@
         donde.replaceChildren(el("span", { class: "mal" }, tr("No se pudieron leer sus proyectos: {error}", { error: limpio(err) })));
       }
     }
+    // En el inicio, a la vista: a qué repositorio está conectada esta PC (o el aviso de que uno quedó público)
+    function pintarEstado(repos) {
+      const linea = $("repos-estado");
+      linea.hidden = !repos.length;
+      if (!repos.length) return;
+      const publicos = repos.filter((r) => r.visibility === "public");
+      linea.className = `repos-estado ${publicos.length ? "mal" : "ok"}`;
+      const nombres = listaTexto(repos.map((r) => r.name));
+      linea.replaceChildren(
+        el("span", { class: "repos-punto" }),
+        publicos.length
+          ? tr("El repositorio de opensoma «{name}» quedó público: no se sube nada ahí hasta que vuelva a ser privado.", { name: publicos[0].name })
+          : tr("{n, plural, one {Conectado al repositorio de opensoma «{names}» (privado)} other {Conectado a # repositorios de opensoma: {names}}}", { n: repos.length, names: nombres }),
+      );
+    }
     function pintarLista(repos) {
+      pintarEstado(repos);
       $("repos-lista").replaceChildren(
         ...(repos.length
           ? repos.map((r) => {
@@ -454,11 +473,13 @@
         boton.textContent = tr("Probar y conectar");
       }
     };
-    $("repos").onclick = () => {
+    $("repos").onclick = $("repos-estado").onclick = () => {
       pintarPasos(null);
       dlg.showModal();
       cargar();
     };
+    // Al abrir opensoma: solo la línea del inicio (lee la lista de esta PC, sin ir a la red)
+    api?.lista().then((r) => pintarEstado(r.repos)).catch(() => {});
     $("repos-cerrar").onclick = () => dlg.close();
   }
 

@@ -411,3 +411,8 @@ td .cambio { float: none; }
 .repos-pasos .ok b { color: var(--ok); }
 .repos-pasos .mal, .repos-lista .mal, .repos-proyectos .mal { color: var(--danger); }
 .repos-listo { margin-bottom: 4px; }
+/* La línea del inicio: a qué repositorio de opensoma está conectada esta PC (se toca para abrir el diálogo) */
+.repos-estado { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.repos-estado.mal { color: var(--danger); border-color: var(--danger); }
+.repos-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.repos-estado.mal .repos-punto { background: var(--danger); }
