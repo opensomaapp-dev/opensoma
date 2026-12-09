@@ -1,0 +1,88 @@
+# GitLab local para probar el inicio de sesión
+
+Sirve para probar **Iniciar sesión con GitLab** (C11 del [plan 01](../01-donde-se-guarda-el-trabajo.md)) como si
+fuera el servidor de una empresa. Es solo para una PC de desarrollo: va por `http` y sin copias de respaldo.
+
+## Qué hace falta
+
+- **Docker Desktop** instalado y abierto, con al menos 6 GB de memoria.
+- Unos 3 GB de disco para la imagen.
+
+## 1. Levantarlo
+
+Parado en esta carpeta (`planificacion/gitlab-prueba`):
+
+```powershell
+docker compose up -d
+```
+
+La primera vez tarda entre 5 y 10 minutos. Está listo cuando el estado dice `healthy`:
+
+```powershell
+docker compose ps
+```
+
+## 2. Entrar como administrador
+
+Abrí `http://localhost:8929`. El usuario es `root` y la clave inicial sale con:
+
+```powershell
+docker compose exec gitlab cat /etc/gitlab/initial_root_password
+```
+
+Esa clave no se comparte ni se pega en ningún chat. GitLab borra ese archivo a las 24 horas: cambiá la clave al entrar.
+
+## 3. Registrar opensoma
+
+1. **Admin area → Applications → Add new application**.
+2. Nombre: `opensoma`.
+3. Redirect URI: `http://localhost:8929` (lo pide, pero no se usa).
+4. **Desmarcá «Confidential»**.
+5. Marcá `read_user` y `write_repository`.
+6. Guardá y copiá el **Application ID**. No es una clave: se puede compartir.
+
+## 4. Crear el repositorio
+
+Creá un proyecto **privado** y vacío, sin README, por ejemplo `opensoma-prueba`. Su dirección queda:
+
+```
+http://localhost:8929/root/opensoma-prueba.git
+```
+
+## 5. Probar en opensoma
+
+1. En el inicio tocá **Repositorio de opensoma…** y pegá esa dirección.
+2. Tocá **Iniciar sesión con…**. Te pide el tipo de servidor (**GitLab**) y el identificador: pegá el Application ID.
+3. Tocá **Iniciar sesión con GitLab**. Se abre el navegador: escribí el código que muestra opensoma y aceptá.
+4. Tocá **Probar y conectar**. Tienen que dar bien los cinco pasos.
+
+Las pruebas a anotar en el plan son C11.1 a C11.9.
+
+## Apagarlo y borrarlo
+
+Apagarlo sin perder nada:
+
+```powershell
+docker compose stop
+```
+
+Volver a prenderlo:
+
+```powershell
+docker compose start
+```
+
+Borrarlo con todos sus datos:
+
+```powershell
+docker compose down -v
+```
+
+## Si algo no anda
+
+- **La página no abre o da error 502**: todavía está arrancando. Esperá a que `docker compose ps` diga `healthy`.
+- **Anda muy lento**: el archivo le baja el consumo a propósito. Dale más memoria a Docker Desktop.
+- **El puerto 8929 está ocupado**: cambialo en `docker-compose.yml` en los dos lugares (`ports` y `external_url`) y
+  usá ese número en todas las direcciones de arriba.
+- **opensoma dice que la aplicación no puede iniciar sesión con un código**: revisá que «Confidential» esté
+  desmarcado y que la imagen sea GitLab 17.9 o posterior.
