@@ -23,6 +23,12 @@ test("consultas de agentes: si falla, el error es el último renglón de lo que 
   await assert.rejects(queryAgents("C:/opensoma", ["x"], { execFileImpl }), /Consulta desconocida: x/);
 });
 
+test("consultas de agentes: si el proceso se cayó, el error es el motivo y no la versión de Node", async () => {
+  const crash = ["node:fs:1282", "  return binding.rmSync(x);", "", "Error: EPERM, Permission denied: C:/tmp/x", "    at rmSync (node:fs:1282:18)", "", "Node.js v24.21.0"].join("\n");
+  const execFileImpl = (_e, _a, _o, cb) => cb(new Error("exit 1"), "", crash);
+  await assert.rejects(queryAgents("C:/opensoma", ["x"], { execFileImpl }), /^Error: Error: EPERM, Permission denied/);
+});
+
 test("consulta recordada: la primera espera; después devuelve lo guardado al instante (también al reabrir) y lo renueva por detrás", async () => {
   const fs = require("node:fs");
   const os = require("node:os");

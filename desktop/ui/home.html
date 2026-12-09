@@ -438,6 +438,10 @@
         const r = await api.conectar(url, $("repos-nombre").value.trim() || null);
         pintarPasos(r.steps);
         if (r.ok) {
+          // Que quede dicho con todas las letras: está conectado y se comprobó que es privado
+          $("repos-pasos").prepend(
+            el("li", { class: "ok repos-listo" }, el("b", {}, r.repo.visibility === "local" ? tr("Listo: «{name}» quedó conectado en esta PC.", { name: r.repo.name }) : tr("Listo: «{name}» quedó conectado en esta PC, y se comprobó que es privado.", { name: r.repo.name }))),
+          );
           $("repos-url").value = "";
           $("repos-nombre").value = "";
           pintarLista(r.repos);

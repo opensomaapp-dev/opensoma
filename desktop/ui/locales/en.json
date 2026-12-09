@@ -365,5 +365,7 @@
   "No se pudieron leer sus proyectos: {error}": "Its projects could not be read: {error}",
   "Todavía no conectaste ninguno.": "You haven't connected any yet.",
   "¿Quitar «{name}» de esta PC? No se borra nada en el servidor. Los proyectos que lo usan dejan de compartir hasta que lo conectes de nuevo.": "Remove “{name}” from this PC? Nothing is deleted on the server. The projects that use it stop sharing until you connect it again.",
-  "Probando…": "Testing…"
+  "Probando…": "Testing…",
+  "Listo: «{name}» quedó conectado en esta PC.": "Done: “{name}” is connected on this PC.",
+  "Listo: «{name}» quedó conectado en esta PC, y se comprobó que es privado.": "Done: “{name}” is connected on this PC, and it was checked to be private."
 }

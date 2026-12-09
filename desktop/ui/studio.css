@@ -410,3 +410,4 @@ td .cambio { float: none; }
 .repos-pasos { margin-top: 12px; gap: 4px; }
 .repos-pasos .ok b { color: var(--ok); }
 .repos-pasos .mal, .repos-lista .mal, .repos-proyectos .mal { color: var(--danger); }
+.repos-listo { margin-bottom: 4px; }

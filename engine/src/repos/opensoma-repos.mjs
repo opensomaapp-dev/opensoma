@@ -72,6 +72,19 @@ function update(id, change) {
   return repos[i];
 }
 
+/**
+ * Borra una carpeta temporal **sin tirar**. En Windows, git a veces deja un proceso suyo unos segundos más (el
+ * administrador de credenciales, su mantenimiento) y la carpeta todavía no se deja borrar: que quede basura en la
+ * carpeta temporal no puede hacer fallar una conexión que salió bien.
+ */
+function discard(dir) {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {
+    /* queda en la carpeta temporal: la limpia el sistema */
+  }
+}
+
 /** Una carpeta de esta PC o de la red (no un servidor): `C:\…`, `/…`, `\\servidor\…`, `file://…`. */
 const isLocal = (url) => /^file:\/\//i.test(url) || !normalizeRemote(url);
 
@@ -144,7 +157,7 @@ function anonymousRead(url) {
     const r = spawnSync("git", ["-c", "credential.helper=", "ls-remote", `${scheme}://${where}`], { cwd: tmp, encoding: "utf8", windowsHide: true, timeout: 30_000, env });
     return { ok: r.status === 0, err: String(r.stderr ?? r.error?.message ?? "").trim() };
   } finally {
-    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    discard(tmp);
   }
 }
 
@@ -213,7 +226,7 @@ export function probeRepo(rawUrl, { anonymous } = {}) {
     step("borra", removed.ok, removed.err || removed.out);
     return done(v);
   } finally {
-    rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    discard(tmp);
   }
 }
 
@@ -242,7 +255,7 @@ export function addRepo({ url: rawUrl, name = null }, { anonymous, now = Date.no
 export function removeRepo(id) {
   const repo = repoOf(id);
   writeRegistry(readRegistry().filter((r) => r.id !== repo.id));
-  rmSync(mirrorDir(repo.id), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  discard(mirrorDir(repo.id));
   return listRepos();
 }
 
