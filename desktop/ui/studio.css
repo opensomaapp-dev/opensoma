@@ -411,12 +411,12 @@ td .cambio { float: none; }
 .repos-pasos .ok b { color: var(--ok); }
 .repos-pasos .mal, .repos-lista .mal, .repos-proyectos .mal { color: var(--danger); }
 .repos-listo { margin-bottom: 4px; }
-/* El botón del repositorio de opensoma cuando la PC ya está conectada: punto de estado, nombre y si es privado */
-#repos.conectado { display: inline-flex; align-items: center; gap: 8px; }
+/* Los botones del inicio que muestran su estado (repositorio de opensoma, celular): punto, nombre y una etiqueta */
+.acciones button.conectado { display: inline-flex; align-items: center; gap: 8px; }
 .repos-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
 .repos-rotulo { color: var(--muted); font-weight: 400; }
 .repos-nombre { font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .repos-etiqueta { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--ok); }
-#repos.mal { border-color: var(--danger); }
-#repos.mal .repos-punto { background: var(--danger); }
-#repos.mal .repos-etiqueta { color: var(--danger); }
+.acciones button.conectado.mal { border-color: var(--danger); }
+.acciones button.conectado.mal .repos-punto { background: var(--danger); }
+.acciones button.conectado.mal .repos-etiqueta { color: var(--danger); }

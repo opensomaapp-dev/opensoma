@@ -298,6 +298,28 @@
     const movil = window.studio?.movil;
     if (!movil?.qr) $("celular").hidden = true;
 
+    // En el inicio, a la vista y en el mismo botón: si esta PC tiene un celular vinculado y si hay conexión con el puente
+    const botonCel = $("celular");
+    const sinVincular = botonCel.textContent;
+    function pintarBoton(s) {
+      const lista = s?.celulares ?? [];
+      const ok = s?.estado === "conectado";
+      botonCel.classList.toggle("conectado", lista.length > 0);
+      botonCel.classList.toggle("mal", lista.length > 0 && !ok);
+      if (!lista.length) {
+        botonCel.removeAttribute("title");
+        return botonCel.replaceChildren(sinVincular);
+      }
+      botonCel.replaceChildren(
+        el("span", { class: "repos-punto" }),
+        el("span", { class: "repos-rotulo" }, tr("Celular")),
+        el("b", { class: "repos-nombre" }, lista.length === 1 ? lista[0].nombre : tr("{n} vinculados", { n: lista.length })),
+        el("span", { class: "repos-etiqueta" }, ok ? tr("Conectado") : s?.estado === "conectando" ? tr("Conectando…") : tr("Sin conexión")),
+      );
+      botonCel.title = tr("Celulares vinculados a esta PC: {names}", { names: listaTexto(lista.map((c) => c.nombre)) });
+    }
+    movil?.estado?.().then(pintarBoton).catch(() => {});
+
     function pintarEstado(s) {
       const ok = s?.estado === "conectado";
       $("cel-estado").textContent = ok ? tr("Conectado") : s?.estado === "conectando" ? tr("Conectando…") : tr("Sin conexión");
@@ -344,6 +366,7 @@
     }
     // Cambios mientras está abierto: se vinculó un celular o volvió la conexión
     movil?.onCambio?.((s) => {
+      pintarBoton(s);
       if (!dlg.open) return;
       if (pintarEstado(s) && !$("cel-qr").querySelector("img")) generar();
     });
