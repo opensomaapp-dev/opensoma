@@ -233,6 +233,11 @@ N ítems" (The team proposes N items), grouped by sprint: look at them and press
 backlog; they all enter together and the other PCs see them) or **Descartar** (Discard). Then assign each to a PC if
 you want, and each PC launches its session from its own.
 
+**The request is planned on one PC only.** If another PC plans the same thing, it leaves its own proposal with the
+same stories worded differently, and adding it duplicates the backlog. That is why, when the backlog already has
+unfinished items, opensoma warns before adding, marks the proposed ones that seem repeated (**ya está: P-1**, already
+there) and offers **Descartar** (Discard) first; if they are new work after all, **Sumar igual** (Add anyway).
+
 **Which team does each item.** Each item says which **craft** it needs ("Oficio: interfaz web", "Oficio:
 pruebas"): the kind of work. The Scrum team writes it by itself; on an item you create, you set it in **Qué oficio
 pide** (What craft it needs; optional). Open the item and you will see **which team can do it**: the ones on this

@@ -257,6 +257,13 @@ The **scrum** team (it ships with opensoma) leaves the backlog in `specs/scrum/b
 
 A person looks at it in Pisos and presses **Sumar al backlog** (Add to the backlog) or **Descartar**, as before.
 
+**A proposal that repeats the backlog.** Adding does not compare: `createMany` appends whatever it gets. If two PCs
+plan the same request, each leaves its own proposal, and adding both leaves the backlog with everything twice (it
+happened in the first multi-PC test: 17 stories, 34 items). So the screen warns before adding when the backlog already
+has unfinished items and marks the proposed ones that seem repeated (`planRepeats` in `panel/src/lib/plan-repeats.ts`:
+the same title, or the same leading code, as in "H0.1 — …"). It decides nothing: it offers **Descartar** first and
+keeps **Sumar igual** (Add anyway). Finished items do not count.
+
 ### Each item's craft: which team does it
 
 The Scrum team decides **what** gets done, but it does not know which teams each PC has. So that the person knows

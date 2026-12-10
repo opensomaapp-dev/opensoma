@@ -223,6 +223,11 @@ Master** revisa que se pueda hacer. Cuando termina, en **Pisos → El backlog de
 N ítems», agrupados por sprint: miralos y apretá **Sumar al backlog** (entran todos juntos y los ven las otras PCs) o
 **Descartar**. Después asignás cada uno a una PC si querés, y cada PC lanza su sesión desde el suyo.
 
+**El pedido se planifica en una sola PC.** Si otra PC planifica lo mismo, deja su propia propuesta con las mismas
+historias redactadas distinto, y sumarla duplica el backlog. Por eso, cuando el backlog ya tiene ítems sin terminar,
+opensoma avisa antes de sumar, marca los propuestos que parecen repetidos (**ya está: P-1**) y ofrece primero
+**Descartar**; si igual son trabajo nuevo, **Sumar igual**.
+
 **Con qué equipo se hace cada ítem.** Cada ítem dice qué **oficio** pide («Oficio: interfaz web», «Oficio:
 pruebas»): el tipo de trabajo. El equipo Scrum lo escribe solo; en un ítem que creás vos lo ponés en **Qué oficio
 pide** (es opcional). Abrí el ítem y vas a ver **qué equipo lo puede hacer**: los de esta PC que son de ese oficio
