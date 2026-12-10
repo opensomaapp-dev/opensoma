@@ -56,6 +56,36 @@ http://localhost:8929/root/opensoma-prueba.git
 
 El paso a paso de las pruebas, con qué anotar en el plan, está en [PRUEBAS.md](PRUEBAS.md).
 
+## Con dos PCs
+
+El GitLab corre en una PC (la «PC 1») y la otra entra por la red de tu casa u oficina. Las dos tienen que usar **la
+misma dirección**, con la IP de la PC 1 (no `localhost`): GitLab arma con ella la página donde se confirma el inicio
+de sesión, y opensoma no abre una página que no sea del mismo servidor que el repositorio.
+
+1. **En la PC 1**, averiguá su IP en la red (algo como `192.168.1.50`):
+
+   ```powershell
+   ipconfig
+   ```
+
+2. Levantá el GitLab con esa IP (cambiá el número por el tuyo). Tarda unos minutos en reconfigurarse; no pierde datos:
+
+   ```powershell
+   $env:GITLAB_HOST = "192.168.1.50"; docker compose up -d
+   ```
+
+3. Windows puede preguntar si dejás que Docker reciba conexiones de la red: aceptá para redes **privadas**. Si desde
+   la PC 2 no abre `http://192.168.1.50:8929` en el navegador, es el firewall de la PC 1.
+4. **En la PC 1**, en opensoma: quitá el repositorio que estaba con `localhost` y conectalo de nuevo con
+   `http://192.168.1.50:8929/…`. Es otro servidor para opensoma: pide el Application ID otra vez (el mismo de antes).
+5. En la lista, tocá **Invitar otra PC** y pasale el código a la PC 2 (por chat, mail, lo que quieras: no lleva claves).
+6. **En la PC 2**, en opensoma: **Repositorio de opensoma…**, pegá la invitación en el lugar de la dirección, **Iniciar
+   sesión con GitLab** (con un usuario de ese GitLab que sea miembro del proyecto) y **Probar y conectar**.
+7. En cada PC, abrí el mismo proyecto de trabajo y en **Configuración → Repositorio de opensoma** tocá **Conectar este
+   proyecto**. En la PC 2 tiene que quedar elegido el proyecto que anotó la PC 1.
+
+Va por http, sin cifrar: sirve para una prueba en tu red, no para dejarlo así.
+
 ## Apagarlo y borrarlo
 
 Apagarlo sin perder nada:

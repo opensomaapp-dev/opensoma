@@ -20,7 +20,9 @@ services:
       - "8929:8929"
     environment:
       GITLAB_OMNIBUS_CONFIG: |
-        external_url 'http://localhost:8929'
+        # Para probar desde otra PC, GITLAB_HOST es el nombre o la IP de esta PC en la red (ver README, «Con dos PCs»):
+        # GitLab arma con esa dirección la página donde se confirma el inicio de sesión
+        external_url 'http://${GITLAB_HOST:-localhost}:8929'
         # Menos consumo: es para una sola persona probando
         puma['worker_processes'] = 0
         sidekiq['concurrency'] = 5
