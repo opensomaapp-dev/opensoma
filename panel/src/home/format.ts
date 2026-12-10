@@ -10,7 +10,8 @@ export const whole = (n: number) => new Intl.NumberFormat(intlLocale()).format(M
 export const decimal = (n: number) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(n);
 export const amount = (a: number) => (a < 10 ? new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 2 }).format(a) : whole(a));
 export const percent = (v: number | null) => (v === null ? "—" : `${v < 10 && v > 0 ? new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v) : Math.round(v)}%`);
-export const listText = (xs: string[]) => new Intl.ListFormat(textLocale(), { type: "conjunction" }).format(xs);
+// Solo textos: `Intl.ListFormat` tira un error con cualquier otra cosa, y lo que llega de otra PC no se controla acá
+export const listText = (xs: unknown[]) => new Intl.ListFormat(textLocale(), { type: "conjunction" }).format(xs.filter((x): x is string => typeof x === "string" && x !== ""));
 
 export const duration = (ms: number) => {
   const m = Math.round(ms / 60000);

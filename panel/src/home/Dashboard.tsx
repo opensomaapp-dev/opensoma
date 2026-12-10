@@ -170,6 +170,10 @@ function Line({ pill, title, detail, when, action, hint }: { pill: [string, Tone
 
 // ── Lo que necesita tu atención (de todos los proyectos) ─────────────────────
 // Lo arma el motor por proyecto (projects-overview.mjs → attention); acá se juntan, con los filtros de proyecto
+// Quién trabaja en una sesión de otra PC, por su rol y sin repetir (dos réplicas del mismo rol se nombran una vez).
+// Llega como objetos (rol, herramienta, tarea); se aceptan también nombres sueltos, de una versión anterior
+const who = (ws?: ({ role?: string } | string)[]) => [...new Set((ws ?? []).map((w) => (typeof w === "string" ? w : w?.role)).filter((r): r is string => typeof r === "string" && r !== ""))];
+
 const attentionKind = (kind: string): [string, Tone, (n: number) => string] =>
   (
     ({
@@ -325,7 +329,7 @@ export function Floors({ recents }: { recents: Recent[] }) {
                         <strong>{o.name}</strong> · {c.title}
                       </>
                     }
-                    detail={`${c.tasksTotal ? tr("{a} de {b} tareas ({pct}%)", { a: c.tasksDone, b: c.tasksTotal, pct }) : tr("Planificando")}${c.working?.length ? ` · ${tr("trabajan {who}", { who: listText(c.working) })}` : ""}`}
+                    detail={`${c.tasksTotal ? tr("{a} de {b} tareas ({pct}%)", { a: c.tasksDone, b: c.tasksTotal, pct }) : tr("Planificando")}${who(c.working).length ? ` · ${tr("trabajan {who}", { who: listText(who(c.working)) })}` : ""}`}
                   />
                 );
               }),

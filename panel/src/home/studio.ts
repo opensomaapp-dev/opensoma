@@ -180,7 +180,9 @@ export type Floor = {
 export type FloorItem = {
   id: string;
   name: string;
-  current?: (Omit<Current, "working"> & { working?: string[] })[];
+  // Quién trabaja en cada sesión llega como en esta PC (rol, herramienta, tarea); una versión anterior mandaba solo
+  // los nombres
+  current?: (Omit<Current, "working"> & { working?: (Working | string)[] })[];
 };
 
 export type Theme = "claro" | "oscuro" | "sistema";
