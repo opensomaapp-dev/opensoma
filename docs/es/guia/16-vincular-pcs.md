@@ -183,8 +183,8 @@ su repositorio remoto; la carpeta puede llamarse distinto en cada una). Abrí el
   herramientas listas.
 - Abajo, las PCs de la cuenta que no tienen este proyecto.
 
-Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), solo aparece esta PC: opensoma no tiene cómo
-reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
+Si el proyecto no tiene un repositorio remoto (por ejemplo, en GitHub) ni está conectado a un repositorio de opensoma,
+solo aparece esta PC: opensoma no tiene cómo reconocerlo en otra. Y si una PC dice que tiene una versión anterior de opensoma, actualizala.
 
 **El edificio.** Arriba de **Pisos** el proyecto se ve como un edificio: cada PC es un piso (esta es el 1). En cada
 piso están los agentes de su equipo: los que trabajan flotan frente a su pantalla, los demás descansan. Si un piso late

@@ -191,8 +191,8 @@ repository's address; the folder may have a different name on each). Open the pr
   PC to watch it in the Office.
 - Below, the PCs of the account that do not have this project.
 
-If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
-recognise it on another. And if a PC says it has an earlier opensoma version, update it.
+If the project has no remote repository (on GitHub, for example) and is not connected to an opensoma repository, only
+this PC shows up: opensoma has no way to recognise it on another. And if a PC says it has an earlier opensoma version, update it.
 
 **The building.** At the top of **Pisos** the project is shown as a building: each PC is a floor (this one is 1). Each
 floor has its team's agents: the ones working float in front of their screen, the rest are resting. If a floor pulses
