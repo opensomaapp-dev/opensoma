@@ -160,7 +160,10 @@ repository, or when the project's work is not in git (a folder of documents, for
    that repository. If the repository is on **GitHub** or **GitLab**, instead of the token you can click **Sign in
    with…**: the browser opens, you type the code opensoma shows and accept with your account. The session renews
    itself. The first time on a company's own server, opensoma asks for the identifier the administrator registered
-   it with there (it is not a secret). That is done on **one PC only**: on the others, paste in
+   it with there (it is not a secret, and it is a single one for every repository on that server; opensoma works
+   out whether it is GitHub or GitLab). Saving it opens the browser to sign in. If the server is a GitLab, whoever
+   registered the application must have ticked **Device authorization grant** on it: if it is missing, opensoma
+   says so. Entering the identifier is done on **one PC only**: on the others, paste in
    place of the address the **invitation** you are given (on the PC that already connected it, the **Invite another
    PC** button). It fills everything in and carries no secret: each PC signs in with its own account.
 3. Click **Test and connect**. opensoma checks that it can reach it, that it is private, that it can write and that

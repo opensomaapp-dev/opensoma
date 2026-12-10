@@ -152,7 +152,10 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
    Si el repositorio está en **GitHub** o en **GitLab**, en vez de la clave podés tocar **Iniciar sesión con…**: se
    abre el navegador, escribís el código que te muestra opensoma y aceptás con tu cuenta. La sesión se renueva sola.
    La primera vez en un servidor propio de la empresa, opensoma pide el identificador con el que el administrador lo
-   registró ahí (no es una clave). Eso se hace en **una sola PC**: en las demás, pegá en el lugar de la dirección la
+   registró ahí (no es una clave, y es uno solo para todos los repositorios de ese servidor; si es GitHub o GitLab
+   lo averigua opensoma). Al guardarlo se abre el navegador para iniciar sesión. Si el servidor es un GitLab, quien
+   registró la aplicación tiene que haberle tildado **Device authorization grant**: si falta, opensoma lo dice.
+   Cargar el identificador se hace en **una sola PC**: en las demás, pegá en el lugar de la dirección la
    **invitación** que te pasen (en la PC que ya lo conectó, botón **Invitar otra PC**). Completa todo sola y no lleva
    ninguna clave: cada PC entra con su propia cuenta.
 3. Tocá **Probar y conectar**. opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se

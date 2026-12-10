@@ -89,7 +89,9 @@ Lo mismo vale para una **sesión iniciada con el navegador** en GitHub o GitLab 
 y lo que sirve para renovarlo se guardan cifrados en ese archivo, vencen en horas y se renuevan solos. opensoma no
 tiene clave secreta de aplicación ni servidor en el medio: el identificador de la aplicación es público, y el código
 con el que espera la confirmación también se guarda cifrado mientras dura. Solo se abre en el navegador una página
-del mismo servidor que el repositorio.
+del mismo servidor que el repositorio. Si alguien pega la clave secreta de la aplicación donde va el identificador
+(la de GitLab empieza con `gloas-`), opensoma lo avisa y no la guarda ni la manda a ningún lado. Y conectar un
+repositorio no deja nada adentro: lo que la prueba de conexión escribe, lo borra.
 
 ## Ejecución sin inyección ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
 

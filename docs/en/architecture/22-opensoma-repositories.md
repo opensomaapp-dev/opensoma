@@ -87,6 +87,13 @@ application secret: only its identifier, which is public.
   empty the app asks for one). For an own server —GitHub Enterprise, self-hosted GitLab— or if the company prefers
   its own, the administrator enters only the identifier ("Client ID") in the app (opensoma works out whether the server is GitHub or GitLab by asking it for a code both ways, `registerApp`); it is kept in
   `~/.opensoma/repositorios-apps.json`. It is not a secret.
+  - It is entered **once per server**, not per repository: it is valid for every repository on that server.
+  - `registerApp` checks the identifier before saving it: if no server type accepts it, it says why and saves
+    nothing. Once saved, the screen carries on by itself and opens the browser to sign in.
+  - If the application's **secret** is pasted instead of the identifier (GitLab's starts with `gloas-`), opensoma
+    says so, does not save it and does not send it to the server: it never uses it.
+  - A registration saved with the wrong server type **fixes itself** on sign-in (`startSignIn` works it out again
+    if the server does not answer as expected).
 - **The page that is opened** must belong to the same server as the repository; otherwise it is not opened.
 - **The token is stored as the repository's account** (`saveAccount` with its session): encrypted, together with
   what renews it and when it expires. It reaches git the same way as an access token entered by hand.
@@ -97,6 +104,9 @@ application secret: only its identifier, which is public.
   to git, the backlog says a new sign-in is needed and what is done meanwhile stays in the PC's queue, as when offline.
 - **Signing out** deletes the token from that PC. Removing opensoma's permission completely is done in the account on
   the server.
+- **Checked against a real server:** with a self-hosted GitLab 19.6 (the one in `planificacion/gitlab-prueba/`),
+  asking for the code, confirming in the browser, saving the session and the connection test all worked. Renewing
+  the session, revocation and GitHub are still tested only against the simulated server of the tests.
 
 ### The invitation for the other PCs
 
@@ -129,6 +139,10 @@ connected the repository builds a code (**Invite another PC**) and the other one
 
 1. **Which project it is:** the one given; otherwise the one already listed with the same work repository;
    otherwise a new one.
+   On the screen (`OpensomaRepo.tsx`) what need not be chosen is not asked: with a single connected repository
+   there is no list, if no PC has listed a project it does not ask which one it is, the name comes filled in (that
+   of the work repository) and the project that already has that name is preselected. Connecting is still a
+   button: it can move the backlog that was already shared to the repository, and the person decides that.
 2. **It moves what was already there:** if the project shared its backlog or its memory through its own remote
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) and the opensoma repository has nothing yet, it pushes them
    there with their whole history.

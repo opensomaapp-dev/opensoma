@@ -87,6 +87,13 @@ la aplicación: solo su identificador, que es público.
   pide cargar uno). Para un servidor propio —GitHub Enterprise, GitLab instalado en la empresa— o si la empresa
   prefiere el suyo, quien administra carga en la app solo el identificador («Client ID») —si el servidor es GitHub o GitLab lo averigua opensoma pidiéndole un código de las dos maneras (`registerApp`)—, que queda
   en `~/.opensoma/repositorios-apps.json`. No es una clave.
+  - Se carga **una vez por servidor**, no por repositorio: vale para todos los repositorios de ese servidor.
+  - `registerApp` comprueba el identificador antes de guardarlo: si ningún tipo de servidor lo acepta, dice por qué
+    y no guarda nada. Guardado, la pantalla sigue sola y abre el navegador para iniciar sesión.
+  - Si pegan la **clave secreta** de la aplicación en vez del identificador (la de GitLab empieza con `gloas-`),
+    opensoma lo dice, no la guarda y no la manda al servidor: nunca la usa.
+  - Un registro que quedó con el tipo de servidor equivocado **se corrige solo** al iniciar sesión (`startSignIn`
+    vuelve a averiguarlo si el servidor no contesta como se esperaba).
 - **La página que se abre** tiene que ser del mismo servidor que el repositorio; si no, no se abre.
 - **El acceso se guarda como la cuenta del repositorio** (`saveAccount` con su sesión): cifrado, junto con lo que
   sirve para renovarlo y cuándo vence. A git le llega igual que una clave de acceso.
@@ -97,6 +104,9 @@ la aplicación: solo su identificador, que es público.
   a git, el backlog avisa que hay que iniciar sesión de nuevo y lo que se hace mientras tanto queda en la cola de la
   PC, como sin conexión.
 - **Cerrar sesión** borra el acceso de esa PC. Sacarle el permiso a opensoma del todo se hace en la cuenta del servidor.
+- **Comprobado contra un servidor de verdad:** con un GitLab 19.6 propio (el de `planificacion/gitlab-prueba/`)
+  anduvo pedir el código, confirmar en el navegador, guardar la sesión y la prueba de conexión. Renovar la sesión,
+  la revocación y GitHub siguen probados solo contra el servidor simulado de las pruebas.
 
 ### La invitación para las demás PCs
 
@@ -128,6 +138,10 @@ conectó el repositorio arma un código (**Invitar otra PC**) y la otra lo pega 
 
 1. **Qué proyecto es:** el que se indica; si no, el que ya está anotado con el mismo repositorio de trabajo; si no,
    uno nuevo.
+   En la pantalla (`OpensomaRepo.tsx`) lo que no hay que elegir no se pregunta: con un solo repositorio conectado
+   no hay lista, si ninguna PC anotó un proyecto no se pregunta cuál es, el nombre viene puesto (el del repositorio
+   del trabajo) y queda elegido el proyecto que ya tenga ese nombre. Conectar sigue siendo un botón: puede llevar
+   al repositorio el backlog que ya se compartía, y eso lo decide la persona.
 2. **Lleva lo que ya había:** si el proyecto compartía su backlog o su memoria por su propio remoto
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) y en el repositorio de opensoma todavía no hay nada, los sube
    ahí con toda su historia.

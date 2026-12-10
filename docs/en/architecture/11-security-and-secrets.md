@@ -92,7 +92,9 @@ The same holds for a **session started with the browser** on GitHub or GitLab (`
 and what renews it are stored encrypted in that file, expire in hours and renew themselves. opensoma has no
 application secret and no server in between: the application identifier is public, and the code it waits for the
 confirmation with is also stored encrypted while it lasts. Only a page on the same server as the repository is opened
-in the browser.
+in the browser. If someone pastes the application's secret where the identifier goes (GitLab's starts with
+`gloas-`), opensoma says so and neither saves it nor sends it anywhere. And connecting a repository leaves nothing
+in it: whatever the connection test writes, it deletes.
 
 ## Execution without injection ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
 

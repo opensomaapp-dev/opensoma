@@ -1,7 +1,7 @@
 # Plan 1 — Dónde se guarda y se comparte el trabajo
 
-**Estado:** versión 3 del plan. **En desarrollo:** hay 11 cambios hechos (C1 a C11) y casi todos esperan tus pruebas (ver «Avance del desarrollo»).
-**Fecha:** 9 de diciembre de 2026.
+**Estado:** versión 3 del plan. **En desarrollo:** hay 11 cambios hechos (C1 a C11) y casi todos esperan tus pruebas (ver «Avance del desarrollo»). El 9 y 10 de diciembre se probó por primera vez contra un GitLab de verdad: lo que salió de ahí está en «Lo que salió de probar con un GitLab de verdad».
+**Fecha:** 10 de diciembre de 2026.
 **Sale de:** [la propuesta de áreas](00-propuesta-areas.md) y de tus respuestas a la versión 1 de este plan.
 
 **Cómo dejar notas:** en las líneas `> NOTA:`. **Cómo dejar el resultado de una prueba:** en las columnas **Resultado** y **Notas** de su tabla, y el resumen de cada cambio en su línea `> RESULTADO DE C…:`.
@@ -36,7 +36,7 @@ Siguen **sin contestar** las preguntas del final (la 2 y la 5 vienen de la versi
 
 ## Avance del desarrollo
 
-**Rama:** `almacenes-opensoma` (sin subir). **Última actualización:** 9 de diciembre de 2026.
+**Rama:** `almacenes-opensoma` (sin subir). **Última actualización:** 10 de diciembre de 2026.
 
 **Cómo usar esta sección:** cada cambio tiene su tabla de pruebas. Poné el resultado en la columna **Resultado**
 (anduvo / no anduvo) y lo que veas en **Notas**. Debajo de cada cambio hay una línea `> NOTA:` para lo que no entre
@@ -48,12 +48,12 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 
 ### Resumen
 
-**Desarrollado:** 11 cambios, todos con sus pruebas automáticas en verde (motor 683, escritorio 73, panel 187).
-**Tus pruebas:** 73 en total, **faltan 65**.
+**Desarrollado:** 11 cambios, más los arreglos que salieron de probar con un GitLab de verdad (abajo). Pruebas automáticas después de estos arreglos: inicio de sesión 9, repositorios y cuentas 13, panel 187 y escritorio 73, todas bien. La tanda completa del motor corrió entera por última vez antes de los arreglos (683).
+**Tus pruebas:** 76 en total, **faltan 68 según lo anotado**. Varias de C11 y C2 ya las hiciste a medias con el GitLab local y no están anotadas: ver «Lo que vi en tus capturas».
 
 | Cambio | Qué es | Estado | Pruebas | Faltan | Qué hace falta para probarlo |
 |--------|--------|--------|---------|--------|------------------------------|
-| C1 | Conectar un repositorio de opensoma desde el inicio | Hecho | 10 | **4** | Un repositorio privado y uno público |
+| C1 | Conectar un repositorio de opensoma desde el inicio | Hecho | 11 | **5** | Un repositorio privado y uno público, y uno privado **vacío** |
 | C2 | Elegir el repositorio en la Configuración del proyecto | Hecho | 7 | **7** | Un proyecto y el repositorio de C1 |
 | C3 | El backlog y la memoria van al repositorio de opensoma | Hecho | 6 | **6** | El proyecto conectado |
 | C4 | Siempre privado | Hecho | 3 | **3** | Un repositorio público |
@@ -63,7 +63,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 | C8 | Avisar a la PC que todavía no conectó el repositorio | Hecho | 5 | **5** | Dos PCs con el mismo proyecto |
 | C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma | Hecho | 3 | **3** | Dos PCs con el proyecto conectado |
 | C10 | Entrar con usuario y clave de acceso cargados en la app | Hecho | 8 | **8** | Una clave de acceso del servidor |
-| C11 | Iniciar sesión con el navegador en GitHub y en GitLab, y la invitación | Hecho | 12 | **12** | El GitLab local, o el identificador de la GitHub App |
+| C11 | Iniciar sesión con el navegador en GitHub y en GitLab, y la invitación | Hecho | 14 | **14** | El GitLab local, o el identificador de la GitHub App |
 
 **En qué orden probar** (cada tanda usa lo que dejó la anterior):
 
@@ -71,7 +71,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 2. **Con un proyecto:** C2, C3 y C4.
 3. **Entrar desde la app:** C10 (con una clave de acceso) y C11. Para C11 con GitLab está el servidor local de
    [`gitlab-prueba`](gitlab-prueba/README.md); para GitHub hace falta registrar la aplicación (pregunta D).
-4. **Con dos PCs:** C8 y C9.
+4. **Con dos PCs:** C8 y C9. Para hacerlo con el GitLab local, ver «Con dos PCs» en su [README](gitlab-prueba/README.md).
 
 **Registro de tandas de prueba** (una fila cada vez que te sentás a probar):
 
@@ -81,6 +81,51 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 | | | | | |
 | | | | | |
 | | | | | |
+
+> NOTA:
+
+### Lo que salió de probar con un GitLab de verdad (9 y 10 de diciembre)
+
+Primera vez que el inicio de sesión corrió contra un servidor real (GitLab 19.6 en Docker). **Anduvo** pedir el
+código, confirmar en el navegador, guardar la sesión y la prueba de conexión. En el camino aparecieron estas fallas,
+todas arregladas:
+
+| Qué pasó | Qué se decidió | Commit |
+|----------|----------------|--------|
+| Había que elegir si el servidor era GitHub o GitLab, y el desplegable venía en GitHub: quedó mal guardado | **No se pregunta más.** opensoma lo averigua pidiéndole un código al servidor de las dos maneras, y de paso comprueba el identificador antes de guardarlo | `4531b07` |
+| Un registro ya guardado con el tipo equivocado daba un «404» | **Se corrige solo** al iniciar sesión | `f5b50b9` |
+| GitLab rechazaba el pedido: en las versiones nuevas cada aplicación trae apagado «Device authorization grant» | opensoma **dice qué casilla falta**. Los instructivos ya la incluyen | `f5b50b9` |
+| Después de guardar el identificador había que tocar otro botón, y cambiar un registro decía «todavía no está registrado» | Al guardar **sigue solo** y abre el navegador; el texto de cambiar dice lo que es | `402e809` |
+| En un repositorio vacío la rama de la prueba quedaba como la principal y GitLab no la dejaba borrar: quedó `prueba.txt` | **Conectar no deja nada en el repositorio.** En uno vacío la prueba va en una referencia que no es una rama | `16d1624`, `d85ce75` |
+| Se pegó la clave secreta de la aplicación (`gloas-…`) en vez del identificador | opensoma **lo dice**, no la guarda y no la manda a ningún lado | `c7e5115` |
+| Conectar el proyecto pedía elegir repositorio, «qué proyecto es» y un nombre | **Un botón.** No se pregunta lo que no hay que elegir y el nombre viene puesto. No se hace solo: puede mover el backlog, y eso lo decide la persona | `21e8c35` |
+
+**Decisiones que quedan de esto:**
+
+- El identificador de un servidor propio se carga **una vez por servidor** (no por repositorio) y en **una sola PC**:
+  a las demás les llega con la invitación.
+- La persona **nunca elige** el tipo de servidor.
+- opensoma **nunca usa** la clave secreta de la aplicación, y si la recibe por error no sale de la PC.
+- Conectar un repositorio **no escribe nada** que quede: ni ramas ni archivos de ejemplo.
+- Registrar la aplicación en el servidor es trabajo del **administrador**, una vez. El usuario común solo ve el botón,
+  el código y aceptar.
+
+**Lo que sigue sin comprobarse contra un servidor de verdad:**
+
+- Que la sesión se **renueve sola** a las 2 horas (C11.7) y que la **revocación** avise (C11.8).
+- Que GitLab acepte la referencia que no es una rama en un repositorio **vacío** (C1.11). Cuando lo quise probar el
+  contenedor estaba apagado. Si no la acepta, opensoma prueba con una rama y volvería a quedar la rama suelta.
+- Todo lo de **dos PCs** y lo de **GitHub**.
+- Las pantallas nuevas (el registro sin desplegable, el proyecto con un botón): pasan tipos, lint y pruebas, pero no
+  las abrí.
+
+**Lo que vi en tus capturas** (no son veredictos: anotalos vos en las tablas):
+
+- C11.1: pidió el identificador. C11.6: se abrió el navegador, entraste como `root` y **Probar y conectar** llegó
+  hasta el último paso (falló el de borrar, ya arreglado). Después dijiste que conectó.
+- C2.2: llegaste a la pantalla de conectar el proyecto (la versión de antes de simplificarla).
+- En tu repositorio `aurora` quedó la rama `opensoma/prueba-00425ea3` con `prueba.txt`, de antes del arreglo. No se
+  borra sola: cambiá la rama principal en GitLab y borrala, o creá el proyecto de nuevo.
 
 > NOTA:
 
@@ -98,6 +143,8 @@ Cómo está hecho por dentro: [doc 22](../docs/es/arquitectura/22-repositorios-d
 - En el inicio, el botón **Repositorio de opensoma…** abre un diálogo con los repositorios conectados en la PC y un
   formulario para conectar uno (dirección y nombre).
 - Antes de conectar lo **prueba**, en cinco pasos: llega, es privado, escribe, dos PCs no se pisan, borra lo que usó.
+- **Conectar no deja nada en el repositorio** (10 de diciembre, `d85ce75`): en uno vacío la prueba va en una
+  referencia que no es una rama, para que no quede como la principal.
   Si uno falla, no lo conecta y dice cuál.
 - Al conectar dice que quedó conectado y que se comprobó que es privado.
 - Se puede **quitar** de la PC (no borra nada en el servidor).
@@ -132,6 +179,7 @@ hace la pantalla contra tu repositorio privado de GitHub: los cinco pasos dan bi
 | C1.8 | **Nueva.** Abrir el diálogo y mirar **Listo**. Probar una dirección que falla. Después conectar una que anda | **Listo** deshabilitado al abrir y después de la falla; se habilita cuando conecta. **Cerrar** anda siempre | | |
 | C1.9 | **Nueva.** **Quitar** un repositorio | La pregunta sale en una ventanita de opensoma (ámbar), no en la del sistema. Al aceptar, alerta verde de que se quitó | | |
 | C1.10 | **Nueva.** Las alertas y la ventanita en tema **Claro**, y en **inglés** | Se leen bien y están traducidas | | |
+| C1.11 | **Nueva.** Conectar un repositorio privado **vacío** (recién creado, sin README) y mirarlo en el servidor | Los cinco pasos dan bien y el repositorio **sigue vacío**: ni ramas ni archivos | | |
 
 > RESULTADO DE C1 (todo bien / con fallas / sin probar):
 
@@ -146,6 +194,8 @@ hace la pantalla contra tu repositorio privado de GitHub: los cinco pasos dan bi
 - En **Configuración** de cada proyecto, la sección **Repositorio de opensoma**.
 - Si la PC no tiene ninguno conectado, explica que se conecta desde el inicio.
 - Se elige el repositorio y **qué proyecto es**: uno nuevo (con su nombre) o uno que ya anotó otra PC.
+- **Simplificado el 10 de diciembre** (`21e8c35`): con un solo repositorio no se pregunta cuál, si ninguna PC anotó
+  un proyecto no se pregunta cuál es, el nombre viene puesto y en las demás PCs queda elegido el mismo proyecto.
 - Cada proyecto queda con una **identidad** anotada en el repositorio, la misma en todas las PCs.
 - Se puede **desconectar** (no borra nada del repositorio).
 - Avisa si el repositorio ya no está conectado en la PC, o si quedó público.
@@ -158,10 +208,10 @@ los dos idiomas: **no la abrí**.
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|-----------|---------------------|-----------|-------|
 | C2.1 | Abrir un proyecto → Configuración. Mirar la sección nueva | Se ve bien, en claro y en oscuro | | |
-| C2.2 | Con un solo repositorio conectado: el nombre ya viene puesto → **Conectar este proyecto** (con varios, elegir el repositorio) | C2.2 | Elegir el repositorio, dejar **Uno nuevo**, ponerle nombre → **Conectar este proyecto** | Dice «Conectado a … como el proyecto …» | | |
+| C2.2 | Con un solo repositorio conectado: no pregunta cuál ni «qué proyecto es», y el nombre ya viene puesto → **Conectar este proyecto** (con varios, elegir el repositorio) | Dice «Conectado a … como el proyecto …» | | |
 | C2.3 | Volver al inicio → **Repositorio de opensoma…** | En el repositorio figura el proyecto con ese nombre | | |
-| C2.4 | **Desconectar este proyecto** y volver a conectarlo eligiendo el proyecto de la lista (no «Uno nuevo») | Vuelve a quedar conectado al mismo proyecto | | |
-| C2.5 | En una **segunda PC**: conectar el repositorio en el inicio, abrir el mismo proyecto y elegir **ese proyecto** de la lista | Queda conectado. Necesita que esa PC ya entre a GitHub con git | | |
+| C2.4 | **Desconectar este proyecto** y volver a conectarlo: ahora aparece la lista, con el proyecto ya elegido | Vuelve a quedar conectado al mismo proyecto | | |
+| C2.5 | En una **segunda PC**: conectar el repositorio en el inicio, abrir el mismo proyecto: **ese proyecto** ya viene elegido en la lista → **Conectar este proyecto** | Queda conectado. Necesita que esa PC ya entre a GitHub con git | | |
 | C2.6 | En el inicio, **Quitar** el repositorio. Abrir el proyecto → Configuración | Avisa que el repositorio ya no está conectado en esta PC | | |
 | C2.7 | La sección en **inglés** | Todo traducido | | |
 
@@ -431,7 +481,10 @@ y la PC queda con la sesión iniciada. Es igual en Windows, macOS y Linux.
   lo que hagas mientras tanto queda guardado en ella.
 - **Cerrar sesión** borra el acceso de esa PC.
 - **Un servidor propio** (GitHub Enterprise, GitLab de la empresa): la primera vez opensoma pide el
-  identificador con el que el administrador lo registró (si es GitHub o GitLab lo averigua solo). Ese identificador no es una clave.
+  identificador con el que el administrador lo registró (si es GitHub o GitLab lo averigua solo). Ese identificador no es una clave,
+  y es **uno por servidor**: vale para todos sus repositorios. Al guardarlo se abre el navegador solo.
+- **Si algo del registro está mal, opensoma dice qué**: falta la casilla «Device authorization grant» de GitLab, el
+  servidor no reconoce el identificador, o pegaron la clave secreta en vez del identificador.
 - **La invitación**: el identificador se carga en **una sola PC**. Esa PC toca **Invitar otra PC** y le pasa el
   código a las demás, que lo pegan en el lugar de la dirección. No lleva ninguna clave: cada PC entra con su cuenta.
 - **No hay nada de opensoma en el medio**: la PC habla directo con el servidor, y opensoma no tiene clave secreta.
@@ -442,14 +495,15 @@ y la PC queda con la sesión iniciada. Es igual en Windows, macOS y Linux.
 **Qué falta para probarlo de verdad.** Registrar opensoma en GitHub y en GitLab (pregunta D). Mientras tanto se
 puede probar cargando un identificador propio: es el mismo camino que usa un servidor de empresa. Para GitLab
 está el servidor local de [`gitlab-prueba`](gitlab-prueba/README.md), con el paso a paso. Lo probé contra un
-servidor simulado (7 pruebas), no contra GitHub ni GitLab reales.
+servidor simulado (9 pruebas). Contra un **GitLab de verdad** (19.6, el local) anduvo iniciar sesión y conectar; contra
+GitHub todavía nada.
 
 **Tus pruebas**
 
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|---|---|---|---|
 | C11.1 | Escribir una dirección `https://github.com/…` y tocar **Iniciar sesión con…** sin haber cargado el identificador | Pide solo el identificador (si es GitHub o GitLab lo averigua opensoma) | | |
-| C11.2 | Cargar el identificador de la GitHub App y tocar **Iniciar sesión con GitHub** | Se abre el navegador y opensoma muestra el código | | |
+| C11.2 | Cargar el identificador de la GitHub App y tocar **Guardar e iniciar sesión** | Se abre el navegador y opensoma muestra el código | | |
 | C11.3 | Escribir el código y aceptar | «Sesión iniciada como …»; **Probar y conectar** da los cinco pasos bien | | |
 | C11.4 | En el navegador, cancelar en vez de aceptar | «No se inició sesión» | | |
 | C11.5 | Tocar **Cancelar** en opensoma mientras espera | Deja de esperar, sin sesión | | |
@@ -460,6 +514,8 @@ servidor simulado (7 pruebas), no contra GitHub ni GitLab reales.
 | C11.10 | Con un repositorio de GitHub donde la aplicación **no** está instalada | La prueba de conexión falla: no llega o no puede escribir | | |
 | C11.11 | En un repositorio conectado, tocar **Invitar otra PC** | Dice «Invitación copiada» y muestra el código | | |
 | C11.12 | En otra PC (o en la misma, como PC nueva: ver [PRUEBAS.md](gitlab-prueba/PRUEBAS.md)), pegar la invitación en el lugar de la dirección | Se completan la dirección y el nombre, y se puede iniciar sesión **sin cargar el identificador** | | |
+| C11.13 | **Nueva.** Donde va el identificador, pegar algo que empiece con `gloas-` (inventado, no una clave real) | Dice que eso es la clave secreta y no el identificador, y no guarda nada | | |
+| C11.14 | **Nueva.** En GitLab, destildar «Device authorization grant» de la aplicación y tocar **Iniciar sesión con GitLab** | Dice que falta tildar esa casilla. Al tildarla de nuevo, anda | | |
 
 > RESULTADO DE C11 (todo bien / con fallas / sin probar):
 
@@ -584,6 +640,8 @@ Y lo que va con eso, en el mismo desarrollo y no después:
   - Me pasás los dos **identificadores** (Client ID / Application ID): son públicos y van en `BUILT_IN` de
     `engine/src/repos/sign-in.mjs`. El *client secret* y la clave privada no hacen falta: no me los pases.
   - Mientras tanto podés probar cargando el identificador en la pantalla (C11.1).
+  - **Por qué importa:** sin esto, en github.com y gitlab.com cada persona tendría que cargar un identificador. Con
+    los dos identificadores adentro de opensoma, el usuario común solo toca **Iniciar sesión**.
   > NOTA:
 - **E. ¿Todos los que escriben en el repositorio pueden todo en el backlog (S8)?** Es así hoy. Si una empresa
   necesita que cerrar el sprint o cambiar el tope de gasto lo haga solo cierto rol, hay que diseñarlo.
