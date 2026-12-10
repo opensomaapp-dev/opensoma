@@ -15,7 +15,7 @@ type Waiting = { code: string; page: string; provider: string };
  * Si opensoma todavía no está registrado como aplicación en ese servidor, pide el identificador que da el servidor al
  * registrarla (lo carga una vez quien administra; no es una clave).
  */
-export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boolean; onRepos: (r: Repo[]) => void }) {
+export function SignIn({ url, disabled, onRepos, onStart, onSignedIn }: { url: string; disabled?: boolean; onRepos: (r: Repo[]) => void; onStart?: () => void; onSignedIn?: () => void }) {
   const [state, setState] = useState<SignInState | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,6 +60,8 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
     if (busy) return;
     setBusy(true);
     setNote(null);
+    // Lo que había quedado en la pantalla de una prueba anterior ya no vale: se está entrando de otra manera
+    onStart?.();
     const asked = url;
     try {
       const r = await api!.iniciar(asked);
@@ -69,7 +71,11 @@ export function SignIn({ url, disabled, onRepos }: { url: string; disabled?: boo
       if (current.current !== asked) return;
       if (done.estado) setState(done.estado);
       if (done.repos) onRepos(done.repos);
-      if (done.ok) setNote({ kind: "ok", title: tr("Sesión iniciada como {user}", { user: done.user ?? "" }), text: tr("Ya podés probar y conectar el repositorio.") });
+      if (done.ok) {
+        setNote({ kind: "ok", title: tr("Sesión iniciada como {user}", { user: done.user ?? "" }) });
+        // Con la sesión iniciada sigue solo: prueba y conecta (un paso menos, y no queda un error viejo al lado)
+        onSignedIn?.();
+      }
       else if (done.reason === "rechazado") setNote({ kind: "aviso", title: tr("No se inició sesión"), text: tr("En el navegador se canceló el pedido.") });
       else if (done.reason === "vencio") setNote({ kind: "aviso", title: tr("El código venció"), text: tr("Tocá de nuevo el botón para pedir otro.") });
     } catch (err) {

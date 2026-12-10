@@ -166,7 +166,7 @@ repository, or when the project's work is not in git (a folder of documents, for
    says so. Entering the identifier is done on **one PC only**: on the others, paste in
    place of the address the **invitation** you are given (on the PC that already connected it, the **Invite another
    PC** button). It fills everything in and carries no secret: each PC signs in with its own account.
-3. Click **Test and connect**. opensoma checks that it can reach it, that it is private, that it can write and that
+3. Click **Test and connect** (if you signed in with the browser, it does it on its own as soon as you are in). opensoma checks that it can reach it, that it is private, that it can write and that
    two PCs cannot overwrite each other, and deletes what it used for the test. If it is public, it is not connected.
 4. Open the project, go to **Settings** and, under **opensoma repository**, click **Connect this project**.
    opensoma already suggests everything: the repository (with only one it does not ask), the name (that of the work

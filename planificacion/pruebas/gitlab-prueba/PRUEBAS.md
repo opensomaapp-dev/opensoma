@@ -50,8 +50,8 @@ En el inicio de opensoma, **Repositorio de opensoma…**.
 | 2 | Pegá el Application ID y tocá **Guardar e iniciar sesión** | Se abre el navegador en la página de GitLab y opensoma muestra un código | C11.2 y C11.6 |
 | 3 | En el navegador, **cancelá** (o denegá) en vez de aceptar | opensoma dice «No se inició sesión» | C11.4 |
 | 4 | Tocá de nuevo **Iniciar sesión con GitLab** y, mientras espera, **Cancelar** en opensoma | Deja de esperar y vuelve el botón, sin sesión | C11.5 |
-| 5 | Otra vez **Iniciar sesión con GitLab**: escribí el código en el navegador y **aceptá** | «Sesión iniciada como root» | C11.3 y C11.6 |
-| 6 | Tocá **Probar y conectar** | Los cinco pasos dan bien y el repositorio aparece en la lista con «Entra como root (sesión iniciada en opensoma)» | C11.3 |
+| 5 | Otra vez **Iniciar sesión con GitLab**: escribí el código en el navegador y **aceptá** | «Sesión iniciada como root», y enseguida prueba y conecta solo: los cinco pasos dan bien | C11.3 y C11.6 |
+| 6 | Mirá la lista de arriba (no hace falta tocar **Probar y conectar**) | El repositorio aparece en la lista con «Entra como root (sesión iniciada en opensoma)» | C11.3 |
 
 | 7 | En la lista, tocá **Invitar otra PC** | Dice «Invitación copiada» y muestra el código | C11.11 |
 | 8 | **Quitá** el repositorio. Cerrá opensoma, borrá el archivo `repositorios-apps.json` de la carpeta `.opensoma` de tu usuario y abrilo de nuevo (así queda como una PC nueva). Pegá la invitación en el lugar de la dirección | Se completan la dirección y el nombre, y aparece **Iniciar sesión con GitLab** sin pedir el identificador | C11.12 |

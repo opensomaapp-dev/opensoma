@@ -138,6 +138,12 @@ function Body({ onClose, repos, onRepos }: Props) {
       .catch((err) => setListError(reason(err)));
   }, [onRepos]);
 
+  // Borra lo que dejó una prueba anterior: cambió con qué se entra, y ese resultado ya no dice nada
+  const forget = () => {
+    setSteps([]);
+    setResult(null);
+  };
+
   async function connect() {
     if (!url.trim() || busy) return;
     // Usuario y clave van juntos: con uno solo no se puede entrar
@@ -284,7 +290,7 @@ function Body({ onClose, repos, onRepos }: Props) {
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={tr("Nombre (por ejemplo, el del área)")} aria-label={tr("Nombre")} onKeyDown={(e) => e.key === "Enter" && connect()} />
         <Faint>{tr("Antes de conectarlo opensoma lo prueba y borra lo que usó para probar.")}</Faint>
         <h4 className="mt-1 text-ui font-semibold text-ink">{tr("Cuenta para entrar (opcional)")}</h4>
-        <SignIn url={url.trim()} disabled={busy} onRepos={onRepos} />
+        <SignIn url={url.trim()} disabled={busy} onRepos={onRepos} onStart={forget} onSignedIn={() => void connect()} />
         <Faint>{tr("O con un usuario y una clave de acceso:")}</Faint>
         <div className="grid gap-2 sm:grid-cols-2">
           <Input value={user} onChange={(e) => setUser(e.target.value)} maxLength={200} spellCheck={false} autoComplete="off" placeholder={tr("Usuario")} aria-label={tr("Usuario")} onKeyDown={(e) => e.key === "Enter" && connect()} />

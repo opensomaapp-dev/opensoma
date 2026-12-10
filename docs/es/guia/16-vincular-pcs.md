@@ -158,7 +158,7 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
    Cargar el identificador se hace en **una sola PC**: en las demás, pegá en el lugar de la dirección la
    **invitación** que te pasen (en la PC que ya lo conectó, botón **Invitar otra PC**). Completa todo sola y no lleva
    ninguna clave: cada PC entra con su propia cuenta.
-3. Tocá **Probar y conectar**. opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se
+3. Tocá **Probar y conectar** (si iniciaste sesión con el navegador, lo hace solo apenas entrás). opensoma comprueba que llega, que es privado, que puede escribir y que dos PCs no se
    pueden pisar, y borra lo que usó para probar. Si es público, no lo conecta.
 4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, tocá **Conectar este proyecto**.
    opensoma ya propone todo: el repositorio (si hay uno solo no lo pregunta), el nombre (el del repositorio del
