@@ -104,7 +104,7 @@ application secret: only its identifier, which is public.
   to git, the backlog says a new sign-in is needed and what is done meanwhile stays in the PC's queue, as when offline.
 - **Signing out** deletes the token from that PC. Removing opensoma's permission completely is done in the account on
   the server.
-- **Checked against a real server:** with a self-hosted GitLab 19.6 (the one in `planificacion/gitlab-prueba/`),
+- **Checked against a real server:** with a self-hosted GitLab 19.6 (the one in `planificacion/pruebas/gitlab-prueba/`),
   asking for the code, confirming in the browser, saving the session and the connection test all worked. Renewing
   the session, revocation and GitHub are still tested only against the simulated server of the tests.
 

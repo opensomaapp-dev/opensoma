@@ -104,7 +104,7 @@ la aplicación: solo su identificador, que es público.
   a git, el backlog avisa que hay que iniciar sesión de nuevo y lo que se hace mientras tanto queda en la cola de la
   PC, como sin conexión.
 - **Cerrar sesión** borra el acceso de esa PC. Sacarle el permiso a opensoma del todo se hace en la cuenta del servidor.
-- **Comprobado contra un servidor de verdad:** con un GitLab 19.6 propio (el de `planificacion/gitlab-prueba/`)
+- **Comprobado contra un servidor de verdad:** con un GitLab 19.6 propio (el de `planificacion/pruebas/gitlab-prueba/`)
   anduvo pedir el código, confirmar en el navegador, guardar la sesión y la prueba de conexión. Renovar la sesión,
   la revocación y GitHub siguen probados solo contra el servidor simulado de las pruebas.
 

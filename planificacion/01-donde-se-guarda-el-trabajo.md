@@ -44,7 +44,7 @@ en la tabla.
 
 **Para probar:** desde `D:\Workspaces\opensoma`, con el opensoma instalado cerrado, `npm run desktop`. Hace falta un
 repositorio de git **privado y vacío** (por ejemplo en GitHub) al que la PC ya pueda entrar, y uno público cualquiera.
-Para probar contra un servidor de empresa sin tener uno, está el GitLab local de [`gitlab-prueba`](gitlab-prueba/README.md).
+Para probar contra un servidor de empresa sin tener uno, está el GitLab local de [`gitlab-prueba`](pruebas/gitlab-prueba/README.md).
 
 ### Resumen
 
@@ -70,8 +70,8 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 1. **Con una sola PC:** C5, C6 y C7 (el inicio), y lo que falta de C1 (C1.7 a C1.10).
 2. **Con un proyecto:** C2, C3 y C4.
 3. **Entrar desde la app:** C10 (con una clave de acceso) y C11. Para C11 con GitLab está el servidor local de
-   [`gitlab-prueba`](gitlab-prueba/README.md); para GitHub hace falta registrar la aplicación (pregunta D).
-4. **Con dos PCs:** C8 y C9. Para hacerlo con el GitLab local, ver «Con dos PCs» en su [README](gitlab-prueba/README.md).
+   [`gitlab-prueba`](pruebas/gitlab-prueba/README.md); para GitHub hace falta registrar la aplicación (pregunta D).
+4. **Con dos PCs:** C8 y C9. Para hacerlo con el GitLab local, ver «Con dos PCs» en su [README](pruebas/gitlab-prueba/README.md).
 
 **Registro de tandas de prueba** (una fila cada vez que te sentás a probar):
 
@@ -494,7 +494,7 @@ y la PC queda con la sesión iniciada. Es igual en Windows, macOS y Linux.
 
 **Qué falta para probarlo de verdad.** Registrar opensoma en GitHub y en GitLab (pregunta D). Mientras tanto se
 puede probar cargando un identificador propio: es el mismo camino que usa un servidor de empresa. Para GitLab
-está el servidor local de [`gitlab-prueba`](gitlab-prueba/README.md), con el paso a paso. Lo probé contra un
+está el servidor local de [`gitlab-prueba`](pruebas/gitlab-prueba/README.md), con el paso a paso. Lo probé contra un
 servidor simulado (9 pruebas). Contra un **GitLab de verdad** (19.6, el local) anduvo iniciar sesión y conectar; contra
 GitHub todavía nada.
 
@@ -513,7 +513,7 @@ GitHub todavía nada.
 | C11.9 | **Cerrar sesión** | La lista vuelve a decir «Entra con la cuenta de git de esta PC» | | |
 | C11.10 | Con un repositorio de GitHub donde la aplicación **no** está instalada | La prueba de conexión falla: no llega o no puede escribir | | |
 | C11.11 | En un repositorio conectado, tocar **Invitar otra PC** | Dice «Invitación copiada» y muestra el código | | |
-| C11.12 | En otra PC (o en la misma, como PC nueva: ver [PRUEBAS.md](gitlab-prueba/PRUEBAS.md)), pegar la invitación en el lugar de la dirección | Se completan la dirección y el nombre, y se puede iniciar sesión **sin cargar el identificador** | | |
+| C11.12 | En otra PC (o en la misma, como PC nueva: ver [PRUEBAS.md](pruebas/gitlab-prueba/PRUEBAS.md)), pegar la invitación en el lugar de la dirección | Se completan la dirección y el nombre, y se puede iniciar sesión **sin cargar el identificador** | | |
 | C11.13 | **Nueva.** Donde va el identificador, pegar algo que empiece con `gloas-` (inventado, no una clave real) | Dice que eso es la clave secreta y no el identificador, y no guarda nada | | |
 | C11.14 | **Nueva.** En GitLab, destildar «Device authorization grant» de la aplicación y tocar **Iniciar sesión con GitLab** | Dice que falta tildar esa casilla. Al tildarla de nuevo, anda | | |
 

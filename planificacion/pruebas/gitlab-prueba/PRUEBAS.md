@@ -6,7 +6,7 @@ Con el GitLab de esta carpeta ya levantado ([cómo levantarlo](README.md)). Son 
 2. **Que la sesión siga, se corte y se cierre** (C11.7 a C11.9).
 3. **Entrar con usuario y clave de acceso** (C10).
 
-**Dónde va el veredicto:** en el [plan 1](../01-donde-se-guarda-el-trabajo.md), en la tabla de **C11** y de
+**Dónde va el veredicto:** en el [plan 1](../../01-donde-se-guarda-el-trabajo.md), en la tabla de **C11** y de
 **C10**: columna **Resultado** (anduvo / no anduvo) y **Notas**. Al terminar cada cambio, su línea
 `> RESULTADO DE C…:`. Y una fila en «Registro de tandas de prueba». Acá no se anota nada.
 

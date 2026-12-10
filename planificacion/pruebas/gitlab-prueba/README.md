@@ -1,6 +1,6 @@
 # GitLab local para probar el inicio de sesión
 
-Sirve para probar **Iniciar sesión con GitLab** (C11 del [plan 01](../01-donde-se-guarda-el-trabajo.md)) como si
+Sirve para probar **Iniciar sesión con GitLab** (C11 del [plan 01](../../01-donde-se-guarda-el-trabajo.md)) como si
 fuera el servidor de una empresa. Es solo para una PC de desarrollo: va por `http` y sin copias de respaldo.
 
 ## Qué hace falta
@@ -10,7 +10,7 @@ fuera el servidor de una empresa. Es solo para una PC de desarrollo: va por `htt
 
 ## 1. Levantarlo
 
-Parado en esta carpeta (`planificacion/gitlab-prueba`):
+Parado en esta carpeta (`planificacion/pruebas/gitlab-prueba`):
 
 ```powershell
 docker compose up -d
