@@ -322,6 +322,10 @@ test("la invitación lleva la dirección, el nombre y el registro del servidor, 
     assert.equal(signInStatus(url).needsApp, true);
     assert.deepEqual(openInvite(`  ${code}\n`), { url, name: "Área de pagos" });
     assert.deepEqual([signInStatus(url).needsApp, signInStatus(url).providerName, signInStatus(url).account], [false, "GitLab", null]);
+    // Pegada sin el «opensoma:» del principio (pasa al copiarla de un chat) se lee igual; una dirección no se confunde
+    const bare = code.slice("opensoma:".length);
+    assert.deepEqual([isInvite(bare), isInvite(url), isInvite("git@git.empresa.test:equipo/opensoma.git")], [true, false, false]);
+    assert.deepEqual(openInvite(bare), { url, name: "Área de pagos" });
 
     // Lo que no es una invitación entera, o trae algo que no va, se rechaza
     assert.throws(() => openInvite(code.slice(0, 30)), /no se pudo leer/);

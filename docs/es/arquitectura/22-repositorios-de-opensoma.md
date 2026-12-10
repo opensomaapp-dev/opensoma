@@ -111,7 +111,8 @@ la aplicación: solo su identificador, que es público.
 ### La invitación para las demás PCs
 
 Para que el identificador de un servidor propio no haya que cargarlo en cada PC (`repos/invite.mjs`): la PC que ya
-conectó el repositorio arma un código (**Invitar otra PC**) y la otra lo pega en el lugar de la dirección.
+conectó el repositorio arma un código (**Invitar otra PC**) y la otra lo pega en el lugar de la dirección (se
+reconoce con o sin el `opensoma:` del principio, que es fácil dejar afuera al copiarlo).
 
 - Lleva la dirección, el nombre y, si el registro del servidor es propio, el tipo de servidor y su identificador.
 - **No lleva ninguna clave, ninguna sesión ni el usuario**: la PC que lo recibe entra con su propia cuenta, y el

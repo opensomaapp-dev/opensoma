@@ -14,8 +14,16 @@ import { appFor, saveApp } from "./sign-in.mjs";
 const PREFIX = "opensoma:";
 const text = (v, max) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
-/** ¿Eso que pegó la persona es una invitación (y no una dirección)? */
-export const isInvite = (raw) => typeof raw === "string" && raw.trim().startsWith(PREFIX);
+// Al copiarla de un chat es fácil dejar afuera el «opensoma:» del principio: el resto se reconoce igual (es el
+// principio de `{"v":…` en base64, y una dirección nunca empieza así ni viene sin barras)
+const BARE = /^eyJ2[\w-]{20,}$/;
+const body = (raw) => {
+  const t = String(raw ?? "").trim();
+  return t.startsWith(PREFIX) ? t.slice(PREFIX.length).trim() : t;
+};
+
+/** ¿Eso que pegó la persona es una invitación (y no una dirección)? Con o sin el «opensoma:» del principio. */
+export const isInvite = (raw) => typeof raw === "string" && (raw.trim().startsWith(PREFIX) || BARE.test(raw.trim()));
 
 /** El código para invitar otra PC a un repositorio conectado en esta. */
 export function makeInvite(id) {
@@ -34,7 +42,7 @@ export function makeInvite(id) {
 export function openInvite(raw) {
   let data = null;
   try {
-    data = JSON.parse(Buffer.from(String(raw).trim().slice(PREFIX.length), "base64url").toString("utf8"));
+    data = JSON.parse(Buffer.from(body(raw), "base64url").toString("utf8"));
   } catch {
     /* no es una invitación entera */
   }

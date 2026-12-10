@@ -112,7 +112,9 @@ function Body({ onClose, repos, onRepos }: Props) {
 
   // Lo que se escribe o se pega en la dirección: si es una invitación de otra PC, se abre y completa el formulario
   async function typed(value: string) {
-    if (!value.trim().startsWith("opensoma:") || !studio?.repositorios?.abrirInvitacion) return setUrl(value);
+    // Con o sin el «opensoma:» del principio (al copiarla de un chat es fácil dejarlo afuera)
+    const invite = value.trim().startsWith("opensoma:") || /^eyJ2[\w-]{20,}$/.test(value.trim());
+    if (!invite || !studio?.repositorios?.abrirInvitacion) return setUrl(value);
     setUrl("");
     try {
       const r = await studio.repositorios.abrirInvitacion(value.trim());

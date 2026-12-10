@@ -111,7 +111,8 @@ application secret: only its identifier, which is public.
 ### The invitation for the other PCs
 
 So that an own server's identifier does not have to be entered on every PC (`repos/invite.mjs`): the PC that already
-connected the repository builds a code (**Invite another PC**) and the other one pastes it in place of the address.
+connected the repository builds a code (**Invite another PC**) and the other one pastes it in place of the address (it is
+recognized with or without the leading `opensoma:`, which is easy to leave out when copying).
 
 - It carries the address, the name and, if the server's registration is the company's own, the server type and its
   identifier.
