@@ -118,8 +118,11 @@ function Body({ onClose, repos, onRepos }: Props) {
     setUrl("");
     try {
       const r = await studio.repositorios.abrirInvitacion(value.trim());
+      // Lo que vuelve de la app se comprueba antes de ponerlo en la pantalla: una respuesta sin dirección no puede
+      // dejar el inicio en blanco
+      if (typeof r?.url !== "string" || !r.url) throw new Error(tr("La invitación no trajo la dirección del repositorio. Pedila de nuevo."));
       setUrl(r.url);
-      if (r.nombre) setName(r.nombre);
+      if (typeof r.nombre === "string" && r.nombre) setName(r.nombre);
       setSteps([]);
       setResult({ kind: "ok", title: tr("Invitación leída"), text: tr("Ya está todo cargado. Si esta PC todavía no entra a ese servidor, iniciá sesión; después tocá Probar y conectar.") });
     } catch (err) {

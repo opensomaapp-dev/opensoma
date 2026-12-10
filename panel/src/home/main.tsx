@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { Guard } from "./Guard";
 import { Home } from "./Home";
 
 /**
@@ -13,4 +14,8 @@ const applyTheme = () => document.documentElement.classList.toggle("dark", dark.
 applyTheme();
 dark.addEventListener("change", applyTheme);
 
-createRoot(document.getElementById("inicio")!).render(<Home />);
+createRoot(document.getElementById("inicio")!).render(
+  <Guard>
+    <Home />
+  </Guard>,
+);
