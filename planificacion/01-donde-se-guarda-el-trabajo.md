@@ -48,7 +48,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 
 ### Resumen
 
-**Desarrollado:** 11 cambios, más los arreglos que salieron de probar con un GitLab de verdad (abajo). Pruebas automáticas después de estos arreglos: inicio de sesión 9, repositorios y cuentas 13, panel 187 y escritorio 73, todas bien. La tanda completa del motor corrió entera por última vez antes de los arreglos (683).
+**Desarrollado:** 11 cambios, más los arreglos que salieron de probar con un GitLab de verdad (abajo). Pruebas automáticas después de estos arreglos, la tanda completa en verde: motor 686, escritorio 73, panel 187.
 **Tus pruebas:** 76 en total, **faltan 68 según lo anotado**. Varias de C11 y C2 ya las hiciste a medias con el GitLab local y no están anotadas: ver «Lo que vi en tus capturas».
 
 | Cambio | Qué es | Estado | Pruebas | Faltan | Qué hace falta para probarlo |
