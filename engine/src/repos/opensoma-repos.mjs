@@ -23,7 +23,7 @@ import { NO_CREDENTIALS, OfflineError, hostOf, refStore } from "../board/ref-sto
 import { normalizeRemote, workRepo } from "../lib/shared-project.mjs";
 import { gitRemote as g, NETWORK_MS } from "../run/relay.mjs";
 import { accountsInfo, checkAccount, removeAccount, saveAccount, withAccount } from "./credentials.mjs";
-import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, parseMoved, projectLink, removeLink, writeLink } from "./link.mjs";
+import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, linkIsOff, parseMoved, projectLink, turnLinkOff, writeLink } from "./link.mjs";
 
 // En los tests (node --test) nunca se toca la carpeta real de la persona
 const home = () => process.env.OPENSOMA_HOME || (process.env.NODE_TEST_CONTEXT ? join(tmpdir(), `opensoma-test-${process.pid}`) : join(homedir(), ".opensoma"));
@@ -403,7 +403,54 @@ function moveOwnRef(projectRoot, url, own, target) {
 
 /** Desconecta la carpeta del repositorio de opensoma (el proyecto sigue anotado ahí, para las otras PCs). */
 export function unlinkProject(projectRoot) {
-  removeLink(projectRoot);
+  // Queda anotado que fue a propósito: si no, se conectaría solo de nuevo (`autoLink`)
+  turnLinkOff(projectRoot);
+}
+
+// Un intento que falló hace poco (sin red, el servidor caído): no se repite en cada consulta
+const failedAt = new Map();
+const RETRY_MS = 60_000;
+
+/** ¿Esta PC tiene un repositorio de opensoma al que este proyecto se conecta solo? (sin ir a la red) */
+export function linksItself(projectRoot) {
+  return !projectLink(projectRoot) && !linkIsOff(projectRoot) && readRegistry().length > 0;
+}
+
+/**
+ * La conexión del proyecto con su repositorio de opensoma, **conectándolo solo** si hace falta.
+ *
+ * Es la regla entera, sin nada que configurar: si la PC tiene conectado un repositorio de opensoma, todo proyecto lo
+ * usa (lo de opensoma no va junto al trabajo); si no tiene ninguno, el proyecto comparte por su propio remoto, como
+ * siempre. Lo que el proyecto ya compartía por su remoto se lleva, con su historia (`linkProject`).
+ *
+ * Con más de un repositorio conectado va al que ya tiene anotado este proyecto (por su repositorio de trabajo) y, si
+ * ninguno lo tiene, al primero que se conectó. Se puede cambiar o desconectar en la Configuración del proyecto.
+ *
+ * @returns {object|null}  la conexión, o null si no hay ningún repositorio conectado o la persona lo desconectó
+ * @throws {OfflineError}  hay un repositorio pero no se pudo llegar: lo que se quiso hacer queda en la cola de la PC
+ */
+export function autoLink(projectRoot) {
+  const link = projectLink(projectRoot);
+  if (link) return link;
+  if (linkIsOff(projectRoot)) return null;
+  const repos = readRegistry().sort((a, b) => String(a.addedAt ?? "").localeCompare(String(b.addedAt ?? "")));
+  if (!repos.length) return null;
+  const last = failedAt.get(projectRoot);
+  if (last && Date.now() - last.at < RETRY_MS) throw new OfflineError(last.why);
+  try {
+    let repo = repos[0];
+    const work = workRepo(projectRoot)?.repo ?? null;
+    if (repos.length > 1 && work) repo = repos.find((r) => repoProjects(r.id).some((p) => p.work === work)) ?? repo;
+    // Un proyecto cuyo trabajo no está en un servidor se reconoce por su nombre (el de su carpeta) entre los que tampoco lo tienen
+    const same = work ? null : repoProjects(repo.id).find((p) => !p.work && p.name === basename(projectRoot));
+    const done = linkProject(projectRoot, repo.id, { project: same?.id ?? null }).link;
+    failedAt.delete(projectRoot);
+    return done;
+  } catch (err) {
+    const why = `No se pudo usar el repositorio de opensoma de esta PC: ${err?.message ?? err}`;
+    failedAt.set(projectRoot, { at: Date.now(), why });
+    throw new OfflineError(why);
+  }
 }
 
 /**

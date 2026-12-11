@@ -143,11 +143,20 @@ reconoce con o sin el `opensoma:` del principio, que es fácil dejar afuera al c
    no hay lista, si ninguna PC anotó un proyecto no se pregunta cuál es, el nombre viene puesto (el del repositorio
    del trabajo) y queda elegido el proyecto que ya tenga ese nombre. Conectar sigue siendo un botón: puede llevar
    al repositorio el backlog que ya se compartía, y eso lo decide la persona.
-   **Que no quede callado.** Conectar el repositorio en el inicio no hace que los proyectos lo usen: sin este paso
-   el backlog sigue yendo al remoto del trabajo y desde afuera parece que todo está bien (pasó en la primera prueba
-   con tres PCs: el GitLab conectado y el backlog en GitHub). Por eso, con un repositorio conectado en la PC y el
-   proyecto sin conectar, arriba del backlog se muestra un aviso con el botón que lo pasa (`RepoHint.tsx` en
-   `panel/src/components/floors/`; con más de un repositorio, manda a Configuración a elegir).
+   **Se conecta solo** (`autoLink` en `opensoma-repos.mjs`). La regla entera, sin nada que configurar: si la PC
+   tiene conectado un repositorio de opensoma, todo proyecto lo usa; si no tiene ninguno, comparte por su remoto de
+   trabajo, como siempre. Antes había que conectar cada proyecto a mano, y sin ese paso el backlog seguía yendo al
+   remoto del trabajo, callado (pasó en la primera prueba con tres PCs: el GitLab conectado y el backlog en GitHub).
+   - Se conecta la primera vez que el proyecto **va a la red** por lo compartido (`sharedRef` con `network`); leer
+     la copia de la PC no lo dispara.
+   - Es el mismo proyecto en todas las PCs: el que ya está anotado con el mismo repositorio de trabajo; si el
+     trabajo no está en un servidor, el que tiene el mismo nombre de carpeta.
+   - Con más de un repositorio conectado va al que ya tiene anotado el proyecto y, si ninguno, al primero que se
+     conectó.
+   - Si no se llega al repositorio, **no se escribe en el del trabajo**: es un `OfflineError`, lo hecho queda en la
+     cola de la PC y sube cuando vuelve (se reintenta como mucho una vez por minuto).
+   - **Desconectar** en la Configuración queda anotado (`turnLinkOff` en `link.mjs`): ese proyecto no se vuelve a
+     conectar solo.
 2. **Lleva lo que ya había:** si el proyecto compartía su backlog o su memoria por su propio remoto
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) y en el repositorio de opensoma todavía no hay nada, los sube
    ahí con toda su historia.

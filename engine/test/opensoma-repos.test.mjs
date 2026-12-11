@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OfflineError, createSharedTask, sharedBoard } from "../src/board/shared.mjs";
@@ -48,6 +48,25 @@ function company() {
   git(a, "commit", "-q", "-m", "inicio");
   git(a, "push", "-q", "origin", "HEAD:main");
   return { base, work, soma, a, b: office("oficina-b") };
+}
+/** Corre algo como en una PC que **no** conectó ningún repositorio de opensoma (las oficinas de la prueba comparten la carpeta de opensoma). */
+function withoutRepos(run) {
+  const file = join(HOME, "repositorios.json");
+  const saved = readFileSync(file, "utf8");
+  writeFileSync(file, JSON.stringify({ repos: [] }));
+  try {
+    return run();
+  } finally {
+    writeFileSync(file, saved);
+  }
+}
+/**
+ * Deja el remoto de una oficina como una dirección de servidor (que es como se reconoce el mismo proyecto en otra PC),
+ * sin salir a la red: git la cambia por la carpeta de la prueba.
+ */
+function served(dir, work) {
+  git(dir, "config", `url.${work}.insteadOf`, "https://git.empresa.test/equipo/app.git");
+  git(dir, "remote", "set-url", "origin", "https://git.empresa.test/equipo/app.git");
 }
 const A = { account: "ana@empresa.test", floor: "PC-OFICINA-A" };
 const B = { account: "beto@empresa.test", floor: "PC-OFICINA-B" };
@@ -185,6 +204,8 @@ test("al conectar un proyecto que ya compartía su backlog por su remoto, el bac
 test("la PC que todavía no conectó el repositorio se entera de que el backlog se mudó: no escribe en el viejo y lo que hizo se sube al conectarlo", () => {
   const { base, work, soma, a, b } = company();
   try {
+    served(a, work);
+    served(b, work);
     createSharedTask(a, { title: "Lo que ya estaba", by: A });
     assert.equal(sharedBoard(b).tasks.length, 1, "las dos compartían por el remoto del trabajo");
     const oldTip = git(work, "rev-parse", "refs/opensoma/tablero");
@@ -193,25 +214,115 @@ test("la PC que todavía no conectó el repositorio se entera de que el backlog 
     assert.ok(refs(work).includes("refs/opensoma/mudado"), "queda el aviso en el remoto del trabajo");
     createSharedTask(a, { title: "Lo nuevo de A", by: A });
 
-    // B no conectó nada: ve lo último que tenía, con el aviso, y no como una falla
-    const seen = sharedBoard(b);
-    assert.equal(seen.offline, true);
-    assert.match(seen.error, /ahora está en el repositorio de opensoma «.*opensoma\.git».*lo conectó ana@empresa\.test.*Conectá ese repositorio/);
-    assert.deepEqual(seen.tasks.map((t) => t.title), ["Lo que ya estaba"]);
-    assert.deepEqual(projectRepoStatus(b).movedTo?.by, "ana@empresa.test", "la Configuración lo puede mostrar sin ir a la red");
-    // Lo que B hace mientras tanto queda en su cola: el backlog viejo no se toca
-    createSharedTask(b, { title: "Lo de B sin conectar", by: B });
-    assert.equal(git(work, "rev-parse", "refs/opensoma/tablero"), oldTip, "nadie escribió en el backlog viejo");
-    assert.ok(sharedBoard(b).tasks.some((t) => t.title === "Lo de B sin conectar"), "B lo sigue viendo en su PC");
+    // La PC de B no conectó el repositorio: ve lo último que tenía, con el aviso, y no como una falla
+    withoutRepos(() => {
+      const seen = sharedBoard(b);
+      assert.equal(seen.offline, true);
+      assert.match(seen.error, /ahora está en el repositorio de opensoma «.*opensoma\.git».*lo conectó ana@empresa\.test.*Conectá ese repositorio/);
+      assert.deepEqual(seen.tasks.map((t) => t.title), ["Lo que ya estaba"]);
+      assert.deepEqual(projectRepoStatus(b).movedTo?.by, "ana@empresa.test", "la Configuración lo puede mostrar sin ir a la red");
+      // Lo que B hace mientras tanto queda en su cola: el backlog viejo no se toca
+      createSharedTask(b, { title: "Lo de B sin conectar", by: B });
+      assert.equal(git(work, "rev-parse", "refs/opensoma/tablero"), oldTip, "nadie escribió en el backlog viejo");
+      assert.ok(sharedBoard(b).tasks.some((t) => t.title === "Lo de B sin conectar"), "B lo sigue viendo en su PC");
+    });
 
-    // B conecta: su cola se sube al lugar nuevo y las dos ven lo mismo
-    linkProject(b, repo.id, { project: first.link.project });
+    // B conecta el repositorio en su PC, y nada más: el proyecto lo usa solo, como el mismo proyecto que anotó A, y
+    // su cola se sube al lugar nuevo
+    assert.equal(projectLink(b), null);
+    sharedBoard(b);
+    assert.equal(projectLink(b)?.project, first.link.project, "se conectó solo, al mismo proyecto");
+    assert.equal(repo.id, projectLink(b).repo);
     assert.equal(projectRepoStatus(b).movedTo, null);
     const after = sharedBoard(b);
     assert.equal(after.offline, false);
     assert.deepEqual(after.tasks.map((t) => t.title).sort(), ["Lo de B sin conectar", "Lo nuevo de A", "Lo que ya estaba"]);
     assert.deepEqual(sharedBoard(a).tasks.map((t) => t.title).sort(), ["Lo de B sin conectar", "Lo nuevo de A", "Lo que ya estaba"]);
     assert.equal(git(work, "rev-list", "--count", "refs/opensoma/mudado"), "1", "el aviso se deja una sola vez");
+  } finally {
+    clean(base);
+  }
+});
+
+test("con un repositorio de opensoma conectado en la PC, cada proyecto lo usa solo: nada que configurar", () => {
+  const { base, work, soma, a, b } = company();
+  try {
+    served(a, work);
+    served(b, work);
+    // Sin ningún repositorio conectado, como siempre: por el remoto del trabajo
+    createSharedTask(a, { title: "Lo que ya estaba", by: A });
+    assert.ok(refs(work).includes("refs/opensoma/tablero"));
+    assert.equal(projectLink(a), null);
+
+    // Se conecta el repositorio de la compañía en el inicio, y nada más
+    const { repo } = addRepo({ url: soma });
+    createSharedTask(a, { title: "Lo nuevo", by: A });
+    const link = projectLink(a);
+    assert.equal(link?.repo, repo.id, "el proyecto quedó conectado solo");
+    // Lo que ya compartía se llevó con su historia, y lo nuevo fue al repositorio de opensoma, no al del trabajo
+    assert.deepEqual(sharedBoard(a).tasks.map((t) => [t.id, t.title]), [["P-1", "Lo que ya estaba"], ["P-2", "Lo nuevo"]]);
+    assert.ok(refs(soma).includes(`refs/heads/opensoma/${link.project}/tablero`));
+    assert.equal(git(work, "show", "refs/opensoma/tablero:tablero.json").includes("Lo nuevo"), false, "en el del trabajo no se escribió más");
+
+    // La otra oficina: es el mismo proyecto (por su repositorio de trabajo), sin elegir nada
+    assert.deepEqual(sharedBoard(b).tasks.map((t) => t.id), ["P-1", "P-2"]);
+    assert.equal(projectLink(b)?.project, link.project);
+    assert.equal(repoProjects(repo.id).length, 1, "no se anotó dos veces");
+    assert.equal(sharedProject(a).id, sharedProject(b).id);
+
+    // Mirar si el proyecto ya comparte (la copia de la PC) no conecta nada: solo lo que va a la red
+    const c = join(base, "oficina-c");
+    git(base, "clone", "-q", work, c);
+    assert.equal(projectRepoStatus(c).link, null);
+    assert.equal(projectLink(c), null);
+
+    // Si la persona lo desconecta en la Configuración, no se vuelve a conectar solo
+    unlinkProject(b);
+    sharedBoard(b);
+    assert.equal(projectLink(b), null);
+    // Y conectarlo de nuevo a mano lo deja como antes
+    linkProject(b, repo.id);
+    assert.equal(projectLink(b)?.project, link.project);
+  } finally {
+    clean(base);
+  }
+});
+
+test("un proyecto sin remoto en una PC con el repositorio conectado también lo usa; sin ninguno conectado no comparte nada", () => {
+  const { base, soma } = company();
+  try {
+    const solo = join(base, "solo");
+    mkdirSync(solo);
+    git(solo, "init", "-q");
+    git(solo, "config", "user.name", "solo");
+    git(solo, "config", "user.email", "solo@empresa.test");
+    // Una sola PC, sin nada conectado: no hay backlog compartido ni edificio, y no es una falla del proyecto
+    const alone = sharedBoard(solo);
+    assert.equal(alone.shared, false);
+    assert.equal(projectLink(solo), null);
+
+    const { repo } = addRepo({ url: soma });
+    createSharedTask(solo, { title: "Uno", by: A });
+    assert.equal(projectLink(solo)?.repo, repo.id);
+    assert.deepEqual(sharedBoard(solo).tasks.map((t) => t.title), ["Uno"]);
+  } finally {
+    clean(base);
+  }
+});
+
+test("si no se llega al repositorio de opensoma, no se escribe en el del trabajo: queda en la cola y sube cuando vuelve", () => {
+  const { base, work, soma, a } = company();
+  try {
+    addRepo({ url: soma });
+    const away = `${soma}-fuera`;
+    renameSync(soma, away);
+    createSharedTask(a, { title: "Sin servidor", by: A });
+    assert.equal(projectLink(a), null);
+    assert.deepEqual(refs(work).filter((r) => r.includes("opensoma")), [], "no cae al repositorio del trabajo");
+    const seen = sharedBoard(a);
+    assert.equal(seen.offline, true);
+    assert.deepEqual(seen.tasks.map((t) => t.title), ["Sin servidor"]);
+    renameSync(away, soma);
   } finally {
     clean(base);
   }

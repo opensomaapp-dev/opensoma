@@ -60,3 +60,22 @@ export function writeLink(projectRoot, link) {
 export function removeLink(projectRoot) {
   rmSync(join(projectRoot, LINK_FILE), { force: true });
 }
+
+/**
+ * La persona **desconectó** este proyecto a propósito (Configuración → Repositorio de opensoma): no se vuelve a
+ * conectar solo. Queda anotado en el mismo archivo; conectarlo de nuevo lo pisa.
+ */
+export function turnLinkOff(projectRoot) {
+  const file = join(projectRoot, LINK_FILE);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ off: true }, null, 2)}\n`);
+}
+
+/** ¿La persona desconectó este proyecto a propósito? */
+export function linkIsOff(projectRoot) {
+  try {
+    return JSON.parse(readFileSync(join(projectRoot, LINK_FILE), "utf8"))?.off === true;
+  } catch {
+    return false;
+  }
+}

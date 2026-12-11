@@ -13,7 +13,9 @@ import type { RepoProject, RepoStatus } from "@/lib/fs/opensoma-repo-fs";
  * el backlog, los sprints, las decisiones y la memoria. Los repositorios se conectan en el inicio de opensoma; acá el
  * proyecto elige cuál usa, y si es un proyecto nuevo ahí o uno que ya anotó otra PC.
  *
- * Con una sola PC no hace falta: el proyecto trabaja igual sin conectar ninguno.
+ * Esta pantalla no hace falta para empezar: con un repositorio conectado en la PC, cada proyecto lo usa solo (`autoLink`
+ * en el motor). Acá se ve a cuál fue, se cambia o se desconecta. Sin ninguno conectado, el proyecto comparte por su
+ * remoto de trabajo; y con una sola PC, sin nada conectado, no comparte nada.
  */
 const select = "h-control w-full rounded border border-line-strong bg-surface px-2 text-ui text-ink";
 const NEW = "";

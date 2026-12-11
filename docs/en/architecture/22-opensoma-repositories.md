@@ -144,11 +144,21 @@ recognized with or without the leading `opensoma:`, which is easy to leave out w
    there is no list, if no PC has listed a project it does not ask which one it is, the name comes filled in (that
    of the work repository) and the project that already has that name is preselected. Connecting is still a
    button: it can move the backlog that was already shared to the repository, and the person decides that.
-   **It must not stay silent.** Connecting the repository on the home screen does not make projects use it: without
-   this step the backlog keeps going to the work remote and from the outside everything looks fine (it happened in
-   the first three-PC test: GitLab connected and the backlog on GitHub). So, with a repository connected on the PC
-   and the project not connected, a notice shows above the backlog with the button that moves it (`RepoHint.tsx` in
-   `panel/src/components/floors/`; with more than one repository, it sends to Settings to choose).
+   **It connects on its own** (`autoLink` in `opensoma-repos.mjs`). The whole rule, with nothing to configure: if
+   the PC has an opensoma repository connected, every project uses it; if it has none, the project shares through
+   its work remote, as always. Each project used to be connected by hand, and without that step the backlog kept
+   going to the work remote, silently (it happened in the first three-PC test: GitLab connected and the backlog on
+   GitHub).
+   - It connects the first time the project **goes to the network** for shared data (`sharedRef` with `network`);
+     reading the PC's copy does not trigger it.
+   - It is the same project on every PC: the one already listed with the same work repository; if the work is not
+     on a server, the one with the same folder name.
+   - With more than one repository connected it goes to the one that already lists the project and, if none does,
+     to the first one connected.
+   - If the repository cannot be reached, **nothing is written to the work one**: it is an `OfflineError`, what was
+     done stays in the PC's queue and goes up when it is back (retried at most once a minute).
+   - **Disconnecting** in Settings is recorded (`turnLinkOff` in `link.mjs`): that project does not connect on its
+     own again.
 2. **It moves what was already there:** if the project shared its backlog or its memory through its own remote
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) and the opensoma repository has nothing yet, it pushes them
    there with their whole history.
