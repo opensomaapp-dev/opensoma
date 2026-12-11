@@ -171,7 +171,9 @@ repository, or when the project's work is not in git (a folder of documents, for
 4. Open the project, go to **Settings** and, under **opensoma repository**, click **Connect this project**.
    opensoma already suggests everything: the repository (with only one it does not ask), the name (that of the work
    repository) and, on the other PCs, **that same project** the first one listed. Change something only if it is not
-   what you want.
+   what you want. If you skip this, opensoma reminds you: while the project does not use it, the backlog keeps going
+   to the code repository, and above the backlog (in **Pisos**) a notice shows with the **Pasarlo a «…»** (Move it
+   to) button, which does the same.
 
 Do it on **every** PC of the project. One that has not connected it yet sees the backlog as it was, with a notice
 that it is now in the opensoma repository (also in its Settings); what you do there meanwhile stays saved on that PC

@@ -144,6 +144,11 @@ recognized with or without the leading `opensoma:`, which is easy to leave out w
    there is no list, if no PC has listed a project it does not ask which one it is, the name comes filled in (that
    of the work repository) and the project that already has that name is preselected. Connecting is still a
    button: it can move the backlog that was already shared to the repository, and the person decides that.
+   **It must not stay silent.** Connecting the repository on the home screen does not make projects use it: without
+   this step the backlog keeps going to the work remote and from the outside everything looks fine (it happened in
+   the first three-PC test: GitLab connected and the backlog on GitHub). So, with a repository connected on the PC
+   and the project not connected, a notice shows above the backlog with the button that moves it (`RepoHint.tsx` in
+   `panel/src/components/floors/`; with more than one repository, it sends to Settings to choose).
 2. **It moves what was already there:** if the project shared its backlog or its memory through its own remote
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) and the opensoma repository has nothing yet, it pushes them
    there with their whole history.

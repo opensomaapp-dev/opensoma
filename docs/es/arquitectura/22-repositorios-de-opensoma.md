@@ -143,6 +143,11 @@ reconoce con o sin el `opensoma:` del principio, que es fácil dejar afuera al c
    no hay lista, si ninguna PC anotó un proyecto no se pregunta cuál es, el nombre viene puesto (el del repositorio
    del trabajo) y queda elegido el proyecto que ya tenga ese nombre. Conectar sigue siendo un botón: puede llevar
    al repositorio el backlog que ya se compartía, y eso lo decide la persona.
+   **Que no quede callado.** Conectar el repositorio en el inicio no hace que los proyectos lo usen: sin este paso
+   el backlog sigue yendo al remoto del trabajo y desde afuera parece que todo está bien (pasó en la primera prueba
+   con tres PCs: el GitLab conectado y el backlog en GitHub). Por eso, con un repositorio conectado en la PC y el
+   proyecto sin conectar, arriba del backlog se muestra un aviso con el botón que lo pasa (`RepoHint.tsx` en
+   `panel/src/components/floors/`; con más de un repositorio, manda a Configuración a elegir).
 2. **Lleva lo que ya había:** si el proyecto compartía su backlog o su memoria por su propio remoto
    (`refs/opensoma/tablero`, `refs/opensoma/memoria`) y en el repositorio de opensoma todavía no hay nada, los sube
    ahí con toda su historia.

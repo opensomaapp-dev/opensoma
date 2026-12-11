@@ -163,6 +163,8 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
 4. Abrí el proyecto, entrá a **Configuración** y, en **Repositorio de opensoma**, tocá **Conectar este proyecto**.
    opensoma ya propone todo: el repositorio (si hay uno solo no lo pregunta), el nombre (el del repositorio del
    trabajo) y, en las demás PCs, **ese mismo proyecto** que anotó la primera. Solo cambiás algo si no es lo que querés.
+   Si te lo salteás, opensoma te lo recuerda: mientras el proyecto no lo use, el backlog sigue yendo al repositorio
+   del código, y arriba del backlog (en **Pisos**) aparece un aviso con el botón **Pasarlo a «…»**, que hace lo mismo.
 
 Hacelo en **todas** las PCs del proyecto. Una que todavía no lo conectó ve el backlog como estaba, con un aviso de
 que ahora está en el repositorio de opensoma (también en su Configuración); lo que hagas ahí mientras tanto queda

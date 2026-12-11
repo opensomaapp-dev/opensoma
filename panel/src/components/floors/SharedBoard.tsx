@@ -20,6 +20,7 @@ import { announceFloorNews, useFloorNews } from "@/lib/floor-news";
 import { floorLabel, floorTeamNames, teamTitle } from "@/lib/floor-names";
 import { teamsForCraft } from "@/lib/craft";
 import { planRepeats } from "@/lib/plan-repeats";
+import { RepoHint } from "./RepoHint";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { dateLocale, intlLocale, tr } from "@/i18n/text";
 import { isOut, stalledTools, type FloorQuota } from "@/lib/floors-quota";
@@ -175,6 +176,8 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
           </Button>
         </div>
       ) : null}
+
+      <RepoHint />
 
       <Proposal offline={data.offline} tasks={data.tasks} />
 
