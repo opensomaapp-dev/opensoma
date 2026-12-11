@@ -63,8 +63,8 @@ resultado y poné en Notas «falta registrar la GitHub App».
 
 ## Prueba 2 — Que la sesión siga, se corte y se cierre
 
-Hace falta un proyecto de opensoma conectado a ese repositorio: abrí un proyecto de prueba (no uno real), entrá a
-**Configuración → Repositorio de opensoma** y elegí `opensoma-prueba`.
+Hace falta un proyecto de opensoma que use ese repositorio: abrí un proyecto de prueba (no uno real) y creá un ítem
+en su backlog. Se conecta solo; en **Configuración → Repositorio de opensoma** tiene que figurar `opensoma-prueba`.
 
 | Paso | Qué hacer | Qué tiene que pasar | Va en |
 |------|-----------|---------------------|-------|

@@ -13,7 +13,8 @@ is put together and what is missing.
 - There are **two places**: the **opensoma repository** (always git, always private) and the **place of the work**
   (today the project's repository, or a folder without git).
 - The opensoma repository is **connected on the home screen** of the app, before creating or opening a project.
-  Each project picks which one it uses in its **Settings**.
+  Each project **uses it on its own**, with nothing to configure; its **Settings** show which one it went to and let you
+  change or disconnect it.
 - **Nothing of opensoma** is left in the place of the work.
 - **With a single PC nothing changes**: connecting a repository is optional. A project that does not connect one
   keeps sharing as before, through its own remote ([18](18-multi-office-proposal.md)).
@@ -184,7 +185,7 @@ brought.
 A PC that has not connected keeps going to the work remote. Before reading or pushing, `ref-store.mjs` asks in the
 same network trip whether the moved notice is there. If it is, it **does not touch the old backlog** and throws
 `MovedError`, which is an `OfflineError`: the screens show the last copy with the notice of where it went, what the
-person or a session does stays in the PC's queue, and when the project is connected the queue is pushed to the
+person or a session does stays in the PC's queue, and when that PC connects the repository on its home screen the project starts using it on its own and the queue is pushed to the
 opensoma repository. The project's Settings show it with `movedTo` from `projectRepoStatus` (it reads the copy of the
 notice, without going to the network).
 

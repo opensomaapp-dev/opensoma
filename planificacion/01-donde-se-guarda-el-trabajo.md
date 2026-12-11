@@ -36,7 +36,7 @@ Siguen **sin contestar** las preguntas del final (la 2 y la 5 vienen de la versi
 
 ## Avance del desarrollo
 
-**Rama:** `almacenes-opensoma` (sin subir). **Última actualización:** 10 de diciembre de 2026.
+**Rama:** `almacenes-opensoma` (sin subir). **Última actualización:** 11 de diciembre de 2026.
 
 **Cómo usar esta sección:** cada cambio tiene su tabla de pruebas. Poné el resultado en la columna **Resultado**
 (anduvo / no anduvo) y lo que veas en **Notas**. Debajo de cada cambio hay una línea `> NOTA:` para lo que no entre
@@ -48,8 +48,8 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 
 ### Resumen
 
-**Desarrollado:** 11 cambios, más los arreglos que salieron de probar con un GitLab de verdad (abajo). Pruebas automáticas después de estos arreglos, la tanda completa en verde: motor 686, escritorio 73, panel 187.
-**Tus pruebas:** 76 en total, **faltan 68 según lo anotado**. Varias de C11 y C2 ya las hiciste a medias con el GitLab local y no están anotadas: ver «Lo que vi en tus capturas».
+**Desarrollado:** 13 cambios, más los arreglos que salieron de probar con un GitLab de verdad y con tres PCs (abajo). Pruebas automáticas después del último cambio, la tanda completa en verde: motor 689, escritorio 73, panel 191.
+**Tus pruebas:** 86 en total, **faltan 78 según lo anotado**. Varias de C11 y C2 ya las hiciste a medias con el GitLab local y no están anotadas: ver «Lo que vi en tus capturas».
 
 | Cambio | Qué es | Estado | Pruebas | Faltan | Qué hace falta para probarlo |
 |--------|--------|--------|---------|--------|------------------------------|
@@ -64,14 +64,16 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 | C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma | Hecho | 3 | **3** | Dos PCs con el proyecto conectado |
 | C10 | Entrar con usuario y clave de acceso cargados en la app | Hecho | 8 | **8** | Una clave de acceso del servidor |
 | C11 | Iniciar sesión con el navegador en GitHub y en GitLab, y la invitación | Hecho | 14 | **14** | El GitLab local, o el identificador de la GitHub App |
+| C12 | **Cada proyecto usa solo el repositorio de opensoma de la PC** (sin configurar nada) | Hecho | 7 | **7** | Un repositorio conectado y un proyecto; para dos de ellas, dos PCs |
+| C13 | Avisar antes de sumar una propuesta que repite el backlog | Hecho | 3 | **3** | Un backlog con ítems y una segunda propuesta |
 
 **En qué orden probar** (cada tanda usa lo que dejó la anterior):
 
 1. **Con una sola PC:** C5, C6 y C7 (el inicio), y lo que falta de C1 (C1.7 a C1.10).
-2. **Con un proyecto:** C2, C3 y C4.
+2. **Con un proyecto:** C12 (que se conecte solo), y después C2, C3 y C4.
 3. **Entrar desde la app:** C10 (con una clave de acceso) y C11. Para C11 con GitLab está el servidor local de
    [`gitlab-prueba`](pruebas/gitlab-prueba/README.md); para GitHub hace falta registrar la aplicación (pregunta D).
-4. **Con dos PCs:** C8 y C9. Para hacerlo con el GitLab local, ver «Con dos PCs» en su [README](pruebas/gitlab-prueba/README.md).
+4. **Con dos PCs:** C12.4 y C12.5, C8, C9 y C13. Para hacerlo con el GitLab local, ver «Con dos PCs» en su [README](pruebas/gitlab-prueba/README.md).
 
 **Registro de tandas de prueba** (una fila cada vez que te sentás a probar):
 
@@ -98,7 +100,7 @@ todas arregladas:
 | Después de guardar el identificador había que tocar otro botón, y cambiar un registro decía «todavía no está registrado» | Al guardar **sigue solo** y abre el navegador; el texto de cambiar dice lo que es | `402e809` |
 | En un repositorio vacío la rama de la prueba quedaba como la principal y GitLab no la dejaba borrar: quedó `prueba.txt` | **Conectar no deja nada en el repositorio.** En uno vacío la prueba va en una referencia que no es una rama | `16d1624`, `d85ce75` |
 | Se pegó la clave secreta de la aplicación (`gloas-…`) en vez del identificador | opensoma **lo dice**, no la guarda y no la manda a ningún lado | `c7e5115` |
-| Conectar el proyecto pedía elegir repositorio, «qué proyecto es» y un nombre | **Un botón.** No se pregunta lo que no hay que elegir y el nombre viene puesto. No se hace solo: puede mover el backlog, y eso lo decide la persona | `21e8c35` |
+| Conectar el proyecto pedía elegir repositorio, «qué proyecto es» y un nombre | **Un botón.** No se pregunta lo que no hay que elegir y el nombre viene puesto. ~~No se hace solo~~ **Cambiado el 11 de diciembre: se hace solo (C12)** | `21e8c35`, `ec24e33` |
 
 **Decisiones que quedan de esto:**
 
@@ -126,6 +128,43 @@ todas arregladas:
 - C2.2: llegaste a la pantalla de conectar el proyecto (la versión de antes de simplificarla).
 - En tu repositorio `aurora` quedó la rama `opensoma/prueba-00425ea3` con `prueba.txt`, de antes del arreglo. No se
   borra sola: cambiá la rama principal en GitLab y borrala, o creá el proyecto de nuevo.
+
+> NOTA:
+
+### Lo que salió de la primera prueba con tres PCs (10 y 11 de diciembre)
+
+Dos oficinas en Windows y una en Linux sobre `wa-banking-channel`: el código en GitHub y un GitLab en un servidor de
+la red para lo de opensoma. **Anduvo** lo central: cada PC tomó un ítem distinto del sprint sin pisarse, y el gasto de
+cada una se vio en las otras. Y aparecieron estas fallas:
+
+| Qué pasó | Qué se decidió | Commit |
+|----------|----------------|--------|
+| El inicio quedaba **en blanco** al pegar una invitación | Dos causas. La invitación pegada sin el «opensoma:» del principio se tomaba como una dirección; y el inicio se caía entero cuando otra PC de la cuenta tenía agentes trabajando (quién trabaja llega como rol, herramienta y tarea, y se lo trataba como una lista de nombres). Además **el inicio ya no puede quedar en blanco**: si una pantalla falla, dice qué falló y ofrece volver a cargar | `f0329ff`, `2c0d604`, `274ae68` |
+| «Sesión iniciada» en verde al lado de un «No se conectó» en rojo | El rojo era de la prueba de antes de iniciar sesión. Al iniciar sesión **se borra el resultado anterior y opensoma prueba y conecta solo** | `03189aa` |
+| **El backlog seguía en GitHub** aunque el GitLab estaba conectado en la PC | Conectar el repositorio en el inicio no hacía que los proyectos lo usaran: faltaba un paso por proyecto, que nadie pedía. **Ahora cada proyecto lo usa solo** (C12). Un aviso con botón que hice primero se descartó: no tiene que haber nada que tocar | `b486439` (descartado), `ec24e33` |
+| **El backlog quedó duplicado**: 17 historias, 34 ítems | Dos PCs planificaron el mismo pedido y cada una sumó su propuesta (a las 02:36 y a las 21:12 del 10 de diciembre). opensoma no comparaba nada. **Ahora avisa antes de sumar** y marca lo repetido (C13). Falta la otra mitad: que el equipo Scrum mire el backlog que ya hay antes de proponer | `703ac3e` |
+| Los textos de Pisos decían que hacía falta un «repositorio remoto» | Corregidos en el panel y en el celular (que además dice «backlog» y no «tablero») | `fa0cc56` |
+
+**Decisiones que quedan de esto:**
+
+- **Conectar opensoma a un repositorio de la compañía alcanza.** Todos los proyectos de esa PC lo usan sin configurar
+  nada. Sin ninguno conectado, cada proyecto comparte por su repositorio de trabajo. Con una sola PC y nada conectado,
+  no se comparte nada y no hay edificio.
+- **La app del celular no necesitó cambios** para los repositorios de opensoma: todo se lo pide a la PC. Solo textos.
+- Un pedido **se planifica en una sola PC**.
+
+**Lo que sigue sin comprobarse de verdad:**
+
+- **C12 con el GitLab y las tres PCs**: está probado con git de verdad y dos oficinas, pero en carpetas de prueba. En
+  especial, llevar al GitLab un backlog que ya está en uso y con sesiones corriendo.
+- La pantalla del aviso de C13: no la abrí.
+- En el backlog de `wa-banking-channel` siguen los 17 ítems repetidos (P-18 a P-34): se borran con el tachito, de a
+  uno. No hay todavía cómo deshacer una propuesta entera.
+
+**Pendiente que salió de esta prueba** (sin número todavía):
+
+- Que el equipo Scrum reciba el backlog que ya existe y proponga solo lo que falta.
+- Deshacer una propuesta sumada por error (quitar de una vez los ítems que entraron juntos y nadie empezó).
 
 > NOTA:
 
@@ -199,6 +238,8 @@ hace la pantalla contra tu repositorio privado de GitHub: los cinco pasos dan bi
 - Cada proyecto queda con una **identidad** anotada en el repositorio, la misma en todas las PCs.
 - Se puede **desconectar** (no borra nada del repositorio).
 - Avisa si el repositorio ya no está conectado en la PC, o si quedó público.
+- **Desde el 11 de diciembre esta pantalla ya no hace falta para empezar** (C12): el proyecto se conecta solo. Queda
+  para ver a cuál fue, cambiarlo o desconectarlo. Las pruebas de abajo siguen valiendo para eso.
 
 **Cómo lo probé yo:** el motor, con pruebas automáticas de dos oficinas. De la pantalla solo tipos, lint y textos en
 los dos idiomas: **no la abrí**.
@@ -208,10 +249,10 @@ los dos idiomas: **no la abrí**.
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|-----------|---------------------|-----------|-------|
 | C2.1 | Abrir un proyecto → Configuración. Mirar la sección nueva | Se ve bien, en claro y en oscuro | | |
-| C2.2 | Con un solo repositorio conectado: no pregunta cuál ni «qué proyecto es», y el nombre ya viene puesto → **Conectar este proyecto** (con varios, elegir el repositorio) | Dice «Conectado a … como el proyecto …» | | |
+| C2.2 | **Cambió con C12.** Con un repositorio conectado en la PC, abrir la sección (después de haber abierto el backlog en Pisos) | Ya dice «Conectado a … como el proyecto …», sin haber tocado nada | | |
 | C2.3 | Volver al inicio → **Repositorio de opensoma…** | En el repositorio figura el proyecto con ese nombre | | |
 | C2.4 | **Desconectar este proyecto** y volver a conectarlo: ahora aparece la lista, con el proyecto ya elegido | Vuelve a quedar conectado al mismo proyecto | | |
-| C2.5 | En una **segunda PC**: conectar el repositorio en el inicio, abrir el mismo proyecto: **ese proyecto** ya viene elegido en la lista → **Conectar este proyecto** | Queda conectado. Necesita que esa PC ya entre a GitHub con git | | |
+| C2.5 | **Cambió con C12** (es C12.4). En una **segunda PC**: conectar el repositorio en el inicio, abrir el mismo proyecto y mirar la sección | Ya está conectado al **mismo proyecto** que anotó la primera | | |
 | C2.6 | En el inicio, **Quitar** el repositorio. Abrir el proyecto → Configuración | Avisa que el repositorio ya no está conectado en esta PC | | |
 | C2.7 | La sección en **inglés** | Todo traducido | | |
 
@@ -392,11 +433,11 @@ aviso sigue ahí: decime si ese caso te importa.
 
 | # | Qué probar | Qué tiene que pasar | Resultado | Notas |
 |---|-----------|---------------------|-----------|-------|
-| C8.1 | En la PC 1, conectar el proyecto al repositorio de opensoma | Conecta y dice que llevó el backlog | | |
+| C8.1 | En la PC 1, conectar el repositorio de opensoma en el inicio y abrir el backlog del proyecto (ya no hay que conectar el proyecto: C12) | El backlog sigue igual, y ahora está en el repositorio de opensoma | | |
 | C8.2 | En la PC 2 (sin conectar), abrir el backlog | Se ve el backlog de antes con el aviso de que ahora está en el repositorio de opensoma | | |
 | C8.3 | En la PC 2, Configuración del proyecto | Aviso amarillo arriba de «Repositorio de opensoma», con dónde está | | |
 | C8.4 | En la PC 2, crear un ítem sin conectar | Se crea y se ve en la PC 2; en la PC 1 todavía no | | |
-| C8.5 | En la PC 2, conectar el repositorio (inicio) y elegir el mismo proyecto (Configuración) | El aviso se va; el ítem de C8.4 aparece en las dos PCs junto con lo nuevo de la PC 1 | | |
+| C8.5 | En la PC 2, conectar el repositorio en el inicio (con la invitación) y volver al backlog. Nada más | El aviso se va; el ítem de C8.4 aparece en las dos PCs junto con lo nuevo de la PC 1 | | |
 
 > RESULTADO DE C8 (todo bien / con fallas / sin probar):
 
@@ -518,6 +559,77 @@ GitHub todavía nada.
 | C11.14 | **Nueva.** En GitLab, destildar «Device authorization grant» de la aplicación y tocar **Iniciar sesión con GitLab** | Dice que falta tildar esa casilla. Al tildarla de nuevo, anda | | |
 
 > RESULTADO DE C11 (todo bien / con fallas / sin probar):
+
+> NOTA:
+
+---
+
+### C12 — Cada proyecto usa solo el repositorio de opensoma de la PC
+
+**Qué se desarrolló** (11 de diciembre, commit `ec24e33`; salió de la prueba con tres PCs):
+
+- **La regla entera, sin nada que configurar:** si la PC tiene conectado un repositorio de opensoma, todo proyecto lo
+  usa. Si no tiene ninguno, el proyecto comparte por su repositorio de trabajo, como siempre. Con una sola PC y nada
+  conectado, no comparte nada.
+- El proyecto se conecta **la primera vez que comparte algo** (al abrir su backlog, al crear un ítem, al anotar una
+  sesión). Mirar si ya compartía no lo conecta.
+- Si ya tenía backlog o memoria en el repositorio de trabajo, **los lleva con su historia** y deja el aviso para las
+  otras PCs (C8).
+- En las otras PCs es **el mismo proyecto**, sin elegir nada: se reconoce por su repositorio de trabajo; si el trabajo
+  no está en un servidor, por el nombre de la carpeta.
+- Con **más de un** repositorio conectado va al que ya tiene anotado el proyecto y, si ninguno, al primero que se
+  conectó.
+- Si **no se llega** al repositorio de opensoma, no se escribe en el del trabajo: lo hecho queda en la PC y sube solo
+  cuando vuelve.
+- **Desconectar** el proyecto en su Configuración queda anotado: no se vuelve a conectar solo.
+
+**Cómo lo probé yo:** pruebas automáticas con git de verdad y dos oficinas (se conecta solo, lleva lo que había, la
+segunda oficina cae en el mismo proyecto, un proyecto sin remoto, el servidor caído, desconectar a mano). Tanda
+completa en verde. **No lo probé con un servidor real ni con tu proyecto.**
+
+**Lo que cambia para quien ya usaba opensoma:** en una PC con un repositorio conectado, cualquier proyecto que se abra
+queda anotado ahí, también uno que se trabaja en una sola PC. Si eso molesta, decímelo.
+
+**Tus pruebas:**
+
+| # | Qué probar | Qué tiene que pasar | Resultado | Notas |
+|---|-----------|---------------------|-----------|-------|
+| C12.1 | Con el repositorio conectado en el inicio, abrir un proyecto **nuevo** y crear un ítem en el backlog | Se crea. En Configuración → Repositorio de opensoma ya dice «Conectado a …», sin haber tocado nada | | |
+| C12.2 | Mirar el repositorio de opensoma en el servidor (GitLab) | Hay una rama `opensoma/<proyecto>/tablero`. En el repositorio del código (GitHub) no hay nada de opensoma | | |
+| C12.3 | Abrir `wa-banking-channel` (su backlog está hoy en GitHub) con el GitLab conectado | El backlog se ve igual que antes y pasó al GitLab, con su historia | | |
+| C12.4 | En una **segunda PC** con el repositorio conectado (por la invitación), abrir el mismo proyecto | Ve el mismo backlog. En Configuración figura conectado al mismo proyecto | | |
+| C12.5 | Una PC **sin actualizar** opensoma, después de C12.3 | No escribe en el backlog viejo: muestra el aviso de que se mudó, y lo que hace queda en ella hasta actualizar | | |
+| C12.6 | Apagar el servidor del repositorio de opensoma y crear un ítem en un proyecto todavía sin conectar | El ítem queda en la PC («sin subir»). En GitHub no aparece nada. Al prender el servidor, sube solo | | |
+| C12.7 | En una PC **sin ningún** repositorio de opensoma conectado: un proyecto con remoto, y uno sin remoto | El primero comparte por su repositorio de trabajo, como antes. El segundo no comparte nada y no muestra el edificio | | |
+
+> RESULTADO DE C12 (todo bien / con fallas / sin probar):
+
+> NOTA:
+
+---
+
+### C13 — Avisar antes de sumar una propuesta que repite el backlog
+
+**Qué se desarrolló** (11 de diciembre, commit `703ac3e`; salió de la prueba con tres PCs):
+
+- Cuando el backlog ya tiene ítems sin terminar, la propuesta del equipo **avisa antes de sumar**.
+- Marca cada ítem propuesto que parece repetido («ya está: P-1»): el mismo título, o el mismo código al principio
+  («H0.1 — …»). Lo terminado no cuenta.
+- Con repetidos, el botón principal pasa a ser **Descartar**, y el otro dice **Sumar igual**. No decide nada solo.
+
+**Cómo lo probé yo:** prueba automática de la comparación, con los títulos de tu backlog. **La pantalla no la abrí.**
+
+**Lo que no resuelve:** no impide que otra PC planifique de nuevo; solo avisa al sumar. Y no deshace lo ya sumado.
+
+**Tus pruebas:**
+
+| # | Qué probar | Qué tiene que pasar | Resultado | Notas |
+|---|-----------|---------------------|-----------|-------|
+| C13.1 | Con el backlog ya cargado, planificar el mismo pedido en otra PC y mirar la propuesta | Aviso amarillo con cuántos ítems hay sin terminar y cuántos parecen repetidos; cada repetido marcado con «ya está: P-…» | | |
+| C13.2 | En esa propuesta, mirar los botones | El principal es **Descartar**; el otro dice **Sumar igual** | | |
+| C13.3 | Una propuesta en un backlog **vacío** | Sin aviso, y el botón dice **Sumar al backlog**, como siempre | | |
+
+> RESULTADO DE C13 (todo bien / con fallas / sin probar):
 
 > NOTA:
 

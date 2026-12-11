@@ -81,8 +81,9 @@ de sesión, y opensoma no abre una página que no sea del mismo servidor que el 
 5. En la lista, tocá **Invitar otra PC** y pasale el código a la PC 2 (por chat, mail, lo que quieras: no lleva claves).
 6. **En la PC 2**, en opensoma: **Repositorio de opensoma…**, pegá la invitación en el lugar de la dirección, **Iniciar
    sesión con GitLab** (con un usuario de ese GitLab que sea miembro del proyecto) y **Probar y conectar**.
-7. En cada PC, abrí el mismo proyecto de trabajo y en **Configuración → Repositorio de opensoma** tocá **Conectar este
-   proyecto**. En la PC 2 tiene que quedar elegido el proyecto que anotó la PC 1.
+7. En cada PC, abrí el mismo proyecto de trabajo y mirá su backlog. No hay que conectar nada: el proyecto usa el
+   repositorio solo. En **Configuración → Repositorio de opensoma** de la PC 2 tiene que figurar el mismo proyecto
+   que anotó la PC 1.
 
 Va por http, sin cifrar: sirve para una prueba en tu red, no para dejarlo así.
 

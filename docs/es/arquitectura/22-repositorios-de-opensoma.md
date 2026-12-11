@@ -13,7 +13,7 @@ cómo está armado y qué falta.
 - Son **dos lugares**: el **repositorio de opensoma** (siempre git, siempre privado) y el **lugar del trabajo** (hoy
   el repositorio del proyecto, o una carpeta sin git).
 - El repositorio de opensoma se **conecta en el inicio** de la app, antes de crear o abrir un proyecto. Cada proyecto
-  elige cuál usa en su **Configuración**.
+  **lo usa solo**, sin configurar nada; en su **Configuración** se ve a cuál fue, se cambia o se desconecta.
 - En el lugar del trabajo **no queda nada de opensoma**.
 - **Con una sola PC no cambia nada**: conectar un repositorio es opcional. Un proyecto que no lo conecta sigue
   compartiendo como antes, por su propio remoto ([18](18-propuesta-varias-oficinas.md)).
@@ -181,7 +181,8 @@ quedaron en el remoto del trabajo (`refs/opensoma/sesiones/…`): se siguen list
 Una PC sin conectar sigue yendo al remoto del trabajo. Antes de leer o de subir, `ref-store.mjs` pregunta en el mismo
 viaje a la red si está el aviso de mudanza. Si está, **no toca el backlog viejo** y tira `MovedError`, que es un
 `OfflineError`: las pantallas muestran la última copia con el aviso de adónde se fue, lo que la persona o una sesión
-hacen queda en la cola de la PC, y al conectar el proyecto la cola se sube al repositorio de opensoma. La
+hacen queda en la cola de la PC, y cuando esa PC conecta el repositorio en su inicio el proyecto pasa a usarlo solo
+y la cola se sube al repositorio de opensoma. La
 Configuración del proyecto lo muestra con `movedTo` de `projectRepoStatus` (lee la copia del aviso, sin ir a la red).
 
 El aviso no se borra al desconectar una PC: las otras siguen en el repositorio de opensoma.

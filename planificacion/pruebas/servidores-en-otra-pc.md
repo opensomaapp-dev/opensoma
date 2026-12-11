@@ -88,7 +88,8 @@ la PC servidor (1.4) o las dos PCs no están en la misma red.
 3. opensoma pide el identificador: pegá el **Application ID** y tocá **Guardar e iniciar sesión**.
 4. En el navegador, escribí el código y aceptá.
 5. **Probar y conectar**.
-6. Abrí el proyecto de trabajo → **Configuración → Repositorio de opensoma** → **Conectar este proyecto**.
+6. Abrí el proyecto de trabajo y mirá su backlog: usa el repositorio solo, sin configurar nada. En **Configuración →
+   Repositorio de opensoma** se ve a cuál quedó conectado.
 
 Si ya tenías conectado el GitLab con `localhost`, quitalo antes: para opensoma es otro servidor.
 
