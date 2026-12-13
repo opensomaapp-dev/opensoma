@@ -125,6 +125,7 @@ export function loadRunTeam(projectRoot, state) {
  */
 export function listTeams(projectRoot) {
   const out = [];
+  const versions = teamVersions(projectRoot);
   const describe = (text) => (text.split(/\r?\n/).find((l) => l.startsWith("#")) ?? "").replace(/^#\s*/, "").split(" — ")[0];
   const add = (path, isDefault, fallbackName) => {
     const text = readFileSync(path, "utf8");
@@ -132,7 +133,7 @@ export function listTeams(projectRoot) {
       const t = parseTeamYaml(text);
       // `about`: de qué trabaja (sus roles y lo que hace cada uno), para sugerirlo según el oficio que pide un ítem
       const about = t.roles.map((r) => `${r.id} ${r.description ?? ""}`).join(" ").replace(/\s+/g, " ").slice(0, 2000);
-      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), about, manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name) });
+      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), about, manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name), version: versions.get(t.name) ?? (t.packs ?? []).map((p) => packVersion(projectRoot, p)).find(Boolean) ?? null });
     } catch (err) {
       out.push({ name: fallbackName, isDefault, roles: 0, description: "", error: err.message });
     }
@@ -142,6 +143,38 @@ export function listTeams(projectRoot) {
   if (existsSync(dir)) {
     const names = readdirSync(dir).filter((x) => x.endsWith(".yaml")).map((f) => f.slice(0, -5));
     for (const n of names.sort((a, b) => a.localeCompare(b, "es"))) add(join(dir, `${n}.yaml`), false, n);
+  }
+  return out;
+}
+
+/**
+ * La versión de un pack instalado (la de su `PACK.json`), o null. Sale de la copia del pack que guarda el proyecto
+ * (`.opensoma/packs/<pack>/`), de lo que anotó la instalación (`.opensoma-pack` de la biblioteca) y, para los que trae
+ * opensoma, de lo que se instaló la última vez (`.opensoma/core.json`).
+ */
+function packVersion(projectRoot, pack) {
+  const read = (file) => {
+    try {
+      return JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  const marked = (read(join(libraryDir(projectRoot), ".opensoma-pack"))?.trainingPacks ?? []).find((p) => p?.name === pack)?.version;
+  const v = read(join(projectRoot, ".opensoma", "core.json"))?.[pack]?.version ?? marked ?? read(join(panelPacksDir(projectRoot), pack, "PACK.json"))?.version ?? read(join(resolvePackRoot(), "core", pack, "PACK.json"))?.version;
+  return v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim();
+}
+
+/** Qué versión tiene cada equipo instalado: la del pack que lo trajo. Un equipo armado a mano no tiene. */
+function teamVersions(projectRoot) {
+  const out = new Map();
+  try {
+    for (const t of listPackTeams(projectRoot)) {
+      const v = t.pack ? packVersion(projectRoot, t.pack) : null;
+      if (v && !out.has(t.name)) out.set(t.name, v);
+    }
+  } catch {
+    /* sin biblioteca de packs: ninguno tiene versión */
   }
   return out;
 }

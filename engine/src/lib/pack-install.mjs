@@ -244,6 +244,8 @@ function updateMarker(targetDir, name, meta, packRoot) {
     name,
     source: packRoot,
     profile: meta.profile || null,
+    // Para mostrar qué versión de cada equipo está instalada (Equipos)
+    version: meta.version === undefined || meta.version === null ? null : String(meta.version).trim() || null,
   });
   writeFileSync(markerPath, JSON.stringify(marker, null, 2) + "\n");
 }

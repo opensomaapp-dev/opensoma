@@ -515,5 +515,6 @@
   "Manual de uso de {team}": "User manual for {team}",
   "Lo escribió el arquitecto al armar el equipo, para tu pedido.": "The architect wrote it when building the team, for your request.",
   "Este equipo no tiene manual.": "This team has no manual.",
-  "Cómo usar este equipo para tu pedido, y qué hace cada agente, skill, regla y plantilla": "How to use this team for your request, and what each agent, skill, rule and template does"
+  "Cómo usar este equipo para tu pedido, y qué hace cada agente, skill, regla y plantilla": "How to use this team for your request, and what each agent, skill, rule and template does",
+  "Versión del equipo instalado: {version}": "Version of the installed team: {version}"
 }
