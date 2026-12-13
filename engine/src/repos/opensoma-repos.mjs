@@ -225,7 +225,7 @@ function probeSteps(rawUrl, { anonymous, account }) {
     g(tmp, ["init", "-q", "--bare"]);
     const reach = g(tmp, ["ls-remote", url], { allowFail: true, timeoutMs: NETWORK_MS });
     let branch = `${reach.out.trim() ? "refs/heads" : "refs"}/opensoma/prueba-${randomBytes(4).toString("hex")}`;
-    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? (account ? `${hostOf(url)} no aceptó ese usuario y esa clave de acceso. La contraseña con la que entrás a la página muchas veces no sirve para git: usá «Iniciar sesión» de arriba, o creá una clave de acceso (token) en el servidor y pegala acá` : `esta PC no tiene una cuenta que pueda entrar a ${hostOf(url)}: iniciá sesión arriba, o cargá un usuario y una clave de acceso`) : reach.err || reach.out)) return done();
+    if (!step("llega", reach.ok, NO_CREDENTIALS.test(reach.err) ? (account ? `${hostOf(url)} no aceptó ese usuario y esa clave de acceso. La contraseña con la que entrás a la página muchas veces no sirve para git: usá «Iniciar sesión» de arriba, o creá una clave de acceso (token) en el servidor y pegala acá. Lo que contestó el servidor: ${reach.err.replace(/\s+/g, " ").trim()}` : `esta PC no tiene una cuenta que pueda entrar a ${hostOf(url)}: iniciá sesión arriba, o cargá un usuario y una clave de acceso`) : reach.err || reach.out)) return done();
     const v = visibility(url, { anonymous });
     if (!step("privado", v !== "public", "cualquiera puede leerlo sin cuenta")) return done(v);
     const commit = (content, parent) => {
