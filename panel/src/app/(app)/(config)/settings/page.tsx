@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { usePreferences } from "@/components/layout/preferences-provider";
-import { OpensomaRepo } from "@/components/project/OpensomaRepo";
 
 type Idioma = "es" | "en" | "sistema";
 
@@ -94,8 +93,6 @@ export default function ConfiguracionPage() {
             <p className="text-meta text-ink-faint">{t("density.help")}</p>
           </fieldset>
         </section>
-
-        <OpensomaRepo />
       </div>
     </div>
   );

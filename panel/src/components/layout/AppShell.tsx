@@ -23,6 +23,7 @@ const TITLES: Record<string, string> = {
   "/floors": "floors",
   "/teams/build": "teamBuild",
   "/mobile": "mobile",
+  "/repository": "repository",
   "/home": "home",
   "/welcome": "welcome",
   "/teams/architect": "architect",

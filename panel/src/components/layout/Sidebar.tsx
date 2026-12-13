@@ -45,7 +45,7 @@ const GROUPS: { title: "work" | "teams" | null; items: Item[] }[] = [
         href: "/settings",
         key: "settings",
         icon: Settings,
-        match: (p) => under(p, "/settings", "/welcome", "/consoles", "/integrations", "/tools", "/keys", "/mobile", "/phone"),
+        match: (p) => under(p, "/settings", "/welcome", "/consoles", "/integrations", "/tools", "/keys", "/mobile", "/phone", "/repository"),
       },
     ],
   },

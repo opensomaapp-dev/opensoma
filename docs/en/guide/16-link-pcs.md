@@ -172,7 +172,7 @@ repository, or when the project's work is not in git (a folder of documents, for
    its own. It connects the first time it shares something and, if it already shared its backlog through the code
    repository, it takes it along. On the other PCs it ends up as **the same project** the first one listed. If the
    PC has no opensoma repository connected, the project shares through its work repository, as always. The
-   project's **Settings → opensoma repository** shows which one it went to, and lets you change or disconnect it (a
+   project's **Settings → Repository** shows which one it went to, with nothing to click, and lets you disconnect it (a
    project disconnected by hand does not connect on its own again).
 
 Do it on **every** PC of the project. One that has not connected it yet sees the backlog as it was, with a notice

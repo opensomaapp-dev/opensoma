@@ -164,7 +164,7 @@ proyecto, o cuando el trabajo del proyecto no está en git (una carpeta de docum
    conecta la primera vez que comparte algo y, si ya compartía su backlog por el repositorio del código, se lo
    lleva. En las demás PCs queda como **el mismo proyecto** que anotó la primera. Si la PC no tiene ningún
    repositorio de opensoma conectado, el proyecto comparte por su repositorio de trabajo, como siempre.
-   En **Configuración → Repositorio de opensoma** del proyecto se ve a cuál fue, y se puede cambiar o desconectar
+   En **Configuración → Repositorio** del proyecto se ve a cuál fue, sin tocar nada, y se puede desconectar
    (un proyecto desconectado a mano no se vuelve a conectar solo).
 
 Hacelo en **todas** las PCs del proyecto. Una que todavía no lo conectó ve el backlog como estaba, con un aviso de

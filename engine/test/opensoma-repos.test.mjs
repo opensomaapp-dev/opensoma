@@ -11,7 +11,7 @@ import { sharedProject, workRepo } from "../src/lib/shared-project.mjs";
 import { syncMemory } from "../src/memory/shared.mjs";
 import { bringRun, listPublished, publishRun } from "../src/run/relay.mjs";
 import { projectLink } from "../src/repos/link.mjs";
-import { addRepo, assertPrivate, linkProject, listRepos, probeRepo, projectRepoStatus, removeRepo, repoProjects, unlinkProject, visibility, PRIVACY_CHECK_MS } from "../src/repos/opensoma-repos.mjs";
+import { addRepo, assertPrivate, linkProject, listRepos, probeRepo, projectRepoAuto, projectRepoStatus, removeRepo, repoProjects, unlinkProject, visibility, PRIVACY_CHECK_MS } from "../src/repos/opensoma-repos.mjs";
 
 const git = (cwd, ...args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
@@ -275,14 +275,23 @@ test("con un repositorio de opensoma conectado en la PC, cada proyecto lo usa so
     git(base, "clone", "-q", work, c);
     assert.equal(projectRepoStatus(c).link, null);
     assert.equal(projectLink(c), null);
+    // Abrir su Configuración sí lo conecta, solo y como el mismo proyecto: la pantalla no pide nada
+    served(c, work);
+    const opened = projectRepoAuto(c);
+    assert.equal(opened.link?.project, link.project);
+    assert.equal(opened.off, false);
+    assert.equal(opened.pending, null);
 
     // Si la persona lo desconecta en la Configuración, no se vuelve a conectar solo
     unlinkProject(b);
     sharedBoard(b);
     assert.equal(projectLink(b), null);
-    // Y conectarlo de nuevo a mano lo deja como antes
-    linkProject(b, repo.id);
-    assert.equal(projectLink(b)?.project, link.project);
+    const off = projectRepoAuto(b);
+    assert.equal(off.link, null);
+    assert.equal(off.off, true, "la pantalla lo muestra desconectado, sin conectarlo de nuevo");
+    // Y volver a conectarlo lo deja como antes
+    assert.equal(projectRepoAuto(b, { again: true }).link?.project, link.project);
+    assert.equal(repoProjects(repo.id).length, 1);
   } finally {
     clean(base);
   }

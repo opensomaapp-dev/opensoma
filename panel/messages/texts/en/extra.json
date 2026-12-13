@@ -574,6 +574,5 @@
   "Guardar": "Save",
   "Ya recibe: {v1} (por sus skills)": "It already gets: {v1} (through its skills)",
   "Otra PC ya llevó el backlog de este proyecto a un repositorio de opensoma.": "Another PC already moved this project's backlog to an opensoma repository.",
-  "Está en «{where}».": "It is in “{where}”.",
-  "Conectá ese repositorio en esta PC desde el inicio de opensoma y elegí acá el mismo proyecto. Hasta entonces esta PC no ve lo nuevo del backlog, y lo que hagas queda guardado acá y se sube cuando lo conectes.": "Connect that repository on this PC from opensoma's home and pick the same project here. Until then this PC does not see what is new in the backlog, and what you do stays saved here and is uploaded when you connect it."
+  "Está en «{where}».": "It is in “{where}”."
 }

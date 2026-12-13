@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Palette, Plug, Smartphone, Sparkles, SquareTerminal } from "lucide-react";
+import { GitBranch, KeyRound, Palette, Plug, Smartphone, Sparkles, SquareTerminal } from "lucide-react";
 import { SectionLayout } from "@/components/layout/SectionTabs";
 import { tr } from "@/i18n/text";
 
@@ -11,6 +11,7 @@ const TABS = [
   { href: "/integrations", label: tr("Integraciones"), icon: Plug },
   { href: "/keys", label: tr("Claves"), icon: KeyRound },
   { href: "/mobile", label: tr("Mobile"), icon: Smartphone },
+  { href: "/repository", label: tr("Repositorio"), icon: GitBranch },
   { href: "/settings", label: tr("Apariencia"), icon: Palette },
 ];
 

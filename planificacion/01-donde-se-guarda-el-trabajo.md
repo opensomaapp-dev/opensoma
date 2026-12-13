@@ -49,7 +49,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 ### Resumen
 
 **Desarrollado:** 13 cambios, más los arreglos que salieron de probar con un GitLab de verdad y con tres PCs (abajo). Pruebas automáticas después del último cambio, la tanda completa en verde: motor 689, escritorio 73, panel 191.
-**Tus pruebas:** 86 en total, **faltan 78 según lo anotado**. Varias de C11 y C2 ya las hiciste a medias con el GitLab local y no están anotadas: ver «Lo que vi en tus capturas».
+**Tus pruebas:** 87 en total, **faltan 79 según lo anotado**. Varias de C11 y C2 ya las hiciste a medias con el GitLab local y no están anotadas: ver «Lo que vi en tus capturas».
 
 | Cambio | Qué es | Estado | Pruebas | Faltan | Qué hace falta para probarlo |
 |--------|--------|--------|---------|--------|------------------------------|
@@ -64,7 +64,7 @@ Para probar contra un servidor de empresa sin tener uno, está el GitLab local d
 | C9 | Las sesiones publicadas dejan su resumen en el repositorio de opensoma | Hecho | 3 | **3** | Dos PCs con el proyecto conectado |
 | C10 | Entrar con usuario y clave de acceso cargados en la app | Hecho | 8 | **8** | Una clave de acceso del servidor |
 | C11 | Iniciar sesión con el navegador en GitHub y en GitLab, y la invitación | Hecho | 14 | **14** | El GitLab local, o el identificador de la GitHub App |
-| C12 | **Cada proyecto usa solo el repositorio de opensoma de la PC** (sin configurar nada) | Hecho | 7 | **7** | Un repositorio conectado y un proyecto; para dos de ellas, dos PCs |
+| C12 | **Cada proyecto usa solo el repositorio de opensoma de la PC** (sin configurar nada) | Hecho | 8 | **8** | Un repositorio conectado y un proyecto; para dos de ellas, dos PCs |
 | C13 | Avisar antes de sumar una propuesta que repite el backlog | Hecho | 3 | **3** | Un backlog con ítems y una segunda propuesta |
 
 **En qué orden probar** (cada tanda usa lo que dejó la anterior):
@@ -239,7 +239,11 @@ hace la pantalla contra tu repositorio privado de GitHub: los cinco pasos dan bi
 - Se puede **desconectar** (no borra nada del repositorio).
 - Avisa si el repositorio ya no está conectado en la PC, o si quedó público.
 - **Desde el 11 de diciembre esta pantalla ya no hace falta para empezar** (C12): el proyecto se conecta solo. Queda
-  para ver a cuál fue, cambiarlo o desconectarlo. Las pruebas de abajo siguen valiendo para eso.
+  para ver a cuál fue o desconectarlo. Las pruebas de abajo siguen valiendo para eso.
+- **Desde el 13 de diciembre la pantalla no pide nada** (lo pediste al probar: seguía mostrando «Qué proyecto es» y
+  el botón «Conectar este proyecto», y estaba dentro de Apariencia). Ahora está en su pestaña, **Configuración →
+  Repositorio**; abrirla conecta el proyecto sola y muestra a cuál fue. Solo quedan «Desconectar este proyecto» y
+  «Volver a conectarlo». Ver C12.8.
 
 **Cómo lo probé yo:** el motor, con pruebas automáticas de dos oficinas. De la pantalla solo tipos, lint y textos en
 los dos idiomas: **no la abrí**.
@@ -601,6 +605,7 @@ queda anotado ahí, también uno que se trabaja en una sola PC. Si eso molesta, 
 | C12.5 | Una PC **sin actualizar** opensoma, después de C12.3 | No escribe en el backlog viejo: muestra el aviso de que se mudó, y lo que hace queda en ella hasta actualizar | | |
 | C12.6 | Apagar el servidor del repositorio de opensoma y crear un ítem en un proyecto todavía sin conectar | El ítem queda en la PC («sin subir»). En GitHub no aparece nada. Al prender el servidor, sube solo | | |
 | C12.7 | En una PC **sin ningún** repositorio de opensoma conectado: un proyecto con remoto, y uno sin remoto | El primero comparte por su repositorio de trabajo, como antes. El segundo no comparte nada y no muestra el edificio | | |
+| C12.8 | Con el repositorio conectado en el inicio, abrir un proyecto y entrar directo a **Configuración → Repositorio** (sin pasar por Pisos) | Dice «Conectado a … como el proyecto …». No hay lista, ni «Qué proyecto es», ni botón para conectar. La sección ya no está en Apariencia | | |
 
 > RESULTADO DE C12 (todo bien / con fallas / sin probar):
 

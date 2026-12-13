@@ -141,10 +141,10 @@ recognized with or without the leading `opensoma:`, which is easy to leave out w
 
 1. **Which project it is:** the one given; otherwise the one already listed with the same work repository;
    otherwise a new one.
-   On the screen (`OpensomaRepo.tsx`) what need not be chosen is not asked: with a single connected repository
-   there is no list, if no PC has listed a project it does not ask which one it is, the name comes filled in (that
-   of the work repository) and the project that already has that name is preselected. Connecting is still a
-   button: it can move the backlog that was already shared to the repository, and the person decides that.
+   The screen (`OpensomaRepo.tsx`, under **Settings → Repository**, a tab of its own) **asks for nothing**: no
+   list of repositories, no "which project it is", no button to connect. Opening it connects the project if it
+   was not connected yet (`projectRepoAuto`) and shows where it went. The only things you can do there are
+   disconnect the project by hand and connect it again; if the repository could not be reached yet, it says why.
    **It connects on its own** (`autoLink` in `opensoma-repos.mjs`). The whole rule, with nothing to configure: if
    the PC has an opensoma repository connected, every project uses it; if it has none, the project shares through
    its work remote, as always. Each project used to be connected by hand, and without that step the backlog kept

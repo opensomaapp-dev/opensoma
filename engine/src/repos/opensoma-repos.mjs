@@ -23,7 +23,7 @@ import { NO_CREDENTIALS, OfflineError, hostOf, refStore } from "../board/ref-sto
 import { normalizeRemote, workRepo } from "../lib/shared-project.mjs";
 import { gitRemote as g, NETWORK_MS } from "../run/relay.mjs";
 import { accountsInfo, checkAccount, removeAccount, saveAccount, withAccount } from "./credentials.mjs";
-import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, linkIsOff, parseMoved, projectLink, turnLinkOff, writeLink } from "./link.mjs";
+import { MOVED_COPY, MOVED_FILE, MOVED_REF, PROJECT_ID, REPO_ID, linkIsOff, parseMoved, projectLink, removeLink, turnLinkOff, writeLink } from "./link.mjs";
 
 // En los tests (node --test) nunca se toca la carpeta real de la persona
 const home = () => process.env.OPENSOMA_HOME || (process.env.NODE_TEST_CONTEXT ? join(tmpdir(), `opensoma-test-${process.pid}`) : join(homedir(), ".opensoma"));
@@ -463,4 +463,24 @@ export function projectRepoStatus(projectRoot) {
   const link = projectLink(projectRoot);
   const repos = listRepos();
   return { link, connected: Boolean(link && repos.some((r) => r.id === link.repo)), repos, work: workRepo(projectRoot)?.repo ?? null, movedTo: link ? null : seenMoved(projectRoot) };
+}
+
+/**
+ * Lo mismo, **conectando el proyecto solo** si la PC tiene un repositorio de opensoma y todavía no lo usa: la pantalla
+ * no le pide nada a la persona (ni elegir, ni un botón). Va a la red.
+ * @param {{ again?: boolean }} [opts]  `again`: la persona lo había desconectado a mano y quiere que vuelva a usarlo
+ * @returns {object}  el estado, más `off` (lo desconectó la persona) y `pending` (por qué todavía no se pudo conectar)
+ */
+export function projectRepoAuto(projectRoot, { again = false } = {}) {
+  if (again && linkIsOff(projectRoot)) {
+    removeLink(projectRoot);
+    failedAt.delete(projectRoot);
+  }
+  let pending = null;
+  try {
+    autoLink(projectRoot);
+  } catch (err) {
+    pending = String(err?.message ?? err);
+  }
+  return { ...projectRepoStatus(projectRoot), off: linkIsOff(projectRoot), pending };
 }
