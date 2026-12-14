@@ -121,6 +121,10 @@ bloqueó, el motivo dice a cuál («espera a TASK-3, que no terminó»).
   `.opensoma/runs/<id>/roles.json` (el `team.yaml` no se toca). También con la sesión andando, para cualquier rol que
   no esté trabajando: su próximo paso ya va con la nueva (el motor la toma en cada paso y el panel compila su agente
   en ese momento). Va en su propio archivo porque el orquestador reescribe `state.json` todo el tiempo.
+- **Detener no falla por el estado a medio escribir**: el orquestador guarda `state.json` en un archivo aparte y le
+  cambia el nombre (`save` en `engine.mjs`), así cortarlo en ese instante deja el estado anterior entero. Quien lo lee
+  justo mientras se escribe espera un momento y lee de nuevo (`loadRun`), y `stopRun`, si lo último quedó cortado, usa
+  lo que leyó antes de cortar. Antes salía «Unexpected end of JSON input» y la sesión no se podía detener.
 - **Volver a correr desde un rol de planificación** (`engine.prepareRerunFrom`): reubica la sesión en ese rol (sin
   sus devoluciones ni aprobaciones anteriores) y se retoma.
 - **Saltear una tarea** (`recovery.skipTask`): cuenta como terminada (`skipped: true`) para que la sesión pueda seguir

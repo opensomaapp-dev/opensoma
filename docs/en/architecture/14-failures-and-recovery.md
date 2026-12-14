@@ -121,6 +121,11 @@ task does stay waiting for another one that got blocked, the reason says which (
   `.opensoma/runs/<id>/roles.json` (`team.yaml` is not touched). Also with the session running, for any role that is
   not working: its next step already goes with the new one (the engine takes it on each step and the panel compiles its
   agent at that moment). It goes in its own file because the orchestrator rewrites `state.json` all the time.
+- **Stopping does not fail because of a half-written state**: the orchestrator saves `state.json` to a separate file
+  and renames it (`save` in `engine.mjs`), so cutting it at that instant leaves the previous state whole. Whoever reads
+  it right while it is being written waits a moment and reads again (`loadRun`), and `stopRun`, if the last save was
+  cut, uses what it read before cutting. Before, it showed «Unexpected end of JSON input» and the session could not be
+  stopped.
 - **Run again from a planning role** (`engine.prepareRerunFrom`): moves the session back to that role (without its
   earlier send-backs or approvals) and it is resumed.
 - **Skip a task** (`recovery.skipTask`): counts as finished (`skipped: true`) so the session can continue to closing

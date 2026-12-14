@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isAlive, stopRun } from "../src/run/engine.mjs";
+import { isAlive, loadRun, stopRun } from "../src/run/engine.mjs";
 
 test("Detener corta al orquestador y a los agentes que lanzó, y la corrida queda retomable", async () => {
   const root = mkdtempSync(join(tmpdir(), "osm-stop-"));
@@ -50,6 +50,34 @@ test("Detener corta al orquestador y a los agentes que lanzó, y la corrida qued
     } catch {
       /* ya cortado */
     }
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("El estado de la sesión leído a medio escribir no rompe: se espera y se lee de nuevo", async () => {
+  const root = mkdtempSync(join(tmpdir(), "osm-stop-"));
+  try {
+    const dir = join(root, ".opensoma/runs/s1");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "state.json");
+    const whole = JSON.stringify({ id: "s1", projectRoot: root, status: "running", pid: null, costUsd: 0, tasks: { "TASK-1": { id: "TASK-1", status: "running" } } });
+    // Como lo deja un orquestador que está escribiendo: cortado por la mitad
+    writeFileSync(file, whole.slice(0, 40));
+    // Otro proceso termina de escribirlo enseguida
+    const writer = spawn(process.execPath, ["-e", `setTimeout(()=>require("fs").writeFileSync(${JSON.stringify(file)},${JSON.stringify(whole)}),120)`], { stdio: "ignore" });
+    assert.equal(loadRun(root, "s1").status, "running");
+    await new Promise((r) => writer.once("exit", r));
+
+    // Detener guarda entero y no deja archivos sueltos
+    const state = await stopRun(root, "s1");
+    assert.equal(state.status, "stopped");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).status, "stopped");
+    assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith(".tmp")), []);
+
+    // Cortado para siempre: el mensaje dice qué pasó, no «Unexpected end of JSON input» solo
+    writeFileSync(file, whole.slice(0, 40));
+    assert.throws(() => loadRun(root, "s1"), /No se pudo leer el estado de la sesión s1/);
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });

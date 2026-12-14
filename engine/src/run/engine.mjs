@@ -1,4 +1,4 @@
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
@@ -197,7 +197,24 @@ function statePath(projectRoot, id) {
 export function loadRun(projectRoot, id) {
   const p = statePath(projectRoot, id);
   if (!existsSync(p)) throw new Error(`No existe la corrida ${id}`);
-  return JSON.parse(readFileSync(p, "utf8"));
+  // El orquestador lo reescribe a cada rato desde otro proceso: si justo se lee a medio escribir (o Windows no deja
+  // abrirlo en ese instante), se espera un momento y se lee de nuevo, en vez de fallar con «Unexpected end of JSON input»
+  for (let i = 0; ; i++) {
+    try {
+      return JSON.parse(readFileSync(p, "utf8"));
+    } catch (err) {
+      if (i < 10) {
+        pause(30);
+        continue;
+      }
+      throw new Error(`No se pudo leer el estado de la sesión ${id} (${err.message})`);
+    }
+  }
+}
+
+/** Espera sin soltar el hilo (para reintentos cortos sobre un archivo que otro proceso está tocando). */
+function pause(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /**
@@ -250,7 +267,26 @@ function save(state) {
   const p = statePath(state.projectRoot, state.id);
   mkdirSync(dirname(p), { recursive: true });
   state.updatedAt = new Date().toISOString();
-  writeFileSync(p, `${JSON.stringify(state, null, 2)}\n`);
+  const text = `${JSON.stringify(state, null, 2)}\n`;
+  // Se escribe aparte y se cambia de nombre: si al orquestador lo cortan (Detener) a medio escribir, el estado
+  // anterior queda entero. Antes quedaba un state.json cortado y la sesión no se podía detener ni abrir.
+  const tmp = `${p}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, text);
+    for (let i = 0; ; i++) {
+      try {
+        renameSync(tmp, p);
+        break;
+      } catch (err) {
+        // Windows: otro proceso (el panel) lo tiene abierto para leer en este instante
+        if (i >= 10) throw err;
+        pause(30);
+      }
+    }
+  } catch {
+    writeFileSync(p, text);
+    rmSync(tmp, { force: true });
+  }
 }
 
 export { assertCleanProject };
@@ -4154,7 +4190,13 @@ export async function stopRun(projectRoot, id, { by = "vos" } = {}) {
     for (let i = 0; i < 50 && isAlive(state.pid); i++) await new Promise((r) => setTimeout(r, 100));
   }
   // Se relee: el orquestador pudo guardar algo justo antes de cortarse
-  const fresh = loadRun(projectRoot, id);
+  // (si lo último que guardó quedó cortado, vale lo que se leyó antes de cortarlo: detener no puede fallar por eso)
+  let fresh = state;
+  try {
+    fresh = loadRun(projectRoot, id);
+  } catch {
+    /* queda el estado de antes */
+  }
   for (const t of Object.values(fresh.tasks)) if (t.status === "running" && !t.lent) t.status = "pending";
   const when = new Date().toLocaleString("es-AR", { hourCycle: "h23" });
   fresh.status = "stopped";
