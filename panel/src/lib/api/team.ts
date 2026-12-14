@@ -1,6 +1,7 @@
 import type { McpYaml, TeamEditorData, TeamYaml } from "@/types/team";
 import { ApiError } from "./client";
 import { tr } from "@/i18n/text";
+import type { SkillFile } from "@/lib/skill-files";
 
 export class TeamSaveError extends ApiError {
   constructor(
@@ -180,14 +181,20 @@ export async function importTeamFile(bundle: TeamBundleSummary, overwrite: boole
 
 /** Una skill o una regla del equipo. */
 export type LibraryKind = "skill" | "rule";
-export type LibraryItem = { kind: LibraryKind; id: string; content: string; description: string };
+export type LibraryItem = { kind: LibraryKind; id: string; content: string; description: string; files?: SkillFile[] };
 
 export async function getLibraryItem(kind: LibraryKind, id: string): Promise<LibraryItem> {
   return parse(await fetch(`/api/team/library?kind=${kind}&id=${encodeURIComponent(id)}`));
 }
 
-export async function saveLibraryItem(kind: LibraryKind, id: string, content: string, create = false): Promise<LibraryItem> {
-  return parse(await fetch("/api/team/library", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, content, create }) }));
+/** `files`: los demás archivos de una skill; si se pasan, su carpeta queda con esos (los que no vienen se borran). */
+export async function saveLibraryItem(kind: LibraryKind, id: string, content: string, create = false, files?: SkillFile[]): Promise<LibraryItem> {
+  return parse(await fetch("/api/team/library", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, content, create, files }) }));
+}
+
+/** Importa las skills de una carpeta. `existing`: las que ya estaban (no se tocó nada: hay que confirmar con `replace`). */
+export async function importSkills(files: { path: string; content: string }[], replace = false): Promise<{ imported: string[]; existing: string[]; skipped: string[] }> {
+  return parse(await fetch("/api/team/library", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files, replace }) }));
 }
 
 export async function deleteLibraryItem(kind: LibraryKind, id: string): Promise<void> {

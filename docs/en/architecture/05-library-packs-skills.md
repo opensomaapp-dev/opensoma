@@ -146,6 +146,19 @@ themselves) and what it knows —skills, rules and templates— is seen and edit
 `saveLibraryItem` also updates this copy, so what gets exported is up to date. New ones are created in the common
 part of the library (`.opensoma/library/skills|rules`).
 
+**A skill follows the agent skills standard:** a folder with its `SKILL.md` (a header with `name` and `description`,
+and the instructions) and, when needed, more files next to it: `references/` (guides the agent opens when the topic
+comes up), `assets/` (templates and data) and `scripts/`. The engine copies the whole folder to each tool
+(`skillFiles` in `engine/src/team/build.mjs`; what counts as a text file is in `engine/src/team/skill-files.mjs`).
+In **Equipos**, a skill's window shows and edits those files (**Archivos de la skill**, Skill files: add one, upload
+them from the PC, change their name or content, remove them) and saves them together with the `SKILL.md`:
+`saveLibraryItem` leaves the folder with the files that arrive (`syncSkillExtras`) and does the same in the pack's
+copy. **Importar skill** (Import skill) brings a folder the person picks —one skill, or a folder with several— with
+everything under each `SKILL.md` (`importSkills`, `POST /api/team/library`; `skillsInFolder` in
+`panel/src/lib/skill-files.ts` recognizes the skills and skips the copies tools leave in hidden folders). If one
+already exists, it asks before replacing it. File names are checked on the server (`skillFileProblem`): nothing
+leaves the skill's folder.
+
 > **Old projects:** that copy went in `packs/` at the project's root. `migratePanelPacks` moves it on its own to
 > `.opensoma/packs/` (and puts the content in `.opensoma/`): the project preparation, a pack's installation, the team's
 > compilation and the panel the first time it lists the packs call it. It only touches folders that are opensoma packs

@@ -15,9 +15,9 @@ import { listTemplatesIn } from "../lib/templates.mjs";
 import { frameworkFilesOf, installedPacks, migratePackLibraries, packLibraryDir, packLibraryRel } from "../lib/pack-library.mjs";
 import { legacyPanelPacks, migratePanelPacks, packContentDir, panelPacksDir, resolvePackRoot } from "../lib/pack.mjs";
 
+import { SKILL_FILE_MAX, SKILL_TEXT_FILE as TEXT_FILE } from "./skill-files.mjs";
+
 export const TEAM_FILE = "team.yaml";
-/** Archivos de una skill que se copian a Claude Code (texto: guías, plantillas, scripts). */
-const TEXT_FILE = /\.(md|txt|ya?ml|json|xml|py|sh|ps1|js|mjs|ts|java|kt|properties|toml|ini|cfg|sql|gradle)$|^Dockerfile/i;
 export const LOCK_FILE = join(".opensoma", "team.lock.json");
 /** Mientras un armado escribe, los demás esperan (el panel, la sesión y opensoma pueden armar a la vez). */
 const BUILD_LOCK = join(".opensoma", "build.lock");
@@ -377,7 +377,7 @@ export function projectContext(projectRoot, frameworkPackRoot = null, { packs = 
             if (e.name !== "node_modules" && !e.name.startsWith(".")) walk(join(dir, e.name), r);
           } else if (TEXT_FILE.test(e.name)) {
             const content = readFileSync(join(dir, e.name), "utf8");
-            if (content.length <= 1_000_000) out.push({ rel: r, content });
+            if (content.length <= SKILL_FILE_MAX) out.push({ rel: r, content });
           }
         }
       };

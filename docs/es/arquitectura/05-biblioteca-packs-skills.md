@@ -140,6 +140,19 @@ plantillas— se ve y se edita en los bloques de **Equipos** (`TeamKnowledge`, `
 skill o una regla que vino de un pack, `saveLibraryItem` también actualiza esta copia, así lo que se exporta está al
 día. Las nuevas se crean en lo común de la biblioteca (`.opensoma/library/skills|rules`).
 
+**Una skill sigue el estándar de las skills de agentes:** una carpeta con su `SKILL.md` (encabezado con `name` y
+`description`, y las instrucciones) y, si hacen falta, más archivos al lado: `references/` (guías que el agente abre
+cuando el tema toca), `assets/` (plantillas y datos) y `scripts/`. El motor copia la carpeta entera a cada herramienta
+(`skillFiles` en `engine/src/team/build.mjs`; qué cuenta como archivo de texto está en
+`engine/src/team/skill-files.mjs`). En **Equipos**, la ventana de una skill muestra y edita esos archivos
+(**Archivos de la skill**: agregar uno, subirlos desde la PC, cambiarles el nombre o el contenido, quitarlos) y los
+guarda junto con el `SKILL.md`: `saveLibraryItem` deja la carpeta con los archivos que llegan (`syncSkillExtras`) y
+hace lo mismo en la copia del pack. **Importar skill** trae una carpeta elegida por la persona —una skill, o una
+carpeta con varias— con todo lo que cuelga de cada `SKILL.md` (`importSkills`, `POST /api/team/library`;
+`skillsInFolder` en `panel/src/lib/skill-files.ts` reconoce las skills y saltea las copias que dejan las herramientas
+en carpetas ocultas). Si alguna ya existe, pregunta antes de reemplazarla. Los nombres de archivo se revisan en el
+servidor (`skillFileProblem`): nada sale de la carpeta de la skill.
+
 > **Proyectos de antes:** esa copia iba en `packs/` en la raíz del proyecto. `migratePanelPacks` la muda sola a
 > `.opensoma/packs/` (y le pone el contenido en `.opensoma/`): la llaman la preparación del proyecto, la instalación de
 > un pack, la compilación del equipo y el panel la primera vez que lista los packs. Solo toca carpetas que son packs de opensoma (`PACK.json` y su

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiError } from "@/lib/api/client";
-import { deleteLibraryItem, readLibraryItem, saveLibraryItem } from "@/lib/fs/team-fs";
+import { deleteLibraryItem, importSkills, readLibraryItem, saveLibraryItem } from "@/lib/fs/team-fs";
 import { tr } from "@/i18n/text";
 
 const kind = z.enum(["skill", "rule"]);
@@ -23,11 +23,31 @@ export async function GET(req: Request) {
   }
 }
 
-/** PUT { kind, id, content, create? } → la guarda (o la crea) y vuelve a armar los agentes. */
+const file = z.object({ rel: z.string().min(1).max(300), content: z.string() });
+
+/**
+ * PUT { kind, id, content, create?, files? } → la guarda (o la crea) y vuelve a armar los agentes. `files`: los demás
+ * archivos de una skill (references/, assets/, scripts/); si viene, la carpeta de la skill queda con esos.
+ */
 export async function PUT(req: Request) {
   try {
-    const b = z.object({ kind, id: z.string().min(1), content: z.string(), create: z.boolean().optional() }).parse(await req.json());
-    return NextResponse.json(await saveLibraryItem(b.kind, b.id, b.content, { create: b.create }));
+    const b = z.object({ kind, id: z.string().min(1), content: z.string(), create: z.boolean().optional(), files: z.array(file).optional() }).parse(await req.json());
+    return NextResponse.json(await saveLibraryItem(b.kind, b.id, b.content, { create: b.create, files: b.files }));
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
+
+/**
+ * POST { files: [{ path, content }], replace? } → importa las skills de una carpeta que eligió la persona (cada
+ * SKILL.md con lo que cuelga de su carpeta). Si alguna ya existe y no viene `replace`, no toca nada y las devuelve.
+ */
+export async function POST(req: Request) {
+  try {
+    const b = z
+      .object({ files: z.array(z.object({ path: z.string().min(1).max(600), content: z.string() })).min(1).max(2000), replace: z.boolean().optional() })
+      .parse(await req.json());
+    return NextResponse.json(await importSkills(b.files, { replace: b.replace }));
   } catch (err) {
     return errorResponse(err);
   }
