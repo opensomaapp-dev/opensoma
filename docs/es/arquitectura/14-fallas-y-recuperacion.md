@@ -125,6 +125,10 @@ bloqueó, el motivo dice a cuál («espera a TASK-3, que no terminó»).
   cambia el nombre (`save` en `engine.mjs`), así cortarlo en ese instante deja el estado anterior entero. Quien lo lee
   justo mientras se escribe espera un momento y lee de nuevo (`loadRun`), y `stopRun`, si lo último quedó cortado, usa
   lo que leyó antes de cortar. Antes salía «Unexpected end of JSON input» y la sesión no se podía detener.
+- **Una sesión con el estado dañado** (un `state.json` que ya quedó cortado de antes): no se puede retomar, pero no
+  traba al proyecto. `listRuns` la saltea (se pueden listar y empezar otras sesiones), y el panel lo dice en la
+  sesión y en la lista en vez de «arrancando» para siempre (`stateDamaged` en `runs-fs.ts`), con el botón para
+  eliminarla; su rama queda.
 - **Volver a correr desde un rol de planificación** (`engine.prepareRerunFrom`): reubica la sesión en ese rol (sin
   sus devoluciones ni aprobaciones anteriores) y se retoma.
 - **Saltear una tarea** (`recovery.skipTask`): cuenta como terminada (`skipped: true`) para que la sesión pueda seguir

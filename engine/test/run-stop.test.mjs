@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isAlive, loadRun, stopRun } from "../src/run/engine.mjs";
+import { activeRun, isAlive, listRuns, loadRun, stopRun } from "../src/run/engine.mjs";
 
 test("Detener corta al orquestador y a los agentes que lanzó, y la corrida queda retomable", async () => {
   const root = mkdtempSync(join(tmpdir(), "osm-stop-"));
@@ -77,6 +77,13 @@ test("El estado de la sesión leído a medio escribir no rompe: se espera y se l
     // Cortado para siempre: el mensaje dice qué pasó, no «Unexpected end of JSON input» solo
     writeFileSync(file, whole.slice(0, 40));
     assert.throws(() => loadRun(root, "s1"), /No se pudo leer el estado de la sesión s1/);
+
+    // Y una sesión dañada no deja al proyecto sin lista de sesiones ni sin poder empezar otra
+    const other = join(root, ".opensoma/runs/s2");
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, "state.json"), JSON.stringify({ id: "s2", projectRoot: root, status: "done", createdAt: "2026-01-01T00:00:00.000Z", tasks: {} }));
+    assert.deepEqual(listRuns(root).map((r) => r.id), ["s2"]);
+    assert.equal(activeRun(root), null);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

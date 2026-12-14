@@ -125,7 +125,7 @@ export function listRuns(): RunSummary[] {
       const stat = fs.statSync(path.join(dir, id, "cli.log"));
       const launch = readJson<{ args: string[] }>(path.join(dir, id, "launch.json"));
       // Si el CLI ya se frenó (ej. una integración sin acceso), no queda "Arrancando" para siempre
-      const failed = startFailure(id);
+      const failed = stateDamaged(path.join(dir, id)) ? damagedText(id) : startFailure(id);
       out.push({
         id,
         order: launch?.args?.[1] ?? "",
@@ -182,6 +182,7 @@ export function readRun(id: string, since = 0): {
   const reportPath = path.join(dir, "ENTREGA.md");
   const report = fs.existsSync(reportPath) ? fs.readFileSync(reportPath, "utf8") : null;
   const stale = state ? isStale(state, eventsFile) : false;
+  const damaged = !state && stateDamaged(dir);
   // Los cambios de herramienta de la sesión viven en su roles.json (se pueden hacer con la sesión andando)
   if (state) state.roleOverrides = runRoleOverrides(getProjectRoot(), state) ?? undefined;
   if (state) state.specTitle = specTitleOf(id, state.spec);
@@ -202,10 +203,34 @@ export function readRun(id: string, since = 0): {
     cliLog: state && !stale ? null : cliLog,
     report,
     stale,
-    startFailed: state ? null : startFailure(id),
-    // Reintentar necesita saber cómo se lanzó (las sesiones de antes no lo guardaban)
-    canRetryStart: !state && fs.existsSync(path.join(dir, "launch.json")),
+    startFailed: state ? null : damaged ? damagedText(id) : startFailure(id),
+    // Reintentar necesita saber cómo se lanzó (las sesiones de antes no lo guardaban). Con el estado dañado no se
+    // ofrece: lanzaría la sesión de cero con el mismo id, encima de lo que ya hizo
+    canRetryStart: !state && !damaged && fs.existsSync(path.join(dir, "launch.json")),
   };
+}
+
+/**
+ * ¿El estado de la sesión quedó dañado? Existe pero no se puede leer, y hace rato que nadie lo escribe (no es el
+ * orquestador guardándolo justo ahora). Pasaba cuando la sesión se cortaba a medio guardar: la pantalla decía
+ * «arrancando» para siempre.
+ */
+function stateDamaged(dir: string): boolean {
+  const file = path.join(dir, "state.json");
+  try {
+    if (Date.now() - fs.statSync(file).mtimeMs < 15_000) return false;
+    JSON.parse(fs.readFileSync(file, "utf8"));
+    return false;
+  } catch {
+    return fs.existsSync(file);
+  }
+}
+
+function damagedText(id: string): string {
+  return tr(
+    "El estado de esta sesión se dañó (se cortó mientras se guardaba) y no se puede retomar. Lo que el equipo ya había integrado quedó en la rama feature/{id}. Podés eliminarla (la rama queda) y empezar otra.",
+    { id },
+  );
 }
 
 /** Corrida "running" cuyo proceso murió. Sin pid (corridas viejas): sin novedades hace más de 2 minutos. */
@@ -842,7 +867,7 @@ export function runTaskDetail(id: string, taskId: string) {
 export function deleteRunNow(id: string, deleteBranch = false) {
   const dir = runDir(id);
   // Sesión que no llegó a arrancar (solo quedó el registro del CLI): alcanza con borrar su carpeta
-  if (!fs.existsSync(path.join(dir, "state.json"))) {
+  if (!fs.existsSync(path.join(dir, "state.json")) || stateDamaged(dir)) {
     if (!fs.existsSync(dir)) throw new ApiError(tr("No existe la sesión {id}", { id }), 404);
     fs.rmSync(dir, { recursive: true, force: true });
     return { id, tasks: 0, branches: [] as string[] };

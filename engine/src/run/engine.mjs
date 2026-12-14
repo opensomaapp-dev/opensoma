@@ -259,7 +259,15 @@ export function listRuns(projectRoot) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((id) => existsSync(statePath(projectRoot, id)))
-    .map((id) => loadRun(projectRoot, id))
+    // Una sesión con el estado dañado (se cortó la PC a medio guardar) no puede dejar al proyecto sin lista de
+    // sesiones ni sin poder empezar otra: se saltea
+    .flatMap((id) => {
+      try {
+        return [loadRun(projectRoot, id)];
+      } catch {
+        return [];
+      }
+    })
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -825,7 +833,13 @@ export function createEngine(projectRootIn, deps = {}) {
     // Sin elegir: si la carpeta quedó en la rama de otra sesión, esta continúa ese trabajo (se dice, no pasa a escondidas)
     if (!prev && !fresh && versioning === "git") {
       const m = String(baseBranch ?? "").match(RUN_BRANCH);
-      if (m && existsSync(statePath(projectRoot, m[1]))) prev = loadRun(projectRoot, m[1]);
+      if (m && existsSync(statePath(projectRoot, m[1]))) {
+        try {
+          prev = loadRun(projectRoot, m[1]);
+        } catch {
+          /* su estado está dañado: se sigue desde la rama, sin sus datos */
+        }
+      }
     }
     if (mode === "worktrees" && !ws.supportsCopies) throw new Error('workspace: worktrees necesita git (versioning: git); sin git el equipo trabaja en la carpeta del proyecto.');
     if (runBranch && !fresh) ws.startBranch(runBranch);

@@ -126,6 +126,10 @@ task does stay waiting for another one that got blocked, the reason says which (
   it right while it is being written waits a moment and reads again (`loadRun`), and `stopRun`, if the last save was
   cut, uses what it read before cutting. Before, it showed «Unexpected end of JSON input» and the session could not be
   stopped.
+- **A session with a damaged state** (a `state.json` that was already cut before): it cannot be resumed, but it does
+  not block the project. `listRuns` skips it (other sessions can be listed and started), and the panel says so in the
+  session and in the list instead of «starting» forever (`stateDamaged` in `runs-fs.ts`), with the button to delete
+  it; its branch stays.
 - **Run again from a planning role** (`engine.prepareRerunFrom`): moves the session back to that role (without its
   earlier send-backs or approvals) and it is resumed.
 - **Skip a task** (`recovery.skipTask`): counts as finished (`skipped: true`) so the session can continue to closing
