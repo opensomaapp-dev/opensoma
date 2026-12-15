@@ -557,6 +557,24 @@ export function createEngine(projectRootIn, deps = {}) {
       Promise.resolve()
         .then(() => help.alive(state))
         .catch((err) => log(`! ayuda: no se pudo avisar que sigue: ${firstLine(err.message)}`));
+/**
+ * A quiénes les puede devolver el trabajo un rol del cierre: los de su recorrido (`a -> b: { when: … }`) o, si no
+ * tiene ninguno escrito, los que **hicieron** algo antes que él y pueden corregirlo (escriben): los que trabajan las
+ * tareas y los del cierre que ya pasaron. Antes el cierre no tenía vuelta atrás: quien encontraba algo mal en lo
+ * integrado (el que documenta ve que una respuesta no es la que pide la especificación) solo podía avisarlo en su
+ * respuesta, y la sesión entregaba igual. Quien lo hizo es quien lo corrige, también al final.
+ */
+function closeReturnTargets(team, roleId) {
+  const plan = planTeam(team);
+  const i = plan.close.indexOf(roleId);
+  if (i < 0) return [];
+  const before = (id) => plan.pipeline.has(id) || (plan.close.indexOf(id) >= 0 && plan.close.indexOf(id) < i);
+  const written = team.flow.filter((e) => e.from === roleId && e.when && e.to !== roleId && before(e.to)).map((e) => e.to);
+  if (written.length) return [...new Set(written)];
+  if (team.flow.some((e) => e.from === roleId && e.when)) return [];
+  return [...plan.taskRoles, ...plan.close.slice(0, i)].filter((id) => plan.byId.get(id).access === "write");
+}
+
     };
     beat();
     const timer = setInterval(beat, HELP_ALIVE_EVERY_MS);
@@ -564,6 +582,8 @@ export function createEngine(projectRootIn, deps = {}) {
     return () => clearInterval(timer);
   }
 
+  // En el cierre, a quien hizo lo que no cierra (ver closeReturnTargets)
+  if (closeReturnTargets(team, roleId).length) out.add(RETURN_TO_OWNER);
   /** ¿Se puede prestar esta tarea? Una común (sin integrar ramas ni rutas de un pedido), sin empezar y que ninguna otra espere. */
   function lendable(state, t) {
     if (t.status !== "pending" || !t.boardReady || t.integrate || t.dispatch || t.route || t.startAt || t.noLend || t.helped) return false;
@@ -2275,6 +2295,7 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       while ((state.publishIndex ?? 0) < plan.publish.length) {
         const roleId = plan.publish[state.publishIndex ?? 0];
         const role = plan.byId.get(roleId);
+            returnTo: closeReturnTargets(team, roleId).map((id) => ({ id, description: plan.byId.get(id).description })),
         const publishTask = ensureCloseTask(state, role, "publish");
         // Una entrega por git (publicar la rama, abrir o revisar el pull request) sin repositorio o sin remoto no tiene
         // adónde ir: no se lanza al agente para que se bloquee. Las demás entregas (un envío, una publicación) siguen.
@@ -2286,6 +2307,69 @@ Respuesta: ${got.answer.slice(0, 600)}`);
           save(state);
           continue;
         }
+      // Pidió cambios: algo de lo integrado no cierra. Vuelve a quien lo hizo, que lo corrige sobre todo lo integrado,
+      // y este rol hace su parte de nuevo con lo corregido. La verificación final corre después del cierre, como siempre.
+      const backTo = closeBack(team, plan, roleId, res);
+      if (backTo) {
+        const key = `${roleId}>${backTo}`;
+        const round = (state.closeReturns?.[key] ?? 0) + 1;
+        state.closeReturns = { ...(state.closeReturns ?? {}), [key]: round };
+        state.closeHistory = [...(state.closeHistory ?? []), { round, from: roleId, to: backTo, request: said(cleanText(res.text)) }];
+        const history = state.closeHistory.filter((h) => h.from === roleId && h.to === backTo);
+        const max = team.limits.maxAttemptsPerTask;
+        let accepted = null;
+        if (round > max) {
+          // Como en la entrega: una vuelta más con la herramienta más capaz de quien corrige y, si igual sigue pidiendo
+          // cambios, decide quien armó las tareas si lo pendiente es imprescindible o queda como mejora
+          if (!state.closeEscalated?.[key]) {
+            state.closeEscalated = { ...(state.closeEscalated ?? {}), [key]: true };
+            const strong = strongerRole(state, team, plan.byId.get(backTo));
+            if (strong) emit(state, { type: "escalated", role: backTo, task: null, from: plan.byId.get(backTo).tool, to: strong.tool, reason: `${roleId} siguió pidiendo cambios ${max} veces` });
+          } else {
+            const decision = await deliveryDecision(state, team, plan, roleId, backTo, { history, returns: round, where: "el cierre", label: `cierre-decision` });
+            if (!decision?.accept) {
+              if (closeTask) markStageTask(state, closeTask, "blocked", `${roleId} sigue pidiendo cambios`);
+              return stop(
+                state,
+                "blocked",
+                `${roleId} sigue pidiendo cambios en el cierre después de ${round - 1} corrección(es) de ${backTo}` +
+                  (decision ? ` y ${decision.by} decidió que lo pendiente es imprescindible:\n${decision.text.slice(0, 1500)}` : `:\n${tail(res.text)}`),
+              );
+            }
+            accepted = decision;
+            if (closeTask) boardTry(() => board.appendNotes(closeTask, `Decisión de ${decision.by}: se sigue así; lo pendiente queda como mejora.\n${decision.text.slice(0, 1500)}`));
+          }
+        }
+        if (!accepted) {
+          const base = plan.byId.get(backTo);
+          const fixer = state.closeEscalated?.[key] ? (strongerRole(state, team, base) ?? base) : base;
+          emit(state, { type: "handoff", task: null, from: roleId, to: fixer.id, when: res.result, attempt: round, text: tail(res.text) });
+          const fix = await roleTurn(state, team, plan, {
+            role: fixer,
+            cwd: state.integrationDir,
+            label: `cierre-correccion-${fixer.id}`,
+            feedback: [],
+            buildPrompt: (feedback, askable) =>
+              deliveryFixPrompt({ run: state, role: fixer, cwd: state.integrationDir, from: roleId, text: res.text, attempt: round, feedback, outcomes: [], askable, close: true }),
+          });
+          if (!fix.ok) return stop(state, fix.budget ? "stopped" : "failed", `${fixer.id}: ${fix.error}`);
+          if (fix.result === RESULT_BLOCKED) return stop(state, "blocked", `${fixer.id} no pudo aplicar los cambios que pidió ${roleId}:\n${tail(fix.text)}`);
+          W(state).save(state.integrationDir, `${fixer.id}: cambios pedidos por ${roleId}`);
+          state.closeHistory.at(-1).reply = said(cleanText(fix.text));
+          // Vuelve a quien lo pidió, con lo que respondió quien corrigió: lo comprueba y termina su parte
+          state.feedback[roleId] = [
+            {
+              from: fixer.id,
+              text:
+                `Le devolviste el trabajo a ${fixer.id} (vuelta ${round}) y ya lo corrigió sobre lo integrado. Comprobá en la carpeta, punto por punto, que quedó resuelto, ` +
+                `y terminá tu parte con lo corregido. No vuelvas a pedir lo que ya está hecho.\n\nLo que pediste:\n\n${said(cleanText(res.text))}\n\nLo que respondió ${fixer.id}:\n\n${said(cleanText(fix.text))}`,
+            },
+          ];
+          if (state.verify) state.verify = null;
+          save(state);
+          continue;
+        }
+      }
         const res = await roleTurn(state, team, plan, {
           role,
           cwd: state.integrationDir,
@@ -2867,11 +2951,28 @@ Respuesta: ${got.answer.slice(0, 600)}`);
       const route = task.route ?? null;
       const inPath = (id) => (route ? route.includes(id) : plan.pipeline.has(id));
       const owner = task.role ?? plan.taskRole;
+  /**
+   * A quién le devuelve el trabajo un rol del cierre que pidió cambios: el camino escrito para ese resultado; con
+   * varios posibles, el que nombra en `PARA:`; si no nombra ninguno, quien hace las tareas (o el primero que haya).
+   * null si no pidió cambios o no hay a quién.
+   */
+  function closeBack(team, plan, roleId, res) {
+    if (!res.result || res.result === RESULT_OK) return null;
+    const targets = closeReturnTargets(team, roleId);
+    const written = team.flow.filter((e) => e.from === roleId && e.when === res.result && targets.includes(e.to)).map((e) => e.to);
+    const can = written.length ? written : res.result === RETURN_TO_OWNER && !team.flow.some((e) => e.from === roleId && e.when) ? targets : [];
+    if (!can.length) return null;
+    const want = parseQuestion(res.text).to;
+    return can.includes(want) ? want : can.includes(plan.taskRole) ? plan.taskRole : can[0];
+  }
+
       const visited = new Set();
       // Una tarea para un rol del medio de la fila empieza ahí (y sigue el flujo desde ese rol)
       let current = route ? route[0] : task.startAt && plan.pipeline.has(task.startAt) ? task.startAt : owner;
       // Volvió de esperar a otra tarea: sigue el rol que esperaba (no se rehace lo anterior de la fila)
       if (task.resumeAt) {
+    state.closeReturns = {};
+    state.closeEscalated = {};
         if (inPath(task.resumeAt) || task.resumeAt === owner) current = task.resumeAt;
         delete task.resumeAt;
       }
@@ -3338,19 +3439,19 @@ ${pending}`);
    * capaz): decide el líder técnico si lo pendiente es imprescindible o se entrega así.
    * @returns {Promise<{ accept: boolean, by: string, text: string }|null>}
    */
-  async function deliveryDecision(state, team, plan, reviewer, fixer) {
+  async function deliveryDecision(state, team, plan, reviewer, fixer, { history = state.deliveryHistory ?? [], returns = state.deliveryReturns, where = "la entrega", label = "entrega-decision" } = {}) {
     const arbiterId = plan.taskProducer ?? plan.runLevel.at(-1) ?? null;
     const arbiter = arbiterId ? plan.byId.get(arbiterId) : null;
     if (!arbiter) return null;
-    emit(state, { type: "question", from: "opensoma", to: arbiterId, task: null, text: `${reviewer} sigue pidiendo cambios en la entrega después de ${state.deliveryReturns - 1} correcciones de ${fixer}: ¿se entrega así o falta algo imprescindible?` });
+    emit(state, { type: "question", from: "opensoma", to: arbiterId, task: null, text: `${reviewer} sigue pidiendo cambios en ${where} después de ${returns - 1} correcciones de ${fixer}: ¿se entrega así o falta algo imprescindible?` });
     const res = await stepWithRetries(
       state,
       {
         role: arbiter,
         cwd: state.integrationDir,
         access: "read-only",
-        label: `entrega-decision-${arbiterId}`,
-        prompt: deliveryArbitrationPrompt({ run: state, arbiter, reviewer, fixer, history: state.deliveryHistory ?? [], cwd: state.integrationDir }),
+        label: `${label}-${arbiterId}`,
+        prompt: deliveryArbitrationPrompt({ run: state, arbiter, reviewer, fixer, history, cwd: state.integrationDir, where }),
       },
       team.limits.maxAttemptsPerTask,
     );

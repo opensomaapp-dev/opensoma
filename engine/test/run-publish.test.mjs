@@ -300,3 +300,134 @@ test("entrega trabada: el revisor sigue pidiendo cambios → corrige la herramie
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// ── El cierre también devuelve: lo que no cierra lo corrige quien lo hizo ──
+
+/** Una devolución como las de verdad: larga, con varios puntos y el último bien al final. */
+const closeReturn = (to) =>
+  [
+    "Al documentar la API encontré diferencias entre el código integrado y la especificación:",
+    "",
+    ...Array.from({ length: 40 }, (_, i) => `${i + 1}. src/App.java:${i + 10} — el caso ${i + 1} responde distinto de lo que pide el requisito «Alta»: se espera el código de error del contrato.`),
+    "",
+    "41. src/App.java:99 — ULTIMO-PUNTO: un alta repetida responde 400 y la especificación pide 409.",
+    "",
+    `PARA: ${to}`,
+    "RESULTADO: changes_requested",
+  ].join("\n");
+
+async function closeRun(teamYaml, id, onStep) {
+  const root = mkdtempSync(join(tmpdir(), "osm-cierre-"));
+  const sh = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8", windowsHide: true });
+  sh(["init", "-q", "-b", "main"]);
+  writeFileSync(join(root, "README.md"), "# demo\n");
+  sh(["add", "-A"]);
+  sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]);
+  writeFileSync(join(root, "team.yaml"), teamYaml);
+  const order = [];
+  const prompts = [];
+  const state = await createEngine(root, {
+    runStep: async (step) => {
+      const runId = step.prompt.match(/^# Sesión (\S+)/m)[1];
+      const fix = step.prompt.includes("cambios pedidos por");
+      const decision = step.prompt.includes("Necesito tu decisión");
+      const name = decision ? `${step.roleId}:decide` : fix ? `${step.roleId}:fix` : step.roleId;
+      order.push(name);
+      prompts.push({ name, prompt: step.prompt });
+      if (step.roleId === "tech-lead" && !decision) createBoard(root).createTask({ title: "Alta", description: "x", labels: [`run:${runId}`, "role:dev"] });
+      if (step.roleId === "dev" && !fix) writeFileSync(join(step.cwd, "App.java"), "class App {}\n");
+      if (fix) writeFileSync(join(step.cwd, "App.java"), `class App { /* corregido ${order.length} */ }\n`);
+      const text = onStep({ name, step, order }) ?? "RESULTADO: ok";
+      return { ok: true, text, costUsd: 0, durationMs: 1 };
+    },
+    runVerify: async () => {
+      order.push("verify");
+      return { ok: true, exitCode: 0, output: "ok", durationMs: 1, timedOut: false };
+    },
+  }).start("Alta de usuarios", { id });
+  return { root, state, order, prompts };
+}
+
+const TEAM_CLOSE = TEAM.replace("  pr-publisher:\n    tool: codex\n    stage: publish\n    base: pr-publisher\n    access: write\n    produces: [pr]\n", "");
+
+test("el cierre pide cambios: lo corrige quien lo hizo y el del cierre termina con lo corregido", { timeout: 120000 }, async () => {
+  let docs = 0;
+  const { root, state, order, prompts } = await closeRun(TEAM_CLOSE, "c1", ({ name }) => {
+    if (name === "documentador") return ++docs === 1 ? closeReturn("dev") : "Documentado con lo corregido.\nRESULTADO: ok";
+    if (name === "dev:fix") return "Corregí los 41 puntos: el alta repetida ahora responde 409.\nRESULTADO: ok";
+    return null;
+  });
+  try {
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(order.slice(order.indexOf("documentador")), ["documentador", "dev:fix", "documentador", "verify"]);
+    assert.deepEqual(state.closeReturns, { "documentador>dev": 1 });
+    const first = prompts.find((p) => p.name === "documentador").prompt;
+    // Sabe que puede devolver, y a quién: a quien hizo el trabajo, no a quien planifica (que no escribe)
+    assert.match(first, /## Si algo de lo que hicieron otros no cierra/);
+    assert.match(first, /Se lo podés devolver a:\n\n- `dev`/);
+    assert.doesNotMatch(first.split("Se lo podés devolver a:")[1].split("\n\n")[1], /tech-lead/);
+    assert.match(first, /RESULTADO: changes_requested/);
+    // A quien corrige le llega la devolución entera, hasta el último punto
+    const fix = prompts.find((p) => p.name === "dev:fix").prompt;
+    assert.match(fix, /cierre — cambios pedidos por documentador \(intento 1\)/);
+    assert.match(fix, /\*\*documentador\*\*, al hacer su parte del cierre, encontró algo que no cierra/);
+    assert.match(fix, /1\. src\/App\.java:10/);
+    assert.match(fix, /ULTIMO-PUNTO: un alta repetida responde 400 y la especificación pide 409/);
+    // Y quien lo pidió vuelve a trabajar sabiendo qué se corrigió
+    const again = prompts.filter((p) => p.name === "documentador")[1].prompt;
+    assert.match(again, /Le devolviste el trabajo a dev \(vuelta 1\) y ya lo corrigió/);
+    assert.match(again, /ULTIMO-PUNTO/);
+    assert.match(again, /el alta repetida ahora responde 409/);
+    const log = spawnSync("git", ["log", "--format=%s", "--all"], { cwd: root, encoding: "utf8" }).stdout;
+    assert.match(log, /^dev: cambios pedidos por documentador/m);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("el cierre devuelve a quien nombra en PARA, entre los que hicieron algo antes", { timeout: 120000 }, async () => {
+  const team = TEAM_CLOSE.replace(
+    "  documentador:\n",
+    "  infra:\n    tool: claude-code\n    stage: close\n    access: write\n    produces: [infra]\n  auditor:\n    tool: claude-code\n    stage: close\n    produces: [informe]\n  documentador:\n",
+  ).replace("flow:\n  - tech-lead -> dev\n", "flow:\n  - tech-lead -> dev\n  - infra -> auditor\n  - auditor -> documentador\n");
+  assert.deepEqual(planTeam(parseTeamYaml(team)).close, ["infra", "auditor", "documentador"]);
+  let docs = 0;
+  const { root, state, order, prompts } = await closeRun(team, "c2", ({ name }) => {
+    if (name === "documentador") return ++docs === 1 ? closeReturn("infra") : "RESULTADO: ok";
+    return null;
+  });
+  try {
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(order.slice(order.indexOf("infra")), ["infra", "auditor", "documentador", "infra:fix", "documentador", "verify"]);
+    const first = prompts.find((p) => p.name === "documentador").prompt;
+    const list = first.split("Se lo podés devolver a:")[1].split("\n\n")[1];
+    // Los que escriben y trabajaron antes: el que hace las tareas y el del cierre anterior. El que solo lee, no.
+    assert.match(list, /- `dev`/);
+    assert.match(list, /- `infra`/);
+    assert.doesNotMatch(list, /auditor/);
+    // El primero del cierre solo puede devolver a quien hizo las tareas
+    assert.doesNotMatch(prompts.find((p) => p.name === "infra").prompt.split("Se lo podés devolver a:")[1].split("\n\n")[1], /documentador|auditor/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("el cierre sigue pidiendo cambios: una vuelta más y decide quien armó las tareas, sin dar vueltas para siempre", { timeout: 120000 }, async () => {
+  const team = TEAM_CLOSE.replace("limits:\n", "limits:\n  max_attempts_per_task: 1\n");
+  let decided = false;
+  const { root, state, order, prompts } = await closeRun(team, "c3", ({ name }) => {
+    if (name === "tech-lead:decide") {
+      decided = true;
+      return "Lo pendiente es una mejora: se sigue así.\nRESULTADO: ok";
+    }
+    if (name === "documentador") return decided ? "RESULTADO: ok" : closeReturn("dev");
+    return null;
+  });
+  try {
+    assert.equal(state.status, "done", state.reason);
+    assert.deepEqual(order.slice(order.indexOf("documentador")), ["documentador", "dev:fix", "documentador", "dev:fix", "documentador", "tech-lead:decide", "verify"]);
+    assert.match(prompts.find((p) => p.name === "tech-lead:decide").prompt, /decisión sobre el cierre[\s\S]*documentador le pidió cambios a dev 3 vez\/veces en el cierre/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

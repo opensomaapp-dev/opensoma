@@ -209,6 +209,17 @@ Also, without anyone having to configure it in the team:
 - **Closing** (`changedBlock` in `closePrompt`): the list of files created or changed in the session, to work on that
   and not go through the whole project (wa-banking-channel's documenter spent ~4.5 M tokens per step). Without git
   (teams in a folder) the list is not there and the step continues as before.
+- **Closing hands work back too** (`closeReturnTargets`, `closeBack`, `closeReturnBlock` in `closePrompt`): a closing
+  role that, while doing its part, finds something wrong in the integrated work (whoever documents sees that a response
+  is not the one the specification asks for) ends with `RESULTADO: changes_requested` and a `PARA: <role>` line.
+  Whoever did it fixes it on the integrated work (`deliveryFixPrompt` with `close`, step `cierre-correccion-<role>`,
+  commit `<role>: cambios pedidos por <closing role>`) and the same closing role **does its part again**, with what it
+  asked for and what it was answered. Before, closing had no way back: it could only mention it in its answer and the
+  session delivered anyway. **Who it can hand work back to** is not configured: those who write and worked before it
+  (the ones doing the tasks and the closing roles already done); without `PARA`, whoever does the tasks. If the team
+  wrote its own paths (`documentador -> dev: { when: changes_requested }`), those apply. It does not depend on which
+  roles the team has or on its trade. The final verification runs after closing, as always, on the fixed work. The
+  rounds are kept in `state.closeReturns` and `state.closeHistory`.
 
 ## Not getting stuck: escalate, decide and solve on its own
 
@@ -221,6 +232,10 @@ Before blocking a task or the delivery, the engine tries what an experienced tea
 - **Stuck delivery** (the PR's reviewer keeps asking for changes): first the most capable tool of whoever fixes it
   corrects it; if it still insists, **the tech lead decides** (`deliveryDecision`, `deliveryArbitrationPrompt`): if
   what is pending is not essential, it is delivered and noted as an improvement; if it is, it stops with its list.
+- **Stuck closing** (a closing role keeps asking for changes): same as in delivery. Past the team's rounds
+  (`max_attempts_per_task`), one more with the most capable tool of whoever fixes it; if it still insists, **whoever
+  built the tasks decides** (`deliveryDecision` with `where: "el cierre"`): if what is pending is not essential, closing
+  goes on and it is noted in the task; if it is, it stops with its list.
 - **Review threads that get closed**: when the PR's reviewer asked for changes and someone fixed them, the delivery is
   repeated with what it asked for and what the fixer answered (`state.deliveryHistory[].reply/by`,
   `deliveryThreadsBlock` in `prompts.mjs`): whoever publishes answers in each thread what was changed

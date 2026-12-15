@@ -894,8 +894,32 @@ function deliverablesBlock() {
   ];
 }
 
+/**
+ * En el cierre también se devuelve: lo que no cierra en el trabajo de otro lo corrige quien lo hizo, no quien lo
+ * encuentra, y no se entrega así. Dice a quiénes se les puede devolver, con lo que hace cada uno.
+ */
+function closeReturnBlock(returnTo) {
+  if (!returnTo.length) return [];
+  return [
+    "## Si algo de lo que hicieron otros no cierra",
+    "",
+    "Si al hacer tu parte encontrás que algo de lo integrado **está mal** (no hace lo que pide la especificación o la tarea, " +
+      "un error, algo que falta y no es tuyo), **no lo corrijas vos, no lo disimules y no lo dejes solo anotado**: devolvelo. " +
+      "Terminá con `RESULTADO: changes_requested`, una línea `PARA: <rol>` con quien lo hizo y la lista completa de lo que hay que " +
+      "corregir (archivo, qué pasa y qué se espera, con la parte de la especificación que lo pide). Quien lo hizo lo corrige " +
+      "sobre lo integrado y el paso vuelve a vos para que termines tu parte con lo corregido. Juntá todo en una sola devolución.",
+    "",
+    "Se lo podés devolver a:",
+    "",
+    ...returnTo.map((r) => `- \`${r.id}\`${r.description ? ` — ${r.description}` : ""}`),
+    "",
+    "Lo que es una mejora y no un error no se devuelve: va en tu respuesta como sugerencia.",
+    "",
+  ];
+}
+
 /** Paso de cierre (DevOps, documentación…): todo el trabajo ya está integrado. */
-export function closePrompt({ run, role, cwd, feedback, outcomes, askable, tasks, verify, task = null, changed = [] }) {
+export function closePrompt({ run, role, cwd, feedback, outcomes, askable, tasks, verify, task = null, changed = [], returnTo = [] }) {
   const lines = [
     `# Sesión ${run.id} — cierre: ${role.id}`,
     "",
@@ -917,6 +941,7 @@ export function closePrompt({ run, role, cwd, feedback, outcomes, askable, tasks
     ...workdir(cwd, run.mode === "worktrees" ? `rama \`${run.branch}\`, con todo integrado` : "la carpeta del proyecto, con todo integrado"),
     `Tu parte es el cierre: ${role.produces.length ? role.produces.join(", ") : role.id}. Trabajá sobre el resultado final, sin reescribir lo que otros ya entregaron.`,
     "",
+    ...closeReturnBlock(returnTo),
     "Si te falta una herramienta del entorno solo para **verificar** (un programa sin acceso, una herramienta sin instalar, sin red, un servicio externo), **no es un bloqueo**: validá lo que se pueda sin ella (sintaxis, `config`, tests), dejá anotado qué quedó sin verificar y con qué comando, y terminá con `ok`.",
     "",
     ...deliverablesBlock(),
@@ -1080,12 +1105,12 @@ export function triagePrompt({ run, lead, role, task, taskText, blocker, cwd }) 
  * La entrega se trabó: el revisor (ej. del pull request) siguió pidiendo cambios aunque se corrigió varias veces. El
  * líder decide si lo pendiente es imprescindible o se entrega así (lo pendiente queda como mejora).
  */
-export function deliveryArbitrationPrompt({ run, arbiter, reviewer, fixer, history, cwd }) {
+export function deliveryArbitrationPrompt({ run, arbiter, reviewer, fixer, history, cwd, where = "la entrega" }) {
   return [
-    `# Sesión ${run.id} — decisión sobre la entrega`,
+    `# Sesión ${run.id} — decisión sobre ${where}`,
     "",
     ...toolHint(arbiter),
-    `${reviewer} le pidió cambios a ${fixer} ${history.length} vez/veces en la entrega y no se termina. Necesito tu decisión.`,
+    `${reviewer} le pidió cambios a ${fixer} ${history.length} vez/veces en ${where} y no se termina. Necesito tu decisión.`,
     "",
     ...specBlock(run.spec, arbiter, run),
     ...workdir(cwd, "solo lectura"),
@@ -1384,9 +1409,9 @@ function deliveryThreadsBlock(run) {
 }
 
 /** Un rol de la entrega (ej. la revisión del pull request) pidió cambios: quien corresponde los aplica sobre lo integrado. */
-export function deliveryFixPrompt({ run, role, cwd, from, text, attempt, feedback, outcomes, askable }) {
+export function deliveryFixPrompt({ run, role, cwd, from, text, attempt, feedback, outcomes, askable, close = false }) {
   return [
-    `# Sesión ${run.id} — entrega — cambios pedidos por ${from} (intento ${attempt})`,
+    `# Sesión ${run.id} — ${close ? "cierre" : "entrega"} — cambios pedidos por ${from} (intento ${attempt})`,
     "",
     ...toolHint(role),
     "## Orden del equipo",
@@ -1395,7 +1420,9 @@ export function deliveryFixPrompt({ run, role, cwd, from, text, attempt, feedbac
     "",
     ...workdir(cwd, "la rama con todo el trabajo del equipo integrado"),
     "",
-    `El trabajo ya estaba terminado y entregado, pero **${from}** lo revisó y pidió cambios:`,
+    close
+      ? `El trabajo ya estaba terminado e integrado, pero **${from}**, al hacer su parte del cierre, encontró algo que no cierra y pidió cambios:`
+      : `El trabajo ya estaba terminado y entregado, pero **${from}** lo revisó y pidió cambios:`,
     "",
     "```",
     said(text),
