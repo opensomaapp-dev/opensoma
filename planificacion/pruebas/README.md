@@ -5,6 +5,9 @@ los instructivos. Los veredictos no van acá: van en las tablas del plan.
 
 | Qué | Para qué | Dónde |
 |-----|----------|-------|
+| Registrar opensoma en GitHub | El trámite para que ande «Iniciar sesión con GitHub» en github.com | [registrar-github.md](registrar-github.md) |
+| Registrar opensoma en GitLab | Lo mismo para gitlab.com | [registrar-gitlab.md](registrar-gitlab.md) |
+| Registrar opensoma en un GitLab propio | Lo que hace el administrador del GitLab de una empresa | [registrar-gitlab-servidor-propio.md](registrar-gitlab-servidor-propio.md) |
 | GitLab local | Probar «Iniciar sesión con GitLab» como en el servidor de una empresa | [gitlab-prueba/README.md](gitlab-prueba/README.md) |
 | Las tres pruebas con el GitLab | Iniciar sesión, que la sesión siga y se corte, y usuario con clave de acceso | [gitlab-prueba/PRUEBAS.md](gitlab-prueba/PRUEBAS.md) |
 | SonarQube local | El `docker-compose.yml` listo para levantar | [sonarqube-prueba/](sonarqube-prueba/docker-compose.yml) |
