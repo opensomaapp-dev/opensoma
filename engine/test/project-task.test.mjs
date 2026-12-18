@@ -170,6 +170,65 @@ test("la sesión de un frente arranca de lo último de la rama principal del rep
   }
 });
 
+test("la sesión nueva de un ítem sigue desde la sesión de ese ítem cuyo estado se dañó: su rama y lo que tenían hecho sus tareas", { timeout: 120000 }, async () => {
+  const base = temp();
+  const git = (cwd, ...args) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  try {
+    const remote = join(base, "remoto.git");
+    git(base, "init", "-q", "--bare", "-b", "main", remote);
+    const dir = join(base, "oficina");
+    git(base, "clone", "-q", remote, dir);
+    for (const [k, v] of [["user.name", "ana"], ["user.email", "ana@empresa.test"], ["commit.gpgsign", "false"]]) git(dir, "config", k, v);
+    writeFileSync(join(dir, ".git", "info", "exclude"), "team.yaml\n.opensoma/\n");
+    writeFileSync(join(dir, "team.yaml"), ["version: 1", "name: prueba", "roles:", "  analista:", "    tool: claude-code", "    produces: [spec]", "    access: write", ""].join("\n"));
+    writeFileSync(join(dir, "README.md"), "# demo\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "inicio");
+    git(dir, "push", "-q", "origin", "HEAD:main");
+
+    // La sesión que se cortó: integró algo en su rama y tenía una tarea en curso en la suya
+    const LOST = "20261213-aaaa";
+    git(dir, "checkout", "-q", "-b", `feature/${LOST}`);
+    writeFileSync(join(dir, "integrado.txt"), "lo que ya había integrado\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "Merge TASK-1");
+    git(dir, "checkout", "-q", "-b", `feature/${LOST}-task-4`);
+    writeFileSync(join(dir, "tarea4.txt"), "lo que tenía hecho la tarea 4\n");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "dev: TASK-4");
+    git(dir, "checkout", "-q", `feature/${LOST}`);
+    const lostDir = join(dir, ".opensoma", "runs", LOST);
+    mkdirSync(lostDir, { recursive: true });
+    writeFileSync(join(lostDir, "state.json"), "");
+    writeFileSync(join(lostDir, "launch.json"), JSON.stringify({ args: ["run", "Tarea P-2 del proyecto: el alta de clientes"], env: { OPENSOMA_RUN_ID: LOST, OPENSOMA_RUN_PROJECT_TASK: JSON.stringify({ id: "P-2", title: "Alta", by: A }) } }));
+    writeFileSync(
+      join(lostDir, "events.jsonl"),
+      [{ type: "task", task: "TASK-1", title: "Base del servicio", status: "done" }, { type: "task", task: "TASK-4", title: "Reglas del documento", status: "running" }].map((e) => JSON.stringify(e)).join("\n") + "\n",
+    );
+
+    const runStep = async () => ({ ok: true, text: "RESULTADO: ok", costUsd: 0, durationMs: 1, exitCode: 0 });
+    const state = await createEngine(dir, { runStep }).start("Tarea P-2 del proyecto: el alta de clientes", { id: "t-sigue", projectTask: { id: "P-2", title: "Alta", by: A } });
+    assert.equal(state.baseBranch, "main", "la base sigue siendo la rama principal");
+    assert.equal(git(dir, "rev-parse", "--abbrev-ref", "HEAD"), "feature/t-sigue");
+    assert.ok(existsSync(join(dir, "integrado.txt")), "trae lo que la sesión cortada había integrado");
+    assert.ok(existsSync(join(dir, "tarea4.txt")), "y lo que tenía hecho la tarea en curso");
+    assert.equal(state.continuesFrom.id, LOST);
+    assert.match(state.continuesFrom.report, /TASK-4: Reglas del documento \(running\)/);
+    assert.match(state.continuesFrom.report, /planificá solo lo que falta/);
+
+    // La sesión de otro ítem no la toma: parte de la rama principal
+    const other = await createEngine(dir, { runStep }).start("Otro ítem", { id: "t-otro", projectTask: { id: "P-3", title: "Otro", by: A } });
+    assert.equal(other.continuesFrom ?? null, null);
+    assert.ok(!existsSync(join(dir, "integrado.txt")));
+  } finally {
+    clean(base);
+  }
+});
+
 test("con git de verdad: la tarea tomada al lanzar queda terminada en el tablero que ven las otras PCs", () => {
   const base = temp();
   const git = (cwd, ...args) => {

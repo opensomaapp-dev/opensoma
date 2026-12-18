@@ -128,7 +128,10 @@ bloqueó, el motivo dice a cuál («espera a TASK-3, que no terminó»).
 - **Una sesión con el estado dañado** (un `state.json` que ya quedó cortado de antes): no se puede retomar, pero no
   traba al proyecto. `listRuns` la saltea (se pueden listar y empezar otras sesiones), y el panel lo dice en la
   sesión y en la lista en vez de «arrancando» para siempre (`stateDamaged` en `runs-fs.ts`), con el botón para
-  eliminarla; su rama queda.
+  eliminarla; su rama queda. Si era la sesión de un ítem del backlog, **la sesión nueva de ese ítem sigue su
+  trabajo** (`damagedRunOf` en `engine.mjs`, desde `newRun`): parte de la rama de la dañada, junta las ramas de las
+  tareas que estaban en curso (la que choca queda en su rama) y a quien planifica le llega qué tareas tenía y cómo
+  iban, para que planifique solo lo que falta.
 - **Volver a correr desde un rol de planificación** (`engine.prepareRerunFrom`): reubica la sesión en ese rol (sin
   sus devoluciones ni aprobaciones anteriores) y se retoma.
 - **Saltear una tarea** (`recovery.skipTask`): cuenta como terminada (`skipped: true`) para que la sesión pueda seguir

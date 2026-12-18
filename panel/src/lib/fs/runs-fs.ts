@@ -228,7 +228,7 @@ function stateDamaged(dir: string): boolean {
 
 function damagedText(id: string): string {
   return tr(
-    "El estado de esta sesión se dañó (se cortó mientras se guardaba) y no se puede retomar. Lo que el equipo ya había integrado quedó en la rama feature/{id}. Podés eliminarla (la rama queda) y empezar otra.",
+    "El estado de esta sesión se dañó (se cortó mientras se guardaba) y no se puede retomar. Su trabajo quedó en la rama feature/{id}. Si era de un ítem del backlog, lanzá de nuevo ese ítem: la sesión nueva sigue desde ahí, con lo que ya estaba hecho. Después podés eliminar esta (la rama queda).",
     { id },
   );
 }

@@ -129,7 +129,10 @@ task does stay waiting for another one that got blocked, the reason says which (
 - **A session with a damaged state** (a `state.json` that was already cut before): it cannot be resumed, but it does
   not block the project. `listRuns` skips it (other sessions can be listed and started), and the panel says so in the
   session and in the list instead of «starting» forever (`stateDamaged` in `runs-fs.ts`), with the button to delete
-  it; its branch stays.
+  it; its branch stays. If it was the session of a backlog item, **the new session of that item continues its
+  work** (`damagedRunOf` in `engine.mjs`, from `newRun`): it starts from the damaged one's branch, merges the branches
+  of the tasks that were in progress (one that conflicts stays in its branch) and the planner receives which tasks it
+  had and how they were going, so it plans only what is missing.
 - **Run again from a planning role** (`engine.prepareRerunFrom`): moves the session back to that role (without its
   earlier send-backs or approvals) and it is resumed.
 - **Skip a task** (`recovery.skipTask`): counts as finished (`skipped: true`) so the session can continue to closing
