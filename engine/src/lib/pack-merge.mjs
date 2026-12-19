@@ -144,13 +144,13 @@ export function bindingFor(doc, agent, area = null) {
  * @param {{ name: string, source: string, profile?: string | null, now?: Date }} input
  * @returns {any}
  */
-export function applyPackMarker(marker, { name, source, profile = null, now = new Date() }) {
+export function applyPackMarker(marker, { name, source, profile = null, version = null, now = new Date() }) {
   const base = marker && typeof marker === "object" ? structuredClone(marker) : {};
   const out = { tool: "opensoma", profile: "framework", ...base };
   const packs = Array.isArray(out.trainingPacks) ? out.trainingPacks : [];
   out.trainingPacks = [
     ...packs.filter((p) => p.path !== source && p.name !== name),
-    { name, path: source, profile, installedAt: now.toISOString() },
+    { name, path: source, profile, ...(version ? { version } : {}), installedAt: now.toISOString() },
   ];
   return out;
 }

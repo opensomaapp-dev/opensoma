@@ -1,7 +1,10 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
-import { Bot, FileCode2, FileText, Plus, Puzzle } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { Bot, FileCode2, FileText, FolderInput, Plus, Puzzle } from "lucide-react";
+import { toast } from "sonner";
+import { importSkills } from "@/lib/api/team";
+import { SKILL_FILE_MAX, SKILL_TEXT_FILE } from "@/lib/skill-files";
 import { Button } from "@/components/ui/button";
 import { Pager, usePaged } from "@/components/ui/pager";
 import { type ItemKind, type ItemRef, TeamItemDialog } from "@/components/teams/TeamItemDialog";
@@ -34,13 +37,60 @@ export function TeamKnowledge({ data, working, onChange }: { data: TeamEditorDat
       <Plus aria-hidden /> {label}
     </Button>
   );
+  // Importar skills: la persona elige una carpeta (una skill, o una con varias adentro) y entran con todos sus archivos
+  const folder = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
+  async function importFolder(list: FileList | null) {
+    const picked = [...(list ?? [])];
+    if (folder.current) folder.current.value = "";
+    if (!picked.length) return;
+    setImporting(true);
+    try {
+      const files: { path: string; content: string }[] = [];
+      for (const f of picked) {
+        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+        // Las copias que dejan las herramientas (.claude/, .cursor/…) y lo que no es texto no se leen
+        if (rel.split("/").some((s) => s.startsWith(".") || s === "node_modules")) continue;
+        if (!SKILL_TEXT_FILE.test(f.name) || f.size > SKILL_FILE_MAX || files.length >= 2000) continue;
+        files.push({ path: rel, content: await f.text() });
+      }
+      if (!files.some((f) => /(^|\/)SKILL\.md$/i.test(f.path))) throw new Error(tr("En esa carpeta no hay ninguna skill: una skill es una carpeta con un archivo SKILL.md"));
+      let out = await importSkills(files);
+      if (out.existing.length) {
+        if (!window.confirm(tr("Ya tenés {names}. ¿Reemplazarlas por las de la carpeta?", { names: out.existing.join(", ") }))) return;
+        out = await importSkills(files, true);
+      }
+      toast.success(tr("Se importó: {names}", { names: out.imported.join(", ") }));
+      if (out.skipped.length) toast.warning(tr("{n} archivo(s) no se trajeron: solo van archivos de texto", { n: out.skipped.length }));
+      onChange();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setImporting(false);
+    }
+  }
+  const skillActions = (
+    <div className="flex flex-wrap gap-2">
+      <input ref={folder} type="file" multiple className="hidden" {...({ webkitdirectory: "" } as object)} onChange={(e) => void importFolder(e.target.files)} />
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={working || importing}
+        title={working ? tr("Hay sesiones trabajando: esperá a que terminen") : tr("Elegí la carpeta de una skill (la que tiene el SKILL.md) o una carpeta con varias")}
+        onClick={() => folder.current?.click()}
+      >
+        <FolderInput aria-hidden /> {importing ? tr("Importando…") : tr("Importar skill")}
+      </Button>
+      {add("skill", tr("Nueva skill"))}
+    </div>
+  );
   return (
     <>
       <Block
         icon={Puzzle}
         title={tr("Skills")}
         hint={tr("Cómo se hace cada cosa. Un agente trabaja con las skills que tiene marcadas.")}
-        action={add("skill", tr("Nueva skill"))}
+        action={skillActions}
         empty={tr("Todavía no hay skills. Una skill explica paso a paso cómo hacer un tipo de trabajo.")}
         items={data.available.skills}
         render={(id) => <Card key={id} icon={Puzzle} title={id} text={data.available.descriptions?.skills[id] ?? ""} users={users("skill", id)} onClick={() => setItem({ kind: "skill", id })} />}

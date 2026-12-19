@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, safeStorage, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, safeStorage, shell } = require("electron");
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const { registerIdentity } = require("./lib/app-identity.cjs");
@@ -176,6 +176,20 @@ const projectsRoot = () => readStudioSettings().carpetaProyectos || defaultProje
 function saveProjectsRoot(dir) {
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify({ ...readStudioSettings(), carpetaProyectos: dir }, null, 2) + "\n");
+}
+// El tema del inicio de opensoma: claro, oscuro o el de la PC. Vale solo para la app (no toca la configuración del
+// sistema): el inicio se dibuja según lo que la app le dice que es el tema. El panel tiene el suyo, en su Configuración
+const THEMES = { claro: "light", oscuro: "dark", sistema: "system" };
+const readTheme = () => (readStudioSettings().tema in THEMES ? readStudioSettings().tema : "sistema");
+function applyTheme(tema = readTheme()) {
+  nativeTheme.themeSource = THEMES[tema] ?? "system";
+}
+function saveTheme(tema) {
+  if (!(tema in THEMES)) throw new Error("Tema desconocido");
+  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
+  fs.writeFileSync(settingsFile(), JSON.stringify({ ...readStudioSettings(), tema }, null, 2) + "\n");
+  applyTheme(tema);
+  return tema;
 }
 /** Proyecto nuevo pedido desde el celular: carpeta adentro de la de proyectos, preparada y en los recientes. */
 async function createProjectFromPhone(nombre) {
@@ -637,6 +651,12 @@ ipcMain.handle("studio:recent", () => listRecent(settingsFile()));
 ipcMain.on("studio:i18n", (e) => {
   e.returnValue = { locale: i18n.locale(), preference: i18n.readLanguage(), messages: i18n.messages() };
 });
+// El selector de tema del inicio (claro, oscuro o el de la PC)
+ipcMain.handle("studio:tema", (e, tema) => {
+  if (tema === undefined || tema === null) return readTheme();
+  if (!fromHome(e)) throw new Error("Solo desde el inicio de opensoma");
+  return saveTheme(String(tema));
+});
 // El selector de idioma del inicio
 ipcMain.handle("studio:idioma", (e, idioma) => {
   if (!fromHome(e)) throw new Error("Solo desde el inicio de opensoma");
@@ -706,6 +726,34 @@ ipcMain.handle("studio:modelos", (_e, tool) => queryAgents(OPENSOMA_ROOT, ["mode
 // Uso de los planes (con a qué hora se termina al ritmo actual) para el inicio: en el proceso aparte
 ipcMain.handle("studio:planes", () => queryAgents(OPENSOMA_ROOT, ["planes"]));
 ipcMain.handle("studio:proyectos-resumen", () => queryAgents(OPENSOMA_ROOT, ["proyectos", JSON.stringify(recentProjects().map((r) => r.path))]));
+// Los repositorios de opensoma de esta PC (el inicio: conectar uno antes de abrir un proyecto). Solo estas acciones,
+// y una dirección con la clave escrita no llega ni a la línea de comandos del proceso aparte
+const REPO_ACTIONS = new Set(["lista", "conectar", "quitar", "proyectos", "sesion-estado", "sesion-iniciar", "sesion-esperar", "sesion-cancelar", "sesion-cerrar", "app", "invitacion", "invitacion-abrir"]);
+ipcMain.handle("studio:repositorios", async (_e, { accion, datos } = {}) => {
+  if (!REPO_ACTIONS.has(accion)) throw new Error("Acción desconocida");
+  const url = typeof datos?.url === "string" ? datos.url.trim().slice(0, 2000) : null;
+  if (url && /^[a-z][a-z0-9+.-]*:\/\/[^/@\s]*:[^/@\s]+@/i.test(url)) throw new Error(tr("La dirección trae una clave escrita: sacala. La clave se carga aparte, en su casilla."));
+  const limpio = { url, nombre: typeof datos?.nombre === "string" ? datos.nombre.trim().slice(0, 80) : null, id: typeof datos?.id === "string" ? datos.id.slice(0, 12) : null };
+  // Iniciar sesión con el navegador: el registro propio de un servidor (el identificador público, no es una clave)
+  if (accion === "app") Object.assign(limpio, { cliente: typeof datos?.cliente === "string" ? datos.cliente.trim().slice(0, 200) : null });
+  // La invitación de otra PC: un código sin claves (dirección, nombre y el registro del servidor)
+  if (accion === "invitacion-abrir") Object.assign(limpio, { codigo: typeof datos?.codigo === "string" ? datos.codigo.trim().slice(0, 6000) : null });
+  if (accion === "sesion-iniciar") {
+    const r = await queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 60_000 });
+    // La página donde la persona confirma: el motor ya comprobó que es del mismo servidor que el repositorio
+    if (typeof r?.verificationUri === "string" && /^https?:\/\//i.test(r.verificationUri)) shell.openExternal(r.verificationUri);
+    return r;
+  }
+  // Esperar a que confirme en el navegador dura lo que dura el código (unos minutos)
+  if (accion === "sesion-esperar") return queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 20 * 60_000 });
+  // La cuenta para entrar (usuario y clave de acceso), solo al conectar. La clave no va en la línea de comandos del
+  // proceso aparte: le llega por su entrada. Tampoco se registra ni vuelve a la pantalla
+  const usuario = accion === "conectar" && typeof datos?.usuario === "string" ? datos.usuario.trim().slice(0, 200) : "";
+  const clave = accion === "conectar" && typeof datos?.clave === "string" ? datos.clave.trim().slice(0, 4000) : "";
+  // Probar un repositorio hace varios viajes a la red
+  if (usuario || clave) return queryAgents(OPENSOMA_ROOT, ["repositorios", "-"], { timeoutMs: 5 * 60_000, input: JSON.stringify({ accion, datos: { ...limpio, usuario, clave } }) });
+  return queryAgents(OPENSOMA_ROOT, ["repositorios", JSON.stringify({ accion, datos: limpio })], { timeoutMs: 5 * 60_000 });
+});
 // Versión nueva del panel: el panel pregunta si hay una lista y puede pedir usarla
 ipcMain.handle("studio:panel-hay-nuevo", () => Boolean(panel && !panelBuild && hasNewBuild(PANEL_ROOT)));
 ipcMain.handle("studio:panel-usar-nuevo", () => {
@@ -966,6 +1014,7 @@ if (!app.requestSingleInstanceLock()) {
     loadShellPath().then(() => forgetQuery("agentes-estado"));
     // Con «El de la PC» en Configuración, el idioma de opensoma es el del sistema
     i18n.setSystemLocale(app.getLocale());
+    applyTheme();
     buildMenu();
     createWindow();
     // Conexión con el puente del celular (si la persona ya cargó su dirección)

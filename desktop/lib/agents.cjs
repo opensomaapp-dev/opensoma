@@ -7,17 +7,24 @@ const path = require("node:path");
  * Corre una consulta de agents.mjs en otro proceso (Electron como Node), sin bloquear la ventana de opensoma.
  * @param {string} opensomaRoot
  * @param {string[]} args
- * @param {{ execFileImpl?: typeof execFile, timeoutMs?: number }} [deps]
+ * @param {{ execFileImpl?: typeof execFile, timeoutMs?: number, input?: string }} [deps]  `input`: lo que no puede ir
+ *   en la línea de comandos (una clave): le llega al proceso por su entrada
  * @returns {Promise<any>}
  */
-function queryAgents(opensomaRoot, args, { execFileImpl = execFile, timeoutMs = 90_000 } = {}) {
+function queryAgents(opensomaRoot, args, { execFileImpl = execFile, timeoutMs = 90_000, input } = {}) {
   return new Promise((resolve, reject) => {
-    execFileImpl(
+    const child = execFileImpl(
       process.execPath,
       [path.join(__dirname, "agents.mjs"), ...args],
       { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", OPENSOMA_ROOT: opensomaRoot }, windowsHide: true, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 },
       (err, stdout, stderr) => {
-        if (err) return reject(new Error(String(stderr || err.message).trim().split("\n").at(-1)));
+        if (err) {
+          // El último renglón es el error… salvo cuando el proceso se cayó: ahí Node termina con su versión
+          // («Node.js v24…») y el motivo está en el renglón «Error: …» de más arriba
+          const lines = String(stderr || err.message).trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const last = lines.at(-1) ?? "";
+          return reject(new Error(/^Node\.js v\d/.test(last) ? (lines.find((l) => /^\w*Error: /.test(l)) ?? last) : last));
+        }
         try {
           resolve(JSON.parse(stdout));
         } catch {
@@ -25,6 +32,7 @@ function queryAgents(opensomaRoot, args, { execFileImpl = execFile, timeoutMs = 
         }
       },
     );
+    if (input !== undefined) child?.stdin?.end(input);
   });
 }
 

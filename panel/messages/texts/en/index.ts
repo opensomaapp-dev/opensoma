@@ -3,6 +3,7 @@
 import architect_memory from "./architect-memory.json";
 import common from "./common.json";
 import extra from "./extra.json";
+import home from "./home.json";
 import observability from "./observability.json";
 import office from "./office.json";
 import packs from "./packs.json";
@@ -13,5 +14,5 @@ import settings from "./settings.json";
 import sprints from "./sprints.json";
 import team from "./team.json";
 
-const EN: Record<string, string> = { ...architect_memory, ...common, ...extra, ...observability, ...office, ...packs, ...revision, ...runs, ...server, ...settings, ...sprints, ...team };
+const EN: Record<string, string> = { ...architect_memory, ...common, ...extra, ...home, ...observability, ...office, ...packs, ...revision, ...runs, ...server, ...settings, ...sprints, ...team };
 export default EN;

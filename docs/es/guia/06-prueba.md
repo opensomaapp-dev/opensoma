@@ -160,7 +160,9 @@ tablero de tareas y el costo.
 3. **Por cada tarea:** dev (Claude Code) → tester (Codex) → reviewer (Cursor). Si el reviewer pide cambios,
    vuelve al dev. Después de cada tarea, `mvn -q -B test`.
 4. **Cierre:** DevOps (Codex) y documentador (OpenCode). Con la variante local, los dos trabajan con modelos locales:
-   tardan más por paso, pero no gastan nada.
+   tardan más por paso, pero no gastan nada. Si alguno encuentra algo mal en lo que hizo otro (por ejemplo, el
+   documentador ve que una respuesta no es la que pide la especificación), se lo devuelve a quien lo hizo, que lo
+   corrige, y después termina su parte: lo ves en la sesión como una devolución más.
 5. **Entrega:** el pr-publisher (Claude Code) abre el pull request y el pr-reviewer (Copilot) lo revisa. Queda el
    informe `ENTREGA.md` (en la sesión, o en `.opensoma\runs\<id>\ENTREGA.md`), y la corrida queda **Terminada**.
 

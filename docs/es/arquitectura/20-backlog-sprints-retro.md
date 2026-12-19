@@ -253,6 +253,13 @@ El equipo **scrum** (viene con opensoma) deja el backlog en `specs/scrum/backlog
 
 Una persona lo mira en Pisos y aprieta **Sumar al backlog** o **Descartar**, como antes.
 
+**Una propuesta que repite el backlog.** Sumar no compara: `createMany` agrega lo que le llega. Si dos PCs planifican
+el mismo pedido, cada una deja su propuesta, y al sumar las dos el backlog queda con todo dos veces (pasó en la
+primera prueba con varias PCs: 17 historias, 34 ítems). Por eso la pantalla avisa antes de sumar cuando el backlog ya
+tiene ítems sin terminar y marca los propuestos que parecen repetidos (`planRepeats` en `panel/src/lib/plan-repeats.ts`:
+el mismo título, o el mismo código al principio, como «H0.1 — …»). No decide nada: ofrece primero **Descartar** y deja
+**Sumar igual**. Lo terminado no cuenta.
+
 ### El oficio de cada ítem: qué equipo lo hace
 
 El equipo Scrum decide **qué** se hace, pero no sabe qué equipos tiene cada PC. Para que la persona sepa con qué

@@ -168,7 +168,9 @@ the task board and the cost.
 3. **For each task:** dev (Claude Code) → tester (Codex) → reviewer (Cursor). If the reviewer requests changes, it goes
    back to the dev. After each task, `mvn -q -B test`.
 4. **Closing:** DevOps (Codex) and documenter (OpenCode). With the local variant, both work with local models: they
-   take longer per step, but cost nothing.
+   take longer per step, but cost nothing. If one of them finds something wrong in what another did (for example, the
+   documenter sees that a response is not the one the specification asks for), it hands it back to whoever did it,
+   who fixes it, and then finishes its own part: you see it in the session as one more handback.
 5. **Delivery:** the pr-publisher (Claude Code) opens the pull request and the pr-reviewer (Copilot) reviews it. The
    `ENTREGA.md` report is left (in the session, or in `.opensoma\runs\<id>\ENTREGA.md`), and the run is **Terminada**
    (Finished).

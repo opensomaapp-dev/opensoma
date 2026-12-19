@@ -538,6 +538,9 @@ test("guardar como pack: el pack se importa en otro proyecto y sus roles reciben
     assert.equal(cli(["init"]).status, 0);
     await installPackArchive(other, r.zip);
     assert.deepEqual(listTeams(other).map((t) => t.name), ["estudio-demandas", "scrum"], "el proyecto tenía solo el equipo de opensoma: el del pack queda por defecto");
+    // Cada equipo instalado dice su versión: la del pack que lo trajo
+    assert.deepEqual(listTeams(other).map((t) => [t.name, t.version]), [["estudio-demandas", JSON.parse(readFileSync(join(r.dir, "PACK.json"), "utf8")).version], ["scrum", JSON.parse(readFileSync(join(process.cwd(), "pack", "core", "scrum", "PACK.json"), "utf8")).version]]);
+    assert.ok(listTeams(other).every((t) => t.version), "ninguno queda sin versión");
     const agent = readFileSync(join(other, ".claude", "agents", "team-redactor.md"), "utf8");
     assert.match(agent, /Redactá la sección con el estilo del estudio/, "sus instrucciones");
     assert.match(agent, /redaccion-escritos/, "su skill");

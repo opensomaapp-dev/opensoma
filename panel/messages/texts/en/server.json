@@ -122,6 +122,7 @@
   "Id de corrida inválido": "Invalid session id",
   "No se encontró el CLI de opensoma (bin/opensoma.mjs)": "The opensoma runner (bin/opensoma.mjs) was not found",
   "No existe la sesión {id}": "Session {id} doesn't exist",
+  "El estado de esta sesión se dañó (se cortó mientras se guardaba) y no se puede retomar. Su trabajo quedó en la rama feature/{id}. Si era de un ítem del backlog, lanzá de nuevo ese ítem: la sesión nueva sigue desde ahí, con lo que ya estaba hecho. Después podés eliminar esta (la rama queda).": "This session's state was damaged (it was cut while being saved) and it can't be resumed. Its work is in the branch feature/{id}. If it belonged to a backlog item, launch that item again: the new session continues from there, with what was already done. Then you can delete this one (the branch stays).",
   "La sesión todavía no tiene estado": "The session has no state yet",
   "La carpeta de la sesión ya no existe": "The session folder no longer exists",
   "… (diff recortado)": "… (diff trimmed)",

@@ -60,7 +60,7 @@ cmd /c "rd /s /q .next-prueba"                         # when done (on Windows; 
   in English except the ones already in Spanish. The data that already exists in the projects (folders inside
   `.opensoma/`, integration ids, the generated files' mark) is not renamed.
 - **Interface texts, in two languages:** they are written in Spanish (the reference) and translated to English in
-  the same change. In the panel, `tr("text")` and its line in `messages/texts/en/` (see [07](07-panel.md)); in opensoma outside the panel, `tr("text")` and its line in `desktop/ui/locales/en.json` (see
+  the same change. In the panel, `tr("text")` and its line in `messages/texts/en/` (see [07](07-panel.md)); in opensoma's home (which is made with the panel's things), the same, in `messages/texts/en/home.json`; in opensoma's menu and notices, `tr("text")` and its line in `desktop/ui/locales/en.json` (see
   [08](08-desktop-app.md)). The tests warn if one is missing. The language the agents work in is separate.
 - **Engine:** Node ≥ 22, ESM `.mjs`, not compiled and without TypeScript; types with JSDoc (`@typedef`, `@param`). It is
   a library of the app: what the person does has no commands (the internal runner is only for the app). Few

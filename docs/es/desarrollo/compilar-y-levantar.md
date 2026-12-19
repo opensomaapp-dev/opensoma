@@ -111,7 +111,8 @@ cd D:\Workspaces\opensoma
 npm run desktop
 ```
 
-Se abre el **Inicio**. **Abrir carpeta…** abre un proyecto: opensoma lo prepara la primera vez, levanta su panel en un
+Se abre el **Inicio** (antes de abrir, opensoma lo arma solo si cambió algo de `panel/src/home/`; tarda un par de
+segundos). **Abrir carpeta…** abre un proyecto: opensoma lo prepara la primera vez, levanta su panel en un
 puerto libre y lo muestra.
 
 Para que opensoma use un puente propio o uno local (sección 4.1) en vez del de opensoma, en la misma línea:

@@ -55,10 +55,9 @@ import { randomBytes } from "node:crypto";
 import { cleanLook } from "../lib/office-looks.mjs";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { remoteOf } from "../run/relay.mjs";
 import { boardInsight } from "./insight.mjs";
 import { buildRetro } from "./retro.mjs";
-import { OfflineError, sharedRef } from "./shared-ref.mjs";
+import { OfflineError, canShare, sharedRef } from "./shared-ref.mjs";
 
 export { OfflineError };
 
@@ -103,7 +102,7 @@ const MAX_USES = 60;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** La referencia del tablero en el remoto, y la última copia que se bajó (para leer sin conexión). */
-const store = sharedRef({ ref: BOARD_REF, localCopy: "refs/opensoma/remoto/tablero", file: FILE, what: "el tablero del proyecto" });
+const store = sharedRef({ ref: BOARD_REF, localCopy: "refs/opensoma/remoto/tablero", kind: "tablero", file: FILE, what: "el tablero del proyecto" });
 
 const text = (v, max) => {
   const s = String(v ?? "").replace(/\r\n/g, "\n").trim().slice(0, max);
@@ -1508,7 +1507,7 @@ export function clearSharedNotes(projectRoot) {
  */
 export function sharedBoard(projectRoot) {
   try {
-    remoteOf(projectRoot);
+    canShare(projectRoot);
   } catch (err) {
     return { tasks: [], offices: {}, costs: boardCosts(null), insight: boardInsight(null), deadline: null, requests: [], sprints: sprintView(null), helps: [], helpers: {}, offline: false, error: err.message, shared: false, queued: 0, notes: [] };
   }

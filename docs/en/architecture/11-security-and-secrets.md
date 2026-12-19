@@ -80,6 +80,22 @@ client is used (`OWN_CLIENTS`; id and secret in Keys).
   client (that would be skipping the service's rule): each tool signs in with its own login and stores the access
   itself ([`src/lib/mcp-tool-login.mjs`](../../../engine/src/lib/mcp-tool-login.mjs)).
 
+## The git account of an opensoma repository ([`src/repos/credentials.mjs`](../../../engine/src/repos/credentials.mjs))
+
+The user and the access token the person enters to sign in to an opensoma repository do not go with the other keys
+(those reach the AI tools in every session): they are stored in `~/.opensoma/repositorios-claves.json`, the secret
+encrypted with the system keystore. They reach git only through its process environment, for that address and
+nothing else, without touching the PC's git configuration; from the screen to the engine they travel through the
+separate process's input, never the command line. The detail is in [22](22-opensoma-repositories.md).
+
+The same holds for a **session started with the browser** on GitHub or GitLab (`src/repos/sign-in.mjs`): the token
+and what renews it are stored encrypted in that file, expire in hours and renew themselves. opensoma has no
+application secret and no server in between: the application identifier is public, and the code it waits for the
+confirmation with is also stored encrypted while it lasts. Only a page on the same server as the repository is opened
+in the browser. If someone pastes the application's secret where the identifier goes (GitLab's starts with
+`gloas-`), opensoma says so and neither saves it nor sends it anywhere. And connecting a repository leaves nothing
+in it: whatever the connection test writes, it deletes.
+
 ## Execution without injection ([`src/lib/spawn-safe.mjs`](../../../engine/src/lib/spawn-safe.mjs))
 
 - POSIX: direct `spawn`, without a shell.

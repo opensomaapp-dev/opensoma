@@ -141,7 +141,7 @@ export function ProjectFloorsPage() {
     <div className="h-full overflow-auto">
       <div className="flex w-full flex-col gap-4 p-4 sm:p-6">
         <header>
-          <p className="text-meta text-ink-muted">{shared ? <span className="font-mono">{shared.repo}</span> : tr("Sin repositorio remoto")}</p>
+          <p className="text-meta text-ink-muted">{shared ? <span className="font-mono">{shared.repo}</span> : tr("Sin repositorio compartido")}</p>
           <h1 className="text-[22px] font-semibold leading-8 text-ink">{tr("Este proyecto en todas tus PCs")}</h1>
           <p className="mt-1 max-w-3xl text-ui text-ink-muted">
             {tr("Cada PC de tu cuenta (y de tu organización) que tiene este mismo repositorio aparece acá con lo que está haciendo. Desde acá se mira y, si tu permiso alcanza, se aprueba o se detiene una sesión de otra PC.")}
@@ -150,7 +150,7 @@ export function ProjectFloorsPage() {
 
         {!shared ? (
           <Notice>
-            {tr("Este proyecto no tiene un repositorio remoto (por ejemplo, en GitHub), así que opensoma no puede reconocerlo en otra PC. Cuando le agregues uno y lo clones en las demás, aparecen acá.")}
+            {tr("opensoma todavía no puede reconocer este proyecto en otra PC: no tiene un repositorio remoto (por ejemplo, en GitHub) ni está conectado a un repositorio de opensoma. Conectalo en Configuración → Repositorio de opensoma, o agregale un remoto y clonalo en las demás, y aparecen acá.")}
           </Notice>
         ) : null}
         {!inStudio ? <Notice>{tr("Las otras PCs se ven desde opensoma")}</Notice> : null}

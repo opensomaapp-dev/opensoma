@@ -91,6 +91,7 @@ en la historia de un repositorio no se reescribe solo: limpiarlo es decisión de
 |---------|-----|
 | `secrets.json` | Claves cifradas (DPAPI en Windows; en macOS y Linux, AES-256-GCM con la clave maestra en el Llavero o el Secret Service; sin almacén, archivo con permisos `600`) |
 | `limits.json` | Herramientas/modelos sin uso hasta su hora de reinicio (respaldo automático) |
+| `repositorios.json`, `repositorios/<id>.git` | Los repositorios de opensoma conectados en esta PC (nombre y dirección, sin claves) y la copia local de cada uno donde se arman los commits — `repos/opensoma-repos.mjs`, [22](22-repositorios-de-opensoma.md) |
 | `cuentas.json` | Con qué cuenta se vio cada herramienta. Si cambia, se borra lo anotado de la anterior: sesión vencida (`auth.json`), sin uso (`limits.json`) y créditos del mes (`usage.json`) — `accounts.mjs` |
 | `auth.json` | Herramientas que fallaron por falta de sesión |
 | `cuentas-lentas.json` | Cuenta recordada de las herramientas que tardan en decirla (`cacheMinutes` del catálogo; Qoder) |

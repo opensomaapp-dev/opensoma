@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "home": "node scripts/build-home.mjs",
     "lint": "eslint",
     "test": "node --test \"src/lib/office/test/*.test.mjs\" \"src/i18n/test/*.test.mjs\" \"src/lib/test/*.test.mjs\""
   },
@@ -55,6 +56,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",

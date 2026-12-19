@@ -205,6 +205,17 @@ Además, sin que nadie lo tenga que configurar en el equipo:
 - **Cierre** (`changedBlock` en `closePrompt`): la lista de archivos creados o cambiados en la sesión, para trabajar
   sobre eso y no recorrer el proyecto entero (el documentador de wa-banking-channel gastaba ~4,5 M de tokens por paso).
   Sin git (equipos en una carpeta) la lista no está y el paso sigue como antes.
+- **El cierre también devuelve** (`closeReturnTargets`, `closeBack`, `closeReturnBlock` en `closePrompt`): un rol del
+  cierre que, al hacer su parte, encuentra algo mal en lo integrado (quien documenta ve que una respuesta no es la que
+  pide la especificación) termina con `RESULTADO: changes_requested` y una línea `PARA: <rol>`. Quien lo hizo lo
+  corrige sobre lo integrado (`deliveryFixPrompt` con `close`, paso `cierre-correccion-<rol>`, commit
+  `<rol>: cambios pedidos por <rol del cierre>`) y el mismo rol del cierre **hace su parte de nuevo**, con lo que pidió
+  y lo que le respondieron. Antes el cierre no tenía vuelta atrás: solo podía avisarlo en su respuesta y la sesión
+  entregaba igual. **A quién puede devolver** no se configura: a los que escriben y trabajaron antes que él (los que
+  hacen las tareas y los del cierre que ya pasaron); sin `PARA`, a quien hace las tareas. Si el equipo escribió sus
+  caminos (`documentador -> dev: { when: changes_requested }`), valen esos. No depende de qué roles tenga el equipo ni
+  de su oficio. La verificación final corre después del cierre, como siempre, sobre lo corregido. Las vueltas quedan
+  en `state.closeReturns` y `state.closeHistory`.
 
 ## No trabarse: escalar, decidir y resolver solo
 
@@ -217,6 +228,10 @@ Antes de bloquear una tarea o la entrega, el motor intenta lo que haría un equi
 - **Entrega trabada** (el revisor del PR sigue pidiendo cambios): primero corrige la herramienta más capaz del que
   corrige; si igual insiste, **decide el líder técnico** (`deliveryDecision`, `deliveryArbitrationPrompt`): si lo
   pendiente no es imprescindible, se entrega y queda anotado como mejora; si lo es, se frena con su lista.
+- **Cierre trabado** (un rol del cierre sigue pidiendo cambios): igual que en la entrega. Pasadas las vueltas del
+  equipo (`max_attempts_per_task`), una más con la herramienta más capaz de quien corrige; si igual insiste, **decide
+  quien armó las tareas** (`deliveryDecision` con `where: "el cierre"`): si lo pendiente no es imprescindible, el
+  cierre sigue y queda anotado en la tarea; si lo es, se frena con su lista.
 - **Hilos de revisión que se cierran**: cuando el revisor del PR pidió cambios y alguien los corrigió, la entrega se
   repite con lo que pidió y lo que respondió quien corrigió (`state.deliveryHistory[].reply/by`,
   `deliveryThreadsBlock` en `prompts.mjs`): quien publica contesta en cada hilo qué se cambió

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { announceFloorNews, useFloorNews } from "@/lib/floor-news";
 import { floorLabel, floorTeamNames, teamTitle } from "@/lib/floor-names";
 import { teamsForCraft } from "@/lib/craft";
+import { planRepeats } from "@/lib/plan-repeats";
 import { listInstalledTeams } from "@/lib/api/teams";
 import { dateLocale, intlLocale, tr } from "@/i18n/text";
 import { isOut, stalledTools, type FloorQuota } from "@/lib/floors-quota";
@@ -175,7 +176,7 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
         </div>
       ) : null}
 
-      <Proposal offline={data.offline} />
+      <Proposal offline={data.offline} tasks={data.tasks} />
 
       {/* Tarea nueva o editar una: en una ventana. (Antes el formulario aparecía arriba del tablero, y al editar desde
           la ventana de una tarea quedaba tapado por ella: parecía que el botón no hacía nada) */}
@@ -360,8 +361,11 @@ export function SharedBoard({ floors = [], quota = [] }: { floors?: string[]; /*
  * La **propuesta de frentes** de un director: un equipo de agentes (una sesión con un equipo que parte el pedido en
  * frentes) deja el plan en el proyecto, y acá una persona lo mira y decide. Recién al sumarla entran las tareas al
  * tablero, todas juntas. Sin propuesta, no se muestra nada.
+ *
+ * Si el backlog ya tiene ítems sin terminar se avisa antes de sumar, y se marca lo que parece repetido: dos PCs que
+ * planifican el mismo pedido dejan cada una su propuesta, y sumar las dos duplica todo el backlog.
  */
-function Proposal({ offline }: { offline: boolean }) {
+function Proposal({ offline, tasks }: { offline: boolean; tasks: { id: string; title: string; status: string }[] }) {
   const queryClient = useQueryClient();
   const plan = useQuery({
     queryKey: ["pisos", "propuesta"],
@@ -375,6 +379,8 @@ function Proposal({ offline }: { offline: boolean }) {
   const [busy, setBusy] = useState<"apply" | "discard" | null>(null);
   const p = plan.data;
   if (!p) return null;
+  const { open, repeats } = planRepeats(p.fronts, tasks);
+  const repeatOf = new Map(repeats.map((r) => [r.key, r]));
 
   async function act(action: "apply" | "discard") {
     setBusy(action);
@@ -399,13 +405,22 @@ function Proposal({ offline }: { offline: boolean }) {
           <p className="text-ui font-medium text-ink">{tr("{n, plural, one {El equipo propone # ítem} other {El equipo propone # ítems}}", { n: p.fronts.length })}</p>
           <p className="text-meta text-ink-muted">{p.summary ?? tr("Miralos y decidí: recién al sumarlos entran al backlog y los ven las otras PCs.")}</p>
         </div>
-        <Button type="button" disabled={busy !== null || offline || p.problems.length > 0 || !p.fronts.length} onClick={() => void act("apply")}>
-          <Check aria-hidden /> {busy === "apply" ? tr("Sumando…") : tr("Sumar al backlog")}
+        {/* Con repetidos, lo que se ofrece primero es descartar: sumar es lo que duplica */}
+        <Button type="button" variant={repeats.length ? "secondary" : "primary"} disabled={busy !== null || offline || p.problems.length > 0 || !p.fronts.length} onClick={() => void act("apply")}>
+          <Check aria-hidden /> {busy === "apply" ? tr("Sumando…") : repeats.length ? tr("Sumar igual") : tr("Sumar al backlog")}
         </Button>
-        <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => void act("discard")}>
+        <Button type="button" variant={repeats.length ? "primary" : "ghost"} disabled={busy !== null} onClick={() => void act("discard")}>
           {tr("Descartar")}
         </Button>
       </div>
+      {open ? (
+        <p className="rounded border border-warn bg-warn-tint px-3 py-2 text-meta text-ink" role="alert">
+          {tr("{n, plural, one {El backlog ya tiene # ítem sin terminar.} other {El backlog ya tiene # ítems sin terminar.}}", { n: open })}{" "}
+          {repeats.length
+            ? tr("{n, plural, one {# de los propuestos parece repetir uno que ya está (marcado abajo).} other {# de los propuestos parecen repetir ítems que ya están (marcados abajo).}} Si es el mismo trabajo que ya se planificó, descartá la propuesta: sumarla lo duplica.", { n: repeats.length })
+            : tr("Fijate que la propuesta no repita lo que ya está: si es el mismo trabajo, descartala.")}
+        </p>
+      ) : null}
       {p.problems.length ? (
         <ul className="rounded border border-warn bg-warn-tint px-3 py-2 text-meta text-ink" role="alert">
           {p.problems.map((x) => (
@@ -426,6 +441,11 @@ function Proposal({ offline }: { offline: boolean }) {
             <span className="mt-px w-5 shrink-0 text-right tabular-nums text-ink-faint">{i + 1}.</span>
             <span className="min-w-0 flex-1">
               <span className="font-medium text-ink">{f.title}</span>
+              {repeatOf.has(f.key) ? (
+                <span className="ml-2 rounded border border-warn bg-warn-tint px-1.5 text-[11px] text-ink" title={repeatOf.get(f.key)!.title}>
+                  {tr("ya está: {id}", { id: repeatOf.get(f.key)!.id })}
+                </span>
+              ) : null}
               {f.deliverables ? <span className="text-ink-muted"> — {f.deliverables}</span> : null}
               <span className="block text-ink-faint">
                 {[

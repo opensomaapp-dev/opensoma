@@ -318,6 +318,11 @@ function InstalledTeams({ items, working, onChange, actions }: { items: Installe
                 <span className="flex items-center gap-2">
                   <Users size={15} className={cn("shrink-0", t.isDefault ? "text-accent" : "text-ink-muted")} aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{t.name}</span>
+                  {t.version ? (
+                    <span className="shrink-0 rounded-full bg-surface-sunk px-1.5 text-[11px] tabular-nums text-ink-muted" title={tr("Versión del equipo instalado: {version}", { version: t.version })}>
+                      {`v${t.version}`}
+                    </span>
+                  ) : null}
                   {t.isDefault ? <span className="rounded-full border border-accent px-2 text-[11px] font-medium text-accent-text">{tr("por defecto")}</span> : null}
                 </span>
                 <span className="line-clamp-2 min-h-[2.4em] text-meta text-ink-muted">{t.error ? <span className="text-danger">{t.error}</span> : (t.description && !t.description.startsWith(NO_DESCRIPTION) ? t.description : tr("Sin descripción"))}</span>

@@ -56,7 +56,7 @@ export default function Pisos() {
       {mine && !mine.shared ? (
         <Appear>
           <Card glow="warn">
-            <T kind="muted">Este proyecto no tiene un repositorio remoto (por ejemplo, en GitHub): opensoma no lo puede reconocer en otra PC, así que se ve solo en esta.</T>
+            <T kind="muted">opensoma todavía no puede reconocer este proyecto en otra PC, así que se ve solo en esta: no tiene un repositorio remoto (por ejemplo, en GitHub) ni está conectado a un repositorio de opensoma. Se conecta desde la PC, en Configuración → Repositorio de opensoma.</T>
           </Card>
         </Appear>
       ) : null}
@@ -104,14 +104,14 @@ export default function Pisos() {
                   <View style={{ width: 28, alignItems: 'center' }}>
                     <Ionicons name="grid" size={16} color="#b9b0ff" />
                   </View>
-                  <T style={{ fontWeight: '800', flex: 1 }}>Planta baja · el tablero del proyecto</T>
+                  <T style={{ fontWeight: '800', flex: 1 }}>Planta baja · el backlog del proyecto</T>
                 </Row>
                 {board.error ? (
                   <T kind="faint">{board.error}</T>
                 ) : !board.data ? (
-                  <T kind="faint">Leyendo el tablero…</T>
+                  <T kind="faint">Leyendo el backlog…</T>
                 ) : !board.data.shared ? (
-                  <T kind="faint">Sin repositorio remoto no hay tablero compartido.</T>
+                  <T kind="faint">Este proyecto todavía no comparte su backlog con otras PCs.</T>
                 ) : (
                   <Row style={{ gap: Space.sm, paddingLeft: 36 }}>
                     <Badge label={`${ground.todo} por hacer`} />

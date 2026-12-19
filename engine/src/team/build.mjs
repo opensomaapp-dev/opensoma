@@ -15,9 +15,9 @@ import { listTemplatesIn } from "../lib/templates.mjs";
 import { frameworkFilesOf, installedPacks, migratePackLibraries, packLibraryDir, packLibraryRel } from "../lib/pack-library.mjs";
 import { legacyPanelPacks, migratePanelPacks, packContentDir, panelPacksDir, resolvePackRoot } from "../lib/pack.mjs";
 
+import { SKILL_FILE_MAX, SKILL_TEXT_FILE as TEXT_FILE } from "./skill-files.mjs";
+
 export const TEAM_FILE = "team.yaml";
-/** Archivos de una skill que se copian a Claude Code (texto: guías, plantillas, scripts). */
-const TEXT_FILE = /\.(md|txt|ya?ml|json|xml|py|sh|ps1|js|mjs|ts|java|kt|properties|toml|ini|cfg|sql|gradle)$|^Dockerfile/i;
 export const LOCK_FILE = join(".opensoma", "team.lock.json");
 /** Mientras un armado escribe, los demás esperan (el panel, la sesión y opensoma pueden armar a la vez). */
 const BUILD_LOCK = join(".opensoma", "build.lock");
@@ -125,6 +125,7 @@ export function loadRunTeam(projectRoot, state) {
  */
 export function listTeams(projectRoot) {
   const out = [];
+  const versions = teamVersions(projectRoot);
   const describe = (text) => (text.split(/\r?\n/).find((l) => l.startsWith("#")) ?? "").replace(/^#\s*/, "").split(" — ")[0];
   const add = (path, isDefault, fallbackName) => {
     const text = readFileSync(path, "utf8");
@@ -132,7 +133,7 @@ export function listTeams(projectRoot) {
       const t = parseTeamYaml(text);
       // `about`: de qué trabaja (sus roles y lo que hace cada uno), para sugerirlo según el oficio que pide un ítem
       const about = t.roles.map((r) => `${r.id} ${r.description ?? ""}`).join(" ").replace(/\s+/g, " ").slice(0, 2000);
-      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), about, manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name) });
+      out.push({ name: t.name, isDefault, roles: t.roles.length, description: describe(text), about, manual: Boolean(manualPath(projectRoot, t)), core: isCoreTeam(t.name), version: versions.get(t.name) ?? (t.packs ?? []).map((p) => packVersion(projectRoot, p)).find(Boolean) ?? null });
     } catch (err) {
       out.push({ name: fallbackName, isDefault, roles: 0, description: "", error: err.message });
     }
@@ -142,6 +143,38 @@ export function listTeams(projectRoot) {
   if (existsSync(dir)) {
     const names = readdirSync(dir).filter((x) => x.endsWith(".yaml")).map((f) => f.slice(0, -5));
     for (const n of names.sort((a, b) => a.localeCompare(b, "es"))) add(join(dir, `${n}.yaml`), false, n);
+  }
+  return out;
+}
+
+/**
+ * La versión de un pack instalado (la de su `PACK.json`), o null. Sale de la copia del pack que guarda el proyecto
+ * (`.opensoma/packs/<pack>/`), de lo que anotó la instalación (`.opensoma-pack` de la biblioteca) y, para los que trae
+ * opensoma, de lo que se instaló la última vez (`.opensoma/core.json`).
+ */
+function packVersion(projectRoot, pack) {
+  const read = (file) => {
+    try {
+      return JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  const marked = (read(join(libraryDir(projectRoot), ".opensoma-pack"))?.trainingPacks ?? []).find((p) => p?.name === pack)?.version;
+  const v = read(join(projectRoot, ".opensoma", "core.json"))?.[pack]?.version ?? marked ?? read(join(panelPacksDir(projectRoot), pack, "PACK.json"))?.version ?? read(join(resolvePackRoot(), "core", pack, "PACK.json"))?.version;
+  return v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim();
+}
+
+/** Qué versión tiene cada equipo instalado: la del pack que lo trajo. Un equipo armado a mano no tiene. */
+function teamVersions(projectRoot) {
+  const out = new Map();
+  try {
+    for (const t of listPackTeams(projectRoot)) {
+      const v = t.pack ? packVersion(projectRoot, t.pack) : null;
+      if (v && !out.has(t.name)) out.set(t.name, v);
+    }
+  } catch {
+    /* sin biblioteca de packs: ninguno tiene versión */
   }
   return out;
 }
@@ -344,7 +377,7 @@ export function projectContext(projectRoot, frameworkPackRoot = null, { packs = 
             if (e.name !== "node_modules" && !e.name.startsWith(".")) walk(join(dir, e.name), r);
           } else if (TEXT_FILE.test(e.name)) {
             const content = readFileSync(join(dir, e.name), "utf8");
-            if (content.length <= 1_000_000) out.push({ rel: r, content });
+            if (content.length <= SKILL_FILE_MAX) out.push({ rel: r, content });
           }
         }
       };

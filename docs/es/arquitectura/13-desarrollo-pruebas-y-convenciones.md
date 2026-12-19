@@ -61,7 +61,7 @@ cmd /c "rd /s /q .next-prueba"                         # al terminar (en Windows
   Los datos que ya existen en los proyectos (carpetas dentro de `.opensoma/`, ids de integraciones, la marca de los
   archivos generados) no se renombran.
 - **Textos de la interfaz, en dos idiomas:** se escriben en castellano (la referencia) y se traducen al inglés en el
-  mismo cambio. En el panel, `tr("texto")` y su línea en `messages/texts/en/` (ver [07](07-panel.md)); en opensoma por fuera del panel, `tr("texto")` y su línea en `desktop/ui/locales/en.json` (ver
+  mismo cambio. En el panel, `tr("texto")` y su línea en `messages/texts/en/` (ver [07](07-panel.md)); en el inicio de opensoma (que está hecho con lo del panel), lo mismo, en `messages/texts/en/home.json`; en el menú y los avisos de opensoma, `tr("texto")` y su línea en `desktop/ui/locales/en.json` (ver
   [08](08-app-de-escritorio.md)). Las pruebas avisan si falta una. El idioma en que trabajan los agentes es aparte.
 - **Motor:** Node ≥ 22, ESM `.mjs`, sin compilar ni TypeScript; tipos con JSDoc (`@typedef`, `@param`). Es una
   librería de la app: lo que la persona hace no tiene comandos (el ejecutor interno es solo para la app).

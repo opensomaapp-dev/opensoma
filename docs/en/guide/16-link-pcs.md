@@ -146,6 +146,43 @@ With opensoma open on at least two PCs that already signed in with your account:
 Click a session in **Otros pisos**: it opens in that PC's Office (you need at least one project on this PC to open the
 Office).
 
+### The opensoma repository (optional)
+
+The backlog, the sprints, the decisions and the memory that the PCs share can live in a **separate, private git
+repository** instead of travelling with the work. It helps when you want nothing of opensoma in the project's
+repository, or when the project's work is not in git (a folder of documents, for example).
+
+1. On the opensoma **home screen** click **opensoma repository…**.
+2. Paste the address of an empty, **private** git repository (GitHub, GitLab, Bitbucket, your own server) and, if
+   you like, give it a name. If the PC already signs in to that server with git, nothing else is needed. Otherwise,
+   under **Cuenta para entrar** (Account to sign in) enter your user and an **access token** created on the server,
+   with permission to read and write in that repository: opensoma stores it encrypted on that PC and uses it only for
+   that repository. If the repository is on **GitHub** or **GitLab**, instead of the token you can click **Sign in
+   with…**: the browser opens, you type the code opensoma shows and accept with your account. The session renews
+   itself. The first time on a company's own server, opensoma asks for the identifier the administrator registered
+   it with there (it is not a secret, and it is a single one for every repository on that server; opensoma works
+   out whether it is GitHub or GitLab). Saving it opens the browser to sign in. If the server is a GitLab, whoever
+   registered the application must have ticked **Device authorization grant** on it: if it is missing, opensoma
+   says so. Entering the identifier is done on **one PC only**: on the others, paste in
+   place of the address the **invitation** you are given (on the PC that already connected it, the **Invite another
+   PC** button). It fills everything in and carries no secret: each PC signs in with its own account.
+3. Click **Test and connect** (if you signed in with the browser, it does it on its own as soon as you are in). opensoma checks that it can reach it, that it is private, that it can write and that
+   two PCs cannot overwrite each other, and deletes what it used for the test. If it is public, it is not connected.
+4. **Done: there is nothing else to configure.** With the repository connected on the PC, every project uses it on
+   its own. It connects the first time it shares something and, if it already shared its backlog through the code
+   repository, it takes it along. On the other PCs it ends up as **the same project** the first one listed. If the
+   PC has no opensoma repository connected, the project shares through its work repository, as always. The
+   project's **Settings → Repository** shows which one it went to, with nothing to click, and lets you disconnect it (a
+   project disconnected by hand does not connect on its own again).
+
+Do it on **every** PC of the project. One that has not connected it yet sees the backlog as it was, with a notice
+that it is now in the opensoma repository (also in its Settings); what you do there meanwhile stays saved on that PC
+and is uploaded on its own when you connect it. If the project
+already shared its backlog, connecting it moves the backlog to the new repository on its own.
+
+If someone makes that repository public, opensoma stops uploading there and says so in Settings; what you do stays on
+the PC and is uploaded on its own once it is private again.
+
 ### The same project on several PCs (Pisos)
 
 If you cloned **the same repository** on more than one PC, opensoma recognises it as a single project (by its remote
@@ -156,8 +193,8 @@ repository's address; the folder may have a different name on each). Open the pr
   PC to watch it in the Office.
 - Below, the PCs of the account that do not have this project.
 
-If the project has no remote repository (on GitHub, for example), only this PC shows up: opensoma has no way to
-recognise it on another. And if a PC says it has an earlier opensoma version, update it.
+If the project has no remote repository (on GitHub, for example) and is not connected to an opensoma repository, only
+this PC shows up: opensoma has no way to recognise it on another. And if a PC says it has an earlier opensoma version, update it.
 
 **The building.** At the top of **Pisos** the project is shown as a building: each PC is a floor (this one is 1). Each
 floor has its team's agents: the ones working float in front of their screen, the rest are resting. If a floor pulses
@@ -197,6 +234,11 @@ backlog (the items in order of value and each sprint's goal), the **analyst** le
 N ítems" (The team proposes N items), grouped by sprint: look at them and press **Sumar al backlog** (Add to the
 backlog; they all enter together and the other PCs see them) or **Descartar** (Discard). Then assign each to a PC if
 you want, and each PC launches its session from its own.
+
+**The request is planned on one PC only.** If another PC plans the same thing, it leaves its own proposal with the
+same stories worded differently, and adding it duplicates the backlog. That is why, when the backlog already has
+unfinished items, opensoma warns before adding, marks the proposed ones that seem repeated (**ya está: P-1**, already
+there) and offers **Descartar** (Discard) first; if they are new work after all, **Sumar igual** (Add anyway).
 
 **Which team does each item.** Each item says which **craft** it needs ("Oficio: interfaz web", "Oficio:
 pruebas"): the kind of work. The Scrum team writes it by itself; on an item you create, you set it in **Qué oficio

@@ -121,6 +121,18 @@ task does stay waiting for another one that got blocked, the reason says which (
   `.opensoma/runs/<id>/roles.json` (`team.yaml` is not touched). Also with the session running, for any role that is
   not working: its next step already goes with the new one (the engine takes it on each step and the panel compiles its
   agent at that moment). It goes in its own file because the orchestrator rewrites `state.json` all the time.
+- **Stopping does not fail because of a half-written state**: the orchestrator saves `state.json` to a separate file
+  and renames it (`save` in `engine.mjs`), so cutting it at that instant leaves the previous state whole. Whoever reads
+  it right while it is being written waits a moment and reads again (`loadRun`), and `stopRun`, if the last save was
+  cut, uses what it read before cutting. Before, it showed «Unexpected end of JSON input» and the session could not be
+  stopped.
+- **A session with a damaged state** (a `state.json` that was already cut before): it cannot be resumed, but it does
+  not block the project. `listRuns` skips it (other sessions can be listed and started), and the panel says so in the
+  session and in the list instead of «starting» forever (`stateDamaged` in `runs-fs.ts`), with the button to delete
+  it; its branch stays. If it was the session of a backlog item, **the new session of that item continues its
+  work** (`damagedRunOf` in `engine.mjs`, from `newRun`): it starts from the damaged one's branch, merges the branches
+  of the tasks that were in progress (one that conflicts stays in its branch) and the planner receives which tasks it
+  had and how they were going, so it plans only what is missing.
 - **Run again from a planning role** (`engine.prepareRerunFrom`): moves the session back to that role (without its
   earlier send-backs or approvals) and it is resumed.
 - **Skip a task** (`recovery.skipTask`): counts as finished (`skipped: true`) so the session can continue to closing

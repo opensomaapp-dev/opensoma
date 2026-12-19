@@ -17,6 +17,7 @@ import { libraryDir } from "@opensoma/lib/library.mjs";
 import type { TeamEditorData, TeamYaml } from "@/types/team";
 import { hasSecret, setSecret } from "@opensoma/lib/secrets.mjs";
 import { tr } from "@/i18n/text";
+import { SKILL_FILES_MAX, type SkillFile, type SkillFileProblem, cleanRel, skillFileProblem, skillsInFolder } from "@/lib/skill-files";
 
 /**
  * Equipo del proyecto (team.yaml) para el editor del panel.
@@ -316,7 +317,8 @@ const FRONT = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;
 /* ── Las skills y reglas del equipo: leerlas, cambiarlas, crearlas y borrarlas desde la pantalla del equipo ── */
 
 export type LibraryKind = "skill" | "rule";
-export type LibraryItem = { kind: LibraryKind; id: string; content: string; description: string };
+/** `files`: los demás archivos de una skill (`references/`, `assets/`, `scripts/`), sin su SKILL.md. */
+export type LibraryItem = { kind: LibraryKind; id: string; content: string; description: string; files?: SkillFile[] };
 
 const ITEM_ID = /^[a-z0-9][a-z0-9-]*$/;
 const cleanId = (kind: LibraryKind, id: string) => {
@@ -388,11 +390,72 @@ export function readLibraryItem(kind: LibraryKind, id: string): LibraryItem {
   const found = findItem(kind, id);
   if (!found) throw new ApiError(tr("No se encontró {id}", { id }), 404);
   const content = fs.readFileSync(found.file, "utf8");
-  return { kind, id: found.bare, content, description: itemDescription(content) };
+  return { kind, id: found.bare, content, description: itemDescription(content), ...(kind === "skill" ? { files: skillExtras(path.dirname(found.file)) } : {}) };
+}
+
+/* ── Los archivos de una skill además de su SKILL.md (el estándar: references/, assets/, scripts/) ── */
+
+/** Los archivos de texto de la carpeta de una skill, sin el SKILL.md (los mismos que el motor copia a cada herramienta). */
+function skillExtras(dir: string): SkillFile[] {
+  const out: SkillFile[] = [];
+  const walk = (at: string, rel: string) => {
+    for (const e of fs.readdirSync(at, { withFileTypes: true })) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        if (e.name !== "node_modules" && !e.name.startsWith(".")) walk(path.join(at, e.name), r);
+      } else if (r !== "SKILL.md" && !skillFileProblem(r)) {
+        const content = fs.readFileSync(path.join(at, e.name), "utf8");
+        if (!skillFileProblem(r, content)) out.push({ rel: r, content });
+      }
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir, "");
+  return out.sort((a, b) => a.rel.localeCompare(b.rel));
+}
+
+const FILE_PROBLEM: Record<SkillFileProblem, (rel: string) => string> = {
+  empty: () => tr("A un archivo de la skill le falta el nombre"),
+  "skill-md": () => tr("SKILL.md es el archivo principal de la skill: se edita arriba, en «Contenido»"),
+  name: (rel) => tr("«{rel}»: el nombre va sin espacios ni acentos (letras, números, guiones y puntos)", { rel }),
+  hidden: (rel) => tr("«{rel}»: no puede salir de la carpeta de la skill ni ir en una carpeta oculta", { rel }),
+  deep: (rel) => tr("«{rel}»: tiene demasiadas carpetas", { rel }),
+  type: (rel) => tr("«{rel}»: tiene que ser un archivo de texto (.md, .txt, .json, .yaml, .py, .sh…)", { rel }),
+  big: (rel) => tr("«{rel}» es demasiado grande", { rel }),
+};
+
+/** Los archivos que llegan de la pantalla, con el nombre limpio y sin repetidos; corta si alguno no vale. */
+function checkedFiles(files: SkillFile[]): SkillFile[] {
+  if (files.length > SKILL_FILES_MAX) throw new ApiError(tr("Una skill puede tener hasta {max} archivos", { max: SKILL_FILES_MAX }), 400);
+  const seen = new Set<string>();
+  return files.map((f) => {
+    const rel = cleanRel(f.rel);
+    const problem = skillFileProblem(rel, f.content);
+    if (problem) throw new ApiError(FILE_PROBLEM[problem](rel || f.rel), 400);
+    if (seen.has(rel.toLowerCase())) throw new ApiError(tr("Hay dos archivos con el mismo nombre: {rel}", { rel }), 400);
+    seen.add(rel.toLowerCase());
+    return { rel, content: f.content };
+  });
+}
+
+/** Deja la carpeta de la skill con esos archivos: escribe los que llegan y borra los de texto que ya no están. */
+function syncSkillExtras(dir: string, files: SkillFile[]) {
+  const keep = new Set(files.map((f) => f.rel.toLowerCase()));
+  for (const old of skillExtras(dir)) if (!keep.has(old.rel.toLowerCase())) fs.rmSync(path.join(dir, ...old.rel.split("/")), { force: true });
+  for (const f of files) {
+    const file = path.join(dir, ...f.rel.split("/"));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, f.content);
+  }
+  // Las carpetas que quedaron vacías
+  const prune = (at: string) => {
+    for (const e of fs.readdirSync(at, { withFileTypes: true })) if (e.isDirectory() && !e.name.startsWith(".")) prune(path.join(at, e.name));
+    if (at !== dir && !fs.readdirSync(at).length) fs.rmdirSync(at);
+  };
+  if (fs.existsSync(dir)) prune(dir);
 }
 
 /** La copia del pack que se exporta (si la hay) lleva el mismo cambio, así el archivo que se baja está al día. */
-function mirrorToPackCopy(pack: string | null, kind: LibraryKind, bare: string, content: string | null) {
+function mirrorToPackCopy(pack: string | null, kind: LibraryKind, bare: string, content: string | null, files?: SkillFile[]) {
   if (!pack) return;
   const packRoot = path.join(panelPacksDir(getProjectRoot()), pack);
   if (!fs.existsSync(packRoot)) return;
@@ -401,13 +464,16 @@ function mirrorToPackCopy(pack: string | null, kind: LibraryKind, bare: string, 
   else {
     fs.mkdirSync(path.dirname(copy), { recursive: true });
     fs.writeFileSync(copy, content);
+    if (kind === "skill" && files) syncSkillExtras(path.dirname(copy), files);
   }
 }
 
 /** Guarda una skill o una regla (nueva o no) y vuelve a armar los agentes, que las llevan adentro. */
-export async function saveLibraryItem(kind: LibraryKind, id: string, content: string, { create = false } = {}): Promise<LibraryItem> {
+export async function saveLibraryItem(kind: LibraryKind, id: string, content: string, { create = false, files }: { create?: boolean; files?: SkillFile[] } = {}): Promise<LibraryItem> {
   const bare = cleanId(kind, id);
   if (!content.trim()) throw new ApiError(tr("No puede quedar vacía"), 400);
+  // Los demás archivos de la skill (si la pantalla los manda): se revisan antes de escribir nada
+  const extras = kind === "skill" && files ? checkedFiles(files) : undefined;
   const found = findItem(kind, bare);
   if (create && found) throw new ApiError(tr("Ya hay una con ese nombre"), 409);
   if (!create && !found) throw new ApiError(tr("No se encontró {id}", { id }), 404);
@@ -416,9 +482,37 @@ export async function saveLibraryItem(kind: LibraryKind, id: string, content: st
   const text = content.endsWith("\n") ? content : `${content}\n`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
-  mirrorToPackCopy(found?.pack ?? null, kind, bare, text);
+  if (extras) syncSkillExtras(path.dirname(file), extras);
+  mirrorToPackCopy(found?.pack ?? null, kind, bare, text, extras);
   await rebuildTeamAgents();
   return readLibraryItem(kind, bare);
+}
+
+/**
+ * Importa las skills de una carpeta que eligió la persona (una skill, o una carpeta con varias): cada `SKILL.md` con
+ * todo lo que cuelga de su carpeta. Las nuevas van a lo común del proyecto; las que ya existen se pisan solo con
+ * `replace` (si no, se devuelven en `existing` y no se toca nada, para que la pantalla pregunte).
+ */
+export async function importSkills(input: { path: string; content: string }[], { replace = false } = {}): Promise<{ imported: string[]; existing: string[]; skipped: string[] }> {
+  const { skills, skipped } = skillsInFolder(input);
+  if (!skills.length) throw new ApiError(tr("En esa carpeta no hay ninguna skill: una skill es una carpeta con un archivo SKILL.md"), 400);
+  const ready = skills.map((s) => {
+    if (!s.content.trim()) throw new ApiError(tr("El SKILL.md de {id} está vacío", { id: s.id }), 400);
+    return { ...s, bare: cleanId("skill", s.id), files: checkedFiles(s.files) };
+  });
+  const existing = ready.filter((s) => findItem("skill", s.bare)).map((s) => s.bare);
+  if (existing.length && !replace) return { imported: [], existing, skipped };
+  for (const s of ready) {
+    const found = findItem("skill", s.bare);
+    const file = found?.file ?? path.join(libraryDir(getProjectRoot()), relOf("skill", s.bare));
+    const text = s.content.endsWith("\n") ? s.content : `${s.content}\n`;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    syncSkillExtras(path.dirname(file), s.files);
+    mirrorToPackCopy(found?.pack ?? null, "skill", s.bare, text, s.files);
+  }
+  await rebuildTeamAgents();
+  return { imported: ready.map((s) => s.bare), existing: [], skipped };
 }
 
 export async function deleteLibraryItem(kind: LibraryKind, id: string): Promise<void> {

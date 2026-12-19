@@ -5,6 +5,8 @@ node_modules/
 # Compilados y estado local
 panel/.next*/
 panel/tsconfig.tsbuildinfo
+# El inicio de opensoma ya armado (sale de panel/src/home con panel/scripts/build-home.mjs)
+desktop/ui/home/
 *.rar
 Claude outputs/
 

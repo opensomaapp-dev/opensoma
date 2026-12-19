@@ -53,7 +53,7 @@ export function Building({ levels, board, repo, boardHref }: { levels: BuildingL
             {tr("El edificio del proyecto")}
           </p>
           <p className="truncate font-mono text-meta" style={{ color: C.muted }}>
-            {repo ?? tr("Sin repositorio remoto")} · {tr("{n, plural, one {# piso} other {# pisos}}", { n: levels.length })}
+            {repo ?? tr("Sin repositorio compartido")} · {tr("{n, plural, one {# piso} other {# pisos}}", { n: levels.length })}
           </p>
         </div>
       </div>

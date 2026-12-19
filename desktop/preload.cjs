@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("studio", {
   idiomaCambiado: () => ipcRenderer.invoke("studio:idioma-cambiado"),
   // Elegir el idioma desde el inicio ("es" | "en" | "sistema"): opensoma lo guarda y vuelve a cargar el inicio
   idioma: (idioma) => ipcRenderer.invoke("studio:idioma", idioma),
+  // El tema del inicio ("claro" | "oscuro" | "sistema"): sin argumento devuelve el elegido
+  tema: (tema) => ipcRenderer.invoke("studio:tema", tema),
   recent: () => ipcRenderer.invoke("studio:recent"),
   pick: (title) => ipcRenderer.invoke("studio:pick", title),
   info: (dir) => ipcRenderer.invoke("studio:info", dir),
@@ -34,6 +36,28 @@ contextBridge.exposeInMainWorld("studio", {
   proyectosResumen: () => ipcRenderer.invoke("studio:proyectos-resumen"),
   // Uso de cada plan y a qué hora se termina al ritmo actual (pantalla de inicio)
   planes: () => ipcRenderer.invoke("studio:planes"),
+  // Los repositorios de opensoma de esta PC (donde va el backlog y lo demás que opensoma comparte entre las PCs)
+  repositorios: {
+    lista: () => ipcRenderer.invoke("studio:repositorios", { accion: "lista" }),
+    conectar: (url, nombre, cuenta) => ipcRenderer.invoke("studio:repositorios", { accion: "conectar", datos: { url, nombre, usuario: cuenta?.usuario, clave: cuenta?.clave } }),
+    quitar: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "quitar", datos: { id } }),
+    proyectos: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "proyectos", datos: { id } }),
+    // Iniciar sesión con el navegador (GitHub o GitLab) para entrar a un repositorio: cómo se puede entrar, empezar
+    // (abre el navegador y devuelve el código a escribir), esperar a que se confirme, cancelar, cerrar la sesión, y
+    // cargar el registro propio de un servidor (el identificador público de la aplicación; el tipo de servidor lo averigua el motor)
+    // La invitación: el código que esta PC le pasa a otra para que conecte el mismo repositorio sin cargar nada a
+    // mano (no lleva claves), y abrir el que mandó otra
+    invitacion: (id) => ipcRenderer.invoke("studio:repositorios", { accion: "invitacion", datos: { id } }),
+    abrirInvitacion: (codigo) => ipcRenderer.invoke("studio:repositorios", { accion: "invitacion-abrir", datos: { codigo } }),
+    sesion: {
+      estado: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-estado", datos: { url } }),
+      iniciar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-iniciar", datos: { url } }),
+      esperar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-esperar", datos: { url } }),
+      cancelar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-cancelar", datos: { url } }),
+      cerrar: (url) => ipcRenderer.invoke("studio:repositorios", { accion: "sesion-cerrar", datos: { url } }),
+      app: (url, cliente) => ipcRenderer.invoke("studio:repositorios", { accion: "app", datos: { url, cliente } }),
+    },
+  },
   // Abre el dictado del sistema (Windows: Win+H; macOS: Iniciar dictado): escribe lo que decís en la caja con el foco
   dictado: () => ipcRenderer.invoke("studio:dictado"),
   // Mobile: conexión con el puente y vinculación (la usa la pantalla Mobile del panel)

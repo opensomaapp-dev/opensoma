@@ -8,12 +8,14 @@
   "opensomaPuente": "https://opensoma-puente.opensoma-app.workers.dev",
   "main": "main.cjs",
   "scripts": {
+    "prestart": "node ../panel/scripts/build-home.mjs --si-hace-falta",
     "start": "electron .",
+    "home": "node ../panel/scripts/build-home.mjs",
     "test": "node --test --test-force-exit \"test/**/*.test.cjs\"",
     "stage": "node scripts/stage.cjs",
     "icon": "node ../assets/brand/generate.mjs",
-    "dist": "node scripts/stage.cjs && electron-builder --win",
-    "dist:linux": "node scripts/stage.cjs && electron-builder --linux -c.npmRebuild=true"
+    "dist": "node ../panel/scripts/build-home.mjs && node scripts/stage.cjs && electron-builder --win",
+    "dist:linux": "node ../panel/scripts/build-home.mjs && node scripts/stage.cjs && electron-builder --linux -c.npmRebuild=true"
   },
   "license": "UNLICENSED",
   "devDependencies": {

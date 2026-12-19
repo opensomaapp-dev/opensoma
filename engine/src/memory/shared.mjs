@@ -21,7 +21,7 @@ export const MEMORY_REF = "refs/opensoma/memoria";
 const MAX_ITEMS = 200;
 const MAX_FORGOTTEN = 300;
 /** Espera poco a la red: se llama al arrancar y al terminar una sesión, y no tiene que demorarla. */
-const store = sharedRef({ ref: MEMORY_REF, localCopy: "refs/opensoma/remoto/memoria", file: "memoria.json", what: "la memoria del proyecto", timeoutMs: 25_000 });
+const store = sharedRef({ ref: MEMORY_REF, localCopy: "refs/opensoma/remoto/memoria", kind: "memoria", file: "memoria.json", what: "la memoria del proyecto", timeoutMs: 25_000 });
 
 const short = (v, max) => {
   const s = String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
